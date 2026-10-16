@@ -1,0 +1,68 @@
+package fi.opendefence.atak.main.core.palette
+
+import fi.opendefence.atak.main.core.symbol.Echelon
+import fi.opendefence.atak.main.core.symbol.Identity
+import fi.opendefence.atak.main.core.symbol.LandUnit
+import fi.opendefence.atak.main.core.symbol.LandUnitSymbol
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertSame
+import kotlin.test.assertTrue
+
+class PaletteTest {
+    private val infPlatoon = LandUnitSymbol(Identity.HOSTILE, LandUnit.INFANTRY, Echelon.PLATOON)
+    private val tankCompany = LandUnitSymbol(Identity.HOSTILE, LandUnit.ARMOR, Echelon.COMPANY)
+
+    @Test
+    fun `parses admin lines in order`() {
+        val text = "${infPlatoon.sidc}|Jalkaväkijoukkue\n\n  ${tankCompany.sidc} | Tank coy  \n"
+        assertEquals(
+            Palette(listOf(PaletteEntry(infPlatoon, "Jalkaväkijoukkue"), PaletteEntry(tankCompany, "Tank coy"))),
+            Palette.parse(text, Identity.HOSTILE, Palette.DEFAULT_ENEMY),
+        )
+    }
+
+    @Test
+    fun `blank, absent or oversized config falls back to the default`() {
+        assertSame(Palette.DEFAULT_ENEMY, Palette.parse(null, Identity.HOSTILE, Palette.DEFAULT_ENEMY))
+        assertSame(Palette.DEFAULT_ENEMY, Palette.parse(" \n \n", Identity.HOSTILE, Palette.DEFAULT_ENEMY))
+        val huge = "${infPlatoon.sidc}|Inf\n".repeat(10_000)
+        assertSame(Palette.DEFAULT_ENEMY, Palette.parse(huge, Identity.HOSTILE, Palette.DEFAULT_ENEMY))
+    }
+
+    @Test
+    fun `skips and counts malformed lines`() {
+        val friend = LandUnitSymbol(Identity.FRIEND, LandUnit.INFANTRY, Echelon.PLATOON)
+        val lines =
+            listOf(
+                "${infPlatoon.sidc}|Good",
+                "${infPlatoon.sidc}", // no label
+                "${infPlatoon.sidc}|", // empty label
+                "${infPlatoon.sidc}|a|b", // too many fields
+                "${infPlatoon.sidc}|${"x".repeat(25)}", // label too long
+                "${infPlatoon.sidc}|bad\u0007bell", // control character
+                "${infPlatoon.sidc}|evil‮etirw", // bidi override
+                "${friend.sidc}|Friend", // wrong identity for this palette
+                "10062500001101000000|Boundary", // a control measure, not a palette code
+                "not-a-code|Label",
+                "${infPlatoon.sidc}|${"y".repeat(300)}", // line too long
+            )
+        val palette = Palette.parse(lines.joinToString("\n"), Identity.HOSTILE, Palette.DEFAULT_ENEMY)
+        assertEquals(listOf(PaletteEntry(infPlatoon, "Good")), palette.entries)
+        assertEquals(lines.size - 1, palette.skipped)
+    }
+
+    @Test
+    fun `keeps at most twelve entries`() {
+        val text = (1..15).joinToString("\n") { "${infPlatoon.sidc}|Inf $it" }
+        val palette = Palette.parse(text, Identity.HOSTILE, Palette.DEFAULT_ENEMY)
+        assertEquals(Palette.MAX_ENTRIES, palette.entries.size)
+        assertEquals(3, palette.skipped)
+    }
+
+    @Test
+    fun `defaults carry the right identities and fit the label limit`() {
+        assertTrue(Palette.DEFAULT_ENEMY.entries.all { it.symbol.identity == Identity.HOSTILE && it.label.length <= 24 })
+        assertTrue(Palette.DEFAULT_FRIENDLY.entries.all { it.symbol.identity == Identity.FRIEND && it.label.length <= 24 })
+    }
+}

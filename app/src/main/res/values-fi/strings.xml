@@ -3,10 +3,6 @@
     <!-- ATAK requires a single line. -->
     <string name="app_desc">OpenDefence-jalkaväkityökalut: merkitse vihollinen, suunnittele ja pyydä tulta muutamalla napautuksella.</string>
     <string name="enemy">Vihollinen</string>
-    <string name="enemy_pick">Napauta mitä näet.</string>
-    <string name="enemy_tap_map">Napauta nyt karttaa siihen kohtaan.</string>
-    <string name="enemy_sent">Vihollismerkki lähetetty</string>
-    <string name="enemy_label">Vihollinen</string>
     <string name="unit_infantry">Jalkaväki</string>
     <string name="unit_mech_infantry">Mek. jv.</string>
     <string name="unit_armor">Panssari</string>
@@ -21,4 +17,22 @@
     <string name="echelon_platoon">Joukkue</string>
     <string name="echelon_company">Komppania</string>
     <string name="echelon_none">Ei</string>
+    <string name="friendly">Oma</string>
+    <string name="draw_this">Piirrä tämä</string>
+    <string name="more">Lisää…</string>
+    <string name="less">Vähemmän</string>
+    <string name="tap_map">Napauta karttaa: %1$s</string>
+    <string name="mark_sent">Lähetetty: %1$s</string>
+    <string name="undo">Peru</string>
+    <string name="activity_moving">Liikkuu</string>
+    <string name="activity_stationary">Paikallaan</string>
+    <string name="activity_digging">Kaivautuu</string>
+    <string name="activity_firing">Ampuu</string>
+    <string name="choose_unit">Valitse yksikkösi</string>
+    <string name="my_unit">Oma yksikkö: %1$s</string>
+    <string name="here">Tässä</string>
+    <string name="on_map">Kartalle</string>
+    <string name="change">Vaihda</string>
+    <string name="other_units">Muut yksiköt</string>
+    <string name="no_gps">Ei vielä GPS-sijaintia</string>
 </resources>

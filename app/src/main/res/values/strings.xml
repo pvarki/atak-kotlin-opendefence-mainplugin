@@ -3,10 +3,6 @@
     <!-- ATAK requires a single line. -->
     <string name="app_desc">OpenDefence infantry tools: mark the enemy, plan and request fire in a few taps.</string>
     <string name="enemy">Enemy</string>
-    <string name="enemy_pick">Tap what you see.</string>
-    <string name="enemy_tap_map">Now tap the map where it is.</string>
-    <string name="enemy_sent">Enemy mark sent</string>
-    <string name="enemy_label">Enemy</string>
     <string name="unit_infantry">Infantry</string>
     <string name="unit_mech_infantry">Mech. inf.</string>
     <string name="unit_armor">Armour</string>
@@ -21,4 +17,22 @@
     <string name="echelon_platoon">Platoon</string>
     <string name="echelon_company">Company</string>
     <string name="echelon_none">None</string>
+    <string name="friendly">Friendly</string>
+    <string name="draw_this">Draw this</string>
+    <string name="more">More…</string>
+    <string name="less">Less</string>
+    <string name="tap_map">Tap the map: %1$s</string>
+    <string name="mark_sent">Sent: %1$s</string>
+    <string name="undo">Undo</string>
+    <string name="activity_moving">Moving</string>
+    <string name="activity_stationary">Static</string>
+    <string name="activity_digging">Digging in</string>
+    <string name="activity_firing">Firing</string>
+    <string name="choose_unit">Choose your unit</string>
+    <string name="my_unit">My unit: %1$s</string>
+    <string name="here">Here</string>
+    <string name="on_map">On map</string>
+    <string name="change">Change</string>
+    <string name="other_units">Other units</string>
+    <string name="no_gps">No GPS position yet</string>
 </resources>
