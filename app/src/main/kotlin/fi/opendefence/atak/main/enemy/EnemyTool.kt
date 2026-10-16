@@ -8,8 +8,8 @@ import fi.opendefence.atak.main.config.Settings
 import fi.opendefence.atak.main.core.palette.PaletteEntry
 import fi.opendefence.atak.main.core.symbol.Echelon
 import fi.opendefence.atak.main.core.symbol.Identity
-import fi.opendefence.atak.main.core.symbol.LandUnit
-import fi.opendefence.atak.main.core.symbol.LandUnitSymbol
+import fi.opendefence.atak.main.core.symbol.MilSymbol
+import fi.opendefence.atak.main.core.symbol.SymbolSet
 import fi.opendefence.atak.main.marker.Mark
 import fi.opendefence.atak.main.marker.MarkerEngine
 import fi.opendefence.atak.main.marker.MarkerTool
@@ -40,7 +40,7 @@ internal class EnemyTool(
         val tiles = grid(into, 4)
         val entries = if (showAll) allTypes(identity) else favourites(identity)
         entries.forEach { entry ->
-            val selected = draft?.at == null && draft?.symbol?.unit == entry.symbol.unit && draft?.label == entry.label
+            val selected = draft?.at == null && draft?.symbol?.entity == entry.symbol.entity && draft?.label == entry.label
             tiles.cell(engine.tile(entry.symbol.sidc, entry.label, selected) { pick(entry) })
         }
         tiles.cell(engine.chip(context.getString(if (showAll) R.string.back else R.string.all_types), false) { toggleAll() })
@@ -51,20 +51,20 @@ internal class EnemyTool(
         showAll = false
     }
 
-    override fun resizedLabel(mark: Mark): String = context.getString(UNIT_LABELS.getValue(mark.symbol.unit))
+    override fun resizedLabel(mark: Mark): String = UNIT_LABELS[mark.symbol.entity]?.let(context::getString) ?: mark.label
 
     /** The admin's favourites, then this device's most used types that are not already there. */
     private fun favourites(identity: Identity): List<PaletteEntry> {
         val admin = settings.favourites(identity).entries
         val recent =
             settings.recents(identity).filter { r ->
-                admin.none { it.symbol.unit == r.symbol.unit && it.symbol.echelon == r.symbol.echelon }
+                admin.none { it.symbol.sidc == r.symbol.sidc }
             }
-        return admin + recent.map { it.copy(label = context.getString(UNIT_LABELS.getValue(it.symbol.unit))) }
+        return admin + recent
     }
 
     private fun allTypes(identity: Identity) =
-        UNIT_LABELS.map { (unit, label) -> PaletteEntry(LandUnitSymbol(identity, unit, Echelon.NONE), context.getString(label)) }
+        UNIT_LABELS.map { (entity, label) -> PaletteEntry(MilSymbol(identity, SymbolSet.LAND_UNIT, entity), context.getString(label)) }
 
     /** Flipping the slider also reclassifies a mark just placed, e.g. "unknown" turns out to be enemy. */
     private fun switchTo(identity: Identity) {
@@ -86,15 +86,15 @@ internal class EnemyTool(
 
         val UNIT_LABELS =
             linkedMapOf(
-                LandUnit.UNSPECIFIED to R.string.unit_unknown,
-                LandUnit.INFANTRY to R.string.unit_infantry,
-                LandUnit.MECHANIZED_INFANTRY to R.string.unit_mech_infantry,
-                LandUnit.ARMOR to R.string.unit_armor,
-                LandUnit.ANTI_ARMOR to R.string.unit_anti_armor,
-                LandUnit.FIELD_ARTILLERY to R.string.unit_artillery,
-                LandUnit.MORTAR to R.string.unit_mortar,
-                LandUnit.RECONNAISSANCE to R.string.unit_recon,
-                LandUnit.UNMANNED_AERIAL to R.string.unit_uas,
+                "000000" to R.string.unit_unknown,
+                "121100" to R.string.unit_infantry,
+                "121102" to R.string.unit_mech_infantry,
+                "120500" to R.string.unit_armor,
+                "120400" to R.string.unit_anti_armor,
+                "130300" to R.string.unit_artillery,
+                "130800" to R.string.unit_mortar,
+                "121300" to R.string.unit_recon,
+                "121900" to R.string.unit_uas,
             )
     }
 }

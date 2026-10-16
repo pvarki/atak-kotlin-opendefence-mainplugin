@@ -14,6 +14,7 @@ import fi.opendefence.atak.main.core.item.Activity
 import fi.opendefence.atak.main.core.palette.PaletteEntry
 import fi.opendefence.atak.main.core.relevance.bearingDegrees
 import fi.opendefence.atak.main.core.symbol.Echelon
+import fi.opendefence.atak.main.core.symbol.Status
 import gov.tak.api.commons.graphics.Bitmap
 import gov.tak.api.ui.IHostUIService
 import gov.tak.api.ui.Pane
@@ -151,7 +152,7 @@ internal abstract class MarkerTool(
         mark: Mark,
         fields: Set<Field>,
     ) {
-        if (Field.SIZE in fields) {
+        if (Field.SIZE in fields && mark.symbol.isUnit) {
             val labels = ECHELONS.map { (echelon, glyph) -> "${context.getString(echelonName(echelon))} $glyph".trim() }
             field(
                 into,
@@ -194,8 +195,8 @@ internal abstract class MarkerTool(
             field(
                 into,
                 R.string.status,
-                engine.dropdown(options, if (mark.symbol.suspected) 1 else 0) { i ->
-                    update { it.copy(symbol = it.symbol.copy(suspected = i == 1)) }
+                engine.dropdown(options, if (mark.symbol.status == Status.ANTICIPATED) 1 else 0) { i ->
+                    update { it.copy(symbol = it.symbol.copy(status = if (i == 1) Status.ANTICIPATED else Status.PRESENT)) }
                 },
             )
         }

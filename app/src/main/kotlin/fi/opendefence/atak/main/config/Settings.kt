@@ -8,7 +8,7 @@ import fi.opendefence.atak.main.core.orbat.Orbat
 import fi.opendefence.atak.main.core.palette.Palette
 import fi.opendefence.atak.main.core.palette.PaletteEntry
 import fi.opendefence.atak.main.core.symbol.Identity
-import fi.opendefence.atak.main.core.symbol.parseLandUnitSidc
+import fi.opendefence.atak.main.core.symbol.Status
 
 /**
  * ODMain's settings in ATAK's own preferences: admin config that a Deploy App data package puts there (spike S0-4),
@@ -57,21 +57,14 @@ internal class Settings(
 
     fun setLastAffiliation(identity: Identity) = prefs.edit().putString(AFFILIATION, if (identity == Identity.UNKNOWN) "u" else "h").apply()
 
-    /** The types this device placed most recently for an identity, newest first, at most [RECENTS]. */
+    /** The types this device placed most recently for an identity, newest first, at most [RECENTS], in palette form. */
     fun recents(identity: Identity): List<PaletteEntry> =
-        prefs
-            .getString(recentKey(identity), null)
-            .orEmpty()
-            .split(',')
-            .mapNotNull { code -> parseLandUnitSidc(code)?.takeIf { it.identity == identity } }
-            .take(RECENTS)
-            .map { PaletteEntry(it, "") }
+        Palette.parse(prefs.getString(recentKey(identity), null), identity, Palette(emptyList())).entries.take(RECENTS)
 
     fun recordUse(entry: PaletteEntry) {
-        val code = entry.symbol.copy(suspected = false).sidc
-        val before = recents(entry.symbol.identity).map { it.symbol.sidc }
-        val after = (listOf(code) + before.filter { it != code }).take(RECENTS)
-        prefs.edit().putString(recentKey(entry.symbol.identity), after.joinToString(",")).apply()
+        val used = entry.copy(symbol = entry.symbol.copy(status = Status.PRESENT), label = entry.label.take(LABEL_MAX))
+        val after = (listOf(used) + recents(used.symbol.identity).filter { it.symbol != used.symbol }).take(RECENTS)
+        prefs.edit().putString(recentKey(used.symbol.identity), after.joinToString("\n") { "${it.symbol.sidc}|${it.label}" }).apply()
     }
 
     private fun recentKey(identity: Identity) = "${LOCAL}recent_${identity.name.lowercase()}"
@@ -97,5 +90,6 @@ internal class Settings(
         const val MY_UNIT = "${PREFIX}my_unit"
         const val AFFILIATION = "${LOCAL}affiliation"
         const val RECENTS = 4
+        const val LABEL_MAX = 24
     }
 }

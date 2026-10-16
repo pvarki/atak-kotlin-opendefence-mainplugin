@@ -220,7 +220,6 @@ gov/tak/platform/symbology/SymbologyProvider
 gov/tak/platform/symbology/SymbologyProvider.renderSinglePointIcon
 java/lang/Boolean
 java/lang/Boolean.booleanValue
-java/lang/Boolean.hashCode
 java/lang/Boolean.valueOf
 java/lang/CharSequence
 java/lang/CharSequence.charAt
@@ -265,6 +264,7 @@ java/lang/Object.hashCode
 java/lang/Object.toString
 java/lang/String
 java/lang/String.charAt
+java/lang/String.format
 java/lang/String.hashCode
 java/lang/String.length
 java/lang/String.substring
@@ -278,6 +278,8 @@ java/lang/UnsupportedOperationException
 java/lang/UnsupportedOperationException.<init>
 java/util/ArrayList
 java/util/ArrayList.<init>
+java/util/Arrays
+java/util/Arrays.copyOf
 java/util/Collection
 java/util/Collection.add
 java/util/Collection.isEmpty
@@ -286,6 +288,7 @@ java/util/Iterator.hasNext
 java/util/Iterator.next
 java/util/LinkedHashMap
 java/util/LinkedHashMap.<init>
+java/util/LinkedHashMap.get
 java/util/LinkedHashMap.size
 java/util/LinkedHashMap.values
 java/util/List
@@ -308,6 +311,7 @@ java/util/Map.size
 java/util/Map.values
 java/util/Set
 java/util/Set.contains
+java/util/Set.isEmpty
 java/util/Set.iterator
 java/util/UUID
 java/util/UUID.randomUUID
@@ -334,21 +338,23 @@ kotlin/collections/CollectionsKt
 kotlin/collections/CollectionsKt.addAll
 kotlin/collections/CollectionsKt.collectionSizeOrDefault
 kotlin/collections/CollectionsKt.emptyList
+kotlin/collections/CollectionsKt.getLastIndex
 kotlin/collections/CollectionsKt.getOrNull
 kotlin/collections/CollectionsKt.joinToString$default
 kotlin/collections/CollectionsKt.listOf
 kotlin/collections/CollectionsKt.plus
 kotlin/collections/CollectionsKt.take
 kotlin/collections/CollectionsKt.toList
+kotlin/collections/CollectionsKt.toSet
 kotlin/collections/MapsKt
 kotlin/collections/MapsKt.build
 kotlin/collections/MapsKt.createMapBuilder
-kotlin/collections/MapsKt.getValue
 kotlin/collections/MapsKt.linkedMapOf
 kotlin/collections/MapsKt.mapCapacity
 kotlin/collections/MapsKt.mapOf
 kotlin/collections/MapsKt.toMap
 kotlin/collections/SetsKt
+kotlin/collections/SetsKt.emptySet
 kotlin/collections/SetsKt.setOf
 kotlin/enums/EnumEntriesKt
 kotlin/enums/EnumEntriesKt.enumEntries
@@ -371,6 +377,7 @@ kotlin/ranges/IntRange.getFirst
 kotlin/ranges/IntRange.getLast
 kotlin/ranges/RangesKt
 kotlin/ranges/RangesKt.coerceAtLeast
+kotlin/ranges/RangesKt.coerceIn
 kotlin/sequences/SequencesKt
 kotlin/sequences/SequencesKt.filter
 kotlin/sequences/SequencesKt.map
@@ -383,5 +390,6 @@ kotlin/text/StringsKt.endsWith$default
 kotlin/text/StringsKt.lineSequence
 kotlin/text/StringsKt.split$default
 kotlin/text/StringsKt.startsWith$default
+kotlin/text/StringsKt.take
 kotlin/text/StringsKt.toIntOrNull
 kotlin/text/StringsKt.trim

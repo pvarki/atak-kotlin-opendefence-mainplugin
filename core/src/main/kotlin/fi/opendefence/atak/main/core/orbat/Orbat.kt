@@ -2,14 +2,14 @@ package fi.opendefence.atak.main.core.orbat
 
 import fi.opendefence.atak.main.core.config.ConfigText
 import fi.opendefence.atak.main.core.symbol.Identity
-import fi.opendefence.atak.main.core.symbol.LandUnitSymbol
-import fi.opendefence.atak.main.core.symbol.parseLandUnitSidc
+import fi.opendefence.atak.main.core.symbol.MilSymbol
+import fi.opendefence.atak.main.core.symbol.parseSidc
 
 /** An own unit: its id, callsign and symbol, and the unit above it. */
 data class OrbatUnit(
     val id: String,
     val callsign: String,
-    val symbol: LandUnitSymbol,
+    val symbol: MilSymbol,
     val parent: String?,
 ) {
     /** One stable uid per unit, so placing it again moves its mark instead of adding another. */
@@ -46,7 +46,7 @@ class Orbat private constructor(
 
         /**
          * Parses ORBAT-lite, one `<id>|<callsign>|<APP-6D code>|<parent id or empty>` per line. A unit is kept only if
-         * every field is valid, its symbol is a friendly palette code, its id is new, its parent is a kept unit (or
+         * every field is valid, its symbol is a friendly code ODMain can draw, its id is new, its parent is a kept unit (or
          * empty) and it is within [MAX_UNITS]. Everything else is skipped and counted. Cycles cannot form, because a
          * parent must appear before its children.
          */
@@ -66,7 +66,7 @@ class Orbat private constructor(
             val (id, callsign, code, parent) = ConfigText.columns(line, 4) ?: return null
             if (!ConfigText.isId(id) || !ConfigText.isLabel(callsign)) return null
             if (parent.isNotEmpty() && !ConfigText.isId(parent)) return null
-            val symbol = parseLandUnitSidc(code)?.takeIf { it.identity == Identity.FRIEND } ?: return null
+            val symbol = parseSidc(code)?.takeIf { it.identity == Identity.FRIEND } ?: return null
             return OrbatUnit(id, callsign, symbol, parent.ifEmpty { null })
         }
     }

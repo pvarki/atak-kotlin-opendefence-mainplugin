@@ -2,16 +2,16 @@ package fi.opendefence.atak.main.core.palette
 
 import fi.opendefence.atak.main.core.symbol.Echelon
 import fi.opendefence.atak.main.core.symbol.Identity
-import fi.opendefence.atak.main.core.symbol.LandUnit
-import fi.opendefence.atak.main.core.symbol.LandUnitSymbol
+import fi.opendefence.atak.main.core.symbol.MilSymbol
+import fi.opendefence.atak.main.core.symbol.SymbolSet
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class PaletteTest {
-    private val infPlatoon = LandUnitSymbol(Identity.HOSTILE, LandUnit.INFANTRY, Echelon.PLATOON)
-    private val tankCompany = LandUnitSymbol(Identity.HOSTILE, LandUnit.ARMOR, Echelon.COMPANY)
+    private val infPlatoon = MilSymbol(Identity.HOSTILE, SymbolSet.LAND_UNIT, "121100", Echelon.PLATOON)
+    private val tankCompany = MilSymbol(Identity.HOSTILE, SymbolSet.LAND_UNIT, "120500", Echelon.COMPANY)
 
     @Test
     fun `parses admin lines in order`() {
@@ -32,7 +32,7 @@ class PaletteTest {
 
     @Test
     fun `skips and counts malformed lines`() {
-        val friend = LandUnitSymbol(Identity.FRIEND, LandUnit.INFANTRY, Echelon.PLATOON)
+        val friend = MilSymbol(Identity.FRIEND, SymbolSet.LAND_UNIT, "121100", Echelon.PLATOON)
         val lines =
             listOf(
                 "${infPlatoon.sidc}|Good",

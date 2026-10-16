@@ -3,13 +3,13 @@ package fi.opendefence.atak.main.core.palette
 import fi.opendefence.atak.main.core.config.ConfigText
 import fi.opendefence.atak.main.core.symbol.Echelon
 import fi.opendefence.atak.main.core.symbol.Identity
-import fi.opendefence.atak.main.core.symbol.LandUnit
-import fi.opendefence.atak.main.core.symbol.LandUnitSymbol
-import fi.opendefence.atak.main.core.symbol.parseLandUnitSidc
+import fi.opendefence.atak.main.core.symbol.MilSymbol
+import fi.opendefence.atak.main.core.symbol.SymbolSet
+import fi.opendefence.atak.main.core.symbol.parseSidc
 
 /** One quick-select marker: what it draws and what the button says. */
 data class PaletteEntry(
-    val symbol: LandUnitSymbol,
+    val symbol: MilSymbol,
     val label: String,
 )
 
@@ -23,7 +23,7 @@ data class Palette(
 
         /**
          * Parses admin config, one `<APP-6D code>|<label>` per line, keeping only entries of [identity]. Malformed
-         * lines, codes outside the palette, other identities and lines beyond [MAX_ENTRIES] are skipped and counted.
+         * lines, codes ODMain cannot draw, other identities and lines beyond [MAX_ENTRIES] are skipped and counted.
          * Blank or absent config gives [fallback].
          */
         fun parse(
@@ -36,7 +36,7 @@ data class Palette(
             val entries =
                 lines.mapNotNull { line ->
                     val (code, label) = ConfigText.columns(line, 2) ?: return@mapNotNull null
-                    val symbol = parseLandUnitSidc(code)?.takeIf { it.identity == identity } ?: return@mapNotNull null
+                    val symbol = parseSidc(code)?.takeIf { it.identity == identity } ?: return@mapNotNull null
                     PaletteEntry(symbol, label).takeIf { ConfigText.isLabel(label) }
                 }
             val kept = entries.take(MAX_ENTRIES)
@@ -46,53 +46,42 @@ data class Palette(
         val DEFAULT_ENEMY: Palette =
             Palette(
                 listOf(
-                    hostile(LandUnit.INFANTRY, Echelon.SQUAD, "Inf squad"),
-                    hostile(LandUnit.INFANTRY, Echelon.PLATOON, "Inf platoon"),
-                    hostile(LandUnit.MECHANIZED_INFANTRY, Echelon.PLATOON, "IFV platoon"),
-                    hostile(LandUnit.ARMOR, Echelon.PLATOON, "Tank platoon"),
-                    hostile(LandUnit.ANTI_ARMOR, Echelon.TEAM, "Anti-tank"),
-                    hostile(LandUnit.RECONNAISSANCE, Echelon.TEAM, "Recon team"),
-                    hostile(LandUnit.MORTAR, Echelon.SECTION, "Mortars"),
-                    hostile(LandUnit.UNMANNED_AERIAL, Echelon.NONE, "UAS"),
+                    unit(Identity.HOSTILE, "121100", Echelon.SQUAD, "Inf squad"),
+                    unit(Identity.HOSTILE, "121100", Echelon.PLATOON, "Inf platoon"),
+                    unit(Identity.HOSTILE, "121102", Echelon.PLATOON, "IFV platoon"),
+                    unit(Identity.HOSTILE, "120500", Echelon.PLATOON, "Tank platoon"),
+                    unit(Identity.HOSTILE, "120400", Echelon.TEAM, "Anti-tank"),
+                    unit(Identity.HOSTILE, "121300", Echelon.TEAM, "Recon team"),
+                    unit(Identity.HOSTILE, "130800", Echelon.SECTION, "Mortars"),
+                    PaletteEntry(MilSymbol(Identity.HOSTILE, SymbolSet.AIR, "110300"), "UAV"),
                 ),
             )
 
         val DEFAULT_UNKNOWN: Palette =
             Palette(
                 listOf(
-                    unknown(LandUnit.UNSPECIFIED, Echelon.NONE, "Unknown"),
-                    unknown(LandUnit.INFANTRY, Echelon.NONE, "Infantry"),
-                    unknown(LandUnit.ARMOR, Echelon.NONE, "Vehicle"),
-                    unknown(LandUnit.UNMANNED_AERIAL, Echelon.NONE, "UAS"),
+                    unit(Identity.UNKNOWN, "000000", Echelon.NONE, "Unknown"),
+                    unit(Identity.UNKNOWN, "121100", Echelon.NONE, "Infantry"),
+                    PaletteEntry(MilSymbol(Identity.UNKNOWN, SymbolSet.LAND_EQUIPMENT, "140100"), "Vehicle"),
+                    PaletteEntry(MilSymbol(Identity.UNKNOWN, SymbolSet.AIR, "110300"), "UAV"),
                 ),
             )
 
         val DEFAULT_FRIENDLY: Palette =
             Palette(
                 listOf(
-                    friend(LandUnit.INFANTRY, Echelon.SQUAD, "Squad"),
-                    friend(LandUnit.INFANTRY, Echelon.PLATOON, "Platoon"),
-                    friend(LandUnit.INFANTRY, Echelon.COMPANY, "Company"),
-                    friend(LandUnit.RECONNAISSANCE, Echelon.TEAM, "Recon team"),
+                    unit(Identity.FRIEND, "121100", Echelon.SQUAD, "Squad"),
+                    unit(Identity.FRIEND, "121100", Echelon.PLATOON, "Platoon"),
+                    unit(Identity.FRIEND, "121100", Echelon.COMPANY, "Company"),
+                    unit(Identity.FRIEND, "121300", Echelon.TEAM, "Recon team"),
                 ),
             )
 
-        private fun hostile(
-            unit: LandUnit,
+        private fun unit(
+            identity: Identity,
+            entity: String,
             echelon: Echelon,
             label: String,
-        ) = PaletteEntry(LandUnitSymbol(Identity.HOSTILE, unit, echelon), label)
-
-        private fun unknown(
-            unit: LandUnit,
-            echelon: Echelon,
-            label: String,
-        ) = PaletteEntry(LandUnitSymbol(Identity.UNKNOWN, unit, echelon), label)
-
-        private fun friend(
-            unit: LandUnit,
-            echelon: Echelon,
-            label: String,
-        ) = PaletteEntry(LandUnitSymbol(Identity.FRIEND, unit, echelon), label)
+        ) = PaletteEntry(MilSymbol(identity, SymbolSet.LAND_UNIT, entity, echelon), label)
     }
 }

@@ -28,7 +28,7 @@ import com.atakmap.math.PointD
 import fi.opendefence.atak.main.core.PluginLog
 import fi.opendefence.atak.main.core.item.Observation
 import fi.opendefence.atak.main.core.item.OdmainDetail
-import fi.opendefence.atak.main.core.symbol.LandUnitSymbol
+import fi.opendefence.atak.main.core.symbol.MilSymbol
 import gov.tak.api.commons.graphics.Bitmap
 import gov.tak.api.engine.map.IMapRendererEnums
 import gov.tak.api.symbology.ISymbologyProvider
@@ -40,7 +40,7 @@ import android.graphics.Bitmap as AndroidBitmap
 
 /** A mark on its way to the map or already there. [at] is null until the user taps the map. */
 internal data class Mark(
-    val symbol: LandUnitSymbol,
+    val symbol: MilSymbol,
     val label: String,
     val uid: String,
     val at: GeoPoint? = null,

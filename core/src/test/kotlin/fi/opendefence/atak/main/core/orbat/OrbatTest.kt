@@ -2,14 +2,14 @@ package fi.opendefence.atak.main.core.orbat
 
 import fi.opendefence.atak.main.core.symbol.Echelon
 import fi.opendefence.atak.main.core.symbol.Identity
-import fi.opendefence.atak.main.core.symbol.LandUnit
-import fi.opendefence.atak.main.core.symbol.LandUnitSymbol
+import fi.opendefence.atak.main.core.symbol.MilSymbol
+import fi.opendefence.atak.main.core.symbol.SymbolSet
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class OrbatTest {
-    private fun code(echelon: Echelon) = LandUnitSymbol(Identity.FRIEND, LandUnit.INFANTRY, echelon).sidc
+    private fun code(echelon: Echelon) = MilSymbol(Identity.FRIEND, SymbolSet.LAND_UNIT, "121100", echelon).sidc
 
     private val text =
         """
@@ -54,7 +54,7 @@ class OrbatTest {
                 "late|Late|${code(Echelon.SQUAD)}|later", // parent defined after the child
                 "later|Later|${code(Echelon.PLATOON)}|",
                 "bad id|X|${code(Echelon.SQUAD)}|", // space in id
-                "enemy|E|${LandUnitSymbol(Identity.HOSTILE, LandUnit.INFANTRY, Echelon.SQUAD).sidc}|", // not friendly
+                "enemy|E|${MilSymbol(Identity.HOSTILE, SymbolSet.LAND_UNIT, "121100", Echelon.SQUAD).sidc}|", // not friendly
                 "short|S|${code(Echelon.SQUAD)}", // three fields
                 "x|${"c".repeat(25)}|${code(Echelon.SQUAD)}|", // callsign too long
                 "y|Y|${code(Echelon.SQUAD)}|bad parent", // malformed parent id
