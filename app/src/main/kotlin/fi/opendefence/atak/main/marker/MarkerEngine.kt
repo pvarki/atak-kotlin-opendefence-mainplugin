@@ -2,6 +2,7 @@ package fi.opendefence.atak.main.marker
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.PointF
 import android.graphics.drawable.BitmapDrawable
@@ -21,6 +22,8 @@ import com.atakmap.android.elev.ViewShedReceiver
 import com.atakmap.android.importexport.CotEventFactory
 import com.atakmap.android.ipc.AtakBroadcast
 import com.atakmap.android.maps.MapView
+import com.atakmap.android.maps.Polyline
+import com.atakmap.android.maps.Shape
 import com.atakmap.coremap.cot.event.CotDetail
 import com.atakmap.coremap.cot.event.CotEvent
 import com.atakmap.coremap.cot.event.CotPoint
@@ -28,14 +31,18 @@ import com.atakmap.coremap.maps.coords.GeoPoint
 import com.atakmap.coremap.maps.coords.GeoPointMetaData
 import com.atakmap.coremap.maps.time.CoordinatedTime
 import com.atakmap.map.elevation.ElevationManager
+import com.atakmap.map.elevation.ElevationSource
 import com.atakmap.math.PointD
 import fi.opendefence.atak.main.R
 import fi.opendefence.atak.main.core.PluginLog
+import fi.opendefence.atak.main.core.fire.Grid
+import fi.opendefence.atak.main.core.fire.Plane
 import fi.opendefence.atak.main.core.item.Activity
 import fi.opendefence.atak.main.core.item.Observation
 import fi.opendefence.atak.main.core.item.OdmainDetail
 import fi.opendefence.atak.main.core.item.Speed
 import fi.opendefence.atak.main.core.item.placedStamp
+import fi.opendefence.atak.main.core.relevance.ENEMY_OBSERVATION_LIFETIME_MS
 import fi.opendefence.atak.main.core.symbol.MilSymbol
 import gov.tak.api.commons.graphics.Bitmap
 import gov.tak.api.engine.map.IMapRendererEnums
@@ -47,6 +54,7 @@ import java.util.Calendar
 import java.util.Locale
 import java.util.UUID
 import android.graphics.Bitmap as AndroidBitmap
+import gov.tak.api.commons.graphics.Drawable as TakDrawable
 
 /** A mark the user is making. Its name on the map is the placing stamp and [name], or [label] without one. */
 internal data class Mark(
@@ -64,7 +72,14 @@ internal data class Mark(
     val owner: String? = null,
     /** The ORBAT unit it belongs to: its id. */
     val unit: String? = null,
+    /** Set for a plain coloured point in place of the APP-6D symbol, e.g. a unit's own purple peitepiste. */
+    val colour: Int? = null,
+    /** Minutes until receivers count it stale: an enemy observation's by default; longer for a sensor. */
+    val staleMinutes: Int = ENEMY_STALE_MINUTES,
 )
+
+/** How long an enemy observation stays fresh, in minutes: [ENEMY_OBSERVATION_LIFETIME_MS]. */
+internal const val ENEMY_STALE_MINUTES = (ENEMY_OBSERVATION_LIFETIME_MS / 60_000).toInt()
 
 /** A line or an area on its way to the map. [style] is ATAK's basic line style; [symbol] null draws a plain line. */
 internal data class MarkShape(
@@ -77,6 +92,8 @@ internal data class MarkShape(
     val name: String? = null,
     val owner: String? = null,
     val unit: String? = null,
+    /** The line's colour, e.g. one patrol's; friendly blue without. */
+    val colour: Int? = null,
 )
 
 /**
@@ -91,8 +108,9 @@ internal class MarkerEngine(
     /** The widgets every popup is built from. */
     val look = Look(context, this)
 
-    // The viewsheds shown, and the chip on the map that hides them all.
+    // The viewsheds and seen ground shown, and the chip on the map that hides them all.
     private val sights = mutableListOf<String>()
+    private val seen = mutableListOf<Polyline>()
     private var hideSights: View? = null
 
     fun newUid(): String = "odmain-${UUID.randomUUID()}"
@@ -130,16 +148,17 @@ internal class MarkerEngine(
         drawing.setPoints(shape.points.map { GeoPointMetaData.wrap(it) }.toTypedArray())
         drawing.setClosed(shape.closed)
         drawing.title = stamp() + (shape.name ?: shape.label)
-        drawing.strokeColor = FRIENDLY
+        drawing.strokeColor = shape.colour ?: FRIENDLY
         drawing.strokeWeight = STROKE_WEIGHT
         drawing.basicLineStyle = shape.style
-        drawing.fillColor = TINT // ATAK's default fill is opaque white
+        // ATAK's default fill is opaque white. A plain outline, a firing area, is left clear: its seen ground fills it.
+        drawing.fillColor = if (shape.symbol == null) Color.TRANSPARENT else TINT
         shape.symbol?.let { symbol ->
             drawing.setMetaString("milsym", symbol.sidc)
             drawing.setMetaString("milsym.modifier.T", shape.name ?: shape.label) // its designation on the graphic
         }
         drawing.setMetaBoolean("archive", true)
-        if (shape.symbol == null) drawing.toggleMetaData("labels_on", true) // a plain line's name along it, everywhere
+        if (shape.symbol == null && !shape.closed) drawing.toggleMetaData("labels_on", true) // a plain line's name along it
         val observation = Observation(owner = shape.owner, unit = shape.unit)
         OdmainDetail.encode(observation).forEach { (k, v) -> drawing.setMetaString("odmain.$k", v) }
         // ponytail: ATAK draws the APP-6D graphic on its next camera move, here and on receivers; until then the outline.
@@ -164,6 +183,48 @@ internal class MarkerEngine(
                 .putExtra(ViewShedReceiver.EXTRA_ELEV_CIRCLE, true)
         AtakBroadcast.getInstance().sendBroadcast(intent)
         sights.add(uid)
+        offerHide()
+    }
+
+    /** Shows the ground a firing area's position sees inside it: filled [rings], on this device only. */
+    fun showSeen(rings: List<List<GeoPoint>>) {
+        val map = MapView.getMapView()
+        for (ring in rings) {
+            val patch =
+                Polyline(newUid()).apply {
+                    setPoints(ring.map { GeoPointMetaData.wrap(it) }.toTypedArray())
+                    style = Polyline.STYLE_CLOSED_MASK or Shape.STYLE_FILLED_MASK
+                    fillColor = SEEN
+                    strokeColor = Color.TRANSPARENT // no edge, and no seam where a hole joins
+                    setClickable(false)
+                    setMetaBoolean("addToObjList", false) // not a mark: kept out of the overlay list
+                }
+            map.rootGroup.addItem(patch)
+            seen.add(patch)
+        }
+        if (rings.isNotEmpty()) offerHide()
+    }
+
+    /**
+     * Ground heights (HAE, metres) at [grid]'s cell centres on [plane], from ATAK's elevation data; NaN where there is
+     * none. Slow: off the main thread.
+     */
+    fun heights(
+        grid: Grid,
+        plane: Plane,
+    ): DoubleArray {
+        val out = DoubleArray(grid.size) { Double.NaN }
+        val points = (0 until grid.size).map { grid.centre(it).let { p -> GeoPoint(plane.lat(p), plane.lon(p)) } }
+        try {
+            ElevationManager.getElevation(points.iterator(), out, ElevationSource.QueryParameters())
+        } catch (e: RuntimeException) {
+            log.info("no elevation for a firing area") // a background thread must not throw
+            out.fill(Double.NaN)
+        }
+        return out
+    }
+
+    private fun offerHide() {
         if (hideSights != null) return
         // A layer that passes touches through, holding the chip above ATAK's own bottom corners.
         val layer =
@@ -190,6 +251,8 @@ internal class MarkerEngine(
             )
         }
         sights.clear()
+        seen.forEach { it.removeFromGroup() }
+        seen.clear()
         hideSights?.let { (it.parent as? ViewGroup)?.removeView(it) }
         hideSights = null
     }
@@ -221,6 +284,24 @@ internal class MarkerEngine(
         return BitmapDrawable(context.resources, bitmap)
     }
 
+    /**
+     * The symbol table's picture of a line or an area, which has no icon, in white as ATAK's own palette shows it, [size]
+     * pixels square like [icon].
+     */
+    fun preview(
+        sidc: String,
+        size: Int,
+    ): Drawable? {
+        val table = SymbologyProvider.getProviderFromSymbol(sidc)?.symbolTable ?: return null
+        val symbol = table.getSymbol(sidc) ?: table.getSymbol(sidc.replaceRange(IDENTITY, IDENTITY + 1, "0")) ?: return null
+        val picture =
+            MarshalManager.marshal(symbol.getPreviewDrawable(Color.WHITE), TakDrawable::class.java, Drawable::class.java) ?: return null
+        val bitmap = AndroidBitmap.createBitmap(size, size, AndroidBitmap.Config.ARGB_8888)
+        picture.setBounds(0, 0, size, size)
+        picture.draw(Canvas(bitmap))
+        return BitmapDrawable(context.resources, bitmap)
+    }
+
     private fun event(
         mark: Mark,
         at: GeoPoint,
@@ -230,13 +311,20 @@ internal class MarkerEngine(
         val detail =
             CotDetail("detail").apply {
                 addChild(CotDetail("contact").apply { setAttribute("callsign", stamp() + (mark.name ?: mark.label)) })
-                addChild(
-                    CotDetail("__milicon").apply {
-                        setAttribute("id", mark.symbol.sidc)
-                        mark.type?.let { addChild(modifier("V", it)) } // equipment type
-                        mark.heading?.let { addChild(modifier("Q", it.toString())) } // direction of movement
-                    },
-                )
+                val colour = mark.colour
+                if (colour == null) {
+                    addChild(
+                        CotDetail("__milicon").apply {
+                            setAttribute("id", mark.symbol.sidc)
+                            mark.type?.let { addChild(modifier("V", it)) } // equipment type
+                            mark.heading?.let { addChild(modifier("Q", it.toString())) } // direction of movement
+                        },
+                    )
+                } else {
+                    // ATAK's own coloured spot: every client draws it in this colour, which it would not do to a symbol.
+                    addChild(CotDetail("color").apply { setAttribute("argb", colour.toString()) })
+                    addChild(CotDetail("usericon").apply { setAttribute("iconsetpath", "COT_MAPPING_SPOTMAP/b-m-p-s-m/$colour") })
+                }
                 val observation = Observation(activity = activity, heading = mark.heading, owner = mark.owner, unit = mark.unit)
                 addChild(CotDetail(OdmainDetail.NAME).apply { OdmainDetail.encode(observation).forEach { (k, v) -> setAttribute(k, v) } })
                 addChild(CotDetail("archive")) // ATAK keeps archived items across restarts; marks must survive one
@@ -255,7 +343,7 @@ internal class MarkerEngine(
             how = "h-g-i-g-o"
             time = now
             start = now
-            stale = now.addMinutes(LIFETIME_MINUTES)
+            stale = now.addMinutes(mark.staleMinutes)
             val hae = at.altitude.takeIf { it.isFinite() } ?: CotPoint.UNKNOWN
             setPoint(CotPoint(at.latitude, at.longitude, hae, CotPoint.UNKNOWN, CotPoint.UNKNOWN))
             setDetail(detail)
@@ -283,12 +371,13 @@ internal class MarkerEngine(
     }
 
     private companion object {
-        const val LIFETIME_MINUTES = 30 // ENEMY_OBSERVATION_LIFETIME_MS
         const val STROKE_WEIGHT = 4.0
         const val EYE_HEIGHT = 2.0 // metres: someone standing in the position
         const val HIDE_MARGIN_DP = 96 // above the scale bar and the self-marker box
         val FRIENDLY = Color.rgb(0x0A, 0x84, 0xFF)
         val TINT = Color.argb(0x30, 0x0A, 0x84, 0xFF)
+        val SEEN = Color.argb(0x66, 0x30, 0xD1, 0x58) // what ATAK's viewshed shows as seen, in iOS green
         const val KMH_PER_MS = 3.6
+        const val IDENTITY = 3 // the SIDC digit a symbol table may leave at 0
     }
 }

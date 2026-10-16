@@ -1,0 +1,124 @@
+package fi.opendefence.atak.main.core.fire
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class FiringAreaTest {
+    private val o = Xy(0.0, 0.0)
+
+    private fun near(
+        expected: Xy,
+        actual: Xy,
+    ) = assertTrue(expected.distanceTo(actual) < 0.01, "$actual is not $expected")
+
+    @Test
+    fun `the plane goes there and back`() {
+        val plane = Plane(60.17, 24.94)
+        val p = plane.xy(60.18, 24.96)
+        assertEquals(60.18, plane.lat(p), 1e-9)
+        assertEquals(24.96, plane.lon(p), 1e-9)
+        assertEquals(1113.2, p.y, 0.1)
+        assertEquals(1110.0, p.x, 5.0) // a degree east is shorter this far north
+    }
+
+    @Test
+    fun `bearings run clockwise from north`() {
+        near(Xy(0.0, 10.0), o.toward(0.0, 10.0))
+        near(Xy(10.0, 0.0), o.toward(90.0, 10.0))
+        assertEquals(270.0, o.bearingTo(Xy(-5.0, 0.0)), 1e-9)
+        assertEquals(350.0, normal(-10.0), 1e-9)
+        assertEquals(20.0, clockwise(350.0, 10.0), 1e-9)
+    }
+
+    @Test
+    fun `a firing position's area is a fan between its limits`() {
+        val area = FiringArea(listOf(o), left = 330.0, right = 30.0, range = 500.0)
+        assertEquals(60.0, area.spread, 1e-9)
+        assertEquals(0.0, area.facing, 1e-9)
+        val edge = area.outline()
+        near(o.toward(330.0, 500.0), edge.first())
+        near(o, edge.last())
+        assertTrue(area.contains(Xy(0.0, 400.0)))
+        assertFalse(area.contains(Xy(0.0, 600.0)), "beyond its range")
+        assertFalse(area.contains(Xy(300.0, 100.0)), "right of its right limit")
+        assertFalse(area.contains(Xy(0.0, -100.0)), "behind it")
+    }
+
+    @Test
+    fun `without a range it reaches as far as ODMain looks`() {
+        val area = FiringArea(listOf(o), 0.0, 90.0)
+        assertEquals(FiringArea.SIGHT, area.reach)
+        assertTrue(area.contains(Xy(1000.0, 1000.0)))
+    }
+
+    @Test
+    fun `equal limits are the whole circle`() {
+        val area = FiringArea(listOf(o), 45.0, 45.0, 100.0)
+        assertEquals(360.0, area.spread)
+        listOf(0.0, 90.0, 180.0, 270.0).forEach { assertTrue(area.contains(o.toward(it + 10, 50.0)), "at $it") }
+        assertTrue(area.outline().none { it.distanceTo(o) < 1.0 }, "a circle, no spoke")
+    }
+
+    @Test
+    fun `a fighting position's area runs from each end along its limit`() {
+        val line = listOf(Xy(-100.0, 0.0), Xy(100.0, 0.0))
+        val area = FiringArea(line, left = 340.0, right = 20.0, range = 300.0)
+        val edge = area.outline()
+        near(line.first().toward(340.0, 300.0), edge.first())
+        near(line.last().toward(20.0, 300.0), edge[edge.size - 3])
+        assertTrue(area.contains(Xy(-95.0, 250.0)), "ahead of the left end")
+        assertTrue(area.contains(Xy(0.0, 250.0)))
+        assertFalse(area.contains(Xy(0.0, -10.0)), "behind the line")
+    }
+
+    @Test
+    fun `a line is taken from its left end as it faces`() {
+        val westToEast = listOf(Xy(-1.0, 0.0), Xy(1.0, 0.0))
+        assertEquals(westToEast, FiringArea.leftToRight(westToEast, 0.0))
+        assertEquals(westToEast.reversed(), FiringArea.leftToRight(westToEast, 180.0))
+        assertEquals(westToEast, FiringArea.leftToRight(westToEast.reversed(), 0.0))
+        assertEquals(listOf(o), FiringArea.leftToRight(listOf(o), 0.0))
+    }
+
+    @Test
+    fun `a point along a line goes by length`() {
+        val line = listOf(o, Xy(10.0, 0.0), Xy(10.0, 30.0))
+        near(Xy(10.0, 10.0), pointAlong(line, 0.5))
+        near(o, pointAlong(line, 0.0))
+        near(Xy(10.0, 30.0), pointAlong(line, 1.0))
+        near(o, pointAlong(listOf(o), 0.7))
+    }
+
+    @Test
+    fun `the fighting position's symbol has teeth ahead and its limits at the ends`() {
+        val line = listOf(Xy(-100.0, 0.0), Xy(100.0, 0.0))
+        val symbol = fightingPosition(line, FiringArea(line, left = 330.0, right = 30.0))
+        near(line.first().toward(330.0, 60.0), symbol.first())
+        near(line.first(), symbol[1])
+        near(line.last(), symbol[symbol.size - 2])
+        near(line.last().toward(30.0, 60.0), symbol.last())
+        val tips = symbol.subList(1, symbol.size - 1).filter { it.y > 1.0 }
+        assertEquals(8, tips.size, "eight teeth")
+        assertTrue(tips.all { kotlin.math.abs(it.y - 12.5) < 0.01 }, "as tall as they are wide, all ahead")
+        assertTrue(symbol.none { it.y < -0.01 }, "nothing behind the line")
+        assertEquals(2 + 8 * 3 + 2, symbol.size)
+    }
+
+    @Test
+    fun `the symbol follows the line round its corners`() {
+        val line = listOf(Xy(-100.0, 0.0), Xy(0.0, 0.0), Xy(0.0, 100.0))
+        val symbol = fightingPosition(line, FiringArea(line, 0.0, 90.0))
+        assertTrue(Xy(0.0, 0.0) in symbol, "the corner, between two teeth")
+        assertTrue(symbol.any { it.x < -1.0 && it.y > 1.0 } && symbol.any { it.x < -1.0 && it.y > 50.0 }, "teeth on the inside of the bend")
+    }
+
+    @Test
+    fun `a short fighting position keeps its teeth and strokes readable`() {
+        val line = listOf(Xy(0.0, 0.0), Xy(20.0, 0.0))
+        val symbol = fightingPosition(line, FiringArea(line, 0.0, 0.0))
+        near(Xy(0.0, 15.0), symbol.first())
+        assertEquals(2 + 2 * 3 + 2, symbol.size, "two 10 m teeth between the strokes")
+    }
+}

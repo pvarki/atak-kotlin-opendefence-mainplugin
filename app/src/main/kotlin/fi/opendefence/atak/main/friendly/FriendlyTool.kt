@@ -6,6 +6,7 @@ import fi.opendefence.atak.main.config.Settings
 import fi.opendefence.atak.main.core.symbol.Identity
 import fi.opendefence.atak.main.marker.DrawMode
 import fi.opendefence.atak.main.marker.Favourite
+import fi.opendefence.atak.main.marker.FireEditor
 import fi.opendefence.atak.main.marker.Kind
 import fi.opendefence.atak.main.marker.MarkerEngine
 import fi.opendefence.atak.main.marker.MarkerTool
@@ -22,8 +23,19 @@ internal class FriendlyTool(
     engine: MarkerEngine,
     drawMode: DrawMode,
     pen: Pen,
+    fire: FireEditor,
     settings: Settings,
-) : MarkerTool(context, engine, drawMode, pen, settings, R.string.friendly, R.drawable.ic_friendly, "fi.opendefence.atak.main.friendly") {
+) : MarkerTool(
+        context,
+        engine,
+        drawMode,
+        pen,
+        fire,
+        settings,
+        R.string.friendly,
+        R.drawable.ic_friendly,
+        "fi.opendefence.atak.main.friendly",
+    ) {
     override val identities = listOf(Identity.FRIEND)
 
     override val kinds = Kind.entries

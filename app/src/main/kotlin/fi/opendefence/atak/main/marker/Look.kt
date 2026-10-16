@@ -116,6 +116,7 @@ internal class Look(
         value: String,
         onClick: () -> Unit,
         selected: Boolean = false,
+        tint: Int = TEXT,
     ): View =
         LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -139,7 +140,7 @@ internal class Look(
                     text = value
                     textSize = 16f // sp
                     typeface = MEDIUM
-                    setTextColor(TEXT)
+                    setTextColor(tint)
                     gravity = Gravity.CENTER
                     maxLines = 1
                     ellipsize = TextUtils.TruncateAt.END
@@ -172,6 +173,7 @@ internal class Look(
         iconDp: Int,
         hero: Boolean = false,
         selected: Boolean = false,
+        icon: Drawable? = null,
         onClick: () -> Unit,
     ): View =
         LinearLayout(context).apply {
@@ -181,12 +183,12 @@ internal class Look(
             if (hero) setPadding(dp(8), dp(12), dp(8), dp(12)) else setPadding(dp(6), dp(8), dp(6), dp(8))
             setOnClickListener(click(onClick))
             // One box height for every symbol, size mark or not, so tiles in a row line up.
-            val icon =
+            val image =
                 ImageView(context).apply {
-                    setImageDrawable(engine.icon(sidc, dp(iconDp)))
+                    setImageDrawable(icon ?: engine.icon(sidc, dp(iconDp)))
                     scaleType = ImageView.ScaleType.CENTER_INSIDE
                 }
-            addView(icon, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(iconDp * ICON_BOX_PERCENT / 100)))
+            addView(image, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(iconDp * ICON_BOX_PERCENT / 100)))
             if (label.isNotEmpty()) {
                 val text =
                     TextView(context).apply {
@@ -247,6 +249,18 @@ internal class Look(
             }
         }
 
+    /** A round spot of [colour], [sizeDp] across, as ATAK draws a coloured point. */
+    fun dot(
+        colour: Int,
+        sizeDp: Int = DOT_DP,
+    ): Drawable =
+        GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(colour)
+            setStroke(dp(2), Color.WHITE)
+            setSize(dp(sizeDp), dp(sizeDp))
+        }
+
     /** The background of a small card on the map, e.g. the pen's gesture hint. */
     fun card(): Drawable = rounded(SHEET, 16).apply { setStroke(dp(1), HAIRLINE) }
 
@@ -261,6 +275,8 @@ internal class Look(
         iconDp: Int,
         hero: Boolean = false,
         selected: Boolean = false,
+        colour: Int = ACCENT,
+        teeth: Boolean = false,
         onClick: () -> Unit,
     ): View =
         LinearLayout(context).apply {
@@ -272,7 +288,8 @@ internal class Look(
             addView(
                 StrokeSample(context).apply {
                     this.area = area
-                    stroke(dp(3).toFloat(), style)
+                    this.teeth = teeth
+                    stroke(dp(3).toFloat(), style, colour)
                 },
                 LinearLayout.LayoutParams(
                     dp(iconDp),
@@ -442,6 +459,7 @@ internal class Look(
         val MUTED = Color.rgb(0x8E, 0x8E, 0x93)
         val ACCENT = Color.rgb(0x0A, 0x84, 0xFF)
         val LIGHT = Color.rgb(0xF2, 0xF2, 0xF7) // a neutral knob
+        const val DOT_DP = 22
     }
 }
 
@@ -450,6 +468,7 @@ private class StrokeSample(
     context: Context,
 ) : View(context) {
     var area = false
+    var teeth = false // a fighting position: teeth ahead, and a stroke at each end along its limits
     private val path = Path()
     private val ink =
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -458,11 +477,13 @@ private class StrokeSample(
             strokeCap = Paint.Cap.ROUND
         }
 
-    /** The stroke's [width] in pixels and ATAK's basic line [style]. */
+    /** The stroke's [width] in pixels, ATAK's basic line [style] and its [colour]. */
     fun stroke(
         width: Float,
         style: Int,
+        colour: Int,
     ) {
+        ink.color = colour
         ink.strokeWidth = width
         ink.pathEffect =
             when (style) {
@@ -482,10 +503,25 @@ private class StrokeSample(
             path.lineTo(w * 0.85f, h * 0.7f)
             path.lineTo(w * 0.3f, h * 0.8f)
             path.close()
+        } else if (teeth) {
+            path.moveTo(w * 0.05f, h * 0.2f)
+            path.lineTo(w * 0.15f, h * 0.75f)
+            for (i in 0 until TEETH) {
+                val x = w * (0.2f + i * 0.17f)
+                path.lineTo(x, h * 0.75f)
+                path.lineTo(x + w * 0.04f, h * 0.5f)
+                path.lineTo(x + w * 0.08f, h * 0.75f)
+            }
+            path.lineTo(w * 0.85f, h * 0.75f)
+            path.lineTo(w * 0.95f, h * 0.2f)
         } else {
             path.moveTo(w * 0.1f, h * 0.65f)
             path.cubicTo(w * 0.35f, h * 0.25f, w * 0.6f, h * 0.85f, w * 0.9f, h * 0.4f)
         }
         canvas.drawPath(path, ink)
+    }
+
+    private companion object {
+        const val TEETH = 4
     }
 }

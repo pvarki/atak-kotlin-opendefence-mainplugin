@@ -46,8 +46,20 @@ class PositionTest {
         )
         assertTrue(Position.FIGHTING_POSITION.hasGatheringPoint)
         assertFalse(Position.GATHERING_POINT.hasGatheringPoint)
-        assertTrue(Position.ANTI_TANK_POSITION.sees)
+        assertTrue(Position.OBSERVATION_POST.sees)
+        assertFalse(Position.ANTI_TANK_POSITION.sees, "its firing area shows what it sees")
         assertFalse(Position.COPPER_LINE.sees)
+        assertTrue(Position.ANTI_TANK_POSITION.firingArea && Position.ALTERNATE_POSITION.firingArea)
+        assertFalse(Position.GATHERING_POINT.firingArea || Position.GUARD_POST.firingArea || Position.COVER_POINT.firingArea)
+        assertTrue(Position.GUARD_POST.sees)
+        assertTrue(Position.PATROL_LINE.coloured && !Position.FIBRE_LINE.coloured)
+        assertTrue(Position.COVER_POINT.internal && !Position.FIRING_POSITION.internal)
         assertEquals("5G", Position.CELLULAR.type)
+    }
+
+    @Test
+    fun `no two items look alike`() {
+        val symbols = Position.entries.mapNotNull { it.symbol(Identity.FRIEND)?.sidc }
+        assertEquals(symbols.size, symbols.toSet().size, "the anti-tank and the firing position above all")
     }
 }

@@ -7,13 +7,13 @@ enum class Geometry { POINT, LINE, AREA }
 enum class LineStyle { SOLID, DASHED, DOTTED }
 
 /** How the position picker groups its items: one sheet with a heading per group, so every item is one tap. */
-enum class PositionGroup { POSITIONS, POSTS, FIRES, POINTS, OBSTACLES, SIGNALS }
+enum class PositionGroup { POSITIONS, POSTS, FIRES, GUARDING, OBSTACLES, SIGNALS }
 
 /**
- * What the Position kind places: fighting positions, posts, fires, control points, obstacles and areas, and signals.
- * Most draw as an APP-6D symbol from [set] and [entity]; a line APP-6D has no graphic for (a fighting position, a
- * cable) is a plain line in its [style]. [short] starts the default name, e.g. `AS 1R/1J`; [type] goes in the APP-6D
- * type field where the symbol alone does not say it, e.g. `5G`.
+ * What the Position kind places: fighting positions, posts, fires, guarding, obstacles and areas, and signals.
+ * Most draw as an APP-6D symbol from [set] and [entity], no two alike; a line APP-6D has no graphic for (a fighting
+ * position, a patrol, a cable) is a plain line in its [style]. [short] starts the default name, e.g. `AS 1R/1J`; [type]
+ * goes in the APP-6D type field where the symbol alone does not say it, e.g. `5G`.
  */
 enum class Position(
     val group: PositionGroup,
@@ -28,25 +28,35 @@ enum class Position(
     ALTERNATE_POSITION(PositionGroup.POSITIONS, Geometry.LINE, null, null, "VAIHTO-AS", style = LineStyle.DASHED),
     SUPPLEMENTARY_POSITION(PositionGroup.POSITIONS, Geometry.LINE, null, null, "VARA-AS", style = LineStyle.DOTTED),
     GATHERING_POINT(PositionGroup.POSITIONS, Geometry.POINT, SymbolSet.CONTROL, "131400", "Y"),
-    SENTRY_POST(PositionGroup.POSTS, Geometry.POINT, SymbolSet.CONTROL, "160100", "VP"),
     OBSERVATION_POST(PositionGroup.POSTS, Geometry.POINT, SymbolSet.CONTROL, "160100", "OP"),
     LISTENING_POST(PositionGroup.POSTS, Geometry.POINT, SymbolSet.CONTROL, "160204", "LP"),
     FORWARD_OBSERVER(PositionGroup.POSTS, Geometry.POINT, SymbolSet.CONTROL, "160202", "FO"),
-    COMBAT_OUTPOST(PositionGroup.POSTS, Geometry.POINT, SymbolSet.CONTROL, "160205", "COP"),
     FIRING_POSITION(PositionGroup.FIRES, Geometry.POINT, SymbolSet.CONTROL, "250100", "TA"),
-    ANTI_TANK_POSITION(PositionGroup.FIRES, Geometry.POINT, SymbolSet.CONTROL, "250100", "PST-TA", type = "PST"),
-    CHECKPOINT(PositionGroup.POINTS, Geometry.POINT, SymbolSet.CONTROL, "130300", "CKP"),
-    CONTACT_POINT(PositionGroup.POINTS, Geometry.POINT, SymbolSet.CONTROL, "130500", "CP"),
+    ANTI_TANK_POSITION(PositionGroup.FIRES, Geometry.POINT, SymbolSet.LAND_EQUIPMENT, "111700", "PST-TA"), // its weapon
+    COVER_POINT(PositionGroup.FIRES, Geometry.POINT, SymbolSet.CONTROL, "160300", "PP"), // peitepiste: see [internal]
+    CHECKPOINT(PositionGroup.GUARDING, Geometry.POINT, SymbolSet.CONTROL, "130300", "CKP"),
+    MEETING_POINT(PositionGroup.GUARDING, Geometry.POINT, SymbolSet.CONTROL, "131100", "RVP"),
+    GUARD_POST(PositionGroup.GUARDING, Geometry.POINT, SymbolSet.CONTROL, "160205", "VP"),
+    PATROL_LINE(PositionGroup.GUARDING, Geometry.LINE, null, null, "PARTIO", style = LineStyle.SOLID),
     RESERVE_MINEFIELD(PositionGroup.OBSTACLES, Geometry.AREA, SymbolSet.CONTROL, "270707", "VARAMIIN"),
-    SUPPORT_AREA(PositionGroup.OBSTACLES, Geometry.AREA, SymbolSet.CONTROL, "150100", "TUKI"),
+    BASE(PositionGroup.OBSTACLES, Geometry.AREA, SymbolSet.CONTROL, "120500", "TUKIKOHTA"),
     SATCOM(PositionGroup.SIGNALS, Geometry.POINT, SymbolSet.LAND_UNIT, "111004", "SATCOM"),
     CELLULAR(PositionGroup.SIGNALS, Geometry.POINT, SymbolSet.LAND_UNIT, "111001", "5G", type = "5G"),
     COPPER_LINE(PositionGroup.SIGNALS, Geometry.LINE, null, null, "KUPARI", style = LineStyle.SOLID),
     FIBRE_LINE(PositionGroup.SIGNALS, Geometry.LINE, null, null, "KUITU", style = LineStyle.DASHED),
     ;
 
-    /** Whether the position's own view of the ground matters: a post, a firing position or a fighting position. */
-    val sees: Boolean get() = group == PositionGroup.POSTS || group == PositionGroup.FIRES || group == PositionGroup.POSITIONS
+    /** Whether a post's view all round matters, shown with ATAK's viewshed. */
+    val sees: Boolean get() = group == PositionGroup.POSTS || this == GUARD_POST
+
+    /** Whether it gets a firing area: a fighting position, and a firing or anti-tank position. */
+    val firingArea: Boolean get() = this == FIRING_POSITION || this == ANTI_TANK_POSITION || hasGatheringPoint
+
+    /** Whether it is drawn in a colour the user picks, e.g. one patrol's route apart from another's. */
+    val coloured: Boolean get() = this == PATROL_LINE
+
+    /** Whether it is for the unit's own use, such as a peitepiste: a purple point, not an APP-6D symbol. */
+    val internal: Boolean get() = this == COVER_POINT
 
     /** A fighting position gets a gathering point, its Y-piste, where the unit assembles before moving in. */
     val hasGatheringPoint: Boolean get() = group == PositionGroup.POSITIONS && geometry == Geometry.LINE

@@ -77,17 +77,18 @@ internal class MarkerLabels(
                 Position.ALTERNATE_POSITION -> R.string.position_alternate
                 Position.SUPPLEMENTARY_POSITION -> R.string.position_supplementary
                 Position.GATHERING_POINT -> R.string.position_gathering
-                Position.SENTRY_POST -> R.string.position_sentry
                 Position.OBSERVATION_POST -> R.string.position_op
                 Position.LISTENING_POST -> R.string.position_lp
                 Position.FORWARD_OBSERVER -> R.string.position_fo
-                Position.COMBAT_OUTPOST -> R.string.position_cop
                 Position.FIRING_POSITION -> R.string.position_firing
                 Position.ANTI_TANK_POSITION -> R.string.position_antitank
+                Position.COVER_POINT -> R.string.position_cover
                 Position.CHECKPOINT -> R.string.position_checkpoint
-                Position.CONTACT_POINT -> R.string.position_contact
+                Position.MEETING_POINT -> R.string.position_meeting
+                Position.GUARD_POST -> R.string.position_sentry
+                Position.PATROL_LINE -> R.string.position_patrol
                 Position.RESERVE_MINEFIELD -> R.string.position_minefield
-                Position.SUPPORT_AREA -> R.string.position_support
+                Position.BASE -> R.string.position_support
                 Position.SATCOM -> R.string.position_satcom
                 Position.CELLULAR -> R.string.position_cellular
                 Position.COPPER_LINE -> R.string.position_copper
@@ -101,7 +102,7 @@ internal class MarkerLabels(
                 PositionGroup.POSITIONS -> R.string.group_positions
                 PositionGroup.POSTS -> R.string.group_posts
                 PositionGroup.FIRES -> R.string.group_fires
-                PositionGroup.POINTS -> R.string.group_points
+                PositionGroup.GUARDING -> R.string.group_guarding
                 PositionGroup.OBSTACLES -> R.string.group_obstacles
                 PositionGroup.SIGNALS -> R.string.group_signals
             },

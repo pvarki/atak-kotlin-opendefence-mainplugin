@@ -23,6 +23,7 @@ internal abstract class MarkerTool(
     internal val engine: MarkerEngine,
     internal val drawMode: DrawMode,
     internal val pen: Pen,
+    internal val fire: FireEditor,
     internal val settings: Settings,
     title: Int,
     icon: Int,
@@ -100,6 +101,7 @@ internal abstract class MarkerTool(
         popup = null
         drawMode.stop()
         pen.stop()
+        fire.stop()
     }
 
     private fun open() {

@@ -1,6 +1,7 @@
 package fi.opendefence.atak.main.marker
 
 import android.app.Dialog
+import android.graphics.Color
 import android.text.InputFilter
 import android.view.Gravity
 import android.view.View
@@ -17,7 +18,9 @@ import com.atakmap.coremap.conversions.CoordinateFormat
 import com.atakmap.coremap.conversions.CoordinateFormatUtilities
 import com.atakmap.coremap.maps.coords.GeoPoint
 import fi.opendefence.atak.main.R
+import fi.opendefence.atak.main.core.fire.normal
 import fi.opendefence.atak.main.core.item.isMarkName
+import fi.opendefence.atak.main.core.relevance.bearingDegrees
 import fi.opendefence.atak.main.core.symbol.Echelon
 import fi.opendefence.atak.main.core.symbol.Equipment
 import fi.opendefence.atak.main.core.symbol.Geometry
@@ -28,6 +31,7 @@ import fi.opendefence.atak.main.core.symbol.MilSymbol
 import fi.opendefence.atak.main.core.symbol.Position
 import fi.opendefence.atak.main.core.symbol.Status
 import fi.opendefence.atak.main.core.symbol.SymbolSet
+import java.util.Locale
 
 /**
  * The marker popup, like symbols.army but simpler: the affiliation slider; the name above the marker; the marker in
@@ -60,6 +64,7 @@ internal class MarkerPopup(
     private var position: Position = tool.settings.recentPositions().firstOrNull() ?: Position.OBSERVATION_POST
     private var positionStatus = Status.PRESENT
     private var sight = true
+    private var colour = PATROL_COLOURS.first() // a patrol line's
 
     // Every mark belongs to a unit and has an owner: by default the unit picked, else my unit, and me.
     private var unitId: String? = last?.favourite?.unit ?: tool.myUnit()?.id
@@ -181,22 +186,36 @@ internal class MarkerPopup(
         middle.addView(kit, look.cellParams(1f))
     }
 
-    /** What can be seen from it, for a post or a position, and the item itself. */
+    /** A post's view all round, a fighting or firing position's firing area, or a patrol line's colour; and the item. */
     private fun renderPosition(middle: LinearLayout) {
+        val fires = position.firingArea
         val view =
-            look.cell(
-                context.getString(R.string.sight),
-                if (sight) SIGHT_LABEL else NONE,
-                { set { sight = !sight } },
-                selected = sight,
-            )
-        view.visibility = if (position.sees) View.VISIBLE else View.INVISIBLE
+            if (position.coloured) {
+                look.cell(context.getString(R.string.colour), SWATCH, ::chooseColour, tint = colour)
+            } else {
+                look.cell(
+                    context.getString(if (fires) R.string.firing_area else R.string.sight),
+                    if (!sight) {
+                        NONE
+                    } else if (fires) {
+                        context.getString(R.string.on)
+                    } else {
+                        SIGHT_LABEL
+                    },
+                    { set { sight = !sight } },
+                    selected = sight,
+                )
+            }
+        view.visibility = if (position.sees || fires || position.coloured) View.VISIBLE else View.INVISIBLE
         middle.addView(view, look.cellParams(1f))
         middle.addView(positionTile(position, hero = true, onClick = ::pickSymbol), look.cellParams(1.3f))
         middle.addView(Space(context), look.cellParams(1f)) // a plain View would take every pixel offered
     }
 
-    /** An item's icon: its APP-6D symbol for a point, a sample of its stroke for a line or an area. */
+    /**
+     * An item's icon as the map shows it: its APP-6D symbol, the symbol table's picture of an APP-6D line or area, a
+     * unit's own purple spot, or a sample of a plain line: a fighting position's teeth, a patrol's colour.
+     */
     private fun positionTile(
         item: Position,
         hero: Boolean = false,
@@ -205,12 +224,50 @@ internal class MarkerPopup(
     ): View {
         val label = if (hero) "${labels.position(item)} ›" else labels.position(item)
         val symbol = item.symbol(Identity.FRIEND)?.copy(status = positionStatus)
-        return if (item.geometry == Geometry.POINT && symbol != null) {
-            look.tile(symbol.sidc, label, if (hero) ICON_DP else TILE_DP, hero = hero, selected = selected, onClick = onClick)
-        } else {
-            look.strokeTile(item.geometry == Geometry.AREA, lineStyle(item), label, if (hero) ICON_DP else TILE_DP, hero, selected, onClick)
+        val size = if (hero) ICON_DP else TILE_DP
+        val stroke = {
+            val ink = if (item.coloured) colour else Look.ACCENT
+            look.strokeTile(
+                item.geometry == Geometry.AREA,
+                lineStyle(item),
+                label,
+                size,
+                hero,
+                selected,
+                ink,
+                item.hasGatheringPoint,
+                onClick,
+            )
+        }
+        return when {
+            item.internal -> {
+                look.tile("", label, size, hero, selected, look.dot(PURPLE), onClick)
+            }
+
+            symbol == null -> {
+                stroke()
+            }
+
+            item.geometry == Geometry.POINT -> {
+                look.tile(symbol.sidc, label, size, hero = hero, selected = selected, onClick = onClick)
+            }
+
+            else -> {
+                engine.preview(symbol.sidc, look.dp(size))?.let { look.tile(symbol.sidc, label, size, hero, selected, it, onClick) }
+                    ?: stroke()
+            }
         }
     }
+
+    /** A patrol line's colour, as swatches: one tap. */
+    private fun chooseColour() =
+        choose(PATROL_COLOURS.size / 2) { done ->
+            PATROL_COLOURS.map { c ->
+                look.tile("", "", SWATCH_DP, selected = c == colour, icon = look.dot(c, SWATCH_DP)) { done { colour = c } }.apply {
+                    contentDescription = String.format(Locale.ROOT, "#%06X", c and RGB)
+                }
+            }
+        }
 
     /** One sheet: what this device used recently, then every item under its group's heading; each is one tap. */
     private fun choosePosition() {
@@ -487,18 +544,24 @@ internal class MarkerPopup(
         }
     }
 
-    /** A point by a tap or MGRS, a line or an area with the pen; then what it sees, and a fighting position's Y-piste. */
+    /**
+     * A point by a tap or MGRS, a line or an area with the pen. Then a post's view all round, or a fighting or firing
+     * position's firing area, and a fighting position's Y-piste.
+     */
     private fun placePosition(name: String?) {
         val item = position
         val label = defaultName()
         val unit = unitLabel()
         tool.settings.recordPosition(item)
         val symbol = item.symbol(Identity.FRIEND)?.copy(status = positionStatus)
+        val fires = sight && item.firingArea
         if (item.geometry == Geometry.POINT && symbol != null) {
-            val mark = Mark(symbol, label, engine.newUid(), name, item.type, owner = owner, unit = unitId)
+            val spot = if (item.internal) PURPLE else null // a peitepiste: for the unit itself, plainly not a symbol
+            val mark = Mark(symbol, label, engine.newUid(), name, item.type, owner = owner, unit = unitId, colour = spot)
             val put = { at: GeoPoint, heading: Int? ->
                 engine.send(mark.copy(heading = heading), at)
                 if (sight && item.sees) engine.showViewshed(mark.uid, at, SIGHT_RADIUS)
+                if (fires) tool.fire.start(listOf(at), (heading ?: 0).toDouble()) { it?.let { set -> sendFiringArea(set, name ?: label) } }
             }
             typedAt?.let { return put(it, null) }
             tool.drawMode.start(symbol.sidc, airborne = false, speeds = false) { at, heading, _ -> put(at, heading) }
@@ -506,11 +569,37 @@ internal class MarkerPopup(
         }
         val area = item.geometry == Geometry.AREA
         tool.pen.start(closed = area) { points ->
-            val uid = engine.newUid()
-            engine.sendShape(MarkShape(points, area, symbol, lineStyle(item), label, uid, name, owner, unitId))
-            if (sight && item.sees) engine.showViewshed(uid, points[points.size / 2], SIGHT_RADIUS) // from its middle
-            if (item.hasGatheringPoint) placeGatheringPoint(unit)
+            val send = { line: List<GeoPoint> ->
+                val ink = if (item.coloured) colour else null
+                engine.sendShape(MarkShape(line, area, symbol, lineStyle(item), label, engine.newUid(), name, owner, unitId, ink))
+                if (item.hasGatheringPoint) placeGatheringPoint(unit)
+            }
+            if (!fires) return@start send(points)
+            // A fighting position's symbol shows its firing area's limits, so it goes out once they are set.
+            tool.fire.start(points, ahead(points)) { set ->
+                send(set?.symbol ?: points)
+                set?.let { sendFiringArea(it, name ?: label) }
+            }
         }
+    }
+
+    /** A firing area's outline for everyone, and the ground its position sees in it for this device. */
+    private fun sendFiringArea(
+        set: FireEditor.Result,
+        position: String,
+    ) {
+        val label = "$AREA $position"
+        engine.sendShape(
+            MarkShape(set.outline, true, null, Shape.BASIC_LINE_STYLE_SOLID, label, engine.newUid(), owner = owner, unit = unitId),
+        )
+        engine.showSeen(set.seen)
+    }
+
+    /** Where a drawn line faces to start with: left of the way it was drawn, as when drawn left to right facing the enemy. */
+    private fun ahead(line: List<GeoPoint>): Double {
+        val a = line.first()
+        val b = line.last()
+        return normal(bearingDegrees(a.latitude, a.longitude, b.latitude, b.longitude) - QUARTER)
     }
 
     /** Right after a fighting position: its Y-piste, where the unit gathers before moving in. Cancel skips it. */
@@ -548,6 +637,23 @@ internal class MarkerPopup(
     private companion object {
         const val SIGHT_RADIUS = 2000.0 // metres
         const val SIGHT_LABEL = "2 km"
+        const val SWATCH = "⬤"
+        const val SWATCH_DP = 36
+        const val RGB = 0xFFFFFF
+        val PURPLE = Color.rgb(0xAF, 0x52, 0xDE) // iOS purple, the owner's colour for what is the unit's own
+
+        // A patrol's line: red, orange, yellow, green, teal and white; not blue (friendly) nor purple (the unit's own).
+        val PATROL_COLOURS =
+            listOf(
+                Color.rgb(0xFF, 0x3B, 0x30),
+                Color.rgb(0xFF, 0x95, 0x00),
+                Color.rgb(0xFF, 0xCC, 0x00),
+                Color.rgb(0x34, 0xC7, 0x59),
+                Color.rgb(0x30, 0xB0, 0xC7),
+                Color.WHITE,
+            )
+        const val AREA = "TULIALUE" // a firing area's name before its position's, as on a Finnish map
+        const val QUARTER = 90.0
         const val RECENT_SHOWN = 4
         const val POSITION_COLUMNS = 3
         const val TILE_DP = 40
