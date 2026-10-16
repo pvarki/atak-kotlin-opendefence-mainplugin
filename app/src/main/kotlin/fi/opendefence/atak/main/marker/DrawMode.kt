@@ -1,0 +1,227 @@
+package fi.opendefence.atak.main.marker
+
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.PointF
+import android.graphics.RectF
+import android.graphics.Typeface
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.ViewConfiguration
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.RelativeLayout
+import com.atakmap.android.maps.MapView
+import com.atakmap.android.toolbar.widgets.TextContainer
+import com.atakmap.coremap.maps.coords.GeoPoint
+import fi.opendefence.atak.main.R
+import fi.opendefence.atak.main.core.item.Speed
+import fi.opendefence.atak.main.core.relevance.bearingDegrees
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.sin
+
+/**
+ * Draw mode, the same in every ODMain tool: the map darkens and ATAK's prompt says what to do. Where the finger lands is
+ * where the mark goes; swiping from there points it, and the longer the swipe, the faster it moves. Cancel leaves.
+ */
+internal class DrawMode(
+    private val context: Context,
+    private val engine: MarkerEngine,
+) {
+    private var overlay: Overlay? = null
+
+    /** [onPlace] gets the position, and the heading and speed when the user swiped. */
+    fun start(
+        sidc: String,
+        airborne: Boolean,
+        onPlace: (GeoPoint, Int?, Speed?) -> Unit,
+    ) {
+        stop()
+        val map = MapView.getMapView()
+        // The first layout above the map that stacks its children; the map's own parent lays them side by side.
+        val host =
+            generateSequence(map.parent) { it.parent }
+                .filterIsInstance<ViewGroup>()
+                .firstOrNull { it is FrameLayout || it is RelativeLayout } ?: return
+        val view = Overlay(map, sidc, airborne, onPlace)
+        host.addView(view, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        overlay = view
+        TextContainer.getInstance().displayPrompt(context.getString(R.string.draw_prompt))
+    }
+
+    fun stop() {
+        val view = overlay ?: return
+        overlay = null
+        (view.parent as? ViewGroup)?.removeView(view)
+        TextContainer.getInstance().closePrompt()
+    }
+
+    private inner class Overlay(
+        private val map: MapView,
+        sidc: String,
+        private val airborne: Boolean,
+        private val onPlace: (GeoPoint, Int?, Speed?) -> Unit,
+    ) : FrameLayout(context) {
+        private val icon = engine.icon(sidc, engine.dp(ICON_DP))
+        private val slop = ViewConfiguration.get(context).scaledTouchSlop
+        private val bands = Speed.scale(airborne)
+        private val line =
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.WHITE
+                strokeWidth = engine.dp(4).toFloat()
+                strokeCap = Paint.Cap.ROUND
+                style = Paint.Style.STROKE
+            }
+        private val head = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
+        private val box = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(0xD0, 0x20, 0x24, 0x2A) }
+        private val text =
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                textSize = engine.dp(14).toFloat()
+                color = Color.LTGRAY
+            }
+        private val current =
+            Paint(text).apply {
+                color = Color.rgb(0x7F, 0xC8, 0xFF)
+                typeface = Typeface.DEFAULT_BOLD
+            }
+        private var down: PointF? = null
+        private var downGeo: GeoPoint? = null
+        private var finger = PointF()
+        private var swiping = false
+
+        init {
+            setWillNotDraw(false)
+            setBackgroundColor(DIM)
+            addView(
+                engine.chip(context.getString(R.string.cancel), ::stop),
+                LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END).apply {
+                    val m = engine.dp(16)
+                    setMargins(m, m, m, m)
+                },
+            )
+        }
+
+        override fun onTouchEvent(event: MotionEvent): Boolean {
+            finger = PointF(event.x, event.y)
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    down = PointF(event.x, event.y)
+                    downGeo = engine.groundAt(onMap(finger))
+                    swiping = false
+                }
+
+                MotionEvent.ACTION_MOVE -> {
+                    swiping = swiping || length() > slop
+                }
+
+                MotionEvent.ACTION_UP -> {
+                    performClick() // lifting the finger places, like a click
+                    finish()
+                }
+
+                MotionEvent.ACTION_CANCEL -> {
+                    down = null
+                }
+            }
+            invalidate()
+            return true
+        }
+
+        override fun performClick(): Boolean = super.performClick()
+
+        private fun finish() {
+            val at = downGeo ?: return
+            val speed = if (swiping) Speed.forSwipe(length() / engine.dp(1), STEP_DP, airborne) else null
+            val to = if (speed?.moving == true) engine.groundAt(onMap(finger)) else null
+            val heading = to?.let { bearingDegrees(at.latitude, at.longitude, it.latitude, it.longitude) }
+            stop()
+            // A swipe off the globe has no heading: the mark is placed, without movement.
+            onPlace(at, heading, speed.takeIf { heading != null || it?.moving == false })
+        }
+
+        private fun length(): Float = down?.let { hypot(finger.x - it.x, finger.y - it.y) } ?: 0f
+
+        /** This view's point on the map view, which it covers but need not start at. */
+        private fun onMap(point: PointF): PointF {
+            val mine = IntArray(2).also(::getLocationOnScreen)
+            val theirs = IntArray(2).also(map::getLocationOnScreen)
+            return PointF(point.x + mine[0] - theirs[0], point.y + mine[1] - theirs[1])
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            val from = down ?: return
+            if (swiping) {
+                canvas.drawLine(from.x, from.y, finger.x, finger.y, line)
+                arrowHead(canvas, from)
+                speedBox(canvas, Speed.forSwipe(length() / engine.dp(1), STEP_DP, airborne))
+            }
+            icon?.let {
+                val half = engine.dp(ICON_DP) / 2
+                it.setBounds(from.x.toInt() - half, from.y.toInt() - half, from.x.toInt() + half, from.y.toInt() + half)
+                it.draw(canvas)
+            }
+        }
+
+        private fun arrowHead(
+            canvas: Canvas,
+            from: PointF,
+        ) {
+            val angle = atan2(finger.y - from.y, finger.x - from.x)
+            val size = engine.dp(16).toFloat()
+            val path =
+                Path().apply {
+                    moveTo(finger.x, finger.y)
+                    lineTo(finger.x - size * cos(angle - WING), finger.y - size * sin(angle - WING))
+                    lineTo(finger.x - size * cos(angle + WING), finger.y - size * sin(angle + WING))
+                    close()
+                }
+            canvas.drawPath(path, head)
+        }
+
+        /** Bottom left: every band, the one the swipe has reached highlighted. */
+        private fun speedBox(
+            canvas: Canvas,
+            speed: Speed,
+        ) {
+            val pad = engine.dp(12).toFloat()
+            val row = text.textSize * 1.4f
+            val labels = bands.map { context.getString(label(it)) }
+            val width = labels.maxOf { current.measureText(it) } + 2 * pad
+            val height = row * labels.size + 2 * pad
+            val bottom = this.height - engine.dp(16).toFloat()
+            val left = engine.dp(16).toFloat()
+            canvas.drawRoundRect(RectF(left, bottom - height, left + width, bottom), pad, pad, box)
+            labels.forEachIndexed { i, label ->
+                val baseline = bottom - height + pad + row * (i + 1) - row * 0.3f
+                canvas.drawText(label, left + pad, baseline, if (bands[i] == speed) current else text)
+            }
+        }
+    }
+
+    private companion object {
+        const val ICON_DP = 40
+        const val STEP_DP = 40f // swipe length per speed band
+        const val WING = 0.5f // arrowhead half-angle, radians
+        val DIM = Color.argb(0x50, 0, 0, 0)
+
+        fun label(speed: Speed): Int =
+            when (speed) {
+                Speed.STATIONARY, Speed.AIR_STATIONARY -> R.string.speed_stationary
+                Speed.SLOW -> R.string.speed_slow
+                Speed.RUNNING -> R.string.speed_running
+                Speed.DRIVING_SLOW -> R.string.speed_driving_slow
+                Speed.DRIVING -> R.string.speed_driving
+                Speed.DRIVING_FAST -> R.string.speed_driving_fast
+                Speed.AIR_SLOW -> R.string.speed_air_slow
+                Speed.QUICK -> R.string.speed_quick
+                Speed.FAST -> R.string.speed_fast
+                Speed.FASTMOVER -> R.string.speed_fastmover
+            }
+    }
+}

@@ -7,6 +7,7 @@ import fi.opendefence.atak.main.config.Settings
 import fi.opendefence.atak.main.core.PluginLog
 import fi.opendefence.atak.main.enemy.EnemyTool
 import fi.opendefence.atak.main.friendly.FriendlyTool
+import fi.opendefence.atak.main.marker.DrawMode
 import fi.opendefence.atak.main.marker.MarkerEngine
 import fi.opendefence.atak.main.marker.MarkerTool
 import gov.tak.api.plugin.IPlugin
@@ -28,16 +29,17 @@ class MainPlugin(
     private val log = PluginLog(TAG)
     private val detailHandler = OdmainDetailHandler(log)
     private val engine = MarkerEngine(context, log)
-    private var settings: Settings? = null
+    private val drawMode = DrawMode(context, engine)
     private var tools: List<MarkerTool> = emptyList()
+    private var toolbarSlot: ToolbarSlot? = null
 
     override fun onStart() {
         CotDetailManager.getInstance().registerHandler(detailHandler)
         // Built here, not in the constructor: they read ATAK's map and preferences, which exist once ATAK starts us.
-        val started = Settings(log, ::refreshAll).also { it.start() }
-        settings = started
-        tools = listOf(EnemyTool(context, ui, engine, started), FriendlyTool(context, ui, engine, started))
+        val settings = Settings(log)
+        tools = listOf(EnemyTool(context, engine, drawMode, settings), FriendlyTool(context, engine, drawMode, settings))
         tools.forEach { ui?.addToolbarItem(it.toolbarItem) }
+        toolbarSlot = ToolbarSlot(tools.map { it.identifier }, settings, log).also { it.start() } // Enemy first
         log.info("started")
     }
 
@@ -47,13 +49,11 @@ class MainPlugin(
             ui?.removeToolbarItem(it.toolbarItem)
         }
         tools = emptyList()
-        settings?.stop()
-        settings = null
+        toolbarSlot?.stop()
+        toolbarSlot = null
         CotDetailManager.getInstance().unregisterHandler(detailHandler)
         log.info("stopped")
     }
-
-    private fun refreshAll() = tools.forEach { it.refresh() }
 
     private companion object {
         const val TAG = "OdMain"
