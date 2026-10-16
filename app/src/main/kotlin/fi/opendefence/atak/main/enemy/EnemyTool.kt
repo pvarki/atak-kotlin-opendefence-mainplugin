@@ -3,9 +3,7 @@ package fi.opendefence.atak.main.enemy
 import android.content.Context
 import fi.opendefence.atak.main.R
 import fi.opendefence.atak.main.config.Settings
-import fi.opendefence.atak.main.core.palette.PaletteEntry
 import fi.opendefence.atak.main.core.symbol.Identity
-import fi.opendefence.atak.main.core.symbol.MilSymbol
 import fi.opendefence.atak.main.marker.DrawMode
 import fi.opendefence.atak.main.marker.Favourite
 import fi.opendefence.atak.main.marker.MarkerEngine
@@ -32,9 +30,4 @@ internal class EnemyTool(
         val recent = settings.recents(identity).filter { r -> admin.none { it.symbol.sidc == r.symbol.sidc } }
         return (admin + recent).map { Favourite(it.symbol, it.label) }
     }
-
-    override fun placed(
-        symbol: MilSymbol,
-        label: String,
-    ) = settings.recordUse(PaletteEntry(symbol, label))
 }

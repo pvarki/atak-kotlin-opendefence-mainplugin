@@ -55,14 +55,15 @@ internal data class Mark(
 
 /**
  * The marker engine every marker tool shares: sending a mark (a new uid adds it, the same uid moves it everywhere), the
- * ground under a screen point, ATAK-rendered symbol icons, and the compact widgets the popups are built from. Marks are
+ * ground under a screen point, ATAK-rendered symbol icons, and the [look] the popups are built from. Marks are
  * standard CoT, with type and direction also as APP-6 modifiers so every TAK client draws them, plus `__odmain`.
  */
 internal class MarkerEngine(
     private val context: Context,
     private val log: PluginLog,
 ) {
-    private val density = context.resources.displayMetrics.density
+    /** The widgets every popup is built from. */
+    val look = Look(context, this)
 
     fun newUid(): String = "odmain-${UUID.randomUUID()}"
 
@@ -101,117 +102,6 @@ internal class MarkerEngine(
         val icon = SymbologyProvider.renderSinglePointIcon(sidc, AttributeSet(), hints) ?: return null
         val bitmap = MarshalManager.marshal(icon, Bitmap::class.java, AndroidBitmap::class.java) ?: return null
         return BitmapDrawable(context.resources, bitmap)
-    }
-
-    /** A symbol tile: the icon, [iconDp] large, with a short label under it. */
-    fun tile(
-        sidc: String,
-        label: String,
-        iconDp: Int,
-        onClick: () -> Unit,
-    ): Button =
-        chip(label, onClick).apply {
-            textSize = 12f // sp
-            setLines(2) // the same height whatever the label, so rows and the popup stay put
-            icon(sidc, dp(iconDp))?.let { setCompoundDrawablesWithIntrinsicBounds(null, it, null, null) }
-            setPadding(dp(4), dp(6), dp(4), dp(6))
-        }
-
-    /** A small rounded button. At least 44 dp tall, for gloves. [strong] fills it, for the one action that moves on. */
-    fun chip(
-        label: String,
-        onClick: () -> Unit,
-        strong: Boolean = false,
-    ): Button =
-        Button(context).apply {
-            text = label
-            isAllCaps = false
-            textSize = 14f // sp
-            gravity = Gravity.CENTER
-            minHeight = dp(44)
-            minimumHeight = dp(44)
-            minWidth = 0
-            minimumWidth = 0
-            setTextColor(if (strong) Color.BLACK else Color.WHITE)
-            background = rounded(if (strong) STRONG else CHIP)
-            setPadding(dp(10), 0, dp(10), 0)
-            setOnClickListener(
-                object : View.OnClickListener {
-                    override fun onClick(v: View) = onClick()
-                },
-            )
-        }
-
-    /**
-     * A segmented slider, like iOS: a pill with one segment per option; the selected one is the knob, filled with its
-     * colour. A tap on another segment selects it.
-     */
-    fun segmented(
-        options: List<Pair<String, Int>>,
-        selected: Int,
-        onSelect: (Int) -> Unit,
-    ): View {
-        val track =
-            LinearLayout(context).apply {
-                orientation = LinearLayout.HORIZONTAL
-                background = rounded(CHIP, 22)
-                setPadding(dp(3), dp(3), dp(3), dp(3))
-            }
-        options.forEachIndexed { index, (label, colour) ->
-            val on = index == selected
-            val knob =
-                TextView(context).apply {
-                    text = label
-                    textSize = 15f // sp
-                    gravity = Gravity.CENTER
-                    minHeight = dp(38)
-                    setTextColor(if (on) Color.BLACK else Color.LTGRAY)
-                    if (on) background = rounded(colour, 19)
-                    setOnClickListener(
-                        object : View.OnClickListener {
-                            override fun onClick(v: View) {
-                                if (!on) onSelect(index)
-                            }
-                        },
-                    )
-                }
-            track.addView(knob, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        }
-        return track
-    }
-
-    fun dp(value: Int): Int = (value * density).toInt()
-
-    /** [dp] wide, or the screen less a margin when that is narrower: portrait phones. */
-    fun dialogWidth(dp: Int): Int =
-        minOf(
-            dp(dp),
-            MapView
-                .getMapView()
-                .context.resources.displayMetrics.widthPixels - dp(16),
-        )
-
-    /** A full-width row in a popup, a little apart from the one above; [wrap] keeps it as wide as its content. */
-    fun rowParams(wrap: Boolean = false) =
-        LinearLayout
-            .LayoutParams(
-                if (wrap) ViewGroup.LayoutParams.WRAP_CONTENT else ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            ).apply { topMargin = dp(6) }
-
-    /** A cell in a row, sharing its width by [weight]. */
-    fun cellParams(weight: Float) =
-        LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, weight).apply {
-            val m = dp(3)
-            setMargins(m, 0, m, 0)
-        }
-
-    private fun rounded(
-        colour: Int,
-        radius: Int = 10,
-    ) = GradientDrawable().apply {
-        setColor(colour)
-        cornerRadius = dp(radius).toFloat()
     }
 
     private fun event(
@@ -278,7 +168,5 @@ internal class MarkerEngine(
     private companion object {
         const val LIFETIME_MINUTES = 30 // ENEMY_OBSERVATION_LIFETIME_MS
         const val KMH_PER_MS = 3.6
-        val CHIP = Color.rgb(0x3A, 0x3F, 0x47)
-        val STRONG = Color.rgb(0x7F, 0xC8, 0xFF)
     }
 }

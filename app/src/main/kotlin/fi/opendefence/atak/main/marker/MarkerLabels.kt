@@ -13,13 +13,32 @@ import fi.opendefence.atak.main.core.symbol.Status
 internal class MarkerLabels(
     private val context: Context,
 ) {
-    /** What the size button offers, in order. APP-6D has no echelon for one person: an individual has no size mark. */
-    val sizes: List<Echelon> = SIZES.map { it.first }
+    /** What the size choice offers, smallest first. APP-6D has no mark for one person: an individual has none. */
+    val sizes: List<Echelon> =
+        listOf(
+            Echelon.NONE,
+            Echelon.TEAM,
+            Echelon.SQUAD,
+            Echelon.PLATOON,
+            Echelon.COMPANY,
+            Echelon.BATTALION,
+            Echelon.REGIMENT,
+            Echelon.BRIGADE,
+        )
 
-    fun size(echelon: Echelon): String {
-        val name = if (echelon == Echelon.SECTION) R.string.echelon_section else SIZES.first { it.first == echelon }.second
-        return "${context.getString(name)} ${glyph(echelon)}".trim()
-    }
+    /** The APP-6D size mark, e.g. •••, as drawn above the frame; empty for none. */
+    fun size(echelon: Echelon): String =
+        when (echelon) {
+            Echelon.NONE -> ""
+            Echelon.TEAM -> "Ø"
+            Echelon.SQUAD -> "•"
+            Echelon.SECTION -> "••"
+            Echelon.PLATOON -> "•••"
+            Echelon.COMPANY -> "I"
+            Echelon.BATTALION -> "II"
+            Echelon.REGIMENT -> "III"
+            Echelon.BRIGADE -> "X"
+        }
 
     fun status(status: Status): String =
         context.getString(
@@ -64,31 +83,4 @@ internal class MarkerLabels(
             Equipment.TRUCK -> context.getString(R.string.equipment_truck)
             else -> equipment.type.orEmpty()
         }
-
-    private companion object {
-        val SIZES =
-            listOf(
-                Echelon.NONE to R.string.echelon_individual,
-                Echelon.TEAM to R.string.echelon_team,
-                Echelon.SQUAD to R.string.echelon_squad,
-                Echelon.PLATOON to R.string.echelon_platoon,
-                Echelon.COMPANY to R.string.echelon_company,
-                Echelon.BATTALION to R.string.echelon_battalion,
-                Echelon.REGIMENT to R.string.echelon_regiment,
-                Echelon.BRIGADE to R.string.echelon_brigade,
-            )
-
-        fun glyph(echelon: Echelon): String =
-            when (echelon) {
-                Echelon.NONE -> ""
-                Echelon.TEAM -> "Ø"
-                Echelon.SQUAD -> "•"
-                Echelon.SECTION -> "••"
-                Echelon.PLATOON -> "•••"
-                Echelon.COMPANY -> "I"
-                Echelon.BATTALION -> "II"
-                Echelon.REGIMENT -> "III"
-                Echelon.BRIGADE -> "X"
-            }
-    }
 }

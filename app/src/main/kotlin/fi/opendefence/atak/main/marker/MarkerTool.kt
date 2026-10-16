@@ -3,6 +3,8 @@ package fi.opendefence.atak.main.marker
 import android.content.Context
 import android.graphics.drawable.Drawable
 import fi.opendefence.atak.main.config.Settings
+import fi.opendefence.atak.main.core.palette.PaletteEntry
+import fi.opendefence.atak.main.core.symbol.Equipment
 import fi.opendefence.atak.main.core.symbol.Identity
 import fi.opendefence.atak.main.core.symbol.MilSymbol
 import gov.tak.api.commons.graphics.Bitmap
@@ -47,10 +49,20 @@ internal abstract class MarkerTool(
 
     internal open fun identityChanged(identity: Identity) = Unit
 
-    internal open fun placed(
+    /** A mark was placed: it becomes the type this tool offers first next time. */
+    internal fun placed(
         symbol: MilSymbol,
         label: String,
-    ) = Unit
+        equipment: Equipment?,
+    ) = settings.recordUse(PaletteEntry(symbol, label), equipment)
+
+    /** The type placed last for [identity], as its favourite if it is one, and its equipment; null before the first. */
+    internal fun lastMade(identity: Identity): Pair<Favourite, Equipment?>? {
+        val last = settings.recents(identity).firstOrNull() ?: return null
+        val favourite =
+            favourites(identity).firstOrNull { it.symbol == last.symbol && it.label == last.label } ?: Favourite(last.symbol, last.label)
+        return favourite to settings.lastEquipment(identity)?.takeIf { it in Equipment.forSymbol(last.symbol) }
+    }
 
     fun stop() {
         popup?.dismiss()

@@ -9,12 +9,6 @@
     <string name="modifiers">Lisämerkit</string>
     <string name="cancel">Peruuta</string>
     <string name="size">Koko</string>
-    <string name="echelon_team">Partio</string>
-    <string name="echelon_squad">Ryhmä</string>
-    <string name="echelon_section">Puolijoukkue</string>
-    <string name="echelon_platoon">Joukkue</string>
-    <string name="echelon_company">Komppania</string>
-    <string name="echelon_battalion">Pataljoona</string>
     <string name="draw_prompt">Napauta karttaa sijoittaaksesi merkin. Pyyhkäise kohdasta näyttääksesi suunnan.</string>
     <string name="speed_stationary">PAIKALLAAN</string>
     <string name="speed_slow">HIDAS &lt; 5 km/h</string>
@@ -30,9 +24,6 @@
     <string name="status_anticipated">Ennakoitu</string>
     <string name="status_present">Todettu</string>
     <string name="status_destroyed">Tuhottu</string>
-    <string name="echelon_individual">Yksittäinen</string>
-    <string name="echelon_regiment">Taisteluosasto</string>
-    <string name="echelon_brigade">Suurempi</string>
     <string name="indicator_hq">Esikunta</string>
     <string name="indicator_task_force">Tehtäväosasto</string>
     <string name="indicator_dummy">Harhautus tai vale</string>

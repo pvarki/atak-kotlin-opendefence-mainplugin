@@ -1,15 +1,13 @@
 package fi.opendefence.atak.main.marker
 
-import android.app.AlertDialog
+import android.app.Dialog
 import android.content.Context
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
-import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import com.atakmap.android.maps.MapView
 import fi.opendefence.atak.main.R
 import fi.opendefence.atak.main.core.symbol.Identity
 import fi.opendefence.atak.main.core.symbol.MilSymbol
@@ -28,51 +26,39 @@ internal data class Favourite(
 /** What tapping the marker opens: the favourites as tiles, and a search over every point symbol ATAK knows. */
 internal class SymbolPicker(
     private val context: Context,
-    private val engine: MarkerEngine,
+    private val look: Look,
 ) {
     fun show(
         favourites: List<Favourite>,
         identity: Identity,
         onPick: (Favourite) -> Unit,
     ) {
-        val grid = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        val results = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         val searchBox =
-            EditText(context).apply {
-                hint = context.getString(R.string.search_symbols)
-                setSingleLine()
+            look.field(context.getString(R.string.search_symbols)).apply {
                 imeOptions = EditorInfo.IME_ACTION_SEARCH or EditorInfo.IME_FLAG_NO_EXTRACT_UI
             }
         val body =
             LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
-                val pad = engine.dp(12)
-                setPadding(pad, pad, pad, pad)
-                addView(searchBox)
+                addView(look.fieldRow(searchBox))
                 addView(
-                    ScrollView(context).apply { addView(grid) },
-                    LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, engine.dp(GRID_DP)),
+                    ScrollView(context).apply { addView(results) },
+                    LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, look.dp(GRID_DP)),
                 )
             }
-        val shown = AlertDialog.Builder(MapView.getMapView().context).setView(body).create()
+        lateinit var sheet: Dialog
 
         fun fill(options: List<Favourite>) {
-            grid.removeAllViews()
-            options.chunked(COLUMNS).forEach { chunk ->
-                val line =
-                    LinearLayout(context).apply {
-                        weightSum = COLUMNS.toFloat()
-                        isBaselineAligned = false
+            results.removeAllViews()
+            val tiles =
+                options.map { option ->
+                    look.tile(option.symbol.sidc, option.label, TILE_DP) {
+                        sheet.dismiss()
+                        onPick(option)
                     }
-                chunk.forEach { option ->
-                    val tile =
-                        engine.tile(option.symbol.sidc, option.label, TILE_DP) {
-                            shown.dismiss()
-                            onPick(option)
-                        }
-                    line.addView(tile, engine.cellParams(1f))
                 }
-                grid.addView(line, engine.rowParams())
-            }
+            results.addView(look.grid(tiles, COLUMNS))
         }
         searchBox.addTextChangedListener(
             object : TextWatcher {
@@ -96,9 +82,8 @@ internal class SymbolPicker(
                 ) = Unit
             },
         )
+        sheet = look.sheet(body, WIDTH_DP)
         fill(favourites)
-        shown.show()
-        shown.window?.setLayout(engine.dialogWidth(WIDTH_DP), ViewGroup.LayoutParams.WRAP_CONTENT)
     }
 
     private fun search(
@@ -116,7 +101,7 @@ internal class SymbolPicker(
 
     private companion object {
         const val WIDTH_DP = 440
-        const val GRID_DP = 220
+        const val GRID_DP = 240
         const val TILE_DP = 40
         const val COLUMNS = 4
         const val MAX_RESULTS = 24

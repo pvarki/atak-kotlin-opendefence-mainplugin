@@ -33,6 +33,7 @@ internal class DrawMode(
     private val context: Context,
     private val engine: MarkerEngine,
 ) {
+    private val look = engine.look
     private var overlay: Overlay? = null
 
     /** [onPlace] gets the position, and the heading and speed when the user swiped. */
@@ -67,26 +68,26 @@ internal class DrawMode(
         private val airborne: Boolean,
         private val onPlace: (GeoPoint, Int?, Speed?) -> Unit,
     ) : FrameLayout(context) {
-        private val icon = engine.icon(sidc, engine.dp(ICON_DP))
+        private val icon = engine.icon(sidc, look.dp(ICON_DP))
         private val slop = ViewConfiguration.get(context).scaledTouchSlop
         private val bands = Speed.scale(airborne)
         private val line =
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.WHITE
-                strokeWidth = engine.dp(4).toFloat()
+                strokeWidth = look.dp(4).toFloat()
                 strokeCap = Paint.Cap.ROUND
                 style = Paint.Style.STROKE
             }
         private val head = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
-        private val box = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(0xD0, 0x20, 0x24, 0x2A) }
+        private val box = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(0xE6, 0x1C, 0x1C, 0x1E) }
         private val text =
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                textSize = engine.dp(14).toFloat()
-                color = Color.LTGRAY
+                textSize = look.dp(14).toFloat()
+                color = Look.MUTED
             }
         private val current =
             Paint(text).apply {
-                color = Color.rgb(0x7F, 0xC8, 0xFF)
+                color = Look.ACCENT
                 typeface = Typeface.DEFAULT_BOLD
             }
         private var down: PointF? = null
@@ -98,9 +99,9 @@ internal class DrawMode(
             setWillNotDraw(false)
             setBackgroundColor(DIM)
             addView(
-                engine.chip(context.getString(R.string.cancel), ::stop),
+                look.chip(context.getString(R.string.cancel), ::stop),
                 LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END).apply {
-                    val m = engine.dp(16)
+                    val m = look.dp(16)
                     setMargins(m, m, m, m)
                 },
             )
@@ -136,7 +137,7 @@ internal class DrawMode(
 
         private fun finish() {
             val at = downGeo ?: return
-            val speed = if (swiping) Speed.forSwipe(length() / engine.dp(1), STEP_DP, airborne) else null
+            val speed = if (swiping) Speed.forSwipe(length() / look.dp(1), STEP_DP, airborne) else null
             val to = if (speed?.moving == true) engine.groundAt(onMap(finger)) else null
             val heading = to?.let { bearingDegrees(at.latitude, at.longitude, it.latitude, it.longitude) }
             stop()
@@ -159,10 +160,10 @@ internal class DrawMode(
             if (swiping) {
                 canvas.drawLine(from.x, from.y, finger.x, finger.y, line)
                 arrowHead(canvas, from)
-                speedBox(canvas, Speed.forSwipe(length() / engine.dp(1), STEP_DP, airborne))
+                speedBox(canvas, Speed.forSwipe(length() / look.dp(1), STEP_DP, airborne))
             }
             icon?.let {
-                val half = engine.dp(ICON_DP) / 2
+                val half = look.dp(ICON_DP) / 2
                 it.setBounds(from.x.toInt() - half, from.y.toInt() - half, from.x.toInt() + half, from.y.toInt() + half)
                 it.draw(canvas)
             }
@@ -173,7 +174,7 @@ internal class DrawMode(
             from: PointF,
         ) {
             val angle = atan2(finger.y - from.y, finger.x - from.x)
-            val size = engine.dp(16).toFloat()
+            val size = look.dp(16).toFloat()
             val path =
                 Path().apply {
                     moveTo(finger.x, finger.y)
@@ -189,13 +190,13 @@ internal class DrawMode(
             canvas: Canvas,
             speed: Speed,
         ) {
-            val pad = engine.dp(12).toFloat()
+            val pad = look.dp(12).toFloat()
             val row = text.textSize * 1.4f
             val labels = bands.map { context.getString(label(it)) }
             val width = labels.maxOf { current.measureText(it) } + 2 * pad
             val height = row * labels.size + 2 * pad
-            val bottom = this.height - engine.dp(16).toFloat()
-            val left = engine.dp(16).toFloat()
+            val bottom = this.height - look.dp(16).toFloat()
+            val left = look.dp(16).toFloat()
             canvas.drawRoundRect(RectF(left, bottom - height, left + width, bottom), pad, pad, box)
             labels.forEachIndexed { i, label ->
                 val baseline = bottom - height + pad + row * (i + 1) - row * 0.3f

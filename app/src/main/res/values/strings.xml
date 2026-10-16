@@ -9,12 +9,6 @@
     <string name="modifiers">Modifiers</string>
     <string name="cancel">Cancel</string>
     <string name="size">Size</string>
-    <string name="echelon_team">Patrol</string>
-    <string name="echelon_squad">Squad</string>
-    <string name="echelon_section">Section</string>
-    <string name="echelon_platoon">Platoon</string>
-    <string name="echelon_company">Company</string>
-    <string name="echelon_battalion">Battalion</string>
     <string name="draw_prompt">Tap the map to place your marker. Swipe at location to indicate direction.</string>
     <string name="speed_stationary">STATIONARY</string>
     <string name="speed_slow">SLOW &lt; 5 km/h</string>
@@ -30,9 +24,6 @@
     <string name="status_anticipated">Anticipated</string>
     <string name="status_present">Present</string>
     <string name="status_destroyed">Destroyed</string>
-    <string name="echelon_individual">Individual</string>
-    <string name="echelon_regiment">Battlegroup</string>
-    <string name="echelon_brigade">Larger</string>
     <string name="indicator_hq">Headquarters</string>
     <string name="indicator_task_force">Task force</string>
     <string name="indicator_dummy">Feint or dummy</string>

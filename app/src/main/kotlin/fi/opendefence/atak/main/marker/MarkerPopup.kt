@@ -1,17 +1,13 @@
 package fi.opendefence.atak.main.marker
 
-import android.app.AlertDialog
-import android.content.DialogInterface
-import android.graphics.Color
+import android.app.Dialog
 import android.text.InputFilter
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
-import android.widget.EditText
 import android.widget.LinearLayout
-import android.widget.TextView
 import android.widget.Toast
 import com.atakmap.android.maps.MapView
 import com.atakmap.coremap.conversions.CoordinateFormat
@@ -29,136 +25,101 @@ import fi.opendefence.atak.main.core.symbol.SymbolSet
 
 /**
  * The marker popup, like symbols.army but simpler: the affiliation slider; the name above the marker; the marker in
- * the middle (tap it for favourites or search), its size above it, modifiers left, equipment right, state below; then
- * MGRS, Cancel and Place. Only what fits the symbol is shown. Place goes to draw mode, or straight onto a typed MGRS.
+ * the middle (tap it for favourites or search), its size mark above it, modifiers left, equipment right, state below;
+ * then Cancel, MGRS and Place. Only what fits the symbol is shown. It opens on the type placed last, if there is one.
+ * Place goes to draw mode, or straight onto a typed MGRS.
  */
 internal class MarkerPopup(
     private val tool: MarkerTool,
 ) {
     private val context = tool.context
     private val engine = tool.engine
+    private val look = engine.look
     private val labels = MarkerLabels(context)
-    private val content =
-        LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            val pad = engine.dp(12)
-            setPadding(pad, pad, pad, pad)
-        }
-    private val dialog: AlertDialog = AlertDialog.Builder(MapView.getMapView().context).setView(content).create()
+    private val content = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+    private var dialog: Dialog? = null
 
-    // It starts from the plain symbol of the slider's affiliation; tapping it picks a type.
-    private var favourite: Favourite? = null
-    private var symbol = MilSymbol(tool.startIdentity(), SymbolSet.LAND_UNIT, "000000")
-    private var equipment: Equipment? = null
-    private var sizeChosen = false
+    private val last = tool.lastMade(tool.startIdentity())
+    private var favourite: Favourite? = last?.first
+    private var symbol = last?.first?.symbol ?: MilSymbol(tool.startIdentity(), SymbolSet.LAND_UNIT, "000000")
+    private var equipment: Equipment? = last?.second
     private var typedAt: GeoPoint? = null
     private var typedMgrs = ""
 
     // Kept across renders, so typing is not lost when something else changes.
-    private val stamp = TextView(context).apply { setTextColor(Color.GRAY) }
+    private val stamp = look.caption(mono = true)
     private val nameField =
-        EditText(context).apply {
-            setSingleLine()
+        look.field("").apply {
             filters = arrayOf(InputFilter.LengthFilter(NAME_MAX))
             imeOptions = EditorInfo.IME_ACTION_DONE
         }
-    private val nameRow =
-        LinearLayout(context).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            addView(stamp)
-            addView(nameField, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        }
+    private val nameRow = look.fieldRow(nameField, stamp)
 
     fun show() {
         render()
-        dialog.show()
-        dialog.window?.apply {
-            setLayout(engine.dialogWidth(WIDTH_DP), ViewGroup.LayoutParams.WRAP_CONTENT)
-            setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN) // the keyboard only when Name is tapped
-        }
+        dialog =
+            look.sheet(content, WIDTH_DP).apply {
+                window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN) // keyboard only for Name
+            }
     }
 
-    fun dismiss() = dialog.dismiss()
+    fun dismiss() {
+        dialog?.dismiss()
+    }
 
     private fun render() {
         content.removeAllViews()
         if (tool.identities.size > 1) {
             val options = tool.identities.map { labels.identity(it) to labels.colour(it) }
-            content.addView(
-                engine.segmented(options, tool.identities.indexOf(symbol.identity)) {
-                    setIdentity(tool.identities[it])
-                },
-                engine.rowParams(),
-            )
+            content.addView(look.segmented(options, tool.identities.indexOf(symbol.identity)) { setIdentity(tool.identities[it]) })
         }
         // Above the marker, as on the map: its name, after the stamp every placed mark gets.
         stamp.text = engine.stamp()
         nameField.hint = label()
         (nameRow.parent as? ViewGroup)?.removeView(nameRow)
-        content.addView(nameRow, engine.rowParams())
+        content.addView(nameRow, look.rowParams())
 
+        val mark = labels.size(symbol.echelon)
         val size =
-            engine.chip(
-                if (symbol.echelon == Echelon.NONE &&
-                    !sizeChosen
-                ) {
-                    context.getString(R.string.size)
-                } else {
-                    labels.size(symbol.echelon)
-                },
-                ::chooseSize,
-            )
-        size.visibility = if (symbol.isUnit) View.VISIBLE else View.INVISIBLE
-        content.addView(size, engine.rowParams(wrap = true).apply { gravity = Gravity.CENTER_HORIZONTAL })
+            look.chip(mark.ifEmpty { context.getString(R.string.size) }, ::chooseSize, Look.Kind.QUIET).apply {
+                if (mark.isNotEmpty()) textSize = 22f // sp, the mark itself
+                if (mark.isEmpty()) setTextColor(Look.MUTED)
+                visibility = if (symbol.isUnit) View.VISIBLE else View.INVISIBLE
+            }
+        content.addView(size, look.rowParams(wrap = true).apply { gravity = Gravity.CENTER_HORIZONTAL })
 
         val middle =
             LinearLayout(context).apply {
                 gravity = Gravity.CENTER_VERTICAL
                 isBaselineAligned = false // tiles and buttons line up by their boxes, not their text
             }
-        val modifiers =
-            engine.chip(
-                context.getString(R.string.modifiers) + if (symbol.indicators.isEmpty()) "" else " ✓",
-                ::chooseModifiers,
-            )
+        val modifiers = look.chip(context.getString(R.string.modifiers), ::chooseModifiers, selected = symbol.indicators.isNotEmpty())
         modifiers.visibility = if (symbol.isUnit) View.VISIBLE else View.INVISIBLE
-        val kit = engine.chip(equipment?.let(labels::equipment) ?: context.getString(R.string.equipment), ::chooseEquipment)
+        val kit = look.chip(equipment?.let(labels::equipment) ?: context.getString(R.string.equipment), ::chooseEquipment)
         kit.visibility = if (Equipment.forSymbol(symbol).isEmpty()) View.INVISIBLE else View.VISIBLE
-        middle.addView(modifiers, engine.cellParams(1f))
-        middle.addView(engine.tile(symbol.sidc, "${label()} ›", ICON_DP, ::pickSymbol), engine.cellParams(1.2f))
-        middle.addView(kit, engine.cellParams(1f))
-        content.addView(middle, engine.rowParams())
+        middle.addView(modifiers, look.cellParams(1f))
+        middle.addView(look.tile(symbol.sidc, "${label()} ›", ICON_DP, framed = false, onClick = ::pickSymbol), look.cellParams(1.3f))
+        middle.addView(kit, look.cellParams(1f))
+        content.addView(middle, look.rowParams())
 
-        val states = Status.entries.map { labels.status(it) to STATE_COLOUR }
+        val states = Status.entries.map { labels.status(it) to Look.LIGHT }
         content.addView(
-            engine.segmented(states, Status.entries.indexOf(symbol.status)) {
+            look.segmented(states, Status.entries.indexOf(symbol.status)) {
                 set {
                     symbol =
                         symbol.copy(status = Status.entries[it])
                 }
             },
-            engine.rowParams(),
+            look.rowParams(),
         )
 
-        val actions = LinearLayout(context)
-        actions.addView(
-            engine.chip(
-                context.getString(
-                    if (typedAt ==
-                        null
-                    ) {
-                        R.string.mgrs
-                    } else {
-                        R.string.mgrs_set
-                    },
-                ),
-                ::askMgrs,
-            ),
-            engine.cellParams(1f),
-        )
-        actions.addView(engine.chip(context.getString(R.string.cancel), ::dismiss), engine.cellParams(1f))
-        actions.addView(engine.chip(context.getString(R.string.place), ::place, strong = true), engine.cellParams(1f))
-        content.addView(actions, engine.rowParams())
+        val actions =
+            listOf(
+                look.chip(context.getString(R.string.cancel), ::dismiss),
+                look.chip(context.getString(if (typedAt == null) R.string.mgrs else R.string.mgrs_set), ::askMgrs),
+                look.chip(context.getString(R.string.place), ::place, Look.Kind.STRONG),
+            )
+        content.addView(look.grid(actions, actions.size))
     }
 
     /** What the mark is called without a name: the equipment when it changed the symbol, the type, or the affiliation. */
@@ -182,61 +143,71 @@ internal class MarkerPopup(
         }
 
     private fun pickSymbol() =
-        SymbolPicker(context, engine).show(tool.favourites(symbol.identity), symbol.identity) { picked ->
+        SymbolPicker(context, look).show(tool.favourites(symbol.identity), symbol.identity) { picked ->
             set {
                 favourite = picked
                 symbol = picked.symbol.copy(identity = symbol.identity, status = symbol.status)
                 equipment = null
-                sizeChosen = false
             }
         }
 
+    /** The symbol drawn at each size: no words needed. */
     private fun chooseSize() =
-        list(labels.sizes.map(labels::size)) { i ->
-            symbol = symbol.copy(echelon = labels.sizes[i])
-            sizeChosen = true
+        choose(SIZE_COLUMNS) { done ->
+            labels.sizes.map { echelon ->
+                val sized = symbol.copy(echelon = echelon)
+                look.tile(sized.sidc, "", SIZE_ICON_DP, selected = echelon == symbol.echelon) { done { symbol = sized } }
+            }
         }
 
     private fun chooseEquipment() {
         val fits = Equipment.forSymbol(symbol)
         val options = if (Equipment.GENERAL in fits) fits else listOf(null) + fits
-        list(options.map { it?.let(labels::equipment) ?: "—" }) { i ->
-            val picked = options[i]
-            symbol = picked?.applyTo(symbol) ?: if (changed()) base().copy(identity = symbol.identity, status = symbol.status) else symbol
-            equipment = picked
+        choose(2) { done ->
+            options.map { option ->
+                val kind = if (option == equipment) Look.Kind.STRONG else Look.Kind.PLAIN
+                look.chip(option?.let(labels::equipment) ?: "—", {
+                    done {
+                        symbol =
+                            option?.applyTo(symbol)
+                                ?: if (changed()) base().copy(identity = symbol.identity, status = symbol.status) else symbol
+                        equipment = option
+                    }
+                }, kind)
+            }
         }
     }
 
+    /** Toggles, applied at once; OK closes. */
     private fun chooseModifiers() {
-        val all = HqTfDummy.entries
-        val checked = BooleanArray(all.size) { all[it] in symbol.indicators }
-        AlertDialog
-            .Builder(MapView.getMapView().context)
-            .setMultiChoiceItems(
-                all.map(labels::indicator).toTypedArray(),
-                checked,
-                object : DialogInterface.OnMultiChoiceClickListener {
-                    override fun onClick(
-                        dialog: DialogInterface,
-                        which: Int,
-                        isChecked: Boolean,
-                    ) {
-                        checked[which] = isChecked
-                    }
-                },
-            ).setPositiveButton(
-                context.getString(R.string.ok),
-                object : DialogInterface.OnClickListener {
-                    override fun onClick(
-                        dialog: DialogInterface,
-                        which: Int,
-                    ) = set { symbol = symbol.copy(indicators = all.filterIndexed { i, _ -> checked[i] }.toSet()) }
-                },
-            ).show()
+        val body = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        lateinit var sheet: Dialog
+
+        fun fill() {
+            body.removeAllViews()
+            val toggles =
+                HqTfDummy.entries.map { indicator ->
+                    val on = indicator in symbol.indicators
+                    look.chip(labels.indicator(indicator), {
+                        set { symbol = symbol.copy(indicators = if (on) symbol.indicators - indicator else symbol.indicators + indicator) }
+                        fill()
+                    }, if (on) Look.Kind.STRONG else Look.Kind.PLAIN)
+                }
+            body.addView(look.grid(toggles + look.chip(context.getString(R.string.ok), { sheet.dismiss() }, Look.Kind.QUIET), 1))
+        }
+        fill()
+        sheet = look.sheet(body, CHOICE_WIDTH_DP)
     }
 
-    private fun askMgrs() =
-        ask(context.getString(R.string.mgrs), typedMgrs) { text ->
+    private fun askMgrs() {
+        val input =
+            look.field(context.getString(R.string.mgrs)).apply {
+                setText(typedMgrs)
+                inputType = EditorInfo.TYPE_CLASS_TEXT or EditorInfo.TYPE_TEXT_FLAG_CAP_CHARACTERS
+            }
+        lateinit var sheet: Dialog
+        val ok = {
+            val text = input.text.toString().trim()
             val point =
                 try {
                     if (text.isEmpty()) null else CoordinateFormatUtilities.convert(text, CoordinateFormat.MGRS)
@@ -246,78 +217,71 @@ internal class MarkerPopup(
             if (text.isNotEmpty() && point?.isValid != true) {
                 toast(R.string.bad_mgrs)
             } else {
-                typedAt = point
-                typedMgrs = text
+                sheet.dismiss()
+                set {
+                    typedAt = point
+                    typedMgrs = text
+                }
             }
         }
+        val body =
+            LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(look.fieldRow(input))
+                addView(
+                    look.grid(
+                        listOf(
+                            look.chip(context.getString(R.string.cancel), {
+                                sheet.dismiss()
+                            }),
+                            look.chip(context.getString(R.string.ok), ok, Look.Kind.STRONG),
+                        ),
+                        2,
+                    ),
+                )
+            }
+        sheet = look.sheet(body, CHOICE_WIDTH_DP)
+    }
 
     private fun place() {
         val name = nameField.text.toString().trim()
         if (name.isNotEmpty() && !isMarkName(name)) return toast(R.string.bad_name)
         dismiss()
         val mark = Mark(symbol, label(), favourite?.uid ?: engine.newUid(), name.ifEmpty { null }, equipment?.type)
+        val placed = { tool.placed(symbol, label(), equipment) }
         val typed = typedAt
         if (typed != null) {
             engine.send(mark, typed)
-            tool.placed(symbol, label())
+            placed()
             return
         }
         tool.drawMode.start(symbol.sidc, symbol.isAirborne) { at, heading, speed ->
             engine.send(mark.copy(heading = heading, speed = speed), at)
-            tool.placed(symbol, label())
+            placed()
         }
     }
 
-    private fun list(
-        options: List<String>,
-        then: (Int) -> Unit,
+    /** A sheet of [cells] in [columns]; a cell calls `done { change }` to apply its change and close the sheet. */
+    private fun choose(
+        columns: Int,
+        cells: (done: (() -> Unit) -> Unit) -> List<View>,
     ) {
-        AlertDialog
-            .Builder(MapView.getMapView().context)
-            .setItems(
-                options.toTypedArray(),
-                object : DialogInterface.OnClickListener {
-                    override fun onClick(
-                        dialog: DialogInterface,
-                        which: Int,
-                    ) = set { then(which) }
-                },
-            ).show()
-    }
-
-    private fun ask(
-        title: String,
-        initial: String,
-        then: (String) -> Unit,
-    ) {
-        val input =
-            EditText(context).apply {
-                setText(initial)
-                setSingleLine()
-                inputType = EditorInfo.TYPE_CLASS_TEXT or EditorInfo.TYPE_TEXT_FLAG_CAP_CHARACTERS
-            }
-        AlertDialog
-            .Builder(MapView.getMapView().context)
-            .setTitle(title)
-            .setView(input)
-            .setPositiveButton(
-                context.getString(R.string.ok),
-                object : DialogInterface.OnClickListener {
-                    override fun onClick(
-                        dialog: DialogInterface,
-                        which: Int,
-                    ) = set { then(input.text.toString().trim()) }
-                },
-            ).setNegativeButton(context.getString(R.string.cancel), null)
-            .show()
+        lateinit var sheet: Dialog
+        val done: (() -> Unit) -> Unit = { change ->
+            sheet.dismiss()
+            set(change)
+        }
+        sheet = look.sheet(look.grid(cells(done), columns), CHOICE_WIDTH_DP)
     }
 
     private fun toast(message: Int) = Toast.makeText(MapView.getMapView().context, context.getString(message), Toast.LENGTH_SHORT).show()
 
     private companion object {
         const val WIDTH_DP = 400
-        const val ICON_DP = 56
+        const val CHOICE_WIDTH_DP = 360
+        const val ICON_DP = 64
+        const val SIZE_ICON_DP = 40
+        const val SIZE_COLUMNS = 4
         const val NAME_MAX = 24
-        val STATE_COLOUR = Color.rgb(0xE8, 0xE8, 0xE8)
     }
 }

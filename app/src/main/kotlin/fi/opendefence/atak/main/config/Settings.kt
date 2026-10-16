@@ -8,6 +8,7 @@ import fi.opendefence.atak.main.core.PluginLog
 import fi.opendefence.atak.main.core.orbat.Orbat
 import fi.opendefence.atak.main.core.palette.Palette
 import fi.opendefence.atak.main.core.palette.PaletteEntry
+import fi.opendefence.atak.main.core.symbol.Equipment
 import fi.opendefence.atak.main.core.symbol.Identity
 import fi.opendefence.atak.main.core.symbol.Status
 
@@ -44,10 +45,25 @@ internal class Settings(
     fun recents(identity: Identity): List<PaletteEntry> =
         Palette.parse(prefs.getString(recentKey(identity), null), identity, Palette(emptyList())).entries.take(RECENTS)
 
-    fun recordUse(entry: PaletteEntry) {
+    /** Records a placed mark: its type goes first among the recents, and [equipment] is kept with it. */
+    fun recordUse(
+        entry: PaletteEntry,
+        equipment: Equipment?,
+    ) {
         val used = entry.copy(symbol = entry.symbol.copy(status = Status.PRESENT), label = entry.label.take(LABEL_MAX))
-        val after = (listOf(used) + recents(used.symbol.identity).filter { it.symbol != used.symbol }).take(RECENTS)
-        prefs.edit().putString(recentKey(used.symbol.identity), after.joinToString("\n") { "${it.symbol.sidc}|${it.label}" }).apply()
+        val identity = used.symbol.identity
+        val after = (listOf(used) + recents(identity).filter { it.symbol != used.symbol }).take(RECENTS)
+        prefs
+            .edit()
+            .putString(recentKey(identity), after.joinToString("\n") { "${it.symbol.sidc}|${it.label}" })
+            .putString(equipmentKey(identity), equipment?.name)
+            .apply()
+    }
+
+    /** The equipment of the mark placed last for an identity, if it had one. */
+    fun lastEquipment(identity: Identity): Equipment? {
+        val name = prefs.getString(equipmentKey(identity), null) ?: return null
+        return Equipment.entries.firstOrNull { it.name == name }
     }
 
     /** Whether ODMain has put its tool on the toolbar once; after that, the toolbar is the user's. */
@@ -59,6 +75,8 @@ internal class Settings(
     fun loadout(uid: String): Set<String>? = prefs.getStringSet(LoadoutManager.LOADOUT_PREFIX + uid, null)
 
     private fun recentKey(identity: Identity) = "${LOCAL}recent_${identity.name.lowercase()}"
+
+    private fun equipmentKey(identity: Identity) = "${LOCAL}equipment_${identity.name.lowercase()}"
 
     private fun palette(
         key: String,

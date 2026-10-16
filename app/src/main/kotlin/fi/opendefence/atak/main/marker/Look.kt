@@ -1,0 +1,269 @@
+package fi.opendefence.atak.main.marker
+
+import android.app.Dialog
+import android.content.Context
+import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
+import android.text.TextUtils
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.view.Window
+import android.widget.Button
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import com.atakmap.android.maps.MapView
+
+/**
+ * How ODMain's popups look: dark, rounded and flat, in iOS dark-mode colours, so they read as one designed thing on top
+ * of ATAK. Every sheet, button and tile comes from here.
+ */
+internal class Look(
+    private val context: Context,
+    private val engine: MarkerEngine,
+) {
+    private val density = context.resources.displayMetrics.density
+
+    /** Plain for most buttons, strong for the one that moves on, quiet for text on the sheet itself. */
+    enum class Kind { PLAIN, STRONG, QUIET }
+
+    fun dp(value: Int): Int = (value * density).toInt()
+
+    /** Shows [content] on a rounded dark sheet over the map, [widthDp] wide or the screen less a margin. */
+    fun sheet(
+        content: View,
+        widthDp: Int,
+    ): Dialog {
+        val card =
+            FrameLayout(context).apply {
+                background = rounded(SHEET, 20)
+                val pad = dp(16)
+                setPadding(pad, pad, pad, pad)
+                addView(content)
+            }
+        val dialog =
+            Dialog(MapView.getMapView().context).apply {
+                requestWindowFeature(Window.FEATURE_NO_TITLE)
+                setContentView(card)
+            }
+        dialog.show()
+        dialog.window?.apply {
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            setLayout(minOf(dp(widthDp), MapView.getMapView().width - dp(24)), ViewGroup.LayoutParams.WRAP_CONTENT)
+            setDimAmount(DIM)
+        }
+        return dialog
+    }
+
+    /** A flat button; [selected] outlines it, e.g. modifiers that are set. */
+    fun chip(
+        label: String,
+        onClick: () -> Unit,
+        kind: Kind = Kind.PLAIN,
+        selected: Boolean = false,
+    ): Button =
+        Button(context).apply {
+            text = label
+            isAllCaps = false
+            textSize = 15f // sp
+            typeface = MEDIUM
+            gravity = Gravity.CENTER
+            maxLines = 2
+            ellipsize = TextUtils.TruncateAt.END
+            minHeight = dp(44) // gloves
+            minimumHeight = dp(44)
+            minWidth = 0
+            minimumWidth = 0
+            stateListAnimator = null // flat, no Material shadow
+            setTextColor(TEXT)
+            background =
+                when (kind) {
+                    Kind.PLAIN -> pressable(SURFACE, 12, selected)
+                    Kind.STRONG -> pressable(ACCENT, 12, selected)
+                    Kind.QUIET -> pressable(null, 12, selected)
+                }
+            setPadding(dp(12), 0, dp(12), 0)
+            setOnClickListener(click(onClick))
+        }
+
+    /** A symbol to tap: its icon, [iconDp] large, with [label] under it if there is one. [framed] puts it on a card. */
+    fun tile(
+        sidc: String,
+        label: String,
+        iconDp: Int,
+        framed: Boolean = true,
+        selected: Boolean = false,
+        onClick: () -> Unit,
+    ): View =
+        LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            background = pressable(if (framed) SURFACE else null, 14, outlined = selected)
+            setPadding(dp(6), dp(8), dp(6), dp(8))
+            setOnClickListener(click(onClick))
+            // One box height for every symbol, size mark or not, so tiles in a row line up.
+            val icon =
+                ImageView(context).apply {
+                    setImageDrawable(engine.icon(sidc, dp(iconDp)))
+                    scaleType = ImageView.ScaleType.CENTER_INSIDE
+                }
+            addView(icon, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(iconDp * ICON_BOX_PERCENT / 100)))
+            if (label.isNotEmpty()) {
+                val text =
+                    TextView(context).apply {
+                        text = label
+                        gravity = Gravity.CENTER
+                        textSize = if (framed) 12f else 15f // sp
+                        setTextColor(if (framed) MUTED else TEXT)
+                        if (framed) setLines(2) else maxLines = 2 // cards in a row keep one height
+                        ellipsize = TextUtils.TruncateAt.END
+                    }
+                addView(text, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            }
+        }
+
+    /** A segmented control, like iOS: the selected option is the knob, filled with its colour. */
+    fun segmented(
+        options: List<Pair<String, Int>>,
+        selected: Int,
+        onSelect: (Int) -> Unit,
+    ): View {
+        val track =
+            LinearLayout(context).apply {
+                background = rounded(SURFACE, 12)
+                setPadding(dp(3), dp(3), dp(3), dp(3))
+            }
+        options.forEachIndexed { index, (label, colour) ->
+            val on = index == selected
+            val knob =
+                TextView(context).apply {
+                    text = label
+                    textSize = 15f // sp
+                    typeface = MEDIUM
+                    gravity = Gravity.CENTER
+                    minHeight = dp(38)
+                    setTextColor(if (on) Color.BLACK else MUTED)
+                    if (on) background = rounded(colour, 10)
+                    setOnClickListener(click { if (!on) onSelect(index) })
+                }
+            track.addView(knob, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        }
+        return track
+    }
+
+    /** A text field on a sheet: rounded, no underline. */
+    fun field(hint: String): EditText =
+        EditText(context).apply {
+            this.hint = hint
+            setSingleLine()
+            textSize = 16f // sp
+            setTextColor(TEXT)
+            setHintTextColor(MUTED)
+            background = null
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+        }
+
+    /** A rounded field row: an optional fixed [prefix] before [field], e.g. the stamp before a name. */
+    fun fieldRow(
+        field: EditText,
+        prefix: TextView? = null,
+    ): LinearLayout =
+        LinearLayout(context).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            background = rounded(SURFACE, 12)
+            prefix?.let { addView(it) }
+            addView(field, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        }
+
+    /** Small grey text; [mono] for codes such as the stamp. */
+    fun caption(
+        text: String = "",
+        mono: Boolean = false,
+    ): TextView =
+        TextView(context).apply {
+            this.text = text
+            textSize = 14f // sp
+            setTextColor(MUTED)
+            if (mono) typeface = Typeface.MONOSPACE
+            setPadding(dp(12), 0, 0, 0)
+        }
+
+    /** [cells] in rows of [columns], all as wide; a short last row keeps the same cell width. */
+    fun grid(
+        cells: List<View>,
+        columns: Int,
+    ): LinearLayout =
+        LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            cells.chunked(columns).forEach { chunk ->
+                val line =
+                    LinearLayout(context).apply {
+                        weightSum = columns.toFloat()
+                        isBaselineAligned = false
+                    }
+                chunk.forEach { line.addView(it, cellParams(1f)) }
+                addView(line, rowParams())
+            }
+        }
+
+    /** A full-width row on a sheet, a little apart from the one above; [wrap] keeps it as wide as its content. */
+    fun rowParams(wrap: Boolean = false) =
+        LinearLayout
+            .LayoutParams(
+                if (wrap) ViewGroup.LayoutParams.WRAP_CONTENT else ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(8) }
+
+    /** A cell in a row, sharing its width by [weight]. */
+    fun cellParams(weight: Float) =
+        LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, weight).apply {
+            val m = dp(4)
+            setMargins(m, 0, m, 0)
+        }
+
+    private fun click(then: () -> Unit) =
+        object : View.OnClickListener {
+            override fun onClick(v: View) = then()
+        }
+
+    /** [fill] with a touch ripple; null is transparent until pressed. [outlined] marks the current choice. */
+    private fun pressable(
+        fill: Int?,
+        radius: Int,
+        outlined: Boolean = false,
+    ): Drawable {
+        val content = fill?.let { rounded(it, radius) } ?: rounded(Color.TRANSPARENT, radius)
+        if (outlined) content.setStroke(dp(2), ACCENT)
+        return RippleDrawable(ColorStateList.valueOf(RIPPLE), content, rounded(Color.WHITE, radius))
+    }
+
+    private fun rounded(
+        colour: Int,
+        radius: Int,
+    ) = GradientDrawable().apply {
+        setColor(colour)
+        cornerRadius = dp(radius).toFloat()
+    }
+
+    companion object {
+        // iOS dark mode: background, secondary and tertiary fills, labels and system blue.
+        private val SHEET = Color.rgb(0x1C, 0x1C, 0x1E)
+        private val SURFACE = Color.rgb(0x2C, 0x2C, 0x2E)
+        private val RIPPLE = Color.argb(0x40, 0xFF, 0xFF, 0xFF)
+        private val TEXT = Color.WHITE
+        private val MEDIUM = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        private const val DIM = 0.35f
+        private const val ICON_BOX_PERCENT = 135 // room for the size mark above the frame
+        val MUTED = Color.rgb(0x8E, 0x8E, 0x93)
+        val ACCENT = Color.rgb(0x0A, 0x84, 0xFF)
+        val LIGHT = Color.rgb(0xF2, 0xF2, 0xF7) // a neutral knob
+    }
+}
