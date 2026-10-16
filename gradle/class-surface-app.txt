@@ -54,6 +54,7 @@ android/graphics/Paint$Style.STROKE
 android/graphics/Paint.<init>
 android/graphics/Paint.ascent
 android/graphics/Paint.descent
+android/graphics/Paint.getStrokeWidth
 android/graphics/Paint.getTextSize
 android/graphics/Paint.measureText
 android/graphics/Paint.setColor
@@ -284,7 +285,11 @@ com/atakmap/android/maps/MapEventDispatcher.clearListeners
 com/atakmap/android/maps/MapEventDispatcher.popListeners
 com/atakmap/android/maps/MapEventDispatcher.pushListeners
 com/atakmap/android/maps/MapGroup
+com/atakmap/android/maps/MapGroup.addItem
 com/atakmap/android/maps/MapItem
+com/atakmap/android/maps/MapTouchController
+com/atakmap/android/maps/MapTouchController.setToolActive
+com/atakmap/android/maps/MapTouchController.skipDeconfliction
 com/atakmap/android/maps/MapView
 com/atakmap/android/maps/MapView.forward
 com/atakmap/android/maps/MapView.getContext
@@ -292,6 +297,7 @@ com/atakmap/android/maps/MapView.getDeviceCallsign
 com/atakmap/android/maps/MapView.getLocationOnScreen
 com/atakmap/android/maps/MapView.getMapEventDispatcher
 com/atakmap/android/maps/MapView.getMapResolution
+com/atakmap/android/maps/MapView.getMapTouchController
 com/atakmap/android/maps/MapView.getMapView
 com/atakmap/android/maps/MapView.getParent
 com/atakmap/android/maps/MapView.getRenderer3
@@ -324,6 +330,16 @@ com/atakmap/android/navigation/views/loadout/LoadoutManager
 com/atakmap/android/navigation/views/loadout/LoadoutManager.getCurrentLoadout
 com/atakmap/android/navigation/views/loadout/LoadoutManager.getInstance
 com/atakmap/android/navigation/views/loadout/LoadoutManager.notifyLoadoutChanged
+com/atakmap/android/routes/Route
+com/atakmap/android/routes/Route.<init>
+com/atakmap/android/routes/Route.addPoint
+com/atakmap/android/routes/Route.persist
+com/atakmap/android/routes/Route.setMetaBoolean
+com/atakmap/android/routes/Route.setMetaString
+com/atakmap/android/routes/Route.setRouteMethod
+com/atakmap/android/routes/RouteMapReceiver
+com/atakmap/android/routes/RouteMapReceiver.getInstance
+com/atakmap/android/routes/RouteMapReceiver.getRouteGroup
 com/atakmap/android/toolbar/widgets/TextContainer
 com/atakmap/android/toolbar/widgets/TextContainer.closePrompt
 com/atakmap/android/toolbar/widgets/TextContainer.displayPrompt
@@ -488,6 +504,7 @@ java/lang/Number.intValue
 java/lang/Object
 java/lang/Object.<init>
 java/lang/Object.clone
+java/lang/Object.getClass
 java/lang/Object.hashCode
 java/lang/Object.toString
 java/lang/Runnable
@@ -599,6 +616,7 @@ kotlin/collections/CollectionsKt.chunked
 kotlin/collections/CollectionsKt.collectionSizeOrDefault
 kotlin/collections/CollectionsKt.createListBuilder
 kotlin/collections/CollectionsKt.distinct
+kotlin/collections/CollectionsKt.drop
 kotlin/collections/CollectionsKt.dropLast
 kotlin/collections/CollectionsKt.emptyList
 kotlin/collections/CollectionsKt.first

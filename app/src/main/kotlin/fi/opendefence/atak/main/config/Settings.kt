@@ -10,8 +10,8 @@ import fi.opendefence.atak.main.core.orbat.Orbat
 import fi.opendefence.atak.main.core.palette.Palette
 import fi.opendefence.atak.main.core.palette.PaletteEntry
 import fi.opendefence.atak.main.core.symbol.Equipment
+import fi.opendefence.atak.main.core.symbol.Graphic
 import fi.opendefence.atak.main.core.symbol.Identity
-import fi.opendefence.atak.main.core.symbol.Position
 import fi.opendefence.atak.main.core.symbol.Status
 
 /**
@@ -71,16 +71,16 @@ internal class Settings(
     }
 
     /** The positions this device placed most recently, newest first, at most [RECENTS]. */
-    fun recentPositions(): List<Position> =
+    fun recentGraphics(): List<Graphic> =
         prefs
             .getString(POSITIONS, null)
             .orEmpty()
             .split(',')
-            .mapNotNull { name -> Position.entries.firstOrNull { it.name == name } }
+            .mapNotNull { name -> Graphic.entries.firstOrNull { it.name == name } }
             .take(RECENTS)
 
-    fun recordPosition(position: Position) {
-        val after = (listOf(position) + recentPositions().filter { it != position }).take(RECENTS)
+    fun recordGraphic(graphic: Graphic) {
+        val after = (listOf(graphic) + recentGraphics().filter { it != graphic }).take(RECENTS)
         prefs.edit().putString(POSITIONS, after.joinToString(",") { it.name }).apply()
     }
 

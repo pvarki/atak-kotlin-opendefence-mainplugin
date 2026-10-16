@@ -105,6 +105,7 @@ java/util/Map.values
 java/util/NoSuchElementException
 java/util/NoSuchElementException.<init>
 java/util/Set
+java/util/Set.contains
 java/util/Set.isEmpty
 java/util/Set.iterator
 java/util/logging/Level
@@ -160,6 +161,7 @@ kotlin/collections/MapsKt.mapOf
 kotlin/collections/MapsKt.toMap
 kotlin/collections/SetsKt
 kotlin/collections/SetsKt.emptySet
+kotlin/collections/SetsKt.setOf
 kotlin/comparisons/ComparisonsKt
 kotlin/comparisons/ComparisonsKt.compareBy
 kotlin/comparisons/ComparisonsKt.compareValues

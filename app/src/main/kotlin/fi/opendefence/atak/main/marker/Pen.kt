@@ -42,21 +42,22 @@ internal class Pen(
     private var onDone: ((List<GeoPoint>) -> Unit)? = null
 
     // One-finger drags draw instead of panning; taps add corners. Scale and move stay ATAK's: two fingers still work.
+    // On top of a mark the same: the touch is the pen's, never a drag of the mark or its menu.
     private val listener =
         object : MapEventDispatcher.MapEventDispatchListener {
             override fun onMapEvent(event: MapEvent) {
                 val at = event.pointF ?: return
                 when (event.type) {
-                    MapEvent.MAP_PRESS -> {
+                    MapEvent.MAP_PRESS, MapEvent.ITEM_PRESS -> {
                         stroke = mutableListOf(PointF(at.x, at.y))
                     }
 
-                    MapEvent.MAP_DRAW -> {
+                    MapEvent.MAP_DRAW, MapEvent.ITEM_DRAG_STARTED, MapEvent.ITEM_DRAG_CONTINUED -> {
                         stroke.add(PointF(at.x, at.y))
                         show(corners + stroke.mapNotNull(engine::groundAt))
                     }
 
-                    MapEvent.MAP_RELEASE -> {
+                    MapEvent.MAP_RELEASE, MapEvent.ITEM_DRAG_DROPPED -> {
                         endStroke()
                     }
 
@@ -69,6 +70,7 @@ internal class Pen(
 
     fun start(
         closed: Boolean,
+        prompt: String? = null,
         onDone: (List<GeoPoint>) -> Unit,
     ) {
         stop()
@@ -82,17 +84,26 @@ internal class Pen(
         map.mapEventDispatcher.apply {
             pushListeners()
             DRAWING.forEach(::clearListeners)
-            listOf(MapEvent.MAP_PRESS, MapEvent.MAP_DRAW, MapEvent.MAP_RELEASE, MapEvent.MAP_CLICK, MapEvent.ITEM_CLICK).forEach {
-                addMapEventListener(it, listener)
-            }
+            HANDLED.forEach { addMapEventListener(it, listener) }
         }
-        TextContainer.getInstance().displayPrompt(context.getString(if (closed) R.string.pen_prompt_area else R.string.pen_prompt_line))
+        // As ATAK's own drawing tools: a tap on overlapping marks is the tool's, not a list to choose a mark from.
+        map.mapTouchController.apply {
+            skipDeconfliction(true)
+            setToolActive(true)
+        }
+        TextContainer.getInstance().displayPrompt(
+            prompt ?: context.getString(if (closed) R.string.pen_prompt_area else R.string.pen_prompt_line),
+        )
     }
 
     fun stop() {
         val view = overlay ?: return
         overlay = null
         (view.parent as? ViewGroup)?.removeView(view)
+        MapView.getMapView().mapTouchController.apply {
+            skipDeconfliction(false)
+            setToolActive(false)
+        }
         MapView.getMapView().mapEventDispatcher.popListeners()
         TextContainer.getInstance().closePrompt()
         preview?.removeFromGroup()
@@ -255,7 +266,7 @@ internal class Pen(
     }
 
     private companion object {
-        // What ATAK does with a one-finger drag or a tap on the map, set aside while the pen draws.
+        // What ATAK does with a one-finger drag or a tap on the map or a mark, set aside while the pen draws.
         val DRAWING =
             listOf(
                 MapEvent.MAP_SCROLL,
@@ -264,7 +275,31 @@ internal class Pen(
                 MapEvent.MAP_RELEASE,
                 MapEvent.MAP_CLICK,
                 MapEvent.MAP_LONG_PRESS,
-                MapEvent.ITEM_CLICK, // a corner on top of a marker, not its menu
+                MapEvent.MAP_DOUBLE_TAP,
+                MapEvent.MAP_CONFIRMED_CLICK,
+                MapEvent.ITEM_PRESS,
+                MapEvent.ITEM_RELEASE,
+                MapEvent.ITEM_CLICK, // a corner on top of a mark, not its menu
+                MapEvent.ITEM_CONFIRMED_CLICK,
+                MapEvent.ITEM_LONG_PRESS,
+                MapEvent.ITEM_DOUBLE_TAP,
+                MapEvent.ITEM_DRAG_STARTED, // a stroke over a mark, which must not move it
+                MapEvent.ITEM_DRAG_CONTINUED,
+                MapEvent.ITEM_DRAG_DROPPED,
+            )
+
+        // The events the pen draws with.
+        val HANDLED =
+            listOf(
+                MapEvent.MAP_PRESS,
+                MapEvent.MAP_DRAW,
+                MapEvent.MAP_RELEASE,
+                MapEvent.MAP_CLICK,
+                MapEvent.ITEM_PRESS,
+                MapEvent.ITEM_CLICK,
+                MapEvent.ITEM_DRAG_STARTED,
+                MapEvent.ITEM_DRAG_CONTINUED,
+                MapEvent.ITEM_DRAG_DROPPED,
             )
         val DIM = Color.argb(0x50, 0, 0, 0)
         val PREVIEW = Color.rgb(0x0A, 0x84, 0xFF)

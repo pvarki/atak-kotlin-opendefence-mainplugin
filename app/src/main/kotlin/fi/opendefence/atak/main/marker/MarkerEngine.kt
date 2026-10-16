@@ -24,6 +24,8 @@ import com.atakmap.android.ipc.AtakBroadcast
 import com.atakmap.android.maps.MapView
 import com.atakmap.android.maps.Polyline
 import com.atakmap.android.maps.Shape
+import com.atakmap.android.routes.Route
+import com.atakmap.android.routes.RouteMapReceiver
 import com.atakmap.coremap.cot.event.CotDetail
 import com.atakmap.coremap.cot.event.CotEvent
 import com.atakmap.coremap.cot.event.CotPoint
@@ -94,6 +96,8 @@ internal data class MarkShape(
     val unit: String? = null,
     /** The line's colour, e.g. one patrol's; friendly blue without. */
     val colour: Int? = null,
+    /** What the graphic itself shows, when not its name: e.g. `1K` where ATAK writes `AO` before it. */
+    val designation: String? = null,
 )
 
 /**
@@ -155,7 +159,7 @@ internal class MarkerEngine(
         drawing.fillColor = if (shape.symbol == null) Color.TRANSPARENT else TINT
         shape.symbol?.let { symbol ->
             drawing.setMetaString("milsym", symbol.sidc)
-            drawing.setMetaString("milsym.modifier.T", shape.name ?: shape.label) // its designation on the graphic
+            drawing.setMetaString("milsym.modifier.T", shape.designation ?: shape.name ?: shape.label) // shown on the graphic
         }
         drawing.setMetaBoolean("archive", true)
         if (shape.symbol == null && !shape.closed) drawing.toggleMetaData("labels_on", true) // a plain line's name along it
@@ -166,6 +170,29 @@ internal class MarkerEngine(
         CotMapComponent.getInternalDispatcher().dispatch(event)
         CotMapComponent.getExternalDispatcher().dispatch(event)
         log.info("shape sent")
+    }
+
+    /**
+     * Sends [points] as a real ATAK route named [name] after the stamp: ATAK draws, edits, shares and navigates it as its
+     * own. On foot, as infantry moves; a user can change that in ATAK.
+     */
+    fun sendRoute(
+        points: List<GeoPoint>,
+        name: String,
+        uid: String,
+        owner: String?,
+        unit: String?,
+    ) {
+        val map = MapView.getMapView()
+        val route = Route(map, stamp() + name, FRIENDLY, ROUTE_POINTS, uid)
+        points.forEach { route.addPoint(GeoPointMetaData.wrap(it)) }
+        route.setRouteMethod(Route.RouteMethod.Walking.name)
+        route.setMetaBoolean("archive", true)
+        OdmainDetail.encode(Observation(owner = owner, unit = unit)).forEach { (k, v) -> route.setMetaString("odmain.$k", v) }
+        RouteMapReceiver.getInstance().routeGroup.addItem(route)
+        route.persist(map.mapEventDispatcher, null, javaClass)
+        CotMapComponent.getExternalDispatcher().dispatch(CotEventFactory.createCotEvent(route))
+        log.info("route sent")
     }
 
     /** Shows what can be seen from [at], [radius] metres around, with ATAK's viewshed; needs elevation data. */
@@ -378,6 +405,7 @@ internal class MarkerEngine(
         val TINT = Color.argb(0x30, 0x0A, 0x84, 0xFF)
         val SEEN = Color.argb(0x66, 0x30, 0xD1, 0x58) // what ATAK's viewshed shows as seen, in iOS green
         const val KMH_PER_MS = 3.6
+        const val ROUTE_POINTS = "CP" // ATAK names a route's turning points CP1, CP2…
         const val IDENTITY = 3 // the SIDC digit a symbol table may leave at 0
     }
 }

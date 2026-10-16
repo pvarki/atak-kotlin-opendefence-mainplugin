@@ -42,6 +42,9 @@ internal class Look(
     /** Plain for most buttons, strong for the one that moves on, quiet for text on the sheet itself. */
     enum class Kind { PLAIN, STRONG, QUIET }
 
+    /** What a line's sample shows besides its stroke: a fighting position's teeth, an arrowhead, a route's ends. */
+    enum class Mark { NONE, TEETH, ARROW, ENDS }
+
     fun dp(value: Int): Int = (value * density).toInt()
 
     /** Where a view goes over the map: the first layout above it that stacks its children, not the map's own parent. */
@@ -276,7 +279,7 @@ internal class Look(
         hero: Boolean = false,
         selected: Boolean = false,
         colour: Int = ACCENT,
-        teeth: Boolean = false,
+        mark: Mark = Mark.NONE,
         onClick: () -> Unit,
     ): View =
         LinearLayout(context).apply {
@@ -288,7 +291,7 @@ internal class Look(
             addView(
                 StrokeSample(context).apply {
                     this.area = area
-                    this.teeth = teeth
+                    this.mark = mark
                     stroke(dp(3).toFloat(), style, colour)
                 },
                 LinearLayout.LayoutParams(
@@ -468,7 +471,7 @@ private class StrokeSample(
     context: Context,
 ) : View(context) {
     var area = false
-    var teeth = false // a fighting position: teeth ahead, and a stroke at each end along its limits
+    var mark = Look.Mark.NONE
     private val path = Path()
     private val ink =
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -503,7 +506,7 @@ private class StrokeSample(
             path.lineTo(w * 0.85f, h * 0.7f)
             path.lineTo(w * 0.3f, h * 0.8f)
             path.close()
-        } else if (teeth) {
+        } else if (mark == Look.Mark.TEETH) { // teeth ahead, and a stroke at each end along its limits
             path.moveTo(w * 0.05f, h * 0.2f)
             path.lineTo(w * 0.15f, h * 0.75f)
             for (i in 0 until TEETH) {
@@ -514,11 +517,21 @@ private class StrokeSample(
             }
             path.lineTo(w * 0.85f, h * 0.75f)
             path.lineTo(w * 0.95f, h * 0.2f)
+        } else if (mark == Look.Mark.ARROW) {
+            path.moveTo(w * 0.1f, h * 0.75f)
+            path.lineTo(w * 0.88f, h * 0.3f)
+            path.lineTo(w * 0.66f, h * 0.3f)
+            path.moveTo(w * 0.88f, h * 0.3f)
+            path.lineTo(w * 0.8f, h * 0.55f)
         } else {
             path.moveTo(w * 0.1f, h * 0.65f)
             path.cubicTo(w * 0.35f, h * 0.25f, w * 0.6f, h * 0.85f, w * 0.9f, h * 0.4f)
         }
         canvas.drawPath(path, ink)
+        if (mark == Look.Mark.ENDS) { // a route's start and end points
+            canvas.drawCircle(w * 0.1f, h * 0.65f, ink.strokeWidth * 1.6f, ink)
+            canvas.drawCircle(w * 0.9f, h * 0.4f, ink.strokeWidth * 1.6f, ink)
+        }
     }
 
     private companion object {

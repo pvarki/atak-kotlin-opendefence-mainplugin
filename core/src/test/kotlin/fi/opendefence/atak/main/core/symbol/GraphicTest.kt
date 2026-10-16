@@ -1,0 +1,78 @@
+package fi.opendefence.atak.main.core.symbol
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class GraphicTest {
+    @Test
+    fun `a post is a control measure point, sent as a plain map point`() {
+        val op = Graphic.OBSERVATION_POST.symbol(Identity.FRIEND)!!
+        assertEquals("10032500001601000000", op.sidc)
+        assertEquals("b-m-p-s-m", op.cotType)
+        assertEquals(op, parseSidc(op.sidc))
+    }
+
+    @Test
+    fun `every item draws as a symbol, or as a styled line`() {
+        Graphic.entries.forEach { graphic ->
+            val symbol = graphic.symbol(Identity.FRIEND)
+            if (symbol == null) {
+                assertEquals(Geometry.LINE, graphic.geometry, "$graphic")
+                assertNotNull(graphic.style, "$graphic")
+            }
+        }
+    }
+
+    @Test
+    fun `only point control measures read back as points`() {
+        assertTrue(Graphic.isPoint("131400"))
+        assertFalse(Graphic.isPoint("270707")) // the reserve minefield is an area
+        assertNull(parseSidc(Graphic.RESERVE_MINEFIELD.symbol(Identity.FRIEND)!!.sidc))
+    }
+
+    @Test
+    fun `names and groups`() {
+        assertEquals(
+            Graphic.entries.size,
+            Graphic.entries
+                .map { it.short }
+                .toSet()
+                .size,
+        )
+        assertTrue(Graphic.FIGHTING_POSITION.hasGatheringPoint)
+        assertFalse(Graphic.GATHERING_POINT.hasGatheringPoint)
+        assertTrue(Graphic.OBSERVATION_POST.sees)
+        assertFalse(Graphic.ANTI_TANK_POSITION.sees, "its firing area shows what it sees")
+        assertFalse(Graphic.COPPER_LINE.sees)
+        assertTrue(Graphic.ANTI_TANK_POSITION.firingArea && Graphic.ALTERNATE_POSITION.firingArea)
+        assertFalse(Graphic.GATHERING_POINT.firingArea || Graphic.GUARD_POST.firingArea || Graphic.COVER_POINT.firingArea)
+        assertTrue(Graphic.GUARD_POST.sees)
+        assertTrue(Graphic.PATROL_LINE.coloured && !Graphic.FIBRE_LINE.coloured)
+        assertTrue(Graphic.COVER_POINT.internal && !Graphic.FIRING_POSITION.internal)
+        assertEquals("5G", Graphic.CELLULAR.type)
+    }
+
+    @Test
+    fun `no two points or lines look alike, and areas that do are named apart`() {
+        val drawn = Graphic.entries.filter { it.symbol(Identity.FRIEND) != null }
+        val (areas, others) = drawn.partition { it.geometry == Geometry.AREA }
+        val symbols = others.map { it.symbol(Identity.FRIEND)!!.sidc }
+        assertEquals(symbols.size, symbols.toSet().size, "the anti-tank and the firing position above all")
+        assertEquals(areas.size, areas.map { it.symbol(Identity.FRIEND)!!.sidc to it.short }.toSet().size)
+    }
+
+    @Test
+    fun `each kind has its own catalogue`() {
+        assertEquals(Catalogue.ROUTE, Graphic.HALT_AREA.catalogue)
+        assertEquals(Catalogue.POSITION, Graphic.GUARD_POST.catalogue)
+        assertTrue(Graphic.ROUTE.navigable && Graphic.DIRECTION_OF_ATTACK.arrow && Graphic.AXIS_OF_ADVANCE.axis)
+        assertTrue(Graphic.REST_AREA.stationsUnits && !Graphic.ASSEMBLY_AREA.stationsUnits)
+        assertFalse(Graphic.ROUTE.hasGatheringPoint || Graphic.ROUTE.firingArea)
+        assertEquals(Catalogue.AREA, Graphic.PHASE_LINE.catalogue)
+        assertTrue(Graphic.SUPPORT_BY_FIRE.supportByFire && Graphic.OBJECTIVE.prefixed && !Graphic.BOUNDARY.prefixed)
+    }
+}

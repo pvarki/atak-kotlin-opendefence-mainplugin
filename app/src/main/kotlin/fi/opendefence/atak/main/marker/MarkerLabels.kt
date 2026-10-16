@@ -5,10 +5,10 @@ import android.graphics.Color
 import fi.opendefence.atak.main.R
 import fi.opendefence.atak.main.core.symbol.Echelon
 import fi.opendefence.atak.main.core.symbol.Equipment
+import fi.opendefence.atak.main.core.symbol.Graphic
+import fi.opendefence.atak.main.core.symbol.GraphicGroup
 import fi.opendefence.atak.main.core.symbol.HqTfDummy
 import fi.opendefence.atak.main.core.symbol.Identity
-import fi.opendefence.atak.main.core.symbol.Position
-import fi.opendefence.atak.main.core.symbol.PositionGroup
 import fi.opendefence.atak.main.core.symbol.Status
 
 /** What the popup calls things, in the user's language, and the colours it shows them in. */
@@ -70,41 +70,66 @@ internal class MarkerLabels(
             },
         )
 
-    fun position(position: Position): String =
+    fun graphic(graphic: Graphic): String =
         context.getString(
-            when (position) {
-                Position.FIGHTING_POSITION -> R.string.position_fighting
-                Position.ALTERNATE_POSITION -> R.string.position_alternate
-                Position.SUPPLEMENTARY_POSITION -> R.string.position_supplementary
-                Position.GATHERING_POINT -> R.string.position_gathering
-                Position.OBSERVATION_POST -> R.string.position_op
-                Position.LISTENING_POST -> R.string.position_lp
-                Position.FORWARD_OBSERVER -> R.string.position_fo
-                Position.FIRING_POSITION -> R.string.position_firing
-                Position.ANTI_TANK_POSITION -> R.string.position_antitank
-                Position.COVER_POINT -> R.string.position_cover
-                Position.CHECKPOINT -> R.string.position_checkpoint
-                Position.MEETING_POINT -> R.string.position_meeting
-                Position.GUARD_POST -> R.string.position_sentry
-                Position.PATROL_LINE -> R.string.position_patrol
-                Position.RESERVE_MINEFIELD -> R.string.position_minefield
-                Position.BASE -> R.string.position_support
-                Position.SATCOM -> R.string.position_satcom
-                Position.CELLULAR -> R.string.position_cellular
-                Position.COPPER_LINE -> R.string.position_copper
-                Position.FIBRE_LINE -> R.string.position_fibre
+            when (graphic) {
+                Graphic.FIGHTING_POSITION -> R.string.position_fighting
+                Graphic.ALTERNATE_POSITION -> R.string.position_alternate
+                Graphic.SUPPLEMENTARY_POSITION -> R.string.position_supplementary
+                Graphic.GATHERING_POINT -> R.string.position_gathering
+                Graphic.OBSERVATION_POST -> R.string.position_op
+                Graphic.LISTENING_POST -> R.string.position_lp
+                Graphic.FORWARD_OBSERVER -> R.string.position_fo
+                Graphic.FIRING_POSITION -> R.string.position_firing
+                Graphic.ANTI_TANK_POSITION -> R.string.position_antitank
+                Graphic.COVER_POINT -> R.string.position_cover
+                Graphic.CHECKPOINT -> R.string.position_checkpoint
+                Graphic.MEETING_POINT -> R.string.position_meeting
+                Graphic.GUARD_POST -> R.string.position_sentry
+                Graphic.PATROL_LINE -> R.string.position_patrol
+                Graphic.RESERVE_MINEFIELD -> R.string.position_minefield
+                Graphic.BASE -> R.string.position_support
+                Graphic.SATCOM -> R.string.position_satcom
+                Graphic.CELLULAR -> R.string.position_cellular
+                Graphic.COPPER_LINE -> R.string.position_copper
+                Graphic.FIBRE_LINE -> R.string.position_fibre
+                Graphic.ROUTE -> R.string.route_route
+                Graphic.AXIS_OF_ADVANCE -> R.string.route_axis
+                Graphic.DIRECTION_OF_ATTACK -> R.string.route_attack
+                Graphic.SUPPLY_ROUTE -> R.string.route_supply
+                Graphic.START_THRESHOLD -> R.string.route_start
+                Graphic.ARRIVAL_THRESHOLD -> R.string.route_arrival
+                Graphic.HALT_AREA -> R.string.route_halt
+                Graphic.REST_AREA -> R.string.route_rest
+                Graphic.ASSEMBLY_AREA -> R.string.route_assembly
+                Graphic.AREA_OF_OPERATIONS -> R.string.area_operations
+                Graphic.NAMED_AREA -> R.string.area_interest
+                Graphic.OBJECTIVE -> R.string.area_objective
+                Graphic.BATTLE_POSITION -> R.string.area_battle
+                Graphic.STRONG_POINT -> R.string.area_strong
+                Graphic.ENGAGEMENT_AREA -> R.string.area_engagement
+                Graphic.SUPPORT_BY_FIRE -> R.string.area_support_fire
+                Graphic.BOUNDARY -> R.string.line_boundary
+                Graphic.PHASE_LINE -> R.string.line_phase
+                Graphic.LINE_OF_DEPARTURE -> R.string.line_departure
+                Graphic.LIMIT_OF_ADVANCE -> R.string.line_limit
             },
         )
 
-    fun group(group: PositionGroup): String =
+    fun group(group: GraphicGroup): String =
         context.getString(
             when (group) {
-                PositionGroup.POSITIONS -> R.string.group_positions
-                PositionGroup.POSTS -> R.string.group_posts
-                PositionGroup.FIRES -> R.string.group_fires
-                PositionGroup.GUARDING -> R.string.group_guarding
-                PositionGroup.OBSTACLES -> R.string.group_obstacles
-                PositionGroup.SIGNALS -> R.string.group_signals
+                GraphicGroup.POSITIONS -> R.string.group_positions
+                GraphicGroup.POSTS -> R.string.group_posts
+                GraphicGroup.FIRES -> R.string.group_fires
+                GraphicGroup.GUARDING -> R.string.group_guarding
+                GraphicGroup.OBSTACLES -> R.string.group_obstacles
+                GraphicGroup.SIGNALS -> R.string.group_signals
+                GraphicGroup.MOVEMENT -> R.string.group_movement
+                GraphicGroup.MARCH -> R.string.group_march
+                GraphicGroup.COMMAND -> R.string.group_command
+                GraphicGroup.MANOEUVRE -> R.string.group_manoeuvre
+                GraphicGroup.LINES -> R.string.group_lines
             },
         )
 

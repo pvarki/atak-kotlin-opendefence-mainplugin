@@ -146,7 +146,7 @@ fun parseSidc(sidc: String): MilSymbol? {
     val echelon = Echelon.entries.firstOrNull { it.sidc == sidc.substring(8, 10) } ?: return null
     if (set != SymbolSet.LAND_UNIT && (echelon != Echelon.NONE || indicators.isNotEmpty())) return null
     // Of the control measures, only the points ODMain places: a line or an area is not a point.
-    if (set == SymbolSet.CONTROL && !Position.isPoint(sidc.substring(10, 16))) return null
+    if (set == SymbolSet.CONTROL && !Graphic.isPoint(sidc.substring(10, 16))) return null
     return MilSymbol(identity, set, sidc.substring(10, 16), echelon, status, indicators)
 }
 
