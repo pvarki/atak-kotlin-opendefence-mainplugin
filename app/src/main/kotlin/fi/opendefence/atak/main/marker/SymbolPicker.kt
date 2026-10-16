@@ -44,7 +44,8 @@ internal class SymbolPicker(
                 addView(look.fieldRow(searchBox))
                 addView(
                     ScrollView(context).apply { addView(results) },
-                    LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, look.dp(GRID_DP)),
+                    // As tall as the results: the sheet fits a few favourites, and scrolls a long search.
+                    LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT),
                 )
             }
         lateinit var sheet: Dialog
@@ -101,7 +102,6 @@ internal class SymbolPicker(
 
     private companion object {
         const val WIDTH_DP = 440
-        const val GRID_DP = 240
         const val TILE_DP = 40
         const val COLUMNS = 4
         const val MAX_RESULTS = 24

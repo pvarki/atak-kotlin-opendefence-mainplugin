@@ -49,19 +49,30 @@ internal abstract class MarkerTool(
 
     internal open fun identityChanged(identity: Identity) = Unit
 
-    /** A mark was placed: it becomes the type this tool offers first next time. */
+    /** A mark was placed: it is what this tool offers first next time. */
     internal fun placed(
         symbol: MilSymbol,
         label: String,
         equipment: Equipment?,
-    ) = settings.recordUse(PaletteEntry(symbol, label), equipment)
+        ownType: String?,
+    ) = settings.recordUse(PaletteEntry(symbol, label), equipment, ownType)
 
-    /** The type placed last for [identity], as its favourite if it is one, and its equipment; null before the first. */
-    internal fun lastMade(identity: Identity): Pair<Favourite, Equipment?>? {
+    /** What was placed last for an identity: its favourite, the whole symbol with its size, and its equipment. */
+    internal data class Made(
+        val favourite: Favourite,
+        val symbol: MilSymbol,
+        val equipment: Equipment?,
+        val ownType: String?,
+    )
+
+    /** The mark placed last for [identity], or null before the first. */
+    internal fun lastMade(identity: Identity): Made? {
         val last = settings.recents(identity).firstOrNull() ?: return null
         val favourite =
-            favourites(identity).firstOrNull { it.symbol == last.symbol && it.label == last.label } ?: Favourite(last.symbol, last.label)
-        return favourite to settings.lastEquipment(identity)?.takeIf { it in Equipment.forSymbol(last.symbol) }
+            favourites(identity).firstOrNull { it.label == last.label && it.symbol.type == last.symbol.type }
+                ?: Favourite(last.symbol.type, last.label)
+        val equipment = settings.lastEquipment(identity)?.takeIf { it in Equipment.forSymbol(last.symbol) }
+        return Made(favourite, last.symbol, equipment, settings.lastOwnType(identity))
     }
 
     fun stop() {

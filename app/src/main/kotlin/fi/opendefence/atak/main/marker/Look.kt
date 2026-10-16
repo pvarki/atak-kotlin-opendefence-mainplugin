@@ -44,7 +44,7 @@ internal class Look(
     ): Dialog {
         val card =
             FrameLayout(context).apply {
-                background = rounded(SHEET, 20)
+                background = rounded(SHEET, 24).apply { setStroke(dp(1), HAIRLINE) } // apart from a dark map
                 val pad = dp(16)
                 setPadding(pad, pad, pad, pad)
                 addView(content)
@@ -94,20 +94,78 @@ internal class Look(
             setOnClickListener(click(onClick))
         }
 
-    /** A symbol to tap: its icon, [iconDp] large, with [label] under it if there is one. [framed] puts it on a card. */
+    /**
+     * A setting in a popup, like an iOS cell: a small grey [caption] over its [value]. [selected] outlines it, when the
+     * value is set.
+     */
+    fun cell(
+        caption: String,
+        value: String,
+        onClick: () -> Unit,
+        selected: Boolean = false,
+    ): View =
+        LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            minimumHeight = dp(64)
+            background = pressable(SURFACE, 14, outlined = selected)
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+            setOnClickListener(click(onClick))
+            addView(
+                TextView(context).apply {
+                    text = caption.uppercase()
+                    textSize = 11f // sp
+                    letterSpacing = 0.08f
+                    setTextColor(MUTED)
+                    gravity = Gravity.CENTER
+                    maxLines = 1
+                },
+            )
+            addView(
+                TextView(context).apply {
+                    text = value
+                    textSize = 16f // sp
+                    typeface = MEDIUM
+                    setTextColor(TEXT)
+                    gravity = Gravity.CENTER
+                    maxLines = 1
+                    ellipsize = TextUtils.TruncateAt.END
+                },
+            )
+        }
+
+    /** A small round-ended button for one short value, e.g. the size mark above the symbol. [muted] greys a placeholder. */
+    fun pill(
+        text: String,
+        onClick: () -> Unit,
+        muted: Boolean = false,
+    ): Button =
+        chip(text, onClick).apply {
+            textSize = if (muted) 13f else 18f // sp
+            if (muted) setTextColor(MUTED)
+            minHeight = dp(34)
+            minimumHeight = dp(34)
+            background = pressable(SURFACE, 17)
+            setPadding(dp(18), 0, dp(18), 0)
+        }
+
+    /**
+     * A symbol to tap, on a card: its icon, [iconDp] large, with [label] under it if there is one. [hero] is the one
+     * symbol a popup is about: a larger card and a white label.
+     */
     fun tile(
         sidc: String,
         label: String,
         iconDp: Int,
-        framed: Boolean = true,
+        hero: Boolean = false,
         selected: Boolean = false,
         onClick: () -> Unit,
     ): View =
         LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            background = pressable(if (framed) SURFACE else null, 14, outlined = selected)
-            setPadding(dp(6), dp(8), dp(6), dp(8))
+            background = pressable(SURFACE, if (hero) 20 else 14, outlined = selected)
+            if (hero) setPadding(dp(8), dp(12), dp(8), dp(12)) else setPadding(dp(6), dp(8), dp(6), dp(8))
             setOnClickListener(click(onClick))
             // One box height for every symbol, size mark or not, so tiles in a row line up.
             val icon =
@@ -121,9 +179,9 @@ internal class Look(
                     TextView(context).apply {
                         text = label
                         gravity = Gravity.CENTER
-                        textSize = if (framed) 12f else 15f // sp
-                        setTextColor(if (framed) MUTED else TEXT)
-                        if (framed) setLines(2) else maxLines = 2 // cards in a row keep one height
+                        textSize = if (hero) 15f else 12f // sp
+                        setTextColor(if (hero) TEXT else MUTED)
+                        if (hero) maxLines = 2 else setLines(2) // cards in a row keep one height
                         ellipsize = TextUtils.TruncateAt.END
                     }
                 addView(text, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
@@ -257,10 +315,11 @@ internal class Look(
         // iOS dark mode: background, secondary and tertiary fills, labels and system blue.
         private val SHEET = Color.rgb(0x1C, 0x1C, 0x1E)
         private val SURFACE = Color.rgb(0x2C, 0x2C, 0x2E)
+        private val HAIRLINE = Color.rgb(0x3A, 0x3A, 0x3C)
         private val RIPPLE = Color.argb(0x40, 0xFF, 0xFF, 0xFF)
         private val TEXT = Color.WHITE
         private val MEDIUM = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-        private const val DIM = 0.35f
+        private const val DIM = 0.45f
         private const val ICON_BOX_PERCENT = 135 // room for the size mark above the frame
         val MUTED = Color.rgb(0x8E, 0x8E, 0x93)
         val ACCENT = Color.rgb(0x0A, 0x84, 0xFF)

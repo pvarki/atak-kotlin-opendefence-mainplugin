@@ -93,6 +93,7 @@ android/view/MotionEvent.getX
 android/view/MotionEvent.getY
 android/view/View
 android/view/View$OnClickListener
+android/view/View.setVisibility
 android/view/ViewConfiguration
 android/view/ViewConfiguration.get
 android/view/ViewConfiguration.getScaledTouchSlop
@@ -172,6 +173,7 @@ android/widget/LinearLayout.removeAllViews
 android/widget/LinearLayout.setBackground
 android/widget/LinearLayout.setBaselineAligned
 android/widget/LinearLayout.setGravity
+android/widget/LinearLayout.setMinimumHeight
 android/widget/LinearLayout.setOnClickListener
 android/widget/LinearLayout.setOrientation
 android/widget/LinearLayout.setPadding
@@ -185,6 +187,7 @@ android/widget/TextView.<init>
 android/widget/TextView.setBackground
 android/widget/TextView.setEllipsize
 android/widget/TextView.setGravity
+android/widget/TextView.setLetterSpacing
 android/widget/TextView.setLines
 android/widget/TextView.setMaxLines
 android/widget/TextView.setMinHeight
@@ -333,6 +336,7 @@ gov/tak/platform/symbology/SymbologyProvider
 gov/tak/platform/symbology/SymbologyProvider.getProviderFromSymbol
 gov/tak/platform/symbology/SymbologyProvider.renderSinglePointIcon
 java/lang/Boolean
+java/lang/Boolean.booleanValue
 java/lang/Boolean.valueOf
 java/lang/CharSequence
 java/lang/CharSequence.charAt
@@ -379,11 +383,13 @@ java/lang/Object.hashCode
 java/lang/Object.toString
 java/lang/String
 java/lang/String.charAt
+java/lang/String.equals
 java/lang/String.format
 java/lang/String.hashCode
 java/lang/String.length
 java/lang/String.substring
 java/lang/String.toLowerCase
+java/lang/String.toUpperCase
 java/lang/String.valueOf
 java/lang/StringBuilder
 java/lang/StringBuilder.<init>

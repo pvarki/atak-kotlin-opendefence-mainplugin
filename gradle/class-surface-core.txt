@@ -49,11 +49,15 @@ java/lang/StringBuilder.append
 java/lang/StringBuilder.toString
 java/util/ArrayList
 java/util/ArrayList.<init>
+java/util/ArrayList.add
 java/util/Arrays
 java/util/Arrays.copyOf
 java/util/Collection
 java/util/Collection.add
 java/util/Collection.isEmpty
+java/util/HashSet
+java/util/HashSet.<init>
+java/util/HashSet.add
 java/util/Iterator
 java/util/Iterator.hasNext
 java/util/Iterator.next

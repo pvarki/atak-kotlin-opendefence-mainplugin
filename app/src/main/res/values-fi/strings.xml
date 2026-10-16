@@ -6,6 +6,7 @@
     <string name="friendly">Omat</string>
     <string name="affiliation_unknown">Tuntematon</string>
     <string name="affiliation_enemy">Vihollinen</string>
+    <string name="affiliation_neutral">Neutraali</string>
     <string name="modifiers">Lisämerkit</string>
     <string name="cancel">Peruuta</string>
     <string name="size">Koko</string>
@@ -27,6 +28,9 @@
     <string name="indicator_hq">Esikunta</string>
     <string name="indicator_task_force">Tehtäväosasto</string>
     <string name="indicator_dummy">Harhautus tai vale</string>
+    <string name="indicator_hq_short">Esik.</string>
+    <string name="indicator_task_force_short">TO</string>
+    <string name="indicator_dummy_short">Vale</string>
     <string name="equipment_general">Yleinen</string>
     <string name="equipment_person">Henkilö</string>
     <string name="equipment_car_sedan">Auto / sedan</string>
@@ -40,6 +44,7 @@
     <string name="mgrs">MGRS</string>
     <string name="mgrs_set">MGRS ✓</string>
     <string name="equipment">Kalusto</string>
+    <string name="equipment_own">Tyyppi, esim. BMP-2M</string>
     <string name="bad_name">Enintään 24 tavallista merkkiä</string>
     <string name="bad_mgrs">Ei MGRS-koordinaatti</string>
 </resources>

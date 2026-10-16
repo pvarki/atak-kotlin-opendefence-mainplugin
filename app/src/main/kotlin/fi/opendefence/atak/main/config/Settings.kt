@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import com.atakmap.android.maps.MapView
 import com.atakmap.android.navigation.views.loadout.LoadoutManager
 import fi.opendefence.atak.main.core.PluginLog
+import fi.opendefence.atak.main.core.item.isMarkName
 import fi.opendefence.atak.main.core.orbat.Orbat
 import fi.opendefence.atak.main.core.palette.Palette
 import fi.opendefence.atak.main.core.palette.PaletteEntry
@@ -29,36 +30,46 @@ internal class Settings(
             Identity.HOSTILE -> palette("palette_enemy", identity, Palette.DEFAULT_ENEMY)
             Identity.UNKNOWN -> palette("palette_unknown", identity, Palette.DEFAULT_UNKNOWN)
             Identity.FRIEND -> palette("palette_friendly", identity, Palette.DEFAULT_FRIENDLY)
-            Identity.NEUTRAL -> Palette(emptyList())
+            Identity.NEUTRAL -> palette("palette_neutral", identity, Palette.DEFAULT_NEUTRAL)
         }
 
     fun orbat(): Orbat = Orbat.parse(prefs.getString("${PREFIX}orbat", null)).also { skipped("orbat", it.skipped) }
 
     fun myUnitId(): String? = prefs.getString(MY_UNIT, null)
 
-    /** The affiliation the Enemy tool showed last: unknown or hostile. */
-    fun lastAffiliation(): Identity = if (prefs.getString(AFFILIATION, null) == "u") Identity.UNKNOWN else Identity.HOSTILE
+    /** The affiliation the Enemy tool showed last: neutral, unknown or hostile. */
+    fun lastAffiliation(): Identity =
+        when (prefs.getString(AFFILIATION, null)) {
+            "u" -> Identity.UNKNOWN
+            "n" -> Identity.NEUTRAL
+            else -> Identity.HOSTILE
+        }
 
-    fun setLastAffiliation(identity: Identity) = prefs.edit().putString(AFFILIATION, if (identity == Identity.UNKNOWN) "u" else "h").apply()
+    fun setLastAffiliation(identity: Identity) = prefs.edit().putString(AFFILIATION, identity.name.take(1).lowercase()).apply()
 
     /** The types this device placed most recently for an identity, newest first, at most [RECENTS], in palette form. */
     fun recents(identity: Identity): List<PaletteEntry> =
         Palette.parse(prefs.getString(recentKey(identity), null), identity, Palette(emptyList())).entries.take(RECENTS)
 
-    /** Records a placed mark: its type goes first among the recents, and [equipment] is kept with it. */
+    /** Records a placed mark, size and all: its type goes first among the recents, its equipment is kept with it. */
     fun recordUse(
         entry: PaletteEntry,
         equipment: Equipment?,
+        ownType: String?,
     ) {
         val used = entry.copy(symbol = entry.symbol.copy(status = Status.PRESENT), label = entry.label.take(LABEL_MAX))
         val identity = used.symbol.identity
-        val after = (listOf(used) + recents(identity).filter { it.symbol != used.symbol }).take(RECENTS)
+        val after = (listOf(used) + recents(identity).filter { it.symbol.type != used.symbol.type }).take(RECENTS)
         prefs
             .edit()
             .putString(recentKey(identity), after.joinToString("\n") { "${it.symbol.sidc}|${it.label}" })
             .putString(equipmentKey(identity), equipment?.name)
+            .putString(ownTypeKey(identity), ownType)
             .apply()
     }
+
+    /** The equipment type written in for the mark placed last for an identity, if it had one. */
+    fun lastOwnType(identity: Identity): String? = prefs.getString(ownTypeKey(identity), null)?.takeIf(::isMarkName)
 
     /** The equipment of the mark placed last for an identity, if it had one. */
     fun lastEquipment(identity: Identity): Equipment? {
@@ -77,6 +88,8 @@ internal class Settings(
     private fun recentKey(identity: Identity) = "${LOCAL}recent_${identity.name.lowercase()}"
 
     private fun equipmentKey(identity: Identity) = "${LOCAL}equipment_${identity.name.lowercase()}"
+
+    private fun ownTypeKey(identity: Identity) = "${LOCAL}own_type_${identity.name.lowercase()}"
 
     private fun palette(
         key: String,

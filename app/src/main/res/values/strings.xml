@@ -6,6 +6,7 @@
     <string name="friendly">Friendly</string>
     <string name="affiliation_unknown">Unknown</string>
     <string name="affiliation_enemy">Enemy</string>
+    <string name="affiliation_neutral">Neutral</string>
     <string name="modifiers">Modifiers</string>
     <string name="cancel">Cancel</string>
     <string name="size">Size</string>
@@ -27,6 +28,9 @@
     <string name="indicator_hq">Headquarters</string>
     <string name="indicator_task_force">Task force</string>
     <string name="indicator_dummy">Feint or dummy</string>
+    <string name="indicator_hq_short">HQ</string>
+    <string name="indicator_task_force_short">TF</string>
+    <string name="indicator_dummy_short">Dummy</string>
     <string name="equipment_general">General</string>
     <string name="equipment_person">Person</string>
     <string name="equipment_car_sedan">Car / sedan</string>
@@ -40,6 +44,7 @@
     <string name="mgrs">MGRS</string>
     <string name="mgrs_set">MGRS ✓</string>
     <string name="equipment">Equipment</string>
+    <string name="equipment_own">Type, e.g. BMP-2M</string>
     <string name="bad_name">Up to 24 plain characters</string>
     <string name="bad_mgrs">Not an MGRS coordinate</string>
 </resources>

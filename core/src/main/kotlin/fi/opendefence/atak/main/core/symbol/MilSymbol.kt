@@ -77,6 +77,9 @@ data class MilSymbol(
 
     val isAirborne: Boolean get() = set == SymbolSet.AIR
 
+    /** Just what it is, as a favourite offers it: no size, indicators or state, which the user sets apart. */
+    val type: MilSymbol get() = MilSymbol(identity, set, entity)
+
     /** The 20-digit APP-6D code: version 10, reality, no sector modifiers. */
     val sidc: String
         get() = "100${identity.sidc}${set.sidc}${status.sidc}${indicators.sumOf { it.bit }}${echelon.sidc}${entity}0000"

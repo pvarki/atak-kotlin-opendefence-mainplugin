@@ -58,17 +58,34 @@ internal class MarkerLabels(
             },
         )
 
+    /** The short form a modifiers cell shows, e.g. HQ. */
+    fun indicatorShort(indicator: HqTfDummy): String =
+        context.getString(
+            when (indicator) {
+                HqTfDummy.HEADQUARTERS -> R.string.indicator_hq_short
+                HqTfDummy.TASK_FORCE -> R.string.indicator_task_force_short
+                HqTfDummy.FEINT_DUMMY -> R.string.indicator_dummy_short
+            },
+        )
+
     fun identity(identity: Identity): String =
         context.getString(
             when (identity) {
                 Identity.UNKNOWN -> R.string.affiliation_unknown
                 Identity.HOSTILE -> R.string.affiliation_enemy
-                Identity.FRIEND, Identity.NEUTRAL -> R.string.friendly
+                Identity.NEUTRAL -> R.string.affiliation_neutral
+                Identity.FRIEND -> R.string.friendly
             },
         )
 
-    /** APP-6 frame fills: unknown yellow, hostile red. */
-    fun colour(identity: Identity): Int = if (identity == Identity.UNKNOWN) Color.rgb(0xFF, 0xFF, 0x80) else Color.rgb(0xFF, 0x80, 0x80)
+    /** The APP-6 frame fill of each identity. */
+    fun colour(identity: Identity): Int =
+        when (identity) {
+            Identity.UNKNOWN -> Color.rgb(0xFF, 0xFF, 0x80)
+            Identity.NEUTRAL -> Color.rgb(0xAA, 0xFF, 0xAA)
+            Identity.FRIEND -> Color.rgb(0x80, 0xE0, 0xFF)
+            Identity.HOSTILE -> Color.rgb(0xFF, 0x80, 0x80)
+        }
 
     /** A model name as it is, e.g. `T-72`; a kind of vehicle or person in the user's language. */
     fun equipment(equipment: Equipment): String =

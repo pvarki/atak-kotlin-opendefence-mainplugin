@@ -31,6 +31,12 @@ class MilSymbolTest {
     }
 
     @Test
+    fun `a type is the symbol without size, indicators or state`() {
+        val hq = infantry.copy(status = Status.DESTROYED, indicators = setOf(HqTfDummy.HEADQUARTERS))
+        assertEquals(MilSymbol(Identity.HOSTILE, SymbolSet.LAND_UNIT, "121100"), hq.type)
+    }
+
+    @Test
     fun `only land units carry an echelon`() {
         assertFailsWith<IllegalArgumentException> { MilSymbol(Identity.HOSTILE, SymbolSet.AIR, "110300", Echelon.SQUAD) }
         assertFailsWith<IllegalArgumentException> { MilSymbol(Identity.HOSTILE, SymbolSet.LAND_UNIT, "12110") }

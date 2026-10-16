@@ -23,7 +23,7 @@ internal class FriendlyTool(
 
     override fun favourites(identity: Identity): List<Favourite> {
         val orbat = settings.orbat()
-        if (orbat.units.isEmpty()) return settings.favourites(identity).entries.map { Favourite(it.symbol, it.label) }
+        if (orbat.units.isEmpty()) return settings.favourites(identity).types().map { Favourite(it.symbol, it.label) }
         return orbat.forPicker(settings.myUnitId()).map { Favourite(it.symbol, it.callsign, it.markUid) }
     }
 }

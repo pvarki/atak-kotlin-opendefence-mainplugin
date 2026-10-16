@@ -1,8 +1,10 @@
 package fi.opendefence.atak.main.core.palette
 
 import fi.opendefence.atak.main.core.symbol.Echelon
+import fi.opendefence.atak.main.core.symbol.HqTfDummy
 import fi.opendefence.atak.main.core.symbol.Identity
 import fi.opendefence.atak.main.core.symbol.MilSymbol
+import fi.opendefence.atak.main.core.symbol.Status
 import fi.opendefence.atak.main.core.symbol.SymbolSet
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -61,9 +63,21 @@ class PaletteTest {
     }
 
     @Test
-    fun `defaults carry the right identities and fit the label limit`() {
+    fun `types drop size, indicators and state, and merge`() {
+        val squad = infPlatoon.copy(echelon = Echelon.SQUAD, status = Status.DESTROYED, indicators = setOf(HqTfDummy.HEADQUARTERS))
+        val palette = Palette(listOf(PaletteEntry(infPlatoon, "Jv"), PaletteEntry(squad, "Jv-ryhmä"), PaletteEntry(tankCompany, "Pv")))
+        assertEquals(listOf(PaletteEntry(infPlatoon.type, "Jv"), PaletteEntry(tankCompany.type, "Pv")), palette.types())
+    }
+
+    @Test
+    fun `defaults are types and carry the right identities`() {
+        val all =
+            Palette.DEFAULT_ENEMY.entries + Palette.DEFAULT_UNKNOWN.entries + Palette.DEFAULT_NEUTRAL.entries +
+                Palette.DEFAULT_FRIENDLY.entries
+        assertTrue(all.all { it.symbol == it.symbol.type })
         assertTrue(Palette.DEFAULT_ENEMY.entries.all { it.symbol.identity == Identity.HOSTILE && it.label.length <= 24 })
         assertTrue(Palette.DEFAULT_UNKNOWN.entries.all { it.symbol.identity == Identity.UNKNOWN && it.label.length <= 24 })
+        assertTrue(Palette.DEFAULT_NEUTRAL.entries.all { it.symbol.identity == Identity.NEUTRAL && it.label.length <= 24 })
         assertTrue(Palette.DEFAULT_FRIENDLY.entries.all { it.symbol.identity == Identity.FRIEND && it.label.length <= 24 })
     }
 }

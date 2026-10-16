@@ -40,9 +40,10 @@ internal class MarkerPopup(
     private var dialog: Dialog? = null
 
     private val last = tool.lastMade(tool.startIdentity())
-    private var favourite: Favourite? = last?.first
-    private var symbol = last?.first?.symbol ?: MilSymbol(tool.startIdentity(), SymbolSet.LAND_UNIT, "000000")
-    private var equipment: Equipment? = last?.second
+    private var favourite: Favourite? = last?.favourite
+    private var symbol = last?.symbol ?: MilSymbol(tool.startIdentity(), SymbolSet.LAND_UNIT, "000000")
+    private var equipment: Equipment? = last?.equipment
+    private var ownType: String? = last?.ownType
     private var typedAt: GeoPoint? = null
     private var typedMgrs = ""
 
@@ -79,11 +80,10 @@ internal class MarkerPopup(
         (nameRow.parent as? ViewGroup)?.removeView(nameRow)
         content.addView(nameRow, look.rowParams())
 
+        // The size mark sits right above the symbol, as APP-6 draws it.
         val mark = labels.size(symbol.echelon)
         val size =
-            look.chip(mark.ifEmpty { context.getString(R.string.size) }, ::chooseSize, Look.Kind.QUIET).apply {
-                if (mark.isNotEmpty()) textSize = 22f // sp, the mark itself
-                if (mark.isEmpty()) setTextColor(Look.MUTED)
+            look.pill(mark.ifEmpty { context.getString(R.string.size) }, ::chooseSize, muted = mark.isEmpty()).apply {
                 visibility = if (symbol.isUnit) View.VISIBLE else View.INVISIBLE
             }
         content.addView(size, look.rowParams(wrap = true).apply { gravity = Gravity.CENTER_HORIZONTAL })
@@ -93,12 +93,19 @@ internal class MarkerPopup(
                 gravity = Gravity.CENTER_VERTICAL
                 isBaselineAligned = false // tiles and buttons line up by their boxes, not their text
             }
-        val modifiers = look.chip(context.getString(R.string.modifiers), ::chooseModifiers, selected = symbol.indicators.isNotEmpty())
+        val indicators = symbol.indicators.joinToString(" · ", transform = labels::indicatorShort)
+        val modifiers =
+            look.cell(
+                context.getString(R.string.modifiers),
+                indicators.ifEmpty { NONE },
+                ::chooseModifiers,
+                selected = indicators.isNotEmpty(),
+            )
         modifiers.visibility = if (symbol.isUnit) View.VISIBLE else View.INVISIBLE
-        val kit = look.chip(equipment?.let(labels::equipment) ?: context.getString(R.string.equipment), ::chooseEquipment)
-        kit.visibility = if (Equipment.forSymbol(symbol).isEmpty()) View.INVISIBLE else View.VISIBLE
+        val kitValue = equipment?.let(labels::equipment) ?: ownType
+        val kit = look.cell(context.getString(R.string.equipment), kitValue ?: NONE, ::chooseEquipment, selected = kitValue != null)
         middle.addView(modifiers, look.cellParams(1f))
-        middle.addView(look.tile(symbol.sidc, "${label()} ›", ICON_DP, framed = false, onClick = ::pickSymbol), look.cellParams(1.3f))
+        middle.addView(look.tile(symbol.sidc, "${label()} ›", ICON_DP, hero = true, onClick = ::pickSymbol), look.cellParams(1.3f))
         middle.addView(kit, look.cellParams(1f))
         content.addView(middle, look.rowParams())
 
@@ -146,8 +153,12 @@ internal class MarkerPopup(
         SymbolPicker(context, look).show(tool.favourites(symbol.identity), symbol.identity) { picked ->
             set {
                 favourite = picked
-                symbol = picked.symbol.copy(identity = symbol.identity, status = symbol.status)
+                val chosen = picked.symbol.copy(identity = symbol.identity, status = symbol.status)
+                // A type keeps the size and indicators already set; an ORBAT unit brings its own.
+                val keep = chosen.isUnit && symbol.isUnit && chosen.echelon == Echelon.NONE
+                symbol = if (keep) chosen.copy(echelon = symbol.echelon, indicators = symbol.indicators) else chosen
                 equipment = null
+                ownType = null
             }
         }
 
@@ -160,21 +171,30 @@ internal class MarkerPopup(
             }
         }
 
+    /** What fits the symbol, then "…" to write the type in. */
     private fun chooseEquipment() {
         val fits = Equipment.forSymbol(symbol)
         val options = if (Equipment.GENERAL in fits) fits else listOf(null) + fits
         choose(2) { done ->
-            options.map { option ->
-                val kind = if (option == equipment) Look.Kind.STRONG else Look.Kind.PLAIN
-                look.chip(option?.let(labels::equipment) ?: "—", {
-                    done {
-                        symbol =
-                            option?.applyTo(symbol)
-                                ?: if (changed()) base().copy(identity = symbol.identity, status = symbol.status) else symbol
-                        equipment = option
-                    }
-                }, kind)
-            }
+            val listed =
+                options.map { option ->
+                    val kind = if (option == equipment && ownType == null) Look.Kind.STRONG else Look.Kind.PLAIN
+                    look.chip(option?.let(labels::equipment) ?: "—", {
+                        done {
+                            symbol =
+                                option?.applyTo(symbol)
+                                    ?: if (changed()) base().copy(identity = symbol.identity, status = symbol.status) else symbol
+                            equipment = option
+                            ownType = null
+                        }
+                    }, kind)
+                }
+            val own =
+                look.chip("…", {
+                    done {}
+                    askType()
+                }, if (ownType != null) Look.Kind.STRONG else Look.Kind.PLAIN)
+            listed + own
         }
     }
 
@@ -199,46 +219,63 @@ internal class MarkerPopup(
         sheet = look.sheet(body, CHOICE_WIDTH_DP)
     }
 
-    private fun askMgrs() {
-        val input =
-            look.field(context.getString(R.string.mgrs)).apply {
-                setText(typedMgrs)
-                inputType = EditorInfo.TYPE_CLASS_TEXT or EditorInfo.TYPE_TEXT_FLAG_CAP_CHARACTERS
-            }
-        lateinit var sheet: Dialog
-        val ok = {
-            val text = input.text.toString().trim()
+    private fun askMgrs() =
+        askText(context.getString(R.string.mgrs), typedMgrs) { text ->
             val point =
                 try {
                     if (text.isEmpty()) null else CoordinateFormatUtilities.convert(text, CoordinateFormat.MGRS)
                 } catch (ignored: IllegalArgumentException) {
                     null
                 }
-            if (text.isNotEmpty() && point?.isValid != true) {
-                toast(R.string.bad_mgrs)
-            } else {
-                sheet.dismiss()
+            val ok = text.isEmpty() || point?.isValid == true
+            if (ok) {
                 set {
                     typedAt = point
                     typedMgrs = text
                 }
+            } else {
+                toast(R.string.bad_mgrs)
             }
+            ok
         }
+
+    /** The equipment type written in, for what the list does not have. */
+    private fun askType() =
+        askText(context.getString(R.string.equipment_own), ownType.orEmpty()) { text ->
+            val ok = text.isEmpty() || isMarkName(text)
+            if (ok) {
+                set {
+                    ownType = text.ifEmpty { null }
+                    if (ownType != null) equipment = null
+                }
+            } else {
+                toast(R.string.bad_name)
+            }
+            ok
+        }
+
+    /** A sheet with one field, Cancel and OK; [accept] says whether the text is good enough to close it. */
+    private fun askText(
+        hint: String,
+        initial: String,
+        accept: (String) -> Boolean,
+    ) {
+        val input =
+            look.field(hint).apply {
+                setText(initial)
+                inputType = EditorInfo.TYPE_CLASS_TEXT or EditorInfo.TYPE_TEXT_FLAG_CAP_CHARACTERS
+            }
+        lateinit var sheet: Dialog
+        val buttons =
+            listOf(
+                look.chip(context.getString(R.string.cancel), { sheet.dismiss() }),
+                look.chip(context.getString(R.string.ok), { if (accept(input.text.toString().trim())) sheet.dismiss() }, Look.Kind.STRONG),
+            )
         val body =
             LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
                 addView(look.fieldRow(input))
-                addView(
-                    look.grid(
-                        listOf(
-                            look.chip(context.getString(R.string.cancel), {
-                                sheet.dismiss()
-                            }),
-                            look.chip(context.getString(R.string.ok), ok, Look.Kind.STRONG),
-                        ),
-                        2,
-                    ),
-                )
+                addView(look.grid(buttons, 2))
             }
         sheet = look.sheet(body, CHOICE_WIDTH_DP)
     }
@@ -247,8 +284,8 @@ internal class MarkerPopup(
         val name = nameField.text.toString().trim()
         if (name.isNotEmpty() && !isMarkName(name)) return toast(R.string.bad_name)
         dismiss()
-        val mark = Mark(symbol, label(), favourite?.uid ?: engine.newUid(), name.ifEmpty { null }, equipment?.type)
-        val placed = { tool.placed(symbol, label(), equipment) }
+        val mark = Mark(symbol, label(), favourite?.uid ?: engine.newUid(), name.ifEmpty { null }, equipment?.type ?: ownType)
+        val placed = { tool.placed(symbol, label(), equipment, ownType) }
         val typed = typedAt
         if (typed != null) {
             engine.send(mark, typed)
@@ -283,5 +320,6 @@ internal class MarkerPopup(
         const val SIZE_ICON_DP = 40
         const val SIZE_COLUMNS = 4
         const val NAME_MAX = 24
+        const val NONE = "—"
     }
 }
