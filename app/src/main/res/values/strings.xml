@@ -1,5 +1,24 @@
 <resources>
-    <string name="app_name">OpenDefence Main</string>
+    <string name="app_name" translatable="false">OpenDefence Main</string>
     <!-- ATAK requires a single line. -->
     <string name="app_desc">OpenDefence infantry tools: mark the enemy, plan and request fire in a few taps.</string>
+    <string name="enemy">Enemy</string>
+    <string name="enemy_pick">Tap what you see.</string>
+    <string name="enemy_tap_map">Now tap the map where it is.</string>
+    <string name="enemy_sent">Enemy mark sent</string>
+    <string name="enemy_label">Enemy</string>
+    <string name="unit_infantry">Infantry</string>
+    <string name="unit_mech_infantry">Mech. inf.</string>
+    <string name="unit_armor">Armour</string>
+    <string name="unit_anti_armor">Anti-armour</string>
+    <string name="unit_artillery">Artillery</string>
+    <string name="unit_mortar">Mortar</string>
+    <string name="unit_recon">Recon</string>
+    <string name="unit_uas">UAS</string>
+    <string name="unit_unknown">Unknown</string>
+    <string name="echelon_team">Team</string>
+    <string name="echelon_squad">Squad</string>
+    <string name="echelon_platoon">Platoon</string>
+    <string name="echelon_company">Company</string>
+    <string name="echelon_none">None</string>
 </resources>

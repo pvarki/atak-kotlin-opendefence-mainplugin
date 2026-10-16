@@ -5,4 +5,6 @@
     <issue id="AndroidGradlePluginVersion" severity="ignore" />
     <issue id="GradleDependency" severity="ignore" />
     <issue id="NewerVersionAvailable" severity="ignore" />
+    <!-- KTX extensions are AndroidX: ATAK-side code takes no runtime dependency for a one-line convenience. -->
+    <issue id="UseKtx" severity="ignore" />
 </lint>
