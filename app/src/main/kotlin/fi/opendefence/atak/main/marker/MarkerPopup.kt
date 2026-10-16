@@ -24,6 +24,7 @@ import fi.opendefence.atak.main.core.fire.arrow
 import fi.opendefence.atak.main.core.fire.axis
 import fi.opendefence.atak.main.core.fire.normal
 import fi.opendefence.atak.main.core.fire.supportByFire
+import fi.opendefence.atak.main.core.item.Activity
 import fi.opendefence.atak.main.core.item.isMarkName
 import fi.opendefence.atak.main.core.orbat.OrbatUnit
 import fi.opendefence.atak.main.core.relevance.bearingDegrees
@@ -71,6 +72,9 @@ internal class MarkerPopup(
     private var graphic: Graphic = firstOf(Catalogue.POSITION)
     private var graphicStatus = Status.PRESENT
     private var sight = true
+
+    // Quick SALUTE for someone else's unit: what it is doing, if the user says; one tap, and optional.
+    private var activity: Activity? = null
     private var colour = PATROL_COLOURS.first() // a patrol line's
 
     // Every mark belongs to a unit and has an owner: by default the unit picked, else my unit, and me.
@@ -157,6 +161,14 @@ internal class MarkerPopup(
         val status = if (kind.catalogue != null) graphicStatus else symbol.status
         val states = Status.entries.map { labels.status(it) to Look.LIGHT }
         content.addView(look.segmented(states, Status.entries.indexOf(status)) { setStatus(Status.entries[it]) }, look.rowParams())
+        if (kind == Kind.UNIT && !own()) {
+            val doing = Activity.entries.map { labels.activity(it) to Look.LIGHT }
+            val chosen = Activity.entries.indexOf(activity)
+            content.addView(
+                look.segmented(doing, chosen, toggles = true) { i -> set { activity = Activity.entries[i].takeIf { it != activity } } },
+                look.rowParams(),
+            )
+        }
 
         // MGRS places a point; a line or an area is drawn.
         val point = kind.catalogue == null || graphic.geometry == Geometry.POINT
@@ -540,6 +552,7 @@ internal class MarkerPopup(
                 equipment?.type ?: ownType,
                 owner = owner,
                 unit = unitId,
+                activity = activity.takeIf { !own() },
             )
         val placed = { tool.placed(symbol, label(), equipment, ownType) }
         val typed = typedAt

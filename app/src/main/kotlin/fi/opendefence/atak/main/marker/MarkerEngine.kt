@@ -76,6 +76,8 @@ internal data class Mark(
     val unit: String? = null,
     /** Set for a plain coloured point in place of the APP-6D symbol, e.g. a unit's own purple peitepiste. */
     val colour: Int? = null,
+    /** What it is doing (quick SALUTE), when the user said; otherwise a swipe's speed says moving or stationary. */
+    val activity: Activity? = null,
     /** Minutes until receivers count it stale: an enemy observation's by default; longer for a sensor. */
     val staleMinutes: Int = ENEMY_STALE_MINUTES,
 )
@@ -334,7 +336,7 @@ internal class MarkerEngine(
         at: GeoPoint,
     ): CotEvent {
         val now = CoordinatedTime()
-        val activity = mark.speed?.let { if (it.moving) Activity.MOVING else Activity.STATIONARY }
+        val activity = mark.activity ?: mark.speed?.let { if (it.moving) Activity.MOVING else Activity.STATIONARY }
         val detail =
             CotDetail("detail").apply {
                 addChild(CotDetail("contact").apply { setAttribute("callsign", stamp() + (mark.name ?: mark.label)) })

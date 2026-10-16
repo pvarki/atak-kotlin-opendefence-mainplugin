@@ -3,6 +3,7 @@ package fi.opendefence.atak.main.marker
 import android.content.Context
 import android.graphics.Color
 import fi.opendefence.atak.main.R
+import fi.opendefence.atak.main.core.item.Activity
 import fi.opendefence.atak.main.core.symbol.Echelon
 import fi.opendefence.atak.main.core.symbol.Equipment
 import fi.opendefence.atak.main.core.symbol.Graphic
@@ -41,6 +42,16 @@ internal class MarkerLabels(
             Echelon.REGIMENT -> "III"
             Echelon.BRIGADE -> "X"
         }
+
+    fun activity(activity: Activity): String =
+        context.getString(
+            when (activity) {
+                Activity.MOVING -> R.string.activity_moving
+                Activity.STATIONARY -> R.string.activity_halted
+                Activity.DIGGING_IN -> R.string.activity_digging
+                Activity.FIRING -> R.string.activity_firing
+            },
+        )
 
     fun status(status: Status): String =
         context.getString(

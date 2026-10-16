@@ -108,6 +108,10 @@
     <string name="status_anticipated">Ennakoitu</string>
     <string name="status_present">Todettu</string>
     <string name="status_destroyed">Tuhottu</string>
+    <string name="activity_moving">Liikkuu</string>
+    <string name="activity_halted">Pysähtynyt</string>
+    <string name="activity_digging">Kaivautuu</string>
+    <string name="activity_firing">Ampuu</string>
     <string name="indicator_hq">Esikunta</string>
     <string name="indicator_task_force">Tehtäväosasto</string>
     <string name="indicator_dummy">Harhautus tai vale</string>

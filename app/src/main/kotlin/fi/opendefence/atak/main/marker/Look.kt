@@ -331,6 +331,7 @@ internal class Look(
         options: List<Pair<String, Int>>,
         selected: Int,
         enabled: (Int) -> Boolean = { true },
+        toggles: Boolean = false, // a tap on the selected option clears it: an optional choice
         onSelect: (Int) -> Unit,
     ): View {
         val track =
@@ -349,7 +350,7 @@ internal class Look(
                     minHeight = dp(38)
                     setTextColor(if (on) Color.BLACK else MUTED)
                     if (on) background = rounded(colour, 10)
-                    if (enabled(index)) setOnClickListener(click { if (!on) onSelect(index) }) else alpha = DISABLED
+                    if (enabled(index)) setOnClickListener(click { if (!on || toggles) onSelect(index) }) else alpha = DISABLED
                 }
             track.addView(knob, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         }

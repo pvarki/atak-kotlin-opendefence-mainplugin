@@ -690,6 +690,7 @@ kotlin/collections/CollectionsKt.first
 kotlin/collections/CollectionsKt.firstOrNull
 kotlin/collections/CollectionsKt.getIndices
 kotlin/collections/CollectionsKt.getLastIndex
+kotlin/collections/CollectionsKt.indexOf
 kotlin/collections/CollectionsKt.joinToString$default
 kotlin/collections/CollectionsKt.last
 kotlin/collections/CollectionsKt.listOf

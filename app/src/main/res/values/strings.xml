@@ -109,6 +109,10 @@
     <string name="status_anticipated">Anticipated</string>
     <string name="status_present">Present</string>
     <string name="status_destroyed">Destroyed</string>
+    <string name="activity_moving">Moving</string>
+    <string name="activity_halted">Halted</string>
+    <string name="activity_digging">Digging in</string>
+    <string name="activity_firing">Firing</string>
     <string name="indicator_hq">Headquarters</string>
     <string name="indicator_task_force">Task force</string>
     <string name="indicator_dummy">Feint or dummy</string>
