@@ -1,4 +1,5 @@
 java/lang/Boolean
+java/lang/Boolean.hashCode
 java/lang/Boolean.valueOf
 java/lang/CharSequence
 java/lang/CharSequence.charAt
@@ -20,10 +21,13 @@ java/lang/Iterable
 java/lang/Iterable.iterator
 java/lang/Math
 java/lang/Math.asin
+java/lang/Math.atan2
 java/lang/Math.cos
 java/lang/Math.min
+java/lang/Math.round
 java/lang/Math.sin
 java/lang/Math.sqrt
+java/lang/Math.toDegrees
 java/lang/Math.toRadians
 java/lang/NoSuchFieldError
 java/lang/Number

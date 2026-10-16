@@ -57,6 +57,16 @@ data class Palette(
                 ),
             )
 
+        val DEFAULT_UNKNOWN: Palette =
+            Palette(
+                listOf(
+                    unknown(LandUnit.UNSPECIFIED, Echelon.NONE, "Unknown"),
+                    unknown(LandUnit.INFANTRY, Echelon.NONE, "Infantry"),
+                    unknown(LandUnit.ARMOR, Echelon.NONE, "Vehicle"),
+                    unknown(LandUnit.UNMANNED_AERIAL, Echelon.NONE, "UAS"),
+                ),
+            )
+
         val DEFAULT_FRIENDLY: Palette =
             Palette(
                 listOf(
@@ -72,6 +82,12 @@ data class Palette(
             echelon: Echelon,
             label: String,
         ) = PaletteEntry(LandUnitSymbol(Identity.HOSTILE, unit, echelon), label)
+
+        private fun unknown(
+            unit: LandUnit,
+            echelon: Echelon,
+            label: String,
+        ) = PaletteEntry(LandUnitSymbol(Identity.UNKNOWN, unit, echelon), label)
 
         private fun friend(
             unit: LandUnit,

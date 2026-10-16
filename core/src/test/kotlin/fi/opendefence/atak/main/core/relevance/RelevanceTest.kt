@@ -37,6 +37,16 @@ class RelevanceTest {
         assertClose(Math.PI * 6_371_008.8, distanceMeters(0.0, 0.0, 0.0, 180.0), 1.0)
     }
 
+    @Test
+    fun `bears to the compass points`() {
+        assertEquals(0, bearingDegrees(60.0, 25.0, 61.0, 25.0))
+        assertEquals(180, bearingDegrees(61.0, 25.0, 60.0, 25.0))
+        assertEquals(90, bearingDegrees(0.0, 25.0, 0.0, 26.0))
+        assertEquals(270, bearingDegrees(0.0, 26.0, 0.0, 25.0))
+        assertEquals(0, bearingDegrees(60.0, 25.0, 60.0, 25.0)) // same point: north, not NaN
+        assertTrue(bearingDegrees(60.17, 24.94, 60.18, 24.96) in 40..60) // north-east across Helsinki
+    }
+
     private fun assertClose(
         expected: Double,
         actual: Double,

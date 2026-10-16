@@ -39,6 +39,9 @@ internal class OdmainDetailHandler(
             return gov.tak.api.cot.detail.ICotDetailHandler.ImportResult.IGNORE
         }
         OdmainDetail.encode(observation).forEach { (k, v) -> item.setAttribute(PREFIX + k, v) }
+        // ATAK redraws a point symbol only when "milsym" or "modifierVersion" changes, not when an update changes its
+        // modifiers (count, direction). Bumping the version makes every ODMain device redraw it.
+        item.setAttribute(MODIFIER_VERSION, (item.getStringAttribute(MODIFIER_VERSION, "0").toIntOrNull() ?: 0).plus(1).toString())
         return gov.tak.api.cot.detail.ICotDetailHandler.ImportResult.SUCCESS
     }
 
@@ -56,6 +59,7 @@ internal class OdmainDetailHandler(
 
     private companion object {
         const val PREFIX = "odmain."
+        const val MODIFIER_VERSION = "modifierVersion"
         val KEYS = listOf("v", "k", "n", "a", "h")
     }
 }

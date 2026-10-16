@@ -3,7 +3,7 @@ package fi.opendefence.atak.main
 import android.content.Context
 import com.atak.plugins.impl.PluginContextProvider
 import com.atakmap.android.cot.detail.CotDetailManager
-import fi.opendefence.atak.main.config.AdminConfig
+import fi.opendefence.atak.main.config.Settings
 import fi.opendefence.atak.main.core.PluginLog
 import fi.opendefence.atak.main.enemy.EnemyTool
 import fi.opendefence.atak.main.friendly.FriendlyTool
@@ -28,15 +28,15 @@ class MainPlugin(
     private val log = PluginLog(TAG)
     private val detailHandler = OdmainDetailHandler(log)
     private val engine = MarkerEngine(context, log)
-    private var config: AdminConfig? = null
+    private var settings: Settings? = null
     private var tools: List<MarkerTool> = emptyList()
 
     override fun onStart() {
         CotDetailManager.getInstance().registerHandler(detailHandler)
         // Built here, not in the constructor: they read ATAK's map and preferences, which exist once ATAK starts us.
-        val adminConfig = AdminConfig(log, ::refreshAll).also { it.start() }
-        config = adminConfig
-        tools = listOf(EnemyTool(context, ui, engine, adminConfig), FriendlyTool(context, ui, engine, adminConfig))
+        val started = Settings(log, ::refreshAll).also { it.start() }
+        settings = started
+        tools = listOf(EnemyTool(context, ui, engine, started), FriendlyTool(context, ui, engine, started))
         tools.forEach { ui?.addToolbarItem(it.toolbarItem) }
         log.info("started")
     }
@@ -47,8 +47,8 @@ class MainPlugin(
             ui?.removeToolbarItem(it.toolbarItem)
         }
         tools = emptyList()
-        config?.stop()
-        config = null
+        settings?.stop()
+        settings = null
         CotDetailManager.getInstance().unregisterHandler(detailHandler)
         log.info("stopped")
     }

@@ -22,15 +22,21 @@ class LandUnitTest {
         for (identity in Identity.entries) {
             for (unit in LandUnit.entries) {
                 for (echelon in Echelon.entries) {
-                    val symbol = LandUnitSymbol(identity, unit, echelon)
-                    assertEquals(20, symbol.sidc.length)
-                    assertTrue(symbol.sidc.all { it.isDigit() })
-                    assertTrue(Regex("a-[ufnh]-G(-[A-Z])*").matches(symbol.cotType))
-                    assertEquals(symbol, parseLandUnitSidc(symbol.sidc))
+                    for (suspected in listOf(false, true)) {
+                        val symbol = LandUnitSymbol(identity, unit, echelon, suspected)
+                        assertEquals(20, symbol.sidc.length)
+                        assertTrue(symbol.sidc.all { it.isDigit() })
+                        assertTrue(Regex("a-[ufnh]-G(-[A-Z])*").matches(symbol.cotType))
+                        assertEquals(symbol, parseLandUnitSidc(symbol.sidc))
+                    }
                 }
             }
         }
     }
+
+    @Test
+    fun `suspected uses status 1, the dashed frame`() =
+        assertEquals("10061010141211000000", LandUnitSymbol(Identity.HOSTILE, LandUnit.INFANTRY, Echelon.PLATOON, suspected = true).sidc)
 
     @Test
     fun `codes outside the palette are refused`() {
@@ -40,7 +46,7 @@ class LandUnitTest {
                 "1006100014121100000", // 19 digits
                 "11061000141211000000", // version 11
                 "10161000141211000000", // context 1, exercise
-                "10061100141211000000", // status 1, planned
+                "10061020141211000000", // status 2, present and fully capable: not a palette code
                 "10051000141211000000", // identity 5, suspect
                 "10061000191211000000", // echelon 19, division
                 "10061000141211990000", // entity 121199

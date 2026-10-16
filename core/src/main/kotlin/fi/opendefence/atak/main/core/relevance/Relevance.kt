@@ -1,6 +1,7 @@
 package fi.opendefence.atak.main.core.relevance
 
 import kotlin.math.asin
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
@@ -50,4 +51,20 @@ fun distanceMeters(
     val dLon = Math.toRadians(lon2 - lon1)
     val h = sin(dLat / 2).let { it * it } + cos(Math.toRadians(lat1)) * cos(Math.toRadians(lat2)) * sin(dLon / 2).let { it * it }
     return 2 * EARTH_RADIUS_M * asin(sqrt(min(1.0, h)))
+}
+
+/** Initial great-circle bearing in whole degrees true, 0 to 359, from the first point towards the second. */
+fun bearingDegrees(
+    lat1: Double,
+    lon1: Double,
+    lat2: Double,
+    lon2: Double,
+): Int {
+    val phi1 = Math.toRadians(lat1)
+    val phi2 = Math.toRadians(lat2)
+    val dLon = Math.toRadians(lon2 - lon1)
+    val y = sin(dLon) * cos(phi2)
+    val x = cos(phi1) * sin(phi2) - sin(phi1) * cos(phi2) * cos(dLon)
+    val degrees = Math.toDegrees(atan2(y, x))
+    return (Math.round(degrees).toInt() % 360 + 360) % 360
 }

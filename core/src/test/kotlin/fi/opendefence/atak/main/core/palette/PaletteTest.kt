@@ -63,6 +63,7 @@ class PaletteTest {
     @Test
     fun `defaults carry the right identities and fit the label limit`() {
         assertTrue(Palette.DEFAULT_ENEMY.entries.all { it.symbol.identity == Identity.HOSTILE && it.label.length <= 24 })
+        assertTrue(Palette.DEFAULT_UNKNOWN.entries.all { it.symbol.identity == Identity.UNKNOWN && it.label.length <= 24 })
         assertTrue(Palette.DEFAULT_FRIENDLY.entries.all { it.symbol.identity == Identity.FRIEND && it.label.length <= 24 })
     }
 }

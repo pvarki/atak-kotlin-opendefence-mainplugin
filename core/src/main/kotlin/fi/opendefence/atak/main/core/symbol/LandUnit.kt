@@ -50,9 +50,11 @@ data class LandUnitSymbol(
     val identity: Identity,
     val unit: LandUnit,
     val echelon: Echelon,
+    /** APP-6D status 1, "planned, anticipated or suspected": drawn with a dashed frame. */
+    val suspected: Boolean = false,
 ) {
-    /** The 20-digit APP-6D code: version 10, reality, present, no HQ, task force or dummy, no modifiers. */
-    val sidc: String get() = "100${identity.sidc}1000${echelon.sidc}${unit.entity}0000"
+    /** The 20-digit APP-6D code: version 10, reality, present or suspected, no HQ, task force or dummy, no modifiers. */
+    val sidc: String get() = "100${identity.sidc}10${if (suspected) '1' else '0'}0${echelon.sidc}${unit.entity}0000"
 
     /** The CoT type every TAK client draws for the same unit, e.g. `a-h-G-U-C-I`. */
     val cotType: String get() = "a-${identity.cot}-G" + if (unit.cot.isEmpty()) "" else "-${unit.cot}"
@@ -60,11 +62,17 @@ data class LandUnitSymbol(
 
 /** Reads a code this palette can produce; anything else, including other APP-6D codes, is null. */
 fun parseLandUnitSidc(sidc: String): LandUnitSymbol? {
-    if (sidc.length != 20 || !sidc.startsWith("100") || sidc.substring(4, 8) != "1000" || !sidc.endsWith("0000")) {
+    if (sidc.length != 20 || !sidc.startsWith("100") || sidc.substring(4, 6) != "10" || sidc[7] != '0' || !sidc.endsWith("0000")) {
         return null
     }
+    val suspected =
+        when (sidc[6]) {
+            '0' -> false
+            '1' -> true
+            else -> return null
+        }
     val identity = Identity.entries.firstOrNull { it.sidc == sidc[3] } ?: return null
     val echelon = Echelon.entries.firstOrNull { it.sidc == sidc.substring(8, 10) } ?: return null
     val unit = LandUnit.entries.firstOrNull { it.entity == sidc.substring(10, 16) } ?: return null
-    return LandUnitSymbol(identity, unit, echelon)
+    return LandUnitSymbol(identity, unit, echelon, suspected)
 }
