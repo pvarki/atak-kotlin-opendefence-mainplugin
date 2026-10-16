@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import com.atakmap.android.maps.MapView
 import com.atakmap.android.navigation.views.loadout.LoadoutManager
 import fi.opendefence.atak.main.core.PluginLog
+import fi.opendefence.atak.main.core.config.PrefFile
 import fi.opendefence.atak.main.core.item.isMarkName
 import fi.opendefence.atak.main.core.orbat.Orbat
 import fi.opendefence.atak.main.core.palette.Palette
@@ -98,6 +99,42 @@ internal class Settings(
 
     fun setPinned() = prefs.edit().putBoolean(PINNED, true).apply()
 
+    /** How much white washes the map out, 0 to 100 percent. */
+    fun dim(): Int = prefs.getInt(DIM, 0).coerceIn(0, MAX_DIM)
+
+    fun setDim(percent: Int) = prefs.edit().putInt(DIM, percent.coerceIn(0, MAX_DIM)).apply()
+
+    /** The admin config set on this device, as text: what an admin edits and exports. */
+    fun adminConfig(): Map<String, String> = PrefFile.ADMIN_KEYS.mapNotNull { key -> prefs.getString(key, null)?.let { key to it } }.toMap()
+
+    /**
+     * Sets [values] as this device's admin config, as a data package would; the keys left out are cleared, so the
+     * built-in defaults apply. Only admin keys: anything else is ignored.
+     */
+    fun applyAdminConfig(values: Map<String, String>) {
+        val edit = prefs.edit()
+        PrefFile.ADMIN_KEYS.forEach { key -> values[key]?.let { edit.putString(key, it) } ?: edit.remove(key) }
+        edit.apply()
+        log.audit("admin config applied on this device: ${values.keys.sorted().joinToString()}")
+    }
+
+    /** Sets the admin's ORBAT on this device, as a data package would. */
+    fun setOrbat(orbat: Orbat) = setAdmin(PrefFile.ORBAT, orbat.format())
+
+    /** Sets the admin's favourites for [identity] on this device, as a data package would. */
+    fun setFavourites(
+        identity: Identity,
+        palette: Palette,
+    ) = setAdmin(PrefFile.FAVOURITES.getValue(identity), palette.format())
+
+    private fun setAdmin(
+        key: String,
+        value: String,
+    ) {
+        prefs.edit().putString(key, value).apply()
+        log.audit("admin config changed on this device: $key")
+    }
+
     /** ATAK's own saved form of a toolbar loadout, or null. */
     fun loadout(uid: String): Set<String>? = prefs.getStringSet(LoadoutManager.LOADOUT_PREFIX + uid, null)
 
@@ -131,5 +168,7 @@ internal class Settings(
         const val POSITIONS = "${LOCAL}recent_positions"
         const val RECENTS = 8 // units and positions share them
         const val LABEL_MAX = 24
+        const val DIM = "${LOCAL}dim"
+        const val MAX_DIM = 100
     }
 }

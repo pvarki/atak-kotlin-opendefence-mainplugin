@@ -1,0 +1,196 @@
+package fi.opendefence.atak.main.admin
+
+import android.app.Dialog
+import android.content.Context
+import android.graphics.drawable.Drawable
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.Toast
+import com.atakmap.android.maps.MapView
+import fi.opendefence.atak.main.R
+import fi.opendefence.atak.main.config.ConfigPackage
+import fi.opendefence.atak.main.config.Settings
+import fi.opendefence.atak.main.core.config.PrefFile
+import fi.opendefence.atak.main.core.orbat.Orbat
+import fi.opendefence.atak.main.core.palette.Palette
+import fi.opendefence.atak.main.marker.Look
+import fi.opendefence.atak.main.marker.MapDimmer
+import fi.opendefence.atak.main.marker.MarkerEngine
+import gov.tak.api.commons.graphics.Bitmap
+import gov.tak.api.ui.ToolbarItem
+import gov.tak.api.ui.ToolbarItemAdapter
+import gov.tak.platform.marshal.MarshalManager
+import java.io.File
+import java.text.DateFormat
+import java.util.Date
+
+/**
+ * ODMain in ATAK's menu: how the map looks on this device, and the server's configuration, which an admin builds here
+ * (the ORBAT and the favourites), tries on this device, and hands to every user as an ATAK data package.
+ */
+internal class ConfigMenu(
+    private val context: Context,
+    private val engine: MarkerEngine,
+    private val settings: Settings,
+    private val dimmer: MapDimmer,
+) {
+    private val look = engine.look
+    private var sheet: Dialog? = null
+
+    val toolbarItem: ToolbarItem =
+        ToolbarItem
+            .Builder(
+                context.getString(R.string.app_name),
+                MarshalManager.marshal(context.getDrawable(R.drawable.ic_settings), Drawable::class.java, Bitmap::class.java),
+            ).setIdentifier(IDENTIFIER)
+            .setListener(
+                object : ToolbarItemAdapter() {
+                    override fun onClick(item: ToolbarItem) = open()
+                },
+            ).build()
+
+    fun stop() {
+        sheet?.dismiss()
+        sheet = null
+    }
+
+    private fun open() {
+        stop()
+        val body = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        body.addView(look.caption(context.getString(R.string.menu_map).uppercase()))
+        val levels = DIM_LEVELS.map { (if (it == 0) context.getString(R.string.off) else "$it %") to Look.LIGHT }
+        val current = DIM_LEVELS.indexOf(settings.dim()).coerceAtLeast(0)
+        body.addView(look.segmented(levels, current) { dim(DIM_LEVELS[it]) }, look.rowParams())
+
+        body.addView(look.caption(context.getString(R.string.menu_server).uppercase()), look.rowParams())
+        val config = settings.adminConfig()
+        val orbat = settings.orbat()
+        val ownOrbat = PrefFile.ORBAT in config
+        val ownFavourites = PrefFile.FAVOURITES.values.any { it in config }
+        val cells =
+            listOf(
+                look.cell(
+                    context.getString(R.string.menu_orbat),
+                    if (ownOrbat) {
+                        context.resources.getQuantityString(
+                            R.plurals.menu_units,
+                            orbat.units.size,
+                            orbat.units.size,
+                        )
+                    } else {
+                        context.getString(R.string.menu_built_in)
+                    },
+                    { edit { OrbatEditor(context, look, settings).show() } },
+                    selected = ownOrbat,
+                ),
+                look.cell(
+                    context.getString(R.string.menu_favourites),
+                    context.getString(if (ownFavourites) R.string.menu_set else R.string.menu_built_in),
+                    { edit { FavouritesEditor(context, look, settings).show() } },
+                    selected = ownFavourites,
+                ),
+            )
+        body.addView(look.grid(cells, 2), look.rowParams())
+        val actions =
+            listOf(
+                look.chip(context.getString(R.string.menu_import), { edit(::chooseImport) }),
+                look.chip(context.getString(R.string.menu_export), ::export, Look.Kind.STRONG),
+            )
+        body.addView(look.grid(actions, 2))
+        body.addView(look.caption(context.getString(R.string.menu_hint)), look.rowParams())
+        sheet = look.sheet(ScrollView(context).apply { addView(body) }, WIDTH_DP)
+    }
+
+    private fun dim(percent: Int) {
+        settings.setDim(percent)
+        dimmer.set(percent)
+        open()
+    }
+
+    // An editor on its own sheet; this one closes behind it.
+    private fun edit(editor: () -> Unit) {
+        stop()
+        editor()
+    }
+
+    /** The configuration in use, the built-in defaults where the admin set none, as a data package. */
+    private fun export() {
+        val values =
+            mapOf(PrefFile.ORBAT to settings.orbat().format()) +
+                PrefFile.FAVOURITES.map { (identity, key) -> key to settings.favourites(identity).format() }
+        val file = ConfigPackage.export(values, engine.stamp().trimEnd('-'))
+        toast(if (file == null) context.getString(R.string.menu_export_failed) else context.getString(R.string.menu_exported, file.path))
+    }
+
+    private fun chooseImport() {
+        lateinit var list: Dialog
+        val files = ConfigPackage.candidates()
+        val body = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        if (files.isEmpty()) body.addView(look.caption(context.getString(R.string.menu_no_packages)))
+        val date = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
+        files.forEach { file ->
+            val row =
+                look.cell(date.format(Date(file.lastModified())), file.name, {
+                    list.dismiss()
+                    confirmImport(file)
+                })
+            body.addView(row, look.rowParams())
+        }
+        body.addView(look.chip(context.getString(R.string.cancel), { list.dismiss() }, Look.Kind.QUIET), look.rowParams())
+        list = look.sheet(ScrollView(context).apply { addView(body) }, WIDTH_DP)
+    }
+
+    // What the package holds, before it replaces this device's configuration.
+    private fun confirmImport(file: File) {
+        val values = ConfigPackage.read(file) ?: return toast(context.getString(R.string.menu_not_config))
+        val orbat = values[PrefFile.ORBAT]?.let { Orbat.parse(it) }
+        val favourites =
+            PrefFile.FAVOURITES.entries.sumOf { (identity, key) ->
+                values[key]?.let { Palette.parse(it, identity, Palette(emptyList())).entries.size }
+                    ?: 0
+            }
+        val summary =
+            listOfNotNull(
+                orbat?.let {
+                    context.resources.getQuantityString(
+                        R.plurals.menu_units,
+                        it.units.size,
+                        it.units.size,
+                    ) + skipped(it.skipped)
+                },
+                context.resources.getQuantityString(R.plurals.menu_favourite_count, favourites, favourites).takeIf { favourites > 0 },
+            ).joinToString(" · ")
+        lateinit var confirm: Dialog
+        val body =
+            LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(look.caption(file.name, mono = true))
+                addView(look.caption(summary), look.rowParams())
+                addView(look.caption(context.getString(R.string.menu_import_replaces)), look.rowParams())
+                val buttons =
+                    listOf(
+                        look.chip(context.getString(R.string.cancel), { confirm.dismiss() }),
+                        look.chip(context.getString(R.string.menu_apply), {
+                            confirm.dismiss()
+                            settings.applyAdminConfig(values)
+                            toast(context.getString(R.string.menu_applied))
+                            open()
+                        }, Look.Kind.STRONG),
+                    )
+                addView(look.grid(buttons, 2), look.rowParams())
+            }
+        confirm = look.sheet(body, WIDTH_DP)
+    }
+
+    private fun skipped(count: Int) = if (count > 0) " " + context.resources.getQuantityString(R.plurals.menu_skipped, count, count) else ""
+
+    private fun toast(text: String) = Toast.makeText(MapView.getMapView().context, text, Toast.LENGTH_LONG).show()
+
+    companion object {
+        /** The menu item's toolbar reference. */
+        const val IDENTIFIER = "fi.opendefence.atak.main.menu"
+
+        private val DIM_LEVELS = listOf(0, 25, 50, 75)
+        private const val WIDTH_DP = 400
+    }
+}

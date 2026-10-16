@@ -427,7 +427,7 @@ internal class MarkerPopup(
     }
 
     private fun askOwner() =
-        askText(context.getString(R.string.owner_own), owner.orEmpty()) { text ->
+        look.ask(context.getString(R.string.owner_own), owner.orEmpty()) { text ->
             val ok = isMarkName(text)
             if (ok) set { owner = text } else toast(R.string.bad_name)
             ok
@@ -491,7 +491,7 @@ internal class MarkerPopup(
     }
 
     private fun askMgrs() =
-        askText(context.getString(R.string.mgrs), typedMgrs) { text ->
+        look.ask(context.getString(R.string.mgrs), typedMgrs) { text ->
             val point =
                 try {
                     if (text.isEmpty()) null else CoordinateFormatUtilities.convert(text, CoordinateFormat.MGRS)
@@ -512,7 +512,7 @@ internal class MarkerPopup(
 
     /** The equipment type written in, for what the list does not have. */
     private fun askType() =
-        askText(context.getString(R.string.equipment_own), ownType.orEmpty()) { text ->
+        look.ask(context.getString(R.string.equipment_own), ownType.orEmpty()) { text ->
             val ok = text.isEmpty() || isMarkName(text)
             if (ok) {
                 set {
@@ -526,31 +526,6 @@ internal class MarkerPopup(
         }
 
     /** A sheet with one field, Cancel and OK; [accept] says whether the text is good enough to close it. */
-    private fun askText(
-        hint: String,
-        initial: String,
-        accept: (String) -> Boolean,
-    ) {
-        val input =
-            look.field(hint).apply {
-                setText(initial)
-                inputType = EditorInfo.TYPE_CLASS_TEXT or EditorInfo.TYPE_TEXT_FLAG_CAP_CHARACTERS
-            }
-        lateinit var sheet: Dialog
-        val buttons =
-            listOf(
-                look.chip(context.getString(R.string.cancel), { sheet.dismiss() }),
-                look.chip(context.getString(R.string.ok), { if (accept(input.text.toString().trim())) sheet.dismiss() }, Look.Kind.STRONG),
-            )
-        val body =
-            LinearLayout(context).apply {
-                orientation = LinearLayout.VERTICAL
-                addView(look.fieldRow(input))
-                addView(look.grid(buttons, 2))
-            }
-        sheet = look.sheet(body, CHOICE_WIDTH_DP)
-    }
-
     private fun place() {
         val name = nameField.text.toString().trim()
         if (name.isNotEmpty() && !isMarkName(name)) return toast(R.string.bad_name)

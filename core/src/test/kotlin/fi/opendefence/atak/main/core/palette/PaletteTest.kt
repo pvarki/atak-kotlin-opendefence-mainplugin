@@ -80,4 +80,10 @@ class PaletteTest {
         assertTrue(Palette.DEFAULT_NEUTRAL.entries.all { it.symbol.identity == Identity.NEUTRAL && it.label.length <= 24 })
         assertTrue(Palette.DEFAULT_FRIENDLY.entries.all { it.symbol.identity == Identity.FRIEND && it.label.length <= 24 })
     }
+
+    @Test
+    fun `a palette goes out as text and comes back the same`() {
+        val palette = Palette.DEFAULT_ENEMY
+        assertEquals(palette.entries, Palette.parse(palette.format(), Identity.HOSTILE, Palette(emptyList())).entries)
+    }
 }

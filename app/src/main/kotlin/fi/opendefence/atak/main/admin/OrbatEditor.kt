@@ -1,0 +1,208 @@
+package fi.opendefence.atak.main.admin
+
+import android.app.Dialog
+import android.content.Context
+import android.view.Gravity
+import android.widget.HorizontalScrollView
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.Toast
+import com.atakmap.android.maps.MapView
+import fi.opendefence.atak.main.R
+import fi.opendefence.atak.main.config.Settings
+import fi.opendefence.atak.main.core.orbat.Orbat
+import fi.opendefence.atak.main.core.orbat.OrbatUnit
+import fi.opendefence.atak.main.core.symbol.Echelon
+import fi.opendefence.atak.main.core.symbol.Identity
+import fi.opendefence.atak.main.marker.Favourite
+import fi.opendefence.atak.main.marker.Look
+import fi.opendefence.atak.main.marker.MarkerLabels
+import fi.opendefence.atak.main.marker.SymbolPicker
+
+/**
+ * Builds the server's ORBAT a level at a time, as the unit picker shows it: a unit's row opens what can be done to it
+ * (name, type, size, add a unit under it, delete), its chevron opens the units under it. Every change is set on this
+ * device at once, so the pickers show it; Export in the menu hands it to everyone.
+ */
+internal class OrbatEditor(
+    private val context: Context,
+    private val look: Look,
+    private val settings: Settings,
+) {
+    private val labels = MarkerLabels(context)
+    private var orbat = settings.orbat()
+    private var level: OrbatUnit? = orbat.root
+    private var sheet: Dialog? = null
+
+    fun show() {
+        sheet?.dismiss()
+        val body = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        body.addView(look.caption(context.getString(R.string.menu_orbat).uppercase()))
+        level?.let { body.addView(crumbs(it), look.rowParams()) }
+        level?.let { body.addView(look.row(it.symbol.sidc, it.designation, true, { actions(it) }, null), look.rowParams()) }
+        orbat.children(level?.id).forEach { unit ->
+            val drill = { open(unit) }
+            body.addView(
+                look.row(unit.symbol.sidc, unit.designation, false, { actions(unit) }, drill),
+                look.rowParams().apply { marginStart = look.dp(INDENT_DP) },
+            )
+        }
+        if (orbat.units.isEmpty()) body.addView(look.caption(context.getString(R.string.orbat_empty)), look.rowParams())
+        val buttons =
+            listOf(
+                look.chip(context.getString(R.string.orbat_start_over), ::startOver),
+                look.chip(context.getString(R.string.orbat_add), { add(level) }, Look.Kind.STRONG),
+            )
+        body.addView(look.grid(buttons, 2), look.rowParams())
+        body.addView(look.chip(context.getString(R.string.done), { sheet?.dismiss() }, Look.Kind.QUIET), look.rowParams())
+        sheet = look.sheet(ScrollView(context).apply { addView(body) }, WIDTH_DP)
+    }
+
+    private fun open(unit: OrbatUnit?) {
+        level = unit
+        show()
+    }
+
+    // The way back up: every unit above this level, and the top.
+    private fun crumbs(at: OrbatUnit): HorizontalScrollView {
+        val line = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
+        line.addView(look.chip("⌂", { open(null) }, Look.Kind.QUIET))
+        orbat.ancestors(at).forEach { unit ->
+            line.addView(look.caption("›"))
+            line.addView(look.chip(unit.designation, { open(unit) }, Look.Kind.QUIET))
+        }
+        return HorizontalScrollView(context).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(line)
+        }
+    }
+
+    private fun actions(unit: OrbatUnit) {
+        lateinit var menu: Dialog
+        val close = { action: () -> Unit ->
+            {
+                menu.dismiss()
+                action()
+            }
+        }
+        val cells =
+            listOf(
+                look.chip(context.getString(R.string.orbat_rename), close { rename(unit) }),
+                look.chip(context.getString(R.string.orbat_type), close { retype(unit) }),
+                look.chip(context.getString(R.string.size), close { resize(unit) }),
+                look.chip(context.getString(R.string.orbat_add_under), close { add(unit) }, Look.Kind.STRONG),
+                look.chip(context.getString(R.string.orbat_delete), close { delete(unit) }),
+                look.chip(context.getString(R.string.cancel), { menu.dismiss() }, Look.Kind.QUIET),
+            )
+        val body =
+            LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(look.row(unit.symbol.sidc, orbat.label(unit), false, {}, null))
+                addView(look.grid(cells, 2), look.rowParams())
+            }
+        menu = look.sheet(body, WIDTH_DP)
+    }
+
+    // A unit under [parent], one level down, named and typed as its neighbours are; the admin renames it if need be.
+    private fun add(parent: OrbatUnit?) {
+        val (designation, symbol) = orbat.child(parent)
+        val next = orbat.add(parent?.id, designation, symbol) ?: return toast(R.string.orbat_too_many)
+        save(next)
+        level = parent ?: next.root
+        show()
+    }
+
+    private fun rename(unit: OrbatUnit) =
+        look.ask(context.getString(R.string.orbat_rename), unit.designation) { text ->
+            val next = orbat.rename(unit.id, text)
+            if (next == null) toast(R.string.bad_name) else save(next).also { show() }
+            next != null
+        }
+
+    // The type from the friendly favourites or a search; the unit keeps its size.
+    private fun retype(unit: OrbatUnit) {
+        val favourites = settings.favourites(Identity.FRIEND).types().map { Favourite(it.symbol, it.label) }
+        SymbolPicker(context, look).show(favourites, Identity.FRIEND) { picked ->
+            orbat.retype(unit.id, picked.symbol.copy(echelon = unit.symbol.echelon))?.let(::save)
+            show()
+        }
+    }
+
+    private fun resize(unit: OrbatUnit) {
+        lateinit var sizes: Dialog
+        val cells =
+            SIZES.map { echelon ->
+                look.chip(labels.size(echelon), {
+                    sizes.dismiss()
+                    orbat.retype(unit.id, unit.symbol.copy(echelon = echelon))?.let(::save)
+                    show()
+                }, selected = echelon == unit.symbol.echelon)
+            }
+        sizes = look.sheet(look.grid(cells, SIZE_COLUMNS), WIDTH_DP)
+    }
+
+    private fun delete(unit: OrbatUnit) {
+        val under = orbat.subordinates(unit.id).size
+        lateinit var confirm: Dialog
+        val buttons =
+            listOf(
+                look.chip(context.getString(R.string.cancel), { confirm.dismiss() }),
+                look.chip(context.getString(R.string.orbat_delete), {
+                    confirm.dismiss()
+                    save(orbat.remove(unit.id))
+                    if (level?.id == unit.id || orbat.unit(level?.id) == null) level = orbat.unit(unit.parent) ?: orbat.root
+                    show()
+                }, Look.Kind.STRONG),
+            )
+        val body =
+            LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(look.caption(context.resources.getQuantityString(R.plurals.orbat_delete_what, under, orbat.label(unit), under)))
+                addView(look.grid(buttons, 2), look.rowParams())
+            }
+        confirm = look.sheet(body, WIDTH_DP)
+    }
+
+    // From the top unit alone (an ORBAT is never empty: empty means the built-in one), or the built-in rifle company.
+    private fun startOver() {
+        lateinit var choice: Dialog
+        val start = { from: Orbat ->
+            choice.dismiss()
+            val (designation, symbol) = from.child(null)
+            save(if (from.units.isEmpty()) from.add(null, designation, symbol) ?: from else from)
+            level = orbat.root
+            show()
+        }
+        val buttons =
+            listOf(
+                look.chip(context.getString(R.string.orbat_empty_start), { start(Orbat.EMPTY) }),
+                look.chip(context.getString(R.string.orbat_company), { start(Orbat.US_RIFLE_COMPANY) }),
+                look.chip(context.getString(R.string.cancel), { choice.dismiss() }, Look.Kind.QUIET),
+            )
+        choice = look.sheet(look.grid(buttons, 1), WIDTH_DP)
+    }
+
+    private fun save(next: Orbat) {
+        orbat = next
+        settings.setOrbat(next)
+    }
+
+    private fun toast(text: Int) = Toast.makeText(MapView.getMapView().context, context.getString(text), Toast.LENGTH_SHORT).show()
+
+    private companion object {
+        val SIZES =
+            listOf(
+                Echelon.TEAM,
+                Echelon.SQUAD,
+                Echelon.SECTION,
+                Echelon.PLATOON,
+                Echelon.COMPANY,
+                Echelon.BATTALION,
+                Echelon.REGIMENT,
+                Echelon.BRIGADE,
+            )
+        const val SIZE_COLUMNS = 4
+        const val WIDTH_DP = 380
+        const val INDENT_DP = 20
+    }
+}

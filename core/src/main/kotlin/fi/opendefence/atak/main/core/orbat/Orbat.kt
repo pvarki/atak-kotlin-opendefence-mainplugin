@@ -60,8 +60,72 @@ class Orbat private constructor(
         return top + units.filter { it !in top }
     }
 
+    /** As admin config text, which [parse] reads back to the same ORBAT: parents come before their units. */
+    fun format(): String = units.joinToString("\n") { "${it.id}|${it.designation}|${it.symbol.sidc}|${it.parent.orEmpty()}" }
+
+    /**
+     * A new unit under [parent] (null: at the top), or null if it would not be valid: a [designation] that is not a
+     * label, a [symbol] that is not friendly, a parent that does not exist, or one unit too many.
+     */
+    fun add(
+        parent: String?,
+        designation: String,
+        symbol: MilSymbol,
+    ): Orbat? {
+        if (units.size >= MAX_UNITS || (parent != null && parent !in byId)) return null
+        return with(OrbatUnit(nextId(), designation, symbol, parent))
+    }
+
+    /** [id] named [designation], or null if that is not a label or there is no such unit. */
+    fun rename(
+        id: String,
+        designation: String,
+    ): Orbat? = unit(id)?.let { with(it.copy(designation = designation)) }
+
+    /** [id] drawn as [symbol], or null if that is not friendly or there is no such unit. */
+    fun retype(
+        id: String,
+        symbol: MilSymbol,
+    ): Orbat? = unit(id)?.let { with(it.copy(symbol = symbol)) }
+
+    /** Without [id] and every unit under it. */
+    fun remove(id: String): Orbat {
+        val gone = setOf(id) + subordinates(id).map { it.id }
+        return Orbat(units.filter { it.id !in gone }, 0)
+    }
+
+    /** What a new unit under [parent] starts as: the next number and letter one level down, of the parent's type. */
+    fun child(parent: OrbatUnit?): Pair<String, MilSymbol> {
+        val echelon = parent?.symbol?.echelon?.let(::below) ?: Echelon.COMPANY
+        val number = children(parent?.id).size + 1
+        val entity = parent?.symbol?.entity ?: INFANTRY
+        return "$number${LETTERS[echelon].orEmpty()}" to MilSymbol(Identity.FRIEND, SymbolSet.LAND_UNIT, entity, echelon)
+    }
+
+    // [unit] in place of the unit with its id, or added at the end: after its parent, which is already there.
+    private fun with(unit: OrbatUnit): Orbat? {
+        if (!ConfigText.isLabel(unit.designation) || unit.symbol.identity != Identity.FRIEND) return null
+        val replaced = units.map { if (it.id == unit.id) unit else it }
+        return Orbat(if (unit.id in byId) replaced else units + unit, 0)
+    }
+
+    // The first free id of the form u1, u2…: short, so deep trees stay within an id's 32 characters.
+    private fun nextId(): String = generateSequence(1) { it + 1 }.map { "u$it" }.first { it !in byId }
+
     companion object {
         const val MAX_UNITS = 500
+
+        // The Finnish shorthand for each level: komppania, joukkue, ryhmä, partio.
+        private val LETTERS = mapOf(Echelon.COMPANY to "K", Echelon.PLATOON to "J", Echelon.SQUAD to "R", Echelon.TEAM to "P")
+
+        private fun below(echelon: Echelon): Echelon =
+            when (echelon) {
+                Echelon.BRIGADE, Echelon.REGIMENT -> Echelon.BATTALION
+                Echelon.BATTALION -> Echelon.COMPANY
+                Echelon.COMPANY -> Echelon.PLATOON
+                Echelon.PLATOON, Echelon.SECTION -> Echelon.SQUAD
+                Echelon.SQUAD, Echelon.TEAM, Echelon.NONE -> Echelon.TEAM
+            }
 
         val EMPTY = Orbat(emptyList(), 0)
 

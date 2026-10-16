@@ -131,4 +131,51 @@
     <string name="equipment_own">Type, e.g. BMP-2M</string>
     <string name="bad_name">Up to 24 plain characters</string>
     <string name="bad_mgrs">Not an MGRS coordinate</string>
+    <string name="off">Off</string>
+    <string name="menu_map">Wash out the map</string>
+    <string name="menu_server">Server configuration (admins)</string>
+    <string name="menu_orbat">ORBAT</string>
+    <string name="menu_built_in">Built-in</string>
+    <string name="menu_favourites">Favourites</string>
+    <string name="menu_set">Set</string>
+    <string name="menu_import">Import…</string>
+    <string name="menu_export">Export</string>
+    <string name="menu_hint">Changes apply on this device at once. Export makes an ATAK data package of the configuration in use: give it to the server’s users through Deploy App or ATAK’s Data Packages.</string>
+    <string name="menu_export_failed">Could not write the data package</string>
+    <string name="menu_exported">Saved %1$s</string>
+    <string name="menu_no_packages">No data packages in ATAK’s export, data package or download folders.</string>
+    <string name="menu_not_config">Not an ODMain configuration package</string>
+    <string name="menu_import_replaces">This replaces the ORBAT and favourites on this device; what the package leaves out goes back to the built-in.</string>
+    <string name="menu_apply">Apply here</string>
+    <string name="menu_applied">Configuration applied on this device</string>
+    <string name="orbat_empty">No units yet.</string>
+    <string name="orbat_start_over">Start over…</string>
+    <string name="orbat_add">Add unit</string>
+    <string name="orbat_rename">Rename</string>
+    <string name="orbat_type">Type</string>
+    <string name="orbat_add_under">Add under</string>
+    <string name="orbat_delete">Delete</string>
+    <string name="orbat_too_many">Too many units</string>
+    <string name="orbat_empty_start">From one unit</string>
+    <string name="orbat_company">Rifle company (built-in)</string>
+    <string name="favourites_add">Add type</string>
+    <string name="favourites_full">At most 12 favourites</string>
+    <string name="favourites_up">Move up</string>
+    <string name="favourites_remove">Remove</string>
+    <plurals name="menu_units">
+        <item quantity="one">%1$d unit</item>
+        <item quantity="other">%1$d units</item>
+    </plurals>
+    <plurals name="menu_favourite_count">
+        <item quantity="one">%1$d favourite</item>
+        <item quantity="other">%1$d favourites</item>
+    </plurals>
+    <plurals name="menu_skipped">
+        <item quantity="one">(%1$d line skipped)</item>
+        <item quantity="other">(%1$d lines skipped)</item>
+    </plurals>
+    <plurals name="orbat_delete_what">
+        <item quantity="one">Delete %1$s and the %2$d unit under it?</item>
+        <item quantity="other">Delete %1$s and the %2$d units under it?</item>
+    </plurals>
 </resources>

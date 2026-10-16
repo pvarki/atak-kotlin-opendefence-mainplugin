@@ -3,12 +3,14 @@ package fi.opendefence.atak.main
 import android.content.Context
 import com.atak.plugins.impl.PluginContextProvider
 import com.atakmap.android.cot.detail.CotDetailManager
+import fi.opendefence.atak.main.admin.ConfigMenu
 import fi.opendefence.atak.main.config.Settings
 import fi.opendefence.atak.main.core.PluginLog
 import fi.opendefence.atak.main.enemy.EnemyTool
 import fi.opendefence.atak.main.friendly.FriendlyTool
 import fi.opendefence.atak.main.marker.DrawMode
 import fi.opendefence.atak.main.marker.FireEditor
+import fi.opendefence.atak.main.marker.MapDimmer
 import fi.opendefence.atak.main.marker.MarkerEngine
 import fi.opendefence.atak.main.marker.MarkerTool
 import fi.opendefence.atak.main.marker.Pen
@@ -34,7 +36,9 @@ class MainPlugin(
     private val drawMode = DrawMode(context, engine)
     private val pen = Pen(context, engine)
     private val fire = FireEditor(context, engine)
+    private val dimmer = MapDimmer()
     private var tools: List<MarkerTool> = emptyList()
+    private var menu: ConfigMenu? = null
     private var toolbarSlot: ToolbarSlot? = null
 
     override fun onStart() {
@@ -44,7 +48,9 @@ class MainPlugin(
         tools =
             listOf(EnemyTool(context, engine, drawMode, pen, fire, settings), FriendlyTool(context, engine, drawMode, pen, fire, settings))
         tools.forEach { ui?.addToolbarItem(it.toolbarItem) }
-        toolbarSlot = ToolbarSlot(tools.map { it.identifier }, settings, log).also { it.start() } // Enemy first
+        menu = ConfigMenu(context, engine, settings, dimmer).also { ui?.addToolbarItem(it.toolbarItem) } // in ATAK's menu
+        toolbarSlot = ToolbarSlot(tools.map { it.identifier } + ConfigMenu.IDENTIFIER, settings, log).also { it.start() } // Enemy first
+        dimmer.set(settings.dim())
         log.info("started")
     }
 
@@ -54,6 +60,12 @@ class MainPlugin(
             ui?.removeToolbarItem(it.toolbarItem)
         }
         tools = emptyList()
+        menu?.let {
+            it.stop()
+            ui?.removeToolbarItem(it.toolbarItem)
+        }
+        menu = null
+        dimmer.stop()
         toolbarSlot?.stop()
         toolbarSlot = null
         CotDetailManager.getInstance().unregisterHandler(detailHandler)

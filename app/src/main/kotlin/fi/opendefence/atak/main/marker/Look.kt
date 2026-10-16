@@ -18,6 +18,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.Window
+import android.view.inputmethod.EditorInfo
 import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
@@ -28,6 +29,7 @@ import android.widget.Space
 import android.widget.TextView
 import com.atakmap.android.maps.MapView
 import com.atakmap.android.maps.Shape
+import fi.opendefence.atak.main.R
 
 /**
  * How ODMain's popups look: dark, rounded and flat, in iOS dark-mode colours, so they read as one designed thing on top
@@ -354,6 +356,35 @@ internal class Look(
         return track
     }
 
+    /**
+     * Asks for one line of text on its own sheet, starting from [initial]; OK hands it to [accept], which keeps the
+     * sheet open by returning false.
+     */
+    fun ask(
+        hint: String,
+        initial: String,
+        accept: (String) -> Boolean,
+    ) {
+        val input =
+            field(hint).apply {
+                setText(initial)
+                inputType = EditorInfo.TYPE_CLASS_TEXT or EditorInfo.TYPE_TEXT_FLAG_CAP_CHARACTERS
+            }
+        lateinit var sheet: Dialog
+        val buttons =
+            listOf(
+                chip(context.getString(R.string.cancel), { sheet.dismiss() }),
+                chip(context.getString(R.string.ok), { if (accept(input.text.toString().trim())) sheet.dismiss() }, Kind.STRONG),
+            )
+        val body =
+            LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(fieldRow(input))
+                addView(grid(buttons, 2))
+            }
+        sheet = sheet(body, ASK_WIDTH_DP)
+    }
+
     /** A text field on a sheet: rounded, no underline. */
     fun field(hint: String): EditText =
         EditText(context).apply {
@@ -463,6 +494,7 @@ internal class Look(
         val ACCENT = Color.rgb(0x0A, 0x84, 0xFF)
         val LIGHT = Color.rgb(0xF2, 0xF2, 0xF7) // a neutral knob
         const val DOT_DP = 22
+        const val ASK_WIDTH_DP = 360
     }
 }
 

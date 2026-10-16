@@ -23,6 +23,9 @@ data class Palette(
      */
     fun types(): List<PaletteEntry> = entries.map { it.copy(symbol = it.symbol.type) }.distinctBy { it.symbol }
 
+    /** As admin config text, which [parse] reads back to the same entries. */
+    fun format(): String = entries.joinToString("\n") { "${it.symbol.sidc}|${it.label}" }
+
     companion object {
         const val MAX_ENTRIES = 12
 

@@ -130,4 +130,51 @@
     <string name="equipment_own">Tyyppi, esim. BMP-2M</string>
     <string name="bad_name">Enintään 24 tavallista merkkiä</string>
     <string name="bad_mgrs">Ei MGRS-koordinaatti</string>
+    <string name="off">Pois</string>
+    <string name="menu_map">Haalista kartta</string>
+    <string name="menu_server">Palvelimen asetukset (ylläpito)</string>
+    <string name="menu_orbat">Kokoonpano</string>
+    <string name="menu_built_in">Oletus</string>
+    <string name="menu_favourites">Suosikit</string>
+    <string name="menu_set">Asetettu</string>
+    <string name="menu_import">Tuo…</string>
+    <string name="menu_export">Vie</string>
+    <string name="menu_hint">Muutokset tulevat voimaan tässä laitteessa heti. Vie tekee käytössä olevista asetuksista ATAK-datapaketin: jaa se palvelimen käyttäjille Deploy Appin tai ATAKin datapakettien kautta.</string>
+    <string name="menu_export_failed">Datapakettia ei voitu kirjoittaa</string>
+    <string name="menu_exported">Tallennettu %1$s</string>
+    <string name="menu_no_packages">ATAKin vienti-, datapaketti- tai latauskansioissa ei ole datapaketteja.</string>
+    <string name="menu_not_config">Ei ODMainin asetuspaketti</string>
+    <string name="menu_import_replaces">Tämä korvaa kokoonpanon ja suosikit tässä laitteessa; se, mitä paketissa ei ole, palaa oletukseksi.</string>
+    <string name="menu_apply">Ota käyttöön</string>
+    <string name="menu_applied">Asetukset otettu käyttöön tässä laitteessa</string>
+    <string name="orbat_empty">Ei vielä yksiköitä.</string>
+    <string name="orbat_start_over">Aloita alusta…</string>
+    <string name="orbat_add">Lisää yksikkö</string>
+    <string name="orbat_rename">Nimeä</string>
+    <string name="orbat_type">Tyyppi</string>
+    <string name="orbat_add_under">Lisää alle</string>
+    <string name="orbat_delete">Poista</string>
+    <string name="orbat_too_many">Liikaa yksiköitä</string>
+    <string name="orbat_empty_start">Yhdestä yksiköstä</string>
+    <string name="orbat_company">Kiväärikomppania (oletus)</string>
+    <string name="favourites_add">Lisää tyyppi</string>
+    <string name="favourites_full">Enintään 12 suosikkia</string>
+    <string name="favourites_up">Ylemmäs</string>
+    <string name="favourites_remove">Poista</string>
+    <plurals name="menu_units">
+        <item quantity="one">%1$d yksikkö</item>
+        <item quantity="other">%1$d yksikköä</item>
+    </plurals>
+    <plurals name="menu_favourite_count">
+        <item quantity="one">%1$d suosikki</item>
+        <item quantity="other">%1$d suosikkia</item>
+    </plurals>
+    <plurals name="menu_skipped">
+        <item quantity="one">(%1$d rivi ohitettu)</item>
+        <item quantity="other">(%1$d riviä ohitettu)</item>
+    </plurals>
+    <plurals name="orbat_delete_what">
+        <item quantity="one">Poistetaanko %1$s ja sen alla oleva %2$d yksikkö?</item>
+        <item quantity="other">Poistetaanko %1$s ja sen alla olevat %2$d yksikköä?</item>
+    </plurals>
 </resources>
