@@ -36,10 +36,14 @@ internal class DrawMode(
     private val look = engine.look
     private var overlay: Overlay? = null
 
-    /** [onPlace] gets the position, and the heading and speed when the user swiped. */
+    /**
+     * [onPlace] gets the position, and the heading and speed when the user swiped. Without [speeds], a swipe only says
+     * which way the mark faces, e.g. an observation post.
+     */
     fun start(
         sidc: String,
         airborne: Boolean,
+        speeds: Boolean = true,
         onPlace: (GeoPoint, Int?, Speed?) -> Unit,
     ) {
         stop()
@@ -49,10 +53,10 @@ internal class DrawMode(
             generateSequence(map.parent) { it.parent }
                 .filterIsInstance<ViewGroup>()
                 .firstOrNull { it is FrameLayout || it is RelativeLayout } ?: return
-        val view = Overlay(map, sidc, airborne, onPlace)
+        val view = Overlay(map, sidc, airborne, speeds, onPlace)
         host.addView(view, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         overlay = view
-        TextContainer.getInstance().displayPrompt(context.getString(R.string.draw_prompt))
+        TextContainer.getInstance().displayPrompt(context.getString(if (speeds) R.string.draw_prompt else R.string.draw_prompt_facing))
     }
 
     fun stop() {
@@ -66,6 +70,7 @@ internal class DrawMode(
         private val map: MapView,
         sidc: String,
         private val airborne: Boolean,
+        private val speeds: Boolean,
         private val onPlace: (GeoPoint, Int?, Speed?) -> Unit,
     ) : FrameLayout(context) {
         private val icon = engine.icon(sidc, look.dp(ICON_DP))
@@ -137,8 +142,9 @@ internal class DrawMode(
 
         private fun finish() {
             val at = downGeo ?: return
-            val speed = if (swiping) Speed.forSwipe(length() / look.dp(1), STEP_DP, airborne) else null
-            val to = if (speed?.moving == true) engine.groundAt(onMap(finger)) else null
+            val speed = if (swiping && speeds) Speed.forSwipe(length() / look.dp(1), STEP_DP, airborne) else null
+            val faces = swiping && !speeds
+            val to = if (speed?.moving == true || faces) engine.groundAt(onMap(finger)) else null
             val heading = to?.let { bearingDegrees(at.latitude, at.longitude, it.latitude, it.longitude) }
             stop()
             // A swipe off the globe has no heading: the mark is placed, without movement.
@@ -160,7 +166,7 @@ internal class DrawMode(
             if (swiping) {
                 canvas.drawLine(from.x, from.y, finger.x, finger.y, line)
                 arrowHead(canvas, from)
-                speedBox(canvas, Speed.forSwipe(length() / look.dp(1), STEP_DP, airborne))
+                if (speeds) speedBox(canvas, Speed.forSwipe(length() / look.dp(1), STEP_DP, airborne))
             }
             icon?.let {
                 val half = look.dp(ICON_DP) / 2

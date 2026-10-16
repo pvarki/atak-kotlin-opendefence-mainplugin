@@ -33,7 +33,8 @@ internal class Settings(
             Identity.NEUTRAL -> palette("palette_neutral", identity, Palette.DEFAULT_NEUTRAL)
         }
 
-    fun orbat(): Orbat = Orbat.parse(prefs.getString("${PREFIX}orbat", null)).also { skipped("orbat", it.skipped) }
+    /** The admin's ORBAT, or a US rifle company when there is none. */
+    fun orbat(): Orbat = Orbat.parse(prefs.getString("${PREFIX}orbat", null), Orbat.US_RIFLE_COMPANY).also { skipped("orbat", it.skipped) }
 
     fun myUnitId(): String? = prefs.getString(MY_UNIT, null)
 
@@ -112,7 +113,7 @@ internal class Settings(
         const val MY_UNIT = "${PREFIX}my_unit"
         const val AFFILIATION = "${LOCAL}affiliation"
         const val PINNED = "${LOCAL}pinned"
-        const val RECENTS = 4
+        const val RECENTS = 8 // units and positions share them
         const val LABEL_MAX = 24
     }
 }

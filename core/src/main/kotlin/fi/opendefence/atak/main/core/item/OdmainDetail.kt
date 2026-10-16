@@ -1,5 +1,7 @@
 package fi.opendefence.atak.main.core.item
 
+import fi.opendefence.atak.main.core.config.ConfigText
+
 /** Quick SALUTE activity of an observed unit. */
 enum class Activity(
     internal val wire: String,
@@ -11,8 +13,8 @@ enum class Activity(
 }
 
 /**
- * What ODMain adds to an observation beyond standard CoT. The unit and echelon travel in the standard
- * `<__milicon id='…'/>` code, so plain TAK clients draw the same symbol.
+ * What ODMain adds to a mark beyond standard CoT. The symbol travels in the standard `<__milicon id='…'/>` code, so
+ * plain TAK clients draw the same thing.
  */
 data class Observation(
     /** How many, 1 to 999. */
@@ -20,10 +22,16 @@ data class Observation(
     val activity: Activity? = null,
     /** Direction of movement in degrees true, 0 to 359. */
     val heading: Int? = null,
+    /** Who drew the mark and keeps it up to date: a callsign. */
+    val owner: String? = null,
+    /** The ORBAT unit the mark belongs to: its id. */
+    val unit: String? = null,
 ) {
     init {
         require(count == null || count in 1..999) { "count out of range" }
         require(heading == null || heading in 0..359) { "heading out of range" }
+        require(owner == null || ConfigText.isLabel(owner)) { "owner is a callsign" }
+        require(unit == null || ConfigText.isId(unit)) { "unit is an ORBAT id" }
     }
 }
 
@@ -84,6 +92,8 @@ object OdmainDetail {
             observation.count?.let { put("n", it.toString()) }
             observation.activity?.let { put("a", it.wire) }
             observation.heading?.let { put("h", it.toString()) }
+            observation.owner?.let { put("o", it) }
+            observation.unit?.let { put("u", it) }
         }
 
     fun decodeObservation(attributes: Map<String, String>): Observation? {
@@ -91,7 +101,9 @@ object OdmainDetail {
         val count = attributes["n"]?.let { number(it, 1..999) ?: return null }
         val activity = attributes["a"]?.let { wire -> Activity.entries.firstOrNull { it.wire == wire } ?: return null }
         val heading = attributes["h"]?.let { number(it, 0..359) ?: return null }
-        return Observation(count, activity, heading)
+        val owner = attributes["o"]?.let { it.takeIf(ConfigText::isLabel) ?: return null }
+        val unit = attributes["u"]?.let { it.takeIf(ConfigText::isId) ?: return null }
+        return Observation(count, activity, heading, owner, unit)
     }
 
     // Digits only: no sign, no spaces, no leading plus, at most three of them.

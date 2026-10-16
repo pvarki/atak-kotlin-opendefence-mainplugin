@@ -16,11 +16,15 @@ import gov.tak.api.symbology.ShapeType
 import gov.tak.platform.symbology.SymbologyProvider
 import java.util.EnumSet
 
-/** A symbol the picker offers, with its label. An ORBAT unit also has its own mark uid: placing it again moves it. */
+/**
+ * A symbol the picker offers, with its label. An ORBAT unit also has its own mark uid, so placing it again moves it,
+ * and its ORBAT id.
+ */
 internal data class Favourite(
     val symbol: MilSymbol,
     val label: String,
     val uid: String? = null,
+    val unit: String? = null,
 )
 
 /** What tapping the marker opens: the favourites as tiles, and a search over every point symbol ATAK knows. */
@@ -85,6 +89,27 @@ internal class SymbolPicker(
         )
         sheet = look.sheet(body, WIDTH_DP)
         fill(favourites)
+    }
+
+    /** Types under headings in one sheet, so each is a single tap: no search, the list is short. */
+    fun showGroups(
+        groups: List<Pair<String, List<Favourite>>>,
+        onPick: (Favourite) -> Unit,
+    ) {
+        val body = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        lateinit var sheet: Dialog
+        groups.forEach { (heading, options) ->
+            body.addView(look.caption(heading.uppercase()), look.rowParams())
+            val tiles =
+                options.map { option ->
+                    look.tile(option.symbol.sidc, option.label, TILE_DP) {
+                        sheet.dismiss()
+                        onPick(option)
+                    }
+                }
+            body.addView(look.grid(tiles, COLUMNS))
+        }
+        sheet = look.sheet(ScrollView(context).apply { addView(body) }, WIDTH_DP)
     }
 
     private fun search(

@@ -6,12 +6,15 @@ import fi.opendefence.atak.main.config.Settings
 import fi.opendefence.atak.main.core.symbol.Identity
 import fi.opendefence.atak.main.marker.DrawMode
 import fi.opendefence.atak.main.marker.Favourite
+import fi.opendefence.atak.main.marker.Kind
 import fi.opendefence.atak.main.marker.MarkerEngine
 import fi.opendefence.atak.main.marker.MarkerTool
 
 /**
- * Friendly: own units from the ORBAT (today the admin's ORBAT-lite), named by their callsigns, my unit first. Each unit
- * keeps one mark, so placing it again moves it. Without an ORBAT, the admin's friendly favourites stand in.
+ * Friendly: what our own side has, by kind: units, positions, routes and areas. Every mark has a unit, the ORBAT unit it
+ * belongs to (mine by default), and an owner, who drew it and keeps it (me by default). Units come from the ORBAT
+ * (today the admin's ORBAT-lite, else a US rifle company), labelled APP-6 style, e.g. 1R/1J, and each keeps one
+ * mark, so placing it again moves it; the admin's friendly types follow.
  */
 internal class FriendlyTool(
     context: Context,
@@ -21,9 +24,13 @@ internal class FriendlyTool(
 ) : MarkerTool(context, engine, drawMode, settings, R.string.friendly, R.drawable.ic_friendly, "fi.opendefence.atak.main.friendly") {
     override val identities = listOf(Identity.FRIEND)
 
-    override fun favourites(identity: Identity): List<Favourite> {
-        val orbat = settings.orbat()
-        if (orbat.units.isEmpty()) return settings.favourites(identity).types().map { Favourite(it.symbol, it.label) }
-        return orbat.forPicker(settings.myUnitId()).map { Favourite(it.symbol, it.callsign, it.markUid) }
-    }
+    override val kinds = Kind.entries
+
+    override val showsOwnership = true
+
+    override val picksUnits = true
+
+    /** The admin's friendly types, for what the ORBAT does not have; the ORBAT itself is picked as a tree. */
+    override fun favourites(identity: Identity): List<Favourite> =
+        settings.favourites(identity).types().map { Favourite(it.symbol, it.label) }
 }

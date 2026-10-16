@@ -188,10 +188,57 @@ internal class Look(
             }
         }
 
-    /** A segmented control, like iOS: the selected option is the knob, filled with its colour. */
+    /**
+     * A list row: a symbol and a [title]. A tap on the row is [onClick]; with [onOpen], a wide chevron at the end opens
+     * what is under it instead, big enough for gloves. [selected] outlines the current choice.
+     */
+    fun row(
+        sidc: String,
+        title: String,
+        selected: Boolean,
+        onClick: () -> Unit,
+        onOpen: (() -> Unit)?,
+    ): View =
+        LinearLayout(context).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(56)
+            background = pressable(SURFACE, 12, outlined = selected)
+            setPadding(dp(8), dp(4), dp(4), dp(4))
+            setOnClickListener(click(onClick))
+            val icon =
+                ImageView(context).apply {
+                    setImageDrawable(engine.icon(sidc, dp(ROW_ICON_DP)))
+                    scaleType = ImageView.ScaleType.CENTER_INSIDE
+                }
+            addView(icon, LinearLayout.LayoutParams(dp(ROW_ICON_DP + 16), dp(ROW_ICON_DP + 12)))
+            val text =
+                TextView(context).apply {
+                    this.text = title
+                    textSize = 17f // sp
+                    typeface = MEDIUM
+                    setTextColor(TEXT)
+                    setPadding(dp(12), 0, dp(8), 0)
+                }
+            addView(text, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            onOpen?.let { open ->
+                val chevron =
+                    TextView(context).apply {
+                        this.text = "›"
+                        textSize = 28f // sp
+                        gravity = Gravity.CENTER
+                        setTextColor(MUTED)
+                        background = pressable(RAISED, 10)
+                        setOnClickListener(click(open))
+                    }
+                addView(chevron, LinearLayout.LayoutParams(dp(64), dp(48)))
+            }
+        }
+
+    /** A segmented control, like iOS: the selected option is the knob, filled with its colour. [enabled] greys the rest. */
     fun segmented(
         options: List<Pair<String, Int>>,
         selected: Int,
+        enabled: (Int) -> Boolean = { true },
         onSelect: (Int) -> Unit,
     ): View {
         val track =
@@ -210,7 +257,7 @@ internal class Look(
                     minHeight = dp(38)
                     setTextColor(if (on) Color.BLACK else MUTED)
                     if (on) background = rounded(colour, 10)
-                    setOnClickListener(click { if (!on) onSelect(index) })
+                    if (enabled(index)) setOnClickListener(click { if (!on) onSelect(index) }) else alpha = DISABLED
                 }
             track.addView(knob, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         }
@@ -316,11 +363,14 @@ internal class Look(
         private val SHEET = Color.rgb(0x1C, 0x1C, 0x1E)
         private val SURFACE = Color.rgb(0x2C, 0x2C, 0x2E)
         private val HAIRLINE = Color.rgb(0x3A, 0x3A, 0x3C)
+        private val RAISED = Color.rgb(0x3A, 0x3A, 0x3C)
         private val RIPPLE = Color.argb(0x40, 0xFF, 0xFF, 0xFF)
         private val TEXT = Color.WHITE
         private val MEDIUM = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         private const val DIM = 0.45f
+        private const val DISABLED = 0.35f
         private const val ICON_BOX_PERCENT = 135 // room for the size mark above the frame
+        private const val ROW_ICON_DP = 32
         val MUTED = Color.rgb(0x8E, 0x8E, 0x93)
         val ACCENT = Color.rgb(0x0A, 0x84, 0xFF)
         val LIGHT = Color.rgb(0xF2, 0xF2, 0xF7) // a neutral knob

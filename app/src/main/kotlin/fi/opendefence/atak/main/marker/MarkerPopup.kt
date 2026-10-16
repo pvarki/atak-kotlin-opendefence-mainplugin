@@ -8,6 +8,7 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.Toast
 import com.atakmap.android.maps.MapView
 import com.atakmap.coremap.conversions.CoordinateFormat
@@ -20,6 +21,7 @@ import fi.opendefence.atak.main.core.symbol.Equipment
 import fi.opendefence.atak.main.core.symbol.HqTfDummy
 import fi.opendefence.atak.main.core.symbol.Identity
 import fi.opendefence.atak.main.core.symbol.MilSymbol
+import fi.opendefence.atak.main.core.symbol.Position
 import fi.opendefence.atak.main.core.symbol.Status
 import fi.opendefence.atak.main.core.symbol.SymbolSet
 
@@ -39,6 +41,9 @@ internal class MarkerPopup(
     private val content = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
     private var dialog: Dialog? = null
 
+    // Friendly marks come in kinds; a tool without kinds places units.
+    private var kind: Kind = tool.kinds.firstOrNull() ?: Kind.UNIT
+
     private val last = tool.lastMade(tool.startIdentity())
     private var favourite: Favourite? = last?.favourite
     private var symbol = last?.symbol ?: MilSymbol(tool.startIdentity(), SymbolSet.LAND_UNIT, "000000")
@@ -46,6 +51,10 @@ internal class MarkerPopup(
     private var ownType: String? = last?.ownType
     private var typedAt: GeoPoint? = null
     private var typedMgrs = ""
+
+    // Every mark belongs to a unit and has an owner: by default the unit picked, else my unit, and me.
+    private var unitId: String? = last?.favourite?.unit ?: tool.myUnit()?.id
+    private var owner: String? = engine.myCallsign()?.takeIf(::isMarkName)
 
     // Kept across renders, so typing is not lost when something else changes.
     private val stamp = look.caption(mono = true)
@@ -74,17 +83,41 @@ internal class MarkerPopup(
             val options = tool.identities.map { labels.identity(it) to labels.colour(it) }
             content.addView(look.segmented(options, tool.identities.indexOf(symbol.identity)) { setIdentity(tool.identities[it]) })
         }
+        if (tool.kinds.isNotEmpty()) {
+            val options = tool.kinds.map { context.getString(it.label) to Look.LIGHT }
+            content.addView(
+                look.segmented(options, tool.kinds.indexOf(kind), enabled = { tool.kinds[it].built }) { switchKind(tool.kinds[it]) },
+            )
+        }
         // Above the marker, as on the map: its name, after the stamp every placed mark gets.
         stamp.text = engine.stamp()
-        nameField.hint = label()
+        nameField.hint = defaultName()
         (nameRow.parent as? ViewGroup)?.removeView(nameRow)
         content.addView(nameRow, look.rowParams())
+        if (tool.showsOwnership) {
+            val orbat = tool.orbat()
+            val unitName = orbat.unit(unitId)?.let(orbat::label)
+            val cells =
+                listOf(
+                    look.cell(context.getString(R.string.owning_unit), unitName ?: NONE, ::chooseUnit),
+                    look.cell(context.getString(R.string.owner), owner ?: NONE, ::chooseOwner),
+                )
+            content.addView(look.grid(cells, cells.size))
+        }
 
         // The size mark sits right above the symbol, as APP-6 draws it.
         val mark = labels.size(symbol.echelon)
         val size =
             look.pill(mark.ifEmpty { context.getString(R.string.size) }, ::chooseSize, muted = mark.isEmpty()).apply {
-                visibility = if (symbol.isUnit) View.VISIBLE else View.INVISIBLE
+                // Hidden but kept where the layout must not jump; a position never has one, so no gap.
+                visibility =
+                    if (symbol.isUnit) {
+                        View.VISIBLE
+                    } else if (symbol.isControl) {
+                        View.GONE
+                    } else {
+                        View.INVISIBLE
+                    }
             }
         content.addView(size, look.rowParams(wrap = true).apply { gravity = Gravity.CENTER_HORIZONTAL })
 
@@ -104,6 +137,7 @@ internal class MarkerPopup(
         modifiers.visibility = if (symbol.isUnit) View.VISIBLE else View.INVISIBLE
         val kitValue = equipment?.let(labels::equipment) ?: ownType
         val kit = look.cell(context.getString(R.string.equipment), kitValue ?: NONE, ::chooseEquipment, selected = kitValue != null)
+        kit.visibility = if (symbol.isControl) View.INVISIBLE else View.VISIBLE
         middle.addView(modifiers, look.cellParams(1f))
         middle.addView(look.tile(symbol.sidc, "${label()} ›", ICON_DP, hero = true, onClick = ::pickSymbol), look.cellParams(1.3f))
         middle.addView(kit, look.cellParams(1f))
@@ -129,6 +163,33 @@ internal class MarkerPopup(
         content.addView(look.grid(actions, actions.size))
     }
 
+    /**
+     * What a mark is called without a typed name. A position is named by its abbreviation and its unit, e.g.
+     * `OP 1R/1J`, so the map shows whose it is; anything else by [label].
+     */
+    private fun defaultName(): String {
+        val position = Position.of(symbol) ?: return label()
+        val orbat = tool.orbat()
+        return listOfNotNull(position.short, orbat.unit(unitId)?.let(orbat::label)).joinToString(" ")
+    }
+
+    /** A kind remembers its own last mark: switching to positions offers the last position, or an observation post. */
+    private fun switchKind(next: Kind) =
+        set {
+            kind = next
+            val made = tool.lastMade(symbol.identity, position = next == Kind.POSITION)
+            val first =
+                if (next == Kind.POSITION) {
+                    Position.OBSERVATION_POST.let { Favourite(it.symbol(symbol.identity), labels.position(it)) }
+                } else {
+                    null
+                }
+            favourite = made?.favourite ?: first
+            symbol = made?.symbol ?: first?.symbol ?: MilSymbol(symbol.identity, SymbolSet.LAND_UNIT, "000000")
+            equipment = made?.equipment
+            ownType = made?.ownType
+        }
+
     /** What the mark is called without a name: the equipment when it changed the symbol, the type, or the affiliation. */
     private fun label(): String =
         equipment?.takeIf { changed() }?.let(labels::equipment) ?: favourite?.label ?: labels.identity(symbol.identity)
@@ -149,17 +210,77 @@ internal class MarkerPopup(
             symbol = symbol.copy(identity = identity)
         }
 
-    private fun pickSymbol() =
-        SymbolPicker(context, look).show(tool.favourites(symbol.identity), symbol.identity) { picked ->
-            set {
-                favourite = picked
-                val chosen = picked.symbol.copy(identity = symbol.identity, status = symbol.status)
-                // A type keeps the size and indicators already set; an ORBAT unit brings its own.
-                val keep = chosen.isUnit && symbol.isUnit && chosen.echelon == Echelon.NONE
-                symbol = if (keep) chosen.copy(echelon = symbol.echelon, indicators = symbol.indicators) else chosen
-                equipment = null
-                ownType = null
+    /** A friendly unit mark is nearly always an ORBAT unit: the tree first, other types a row away. */
+    private fun pickSymbol() {
+        if (kind == Kind.POSITION) return pickPosition()
+        val orbat = tool.orbat()
+        if (!tool.picksUnits || orbat.units.isEmpty()) return pickType()
+        UnitPicker(context, look).show(orbat, favourite?.unit ?: unitId, context.getString(R.string.other_type) to ::pickType) { unit ->
+            take(Favourite(unit.symbol, orbat.label(unit), unit.markUid, unit.id))
+        }
+    }
+
+    private fun pickPosition() {
+        val groups =
+            Position.entries.groupBy { it.group }.map { (group, positions) ->
+                labels.group(group) to positions.map { Favourite(it.symbol(symbol.identity), labels.position(it)) }
             }
+        SymbolPicker(context, look).showGroups(groups, ::take)
+    }
+
+    private fun pickType() = SymbolPicker(context, look).show(tool.favourites(symbol.identity), symbol.identity, ::take)
+
+    private fun take(picked: Favourite) =
+        set {
+            favourite = picked
+            picked.unit?.let { unitId = it } // an ORBAT unit is its own unit
+            val chosen = picked.symbol.copy(identity = symbol.identity, status = symbol.status)
+            // A type keeps the size and indicators already set; an ORBAT unit brings its own.
+            val keep = chosen.isUnit && symbol.isUnit && chosen.echelon == Echelon.NONE
+            symbol = if (keep) chosen.copy(echelon = symbol.echelon, indicators = symbol.indicators) else chosen
+            equipment = null
+            ownType = null
+        }
+
+    /** The unit the mark belongs to, picked a level at a time. */
+    private fun chooseUnit() {
+        val orbat = tool.orbat()
+        if (orbat.units.isEmpty()) return
+        UnitPicker(context, look).show(orbat, unitId, null) { unit -> set { unitId = unit.id } }
+    }
+
+    /** Me first, then the users ATAK knows; "…" writes a callsign in. */
+    private fun chooseOwner() {
+        val people = (listOfNotNull(engine.myCallsign()) + engine.contactCallsigns()).filter(::isMarkName).distinct().take(MAX_PEOPLE)
+        choose(2) { done ->
+            val known =
+                people.map { person ->
+                    look.chip(
+                        person,
+                        { done { owner = person } },
+                        if (person ==
+                            owner
+                        ) {
+                            Look.Kind.STRONG
+                        } else {
+                            Look.Kind.PLAIN
+                        },
+                    )
+                }
+            val other =
+                look.chip("…", {
+                    done {}
+                    askOwner()
+                })
+            known + other
+        }
+    }
+
+    private fun askOwner() =
+        askText(context.getString(R.string.owner_own), owner.orEmpty()) { text ->
+            val ok = isMarkName(text)
+            if (ok) set { owner = text } else toast(R.string.bad_name)
+            ok
         }
 
     /** The symbol drawn at each size: no words needed. */
@@ -284,7 +405,16 @@ internal class MarkerPopup(
         val name = nameField.text.toString().trim()
         if (name.isNotEmpty() && !isMarkName(name)) return toast(R.string.bad_name)
         dismiss()
-        val mark = Mark(symbol, label(), favourite?.uid ?: engine.newUid(), name.ifEmpty { null }, equipment?.type ?: ownType)
+        val mark =
+            Mark(
+                symbol,
+                defaultName(),
+                favourite?.uid ?: engine.newUid(),
+                name.ifEmpty { null },
+                equipment?.type ?: ownType,
+                owner = owner,
+                unit = unitId,
+            )
         val placed = { tool.placed(symbol, label(), equipment, ownType) }
         val typed = typedAt
         if (typed != null) {
@@ -292,7 +422,7 @@ internal class MarkerPopup(
             placed()
             return
         }
-        tool.drawMode.start(symbol.sidc, symbol.isAirborne) { at, heading, speed ->
+        tool.drawMode.start(symbol.sidc, symbol.isAirborne, speeds = !symbol.isControl) { at, heading, speed ->
             engine.send(mark.copy(heading = heading, speed = speed), at)
             placed()
         }
@@ -308,7 +438,8 @@ internal class MarkerPopup(
             sheet.dismiss()
             set(change)
         }
-        sheet = look.sheet(look.grid(cells(done), columns), CHOICE_WIDTH_DP)
+        // A long list, such as a whole company's units, scrolls inside the sheet.
+        sheet = look.sheet(ScrollView(context).apply { addView(look.grid(cells(done), columns)) }, CHOICE_WIDTH_DP)
     }
 
     private fun toast(message: Int) = Toast.makeText(MapView.getMapView().context, context.getString(message), Toast.LENGTH_SHORT).show()
@@ -320,6 +451,7 @@ internal class MarkerPopup(
         const val SIZE_ICON_DP = 40
         const val SIZE_COLUMNS = 4
         const val NAME_MAX = 24
+        const val MAX_PEOPLE = 11 // and "…": six rows
         const val NONE = "—"
     }
 }

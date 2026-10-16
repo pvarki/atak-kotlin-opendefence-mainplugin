@@ -35,6 +35,9 @@ enum class SymbolSet(
     LAND_UNIT("10", "G-U"),
     LAND_CIVILIAN("11", "G"),
     LAND_EQUIPMENT("15", "G-E"),
+
+    /** Control measures: points, lines and areas such as an observation post. CoT has no atom type for them. */
+    CONTROL("25", ""),
 }
 
 /** APP-6D status, code digit 7, in the order the picker shows it. Anticipated draws a dashed frame. */
@@ -85,7 +88,10 @@ data class MilSymbol(
         get() = "100${identity.sidc}${set.sidc}${status.sidc}${indicators.sumOf { it.bit }}${echelon.sidc}${entity}0000"
 
     /** The CoT type every TAK client draws for the same thing, e.g. `a-h-G-U-C-I`, from ATAK's own 2525C mapping. */
-    val cotType: String get() = "a-${identity.cot}-" + (COT[set.sidc + entity] ?: set.cot)
+    val cotType: String get() = if (set == SymbolSet.CONTROL) CONTROL_POINT else "a-${identity.cot}-" + (COT[set.sidc + entity] ?: set.cot)
+
+    /** A control measure, which no CoT atom type describes: drawn from its code, not its type. */
+    val isControl: Boolean get() = set == SymbolSet.CONTROL
 
     /** The same symbol as another set and entity, dropping what only a land unit has. */
     fun withEntity(
@@ -99,6 +105,9 @@ data class MilSymbol(
         }
 
     private companion object {
+        // A plain map point; ATAK draws the control measure from `__milicon`, and other clients show a point.
+        const val CONTROL_POINT = "b-m-p-s-m"
+
         // ATAK's ms2525cd-mapping.csv, read for these codes only.
         val COT =
             mapOf(
@@ -136,6 +145,8 @@ fun parseSidc(sidc: String): MilSymbol? {
     val indicators = HqTfDummy.entries.filter { bits and it.bit != 0 }.toSet()
     val echelon = Echelon.entries.firstOrNull { it.sidc == sidc.substring(8, 10) } ?: return null
     if (set != SymbolSet.LAND_UNIT && (echelon != Echelon.NONE || indicators.isNotEmpty())) return null
+    // Of the control measures, only the points ODMain places: a line or an area is not a point.
+    if (set == SymbolSet.CONTROL && Position.entries.none { it.entity == sidc.substring(10, 16) }) return null
     return MilSymbol(identity, set, sidc.substring(10, 16), echelon, status, indicators)
 }
 

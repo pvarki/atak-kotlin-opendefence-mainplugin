@@ -60,6 +60,6 @@ internal class OdmainDetailHandler(
     private companion object {
         const val PREFIX = "odmain."
         const val MODIFIER_VERSION = "modifierVersion"
-        val KEYS = listOf("v", "k", "n", "a", "h")
+        val KEYS = listOf("v", "k", "n", "a", "h", "o", "u")
     }
 }

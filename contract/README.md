@@ -23,15 +23,17 @@ Every item is an ordinary CoT event that plain ATAK, WinTAK and iTAK draw correc
 | echelon  | `00` none, `11` team, `12` squad, `13` section, `14` platoon, `15` company, `16` battalion, `17` regiment, `18` brigade                                                                        |
 | entity   | `000000` unspecified, `121100` infantry, `121102` mechanised infantry, `120500` armour, `120400` anti-armour, `130300` field artillery, `130800` mortar, `121300` reconnaissance, `121900` UAS |
 
-## `<__odmain>`, kind `obs` (observation)
+## `<__odmain>`, kind `obs` (observation, and any mark ODMain places)
 
-| Attribute | Required | Value                                        |
-| --------- | -------- | -------------------------------------------- |
-| `v`       | yes      | `1`                                          |
-| `k`       | yes      | `obs`                                        |
-| `n`       | no       | count, `1`–`999`, ASCII digits only          |
-| `a`       | no       | activity: `mov`, `sta`, `dig`, `fir`         |
-| `h`       | no       | heading of movement, degrees true, `0`–`359` |
+| Attribute | Required | Value                                                                                                |
+| --------- | -------- | ---------------------------------------------------------------------------------------------------- |
+| `v`       | yes      | `1`                                                                                                  |
+| `k`       | yes      | `obs`                                                                                                |
+| `n`       | no       | count, `1`–`999`, ASCII digits only                                                                  |
+| `a`       | no       | activity: `mov`, `sta`, `dig`, `fir`                                                                 |
+| `h`       | no       | heading of movement, degrees true, `0`–`359`                                                         |
+| `o`       | no       | owner: the callsign of who drew and keeps the mark, 1–24 characters, no control or format characters |
+| `u`       | no       | unit: the ORBAT id the mark belongs to, `[A-Za-z0-9._:-]{1,64}`                                      |
 
 Receivers ignore unknown attributes and reject the whole detail if a known one is malformed, if there are more than
 16 attributes, or if any value is longer than 64 characters.

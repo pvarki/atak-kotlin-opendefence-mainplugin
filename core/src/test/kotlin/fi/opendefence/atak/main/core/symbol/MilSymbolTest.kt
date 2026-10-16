@@ -53,7 +53,8 @@ class MilSymbolTest {
                 for (status in Status.entries) {
                     val echelons = if (set == SymbolSet.LAND_UNIT) Echelon.entries else listOf(Echelon.NONE)
                     for (echelon in echelons) {
-                        val symbol = MilSymbol(identity, set, "121100", echelon, status)
+                        val entity = if (set == SymbolSet.CONTROL) "160100" else "121100"
+                        val symbol = MilSymbol(identity, set, entity, echelon, status)
                         assertEquals(symbol, parseSidc(symbol.sidc))
                         val all = MilSymbol(identity, SymbolSet.LAND_UNIT, "121100", echelon, status, HqTfDummy.entries.toSet())
                         assertEquals(all, parseSidc(all.sidc))
@@ -73,7 +74,7 @@ class MilSymbolTest {
                 "11061000141211000000", // version 11
                 "10161000141211000000", // context 1, exercise
                 "10051000141211000000", // identity 5, suspect
-                "10062500001101000000", // symbol set 25, a control measure
+                "10062500001101000000", // symbol set 25, a boundary line, not a point
                 "10061020141211000000", // status 2
                 "10061008141211000000", // indicators 8
                 "10061000191211000000", // echelon 19

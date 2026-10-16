@@ -12,6 +12,7 @@ import android.view.ViewGroup
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.atakmap.android.contact.Contacts
 import com.atakmap.android.cot.CotMapComponent
 import com.atakmap.android.maps.MapView
 import com.atakmap.coremap.cot.event.CotDetail
@@ -51,6 +52,10 @@ internal data class Mark(
     /** Degrees true, set by a swipe. */
     val heading: Int? = null,
     val speed: Speed? = null,
+    /** Who drew it and keeps it: a callsign. */
+    val owner: String? = null,
+    /** The ORBAT unit it belongs to: its id. */
+    val unit: String? = null,
 )
 
 /**
@@ -66,6 +71,19 @@ internal class MarkerEngine(
     val look = Look(context, this)
 
     fun newUid(): String = "odmain-${UUID.randomUUID()}"
+
+    /** This device's callsign. */
+    fun myCallsign(): String? = MapView.getMapView().deviceCallsign
+
+    /** The callsigns of the other users ATAK knows, A to Z. */
+    fun contactCallsigns(): List<String> {
+        val contacts = Contacts.getInstance()
+        return contacts
+            .getIndividualContactsByUuid(contacts.allIndividualContactUuids)
+            .mapNotNull { it?.name }
+            .distinct()
+            .sorted()
+    }
 
     /** Sends [mark] at [at] to this map and the device's TAK groups. */
     fun send(
@@ -120,7 +138,7 @@ internal class MarkerEngine(
                         mark.heading?.let { addChild(modifier("Q", it.toString())) } // direction of movement
                     },
                 )
-                val observation = Observation(activity = activity, heading = mark.heading)
+                val observation = Observation(activity = activity, heading = mark.heading, owner = mark.owner, unit = mark.unit)
                 addChild(CotDetail(OdmainDetail.NAME).apply { OdmainDetail.encode(observation).forEach { (k, v) -> setAttribute(k, v) } })
                 addChild(CotDetail("archive")) // ATAK keeps archived items across restarts; marks must survive one
                 mark.heading?.let { course ->

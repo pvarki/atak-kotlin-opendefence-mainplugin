@@ -7,6 +7,8 @@ import fi.opendefence.atak.main.core.symbol.Echelon
 import fi.opendefence.atak.main.core.symbol.Equipment
 import fi.opendefence.atak.main.core.symbol.HqTfDummy
 import fi.opendefence.atak.main.core.symbol.Identity
+import fi.opendefence.atak.main.core.symbol.Position
+import fi.opendefence.atak.main.core.symbol.PositionGroup
 import fi.opendefence.atak.main.core.symbol.Status
 
 /** What the popup calls things, in the user's language, and the colours it shows them in. */
@@ -65,6 +67,29 @@ internal class MarkerLabels(
                 HqTfDummy.HEADQUARTERS -> R.string.indicator_hq_short
                 HqTfDummy.TASK_FORCE -> R.string.indicator_task_force_short
                 HqTfDummy.FEINT_DUMMY -> R.string.indicator_dummy_short
+            },
+        )
+
+    fun position(position: Position): String =
+        context.getString(
+            when (position) {
+                Position.OBSERVATION_POST -> R.string.position_op
+                Position.COMBAT_OUTPOST -> R.string.position_cop
+                Position.LISTENING_POST -> R.string.position_lp
+                Position.FORWARD_OBSERVER -> R.string.position_fo
+                Position.CHECKPOINT -> R.string.position_checkpoint
+                Position.CONTACT_POINT -> R.string.position_contact
+                Position.RALLY_POINT -> R.string.position_rally
+                Position.FIRING_POINT -> R.string.position_firing
+            },
+        )
+
+    fun group(group: PositionGroup): String =
+        context.getString(
+            when (group) {
+                PositionGroup.OBSERVATION -> R.string.group_observation
+                PositionGroup.CONTROL -> R.string.group_control
+                PositionGroup.FIRES -> R.string.group_fires
             },
         )
 

@@ -45,7 +45,7 @@ class PaletteTest {
                 "${infPlatoon.sidc}|bad\u0007bell", // control character
                 "${infPlatoon.sidc}|evil‮etirw", // bidi override
                 "${friend.sidc}|Friend", // wrong identity for this palette
-                "10062500001101000000|Boundary", // a control measure, not a palette code
+                "10062500001101000000|Boundary", // a control measure line, not a point
                 "not-a-code|Label",
                 "${infPlatoon.sidc}|${"y".repeat(300)}", // line too long
             )

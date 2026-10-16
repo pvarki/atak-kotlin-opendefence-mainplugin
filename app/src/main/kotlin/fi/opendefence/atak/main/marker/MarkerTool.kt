@@ -3,6 +3,8 @@ package fi.opendefence.atak.main.marker
 import android.content.Context
 import android.graphics.drawable.Drawable
 import fi.opendefence.atak.main.config.Settings
+import fi.opendefence.atak.main.core.orbat.Orbat
+import fi.opendefence.atak.main.core.orbat.OrbatUnit
 import fi.opendefence.atak.main.core.palette.PaletteEntry
 import fi.opendefence.atak.main.core.symbol.Equipment
 import fi.opendefence.atak.main.core.symbol.Identity
@@ -47,6 +49,20 @@ internal abstract class MarkerTool(
 
     internal open fun startIdentity(): Identity = identities.first()
 
+    /** A top bar of kinds of mark in place of the slider; empty for none. */
+    internal open val kinds: List<Kind> = emptyList()
+
+    /** Whether tapping the symbol opens the ORBAT first, for a tool whose marks are mostly own units. */
+    internal open val picksUnits: Boolean = false
+
+    /** Whether the popup shows the unit and owner of the mark. Every mark carries them; some tools let them change. */
+    internal open val showsOwnership: Boolean = false
+
+    internal fun orbat(): Orbat = settings.orbat()
+
+    /** My unit, or, until I have one, the unit at the top of the ORBAT. */
+    internal fun myUnit(): OrbatUnit? = orbat().let { it.unit(settings.myUnitId()) ?: it.root }
+
     internal open fun identityChanged(identity: Identity) = Unit
 
     /** A mark was placed: it is what this tool offers first next time. */
@@ -65,11 +81,17 @@ internal abstract class MarkerTool(
         val ownType: String?,
     )
 
-    /** The mark placed last for [identity], or null before the first. */
-    internal fun lastMade(identity: Identity): Made? {
-        val last = settings.recents(identity).firstOrNull() ?: return null
+    /** The mark placed last for [identity], a position or not as [position] says, or null before the first. */
+    internal fun lastMade(
+        identity: Identity,
+        position: Boolean = false,
+    ): Made? {
+        val last = settings.recents(identity).firstOrNull { it.symbol.isControl == position } ?: return null
+        // An ORBAT unit comes back as itself, so placing it again moves its one mark.
+        val orbat = orbat()
+        val units = if (picksUnits) orbat.units.map { Favourite(it.symbol, orbat.label(it), it.markUid, it.id) } else emptyList()
         val favourite =
-            favourites(identity).firstOrNull { it.label == last.label && it.symbol.type == last.symbol.type }
+            (units + favourites(identity)).firstOrNull { it.label == last.label && it.symbol.type == last.symbol.type }
                 ?: Favourite(last.symbol.type, last.label)
         val equipment = settings.lastEquipment(identity)?.takeIf { it in Equipment.forSymbol(last.symbol) }
         return Made(favourite, last.symbol, equipment, settings.lastOwnType(identity))

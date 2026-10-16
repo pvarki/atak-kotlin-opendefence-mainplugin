@@ -7,31 +7,72 @@ import fi.opendefence.atak.main.core.symbol.SymbolSet
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
 class OrbatTest {
     private fun code(echelon: Echelon) = MilSymbol(Identity.FRIEND, SymbolSet.LAND_UNIT, "121100", echelon).sidc
 
     private val text =
         """
-        coy2|2.KOY|${code(Echelon.COMPANY)}|
-        coy2-p1|1.JOUK|${code(Echelon.PLATOON)}|coy2
-        coy2-p1-s1|1.RYHMÄ|${code(Echelon.SQUAD)}|coy2-p1
-        coy2-p2|2.JOUK|${code(Echelon.PLATOON)}|coy2
-        coy3|3.KOY|${code(Echelon.COMPANY)}|
+        coy2|2K|${code(Echelon.COMPANY)}|
+        coy2-p1|1J|${code(Echelon.PLATOON)}|coy2
+        coy2-p1-s1|1R|${code(Echelon.SQUAD)}|coy2-p1
+        coy2-p2|2J|${code(Echelon.PLATOON)}|coy2
+        coy3|3K|${code(Echelon.COMPANY)}|
         """.trimIndent()
 
     private val orbat = Orbat.parse(text)
 
     @Test
-    fun `parses units with callsigns and stable mark uids`() {
+    fun `parses units with designations and stable mark uids`() {
         assertEquals(listOf("coy2", "coy2-p1", "coy2-p1-s1", "coy2-p2", "coy3"), orbat.units.map { it.id })
         val squad = orbat.unit("coy2-p1-s1")!!
-        assertEquals("1.RYHMÄ", squad.callsign)
+        assertEquals("1R", squad.designation)
         assertEquals("coy2-p1", squad.parent)
         assertEquals(Echelon.SQUAD, squad.symbol.echelon)
         assertEquals("odmain-unit-coy2-p1-s1", squad.markUid)
         assertNull(orbat.unit("coy2")!!.parent)
         assertEquals(0, orbat.skipped)
+    }
+
+    @Test
+    fun `with several top units, a label names its whole chain`() {
+        assertEquals("1R/1J/2K", orbat.label(orbat.unit("coy2-p1-s1")!!))
+        assertEquals("3K", orbat.label(orbat.unit("coy3")!!))
+        assertNull(orbat.root)
+    }
+
+    @Test
+    fun `the default is a US rifle company with one label per unit, APP-6 style`() {
+        val company = Orbat.US_RIFLE_COMPANY
+        assertEquals(0, company.skipped)
+        assertEquals(1 + 3 + 3 * 4 + 3 * 3 * 2 + 1, company.units.size)
+        val labels = company.units.map(company::label)
+        assertEquals(labels.size, labels.toSet().size)
+        assertTrue(listOf("1K", "1J", "1R/1J", "4R/3J", "2P/1R/1J", "Krh").all { it in labels })
+        assertEquals(
+            Echelon.TEAM,
+            company.units
+                .first { company.label(it) == "2P/1R/1J" }
+                .symbol.echelon,
+        )
+        assertEquals("k", company.root?.id)
+    }
+
+    @Test
+    fun `blank text gives the fallback`() {
+        assertSame(Orbat.US_RIFLE_COMPANY, Orbat.parse(" \n", Orbat.US_RIFLE_COMPANY))
+        assertTrue(Orbat.parse(null).units.isEmpty())
+    }
+
+    @Test
+    fun `walks the tree a level at a time`() {
+        assertEquals(listOf("coy2", "coy3"), orbat.children(null).map { it.id })
+        assertEquals(listOf("coy2-p1", "coy2-p2"), orbat.children("coy2").map { it.id })
+        assertTrue(orbat.children("coy2-p1-s1").isEmpty())
+        assertEquals(listOf("coy2", "coy2-p1"), orbat.ancestors(orbat.unit("coy2-p1-s1")!!).map { it.id })
+        assertTrue(orbat.ancestors(orbat.unit("coy3")!!).isEmpty())
     }
 
     @Test
@@ -56,7 +97,7 @@ class OrbatTest {
                 "bad id|X|${code(Echelon.SQUAD)}|", // space in id
                 "enemy|E|${MilSymbol(Identity.HOSTILE, SymbolSet.LAND_UNIT, "121100", Echelon.SQUAD).sidc}|", // not friendly
                 "short|S|${code(Echelon.SQUAD)}", // three fields
-                "x|${"c".repeat(25)}|${code(Echelon.SQUAD)}|", // callsign too long
+                "x|${"c".repeat(25)}|${code(Echelon.SQUAD)}|", // designation too long
                 "y|Y|${code(Echelon.SQUAD)}|bad parent", // malformed parent id
             )
         val parsed = Orbat.parse(text + "\n" + bad.joinToString("\n"))
