@@ -73,25 +73,41 @@ internal class MarkerLabels(
     fun position(position: Position): String =
         context.getString(
             when (position) {
+                Position.FIGHTING_POSITION -> R.string.position_fighting
+                Position.ALTERNATE_POSITION -> R.string.position_alternate
+                Position.SUPPLEMENTARY_POSITION -> R.string.position_supplementary
+                Position.GATHERING_POINT -> R.string.position_gathering
+                Position.SENTRY_POST -> R.string.position_sentry
                 Position.OBSERVATION_POST -> R.string.position_op
-                Position.COMBAT_OUTPOST -> R.string.position_cop
                 Position.LISTENING_POST -> R.string.position_lp
                 Position.FORWARD_OBSERVER -> R.string.position_fo
+                Position.COMBAT_OUTPOST -> R.string.position_cop
+                Position.FIRING_POSITION -> R.string.position_firing
+                Position.ANTI_TANK_POSITION -> R.string.position_antitank
                 Position.CHECKPOINT -> R.string.position_checkpoint
                 Position.CONTACT_POINT -> R.string.position_contact
-                Position.RALLY_POINT -> R.string.position_rally
-                Position.FIRING_POINT -> R.string.position_firing
+                Position.RESERVE_MINEFIELD -> R.string.position_minefield
+                Position.SUPPORT_AREA -> R.string.position_support
+                Position.SATCOM -> R.string.position_satcom
+                Position.CELLULAR -> R.string.position_cellular
+                Position.COPPER_LINE -> R.string.position_copper
+                Position.FIBRE_LINE -> R.string.position_fibre
             },
         )
 
     fun group(group: PositionGroup): String =
         context.getString(
             when (group) {
-                PositionGroup.OBSERVATION -> R.string.group_observation
-                PositionGroup.CONTROL -> R.string.group_control
+                PositionGroup.POSITIONS -> R.string.group_positions
+                PositionGroup.POSTS -> R.string.group_posts
                 PositionGroup.FIRES -> R.string.group_fires
+                PositionGroup.POINTS -> R.string.group_points
+                PositionGroup.OBSTACLES -> R.string.group_obstacles
+                PositionGroup.SIGNALS -> R.string.group_signals
             },
         )
+
+    fun recent(): String = context.getString(R.string.group_recent)
 
     fun identity(identity: Identity): String =
         context.getString(

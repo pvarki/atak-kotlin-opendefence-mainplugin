@@ -3,7 +3,11 @@ package fi.opendefence.atak.main.marker
 import android.app.Dialog
 import android.content.Context
 import android.content.res.ColorStateList
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.DashPathEffect
+import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
@@ -19,8 +23,11 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.RelativeLayout
+import android.widget.Space
 import android.widget.TextView
 import com.atakmap.android.maps.MapView
+import com.atakmap.android.maps.Shape
 
 /**
  * How ODMain's popups look: dark, rounded and flat, in iOS dark-mode colours, so they read as one designed thing on top
@@ -36,6 +43,12 @@ internal class Look(
     enum class Kind { PLAIN, STRONG, QUIET }
 
     fun dp(value: Int): Int = (value * density).toInt()
+
+    /** Where a view goes over the map: the first layout above it that stacks its children, not the map's own parent. */
+    fun mapHost(): ViewGroup? =
+        generateSequence(MapView.getMapView().parent) { it.parent }
+            .filterIsInstance<ViewGroup>()
+            .firstOrNull { it is FrameLayout || it is RelativeLayout }
 
     /** Shows [content] on a rounded dark sheet over the map, [widthDp] wide or the screen less a margin. */
     fun sheet(
@@ -234,6 +247,63 @@ internal class Look(
             }
         }
 
+    /** The background of a small card on the map, e.g. the pen's gesture hint. */
+    fun card(): Drawable = rounded(SHEET, 16).apply { setStroke(dp(1), HAIRLINE) }
+
+    /**
+     * Like [tile], for an item with no APP-6D icon: a sample of its stroke, a line or the outline of an area, in
+     * [style] (solid, dashed or dotted).
+     */
+    fun strokeTile(
+        area: Boolean,
+        style: Int,
+        label: String,
+        iconDp: Int,
+        hero: Boolean = false,
+        selected: Boolean = false,
+        onClick: () -> Unit,
+    ): View =
+        LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            background = pressable(SURFACE, if (hero) 20 else 14, outlined = selected)
+            if (hero) setPadding(dp(8), dp(12), dp(8), dp(12)) else setPadding(dp(6), dp(8), dp(6), dp(8))
+            setOnClickListener(click(onClick))
+            addView(
+                StrokeSample(context).apply {
+                    this.area = area
+                    stroke(dp(3).toFloat(), style)
+                },
+                LinearLayout.LayoutParams(
+                    dp(iconDp),
+                    dp(iconDp * ICON_BOX_PERCENT / 100),
+                ),
+            )
+            val text =
+                TextView(context).apply {
+                    this.text = label
+                    gravity = Gravity.CENTER
+                    textSize = if (hero) 15f else 12f // sp
+                    setTextColor(if (hero) TEXT else MUTED)
+                    if (hero) maxLines = 2 else setLines(2)
+                    ellipsize = TextUtils.TruncateAt.END
+                }
+            addView(text, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+
+    /** Headed groups of cells in one scrolling sheet body: a heading, then its cells in rows of [columns]. */
+    fun sections(
+        groups: List<Pair<String, List<View>>>,
+        columns: Int,
+    ): LinearLayout =
+        LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            groups.filter { it.second.isNotEmpty() }.forEach { (heading, cells) ->
+                addView(caption(heading.uppercase()), rowParams())
+                addView(grid(cells, columns))
+            }
+        }
+
     /** A segmented control, like iOS: the selected option is the knob, filled with its colour. [enabled] greys the rest. */
     fun segmented(
         options: List<Pair<String, Int>>,
@@ -310,11 +380,9 @@ internal class Look(
             orientation = LinearLayout.VERTICAL
             cells.chunked(columns).forEach { chunk ->
                 val line =
-                    LinearLayout(context).apply {
-                        weightSum = columns.toFloat()
-                        isBaselineAligned = false
-                    }
+                    LinearLayout(context).apply { isBaselineAligned = false }
                 chunk.forEach { line.addView(it, cellParams(1f)) }
+                repeat(columns - chunk.size) { line.addView(Space(context), cellParams(1f)) } // margins and all
                 addView(line, rowParams())
             }
         }
@@ -374,5 +442,50 @@ internal class Look(
         val MUTED = Color.rgb(0x8E, 0x8E, 0x93)
         val ACCENT = Color.rgb(0x0A, 0x84, 0xFF)
         val LIGHT = Color.rgb(0xF2, 0xF2, 0xF7) // a neutral knob
+    }
+}
+
+/** A sample of a stroke: a gentle line, or the outline of an area, solid, dashed or dotted. */
+private class StrokeSample(
+    context: Context,
+) : View(context) {
+    var area = false
+    private val path = Path()
+    private val ink =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Look.ACCENT
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+        }
+
+    /** The stroke's [width] in pixels and ATAK's basic line [style]. */
+    fun stroke(
+        width: Float,
+        style: Int,
+    ) {
+        ink.strokeWidth = width
+        ink.pathEffect =
+            when (style) {
+                Shape.BASIC_LINE_STYLE_DASHED -> DashPathEffect(floatArrayOf(width * 4, width * 3), 0f)
+                Shape.BASIC_LINE_STYLE_DOTTED -> DashPathEffect(floatArrayOf(width, width * 2.5f), 0f)
+                else -> null
+            }
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        val w = width.toFloat()
+        val h = height.toFloat()
+        path.reset()
+        if (area) {
+            path.moveTo(w * 0.2f, h * 0.3f)
+            path.lineTo(w * 0.75f, h * 0.2f)
+            path.lineTo(w * 0.85f, h * 0.7f)
+            path.lineTo(w * 0.3f, h * 0.8f)
+            path.close()
+        } else {
+            path.moveTo(w * 0.1f, h * 0.65f)
+            path.cubicTo(w * 0.35f, h * 0.25f, w * 0.6f, h * 0.85f, w * 0.9f, h * 0.4f)
+        }
+        canvas.drawPath(path, ink)
     }
 }

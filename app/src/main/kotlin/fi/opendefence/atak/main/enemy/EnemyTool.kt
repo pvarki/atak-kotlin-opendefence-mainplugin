@@ -9,6 +9,7 @@ import fi.opendefence.atak.main.marker.DrawMode
 import fi.opendefence.atak.main.marker.Favourite
 import fi.opendefence.atak.main.marker.MarkerEngine
 import fi.opendefence.atak.main.marker.MarkerTool
+import fi.opendefence.atak.main.marker.Pen
 
 /**
  * Enemy, unknown and neutral contacts. The slider picks the affiliation, and each has its own favourites: the admin's,
@@ -18,8 +19,9 @@ internal class EnemyTool(
     context: Context,
     engine: MarkerEngine,
     drawMode: DrawMode,
+    pen: Pen,
     settings: Settings,
-) : MarkerTool(context, engine, drawMode, settings, R.string.enemy, R.drawable.ic_plugin, "fi.opendefence.atak.main.enemy") {
+) : MarkerTool(context, engine, drawMode, pen, settings, R.string.enemy, R.drawable.ic_plugin, "fi.opendefence.atak.main.enemy") {
     // A threat scale, left to right, in the APP-6 colours: green, yellow, red.
     override val identities = listOf(Identity.NEUTRAL, Identity.UNKNOWN, Identity.HOSTILE)
 

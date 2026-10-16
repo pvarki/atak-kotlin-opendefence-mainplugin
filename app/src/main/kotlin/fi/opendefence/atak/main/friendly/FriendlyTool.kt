@@ -9,6 +9,7 @@ import fi.opendefence.atak.main.marker.Favourite
 import fi.opendefence.atak.main.marker.Kind
 import fi.opendefence.atak.main.marker.MarkerEngine
 import fi.opendefence.atak.main.marker.MarkerTool
+import fi.opendefence.atak.main.marker.Pen
 
 /**
  * Friendly: what our own side has, by kind: units, positions, routes and areas. Every mark has a unit, the ORBAT unit it
@@ -20,8 +21,9 @@ internal class FriendlyTool(
     context: Context,
     engine: MarkerEngine,
     drawMode: DrawMode,
+    pen: Pen,
     settings: Settings,
-) : MarkerTool(context, engine, drawMode, settings, R.string.friendly, R.drawable.ic_friendly, "fi.opendefence.atak.main.friendly") {
+) : MarkerTool(context, engine, drawMode, pen, settings, R.string.friendly, R.drawable.ic_friendly, "fi.opendefence.atak.main.friendly") {
     override val identities = listOf(Identity.FRIEND)
 
     override val kinds = Kind.entries

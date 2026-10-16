@@ -1,6 +1,7 @@
 package fi.opendefence.atak.main.marker
 
 import android.content.Context
+import android.content.Intent
 import android.graphics.Color
 import android.graphics.PointF
 import android.graphics.drawable.BitmapDrawable
@@ -10,18 +11,25 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.atakmap.android.contact.Contacts
 import com.atakmap.android.cot.CotMapComponent
+import com.atakmap.android.drawing.mapItems.DrawingShape
+import com.atakmap.android.elev.ViewShedReceiver
+import com.atakmap.android.importexport.CotEventFactory
+import com.atakmap.android.ipc.AtakBroadcast
 import com.atakmap.android.maps.MapView
 import com.atakmap.coremap.cot.event.CotDetail
 import com.atakmap.coremap.cot.event.CotEvent
 import com.atakmap.coremap.cot.event.CotPoint
 import com.atakmap.coremap.maps.coords.GeoPoint
+import com.atakmap.coremap.maps.coords.GeoPointMetaData
 import com.atakmap.coremap.maps.time.CoordinatedTime
 import com.atakmap.map.elevation.ElevationManager
 import com.atakmap.math.PointD
+import fi.opendefence.atak.main.R
 import fi.opendefence.atak.main.core.PluginLog
 import fi.opendefence.atak.main.core.item.Activity
 import fi.opendefence.atak.main.core.item.Observation
@@ -58,6 +66,19 @@ internal data class Mark(
     val unit: String? = null,
 )
 
+/** A line or an area on its way to the map. [style] is ATAK's basic line style; [symbol] null draws a plain line. */
+internal data class MarkShape(
+    val points: List<GeoPoint>,
+    val closed: Boolean,
+    val symbol: MilSymbol?,
+    val style: Int,
+    val label: String,
+    val uid: String,
+    val name: String? = null,
+    val owner: String? = null,
+    val unit: String? = null,
+)
+
 /**
  * The marker engine every marker tool shares: sending a mark (a new uid adds it, the same uid moves it everywhere), the
  * ground under a screen point, ATAK-rendered symbol icons, and the [look] the popups are built from. Marks are
@@ -69,6 +90,10 @@ internal class MarkerEngine(
 ) {
     /** The widgets every popup is built from. */
     val look = Look(context, this)
+
+    // The viewsheds shown, and the chip on the map that hides them all.
+    private val sights = mutableListOf<String>()
+    private var hideSights: View? = null
 
     fun newUid(): String = "odmain-${UUID.randomUUID()}"
 
@@ -93,6 +118,80 @@ internal class MarkerEngine(
         CotMapComponent.getInternalDispatcher().dispatch(event(mark, at))
         CotMapComponent.getExternalDispatcher().dispatch(event(mark, at))
         log.info("mark sent")
+    }
+
+    /**
+     * Sends a line or an area as ATAK's own drawing shape, so ATAK draws, edits and shares it like its own: an APP-6D
+     * graphic when [shape] has a symbol, else a plain line in its style.
+     */
+    fun sendShape(shape: MarkShape) {
+        val map = MapView.getMapView()
+        val drawing = DrawingShape(map, map.rootGroup, shape.uid)
+        drawing.setPoints(shape.points.map { GeoPointMetaData.wrap(it) }.toTypedArray())
+        drawing.setClosed(shape.closed)
+        drawing.title = stamp() + (shape.name ?: shape.label)
+        drawing.strokeColor = FRIENDLY
+        drawing.strokeWeight = STROKE_WEIGHT
+        drawing.basicLineStyle = shape.style
+        drawing.fillColor = TINT // ATAK's default fill is opaque white
+        shape.symbol?.let { symbol ->
+            drawing.setMetaString("milsym", symbol.sidc)
+            drawing.setMetaString("milsym.modifier.T", shape.name ?: shape.label) // its designation on the graphic
+        }
+        drawing.setMetaBoolean("archive", true)
+        if (shape.symbol == null) drawing.toggleMetaData("labels_on", true) // a plain line's name along it, everywhere
+        val observation = Observation(owner = shape.owner, unit = shape.unit)
+        OdmainDetail.encode(observation).forEach { (k, v) -> drawing.setMetaString("odmain.$k", v) }
+        // ponytail: ATAK draws the APP-6D graphic on its next camera move, here and on receivers; until then the outline.
+        val event = CotEventFactory.createCotEvent(drawing)
+        CotMapComponent.getInternalDispatcher().dispatch(event)
+        CotMapComponent.getExternalDispatcher().dispatch(event)
+        log.info("shape sent")
+    }
+
+    /** Shows what can be seen from [at], [radius] metres around, with ATAK's viewshed; needs elevation data. */
+    fun showViewshed(
+        uid: String,
+        at: GeoPoint,
+        radius: Double,
+    ) {
+        val ground = at.altitude.takeIf { it.isFinite() } ?: 0.0
+        val intent =
+            Intent(ViewShedReceiver.ACTION_SHOW_VIEWSHED)
+                .putExtra(ViewShedReceiver.EXTRA_ELEV_POINT, GeoPoint(at.latitude, at.longitude, ground + EYE_HEIGHT))
+                .putExtra(ViewShedReceiver.VIEWSHED_UID, uid)
+                .putExtra(ViewShedReceiver.EXTRA_ELEV_RADIUS, radius)
+                .putExtra(ViewShedReceiver.EXTRA_ELEV_CIRCLE, true)
+        AtakBroadcast.getInstance().sendBroadcast(intent)
+        sights.add(uid)
+        if (hideSights != null) return
+        // A layer that passes touches through, holding the chip above ATAK's own bottom corners.
+        val layer =
+            FrameLayout(context).apply {
+                val chip = look.chip(context.getString(R.string.hide_sight), ::hideViewsheds)
+                addView(
+                    chip,
+                    FrameLayout
+                        .LayoutParams(
+                            ViewGroup.LayoutParams.WRAP_CONTENT,
+                            ViewGroup.LayoutParams.WRAP_CONTENT,
+                            Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL,
+                        ).apply { bottomMargin = look.dp(HIDE_MARGIN_DP) },
+                )
+            }
+        look.mapHost()?.addView(layer, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        hideSights = layer
+    }
+
+    private fun hideViewsheds() {
+        sights.forEach {
+            AtakBroadcast.getInstance().sendBroadcast(
+                Intent(ViewShedReceiver.ACTION_DISMISS_VIEWSHED).putExtra(ViewShedReceiver.VIEWSHED_UID, it),
+            )
+        }
+        sights.clear()
+        hideSights?.let { (it.parent as? ViewGroup)?.removeView(it) }
+        hideSights = null
     }
 
     /** The ground under a point on the map view, with its elevation (HAE) where ATAK has terrain, or null off the globe. */
@@ -185,6 +284,11 @@ internal class MarkerEngine(
 
     private companion object {
         const val LIFETIME_MINUTES = 30 // ENEMY_OBSERVATION_LIFETIME_MS
+        const val STROKE_WEIGHT = 4.0
+        const val EYE_HEIGHT = 2.0 // metres: someone standing in the position
+        const val HIDE_MARGIN_DP = 96 // above the scale bar and the self-marker box
+        val FRIENDLY = Color.rgb(0x0A, 0x84, 0xFF)
+        val TINT = Color.argb(0x30, 0x0A, 0x84, 0xFF)
         const val KMH_PER_MS = 3.6
     }
 }

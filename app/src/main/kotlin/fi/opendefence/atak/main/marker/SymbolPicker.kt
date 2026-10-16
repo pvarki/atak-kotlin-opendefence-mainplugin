@@ -91,27 +91,6 @@ internal class SymbolPicker(
         fill(favourites)
     }
 
-    /** Types under headings in one sheet, so each is a single tap: no search, the list is short. */
-    fun showGroups(
-        groups: List<Pair<String, List<Favourite>>>,
-        onPick: (Favourite) -> Unit,
-    ) {
-        val body = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        lateinit var sheet: Dialog
-        groups.forEach { (heading, options) ->
-            body.addView(look.caption(heading.uppercase()), look.rowParams())
-            val tiles =
-                options.map { option ->
-                    look.tile(option.symbol.sidc, option.label, TILE_DP) {
-                        sheet.dismiss()
-                        onPick(option)
-                    }
-                }
-            body.addView(look.grid(tiles, COLUMNS))
-        }
-        sheet = look.sheet(ScrollView(context).apply { addView(body) }, WIDTH_DP)
-    }
-
     private fun search(
         query: String,
         identity: Identity,

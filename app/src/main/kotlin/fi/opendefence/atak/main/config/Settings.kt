@@ -11,6 +11,7 @@ import fi.opendefence.atak.main.core.palette.Palette
 import fi.opendefence.atak.main.core.palette.PaletteEntry
 import fi.opendefence.atak.main.core.symbol.Equipment
 import fi.opendefence.atak.main.core.symbol.Identity
+import fi.opendefence.atak.main.core.symbol.Position
 import fi.opendefence.atak.main.core.symbol.Status
 
 /**
@@ -69,6 +70,20 @@ internal class Settings(
             .apply()
     }
 
+    /** The positions this device placed most recently, newest first, at most [RECENTS]. */
+    fun recentPositions(): List<Position> =
+        prefs
+            .getString(POSITIONS, null)
+            .orEmpty()
+            .split(',')
+            .mapNotNull { name -> Position.entries.firstOrNull { it.name == name } }
+            .take(RECENTS)
+
+    fun recordPosition(position: Position) {
+        val after = (listOf(position) + recentPositions().filter { it != position }).take(RECENTS)
+        prefs.edit().putString(POSITIONS, after.joinToString(",") { it.name }).apply()
+    }
+
     /** The equipment type written in for the mark placed last for an identity, if it had one. */
     fun lastOwnType(identity: Identity): String? = prefs.getString(ownTypeKey(identity), null)?.takeIf(::isMarkName)
 
@@ -113,6 +128,7 @@ internal class Settings(
         const val MY_UNIT = "${PREFIX}my_unit"
         const val AFFILIATION = "${LOCAL}affiliation"
         const val PINNED = "${LOCAL}pinned"
+        const val POSITIONS = "${LOCAL}recent_positions"
         const val RECENTS = 8 // units and positions share them
         const val LABEL_MAX = 24
     }

@@ -44,19 +44,17 @@ internal class DrawMode(
         sidc: String,
         airborne: Boolean,
         speeds: Boolean = true,
+        prompt: Int? = null,
         onPlace: (GeoPoint, Int?, Speed?) -> Unit,
     ) {
         stop()
         val map = MapView.getMapView()
-        // The first layout above the map that stacks its children; the map's own parent lays them side by side.
-        val host =
-            generateSequence(map.parent) { it.parent }
-                .filterIsInstance<ViewGroup>()
-                .firstOrNull { it is FrameLayout || it is RelativeLayout } ?: return
+        val host = look.mapHost() ?: return
         val view = Overlay(map, sidc, airborne, speeds, onPlace)
         host.addView(view, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         overlay = view
-        TextContainer.getInstance().displayPrompt(context.getString(if (speeds) R.string.draw_prompt else R.string.draw_prompt_facing))
+        val text = prompt ?: if (speeds) R.string.draw_prompt else R.string.draw_prompt_facing
+        TextContainer.getInstance().displayPrompt(context.getString(text))
     }
 
     fun stop() {

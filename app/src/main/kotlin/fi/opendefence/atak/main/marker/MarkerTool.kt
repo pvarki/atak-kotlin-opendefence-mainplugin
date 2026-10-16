@@ -22,6 +22,7 @@ internal abstract class MarkerTool(
     internal val context: Context,
     internal val engine: MarkerEngine,
     internal val drawMode: DrawMode,
+    internal val pen: Pen,
     internal val settings: Settings,
     title: Int,
     icon: Int,
@@ -81,12 +82,9 @@ internal abstract class MarkerTool(
         val ownType: String?,
     )
 
-    /** The mark placed last for [identity], a position or not as [position] says, or null before the first. */
-    internal fun lastMade(
-        identity: Identity,
-        position: Boolean = false,
-    ): Made? {
-        val last = settings.recents(identity).firstOrNull { it.symbol.isControl == position } ?: return null
+    /** The unit mark placed last for [identity], or null before the first; positions keep their own list. */
+    internal fun lastMade(identity: Identity): Made? {
+        val last = settings.recents(identity).firstOrNull { !it.symbol.isControl } ?: return null
         // An ORBAT unit comes back as itself, so placing it again moves its one mark.
         val orbat = orbat()
         val units = if (picksUnits) orbat.units.map { Favourite(it.symbol, orbat.label(it), it.markUid, it.id) } else emptyList()
@@ -101,6 +99,7 @@ internal abstract class MarkerTool(
         popup?.dismiss()
         popup = null
         drawMode.stop()
+        pen.stop()
     }
 
     private fun open() {

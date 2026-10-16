@@ -9,8 +9,10 @@ import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.Space
 import android.widget.Toast
 import com.atakmap.android.maps.MapView
+import com.atakmap.android.maps.Shape
 import com.atakmap.coremap.conversions.CoordinateFormat
 import com.atakmap.coremap.conversions.CoordinateFormatUtilities
 import com.atakmap.coremap.maps.coords.GeoPoint
@@ -18,8 +20,10 @@ import fi.opendefence.atak.main.R
 import fi.opendefence.atak.main.core.item.isMarkName
 import fi.opendefence.atak.main.core.symbol.Echelon
 import fi.opendefence.atak.main.core.symbol.Equipment
+import fi.opendefence.atak.main.core.symbol.Geometry
 import fi.opendefence.atak.main.core.symbol.HqTfDummy
 import fi.opendefence.atak.main.core.symbol.Identity
+import fi.opendefence.atak.main.core.symbol.LineStyle
 import fi.opendefence.atak.main.core.symbol.MilSymbol
 import fi.opendefence.atak.main.core.symbol.Position
 import fi.opendefence.atak.main.core.symbol.Status
@@ -51,6 +55,11 @@ internal class MarkerPopup(
     private var ownType: String? = last?.ownType
     private var typedAt: GeoPoint? = null
     private var typedMgrs = ""
+
+    // The Position kind: what it places, in what state, and whether to show what can be seen from it.
+    private var position: Position = tool.settings.recentPositions().firstOrNull() ?: Position.OBSERVATION_POST
+    private var positionStatus = Status.PRESENT
+    private var sight = true
 
     // Every mark belongs to a unit and has an owner: by default the unit picked, else my unit, and me.
     private var unitId: String? = last?.favourite?.unit ?: tool.myUnit()?.id
@@ -111,10 +120,10 @@ internal class MarkerPopup(
             look.pill(mark.ifEmpty { context.getString(R.string.size) }, ::chooseSize, muted = mark.isEmpty()).apply {
                 // Hidden but kept where the layout must not jump; a position never has one, so no gap.
                 visibility =
-                    if (symbol.isUnit) {
-                        View.VISIBLE
-                    } else if (symbol.isControl) {
+                    if (kind == Kind.POSITION) {
                         View.GONE
+                    } else if (symbol.isUnit) {
+                        View.VISIBLE
                     } else {
                         View.INVISIBLE
                     }
@@ -126,6 +135,35 @@ internal class MarkerPopup(
                 gravity = Gravity.CENTER_VERTICAL
                 isBaselineAligned = false // tiles and buttons line up by their boxes, not their text
             }
+        if (kind == Kind.POSITION) {
+            renderPosition(middle)
+        } else {
+            renderUnit(middle)
+        }
+        content.addView(middle, look.rowParams())
+
+        val status = if (kind == Kind.POSITION) positionStatus else symbol.status
+        val states = Status.entries.map { labels.status(it) to Look.LIGHT }
+        content.addView(look.segmented(states, Status.entries.indexOf(status)) { setStatus(Status.entries[it]) }, look.rowParams())
+
+        // MGRS places a point; a line or an area is drawn.
+        val point = kind != Kind.POSITION || position.geometry == Geometry.POINT
+        val actions =
+            listOfNotNull(
+                look.chip(context.getString(R.string.cancel), ::dismiss),
+                if (point) look.chip(context.getString(if (typedAt == null) R.string.mgrs else R.string.mgrs_set), ::askMgrs) else null,
+                look.chip(context.getString(R.string.place), ::place, Look.Kind.STRONG),
+            )
+        content.addView(look.grid(actions, actions.size))
+    }
+
+    private fun setStatus(status: Status) =
+        set {
+            if (kind == Kind.POSITION) positionStatus = status else symbol = symbol.copy(status = status)
+        }
+
+    /** Modifiers, the symbol and its equipment. */
+    private fun renderUnit(middle: LinearLayout) {
         val indicators = symbol.indicators.joinToString(" · ", transform = labels::indicatorShort)
         val modifiers =
             look.cell(
@@ -141,26 +179,55 @@ internal class MarkerPopup(
         middle.addView(modifiers, look.cellParams(1f))
         middle.addView(look.tile(symbol.sidc, "${label()} ›", ICON_DP, hero = true, onClick = ::pickSymbol), look.cellParams(1.3f))
         middle.addView(kit, look.cellParams(1f))
-        content.addView(middle, look.rowParams())
+    }
 
-        val states = Status.entries.map { labels.status(it) to Look.LIGHT }
-        content.addView(
-            look.segmented(states, Status.entries.indexOf(symbol.status)) {
-                set {
-                    symbol =
-                        symbol.copy(status = Status.entries[it])
-                }
-            },
-            look.rowParams(),
-        )
-
-        val actions =
-            listOf(
-                look.chip(context.getString(R.string.cancel), ::dismiss),
-                look.chip(context.getString(if (typedAt == null) R.string.mgrs else R.string.mgrs_set), ::askMgrs),
-                look.chip(context.getString(R.string.place), ::place, Look.Kind.STRONG),
+    /** What can be seen from it, for a post or a position, and the item itself. */
+    private fun renderPosition(middle: LinearLayout) {
+        val view =
+            look.cell(
+                context.getString(R.string.sight),
+                if (sight) SIGHT_LABEL else NONE,
+                { set { sight = !sight } },
+                selected = sight,
             )
-        content.addView(look.grid(actions, actions.size))
+        view.visibility = if (position.sees) View.VISIBLE else View.INVISIBLE
+        middle.addView(view, look.cellParams(1f))
+        middle.addView(positionTile(position, hero = true, onClick = ::pickSymbol), look.cellParams(1.3f))
+        middle.addView(Space(context), look.cellParams(1f)) // a plain View would take every pixel offered
+    }
+
+    /** An item's icon: its APP-6D symbol for a point, a sample of its stroke for a line or an area. */
+    private fun positionTile(
+        item: Position,
+        hero: Boolean = false,
+        selected: Boolean = false,
+        onClick: () -> Unit,
+    ): View {
+        val label = if (hero) "${labels.position(item)} ›" else labels.position(item)
+        val symbol = item.symbol(Identity.FRIEND)?.copy(status = positionStatus)
+        return if (item.geometry == Geometry.POINT && symbol != null) {
+            look.tile(symbol.sidc, label, if (hero) ICON_DP else TILE_DP, hero = hero, selected = selected, onClick = onClick)
+        } else {
+            look.strokeTile(item.geometry == Geometry.AREA, lineStyle(item), label, if (hero) ICON_DP else TILE_DP, hero, selected, onClick)
+        }
+    }
+
+    /** One sheet: what this device used recently, then every item under its group's heading; each is one tap. */
+    private fun choosePosition() {
+        lateinit var sheet: Dialog
+        val pick = { item: Position ->
+            sheet.dismiss()
+            set { position = item }
+        }
+        val tile = { item: Position -> positionTile(item, selected = item == position) { pick(item) } }
+        val recent =
+            labels.recent() to
+                tool.settings
+                    .recentPositions()
+                    .take(RECENT_SHOWN)
+                    .map(tile)
+        val groups = Position.entries.groupBy { it.group }.map { (group, items) -> labels.group(group) to items.map(tile) }
+        sheet = look.sheet(ScrollView(context).apply { addView(look.sections(listOf(recent) + groups, POSITION_COLUMNS)) }, CHOICE_WIDTH_DP)
     }
 
     /**
@@ -168,26 +235,25 @@ internal class MarkerPopup(
      * `OP 1R/1J`, so the map shows whose it is; anything else by [label].
      */
     private fun defaultName(): String {
-        val position = Position.of(symbol) ?: return label()
-        val orbat = tool.orbat()
-        return listOfNotNull(position.short, orbat.unit(unitId)?.let(orbat::label)).joinToString(" ")
+        if (kind != Kind.POSITION) return label()
+        return listOfNotNull(position.short, unitLabel()).joinToString(" ")
     }
 
-    /** A kind remembers its own last mark: switching to positions offers the last position, or an observation post. */
+    private fun unitLabel(): String? = tool.orbat().let { orbat -> orbat.unit(unitId)?.let(orbat::label) }
+
+    /** A kind remembers its own last mark: switching to positions offers the last one used, or an observation post. */
     private fun switchKind(next: Kind) =
         set {
             kind = next
-            val made = tool.lastMade(symbol.identity, position = next == Kind.POSITION)
-            val first =
-                if (next == Kind.POSITION) {
-                    Position.OBSERVATION_POST.let { Favourite(it.symbol(symbol.identity), labels.position(it)) }
-                } else {
-                    null
-                }
-            favourite = made?.favourite ?: first
-            symbol = made?.symbol ?: first?.symbol ?: MilSymbol(symbol.identity, SymbolSet.LAND_UNIT, "000000")
-            equipment = made?.equipment
-            ownType = made?.ownType
+            if (next == Kind.POSITION) {
+                position = tool.settings.recentPositions().firstOrNull() ?: position
+            } else {
+                val made = tool.lastMade(symbol.identity)
+                favourite = made?.favourite
+                symbol = made?.symbol ?: MilSymbol(symbol.identity, SymbolSet.LAND_UNIT, "000000")
+                equipment = made?.equipment
+                ownType = made?.ownType
+            }
         }
 
     /** What the mark is called without a name: the equipment when it changed the symbol, the type, or the affiliation. */
@@ -212,20 +278,12 @@ internal class MarkerPopup(
 
     /** A friendly unit mark is nearly always an ORBAT unit: the tree first, other types a row away. */
     private fun pickSymbol() {
-        if (kind == Kind.POSITION) return pickPosition()
+        if (kind == Kind.POSITION) return choosePosition()
         val orbat = tool.orbat()
         if (!tool.picksUnits || orbat.units.isEmpty()) return pickType()
         UnitPicker(context, look).show(orbat, favourite?.unit ?: unitId, context.getString(R.string.other_type) to ::pickType) { unit ->
             take(Favourite(unit.symbol, orbat.label(unit), unit.markUid, unit.id))
         }
-    }
-
-    private fun pickPosition() {
-        val groups =
-            Position.entries.groupBy { it.group }.map { (group, positions) ->
-                labels.group(group) to positions.map { Favourite(it.symbol(symbol.identity), labels.position(it)) }
-            }
-        SymbolPicker(context, look).showGroups(groups, ::take)
     }
 
     private fun pickType() = SymbolPicker(context, look).show(tool.favourites(symbol.identity), symbol.identity, ::take)
@@ -405,6 +463,7 @@ internal class MarkerPopup(
         val name = nameField.text.toString().trim()
         if (name.isNotEmpty() && !isMarkName(name)) return toast(R.string.bad_name)
         dismiss()
+        if (kind == Kind.POSITION) return placePosition(name.ifEmpty { null })
         val mark =
             Mark(
                 symbol,
@@ -428,6 +487,48 @@ internal class MarkerPopup(
         }
     }
 
+    /** A point by a tap or MGRS, a line or an area with the pen; then what it sees, and a fighting position's Y-piste. */
+    private fun placePosition(name: String?) {
+        val item = position
+        val label = defaultName()
+        val unit = unitLabel()
+        tool.settings.recordPosition(item)
+        val symbol = item.symbol(Identity.FRIEND)?.copy(status = positionStatus)
+        if (item.geometry == Geometry.POINT && symbol != null) {
+            val mark = Mark(symbol, label, engine.newUid(), name, item.type, owner = owner, unit = unitId)
+            val put = { at: GeoPoint, heading: Int? ->
+                engine.send(mark.copy(heading = heading), at)
+                if (sight && item.sees) engine.showViewshed(mark.uid, at, SIGHT_RADIUS)
+            }
+            typedAt?.let { return put(it, null) }
+            tool.drawMode.start(symbol.sidc, airborne = false, speeds = false) { at, heading, _ -> put(at, heading) }
+            return
+        }
+        val area = item.geometry == Geometry.AREA
+        tool.pen.start(closed = area) { points ->
+            val uid = engine.newUid()
+            engine.sendShape(MarkShape(points, area, symbol, lineStyle(item), label, uid, name, owner, unitId))
+            if (sight && item.sees) engine.showViewshed(uid, points[points.size / 2], SIGHT_RADIUS) // from its middle
+            if (item.hasGatheringPoint) placeGatheringPoint(unit)
+        }
+    }
+
+    /** Right after a fighting position: its Y-piste, where the unit gathers before moving in. Cancel skips it. */
+    private fun placeGatheringPoint(unit: String?) {
+        val symbol = Position.GATHERING_POINT.symbol(Identity.FRIEND) ?: return
+        val label = listOfNotNull(Position.GATHERING_POINT.short, unit).joinToString(" ")
+        tool.drawMode.start(symbol.sidc, airborne = false, speeds = false, prompt = R.string.prompt_gathering) { at, heading, _ ->
+            engine.send(Mark(symbol, label, engine.newUid(), heading = heading, owner = owner, unit = unitId), at)
+        }
+    }
+
+    private fun lineStyle(item: Position): Int =
+        when (item.style) {
+            LineStyle.DASHED -> Shape.BASIC_LINE_STYLE_DASHED
+            LineStyle.DOTTED -> Shape.BASIC_LINE_STYLE_DOTTED
+            LineStyle.SOLID, null -> Shape.BASIC_LINE_STYLE_SOLID
+        }
+
     /** A sheet of [cells] in [columns]; a cell calls `done { change }` to apply its change and close the sheet. */
     private fun choose(
         columns: Int,
@@ -445,6 +546,11 @@ internal class MarkerPopup(
     private fun toast(message: Int) = Toast.makeText(MapView.getMapView().context, context.getString(message), Toast.LENGTH_SHORT).show()
 
     private companion object {
+        const val SIGHT_RADIUS = 2000.0 // metres
+        const val SIGHT_LABEL = "2 km"
+        const val RECENT_SHOWN = 4
+        const val POSITION_COLUMNS = 3
+        const val TILE_DP = 40
         const val WIDTH_DP = 400
         const val CHOICE_WIDTH_DP = 360
         const val ICON_DP = 64

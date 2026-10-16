@@ -10,6 +10,7 @@ import fi.opendefence.atak.main.friendly.FriendlyTool
 import fi.opendefence.atak.main.marker.DrawMode
 import fi.opendefence.atak.main.marker.MarkerEngine
 import fi.opendefence.atak.main.marker.MarkerTool
+import fi.opendefence.atak.main.marker.Pen
 import gov.tak.api.plugin.IPlugin
 import gov.tak.api.plugin.IServiceController
 import gov.tak.api.ui.IHostUIService
@@ -30,6 +31,7 @@ class MainPlugin(
     private val detailHandler = OdmainDetailHandler(log)
     private val engine = MarkerEngine(context, log)
     private val drawMode = DrawMode(context, engine)
+    private val pen = Pen(context, engine)
     private var tools: List<MarkerTool> = emptyList()
     private var toolbarSlot: ToolbarSlot? = null
 
@@ -37,7 +39,7 @@ class MainPlugin(
         CotDetailManager.getInstance().registerHandler(detailHandler)
         // Built here, not in the constructor: they read ATAK's map and preferences, which exist once ATAK starts us.
         val settings = Settings(log)
-        tools = listOf(EnemyTool(context, engine, drawMode, settings), FriendlyTool(context, engine, drawMode, settings))
+        tools = listOf(EnemyTool(context, engine, drawMode, pen, settings), FriendlyTool(context, engine, drawMode, pen, settings))
         tools.forEach { ui?.addToolbarItem(it.toolbarItem) }
         toolbarSlot = ToolbarSlot(tools.map { it.identifier }, settings, log).also { it.start() } // Enemy first
         log.info("started")
