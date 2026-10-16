@@ -101,6 +101,15 @@ enum class Graphic(
     /** Which kind offers it. */
     val catalogue: Catalogue get() = group.catalogue
 
+    /**
+     * Whether only our own side places it: a Y-piste, a peitepiste and a route to navigate are ours by nature. The
+     * rest also marks what the enemy, an unknown or a neutral side has: their positions, obstacles and movement.
+     */
+    val ownOnly: Boolean get() = this == GATHERING_POINT || this == COVER_POINT || this == ROUTE
+
+    /** Whether [identity] can place it. */
+    fun placeableBy(identity: Identity): Boolean = identity == Identity.FRIEND || !ownOnly
+
     /** Whether it is a real ATAK route, which ATAK can navigate along. */
     val navigable: Boolean get() = this == ROUTE
 

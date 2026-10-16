@@ -2,7 +2,7 @@
 
 What ODMain sends and accepts over TAK, for anyone building against it in any language: drone adapters, sensor
 gateways, the mission keeper. Version 1, unreleased. `:core`'s tests are the executable fixtures
-(`core/src/test/kotlin/…/item/OdmainDetailTest.kt`, `…/symbol/LandUnitTest.kt`).
+(`core/src/test/kotlin/…/item/OdmainDetailTest.kt`, `…/symbol/MilSymbolTest.kt`).
 
 ## Rule one: standard CoT first
 
@@ -33,7 +33,7 @@ Every item is an ordinary CoT event that plain ATAK, WinTAK and iTAK draw correc
 | `a`       | no       | activity: `mov`, `sta`, `dig`, `fir`                                                                 |
 | `h`       | no       | heading of movement, degrees true, `0`–`359`                                                         |
 | `o`       | no       | owner: the callsign of who drew and keeps the mark, 1–24 characters, no control or format characters |
-| `u`       | no       | unit: the ORBAT id the mark belongs to, `[A-Za-z0-9._:-]{1,64}`                                      |
+| `u`       | no       | unit: the ORBAT id the mark belongs to, `[A-Za-z0-9._-]{1,32}`                                       |
 
 Receivers ignore unknown attributes and reject the whole detail if a known one is malformed, if there are more than
 16 attributes, or if any value is longer than 64 characters.
@@ -47,7 +47,7 @@ with Fires (S2); until then an answer proves nothing about who sent it (spike S0
 | Attribute | Kind  | Value                                               |
 | --------- | ----- | --------------------------------------------------- |
 | `v`, `k`  | both  | `1`, and `req` or `ans`                             |
-| `id`      | both  | request id, `[A-Za-z0-9._:-]{1,64}`                 |
+| `id`      | both  | request id, `[A-Za-z0-9._-]{1,32}`                  |
 | `r`       | `req` | what is asked: `fire`                               |
 | `t`       | `req` | uid of the mark it is about, same pattern as `id`   |
 | `s`       | `ans` | new state: `rcv`, `acc`, `rej`, `don` (never `snt`) |

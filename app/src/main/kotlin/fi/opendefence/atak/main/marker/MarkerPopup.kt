@@ -197,7 +197,7 @@ internal class MarkerPopup(
     private fun renderPosition(middle: LinearLayout) {
         val fires = graphic.firingArea
         val view =
-            if (graphic.coloured) {
+            if (graphic.coloured && own()) {
                 look.cell(context.getString(R.string.colour), SWATCH, ::chooseColour, tint = colour)
             } else {
                 look.cell(
@@ -213,7 +213,7 @@ internal class MarkerPopup(
                     selected = sight,
                 )
             }
-        view.visibility = if (graphic.sees || fires || graphic.coloured) View.VISIBLE else View.INVISIBLE
+        view.visibility = if (graphic.sees || fires || (graphic.coloured && own())) View.VISIBLE else View.INVISIBLE
         middle.addView(view, look.cellParams(1f))
         middle.addView(graphicTile(graphic, hero = true, onClick = ::pickSymbol), look.cellParams(1.3f))
         middle.addView(Space(context), look.cellParams(1f)) // a plain View would take every pixel offered
@@ -230,10 +230,10 @@ internal class MarkerPopup(
         onClick: () -> Unit,
     ): View {
         val label = if (hero) "${labels.graphic(item)} ›" else labels.graphic(item)
-        val symbol = item.symbol(Identity.FRIEND)?.copy(status = graphicStatus)
+        val symbol = item.symbol(this.symbol.identity)?.copy(status = graphicStatus)
         val size = if (hero) ICON_DP else TILE_DP
         val stroke = {
-            val ink = if (item.coloured) colour else Look.ACCENT
+            val ink = ink(item) ?: Look.ACCENT
             look.strokeTile(
                 item.geometry == Geometry.AREA,
                 lineStyle(item),
@@ -293,12 +293,12 @@ internal class MarkerPopup(
             labels.recent() to
                 tool.settings
                     .recentGraphics()
-                    .filter { it.catalogue == kind.catalogue }
+                    .filter { it.catalogue == kind.catalogue && it.placeableBy(symbol.identity) }
                     .take(RECENT_SHOWN)
                     .map(tile)
         val groups =
             Graphic.entries
-                .filter { it.catalogue == kind.catalogue }
+                .filter { it.catalogue == kind.catalogue && it.placeableBy(symbol.identity) }
                 .groupBy { it.group }
                 .map { (group, items) -> labels.group(group) to items.map(tile) }
         sheet = look.sheet(ScrollView(context).apply { addView(look.sections(listOf(recent) + groups, GRAPHIC_COLUMNS)) }, CHOICE_WIDTH_DP)
@@ -310,12 +310,24 @@ internal class MarkerPopup(
      */
     private fun defaultName(): String {
         if (kind.catalogue == null) return label()
+        if (!own()) return graphic.short // the enemy's position is not my unit's
         return listOfNotNull(graphic.short, unitLabel()).joinToString(" ")
     }
 
+    /** Whether the mark is our own side's: only then does it carry the unit's name, colours and follow-ups. */
+    private fun own(): Boolean = symbol.identity == Identity.FRIEND
+
+    /** The colour [item] is drawn in: a patrol's chosen colour, the side's colour, or null for friendly blue. */
+    private fun ink(item: Graphic): Int? = if (own()) colour.takeIf { item.coloured } else labels.lineColour(symbol.identity)
+
     /** What a catalogue offers first: what this device placed from it last, or its first item. */
-    private fun firstOf(catalogue: Catalogue): Graphic =
-        tool.settings.recentGraphics().firstOrNull { it.catalogue == catalogue } ?: Graphic.entries.first { it.catalogue == catalogue }
+    private fun firstOf(
+        catalogue: Catalogue,
+        identity: Identity = symbol.identity,
+    ): Graphic {
+        val offered = { item: Graphic -> item.catalogue == catalogue && item.placeableBy(identity) }
+        return tool.settings.recentGraphics().firstOrNull(offered) ?: Graphic.entries.first(offered)
+    }
 
     private fun unitLabel(): String? = tool.orbat().let { orbat -> orbat.unit(unitId)?.let(orbat::label) }
 
@@ -353,6 +365,7 @@ internal class MarkerPopup(
         set {
             tool.identityChanged(identity)
             symbol = symbol.copy(identity = identity)
+            kind.catalogue?.let { if (!graphic.placeableBy(identity)) graphic = firstOf(it, identity) }
         }
 
     /** A friendly unit mark is nearly always an ORBAT unit: the tree first, other types a row away. */
@@ -576,15 +589,23 @@ internal class MarkerPopup(
         val label = defaultName()
         val unit = unitLabel()
         tool.settings.recordGraphic(item)
-        val symbol = item.symbol(Identity.FRIEND)?.copy(status = graphicStatus)
+        val symbol = item.symbol(this.symbol.identity)?.copy(status = graphicStatus)
         val fires = sight && item.firingArea
+        val own = own()
+        val ink = ink(item)
         if (item.geometry == Geometry.POINT && symbol != null) {
             val spot = if (item.internal) PURPLE else null // a peitepiste: for the unit itself, plainly not a symbol
             val mark = Mark(symbol, label, engine.newUid(), name, item.type, owner = owner, unit = unitId, colour = spot)
             val put = { at: GeoPoint, heading: Int? ->
                 engine.send(mark.copy(heading = heading), at)
                 if (sight && item.sees) engine.showViewshed(mark.uid, at, SIGHT_RADIUS)
-                if (fires) tool.fire.start(listOf(at), (heading ?: 0).toDouble()) { it?.let { set -> sendFiringArea(set, name ?: label) } }
+                if (fires) {
+                    tool.fire.start(listOf(at), (heading ?: 0).toDouble()) {
+                        it?.let { set ->
+                            sendFiringArea(set, name ?: label, colour = ink)
+                        }
+                    }
+                }
             }
             typedAt?.let { return put(it, null) }
             tool.drawMode.start(symbol.sidc, airborne = false, speeds = false) { at, heading, _ -> put(at, heading) }
@@ -594,7 +615,6 @@ internal class MarkerPopup(
         tool.pen.start(closed = area) { points ->
             if (item.navigable) return@start engine.sendRoute(points, name ?: label, engine.newUid(), owner, unitId)
             val send = { line: List<GeoPoint> ->
-                val ink = if (item.coloured) colour else null
                 val drawn =
                     when {
                         item.arrow -> reshaped(line, ::arrow)
@@ -602,18 +622,19 @@ internal class MarkerPopup(
                         item.supportByFire -> reshaped(line) { supportByFire(it, ahead(line)) }
                         else -> line
                     }
-                val designation = if (item.prefixed) (name ?: unit).orEmpty() else null
+                val designation = if (item.prefixed) (name ?: unit?.takeIf { own }).orEmpty() else null
                 engine.sendShape(
                     MarkShape(drawn, area, symbol, lineStyle(item), label, engine.newUid(), name, owner, unitId, ink, designation),
                 )
-                if (item.hasGatheringPoint) placeGatheringPoint(unit)
-                if (item.stationsUnits) stationUnits(unitId?.let { tool.orbat().children(it) }.orEmpty())
+                // Our own follow-ups: a fighting position's Y-piste, and a halt's positions for the units under it.
+                if (own && item.hasGatheringPoint) placeGatheringPoint(unit)
+                if (own && item.stationsUnits) stationUnits(unitId?.let { tool.orbat().children(it) }.orEmpty())
             }
             if (!fires) return@start send(points)
             // A fighting position's symbol shows its firing area's limits, so it goes out once they are set.
             tool.fire.start(points, ahead(points)) { set ->
                 send(set?.symbol ?: points)
-                set?.let { sendFiringArea(it, name ?: label) }
+                set?.let { sendFiringArea(it, name ?: label, colour = ink) }
             }
         }
     }
@@ -623,10 +644,21 @@ internal class MarkerPopup(
         set: FireEditor.Result,
         name: String,
         unit: String? = unitId,
+        colour: Int? = null,
     ) {
         val label = "$AREA $name"
         engine.sendShape(
-            MarkShape(set.outline, true, null, Shape.BASIC_LINE_STYLE_SOLID, label, engine.newUid(), owner = owner, unit = unit),
+            MarkShape(
+                set.outline,
+                true,
+                null,
+                Shape.BASIC_LINE_STYLE_SOLID,
+                label,
+                engine.newUid(),
+                owner = owner,
+                unit = unit,
+                colour = colour,
+            ),
         )
         engine.showSeen(set.seen)
     }

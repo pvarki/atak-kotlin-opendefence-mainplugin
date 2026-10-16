@@ -154,6 +154,18 @@ internal class MarkerLabels(
             Identity.HOSTILE -> Color.rgb(0xFF, 0x80, 0x80)
         }
 
+    /**
+     * The colour a line or an area of [identity] is drawn in, strong enough to read on a map: null for our own, which
+     * ODMain draws in its friendly blue.
+     */
+    fun lineColour(identity: Identity): Int? =
+        when (identity) {
+            Identity.FRIEND -> null
+            Identity.HOSTILE -> Color.rgb(0xFF, 0x3B, 0x30)
+            Identity.UNKNOWN -> Color.rgb(0xFF, 0xCC, 0x00)
+            Identity.NEUTRAL -> Color.rgb(0x34, 0xC7, 0x59)
+        }
+
     /** A model name as it is, e.g. `T-72`; a kind of vehicle or person in the user's language. */
     fun equipment(equipment: Equipment): String =
         when (equipment) {

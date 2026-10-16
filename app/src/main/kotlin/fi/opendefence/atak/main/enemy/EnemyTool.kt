@@ -8,6 +8,7 @@ import fi.opendefence.atak.main.core.symbol.Identity
 import fi.opendefence.atak.main.marker.DrawMode
 import fi.opendefence.atak.main.marker.Favourite
 import fi.opendefence.atak.main.marker.FireEditor
+import fi.opendefence.atak.main.marker.Kind
 import fi.opendefence.atak.main.marker.MarkerEngine
 import fi.opendefence.atak.main.marker.MarkerTool
 import fi.opendefence.atak.main.marker.Pen
@@ -26,6 +27,9 @@ internal class EnemyTool(
 ) : MarkerTool(context, engine, drawMode, pen, fire, settings, R.string.enemy, R.drawable.ic_plugin, "fi.opendefence.atak.main.enemy") {
     // A threat scale, left to right, in the APP-6 colours: green, yellow, red.
     override val identities = listOf(Identity.NEUTRAL, Identity.UNKNOWN, Identity.HOSTILE)
+
+    // The same drawing tools as Friendly, under the affiliation slider: their positions, obstacles and movement.
+    override val kinds = Kind.entries
 
     override fun startIdentity(): Identity = settings.lastAffiliation()
 

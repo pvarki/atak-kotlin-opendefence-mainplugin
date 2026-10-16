@@ -75,4 +75,16 @@ class GraphicTest {
         assertEquals(Catalogue.AREA, Graphic.PHASE_LINE.catalogue)
         assertTrue(Graphic.SUPPORT_BY_FIRE.supportByFire && Graphic.OBJECTIVE.prefixed && !Graphic.BOUNDARY.prefixed)
     }
+
+    @Test
+    fun `the enemy draws everything but what is ours by nature`() {
+        assertTrue(Graphic.FIGHTING_POSITION.placeableBy(Identity.HOSTILE))
+        assertTrue(Graphic.AXIS_OF_ADVANCE.placeableBy(Identity.UNKNOWN))
+        assertFalse(Graphic.COVER_POINT.placeableBy(Identity.HOSTILE))
+        assertFalse(Graphic.ROUTE.placeableBy(Identity.NEUTRAL))
+        assertTrue(Graphic.GATHERING_POINT.placeableBy(Identity.FRIEND))
+        Catalogue.entries.forEach { catalogue ->
+            assertTrue(Graphic.entries.any { it.catalogue == catalogue && it.placeableBy(Identity.HOSTILE) }, "$catalogue")
+        }
+    }
 }

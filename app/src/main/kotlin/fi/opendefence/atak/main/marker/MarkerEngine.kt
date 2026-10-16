@@ -156,7 +156,7 @@ internal class MarkerEngine(
         drawing.strokeWeight = STROKE_WEIGHT
         drawing.basicLineStyle = shape.style
         // ATAK's default fill is opaque white. A plain outline, a firing area, is left clear: its seen ground fills it.
-        drawing.fillColor = if (shape.symbol == null) Color.TRANSPARENT else TINT
+        drawing.fillColor = if (shape.symbol == null) Color.TRANSPARENT else tint(shape.colour ?: FRIENDLY)
         shape.symbol?.let { symbol ->
             drawing.setMetaString("milsym", symbol.sidc)
             drawing.setMetaString("milsym.modifier.T", shape.designation ?: shape.name ?: shape.label) // shown on the graphic
@@ -402,7 +402,11 @@ internal class MarkerEngine(
         const val EYE_HEIGHT = 2.0 // metres: someone standing in the position
         const val HIDE_MARGIN_DP = 96 // above the scale bar and the self-marker box
         val FRIENDLY = Color.rgb(0x0A, 0x84, 0xFF)
-        val TINT = Color.argb(0x30, 0x0A, 0x84, 0xFF)
+        const val TINT_ALPHA = 0x30
+
+        /** [colour], see-through, to fill an area drawn in it. */
+        fun tint(colour: Int) = Color.argb(TINT_ALPHA, Color.red(colour), Color.green(colour), Color.blue(colour))
+
         val SEEN = Color.argb(0x66, 0x30, 0xD1, 0x58) // what ATAK's viewshed shows as seen, in iOS green
         const val KMH_PER_MS = 3.6
         const val ROUTE_POINTS = "CP" // ATAK names a route's turning points CP1, CP2…

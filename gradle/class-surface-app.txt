@@ -41,6 +41,9 @@ android/graphics/Canvas.drawRoundRect
 android/graphics/Canvas.drawText
 android/graphics/Color
 android/graphics/Color.argb
+android/graphics/Color.blue
+android/graphics/Color.green
+android/graphics/Color.red
 android/graphics/Color.rgb
 android/graphics/DashPathEffect
 android/graphics/DashPathEffect.<init>
