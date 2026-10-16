@@ -1,0 +1,51 @@
+# ODMain wire contract
+
+What ODMain sends and accepts over TAK, for anyone building against it in any language: drone adapters, sensor
+gateways, the mission keeper. Version 1, unreleased. `:core`'s tests are the executable fixtures
+(`core/src/test/kotlin/…/item/OdmainDetailTest.kt`, `…/symbol/LandUnitTest.kt`).
+
+## Rule one: standard CoT first
+
+Every item is an ordinary CoT event that plain ATAK, WinTAK and iTAK draw correctly:
+
+- the CoT `type` is the 2525C-derived type ATAK itself maps the symbol to, e.g. `a-h-G-U-C-I`;
+- points carry the APP-6D (2525D) code in `<__milicon id='…'/>`; lines and areas in `<__milsym id='…'/>`, with
+  `<unitmodifier code='T'>…</unitmodifier>` children for names and designations;
+- ODMain's own fields go in one `<__odmain …/>` detail. A client that does not know it loses nothing it could draw.
+
+## Land unit codes (Enemy palette)
+
+`100` + identity + `1000` + echelon + entity + `0000`, 20 digits:
+
+| Part     | Values                                                                                                                                                                                         |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| identity | `1` unknown, `3` friend, `4` neutral, `6` hostile                                                                                                                                              |
+| echelon  | `00` none, `11` team, `12` squad, `13` section, `14` platoon, `15` company, `16` battalion, `17` regiment, `18` brigade                                                                        |
+| entity   | `000000` unspecified, `121100` infantry, `121102` mechanised infantry, `120500` armour, `120400` anti-armour, `130300` field artillery, `130800` mortar, `121300` reconnaissance, `121900` UAS |
+
+## `<__odmain>`, kind `obs` (observation)
+
+| Attribute | Required | Value                                        |
+| --------- | -------- | -------------------------------------------- |
+| `v`       | yes      | `1`                                          |
+| `k`       | yes      | `obs`                                        |
+| `n`       | no       | count, `1`–`999`, ASCII digits only          |
+| `a`       | no       | activity: `mov`, `sta`, `dig`, `fir`         |
+| `h`       | no       | heading of movement, degrees true, `0`–`359` |
+
+Receivers ignore unknown attributes and reject the whole detail if a known one is malformed, if there are more than
+16 attributes, or if any value is longer than 64 characters.
+
+## `<__odmain>`, kind `req` (request) and `ans` (answer)
+
+A request asks a role to act on a mark; the role answers. A device applies an answer only to a request it sent, and
+only as a legal next state: `snt` → `rcv` → `acc` or `rej`, `acc` → `don` (`rcv` may be skipped). Signatures arrive
+with Fires (S2); until then an answer proves nothing about who sent it (spike S0-3).
+
+| Attribute | Kind  | Value                                               |
+| --------- | ----- | --------------------------------------------------- |
+| `v`, `k`  | both  | `1`, and `req` or `ans`                             |
+| `id`      | both  | request id, `[A-Za-z0-9._:-]{1,64}`                 |
+| `r`       | `req` | what is asked: `fire`                               |
+| `t`       | `req` | uid of the mark it is about, same pattern as `id`   |
+| `s`       | `ans` | new state: `rcv`, `acc`, `rej`, `don` (never `snt`) |

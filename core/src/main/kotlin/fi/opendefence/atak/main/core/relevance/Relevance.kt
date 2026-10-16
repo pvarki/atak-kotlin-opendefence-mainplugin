@@ -1,0 +1,53 @@
+package fi.opendefence.atak.main.core.relevance
+
+import kotlin.math.asin
+import kotlin.math.cos
+import kotlin.math.min
+import kotlin.math.sin
+import kotlin.math.sqrt
+
+/** How old an item looks on the map. */
+enum class Freshness {
+    FRESH,
+    AGING,
+    STALE,
+}
+
+/** Default lifetime of an enemy observation (concept §4.1); adjustable per type later. */
+const val ENEMY_OBSERVATION_LIFETIME_MS: Long = 30 * 60 * 1000L
+
+/**
+ * Fresh for the first half of its lifetime, aging for the second, stale after. Times are epoch milliseconds. An
+ * observation time in the future (clock skew between devices) counts as fresh.
+ */
+fun freshness(
+    observedAt: Long,
+    now: Long,
+    lifetime: Long,
+): Freshness {
+    require(lifetime > 0) { "lifetime must be positive" }
+    val age = now - observedAt
+    return when {
+        age < lifetime / 2 -> Freshness.FRESH
+        age < lifetime -> Freshness.AGING
+        else -> Freshness.STALE
+    }
+}
+
+private const val EARTH_RADIUS_M = 6_371_008.8 // mean radius
+
+/**
+ * Great-circle distance in metres between two WGS84 points, by the haversine formula on a sphere. Good to about 0.5 %,
+ * plenty for "is this near me".
+ */
+fun distanceMeters(
+    lat1: Double,
+    lon1: Double,
+    lat2: Double,
+    lon2: Double,
+): Double {
+    val dLat = Math.toRadians(lat2 - lat1)
+    val dLon = Math.toRadians(lon2 - lon1)
+    val h = sin(dLat / 2).let { it * it } + cos(Math.toRadians(lat1)) * cos(Math.toRadians(lat2)) * sin(dLon / 2).let { it * it }
+    return 2 * EARTH_RADIUS_M * asin(sqrt(min(1.0, h)))
+}

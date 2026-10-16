@@ -1,0 +1,102 @@
+package fi.opendefence.atak.main.core.item
+
+/** Quick SALUTE activity of an observed unit. */
+enum class Activity(
+    internal val wire: String,
+) {
+    MOVING("mov"),
+    STATIONARY("sta"),
+    DIGGING_IN("dig"),
+    FIRING("fir"),
+}
+
+/**
+ * What ODMain adds to an observation beyond standard CoT. The unit and echelon travel in the standard
+ * `<__milicon id='…'/>` code, so plain TAK clients draw the same symbol.
+ */
+data class Observation(
+    /** How many, 1 to 999. */
+    val count: Int? = null,
+    val activity: Activity? = null,
+    /** Direction of movement in degrees true, 0 to 359. */
+    val heading: Int? = null,
+) {
+    init {
+        require(count == null || count in 1..999) { "count out of range" }
+        require(heading == null || heading in 0..359) { "heading out of range" }
+    }
+}
+
+/**
+ * The ODMain CoT detail, `<__odmain v='1' k='obs' …/>`, as a plain attribute map: `:app` converts ATAK's CotDetail to
+ * and from it, so `:core` never parses XML. Decoding is an allow-list: unknown keys are ignored and never copied
+ * anywhere, and any malformed value rejects the whole detail with null. It never throws.
+ */
+object OdmainDetail {
+    const val NAME = "__odmain"
+    private const val VERSION = "1"
+    private const val OBSERVATION = "obs"
+    private const val REQUEST = "req"
+    private const val ANSWER = "ans"
+    private const val MAX_ATTRIBUTES = 16
+    private const val MAX_VALUE_LENGTH = 64
+
+    fun encode(request: Request): Map<String, String> =
+        mapOf("v" to VERSION, "k" to REQUEST, "id" to request.id, "r" to request.kind.wire, "t" to request.target)
+
+    fun encode(answer: Answer): Map<String, String> =
+        mapOf(
+            "v" to VERSION,
+            "k" to ANSWER,
+            "id" to answer.requestId,
+            "s" to answer.state.wire,
+        )
+
+    fun decodeRequest(attributes: Map<String, String>): Request? {
+        if (!wellFormed(attributes, REQUEST)) return null
+        val id = attributes["id"]?.takeIf(::isId) ?: return null
+        val kind = RequestKind.entries.firstOrNull { it.wire == attributes["r"] } ?: return null
+        val target = attributes["t"]?.takeIf(::isId) ?: return null
+        return Request(id, kind, target)
+    }
+
+    /** SENT is never an answer: only the requester's own device sets it. */
+    fun decodeAnswer(attributes: Map<String, String>): Answer? {
+        if (!wellFormed(attributes, ANSWER)) return null
+        val id = attributes["id"]?.takeIf(::isId) ?: return null
+        val state = RequestState.entries.firstOrNull { it.wire == attributes["s"] && it != RequestState.SENT } ?: return null
+        return Answer(id, state)
+    }
+
+    private fun wellFormed(
+        attributes: Map<String, String>,
+        kind: String,
+    ): Boolean =
+        attributes.size <= MAX_ATTRIBUTES &&
+            attributes.values.none { it.length > MAX_VALUE_LENGTH } &&
+            attributes["v"] == VERSION &&
+            attributes["k"] == kind
+
+    fun encode(observation: Observation): Map<String, String> =
+        buildMap {
+            put("v", VERSION)
+            put("k", OBSERVATION)
+            observation.count?.let { put("n", it.toString()) }
+            observation.activity?.let { put("a", it.wire) }
+            observation.heading?.let { put("h", it.toString()) }
+        }
+
+    fun decodeObservation(attributes: Map<String, String>): Observation? {
+        if (!wellFormed(attributes, OBSERVATION)) return null
+        val count = attributes["n"]?.let { number(it, 1..999) ?: return null }
+        val activity = attributes["a"]?.let { wire -> Activity.entries.firstOrNull { it.wire == wire } ?: return null }
+        val heading = attributes["h"]?.let { number(it, 0..359) ?: return null }
+        return Observation(count, activity, heading)
+    }
+
+    // Digits only: no sign, no spaces, no leading plus, at most three of them.
+    private fun number(
+        text: String,
+        range: IntRange,
+    ): Int? = text.takeIf { it.length in 1..3 && it.all { c -> c in '0'..'9' } }?.toInt()?.takeIf { it in range }
+}
