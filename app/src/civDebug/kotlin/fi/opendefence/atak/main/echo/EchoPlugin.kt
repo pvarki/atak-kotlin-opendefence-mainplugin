@@ -14,6 +14,7 @@ import android.widget.Toast
 import com.atak.plugins.impl.PluginContextProvider
 import com.atakmap.android.ipc.AtakBroadcast
 import com.atakmap.android.maps.MapView
+import com.atakmap.coremap.filesystem.FileSystemUtils
 import fi.opendefence.atak.main.R
 import fi.opendefence.atak.main.api.newToken
 import fi.opendefence.atak.main.core.handoff.CallResult
@@ -99,7 +100,12 @@ class EchoPlugin(
             }
         }
 
+    private var on = false
+
     override fun onStart() {
+        // Off unless a tester asks for it, so a debug build on a real phone shows no test provider.
+        if (!FileSystemUtils.getItem(SWITCH).exists()) return
+        on = true
         val filter =
             AtakBroadcast.DocumentedIntentFilter().apply {
                 addAction(HandoffApi.DISCOVER, "ODMain asks for offers")
@@ -140,6 +146,8 @@ class EchoPlugin(
     }
 
     override fun onStop() {
+        if (!on) return
+        on = false
         withdraw()
         AtakBroadcast.getInstance().unregisterReceiver(receiver)
         timers.forEach { MapView.getMapView()?.removeCallbacks(it) }
@@ -282,6 +290,9 @@ class EchoPlugin(
     }
 
     private companion object {
+        // An empty file in ATAK's folder, e.g. /sdcard/atak/odmain-echo, turns Echo on (adb push, then restart ATAK).
+        const val SWITCH = "odmain-echo"
+
         const val PROVIDER = "fi.opendefence.atak.main.echo"
         const val TOPIC = "example"
         const val SECOND = "example-two"

@@ -318,13 +318,6 @@
     <string name="may_have_moved">Seen %1$s ago · may have moved</string>
     <string name="handoff_request">Request…</string>
     <string name="close">Close</string>
-    <string name="works_with">Works with</string>
-    <string name="ready">Ready</string>
-    <string name="not_answering">Not answering</string>
-    <string name="update_app">Update %1$s</string>
-    <string name="needs_newer">Needs a newer ODMain</string>
-    <string name="ask_update">Ask your admin to update %1$s</string>
-    <string name="ask_check">Ask your admin to check %1$s</string>
     <!-- Inbox: what is near me and in my unit's area. A report's own text goes in as it came, uninflected. -->
     <string name="inbox_here">Here</string>
     <string name="inbox_removed_ago">Removed %1$s ago</string>

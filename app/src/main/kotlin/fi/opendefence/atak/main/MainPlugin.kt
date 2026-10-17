@@ -141,9 +141,7 @@ class MainPlugin(
                     state: CallState,
                 ) = handoffs.result(call, state)
 
-                override fun changed() {
-                    menu?.refresh()
-                }
+                override fun changed() = Unit
             }
         bridge = ApiBridge(handoffs.registry, context.getString(R.string.plugin_version), handoffs.refusals, events).also { it.start() }
     }

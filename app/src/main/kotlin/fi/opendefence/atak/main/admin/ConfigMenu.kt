@@ -61,7 +61,6 @@ internal class ConfigMenu(
     private val look = engine.look
     private val labels = MarkerLabels(context)
     private var sheet: Dialog? = null
-    private var worksWith: LinearLayout? = null
     private var adminSection: LinearLayout? = null
     private var serverSection: LinearLayout? = null
 
@@ -92,14 +91,8 @@ internal class ConfigMenu(
     fun stop() {
         sheet?.dismiss()
         sheet = null
-        worksWith = null
         adminSection = null
         serverSection = null
-    }
-
-    /** Redraws WORKS WITH while the menu is open, e.g. when the DISCOVER it sent brings an offer back. */
-    fun refresh() {
-        worksWith?.let(::showWorksWith)
     }
 
     private fun open() {
@@ -116,10 +109,6 @@ internal class ConfigMenu(
         val near = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         showNear(near)
         body.addView(near, look.rowParams())
-        val works = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        showWorksWith(works)
-        body.addView(works)
-        worksWith = works
 
         // Another TAK server than the one ODMain calls, waiting for the user's word.
         val server = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
@@ -246,41 +235,6 @@ internal class ConfigMenu(
         )
     }
 
-    // The family plugins that work with ODMain here, read-only: nothing at all until one has offered, and never a
-    // package id. A row that is not Ready says, on a tap, what to ask for.
-    private fun showWorksWith(section: LinearLayout) {
-        section.removeAllViews()
-        val entries = handoffs.entries()
-        if (entries.isEmpty()) return
-        section.addView(look.caption(context.getString(R.string.works_with).uppercase()), look.rowParams())
-        val hint = look.caption().apply { visibility = View.GONE }
-        entries.forEach { entry ->
-            val offer = entry.offer
-            val state =
-                when (entry.health) {
-                    Health.READY -> context.getString(R.string.ready)
-                    Health.NOT_ANSWERING -> context.getString(R.string.not_answering)
-                    Health.UPDATE_PROVIDER -> context.getString(R.string.update_app, offer.app)
-                    Health.UPDATE_ODMAIN -> context.getString(R.string.needs_newer)
-                }
-            val ask =
-                when (entry.health) {
-                    Health.READY -> ""
-                    Health.NOT_ANSWERING -> context.getString(R.string.ask_check, offer.app)
-                    Health.UPDATE_PROVIDER -> context.getString(R.string.ask_update, offer.app)
-                    Health.UPDATE_ODMAIN -> context.getString(R.string.ask_update, ODMAIN)
-                }
-            val takes = TAKES.filter { it in offer.accepts }.joinToString(" · ") { labels.identity(it) }
-            val tell = {
-                hint.text = ask
-                hint.visibility = if (ask.isEmpty()) View.GONE else View.VISIBLE
-            }
-            val row = look.row(offer.symbol.sidc, handoffs.label(offer), false, tell, null, state, takes)
-            section.addView(row, look.rowParams())
-        }
-        section.addView(hint, look.rowParams())
-    }
-
     // An editor on its own sheet; this one closes behind it.
     private fun edit(editor: () -> Unit) {
         stop()
@@ -350,10 +304,8 @@ internal class ConfigMenu(
 
         private val DIM_LEVELS = listOf(0, 25, 50, 75)
         private const val METRES_PER_KM = 1_000
-        private const val ODMAIN = "ODMain"
 
         // The marks an offer takes, as WORKS WITH lists them: the enemy first.
-        private val TAKES = listOf(Identity.HOSTILE, Identity.UNKNOWN, Identity.NEUTRAL, Identity.FRIEND)
         private const val WIDTH_DP = 400
     }
 }
