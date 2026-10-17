@@ -1,7 +1,6 @@
 package fi.opendefence.atak.main.core.fire
 
 import kotlin.math.hypot
-import kotlin.math.max
 import kotlin.math.roundToInt
 
 /**
@@ -17,7 +16,7 @@ fun fightingPosition(
     val distances = line.zipWithNext { a, b -> a.distanceTo(b) }.runningFold(0.0) { sum, d -> sum + d }
     val length = distances.last()
     val spacing = (length / TEETH).coerceIn(MIN_SPACING, MAX_SPACING)
-    val count = max(1, (length / spacing).roundToInt())
+    val count = (length / spacing).roundToInt().coerceIn(1, MAX_TEETH)
     val step = length / count
     val width = step * TOOTH_WIDTH
     val stroke = (length * END_STROKE).coerceIn(MIN_END, MAX_END)
@@ -60,6 +59,7 @@ private fun pointAt(
 private const val TEETH = 8.0 // about this many along a line, within the spacing limits
 private const val MIN_SPACING = 10.0 // metres
 private const val MAX_SPACING = 40.0
+private const val MAX_TEETH = 64 // beyond, the teeth spread out: a line drawn zoomed out stays a light symbol
 private const val TOOTH_WIDTH = 0.5 // of the spacing; a tooth is as tall as it is wide
 private const val HALF = 0.5
 private const val END_STROKE = 0.3 // of the line's length

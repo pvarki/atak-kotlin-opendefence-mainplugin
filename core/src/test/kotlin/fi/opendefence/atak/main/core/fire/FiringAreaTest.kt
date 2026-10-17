@@ -24,6 +24,14 @@ class FiringAreaTest {
     }
 
     @Test
+    fun `the plane wraps round the antimeridian`() {
+        val p = Plane(60.0, 179.99).xy(60.0, -179.99)
+        assertEquals(1113.2, p.x, 0.1, "the short way, east")
+        assertEquals(-179.99, Plane(60.0, 179.99).lon(p), 1e-9)
+        assertEquals(179.99, Plane(60.0, -179.99).lon(Xy(-p.x, 0.0)), 1e-9)
+    }
+
+    @Test
     fun `bearings run clockwise from north`() {
         near(Xy(0.0, 10.0), o.toward(0.0, 10.0))
         near(Xy(10.0, 0.0), o.toward(90.0, 10.0))
@@ -112,6 +120,15 @@ class FiringAreaTest {
         val symbol = fightingPosition(line, FiringArea(line, 0.0, 90.0))
         assertTrue(Xy(0.0, 0.0) in symbol, "the corner, between two teeth")
         assertTrue(symbol.any { it.x < -1.0 && it.y > 1.0 } && symbol.any { it.x < -1.0 && it.y > 50.0 }, "teeth on the inside of the bend")
+    }
+
+    @Test
+    fun `a long fighting position spreads its teeth out`() {
+        val line = listOf(Xy(0.0, 0.0), Xy(300_000.0, 0.0)) // drawn across a country, zoomed out
+        val symbol = fightingPosition(line, FiringArea(line, 0.0, 0.0))
+        assertEquals(2 + 64 * 3 + 2, symbol.size, "at most 64 teeth")
+        val tips = symbol.subList(1, symbol.size - 1).filter { it.y > 1.0 }
+        assertTrue(tips.all { kotlin.math.abs(it.y - 300_000.0 / 64 / 2) < 0.01 }, "evenly")
     }
 
     @Test

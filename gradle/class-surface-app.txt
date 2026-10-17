@@ -615,6 +615,7 @@ java/util/Calendar.getInstance
 java/util/Collection
 java/util/Collection.add
 java/util/Collection.isEmpty
+java/util/Collection.iterator
 java/util/Collection.size
 java/util/Collection.toArray
 java/util/Collections
@@ -626,6 +627,8 @@ java/util/EnumSet
 java/util/EnumSet.of
 java/util/HashMap
 java/util/HashMap.<init>
+java/util/HashMap.get
+java/util/HashMap.values
 java/util/HashSet
 java/util/HashSet.<init>
 java/util/HashSet.add
@@ -646,7 +649,6 @@ java/util/List.indexOf
 java/util/List.isEmpty
 java/util/List.iterator
 java/util/List.remove
-java/util/List.set
 java/util/List.size
 java/util/List.subList
 java/util/Locale
@@ -733,6 +735,7 @@ kotlin/collections/CollectionsKt.plus
 kotlin/collections/CollectionsKt.removeLastOrNull
 kotlin/collections/CollectionsKt.reversed
 kotlin/collections/CollectionsKt.singleOrNull
+kotlin/collections/CollectionsKt.sortWith
 kotlin/collections/CollectionsKt.sorted
 kotlin/collections/CollectionsKt.sortedWith
 kotlin/collections/CollectionsKt.sumOfDouble

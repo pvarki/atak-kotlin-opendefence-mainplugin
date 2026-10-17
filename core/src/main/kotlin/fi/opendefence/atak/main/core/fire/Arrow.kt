@@ -9,7 +9,7 @@ import kotlin.math.hypot
 fun arrow(line: List<Xy>): List<Xy> {
     require(line.size >= 2) { "an arrow is a line" }
     val tip = line.last()
-    val from = line[line.lastIndex - 1].bearingTo(tip)
+    val from = tipBearing(line)
     val head = (length(line) * HEAD).coerceIn(MIN_HEAD, MAX_HEAD)
     return line + tip.toward(from + BACK - BARB, head) + tip + tip.toward(from + BACK + BARB, head)
 }
@@ -21,7 +21,7 @@ fun arrow(line: List<Xy>): List<Xy> {
 fun axis(line: List<Xy>): List<Xy> {
     require(line.size >= 2) { "an axis is a line" }
     val tip = line.last()
-    val heading = line[line.lastIndex - 1].bearingTo(tip)
+    val heading = tipBearing(line)
     val width = (length(line) * WIDTH).coerceIn(MIN_WIDTH, MAX_WIDTH)
     return line.reversed() + tip.toward(heading + SIDE, width / 2)
 }
@@ -44,6 +44,16 @@ fun supportByFire(
 
 private fun length(line: List<Xy>) = line.zipWithNext { a, b -> hypot(b.x - a.x, b.y - a.y) }.sum()
 
+// The way [line] runs into its tip, from its last corner not doubled onto it, as tapping the end twice leaves one.
+private fun tipBearing(line: List<Xy>): Double {
+    val tip = line.last()
+    val near = length(line) * DOUBLED
+    var i = line.lastIndex - 1
+    while (i > 0 && line[i].distanceTo(tip) <= near) i--
+    return line[i].bearingTo(tip)
+}
+
+private const val DOUBLED = 0.02 // of the line's length: a corner nearer its tip is the tip again
 private const val BACK = 180.0
 private const val BARB = 25.0 // degrees each side of the shaft
 private const val SIDE = 90.0 // square to the way it points: beside the tip

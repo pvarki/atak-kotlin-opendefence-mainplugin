@@ -71,10 +71,13 @@ java/util/Arrays.copyOf
 java/util/Collection
 java/util/Collection.add
 java/util/Collection.isEmpty
+java/util/Collection.iterator
 java/util/Collection.size
 java/util/Comparator
 java/util/HashMap
 java/util/HashMap.<init>
+java/util/HashMap.get
+java/util/HashMap.values
 java/util/HashSet
 java/util/HashSet.<init>
 java/util/HashSet.add
@@ -91,7 +94,6 @@ java/util/List.contains
 java/util/List.get
 java/util/List.isEmpty
 java/util/List.iterator
-java/util/List.set
 java/util/List.size
 java/util/List.subList
 java/util/Locale
@@ -147,12 +149,11 @@ kotlin/collections/CollectionsKt.minWithOrThrow
 kotlin/collections/CollectionsKt.mutableListOf
 kotlin/collections/CollectionsKt.plus
 kotlin/collections/CollectionsKt.reversed
-kotlin/collections/CollectionsKt.sortedWith
+kotlin/collections/CollectionsKt.sortWith
 kotlin/collections/CollectionsKt.sumOfDouble
 kotlin/collections/CollectionsKt.take
 kotlin/collections/CollectionsKt.throwIndexOverflow
 kotlin/collections/CollectionsKt.toList
-kotlin/collections/CollectionsKt.toMutableList
 kotlin/collections/CollectionsKt.toSet
 kotlin/collections/IntIterator
 kotlin/collections/IntIterator.nextInt

@@ -27,7 +27,7 @@ data class Xy(
 
 /**
  * A flat map around ([lat0], [lon0]), where a firing area is worked out. Within a few kilometres it is off by well under
- * a metre, finer than any elevation data.
+ * a metre, finer than any elevation data. It wraps round the antimeridian.
  */
 class Plane(
     private val lat0: Double,
@@ -38,14 +38,15 @@ class Plane(
     fun xy(
         lat: Double,
         lon: Double,
-    ): Xy = Xy((lon - lon0) * east, (lat - lat0) * METRES_PER_DEGREE)
+    ): Xy = Xy((normal(lon - lon0 + HALF_TURN) - HALF_TURN) * east, (lat - lat0) * METRES_PER_DEGREE)
 
     fun lat(p: Xy): Double = lat0 + p.y / METRES_PER_DEGREE
 
-    fun lon(p: Xy): Double = lon0 + p.x / east
+    fun lon(p: Xy): Double = normal(lon0 + p.x / east + HALF_TURN) - HALF_TURN
 
     private companion object {
         const val METRES_PER_DEGREE = 111_320.0
+        const val HALF_TURN = 180.0
     }
 }
 

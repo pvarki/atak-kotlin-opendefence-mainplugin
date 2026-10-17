@@ -36,11 +36,36 @@ class TerrainTest {
     }
 
     @Test
+    fun `the grid around a line covers its area whatever the limits`() {
+        val line = listOf(Xy(0.0, 0.0), Xy(1000.0, 0.0))
+        val g = Grid.around(FiringArea(line, 0.0, 0.0))
+        val flanks = FiringArea(line, left = 300.0, right = 60.0).outline() // facing north, 120° wide
+        assertTrue(flanks.all { g.indexOf(it) >= 0 }, "out along both limits")
+        assertTrue(g.indexOf(Xy(-1999.0, 0.0)) >= 0 && g.indexOf(Xy(2999.0, 0.0)) >= 0, "beyond both ends")
+    }
+
+    @Test
     fun `heights blend between cells and stop at the edge`() {
         val slope = terrain { it.x }
         assertEquals(5.0, slope.height(Xy(5.0, 3.0)), 1e-9)
         assertEquals(100.0, slope.height(Xy(104.0, 0.0)), 1e-9, "flat across the edge cells' outer half")
         assertTrue(slope.height(Xy(106.0, 0.0)).isNaN())
+    }
+
+    @Test
+    fun `heights next to no data blend the cells that have it`() {
+        val shore = terrain { if (it.x == 10.0) Double.NaN else it.x }
+        assertEquals(0.0, shore.height(Xy(0.0, 0.0)), 1e-9, "a cell's own centre")
+        assertEquals(0.0, shore.height(Xy(4.0, 3.0)), 1e-9, "towards the void")
+        assertEquals(-4.0, shore.height(Xy(-4.0, 0.0)), 1e-9)
+        assertTrue(shore.height(Xy(6.0, 0.0)).isNaN(), "in the void")
+    }
+
+    @Test
+    fun `beside no data the ground is seen`() {
+        val seen = visible(terrain { if (it.x == 10.0) Double.NaN else 0.0 }, listOf(Xy(0.0, 0.0)))
+        assertTrue(seen(seen, Xy(-80.0, 0.0)) && seen(seen, Xy(80.0, 50.0)))
+        assertFalse(seen(seen, Xy(10.0, 0.0)), "not the void")
     }
 
     @Test

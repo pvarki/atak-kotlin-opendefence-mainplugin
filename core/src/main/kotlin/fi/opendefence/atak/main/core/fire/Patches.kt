@@ -11,11 +11,9 @@ fun patches(
 ): List<List<Xy>> {
     val edges = edges(mask, grid)
     val rings = trace(edges).map(::straighten)
-    val outers = rings.filter { area(it) > 0 }.toMutableList()
-    // Earlier holes first: a hole's seam runs west, and may land on an earlier hole that is now part of its patch.
-    val holes = rings.filter { area(it) < 0 }.sortedBy { ring -> ring.minOf { it.x } }
-    for (hole in holes) join(hole, outers, mask, grid)
-    return outers
+    val seams = seams(rings, mask, grid)
+    val outers = rings.indices.filter { area(rings[it]) > 0 }
+    return outers.map { n -> mutableListOf<Xy>().also { walk(n, 0, rings, seams, it) } }
 }
 
 private typealias Corner = Pair<Int, Int>
@@ -101,32 +99,72 @@ private fun area(ring: List<Xy>): Double =
             ring[(i + 1) % ring.size].x * ring[i].y
     }
 
+// A seam along the middle of a row, at [y]: from [west], on the ring around the [hole], to its corner [h] at [east].
+private class Seam(
+    val y: Double,
+    val west: Double,
+    val east: Double,
+    val hole: Int,
+    val h: Int,
+)
+
 /**
- * Joins [hole] to the ring around it by a seam along the middle of a row of cells: from its westernmost north-going
- * side, west over true cells to the first side facing a false cell, which belongs to the patch's ring.
+ * Each hole's seam, by the ring side it lands on as (ring, corner), north to south along it. A seam runs from the
+ * hole's westernmost north-going side west over true cells to the first side facing a false cell, which belongs to the
+ * ring around the hole: the patch's edge, or another of its holes, further west.
  */
-private fun join(
-    hole: List<Xy>,
-    rings: MutableList<List<Xy>>,
+private fun seams(
+    rings: List<List<Xy>>,
     mask: BooleanArray,
     grid: Grid,
-) {
-    val h = hole.indices.filter { north(hole, it) }.minWith(compareBy({ hole[it].x }, { hole[it].y }))
-    val c = hole[h].x.toInt()
-    val r = hole[h].y.toInt()
-    var k = c - 1
-    while (k >= 0 && mask[r * grid.columns + k]) k--
-    val x = (k + 1).toDouble()
-    val seam = r + HALF
+): Map<Corner, List<Seam>> {
+    // Which ring side runs south along the west side of each cell (column, row), a true cell on its east.
+    val sides = HashMap<Corner, Corner>()
     for ((n, ring) in rings.withIndex()) {
-        val e = ring.indices.firstOrNull { i -> south(ring, i, x, seam) } ?: continue
-        val m = Xy(x, seam)
-        val o = Xy(c.toDouble(), seam)
-        val around = hole.subList(h + 1, hole.size) + hole.subList(0, h + 1)
-        rings[n] = ring.subList(0, e + 1) + m + o + around + o + m + ring.subList(e + 1, ring.size)
-        return
+        for (i in ring.indices) {
+            val a = ring[i]
+            val b = ring[(i + 1) % ring.size]
+            if (a.x == b.x && a.y > b.y) for (row in b.y.toInt() until a.y.toInt()) sides[a.x.toInt() to row] = n to i
+        }
     }
-    // ponytail: unreachable while every hole lies in a patch (tested); never worth crashing ATAK over.
+    val out = HashMap<Corner, MutableList<Seam>>()
+    for ((n, hole) in rings.withIndex()) {
+        if (area(hole) >= 0) continue
+        val h = hole.indices.filter { north(hole, it) }.minWith(compareBy({ hole[it].x }, { hole[it].y }))
+        val c = hole[h].x.toInt()
+        val r = hole[h].y.toInt()
+        var k = c - 1
+        while (k >= 0 && mask[r * grid.columns + k]) k--
+        val side = sides[k + 1 to r] ?: continue // ponytail: unreachable while every hole lies in a patch (tested)
+        out.getOrPut(side) { mutableListOf() }.add(Seam(r + HALF, (k + 1).toDouble(), c.toDouble(), n, h))
+    }
+    for (list in out.values) list.sortByDescending { it.y }
+    return out
+}
+
+// Adds [rings][n] to [out] from its corner [start] round, with the holes whose seams land on its sides spliced in.
+// A hole lies east of the side it joins, so this goes at most a grid's width deep.
+private fun walk(
+    n: Int,
+    start: Int,
+    rings: List<List<Xy>>,
+    seams: Map<Corner, List<Seam>>,
+    out: MutableList<Xy>,
+) {
+    val ring = rings[n]
+    for (j in ring.indices) {
+        val i = (start + j) % ring.size
+        out.add(ring[i])
+        for (seam in seams[n to i].orEmpty()) {
+            val m = Xy(seam.west, seam.y)
+            val o = Xy(seam.east, seam.y)
+            out.add(m)
+            out.add(o)
+            walk(seam.hole, seam.h + 1, rings, seams, out) // round the hole, back to its corner h
+            out.add(o)
+            out.add(m)
+        }
+    }
 }
 
 // Whether [ring]'s side from [i] runs north.
@@ -137,18 +175,6 @@ private fun north(
     val a = ring[i]
     val b = ring[(i + 1) % ring.size]
     return a.x == b.x && b.y > a.y
-}
-
-// Whether [ring]'s side from [i] runs south along [x], across [y].
-private fun south(
-    ring: List<Xy>,
-    i: Int,
-    x: Double,
-    y: Double,
-): Boolean {
-    val a = ring[i]
-    val b = ring[(i + 1) % ring.size]
-    return a.x == x && b.x == x && a.y > y && b.y < y
 }
 
 private const val HALF = 0.5

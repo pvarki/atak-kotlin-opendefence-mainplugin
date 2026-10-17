@@ -29,13 +29,16 @@ data class Grid(
     fun at(corner: Xy): Xy = Xy(origin.x + (corner.x - HALF) * cell, origin.y + (corner.y - HALF) * cell)
 
     companion object {
-        /** The grid ODMain works [area] out on: around it, cells no finer than [MIN_CELL] and at most [MAX_SIDE] a side. */
+        /**
+         * The grid ODMain works [area] out on, whatever its limits: its line's extent and its reach all round, cells no
+         * finer than [MIN_CELL] and at most [MAX_SIDE] a side.
+         */
         fun around(area: FiringArea): Grid {
-            val points = area.outline()
-            val west = points.minOf { it.x }
-            val south = points.minOf { it.y }
-            val width = points.maxOf { it.x } - west
-            val height = points.maxOf { it.y } - south
+            val points = area.from
+            val west = points.minOf { it.x } - area.reach
+            val south = points.minOf { it.y } - area.reach
+            val width = points.maxOf { it.x } + area.reach - west
+            val height = points.maxOf { it.y } + area.reach - south
             val cell = max(MIN_CELL, max(width, height) / MAX_SIDE)
             return Grid(Xy(west, south), cell, ceil(width / cell).toInt() + 1, ceil(height / cell).toInt() + 1)
         }
@@ -54,9 +57,13 @@ class Terrain(
         require(heights.size == grid.size) { "one height per cell" }
     }
 
-    /** The height at [p] from the four cells around it, level across the edge cells' outer half; NaN off the grid or without data. */
+    /**
+     * The height at [p] from those of the four cells around it with data, level across the edge cells' outer half; NaN
+     * off the grid or in a cell without data.
+     */
     fun height(p: Xy): Double {
-        if (grid.indexOf(p) < 0) return Double.NaN
+        val own = grid.indexOf(p)
+        if (own < 0 || heights[own].isNaN()) return Double.NaN
         val fx = ((p.x - grid.origin.x) / grid.cell).coerceIn(0.0, grid.columns - 1.0)
         val fy = ((p.y - grid.origin.y) / grid.cell).coerceIn(0.0, grid.rows - 1.0)
         val c = min(fx.toInt(), max(grid.columns - 2, 0))
@@ -65,15 +72,32 @@ class Terrain(
         val ty = fy - r
         val c1 = min(c + 1, grid.columns - 1)
         val r1 = min(r + 1, grid.rows - 1)
-        val south = at(c, r) * (1 - tx) + at(c1, r) * tx
-        val north = at(c, r1) * (1 - tx) + at(c1, r1) * tx
-        return south * (1 - ty) + north * ty
+        // p's own cell is one of the four and weighs at least a quarter, so the weights never sum to nothing.
+        val sw = weight(c, r, (1 - tx) * (1 - ty))
+        val se = weight(c1, r, tx * (1 - ty))
+        val nw = weight(c, r1, (1 - tx) * ty)
+        val ne = weight(c1, r1, tx * ty)
+        val sum = share(c, r, sw) + share(c1, r, se) + share(c, r1, nw) + share(c1, r1, ne)
+        return sum / (sw + se + nw + ne)
     }
 
     private fun at(
         c: Int,
         r: Int,
     ) = heights[r * grid.columns + c]
+
+    // A cell's weight [w] in a blend, or none without data.
+    private fun weight(
+        c: Int,
+        r: Int,
+        w: Double,
+    ) = if (at(c, r).isNaN()) 0.0 else w
+
+    private fun share(
+        c: Int,
+        r: Int,
+        w: Double,
+    ) = if (w == 0.0) 0.0 else at(c, r) * w
 }
 
 /**

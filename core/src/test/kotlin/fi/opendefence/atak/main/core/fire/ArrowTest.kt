@@ -26,6 +26,16 @@ class ArrowTest {
     }
 
     @Test
+    fun `a corner doubled onto the tip does not turn the head`() {
+        val arrowed = arrow(listOf(Xy(0.0, 0.0), Xy(200.0, 0.0), Xy(201.0, 1.0))) // drawn east, its end tapped again
+        val barbs = listOf(arrowed[3], arrowed[5])
+        assertTrue(barbs.all { it.x < 201.0 }, "back from the tip: $barbs")
+        assertTrue((barbs[0].y - 1.0) * (barbs[1].y - 1.0) < 0, "one each side")
+        val axed = axis(listOf(Xy(0.0, 0.0), Xy(200.0, 0.0), Xy(200.0, 0.0)))
+        assertEquals(200.0, axed.last().x, 0.01, "square beside the tip")
+    }
+
+    @Test
     fun `a support by fire points its arrows ahead from the position's ends`() {
         val drawn = supportByFire(listOf(Xy(100.0, 0.0), Xy(-100.0, 0.0)), facing = 0.0) // drawn east to west, facing north
         assertEquals(listOf(Xy(-100.0, 0.0), Xy(100.0, 0.0)), drawn.takeLast(2).reversed(), "left end, then right, from the west")
