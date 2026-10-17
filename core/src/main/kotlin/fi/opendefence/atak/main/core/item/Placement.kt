@@ -58,6 +58,13 @@ fun placedStamp(
 }
 
 private val MONTHS = listOf("JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC")
+private val STAMPED = Regex("([0-9]{6}(?:${MONTHS.joinToString("|")})[0-9]{2}-)(.+)")
+
+/**
+ * A mark's title as its placing stamp, when it starts with one, and its name after it: `161605OCT26-PANSSARI` is
+ * `161605OCT26-` and `PANSSARI`. A title without a stamp, or with nothing after it, is all name.
+ */
+fun splitStamp(title: String): Pair<String?, String> = STAMPED.matchEntire(title)?.groupValues?.let { it[1] to it[2] } ?: (null to title)
 
 /** A name the user gives a mark: up to 24 characters, none of them control or format characters. */
 fun isMarkName(text: String): Boolean = ConfigText.isLabel(text)

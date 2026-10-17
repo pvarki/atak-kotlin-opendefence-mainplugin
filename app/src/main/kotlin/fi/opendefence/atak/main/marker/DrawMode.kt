@@ -42,6 +42,9 @@ internal class DrawMode(
     private var overlay: Overlay? = null
     private val back = BackKey(::stop)
 
+    /** Whether draw mode is on: the map's touches are its own. */
+    val active: Boolean get() = overlay != null
+
     /**
      * [onPlace] gets the position, and the heading and speed when the user swiped. Without [speeds], a swipe only says
      * which way the mark faces, e.g. an observation post.
@@ -54,6 +57,7 @@ internal class DrawMode(
         onPlace: (GeoPoint, Int?, Speed?) -> Unit,
     ) {
         stop()
+        engine.dock.clear(MapDock.Slot.HANDOFF) // the map's touches are draw mode's now
         val map = MapView.getMapView()
         val host = look.mapHost() ?: return
         val view = Overlay(map, sidc, airborne, speeds, onPlace)

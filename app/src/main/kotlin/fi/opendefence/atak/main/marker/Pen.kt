@@ -58,6 +58,9 @@ internal class Pen(
     private var started = 0L
     private var early = false // this touch came too soon after the start
 
+    /** Whether the pen is drawing: the map's touches are its own. */
+    val active: Boolean get() = tool != null
+
     // One-finger drags draw instead of panning; taps add corners. Scale and move stay ATAK's: two fingers still work.
     // On top of a mark the same: the touch is the pen's, never a drag of the mark or its menu.
     private val listener =
@@ -96,6 +99,7 @@ internal class Pen(
         onDone: (List<GeoPoint>) -> Unit,
     ) {
         stop()
+        engine.dock.clear(MapDock.Slot.HANDOFF) // the map's touches are the pen's now
         val host = look.mapHost() ?: return
         this.closed = closed
         this.onDone = onDone

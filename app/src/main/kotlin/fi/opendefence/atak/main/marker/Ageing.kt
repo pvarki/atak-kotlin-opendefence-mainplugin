@@ -55,12 +55,12 @@ internal class Ageing(
         for (mark in marks()) {
             val seen = mark.getMetaString(SEEN, null)?.toLongOrNull() ?: continue
             val state = freshness(seen, now, lifetime)
-            val told = told(age(seen, now))
+            val told = told(context, age(seen, now))
             val text = if (state == Freshness.STALE) context.getString(R.string.age_stale, told) else told
             val colour =
                 when (state) {
                     Freshness.FRESH -> Color.WHITE
-                    Freshness.AGING -> AMBER
+                    Freshness.AGING -> AGING
                     Freshness.STALE -> GREY
                 }
             if (mark.summary != text) mark.setSummary(text)
@@ -69,20 +69,6 @@ internal class Ageing(
             if (mark.labelPriority != priority) mark.setLabelPriority(priority)
         }
     }
-
-    private fun told(age: Age): String {
-        val count = age.count.toInt()
-        return when (age.unit) {
-            AgeUnit.MINUTES -> if (count < 1) context.getString(R.string.age_now) else plural(R.plurals.age_minutes, count)
-            AgeUnit.HOURS -> plural(R.plurals.age_hours, count)
-            AgeUnit.DAYS -> plural(R.plurals.age_days, count)
-        }
-    }
-
-    private fun plural(
-        id: Int,
-        count: Int,
-    ) = context.resources.getQuantityString(id, count, count)
 
     // Someone else's observations that ODMain knows when were seen.
     private fun marks(): List<Marker> =
@@ -99,7 +85,23 @@ internal class Ageing(
         const val OBSERVATION = "obs"
         const val SEEN = "odmain.local.seen"
         const val PERIOD_MS = 30_000L
-        val AMBER = Color.rgb(0xFF, 0xCC, 0x00)
         val GREY = Color.rgb(0x8E, 0x8E, 0x93)
+    }
+}
+
+/** An ageing mark's colour, amber, as air traffic control shows it. */
+internal val AGING = Color.rgb(0xFF, 0xCC, 0x00)
+
+/** [age] as a mark's label tells it, e.g. `22 min`. */
+internal fun told(
+    context: Context,
+    age: Age,
+): String {
+    val count = age.count.toInt()
+    val plural = { id: Int -> context.resources.getQuantityString(id, count, count) }
+    return when (age.unit) {
+        AgeUnit.MINUTES -> if (count < 1) context.getString(R.string.age_now) else plural(R.plurals.age_minutes)
+        AgeUnit.HOURS -> plural(R.plurals.age_hours)
+        AgeUnit.DAYS -> plural(R.plurals.age_days)
     }
 }

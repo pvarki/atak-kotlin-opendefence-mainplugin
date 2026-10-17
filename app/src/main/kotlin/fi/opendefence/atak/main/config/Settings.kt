@@ -160,6 +160,14 @@ internal class Settings(
         log.audit("admin config changed on this device: $key")
     }
 
+    /** This device's role as ATAK names it, e.g. `Team Member`: what a hand-off offer's roles are matched with. */
+    fun atakRole(): String = string(ATAK_ROLE) ?: DEFAULT_ROLE
+
+    /** The hand-off offer used last, by its key. Untrusted like any value here: it only ever matches a live offer. */
+    fun lastHandoff(): String? = string(LAST_HANDOFF)
+
+    fun setLastHandoff(key: String) = prefs.edit().putString(LAST_HANDOFF, key).apply()
+
     /** ATAK's own saved form of a toolbar loadout, or null. */
     fun loadout(uid: String): Set<String>? = read(null) { prefs.getStringSet(LoadoutManager.LOADOUT_PREFIX + uid, null) }
 
@@ -215,5 +223,10 @@ internal class Settings(
         const val LAST_START = "${LOCAL}last_start"
         const val STALE_HOURS_KEY = "odmain_stale_hours"
         const val MAX_DIM = 100
+        const val LAST_HANDOFF = "${LOCAL}handoff_last"
+
+        // ATAK's own preference, and the role ATAK reads it as when unset.
+        const val ATAK_ROLE = "atakRoleType"
+        const val DEFAULT_ROLE = "Team Member"
     }
 }

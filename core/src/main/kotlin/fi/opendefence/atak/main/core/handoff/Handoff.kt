@@ -40,7 +40,7 @@ data class Offer(
     }
 
     /** Names the offer among all of them, e.g. for the one used last. */
-    val key: String get() = "$provider/${topic.token}"
+    val key: String get() = keyOf(provider, topic)
 
     companion object {
         const val MAX_APP = 16
@@ -94,22 +94,31 @@ data class Snapshot(
     init {
         require(isUid(uid)) { "not a uid" }
         require(type.length <= HandoffApi.MAX_VALUE && TYPE.matches(type)) { "not a CoT type" }
-        require(sidc == null || (sidc.length == SIDC_LENGTH && sidc.all { it in '0'..'9' })) { "not a code" }
+        require(sidc == null || isCode(sidc)) { "not a code" }
         require(name == null || ConfigText.isLabel(name)) { "not a name" }
         // Range checks also refuse NaN and the infinities.
         require(lat in -90.0..90.0 && lon in -180.0..180.0) { "not a position" }
-        require(hae == null || hae in -MAX_METRES..MAX_METRES) { "height out of range" }
-        require(ce == null || ce in 0.0..MAX_METRES) { "error out of range" }
+        require(hae == null || isHeight(hae)) { "height out of range" }
+        require(ce == null || isError(ce)) { "error out of range" }
         require(time >= 0) { "not a time" }
         require(owner == null || ConfigText.isLabel(owner)) { "owner is a callsign" }
         require(unit == null || ConfigText.isId(unit)) { "unit is an ORBAT id" }
         require(count == null || count in 1..999) { "count out of range" }
     }
 
-    private companion object {
-        const val SIDC_LENGTH = 20
-        const val MAX_METRES = 100_000.0
-        val TYPE = Regex("[a-z](-[A-Za-z0-9]+)*")
+    internal companion object {
+        private const val SIDC_LENGTH = 20
+        private const val MAX_METRES = 100_000.0
+        private val TYPE = Regex("[a-z](-[A-Za-z0-9]+)*")
+
+        /** A 20-digit APP-6D code. */
+        fun isCode(text: String): Boolean = text.length == SIDC_LENGTH && text.all { it in '0'..'9' }
+
+        /** A height above the ellipsoid the API carries; NaN and the infinities are not. */
+        fun isHeight(metres: Double): Boolean = metres in -MAX_METRES..MAX_METRES
+
+        /** A circular error the API carries. */
+        fun isError(metres: Double): Boolean = metres in 0.0..MAX_METRES
     }
 }
 
@@ -124,7 +133,15 @@ data class Call(
     val version: Int,
     /** When it went out, by the registry's clock. */
     val started: Long,
-)
+) {
+    /** The [Offer.key] of the offer it answers. */
+    val key: String get() = keyOf(provider, topic)
+}
+
+private fun keyOf(
+    provider: String,
+    topic: Topic,
+) = "$provider/${topic.token}"
 
 /** What became of a hand-off, as the provider reports it. */
 enum class CallState(

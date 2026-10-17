@@ -56,7 +56,7 @@ internal class UnitLevel(
                     drill ?: { choose(unit) },
                     drill,
                     detail(unit),
-                    enabled(unit),
+                    enabled = enabled(unit),
                 )
             body.addView(row, indented())
             if (extra != null && extra.first == unit.id) body.addView(extra.second, indented())

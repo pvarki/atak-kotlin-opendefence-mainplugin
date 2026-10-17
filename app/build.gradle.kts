@@ -118,6 +118,7 @@ android {
         // From gradle.properties: TPP builds have no .git, so never takdev's git-based versions.
         versionName = pluginVersion
         versionCode = versionCodeOf(pluginVersion, atakVersion)
+        resValue("string", "plugin_version", pluginVersion) // what ODMain answers a family plugin's PING with
     }
     flavorDimensions += "application"
     productFlavors {

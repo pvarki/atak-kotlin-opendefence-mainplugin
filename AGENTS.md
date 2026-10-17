@@ -39,7 +39,8 @@ from the unreleased harness branch.
 
 - Layers: core `core/` (plain Kotlin, no Android or ATAK types; today `PluginLog`); edge `app/` (the ATAK
   plugin; ATAK's `main.jar` is compileOnly); composition `MainPlugin`, the single root, entered only through
-  `app/src/main/assets/plugin.xml`.
+  `app/src/main/assets/plugin.xml`. Debug builds alone add `EchoPlugin`, the hand-off test provider, through
+  `app/src/civDebug/assets/plugin.xml`; that file replaces main's, so change the two together.
 - Allowed directions: `:app` → `:core` only.
 - Logic lives in `:core`, under the coverage floor; `:app` only wires ATAK to it and has no tests.
 - Contracts: the SDK's current pattern, `IPlugin` with `IHostUIService`, `Pane` and `ToolbarItem`. Never

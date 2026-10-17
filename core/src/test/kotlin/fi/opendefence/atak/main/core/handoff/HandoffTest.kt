@@ -43,6 +43,7 @@ class HandoffTest {
     @Test
     fun `an offer is named by its provider and topic`() {
         assertEquals("fi.example.atak.drone/example", offer.key)
+        assertEquals(offer.key, Call("0a".repeat(16), offer.provider, offer.topic, "odmain-1", 1, 0).key)
         assertEquals(HandoffApi.VERSION, offer.version)
     }
 

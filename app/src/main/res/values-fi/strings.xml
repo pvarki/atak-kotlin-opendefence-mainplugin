@@ -283,4 +283,26 @@
         <item quantity="other">%1$d vrk</item>
     </plurals>
     <string name="age_stale">vanha · %1$s</string>
+    <!-- Luovutus perheen liitännäiselle (contract/IN-ATAK.md). Tarjoajan nimi näytetään taivuttamatta. -->
+    <string name="handoff_language">fi</string>
+    <string name="opening">Avataan: %1$s…</string>
+    <string name="didnt_open">%1$s ei avautunut</string>
+    <string name="try_again">Yritä uudelleen</string>
+    <string name="not_available">%1$s ei ole käytettävissä</string>
+    <string name="mark_gone">Merkki on poistettu</string>
+    <string name="not_enemy">Ei enää vihollismerkki</string>
+    <string name="by_you">sinulta</string>
+    <string name="by">merkitsijä: %1$s</string>
+    <string name="seen_now">Nähty juuri nyt</string>
+    <string name="seen_ago">Nähty %1$s sitten</string>
+    <string name="may_have_moved">Nähty %1$s sitten · voi olla siirtynyt</string>
+    <string name="handoff_request">Pyydä…</string>
+    <string name="close">Sulje</string>
+    <string name="works_with">Toimii yhdessä</string>
+    <string name="ready">Valmis</string>
+    <string name="not_answering">Ei vastaa</string>
+    <string name="update_app">Päivitä %1$s</string>
+    <string name="needs_newer">Vaatii uudemman ODMainin</string>
+    <string name="ask_update">Pyydä ylläpitäjää päivittämään %1$s</string>
+    <string name="ask_check">Pyydä ylläpitäjää tarkistamaan %1$s</string>
 </resources>

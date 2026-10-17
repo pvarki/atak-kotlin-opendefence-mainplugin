@@ -285,4 +285,26 @@
         <item quantity="other">%1$d d</item>
     </plurals>
     <string name="age_stale">stale · %1$s</string>
+    <!-- Hand-off to a family plugin (contract/IN-ATAK.md). A provider's label goes in as it came, uninflected. -->
+    <string name="handoff_language">en</string>
+    <string name="opening">Opening %1$s…</string>
+    <string name="didnt_open">%1$s didn\'t open</string>
+    <string name="try_again">Try again</string>
+    <string name="not_available">%1$s is not available</string>
+    <string name="mark_gone">The mark is gone</string>
+    <string name="not_enemy">No longer an enemy mark</string>
+    <string name="by_you">by you</string>
+    <string name="by">by %1$s</string>
+    <string name="seen_now">Seen just now</string>
+    <string name="seen_ago">Seen %1$s ago</string>
+    <string name="may_have_moved">Seen %1$s ago · may have moved</string>
+    <string name="handoff_request">Request…</string>
+    <string name="close">Close</string>
+    <string name="works_with">Works with</string>
+    <string name="ready">Ready</string>
+    <string name="not_answering">Not answering</string>
+    <string name="update_app">Update %1$s</string>
+    <string name="needs_newer">Needs a newer ODMain</string>
+    <string name="ask_update">Ask your admin to update %1$s</string>
+    <string name="ask_check">Ask your admin to check %1$s</string>
 </resources>

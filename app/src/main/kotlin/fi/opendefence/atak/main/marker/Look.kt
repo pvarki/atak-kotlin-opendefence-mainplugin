@@ -76,6 +76,7 @@ internal class Look(
         widthDp: Int,
         onClose: (() -> Unit)? = null,
     ): Dialog {
+        engine.dock.clear(MapDock.Slot.HANDOFF) // an offer to hand a mark on never waits behind a sheet
         val cover =
             Cover(context).apply {
                 background = rounded(COVERED, 24)
@@ -120,6 +121,9 @@ internal class Look(
         }
         return dialog
     }
+
+    /** Whether any ODMain sheet is on screen. */
+    val showing: Boolean get() = sheets.isNotEmpty()
 
     /** Closes every sheet on screen, whoever opened it: when ODMain stops, none may outlive it. */
     fun dismissAll() = sheets.toList().forEach { it.dismiss() }
@@ -254,9 +258,10 @@ internal class Look(
         }
 
     /**
-     * A list row: a symbol and a [title], and a muted [detail] at the end, e.g. how many units are under it. A tap on
-     * the row is [onClick]; with [onOpen], a wide chevron at the end opens what is under it instead, big enough for
-     * gloves. [selected] outlines the current choice; a row not [enabled] is greyed out and does nothing.
+     * A list row: a symbol and a [title], a grey [subtitle] under it if given, and a muted [detail] at the end, e.g.
+     * how many units are under it or a state. A tap on the row is [onClick]; with [onOpen], a wide chevron at the end
+     * opens what is under it instead, big enough for gloves. [selected] outlines the current choice; a row not
+     * [enabled] is greyed out and does nothing.
      */
     fun row(
         sidc: String,
@@ -265,6 +270,7 @@ internal class Look(
         onClick: () -> Unit,
         onOpen: (() -> Unit)?,
         detail: String? = null,
+        subtitle: String? = null,
         enabled: Boolean = true,
     ): View =
         LinearLayout(context).apply {
@@ -274,7 +280,18 @@ internal class Look(
             setPadding(dp(8), dp(4), dp(4), dp(4))
             if (enabled) setOnClickListener(click(onClick)) else alpha = DISABLED
             addView(symbol(sidc), LinearLayout.LayoutParams(dp(ROW_ICON_DP + 16), dp(ROW_ICON_DP + 12)))
-            addView(rowTitle(title, TEXT), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            val name = rowTitle(title, TEXT)
+            val text =
+                if (subtitle == null) {
+                    name
+                } else {
+                    LinearLayout(context).apply {
+                        orientation = LinearLayout.VERTICAL
+                        addView(name)
+                        addView(caption(subtitle).apply { setPadding(dp(12), 0, dp(8), 0) })
+                    }
+                }
+            addView(text, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             detail?.let { addView(rowDetail(it)) }
             onOpen?.let { open ->
                 val chevron =

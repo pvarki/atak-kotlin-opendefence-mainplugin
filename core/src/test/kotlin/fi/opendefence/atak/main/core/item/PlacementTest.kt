@@ -33,6 +33,14 @@ class PlacementTest {
     }
 
     @Test
+    fun `a title splits into its stamp and its name`() {
+        assertEquals("161605OCT26-" to "PANSSARI", splitStamp("161605OCT26-PANSSARI"))
+        assertEquals("161605OCT26-" to "-2", splitStamp("161605OCT26--2"))
+        listOf("PANSSARI", "161605OCT26-", "161605XYZ26-PANSSARI", "16160OCT26-PANSSARI", "x161605OCT26-PANSSARI")
+            .forEach { assertEquals(null to it, splitStamp(it), it) }
+    }
+
+    @Test
     fun `a mark name is short and plain`() {
         assertTrue(isMarkName("2.JOUK"))
         assertFalse(isMarkName("x".repeat(25)))

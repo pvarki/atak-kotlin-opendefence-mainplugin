@@ -1,0 +1,266 @@
+package fi.opendefence.atak.main.handoff
+
+import android.content.Context
+import android.os.SystemClock
+import android.view.View
+import com.atakmap.android.contact.Contacts
+import com.atakmap.android.maps.MapItem
+import com.atakmap.android.maps.MapView
+import com.atakmap.android.maps.Marker
+import com.atakmap.coremap.maps.coords.GeoPoint
+import fi.opendefence.atak.main.R
+import fi.opendefence.atak.main.api.Refusals
+import fi.opendefence.atak.main.api.broadcast
+import fi.opendefence.atak.main.api.discover
+import fi.opendefence.atak.main.config.Settings
+import fi.opendefence.atak.main.core.PluginLog
+import fi.opendefence.atak.main.core.handoff.Call
+import fi.opendefence.atak.main.core.handoff.CallState
+import fi.opendefence.atak.main.core.handoff.Entry
+import fi.opendefence.atak.main.core.handoff.HandoffApi
+import fi.opendefence.atak.main.core.handoff.HandoffRegistry
+import fi.opendefence.atak.main.core.handoff.MapMark
+import fi.opendefence.atak.main.core.handoff.Offer
+import fi.opendefence.atak.main.core.handoff.Snapshot
+import fi.opendefence.atak.main.core.handoff.handoffIdentity
+import fi.opendefence.atak.main.core.handoff.offersFor
+import fi.opendefence.atak.main.core.handoff.refusesUid
+import fi.opendefence.atak.main.core.handoff.snapshot
+import fi.opendefence.atak.main.core.symbol.Identity
+import fi.opendefence.atak.main.core.symbol.MilSymbol
+import fi.opendefence.atak.main.marker.MapDock
+import fi.opendefence.atak.main.marker.MarkerEngine
+
+/**
+ * Hands a mark to a family plugin (`contract/IN-ATAK.md`): which live offers fit a mark, the snapshot at the tap, the
+ * HANDOFF broadcast, and cards on the dock while the provider is slow. ODMain only ever opens a provider's sheet; the
+ * provider sends, and ODMain sends no CoT. Logs carry counts and timings, never labels, names or positions.
+ */
+internal class Handoffs(
+    private val context: Context,
+    private val engine: MarkerEngine,
+    /** The live offers and the hand-offs in flight. */
+    val registry: HandoffRegistry,
+    private val settings: Settings,
+    private val log: PluginLog,
+    /** The refusals counted for the AUDIT log. */
+    val refusals: Refusals,
+    /** Whether draw mode, the pen or an ODMain sheet has the screen: then nothing is offered. */
+    private val busy: () -> Boolean,
+) {
+    private val dock = engine.dock
+    private val chooser = HandoffChooser(context, engine)
+    private val chip = HandoffChip(context, engine)
+    private val timers = mutableListOf<Runnable>()
+    private var stopped = false
+
+    // The call the dock's card is about, if it is about one.
+    private var cardCall: String? = null
+
+    /**
+     * The offers for [item], last used first: none while busy, and none for an item ODMain never hands on. One a live
+     * offer would take but for its uid is counted.
+     */
+    fun offersFor(item: MapItem): List<Offer> {
+        if (busy()) return emptyList()
+        val mark = read(item) ?: return emptyList()
+        val role = settings.atakRole()
+        if (registry.refusesUid(mark, role)) refusals.note("marks with a bad uid")
+        return registry.offersFor(mark, role, settings.lastHandoff())
+    }
+
+    /** The user tapped ODMain's entry for the mark [uid]: one offer opens at once, two or more open the chooser. */
+    fun tapped(uid: String) {
+        val mark = find(uid)?.let(::read) ?: return card(R.string.mark_gone)
+        val last = settings.lastHandoff()
+        val offers = registry.offersFor(mark, settings.atakRole(), last)
+        if (offers.size < 2) return offers.firstOrNull()?.let { start(uid, it) } ?: card(R.string.not_enemy)
+        val identity = mark.handoffIdentity() ?: return card(R.string.not_enemy)
+        val snapshot = mark.snapshot(engine.placed) ?: return card(R.string.mark_gone)
+        chooser.show(snapshot, identity, offers, last, settings.staleHours(), ::label) { start(uid, it) }
+    }
+
+    /**
+     * Hands the mark [uid] to [offer]: looks it up again, checks that the offer still takes it, as the provider offers it
+     * now, and snapshots it.
+     */
+    fun start(
+        uid: String,
+        offer: Offer,
+    ) {
+        val mark = find(uid)?.let(::read) ?: return card(R.string.mark_gone)
+        val live =
+            registry.offersFor(mark, settings.atakRole(), null).firstOrNull { it.key == offer.key } ?: return card(R.string.not_enemy)
+        val snapshot = mark.snapshot(engine.placed) ?: return card(R.string.mark_gone)
+        send(snapshot, live)
+    }
+
+    /**
+     * The user placed the mark [uid] as [symbol]: the dock offers to hand it on while a live offer takes it, until the
+     * next placement, an ODMain sheet, draw mode, the ✕ or a minute.
+     */
+    fun placed(
+        uid: String,
+        symbol: MilSymbol,
+    ) {
+        val identity = Identity.fromCotType(symbol.cotType, symbol.sidc)
+        val offers = identity?.let { registry.offersFor(it, settings.atakRole(), settings.lastHandoff()) }.orEmpty()
+        if (stopped || offers.isEmpty()) return dock.clear(MapDock.Slot.HANDOFF)
+        lateinit var view: View
+        val close = { dock.clear(MapDock.Slot.HANDOFF, view) }
+        view =
+            chip.view(offers, ::label, { offer ->
+                close()
+                if (offer == null) tapped(uid) else start(uid, offer)
+            }, close)
+        dock.show(MapDock.Slot.HANDOFF, view)
+        later(CHIP_MS) { close() }
+    }
+
+    /** A provider reported [state] on a [call] ODMain issued. */
+    fun result(
+        call: Call,
+        state: CallState,
+    ) {
+        if (stopped) return
+        if (call.id == cardCall) clearCard()
+        when (state) {
+            CallState.OPEN -> {
+                log.info("hand-off opened in ${SystemClock.elapsedRealtime() - call.started} ms")
+            }
+
+            CallState.SENT -> {
+                settings.setLastHandoff(call.key)
+                log.info("hand-off sent by the provider")
+            }
+
+            CallState.CANCEL -> {
+                log.info("hand-off cancelled")
+            }
+
+            CallState.REFUSED -> {
+                log.info("hand-off refused by the provider")
+            }
+        }
+    }
+
+    /** Cancels the timers and takes the cards off the dock; a late result changes nothing. */
+    fun stop() {
+        stopped = true
+        timers.forEach { MapView.getMapView()?.removeCallbacks(it) }
+        timers.clear()
+        clearCard()
+        dock.clear(MapDock.Slot.HANDOFF)
+    }
+
+    // One call per mark until `open`, a final state or the timeout; a second tap meanwhile does nothing.
+    private fun send(
+        snapshot: Snapshot,
+        offer: Offer,
+    ) {
+        val call = registry.begin(snapshot.uid, offer) ?: return
+        broadcast(HandoffApi.HANDOFF, HandoffApi.encode(call, snapshot))
+        log.info("hand-off offered")
+        val label = label(offer)
+        later(HandoffRegistry.SLOW_MS) {
+            if (registry.waiting(call.id)) show(dock.card(context.getString(R.string.opening, label)), call)
+        }
+        later(HandoffRegistry.OPEN_TIMEOUT_MS) {
+            if (!registry.overdue(call.id)) {
+                // An open or a result takes the card off, so a card still about the call means its offer went meanwhile:
+                // a WITHDRAW, or the provider's third miss. It sends nothing more.
+                if (call.id == cardCall) card(context.getString(R.string.not_available, label))
+                return@later
+            }
+            log.info("hand-off not opened in ${HandoffRegistry.OPEN_TIMEOUT_MS} ms")
+            discover()
+            val retry: () -> Unit = {
+                // The same snapshot, to the offer as it stands now; gone after a WITHDRAW or three misses in a row.
+                val live = registry.offers.firstOrNull { it.key == offer.key }
+                if (live == null) {
+                    card(context.getString(R.string.not_available, label))
+                } else {
+                    clearCard()
+                    send(snapshot, live)
+                }
+            }
+            show(
+                dock.card(context.getString(R.string.didnt_open, label), context.getString(R.string.try_again), retry),
+                call,
+                DIDNT_OPEN_MS,
+            )
+        }
+    }
+
+    /** The WORKS WITH rows: each live provider's offers, then those whose API version does not match ODMain's. */
+    fun entries(): List<Entry> = registry.entries()
+
+    /** The offer's label in ODMain's language. */
+    fun label(offer: Offer): String = offer.labelFi?.takeIf { context.getString(R.string.handoff_language) == "fi" } ?: offer.label
+
+    private fun card(text: Int) = card(context.getString(text))
+
+    private fun card(text: String) = show(dock.card(text), null, NOTICE_MS)
+
+    private fun show(
+        card: View,
+        call: Call?,
+        forMs: Long? = null,
+    ) {
+        dock.show(MapDock.Slot.CARD, card)
+        cardCall = call?.id
+        forMs?.let { later(it) { dock.clear(MapDock.Slot.CARD, card) } }
+    }
+
+    private fun clearCard() {
+        dock.clear(MapDock.Slot.CARD)
+        cardCall = null
+    }
+
+    private fun later(
+        ms: Long,
+        then: () -> Unit,
+    ) {
+        val timer =
+            object : Runnable {
+                override fun run() {
+                    timers.remove(this)
+                    if (!stopped) then()
+                }
+            }
+        timers.add(timer)
+        MapView.getMapView()?.postDelayed(timer, ms)
+    }
+
+    private fun find(uid: String): MapItem? = MapView.getMapView()?.rootGroup?.deepFindUID(uid)
+
+    /** What ODMain reads of [item] to decide and to snapshot; raw, for `:core` to check. */
+    private fun read(item: MapItem): MapMark? {
+        val uid = item.uid ?: return null
+        val point = (item as? Marker)?.point
+        return MapMark(
+            uid = uid,
+            type = item.type.orEmpty(),
+            sidc = item.getMetaString("milsym", null),
+            title = item.title,
+            lat = point?.latitude ?: Double.NaN,
+            lon = point?.longitude ?: Double.NaN,
+            hae = point?.takeIf { it.altitudeReference == GeoPoint.AltitudeReference.HAE }?.altitude,
+            ce = point?.ce,
+            // When its sender last updated it, as ODMain's detail recorded it; else when ATAK last took an update.
+            time = item.getMetaString(SEEN, null)?.toLongOrNull() ?: item.getMetaLong(UPDATED, 0L),
+            point = point != null,
+            contact = uid == MapView.getDeviceUid() || Contacts.getInstance().getContactByUuid(uid) != null,
+            detail = DETAIL_KEYS.mapNotNull { key -> item.getMetaString("odmain.$key", null)?.let { key to it } }.toMap(),
+        )
+    }
+
+    private companion object {
+        const val NOTICE_MS = 4_000L
+        const val DIDNT_OPEN_MS = 8_000L
+        const val CHIP_MS = 60_000L
+        const val SEEN = "odmain.local.seen"
+        const val UPDATED = "lastUpdateTime" // ATAK's own
+        val DETAIL_KEYS = listOf("v", "k", "n", "a", "h", "o", "u")
+    }
+}

@@ -3,21 +3,27 @@ package fi.opendefence.atak.main.admin
 import android.app.Dialog
 import android.content.Context
 import android.graphics.drawable.Drawable
+import android.view.View
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Toast
 import com.atakmap.android.maps.MapView
 import fi.opendefence.atak.main.R
+import fi.opendefence.atak.main.api.discover
 import fi.opendefence.atak.main.config.ConfigPackage
 import fi.opendefence.atak.main.config.DraftStore
 import fi.opendefence.atak.main.config.Settings
 import fi.opendefence.atak.main.core.config.PrefFile
+import fi.opendefence.atak.main.core.handoff.Health
 import fi.opendefence.atak.main.core.orbat.Orbat
 import fi.opendefence.atak.main.core.palette.Palette
+import fi.opendefence.atak.main.core.symbol.Identity
+import fi.opendefence.atak.main.handoff.Handoffs
 import fi.opendefence.atak.main.marker.DrawMode
 import fi.opendefence.atak.main.marker.Look
 import fi.opendefence.atak.main.marker.MapDimmer
 import fi.opendefence.atak.main.marker.MarkerEngine
+import fi.opendefence.atak.main.marker.MarkerLabels
 import fi.opendefence.atak.main.marker.Pen
 import gov.tak.api.commons.graphics.Bitmap
 import gov.tak.api.ui.ToolbarItem
@@ -40,9 +46,12 @@ internal class ConfigMenu(
     private val drawMode: DrawMode,
     private val pen: Pen,
     store: DraftStore,
+    private val handoffs: Handoffs,
 ) {
     private val look = engine.look
+    private val labels = MarkerLabels(context)
     private var sheet: Dialog? = null
+    private var worksWith: LinearLayout? = null
 
     // One builder while ODMain runs, so it opens where the admin left it.
     private val builder by lazy { UnitBuilder(context, look, settings, store, ::open) }
@@ -62,17 +71,28 @@ internal class ConfigMenu(
     fun stop() {
         sheet?.dismiss()
         sheet = null
+        worksWith = null
+    }
+
+    /** Redraws WORKS WITH while the menu is open, e.g. when the DISCOVER it sent brings an offer back. */
+    fun refresh() {
+        worksWith?.let(::showWorksWith)
     }
 
     private fun open() {
         stop()
         drawMode.stop()
         pen.stop()
+        discover() // heals a family plugin's offer missed earlier
         val body = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         body.addView(look.caption(context.getString(R.string.menu_map).uppercase()))
         val dim = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         showDim(dim)
         body.addView(dim, look.rowParams())
+        val works = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        showWorksWith(works)
+        body.addView(works)
+        worksWith = works
 
         body.addView(look.caption(context.getString(R.string.menu_server).uppercase()), look.rowParams())
         val config = settings.adminConfig()
@@ -128,6 +148,41 @@ internal class ConfigMenu(
                 showDim(row)
             },
         )
+    }
+
+    // The family plugins that work with ODMain here, read-only: nothing at all until one has offered, and never a
+    // package id. A row that is not Ready says, on a tap, what to ask for.
+    private fun showWorksWith(section: LinearLayout) {
+        section.removeAllViews()
+        val entries = handoffs.entries()
+        if (entries.isEmpty()) return
+        section.addView(look.caption(context.getString(R.string.works_with).uppercase()), look.rowParams())
+        val hint = look.caption().apply { visibility = View.GONE }
+        entries.forEach { entry ->
+            val offer = entry.offer
+            val state =
+                when (entry.health) {
+                    Health.READY -> context.getString(R.string.ready)
+                    Health.NOT_ANSWERING -> context.getString(R.string.not_answering)
+                    Health.UPDATE_PROVIDER -> context.getString(R.string.update_app, offer.app)
+                    Health.UPDATE_ODMAIN -> context.getString(R.string.needs_newer)
+                }
+            val ask =
+                when (entry.health) {
+                    Health.READY -> ""
+                    Health.NOT_ANSWERING -> context.getString(R.string.ask_check, offer.app)
+                    Health.UPDATE_PROVIDER -> context.getString(R.string.ask_update, offer.app)
+                    Health.UPDATE_ODMAIN -> context.getString(R.string.ask_update, ODMAIN)
+                }
+            val takes = TAKES.filter { it in offer.accepts }.joinToString(" · ") { labels.identity(it) }
+            val tell = {
+                hint.text = ask
+                hint.visibility = if (ask.isEmpty()) View.GONE else View.VISIBLE
+            }
+            val row = look.row(offer.symbol.sidc, handoffs.label(offer), false, tell, null, state, takes)
+            section.addView(row, look.rowParams())
+        }
+        section.addView(hint, look.rowParams())
     }
 
     // An editor on its own sheet; this one closes behind it.
@@ -214,6 +269,10 @@ internal class ConfigMenu(
         const val IDENTIFIER = "fi.opendefence.atak.main.menu"
 
         private val DIM_LEVELS = listOf(0, 25, 50, 75)
+        private const val ODMAIN = "ODMain"
+
+        // The marks an offer takes, as WORKS WITH lists them: the enemy first.
+        private val TAKES = listOf(Identity.HOSTILE, Identity.UNKNOWN, Identity.NEUTRAL, Identity.FRIEND)
         private const val WIDTH_DP = 400
     }
 }

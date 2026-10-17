@@ -43,6 +43,9 @@ internal class FireEditor(
     private var layer: Layer? = null
     private val back = BackKey(::stop)
 
+    /** Whether a firing area is being set: the map's touches are its own. */
+    val active: Boolean get() = layer != null
+
     /** A firing area as set, on the map: its outline, a fighting position's symbol, and the seen ground in it. */
     class Result(
         val outline: List<GeoPoint>,
@@ -60,6 +63,7 @@ internal class FireEditor(
         onDone: (Result?) -> Unit,
     ) {
         stop()
+        engine.dock.clear(MapDock.Slot.HANDOFF) // the map's touches are the editor's now
         val host = look.mapHost() ?: return
         val view = Layer(MapView.getMapView(), from, facing, onDone)
         host.addView(view, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))

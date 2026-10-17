@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug builds only: ODMain, and Echo, a family plugin to test the hand-off against (contract/IN-ATAK.md). -->
+<plugin>
+    <extension
+        type="gov.tak.api.plugin.IPlugin"
+        impl="fi.opendefence.atak.main.MainPlugin"
+        singleton="true" />
+    <extension
+        type="gov.tak.api.plugin.IPlugin"
+        impl="fi.opendefence.atak.main.echo.EchoPlugin"
+        singleton="true" />
+</plugin>

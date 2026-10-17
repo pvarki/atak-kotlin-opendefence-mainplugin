@@ -115,6 +115,10 @@ java/util/LinkedHashMap.size
 java/util/LinkedHashMap.values
 java/util/LinkedHashSet
 java/util/LinkedHashSet.<init>
+java/util/LinkedHashSet.add
+java/util/LinkedHashSet.contains
+java/util/LinkedHashSet.remove
+java/util/LinkedHashSet.size
 java/util/List
 java/util/List.add
 java/util/List.contains

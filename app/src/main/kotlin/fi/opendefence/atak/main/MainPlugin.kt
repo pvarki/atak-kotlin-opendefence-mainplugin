@@ -1,14 +1,22 @@
 package fi.opendefence.atak.main
 
 import android.content.Context
+import android.os.SystemClock
 import com.atak.plugins.impl.PluginContextProvider
 import com.atakmap.android.cot.detail.CotDetailManager
 import fi.opendefence.atak.main.admin.ConfigMenu
+import fi.opendefence.atak.main.api.ApiBridge
+import fi.opendefence.atak.main.api.Refusals
 import fi.opendefence.atak.main.config.DraftStore
 import fi.opendefence.atak.main.config.Settings
 import fi.opendefence.atak.main.core.PluginLog
+import fi.opendefence.atak.main.core.handoff.Call
+import fi.opendefence.atak.main.core.handoff.CallState
+import fi.opendefence.atak.main.core.handoff.HandoffRegistry
 import fi.opendefence.atak.main.enemy.EnemyTool
 import fi.opendefence.atak.main.friendly.FriendlyTool
+import fi.opendefence.atak.main.handoff.HandoffMenu
+import fi.opendefence.atak.main.handoff.Handoffs
 import fi.opendefence.atak.main.marker.Ageing
 import fi.opendefence.atak.main.marker.DrawMode
 import fi.opendefence.atak.main.marker.FireEditor
@@ -19,6 +27,7 @@ import fi.opendefence.atak.main.marker.Pen
 import gov.tak.api.plugin.IPlugin
 import gov.tak.api.plugin.IServiceController
 import gov.tak.api.ui.IHostUIService
+import java.util.UUID
 
 /**
  * The plugin's composition root. ATAK creates it from assets/plugin.xml;
@@ -43,26 +52,70 @@ class MainPlugin(
     private var tools: List<MarkerTool> = emptyList()
     private var menu: ConfigMenu? = null
     private var toolbarSlot: ToolbarSlot? = null
+    private var handoffs: Handoffs? = null
+    private var handoffMenu: HandoffMenu? = null
+    private var bridge: ApiBridge? = null
+    private var refusals: Refusals? = null
 
     override fun onStart() {
         CotDetailManager.getInstance().registerHandler(detailHandler)
         // Built here, not in the constructor: they read ATAK's map and preferences, which exist once ATAK starts us.
         val settings = Settings(log)
         engine.start(settings)
+        val handoffs = handoffs(settings)
         tools =
             listOf(EnemyTool(context, engine, drawMode, pen, fire, settings), FriendlyTool(context, engine, drawMode, pen, fire, settings))
         tools.forEach { ui?.addToolbarItem(it.toolbarItem) }
+        // In ATAK's menu.
         menu =
-            ConfigMenu(context, engine, settings, dimmer, drawMode, pen, DraftStore(log)).also {
-                ui?.addToolbarItem(it.toolbarItem) // in ATAK's menu
+            ConfigMenu(context, engine, settings, dimmer, drawMode, pen, DraftStore(log), handoffs).also {
+                ui?.addToolbarItem(it.toolbarItem)
             }
         toolbarSlot = ToolbarSlot(tools.map { it.identifier } + ConfigMenu.IDENTIFIER, settings, log).also { it.start() } // Enemy first
         dimmer.set(settings.dim())
         ageing.start(settings)
+        startHandoffs(handoffs)
         log.info("started")
     }
 
+    // The family plugins' offers, on a monotonic clock, and ODMain's entries to them (contract/IN-ATAK.md). Nothing is
+    // offered while draw mode, the pen or an ODMain sheet has the screen.
+    private fun handoffs(settings: Settings): Handoffs {
+        val registry = HandoffRegistry({ SystemClock.elapsedRealtime() }, { UUID.randomUUID().toString().replace("-", "") })
+        val busy = { drawMode.active || pen.active || fire.active || engine.look.showing }
+        val refusals = Refusals(log)
+        this.refusals = refusals
+        return Handoffs(context, engine, registry, settings, log, refusals, busy).also { handoffs = it }
+    }
+
+    // The radial button, the chip after placing, and the bus the family plugins speak on, last.
+    private fun startHandoffs(handoffs: Handoffs) {
+        handoffMenu = HandoffMenu(context, handoffs).also { it.start() }
+        engine.onPlaced = handoffs::placed
+        val events =
+            object : ApiBridge.Events {
+                override fun result(
+                    call: Call,
+                    state: CallState,
+                ) = handoffs.result(call, state)
+
+                override fun changed() {
+                    menu?.refresh()
+                }
+            }
+        bridge = ApiBridge(handoffs.registry, context.getString(R.string.plugin_version), handoffs.refusals, events).also { it.start() }
+    }
+
     override fun onStop() {
+        bridge?.stop()
+        bridge = null
+        handoffMenu?.stop()
+        handoffMenu = null
+        engine.onPlaced = null
+        handoffs?.stop()
+        handoffs = null
+        refusals?.stop()
+        refusals = null
         tools.forEach {
             it.stop()
             ui?.removeToolbarItem(it.toolbarItem)

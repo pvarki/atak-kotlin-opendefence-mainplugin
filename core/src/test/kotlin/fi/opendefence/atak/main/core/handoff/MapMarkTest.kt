@@ -1,0 +1,158 @@
+package fi.opendefence.atak.main.core.handoff
+
+import fi.opendefence.atak.main.core.item.Activity
+import fi.opendefence.atak.main.core.item.Topic
+import fi.opendefence.atak.main.core.symbol.Identity
+import fi.opendefence.atak.main.core.symbol.parseSidc
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class MapMarkTest {
+    private val registry = HandoffRegistry({ 0L }, { "0".repeat(32) })
+
+    private val mark =
+        MapMark(
+            uid = "odmain-0b7f6c1e-5d2a-4f8e-9a31-2c4d6e8f0a1b",
+            type = "a-h-G-U-C-I",
+            sidc = "10061000141211000000",
+            title = "171023OCT26-PANSSARI",
+            lat = 60.1,
+            lon = 24.9,
+            hae = 12.3,
+            ce = 5.0,
+            time = 1_792_000_000_000L,
+            point = true,
+            detail = mapOf("v" to "1", "k" to "obs", "o" to "KARHU-2", "u" to "coy2-p1", "n" to "3", "a" to "mov"),
+        )
+
+    private fun offer(
+        topic: String = "example",
+        accepts: Set<Identity> = setOf(Identity.HOSTILE, Identity.UNKNOWN),
+    ) = Offer(
+        "fi.example.atak.drone",
+        Topic(topic),
+        "Drone task",
+        null,
+        "Drone",
+        parseSidc("10031000001219000000")!!,
+        accepts,
+        emptySet(),
+        1,
+        "1.0.0",
+    )
+
+    @Test
+    fun `no offer means no entry, for any mark`() {
+        assertEquals(emptyList(), registry.offersFor(mark, null, null))
+        assertEquals(emptyList(), registry.offersFor(mark.copy(type = "a-f-G"), "Team Member", null))
+    }
+
+    @Test
+    fun `only a point that is not me or a contact, with a valid uid and a known identity, gets an entry`() {
+        val enemy = offer()
+        registry.offer(enemy)
+        assertEquals(listOf(enemy), registry.offersFor(mark, null, null))
+        assertEquals(listOf(enemy), registry.offersFor(mark.copy(type = "a-u-G", sidc = null), null, null))
+        listOf(
+            mark.copy(point = false),
+            mark.copy(contact = true),
+            mark.copy(uid = "x".repeat(65)),
+            mark.copy(uid = "spaced uid"),
+            mark.copy(type = "a-f-G-U-C", sidc = null),
+            mark.copy(type = "b-m-p-s-m", sidc = null),
+            mark.copy(type = "a-h-G", sidc = "10031000001211000000"), // the code says friend: they disagree
+        ).forEach { assertEquals(emptyList(), registry.offersFor(it, null, null), "$it") }
+        assertEquals(Identity.HOSTILE, mark.handoffIdentity())
+        assertNull(mark.copy(point = false).handoffIdentity())
+    }
+
+    @Test
+    fun `a uid that fails the grammar is a refusal to count, only where an offer would take the mark`() {
+        val long = mark.copy(uid = "W".repeat(70)) // a WinTAK-style uid
+        assertFalse(registry.refusesUid(long, null), "no offer: nothing to count")
+        registry.offer(offer())
+        assertTrue(registry.refusesUid(long, null))
+        assertTrue(registry.refusesUid(mark.copy(uid = "spaced uid"), null))
+        assertFalse(registry.refusesUid(mark, null), "a valid uid")
+        assertFalse(registry.refusesUid(long.copy(type = "a-f-G", sidc = null), null), "no offer takes a friend")
+        assertFalse(registry.refusesUid(long.copy(point = false), null), "not a point")
+    }
+
+    @Test
+    fun `the snapshot is the mark as seen, with its validated ODMain detail`() {
+        val snapshot = assertNotNull(mark.snapshot(Placed().apply { add(mark.uid) }))
+        assertEquals(mark.uid, snapshot.uid)
+        assertEquals("a-h-G-U-C-I", snapshot.type)
+        assertEquals("10061000141211000000", snapshot.sidc)
+        assertEquals("171023OCT26-PANSSARI", snapshot.name)
+        assertEquals(12.3, snapshot.hae)
+        assertEquals(5.0, snapshot.ce)
+        assertEquals(1_792_000_000_000L, snapshot.time)
+        assertEquals("KARHU-2", snapshot.owner)
+        assertEquals("coy2-p1", snapshot.unit)
+        assertEquals(3, snapshot.count)
+        assertEquals(Activity.MOVING, snapshot.activity)
+        assertTrue(snapshot.own, "this device placed it")
+    }
+
+    @Test
+    fun `it is mine only when this device placed it, whatever its sender says`() {
+        // The owner is the sender's word: anyone can send my callsign, so it never makes a mark mine.
+        val claimed = assertNotNull(mark.snapshot(Placed()))
+        assertFalse(claimed.own)
+        assertEquals("KARHU-2", claimed.owner)
+        val placed = Placed().apply { add(mark.uid) }
+        assertTrue(assertNotNull(mark.copy(detail = emptyMap()).snapshot(placed)).own)
+        assertFalse(assertNotNull(mark.copy(uid = "ANDROID-other").snapshot(placed)).own)
+    }
+
+    @Test
+    fun `this device remembers the marks it placed last`() {
+        val placed = Placed(max = 2)
+        listOf("a", "b", "a", "c").forEach(placed::add)
+        assertTrue("a" in placed, "placed again, so it is among the newest")
+        assertTrue("c" in placed)
+        assertFalse("b" in placed, "the oldest goes")
+    }
+
+    @Test
+    fun `optional values that fail are left out`() {
+        val odd =
+            mark.copy(
+                sidc = "SHGPUCI----",
+                title = "evil‮name",
+                hae = 9_999_999.0,
+                ce = Double.NaN,
+                detail = mapOf("v" to "1", "k" to "obs", "o" to "bad|owner"),
+            )
+        val snapshot = assertNotNull(odd.snapshot(Placed()))
+        assertNull(snapshot.sidc)
+        assertNull(snapshot.name)
+        assertNull(snapshot.hae)
+        assertNull(snapshot.ce)
+        assertNull(snapshot.owner, "a malformed detail gives nothing")
+        assertNull(mark.copy(hae = Double.POSITIVE_INFINITY, ce = -1.0).snapshot(Placed())?.hae)
+    }
+
+    @Test
+    fun `a title too long for a label goes without its stamp`() {
+        assertEquals("JALKAVÄKIRYHMÄ-PUOLUSTUS", mark.copy(title = "171023OCT26-JALKAVÄKIRYHMÄ-PUOLUSTUS").snapshot(Placed())?.name)
+        assertNull(mark.copy(title = "x".repeat(30)).snapshot(Placed())?.name)
+        assertNull(mark.copy(title = null).snapshot(Placed())?.name)
+    }
+
+    @Test
+    fun `a mark that fails the contract has no snapshot`() {
+        listOf(
+            mark.copy(uid = "spaced uid"),
+            mark.copy(type = "A-h-G"),
+            mark.copy(lat = Double.NaN),
+            mark.copy(lon = 181.0),
+            mark.copy(time = -1),
+        ).forEach { assertNull(it.snapshot(Placed()), "$it") }
+    }
+}

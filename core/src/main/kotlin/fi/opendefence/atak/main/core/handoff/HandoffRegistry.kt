@@ -4,7 +4,7 @@ import fi.opendefence.atak.main.core.item.Topic
 import fi.opendefence.atak.main.core.item.isUid
 import fi.opendefence.atak.main.core.symbol.Identity
 
-/** What [HandoffRegistry.offer] did. Each verdict but [TAKEN] and [DROPPED] is worth one AUDIT line, no content. */
+/** What [HandoffRegistry.offer] did. Each verdict but [TAKEN] is a refusal for the AUDIT log to count, no content. */
 enum class Verdict {
     /** Live: new, a repeat, or the held offer updated in place. */
     TAKEN,

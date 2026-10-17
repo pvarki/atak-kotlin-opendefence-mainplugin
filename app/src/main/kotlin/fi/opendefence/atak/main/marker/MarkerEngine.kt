@@ -8,13 +8,6 @@ import android.graphics.PointF
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
-import android.view.Gravity
-import android.view.View
-import android.view.ViewGroup
-import android.widget.Button
-import android.widget.FrameLayout
-import android.widget.LinearLayout
-import android.widget.TextView
 import com.atakmap.android.contact.Contacts
 import com.atakmap.android.cot.CotMapComponent
 import com.atakmap.android.drawing.mapItems.DrawingShape
@@ -41,6 +34,7 @@ import fi.opendefence.atak.main.config.Settings
 import fi.opendefence.atak.main.core.PluginLog
 import fi.opendefence.atak.main.core.fire.Grid
 import fi.opendefence.atak.main.core.fire.Plane
+import fi.opendefence.atak.main.core.handoff.Placed
 import fi.opendefence.atak.main.core.item.Activity
 import fi.opendefence.atak.main.core.item.Observation
 import fi.opendefence.atak.main.core.item.OdmainDetail
@@ -120,7 +114,16 @@ internal class MarkerEngine(
     /** The widgets every popup is built from. */
     val look = Look(context, this)
 
+    /** The chips and cards at the bottom of the map. */
+    val dock = MapDock(context, look)
+
     private var settings: Settings? = null
+
+    /** Told of each point the user places, after it is sent: its uid and symbol. */
+    var onPlaced: ((String, MilSymbol) -> Unit)? = null
+
+    /** The points this device placed while ODMain runs: the marks a hand-off calls its own. */
+    val placed = Placed()
 
     /** Starts with the settings that exist once ATAK has started ODMain. */
     fun start(settings: Settings) {
@@ -129,10 +132,9 @@ internal class MarkerEngine(
 
     private fun staleHours() = settings?.staleHours() ?: STALE_HOURS_DEFAULT
 
-    // The viewsheds and seen ground shown, and the chip on the map that hides them all.
+    // The viewsheds and seen ground shown; a chip on the dock hides them all.
     private val sights = mutableListOf<String>()
     private val seen = mutableListOf<Polyline>()
-    private var hideSights: View? = null
 
     fun newUid(): String = "odmain-${UUID.randomUUID()}"
 
@@ -154,9 +156,11 @@ internal class MarkerEngine(
         mark: Mark,
         at: GeoPoint,
     ) {
+        placed.add(mark.uid)
         CotMapComponent.getInternalDispatcher().dispatch(event(mark, at))
         CotMapComponent.getExternalDispatcher().dispatch(event(mark, at))
         log.info("mark sent")
+        onPlaced?.invoke(mark.uid, mark.symbol)
     }
 
     /**
@@ -275,27 +279,15 @@ internal class MarkerEngine(
     }
 
     private fun offerHide() {
-        if (hideSights != null) return
-        // A layer that passes touches through, holding the chip above ATAK's own bottom corners.
-        val layer =
-            FrameLayout(context).apply {
-                val chip = look.chip(context.getString(R.string.hide_sight), ::hideViewsheds)
-                addView(
-                    chip,
-                    FrameLayout
-                        .LayoutParams(
-                            ViewGroup.LayoutParams.WRAP_CONTENT,
-                            ViewGroup.LayoutParams.WRAP_CONTENT,
-                            Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL,
-                        ).apply { bottomMargin = look.dp(HIDE_MARGIN_DP) },
-                )
-            }
-        look.mapHost()?.addView(layer, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        hideSights = layer
+        if (dock.holds(MapDock.Slot.SIGHT)) return
+        dock.show(MapDock.Slot.SIGHT, look.chip(context.getString(R.string.hide_sight), ::hideViewsheds))
     }
 
-    /** Takes ODMain's sight off the map, as Hide sight does: nothing of a stopped plugin stays on it. */
-    fun stop() = hideViewsheds()
+    /** Takes ODMain's sight and dock off the map, as Hide sight does: nothing of a stopped plugin stays on it. */
+    fun stop() {
+        hideViewsheds()
+        dock.stop()
+    }
 
     private fun hideViewsheds() {
         sights.forEach {
@@ -306,8 +298,7 @@ internal class MarkerEngine(
         sights.clear()
         seen.forEach { it.removeFromGroup() }
         seen.clear()
-        hideSights?.let { (it.parent as? ViewGroup)?.removeView(it) }
-        hideSights = null
+        dock.clear(MapDock.Slot.SIGHT)
     }
 
     /** The ground under a point on the map view, with its elevation (HAE) where ATAK has terrain, or null off the globe. */
@@ -426,7 +417,6 @@ internal class MarkerEngine(
     private companion object {
         const val STROKE_WEIGHT = 4.0
         const val EYE_HEIGHT = 2.0 // metres: someone standing in the position
-        const val HIDE_MARGIN_DP = 96 // above the scale bar and the self-marker box
         val FRIENDLY = Color.rgb(0x0A, 0x84, 0xFF)
         const val TINT_ALPHA = 0x30
 

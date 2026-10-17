@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Echo, the debug-only test provider: a fixture, in English only. -->
+<resources>
+    <string name="echo_label" translatable="false">Echo</string>
+    <string name="echo_label_fi" translatable="false">Kaiku</string>
+    <string name="echo_cancel" translatable="false">Cancel</string>
+    <string name="echo_send" translatable="false">Send</string>
+    <string name="echo_sent" translatable="false">Echo sent it</string>
+    <string name="echo_withdraw" translatable="false">Withdraw</string>
+    <string name="echo_next" translatable="false">Next: %1$s</string>
+    <string name="echo_two" translatable="false">Two topics: %1$b</string>
+    <string name="echo_target" translatable="false">%1$s\n%2$s</string>
+</resources>
