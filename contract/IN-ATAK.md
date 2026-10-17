@@ -20,24 +20,49 @@ provider's data, and sends no CoT for a hand-off. A provider's rows in ODMain's 
   missing or malformed is dropped whole, never half-applied.
 - A new optional extra keeps `v`, since receivers ignore it; a changed meaning bumps `v`. ODMain accepts `v` and
   `v`−1 for one release train.
-- ATAK copies broadcasts to its metrics receivers while recording, so extras never carry keys, tokens, credentials
-  or message content. A position is fine: code in ATAK's process can read the map anyway.
+- While recording, ATAK copies every broadcast to the metrics receivers in its process. So extras never carry
+  credentials, signing keys or message content, and the only tokens they carry are the bus tokens (Trust). A
+  position is fine: code in ATAK's process can read the map anyway.
+
+## Trust
+
+- Any app on the device can put a message on the bus. ATAK's `ATAKActivity` is exported and re-broadcasts on
+  AtakBroadcast the `internalIntent` extra of any intent it is started with, whatever its action and extras (ATAK
+  5.6.0.18). So no receiver can tell who sent a message, and neither the action nor `provider` proves anything.
+- Only code in ATAK's process can read the bus. So a token that only ever travels on the bus proves that its sender
+  reads the bus, which makes it code in ATAK's process. A token never tells one plugin from another, and it is no
+  secret from them or from ATAK's metrics receivers.
+- `nonce` is ODMain's token, new at each ODMain start, sent in DISCOVER and in every PING.result. OFFER and WITHDRAW
+  echo it; ODMain drops one without it and counts it as forged.
+- `key` is the provider's token, new at each provider start, sent in OFFER. ODMain echoes it in HANDOFF, and the
+  provider in the result. A provider drops a HANDOFF without its key; ODMain drops a result without its call's key
+  and counts it as forged.
+- DISCOVER and PING carry no echo, so any app can forge them. A provider therefore takes the `nonce` only from the
+  reply to its own PING, whose `id` is a fresh token that no app outside ATAK's process can read or guess, and takes a
+  DISCOVER only as a cue. A forged DISCOVER costs a PING and changes no provider's state; a forged PING costs a reply
+  that no app outside ATAK's process can read. PING says what a reply proves.
+- Never log a token, and never copy the bus out of ATAK's process: a plugin that does, such as a metrics recorder
+  writing to shared storage, hands other apps the tokens until the next start.
 
 ## Grammars
 
-| Name     | Value                                                                                        |
-| -------- | -------------------------------------------------------------------------------------------- |
-| provider | `[a-z][a-z0-9_]*(\.[a-z0-9_]+){2,}`, at most 48 characters, e.g. the provider's package name |
-| topic    | `[a-z][a-z0-9-]{0,15}`                                                                       |
-| label    | 1–24 characters, no `\|`, control or format characters                                       |
-| uid      | the CoT uid grammar `[A-Za-z0-9._:-]{1,64}`                                                  |
-| call     | 32 lower-case hex characters                                                                 |
-| ver      | `[0-9.+]{1,16}`, e.g. `1.0.0+261016`                                                         |
+| Name     | Value                                                                                         |
+| -------- | --------------------------------------------------------------------------------------------- |
+| provider | `[a-z][a-z0-9_]*(\.[a-z0-9_]+){2,}`, at most 48 characters, e.g. the provider's package name  |
+| topic    | `[a-z][a-z0-9-]{0,15}`                                                                        |
+| label    | 1–24 characters, no `\|`, control or format characters                                        |
+| uid      | the CoT uid grammar `[A-Za-z0-9._:-]{1,64}`                                                   |
+| token    | 32 lower-case hex characters from a cryptographic random source, e.g. a UUIDv4 without dashes |
+| call     | token, new for every hand-off                                                                 |
+| ver      | `[0-9.+]{1,16}`, e.g. `1.0.0+261016`                                                          |
 
 ## `P.HANDOFF_DISCOVER`, ODMain to all
 
-`v`, the highest version ODMain speaks, and `vmin`, the lowest. Sent when ODMain starts, when its menu opens and after
-a miss that keeps the offer.
+`v`, the highest version ODMain speaks, `vmin`, the lowest, and `nonce`, a token new at each ODMain start. Sent when
+ODMain starts, when its menu opens and after a miss that keeps the offer, never in answer to a provider's message.
+
+Any app can forge one, so a provider takes it only as a cue: when its `nonce` is the one the provider holds, the
+provider OFFERs; else it PINGs, and OFFERs with the `nonce` of the reply. It never takes a `nonce` from a DISCOVER.
 
 ## `P.HANDOFF_OFFER`, provider to ODMain
 
@@ -55,23 +80,27 @@ One message per topic.
 | `ids`      | yes      | the identities it takes, each once: `h` hostile, `u` unknown, `n` neutral, `f` friend |
 | `roles`    | no       | comma-separated ATAK role names, each a label; only these roles see the entry         |
 | `ver`      | yes      | the provider's version                                                                |
+| `nonce`    | yes      | ODMain's `nonce`, from the reply to the provider's own PING                           |
+| `key`      | yes      | token: the provider's own, new at each start; ODMain echoes it in every HANDOFF       |
 
 `roles` names each role once, as ATAK spells it, with no space around a comma. It only gates what ODMain shows; it is
 not access control.
 
 ## `P.HANDOFF_WITHDRAW`, provider to ODMain
 
-`v`, `provider`, and `topic`; without `topic`, every topic of the provider.
+`v`, `provider`, `nonce` as in OFFER, and `topic`; without `topic`, every topic of the provider.
 
 ## `P.HANDOFF`, ODMain to providers
 
-Sent only after the user taps ODMain's entry. A provider ignores a `provider` that is not its own.
+ODMain sends it only after the user taps its entry, but any app can forge one (Trust). A provider acts only on one
+with its own `provider` and `key`.
 
 | Extra                     | Required | Value                                                                     |
 | ------------------------- | -------- | ------------------------------------------------------------------------- |
 | `v`                       | yes      | the version of the offer it answers                                       |
 | `call`                    | yes      | call, new for every hand-off                                              |
 | `provider`, `topic`       | yes      | from the offer                                                            |
+| `key`                     | yes      | the `key` of the offer                                                    |
 | `uid`                     | yes      | uid of the mark                                                           |
 | `type`                    | yes      | its CoT type, `[a-z](-[A-Za-z0-9]+)*`, e.g. `a-h-G-U-C-I`                 |
 | `sidc`                    | no       | its 20-digit APP-6D code, from `<__milicon>`                              |
@@ -89,19 +118,26 @@ reuse a uid (spike S0-3). So `own` is a hint, not proof: ODMain never takes it f
 
 ## `P.HANDOFF.result`, provider to ODMain
 
-`v`, `call` from the hand-off, and `state`:
+`v`, `call` and `key` from the hand-off, and `state`:
 
 - `open`: the provider's sheet is up;
 - `cancel`: the user closed it without sending;
 - `sent`: the user sent, and the provider confirmed it on screen;
 - `refused`: the provider will not act on this mark.
 
-ODMain takes each state once per call, and only for a call it issued. `cancel`, `sent` and `refused` end the call.
+ODMain takes each state once per call, only for a call it issued and only with the call's `key`. `cancel`, `sent`
+and `refused` end the call.
 
 ## `P.PING`, any plugin to ODMain
 
-`v` and `id`, `[A-Za-z0-9._-]{1,32}`. ODMain replies to `P.PING.result` with `v`, `vmin`, the same `id` and `ver`,
-ODMain's version. No reply within 500 ms means ODMain is absent.
+`v` and `id`, `[A-Za-z0-9._-]{1,32}`. ODMain replies to `P.PING.result` with `v`, `vmin`, the same `id`, `ver`,
+ODMain's version, and `nonce`, this start's. No reply within 500 ms means ODMain is absent.
+
+ODMain answers any PING, so a PING proves nothing about its sender. A reply proves that code in ATAK's process
+answered only when `id` is a fresh token, because any app can forge a reply to an `id` it can guess, such as a fixed
+name. It never proves that ODMain answered. So a provider sends a new token as `id` with every PING, takes only the
+reply to its latest one, and trusts nothing on PING alone: a reply keeps its own radial button away and gives it the
+`nonce` that OFFER and WITHDRAW echo, and the provider acts only on a HANDOFF with its `key`.
 
 ## What ODMain does
 
@@ -119,10 +155,16 @@ ODMain's version. No reply within 500 ms means ODMain is absent.
   DISCOVER sent when the menu opens.
 - It tells the user when a provider replies `refused`, or loses the offer before `open`.
 - It ignores an offer outside `vmin`–`v`, and tells the user which side needs an update.
+- It drops a well-formed OFFER or WITHDRAW without this start's `nonce`, and a result without its call's `key`, and
+  counts each for the AUDIT log as forged, without content. It checks the `nonce` before any limit, so a forged OFFER
+  takes no provider's room or rate. After ODMain restarts, an OFFER or WITHDRAW of the run before is forged.
 
 ## What a provider must do
 
-- OFFER at start and on every DISCOVER; WITHDRAW on stop.
+- At start, make a new `key` and PING ODMain: OFFER and WITHDRAW echo the `nonce` of the reply.
+- On each DISCOVER, OFFER every topic when its `nonce` is the one held, else PING and OFFER on the reply. WITHDRAW on
+  stop with the `nonce` held. Take a `nonce` only from the reply to its own latest PING, never from a DISCOVER.
+- Act only on a HANDOFF with its own `provider` and `key`, and echo the `key` in every result.
 - Reply `open` within 3 s of a hand-off, or `refused`.
 - Show the snapshot's target block first, in the same layout and words as ODMain's chooser, and act on the snapshot.
 - Make the user choose when the live mark has moved more than 50 m since the tap; block Send while the mark is gone
@@ -133,7 +175,7 @@ ODMain's version. No reply within 500 ms means ODMain is absent.
 - Add no radial button or after-place entry of its own while ODMain answers PING.
 - Follow `FAMILY-LOOK.md`, including the 45 % dim behind a sheet.
 - Read only the extras listed here and ignore any other, so that an optional extra added later keeps `v`.
-- Validate every message from ODMain as ODMain validates the provider's: any code in ATAK's process can send them.
-- Put no secrets in extras.
+- Validate every message from ODMain as ODMain validates the provider's: any app on the device can send them.
+- Put no secrets in extras, and never log a token.
 
 Phase H2 adds a display-only request report and an `inbox` extra. Neither is part of version 1.

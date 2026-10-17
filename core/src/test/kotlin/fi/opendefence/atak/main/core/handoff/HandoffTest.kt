@@ -10,6 +10,8 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
+private val KEY = "6b".repeat(16)
+
 class HandoffTest {
     private val offer =
         Offer(
@@ -20,6 +22,7 @@ class HandoffTest {
             symbol = parseSidc("10031000001219000000")!!,
             accepts = setOf(Identity.HOSTILE),
             appVersion = "1.0.0+261016",
+            key = KEY,
         )
 
     private val snapshot =
@@ -42,8 +45,8 @@ class HandoffTest {
 
     @Test
     fun `an offer is named by its provider and topic`() {
-        assertEquals("fi.example.atak.drone/example", offer.key)
-        assertEquals(offer.key, Call("0a".repeat(16), offer.provider, offer.topic, "odmain-1", 1, 0).key)
+        assertEquals("fi.example.atak.drone/example", offer.id)
+        assertEquals(offer.id, Call("0a".repeat(16), offer.provider, offer.topic, "odmain-1", 1, 0, KEY).offerId)
         assertEquals(HandoffApi.VERSION, offer.version)
     }
 
@@ -67,6 +70,8 @@ class HandoffTest {
                 { offer.copy(version = 0) },
                 { offer.copy(version = 1000) },
                 { offer.copy(appVersion = "1.0-beta") },
+                { offer.copy(key = "") },
+                { offer.copy(key = KEY.uppercase()) },
             )
         bad.forEachIndexed { i, build -> assertFailsWith<IllegalArgumentException>("case $i") { build() } }
         assertEquals(9, offer.copy(roles = (1..9).map { "Role $it" }.toSet()).roles.size, "62 characters joined fit")
@@ -109,10 +114,10 @@ class HandoffTest {
     }
 
     @Test
-    fun `call ids and plugin versions have a grammar`() {
-        assertTrue(HandoffApi.isCall("0a".repeat(16)))
-        listOf("", "0A".repeat(16), "0a".repeat(16).drop(1), "g".repeat(32))
-            .forEach { assertFalse(HandoffApi.isCall(it), it) }
+    fun `tokens and plugin versions have a grammar`() {
+        assertTrue(HandoffApi.isToken("0a".repeat(16)))
+        listOf("", "0A".repeat(16), "0a".repeat(16).drop(1), "0a".repeat(16) + "0", "g".repeat(32))
+            .forEach { assertFalse(HandoffApi.isToken(it), it) }
         listOf("1", "1.0.0", "1.10.0+261013").forEach { assertTrue(HandoffApi.isVer(it), it) }
         listOf("", "v1", "1.0-rc1", "1".repeat(17)).forEach { assertFalse(HandoffApi.isVer(it), it) }
     }

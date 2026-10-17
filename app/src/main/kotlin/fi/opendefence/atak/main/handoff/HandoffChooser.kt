@@ -71,7 +71,7 @@ internal class HandoffChooser(
         body.orientation = LinearLayout.VERTICAL
         body.addView(header(mark, identity, staleHours))
         offers.forEachIndexed { index, offer ->
-            val dot = if (index == 0 && offer.key == lastUsed) DOT else null
+            val dot = if (index == 0 && offer.id == lastUsed) DOT else null
             val row =
                 look.row(offer.symbol.sidc, label(offer), false, {
                     sheet?.dismiss()

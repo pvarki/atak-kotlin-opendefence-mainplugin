@@ -102,8 +102,8 @@ internal class Handoffs(
     ) {
         val mark = find(uid)?.let(::read) ?: return card(R.string.mark_gone)
         val live =
-            registry.offersFor(mark, settings.atakRole(), null).firstOrNull { it.key == offer.key }
-                ?: return if (registry.noLongerTakes(mark, offer.key)) {
+            registry.offersFor(mark, settings.atakRole(), null).firstOrNull { it.id == offer.id }
+                ?: return if (registry.noLongerTakes(mark, offer.id)) {
                     card(R.string.not_enemy)
                 } else {
                     card(context.getString(R.string.not_available, label(offer)))
@@ -148,7 +148,7 @@ internal class Handoffs(
             }
 
             CallState.SENT -> {
-                settings.setLastHandoff(call.key)
+                settings.setLastHandoff(call.offerId)
                 log.info("hand-off sent by the provider")
             }
 
@@ -203,10 +203,10 @@ internal class Handoffs(
             }
             log.info("hand-off not opened in ${HandoffRegistry.OPEN_TIMEOUT_MS} ms")
             // A DISCOVER heals a lost offer, but after the third miss it would bring the dropped provider straight back.
-            if (registry.holds(call.provider)) discover()
+            if (registry.holds(call.provider)) discover(registry)
             val retry: () -> Unit = {
                 // The same snapshot, to the offer as it stands now; gone after a WITHDRAW or three misses in a row.
-                val live = registry.offers.firstOrNull { it.key == offer.key }
+                val live = registry.offers.firstOrNull { it.id == offer.id }
                 if (live == null) {
                     card(context.getString(R.string.not_available, label))
                 } else {

@@ -89,7 +89,7 @@ internal class ConfigMenu(
         stop()
         drawMode.stop()
         pen.stop()
-        discover() // heals a family plugin's offer missed earlier
+        discover(handoffs.registry) // heals a family plugin's offer missed earlier
         val body = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         body.addView(look.caption(context.getString(R.string.menu_map).uppercase()))
         val dim = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }

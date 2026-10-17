@@ -10,7 +10,9 @@ import java.util.Locale
  * The in-ATAK API, `contract/IN-ATAK.md`, as plain extras maps: `:app` copies only the listed keys of a broadcast,
  * with `getStringExtra`, so `:core` never sees an Intent. Decoding reads only the listed keys: a missing or malformed
  * one, or an over-long value, rejects the whole message with null, and any other key is ignored, so that a newer
- * sender's optional extra keeps `v`. It never throws.
+ * sender's optional extra keeps `v`. The echoed `nonce` of an OFFER or WITHDRAW and `key` of a result are the
+ * exception: decoding passes them on as they came, missing or wrong, for [HandoffRegistry] to refuse as forged. It
+ * never throws.
  */
 object HandoffApi {
     /** The highest API version ODMain speaks. */
@@ -35,24 +37,29 @@ object HandoffApi {
     const val PING_RESULT = "$PING.result"
 
     /** The extras `:app` copies from each message ODMain receives. */
-    val OFFER_KEYS = setOf("v", "provider", "topic", "label", "label_fi", "app", "symbol", "ids", "roles", "ver")
-    val WITHDRAW_KEYS = setOf("v", "provider", "topic")
-    val RESULT_KEYS = setOf("v", "call", "state")
+    val OFFER_KEYS = setOf("v", "provider", "topic", "label", "label_fi", "app", "symbol", "ids", "roles", "ver", "nonce", "key")
+    val WITHDRAW_KEYS = setOf("v", "provider", "topic", "nonce")
+    val RESULT_KEYS = setOf("v", "call", "state", "key")
     val PING_KEYS = setOf("v", "id")
 
-    private val CALL = Regex("[0-9a-f]{32}")
+    private val TOKEN = Regex("[0-9a-f]{32}")
     private val VER = Regex("[0-9.+]{1,16}")
     private val API_VERSION = Regex("[1-9][0-9]{0,2}")
 
-    /** A call id: 32 lower-case hex characters. */
-    fun isCall(text: String): Boolean = CALL.matches(text)
+    /** A token: 32 lower-case hex characters. A call id, ODMain's nonce and a provider's key are tokens. */
+    fun isToken(text: String): Boolean = TOKEN.matches(text)
 
     /** A plugin's own version, e.g. `1.0.0+261016`. */
     fun isVer(text: String): Boolean = VER.matches(text)
 
-    fun encodeDiscover(): Map<String, String> = mapOf("v" to "$VERSION", "vmin" to "$VERSION_MIN")
+    /** ODMain's DISCOVER, with this start's [nonce]. */
+    fun encodeDiscover(nonce: String): Map<String, String> {
+        require(isToken(nonce)) { "not a nonce" }
+        return mapOf("v" to "$VERSION", "vmin" to "$VERSION_MIN", "nonce" to nonce)
+    }
 
-    fun decodeOffer(extras: Map<String, String>): Offer? {
+    /** The offer and the nonce it echoes; a missing or wrong nonce is the registry's to refuse, as forged. */
+    fun decodeOffer(extras: Map<String, String>): Echoed<Offer>? {
         val version = wellFormed(extras, OFFER_KEYS) ?: return null
         val provider = extras["provider"] ?: return null
         val topic = extras["topic"]?.let { Topic.parse(it) } ?: return null
@@ -63,17 +70,26 @@ object HandoffApi {
         val accepts = ids.map { c -> Identity.entries.firstOrNull { it.cot == c } ?: return null }.toSet()
         val roles = extras["roles"]?.split(',').orEmpty()
         val ver = extras["ver"] ?: return null
+        val key = extras["key"] ?: return null
         if (accepts.size != ids.length || roles.toSet().size != roles.size) return null
         // The offer checks itself; here a refusal is a malformed message.
         return try {
-            Offer(provider, topic, label, extras["label_fi"], app, symbol, accepts, roles.toSet(), version, ver)
+            Echoed(
+                Offer(provider, topic, label, extras["label_fi"], app, symbol, accepts, roles.toSet(), version, ver, key),
+                extras["nonce"],
+            )
         } catch (e: IllegalArgumentException) {
             null
         }
     }
 
-    fun encode(offer: Offer): Map<String, String> =
-        buildMap {
+    /** A provider's OFFER, echoing the [nonce] of the latest DISCOVER it received. */
+    fun encode(
+        offer: Offer,
+        nonce: String,
+    ): Map<String, String> {
+        require(isToken(nonce)) { "not a nonce" }
+        return buildMap {
             put("v", "${offer.version}")
             put("provider", offer.provider)
             put("topic", offer.topic.token)
@@ -84,13 +100,27 @@ object HandoffApi {
             put("ids", Identity.entries.filter { it in offer.accepts }.joinToString("") { "${it.cot}" })
             if (offer.roles.isNotEmpty()) put("roles", offer.roles.joinToString(","))
             put("ver", offer.appVersion)
+            put("nonce", nonce)
+            put("key", offer.key)
         }
+    }
 
-    fun decodeWithdraw(extras: Map<String, String>): Withdraw? {
+    /** The withdrawal and the nonce it echoes, as [decodeOffer]. */
+    fun decodeWithdraw(extras: Map<String, String>): Echoed<Withdraw>? {
         wellFormed(extras, WITHDRAW_KEYS) ?: return null
         val provider = extras["provider"]?.takeIf(Offer::isProvider) ?: return null
         val topic = extras["topic"]?.let { Topic.parse(it) ?: return null }
-        return Withdraw(provider, topic)
+        return Echoed(Withdraw(provider, topic), extras["nonce"])
+    }
+
+    /** A provider's WITHDRAW, echoing the [nonce] of the latest DISCOVER it received. */
+    fun encode(
+        withdraw: Withdraw,
+        nonce: String,
+    ): Map<String, String> {
+        require(isToken(nonce)) { "not a nonce" }
+        return mapOf("v" to "$VERSION", "provider" to withdraw.provider, "nonce" to nonce) +
+            listOfNotNull(withdraw.topic?.let { "topic" to it.token })
     }
 
     /** The hand-off of [snapshot] under [call]: the snapshot must be of the call's mark. */
@@ -104,6 +134,7 @@ object HandoffApi {
             put("call", call.id)
             put("provider", call.provider)
             put("topic", call.topic.token)
+            put("key", call.key)
             put("uid", snapshot.uid)
             put("type", snapshot.type)
             snapshot.sidc?.let { put("sidc", it) }
@@ -123,12 +154,14 @@ object HandoffApi {
 
     fun decodeResult(extras: Map<String, String>): CallResult? {
         wellFormed(extras, RESULT_KEYS) ?: return null
-        val call = extras["call"]?.takeIf(::isCall) ?: return null
+        val call = extras["call"]?.takeIf(::isToken) ?: return null
         val state = CallState.entries.firstOrNull { it.wire == extras["state"] } ?: return null
-        return CallResult(call, state)
+        // A missing or wrong key is the registry's to refuse, as forged.
+        return CallResult(call, state, extras["key"])
     }
 
-    fun encode(result: CallResult): Map<String, String> = mapOf("v" to "$VERSION", "call" to result.call, "state" to result.state.wire)
+    fun encode(result: CallResult): Map<String, String> =
+        mapOf("v" to "$VERSION", "call" to result.call, "state" to result.state.wire) + listOfNotNull(result.key?.let { "key" to it })
 
     /** The caller's id, or null. */
     fun decodePing(extras: Map<String, String>): String? {
@@ -136,13 +169,17 @@ object HandoffApi {
         return extras["id"]?.takeIf(ConfigText::isId)
     }
 
-    /** ODMain's answer to the PING [id], with its own version [ver]. */
+    /**
+     * ODMain's answer to the PING [id], with its own version [ver] and this start's [nonce]. A provider takes the nonce
+     * only from the reply to its own PING, whose fresh id no app outside ATAK's process can read.
+     */
     fun encodePingResult(
         id: String,
         ver: String,
+        nonce: String,
     ): Map<String, String> {
-        require(ConfigText.isId(id) && isVer(ver)) { "not an id and a version" }
-        return mapOf("v" to "$VERSION", "vmin" to "$VERSION_MIN", "id" to id, "ver" to ver)
+        require(ConfigText.isId(id) && isVer(ver) && isToken(nonce)) { "not an id, a version and a nonce" }
+        return mapOf("v" to "$VERSION", "vmin" to "$VERSION_MIN", "id" to id, "ver" to ver, "nonce" to nonce)
     }
 
     /** The message's API version if its listed [keys] are plain, short values, or null. */

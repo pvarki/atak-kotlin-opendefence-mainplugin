@@ -6,16 +6,26 @@ import fi.opendefence.atak.main.core.symbol.parseSidc
 import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
+private val KEY = "6b".repeat(16)
+private val OTHER = "7c".repeat(16)
+private val NONCE = "5a".repeat(16)
+
+// Messages that echo this start's nonce; the nonce's own tests pass it explicitly.
+private fun HandoffRegistry.offer(offer: Offer) = offer(offer, NONCE)
+
+private fun HandoffRegistry.withdraw(withdraw: Withdraw) = withdraw(withdraw, NONCE)
+
 class HandoffRegistryTest {
     private var now = 1_000L
     private var issued = 0
     private var nextId: () -> String = { "%032x".format(Locale.ROOT, ++issued) }
-    private val registry = HandoffRegistry({ now }, { nextId() })
+    private val registry = HandoffRegistry({ now }, { nextId() }, NONCE)
 
     private fun offer(
         provider: String = "fi.example.atak.drone",
@@ -24,12 +34,12 @@ class HandoffRegistryTest {
         accepts: Set<Identity> = setOf(Identity.HOSTILE, Identity.UNKNOWN),
         roles: Set<String> = emptySet(),
         version: Int = 1,
-    ) = Offer(provider, Topic(topic), label, null, "Drone", parseSidc("10031000001219000000")!!, accepts, roles, version, "1.0.0")
+    ) = Offer(provider, Topic(topic), label, null, "Drone", parseSidc("10031000001219000000")!!, accepts, roles, version, "1.0.0", KEY)
 
     private fun result(
         call: Call,
         state: CallState,
-    ) = registry.result(CallResult(call.id, state))
+    ) = registry.result(CallResult(call.id, state, call.key))
 
     @Test
     fun `takes offers and their repeats, and withdraws one topic or all`() {
@@ -46,6 +56,48 @@ class HandoffRegistryTest {
         registry.withdraw(Withdraw(a.provider))
         assertEquals(emptyList(), registry.offers)
         assertEquals(Verdict.TAKEN, registry.offer(a.copy(label = "Changed")), "after WITHDRAW anyone may take the id")
+    }
+
+    @Test
+    fun `offers and withdrawals without this start's nonce are forged, before any limit`() {
+        val a = offer()
+        assertEquals(Verdict.FORGED, registry.offer(a, null), "no nonce")
+        assertEquals(Verdict.FORGED, registry.offer(a, OTHER), "another nonce")
+        assertEquals(Verdict.FORGED, registry.offer(offer(provider = "fi.example.new", version = 2), OTHER), "before the version")
+        assertEquals(emptyList(), registry.entries(), "so no forged OFFER names a provider in works-with")
+        val flood =
+            (1..HandoffRegistry.MAX_OFFERS_PER_MINUTE + 1).map { offer(topic = "t$it") } +
+                (1..20).map { offer(provider = "fi.example.p$it") }
+        flood.forEach { assertEquals(Verdict.FORGED, registry.offer(it, OTHER)) }
+        assertEquals(Verdict.TAKEN, registry.offer(a), "the forged offers took no room or rate")
+        val call = assertNotNull(registry.begin("odmain-1", a))
+        assertEquals(Verdict.FORGED, registry.offer(a.copy(label = "Impostor"), OTHER), "forged, so not even claimed")
+        assertEquals(Verdict.FORGED, registry.withdraw(Withdraw(a.provider), null))
+        assertEquals(Verdict.FORGED, registry.withdraw(Withdraw(a.provider, a.topic), OTHER))
+        assertEquals(listOf(a), registry.offers, "a forged WITHDRAW hides nothing")
+        assertTrue(registry.waiting(call.id), "and ends no call in flight")
+        assertFalse(registry.orphaned(call.id))
+        assertEquals(3 + flood.size + 3, registry.forged)
+        assertEquals(Verdict.TAKEN, registry.withdraw(Withdraw(a.provider)))
+        assertEquals(emptyList(), registry.offers)
+        assertTrue(registry.orphaned(call.id), "a WITHDRAW with the nonce does")
+    }
+
+    @Test
+    fun `after a restart the offers and withdrawals of the run before are forged`() {
+        val a = offer()
+        assertEquals(Verdict.TAKEN, registry.offer(a))
+        assertEquals(NONCE, registry.discovery()["nonce"])
+        assertEquals(NONCE, registry.pingResult("x", "1.0.0")["nonce"])
+        val restarted = HandoffRegistry({ now }, { nextId() }, OTHER)
+        assertEquals(mapOf("v" to "1", "vmin" to "1", "nonce" to OTHER), restarted.discovery())
+        assertEquals(OTHER, restarted.pingResult("x", "1.0.0")["nonce"], "a provider learns the new nonce from its PING")
+        assertEquals(Verdict.FORGED, restarted.offer(a, NONCE), "an OFFER replayed from before the restart")
+        assertEquals(Verdict.FORGED, restarted.withdraw(Withdraw(a.provider), NONCE), "a stale nonce")
+        assertEquals(2, restarted.forged)
+        assertEquals(emptyList(), restarted.offers)
+        assertEquals(Verdict.TAKEN, restarted.offer(a, OTHER), "the answer to the new DISCOVER")
+        assertFailsWith<IllegalArgumentException> { HandoffRegistry({ now }, { nextId() }, "not a token") }
     }
 
     @Test
@@ -110,7 +162,7 @@ class HandoffRegistryTest {
 
     @Test
     fun `offers outside the versions are ignored and named in works-with`() {
-        val registry = HandoffRegistry({ now }, { nextId() }, versions = 2..3)
+        val registry = HandoffRegistry({ now }, { nextId() }, NONCE, versions = 2..3)
         assertEquals(Verdict.TAKEN, registry.offer(offer(version = 2)), "v-1 still works")
         val old = offer(provider = "fi.example.old", version = 1)
         val new = offer(provider = "fi.example.new", version = 4)
@@ -137,10 +189,14 @@ class HandoffRegistryTest {
         assertEquals(listOf(a, b), registry.offersFor(Identity.HOSTILE, "Team Member", null))
         assertEquals(listOf(a, b), registry.offersFor(Identity.HOSTILE, null, null))
         assertEquals(listOf(a, b, c), registry.offersFor(Identity.HOSTILE, "HQ", "stale/value"))
-        assertEquals(listOf(c, a, b), registry.offersFor(Identity.HOSTILE, "HQ", c.key))
-        assertEquals(listOf(b), registry.offersFor(Identity.UNKNOWN, "HQ", a.key))
+        assertEquals(listOf(c, a, b), registry.offersFor(Identity.HOSTILE, "HQ", c.id))
+        assertEquals(listOf(b), registry.offersFor(Identity.UNKNOWN, "HQ", a.id))
         assertEquals(emptyList(), registry.offersFor(Identity.FRIEND, "HQ", null))
-        assertEquals(emptyList(), HandoffRegistry({ now }, { nextId() }).offersFor(Identity.HOSTILE, "HQ", null), "no provider, no entry")
+        assertEquals(
+            emptyList(),
+            HandoffRegistry({ now }, { nextId() }, NONCE).offersFor(Identity.HOSTILE, "HQ", null),
+            "no provider, no entry",
+        )
     }
 
     @Test
@@ -148,7 +204,7 @@ class HandoffRegistryTest {
         val a = offer()
         registry.offer(a)
         val first = assertNotNull(registry.begin("odmain-1", a))
-        assertEquals(Call("%032x".format(Locale.ROOT, 1), a.provider, a.topic, "odmain-1", 1, now), first)
+        assertEquals(Call("%032x".format(Locale.ROOT, 1), a.provider, a.topic, "odmain-1", 1, now, KEY), first)
         assertNull(registry.begin("odmain-1", a), "a double tap")
         assertNotNull(registry.begin("odmain-2", a), "another mark")
         result(first, CallState.OPEN)
@@ -178,7 +234,7 @@ class HandoffRegistryTest {
         val a = offer()
         registry.offer(a)
         val call = assertNotNull(registry.begin("odmain-1", a))
-        assertNull(registry.result(CallResult("0b".repeat(16), CallState.OPEN)), "never issued")
+        assertNull(registry.result(CallResult("0b".repeat(16), CallState.OPEN, KEY)), "never issued")
         assertTrue(registry.waiting(call.id))
         assertEquals(call, result(call, CallState.OPEN))
         assertFalse(registry.waiting(call.id))
@@ -188,6 +244,29 @@ class HandoffRegistryTest {
         assertNull(result(call, CallState.CANCEL))
         assertFalse(registry.waiting(call.id))
         assertFalse(registry.overdue(call.id))
+    }
+
+    @Test
+    fun `results count only with the call's key, and the rest are forged`() {
+        val a = offer()
+        registry.offer(a)
+        val call = assertNotNull(registry.begin("odmain-1", a))
+        assertEquals(KEY, call.key, "the hand-off carries the offer's key")
+        assertNull(registry.result(CallResult(call.id, CallState.OPEN, OTHER)), "another key")
+        assertNull(registry.result(CallResult(call.id, CallState.SENT, null)), "no key")
+        assertEquals(2, registry.forged)
+        assertTrue(registry.waiting(call.id), "a forged result changes nothing")
+        assertNull(registry.result(CallResult("0b".repeat(16), CallState.OPEN, OTHER)), "never issued: stray, not forged")
+        assertEquals(2, registry.forged)
+        assertEquals(call, result(call, CallState.OPEN))
+        val restarted = a.copy(key = OTHER)
+        assertEquals(Verdict.TAKEN, registry.offer(restarted), "a restarted provider's new key updates its offer")
+        assertNull(registry.begin("odmain-2", a), "the offer with the old key is gone")
+        val next = assertNotNull(registry.begin("odmain-2", restarted))
+        assertEquals(OTHER, next.key)
+        assertNull(registry.result(CallResult(next.id, CallState.OPEN, KEY)), "the key of the run before")
+        assertEquals(next, result(next, CallState.OPEN))
+        assertEquals(3, registry.forged)
     }
 
     @Test

@@ -4,10 +4,16 @@ import fi.opendefence.atak.main.core.item.Topic
 import fi.opendefence.atak.main.core.item.isUid
 import fi.opendefence.atak.main.core.symbol.Identity
 
-/** What [HandoffRegistry.offer] did. Each verdict but [TAKEN] is a refusal for the AUDIT log to count, no content. */
+/**
+ * What [HandoffRegistry.offer] or [HandoffRegistry.withdraw] did. Each verdict but [TAKEN] is a refusal for the AUDIT
+ * log to count, no content.
+ */
 enum class Verdict {
-    /** Live: new, a repeat, or the held offer updated in place. */
+    /** Applied. An offer is live: new, a repeat, or the held offer updated in place. */
     TAKEN,
+
+    /** Without this start's nonce: forged by another app, or sent before ODMain restarted. Checked before any limit. */
+    FORGED,
 
     /** Ignored quietly: a refusal already reported. */
     DROPPED,
@@ -48,6 +54,8 @@ class HandoffRegistry(
     private val clock: () -> Long,
     /** A fresh call id: 32 lower-case hex characters. */
     private val newCallId: () -> String,
+    /** This start's DISCOVER nonce, a token: an OFFER or WITHDRAW must echo it. Never logged. */
+    private val nonce: String,
     private val versions: IntRange = HandoffApi.VERSION_MIN..HandoffApi.VERSION,
 ) {
     private val live = mutableListOf<Offer>()
@@ -57,10 +65,35 @@ class HandoffRegistry(
     private val misses = mutableMapOf<String, Int>()
     private val calls = linkedMapOf<String, Pending>()
 
+    init {
+        require(HandoffApi.isToken(nonce)) { "not a nonce" }
+    }
+
     /** The live offers, in the order they arrived. */
     val offers: List<Offer> get() = live.toList()
 
-    fun offer(offer: Offer): Verdict {
+    /**
+     * The messages refused as forged since ODMain started, for the AUDIT log: OFFERs and WITHDRAWs without this start's
+     * nonce, and results without their call's key.
+     */
+    var forged = 0
+        private set
+
+    /** ODMain's DISCOVER, with this start's nonce. */
+    fun discovery(): Map<String, String> = HandoffApi.encodeDiscover(nonce)
+
+    /** ODMain's answer to the PING [id], with its own version [ver] and this start's nonce. */
+    fun pingResult(
+        id: String,
+        ver: String,
+    ): Map<String, String> = HandoffApi.encodePingResult(id, ver, nonce)
+
+    /** Takes [offer] if it echoes this start's [nonce]: checked first, so a forged OFFER uses up no limit. */
+    fun offer(
+        offer: Offer,
+        nonce: String?,
+    ): Verdict {
+        if (forged(nonce)) return Verdict.FORGED
         // A provider answers every DISCOVER with all its topics, so a repeat of an offer held costs nothing.
         if (offer in live) return Verdict.TAKEN
         rate(offer.provider, clock())?.let { return it }
@@ -80,7 +113,12 @@ class HandoffRegistry(
         return Verdict.TAKEN
     }
 
-    fun withdraw(withdraw: Withdraw) {
+    /** Applies [withdraw] if it echoes this start's [nonce]. */
+    fun withdraw(
+        withdraw: Withdraw,
+        nonce: String?,
+    ): Verdict {
+        if (forged(nonce)) return Verdict.FORGED
         live.removeAll { withdraw.covers(it.provider, it.topic) }
         // Its calls in flight end with the offer, so they cannot count against the one a later OFFER brings back.
         calls.values.filter { withdraw.covers(it.call.provider, it.call.topic) }.forEach { it.orphaned = true }
@@ -88,11 +126,12 @@ class HandoffRegistry(
             misses.remove(withdraw.provider)
             outdated.remove(withdraw.provider)
         }
+        return Verdict.TAKEN
     }
 
     /**
      * The offers for a mark of [identity] on a device in ATAK [role]: the chooser's rows and the dock's chips, the one
-     * used last ([Offer.key], from settings; a stale or bad value matches nothing) first, then in arrival order.
+     * used last ([Offer.id], from settings; a stale or bad value matches nothing) first, then in arrival order.
      */
     fun offersFor(
         identity: Identity,
@@ -102,7 +141,7 @@ class HandoffRegistry(
         val (last, rest) =
             live
                 .filter { identity in it.accepts && (it.roles.isEmpty() || (role != null && role in it.roles)) }
-                .partition { it.key == lastUsed }
+                .partition { it.id == lastUsed }
         return last + rest
     }
 
@@ -114,8 +153,8 @@ class HandoffRegistry(
         val now = clock()
         calls.values.filter { it.waiting && now - it.call.started >= OPEN_TIMEOUT_MS }.forEach(::miss)
         if (!isUid(uid) || offer !in live || calls.values.any { it.waiting && it.call.uid == uid }) return null
-        val id = newCallId().takeIf { HandoffApi.isCall(it) && it !in calls } ?: return null
-        val call = Call(id, offer.provider, offer.topic, uid, offer.version, now)
+        val id = newCallId().takeIf { HandoffApi.isToken(it) && it !in calls } ?: return null
+        val call = Call(id, offer.provider, offer.topic, uid, offer.version, now, offer.key)
         calls[id] = Pending(call)
         if (calls.size > MAX_CALLS) calls.remove(calls.keys.first())
         return call
@@ -140,10 +179,15 @@ class HandoffRegistry(
 
     /**
      * Applies a provider's result and returns the call it is for, or null when ODMain never issued the call, the call
-     * has ended, or the state repeats. A late `open` still counts. `cancel`, `sent` and `refused` end the call.
+     * has ended, or the state repeats. A late `open` still counts. `cancel`, `sent` and `refused` end the call. A result
+     * without its call's key is forged: counted, and it changes nothing.
      */
     fun result(result: CallResult): Call? {
         val pending = calls[result.call] ?: return null
+        if (result.key != pending.call.key) {
+            forged++
+            return null
+        }
         if (result.state == CallState.OPEN) {
             if (pending.opened) return null
             pending.opened = true
@@ -158,6 +202,12 @@ class HandoffRegistry(
     fun entries(): List<Entry> =
         live.map { Entry(it, if (it.provider in misses) Health.NOT_ANSWERING else Health.READY) } +
             outdated.values.map { Entry(it, if (it.version < versions.first) Health.UPDATE_PROVIDER else Health.UPDATE_ODMAIN) }
+
+    private fun forged(echo: String?): Boolean {
+        if (echo == nonce) return false
+        forged++
+        return true
+    }
 
     private fun rate(
         provider: String,

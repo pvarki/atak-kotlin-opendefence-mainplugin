@@ -11,8 +11,12 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
+private val NONCE = "5a".repeat(16)
+
+private fun HandoffRegistry.offer(offer: Offer) = offer(offer, NONCE)
+
 class MapMarkTest {
-    private val registry = HandoffRegistry({ 0L }, { "0".repeat(32) })
+    private val registry = HandoffRegistry({ 0L }, { "0".repeat(32) }, NONCE)
 
     private val mark =
         MapMark(
@@ -43,6 +47,7 @@ class MapMarkTest {
         emptySet(),
         1,
         "1.0.0",
+        "6b".repeat(16),
     )
 
     @Test
@@ -85,16 +90,16 @@ class MapMarkTest {
     @Test
     fun `an offer that no longer takes a mark says whether the mark is why`() {
         val enemy = offer()
-        assertFalse(registry.noLongerTakes(mark, enemy.key), "not held: the offer went")
+        assertFalse(registry.noLongerTakes(mark, enemy.id), "not held: the offer went")
         registry.offer(enemy)
-        assertFalse(registry.noLongerTakes(mark, enemy.key), "it takes the mark")
-        assertTrue(registry.noLongerTakes(mark.copy(type = "a-f-G", sidc = null), enemy.key), "now a friend")
-        assertTrue(registry.noLongerTakes(mark.copy(point = false), enemy.key), "no longer a mark ODMain hands on")
+        assertFalse(registry.noLongerTakes(mark, enemy.id), "it takes the mark")
+        assertTrue(registry.noLongerTakes(mark.copy(type = "a-f-G", sidc = null), enemy.id), "now a friend")
+        assertTrue(registry.noLongerTakes(mark.copy(point = false), enemy.id), "no longer a mark ODMain hands on")
         registry.offer(enemy.copy(roles = setOf("HQ")))
         assertEquals(emptyList(), registry.offersFor(mark, "Team Member", null))
-        assertFalse(registry.noLongerTakes(mark, enemy.key), "the role, not the mark")
+        assertFalse(registry.noLongerTakes(mark, enemy.id), "the role, not the mark")
         registry.offer(enemy.copy(accepts = setOf(Identity.UNKNOWN)))
-        assertTrue(registry.noLongerTakes(mark, enemy.key), "no longer hostile marks")
+        assertTrue(registry.noLongerTakes(mark, enemy.id), "no longer hostile marks")
     }
 
     @Test

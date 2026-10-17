@@ -8,6 +8,7 @@ import fi.opendefence.atak.main.admin.AdminCheck
 import fi.opendefence.atak.main.admin.ConfigMenu
 import fi.opendefence.atak.main.api.ApiBridge
 import fi.opendefence.atak.main.api.Refusals
+import fi.opendefence.atak.main.api.newToken
 import fi.opendefence.atak.main.config.DraftStore
 import fi.opendefence.atak.main.config.Settings
 import fi.opendefence.atak.main.core.PluginLog
@@ -30,7 +31,6 @@ import fi.opendefence.atak.main.marker.Pen
 import gov.tak.api.plugin.IPlugin
 import gov.tak.api.plugin.IServiceController
 import gov.tak.api.ui.IHostUIService
-import java.util.UUID
 
 /**
  * The plugin's composition root. ATAK creates it from assets/plugin.xml;
@@ -100,10 +100,10 @@ class MainPlugin(
         log.info("started")
     }
 
-    // The family plugins' offers, on a monotonic clock, and ODMain's entries to them (contract/IN-ATAK.md). Nothing is
-    // offered while draw mode, the pen or an ODMain sheet has the screen.
+    // The family plugins' offers, on a monotonic clock, and ODMain's entries to them (contract/IN-ATAK.md), with a new
+    // DISCOVER nonce at each start. Nothing is offered while draw mode, the pen or an ODMain sheet has the screen.
     private fun handoffs(settings: Settings): Handoffs {
-        val registry = HandoffRegistry({ SystemClock.elapsedRealtime() }, { UUID.randomUUID().toString().replace("-", "") })
+        val registry = HandoffRegistry({ SystemClock.elapsedRealtime() }, { newToken() }, newToken())
         val refusals = Refusals(log)
         this.refusals = refusals
         return Handoffs(context, engine, registry, settings, log, refusals, busy).also { handoffs = it }

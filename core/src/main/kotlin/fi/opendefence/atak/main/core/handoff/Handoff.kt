@@ -28,6 +28,8 @@ data class Offer(
     val version: Int = HandoffApi.VERSION,
     /** The provider's own version. */
     val appVersion: String,
+    /** The provider's `key`, a token: every HANDOFF to this offer carries it, and its results must echo it. */
+    val key: String,
 ) {
     init {
         require(isProvider(provider)) { "not a provider id" }
@@ -37,10 +39,11 @@ data class Offer(
         require(roles.all(::isRole) && roles.joinToString(",").length <= HandoffApi.MAX_VALUE) { "not ATAK roles" }
         require(version in 1..HandoffApi.MAX_VERSION) { "not an API version" }
         require(HandoffApi.isVer(appVersion)) { "not a version" }
+        require(HandoffApi.isToken(key)) { "not a key" }
     }
 
     /** Names the offer among all of them, e.g. for the one used last. */
-    val key: String get() = keyOf(provider, topic)
+    val id: String get() = idOf(provider, topic)
 
     companion object {
         const val MAX_APP = 16
@@ -52,6 +55,12 @@ data class Offer(
         private fun isRole(text: String): Boolean = ConfigText.isLabel(text) && ',' !in text && text.trim() == text
     }
 }
+
+/** A provider's OFFER or WITHDRAW with the `nonce` it echoes, null when it carries none: the registry checks it. */
+data class Echoed<T>(
+    val message: T,
+    val nonce: String?,
+)
 
 /** A provider takes back its offer under [topic], or all its offers when [topic] is null. */
 data class Withdraw(
@@ -133,12 +142,14 @@ data class Call(
     val version: Int,
     /** When it went out, by the registry's clock. */
     val started: Long,
+    /** The [Offer.key] of the offer at the hand-off: the HANDOFF carries it, and a result must echo it. */
+    val key: String,
 ) {
-    /** The [Offer.key] of the offer it answers. */
-    val key: String get() = keyOf(provider, topic)
+    /** The [Offer.id] of the offer it answers. */
+    val offerId: String get() = idOf(provider, topic)
 }
 
-private fun keyOf(
+private fun idOf(
     provider: String,
     topic: Topic,
 ) = "$provider/${topic.token}"
@@ -160,8 +171,9 @@ enum class CallState(
     REFUSED("refused"),
 }
 
-/** The provider's report on a [call]. */
+/** The provider's report on a [call], with the [key] it echoes: null when it carries none. */
 data class CallResult(
     val call: String,
     val state: CallState,
+    val key: String?,
 )

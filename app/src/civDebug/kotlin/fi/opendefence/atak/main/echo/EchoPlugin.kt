@@ -15,10 +15,12 @@ import com.atak.plugins.impl.PluginContextProvider
 import com.atakmap.android.ipc.AtakBroadcast
 import com.atakmap.android.maps.MapView
 import fi.opendefence.atak.main.R
+import fi.opendefence.atak.main.api.newToken
 import fi.opendefence.atak.main.core.handoff.CallResult
 import fi.opendefence.atak.main.core.handoff.CallState
 import fi.opendefence.atak.main.core.handoff.HandoffApi
 import fi.opendefence.atak.main.core.handoff.Offer
+import fi.opendefence.atak.main.core.handoff.Withdraw
 import fi.opendefence.atak.main.core.item.Topic
 import fi.opendefence.atak.main.core.item.isUid
 import fi.opendefence.atak.main.core.symbol.Identity
@@ -28,15 +30,20 @@ import gov.tak.api.plugin.IServiceController
 
 /**
  * Echo, a family plugin for debug builds only, to test ODMain's hand-off against: it speaks the real broadcasts of
- * `contract/IN-ATAK.md` under topic `example`, offers at start and on every DISCOVER, withdraws at stop, and opens a
- * plain sheet that replies `cancel` or `sent`. The sheet also sets how Echo answers the next hand-off (at once, after
- * 2 s or 5 s, not at all for three hand-offs, ODMain's miss limit, or by withdrawing 1 s or 4 s in, as a provider that
- * stops mid-call), withdraws its offers until the next DISCOVER, and adds a second topic, for the chooser. Never in a release build: the civRelease scan lists none of its classes.
+ * `contract/IN-ATAK.md` under topic `example`. It takes ODMain's nonce only from the reply to its own PING, sent at
+ * start and for a DISCOVER with another nonce, offers on every DISCOVER and withdraws at stop with that nonce, acts
+ * only on a hand-off with its own key, and opens a plain sheet that replies `cancel` or `sent`. The sheet also sets how
+ * Echo answers the next hand-off (at once, after 2 s or 5 s, not at all for three hand-offs, ODMain's miss limit, or by
+ * withdrawing 1 s or 4 s in, as a provider that stops mid-call), withdraws its offers until the next DISCOVER, and adds
+ * a second topic, for the chooser. Never in a release build: the civRelease scan lists none of its classes.
  */
 class EchoPlugin(
     services: IServiceController,
 ) : IPlugin {
     private val context: Context = requireNotNull(services.getService(PluginContextProvider::class.java)).pluginContext
+
+    // Echo's key, new at each start: it acts only on a hand-off that carries it, and echoes it in every result.
+    private val key = newToken()
     private val offer =
         Offer(
             provider = PROVIDER,
@@ -47,11 +54,19 @@ class EchoPlugin(
             symbol = requireNotNull(parseSidc("10031000001211000000")),
             accepts = setOf(Identity.HOSTILE, Identity.UNKNOWN),
             appVersion = "1.0.0",
+            key = key,
         )
 
     // A second topic, for the chooser: off until the sheet turns it on.
     private val second = offer.copy(topic = Topic(SECOND), label = "Echo 2", labelFi = "Kaiku 2")
     private var two = false
+
+    // ODMain's nonce, from the reply to Echo's own PING: Echo sends no OFFER or WITHDRAW without one.
+    private var nonce: String? = null
+
+    // The id of Echo's latest PING, a fresh token: no app outside ATAK's process can read or guess it, so a reply
+    // that carries it came from inside ATAK.
+    private var ping: String? = null
     private var mode = Mode.AT_ONCE
     private var silent = 0
     private var sheet: Dialog? = null
@@ -77,7 +92,8 @@ class EchoPlugin(
                 intent: Intent?,
             ) {
                 when (intent?.action) {
-                    HandoffApi.DISCOVER -> offer()
+                    HandoffApi.DISCOVER -> discovered(intent)
+                    HandoffApi.PING_RESULT -> pinged(intent)
                     HandoffApi.HANDOFF -> handoff(intent)
                 }
             }
@@ -87,15 +103,40 @@ class EchoPlugin(
         val filter =
             AtakBroadcast.DocumentedIntentFilter().apply {
                 addAction(HandoffApi.DISCOVER, "ODMain asks for offers")
+                addAction(HandoffApi.PING_RESULT, "ODMain answers a PING")
                 addAction(HandoffApi.HANDOFF, "ODMain hands a mark on")
             }
         AtakBroadcast.getInstance().registerReceiver(receiver, filter)
+        // ODMain's last DISCOVER may have gone out before Echo listened: the reply carries the nonce.
+        ping()
+    }
+
+    // Any app can forge a DISCOVER, so it is only a cue: Echo offers with the nonce it holds, and PINGs for any other.
+    // A forged one costs a PING and changes nothing.
+    private fun discovered(intent: Intent) {
+        val sent = intent.getStringExtra("nonce")
+        if (sent != null && sent == nonce) offer() else ping()
+    }
+
+    private fun ping() {
+        val id = newToken()
+        ping = id
+        send(HandoffApi.PING, mapOf("v" to "${HandoffApi.VERSION}", "id" to id))
+    }
+
+    // Only the reply to Echo's latest PING, once.
+    private fun pinged(intent: Intent) {
+        val id = ping ?: return
+        if (intent.getStringExtra("id") != id) return
+        nonce = intent.getStringExtra("nonce")?.takeIf(HandoffApi::isToken) ?: return
+        ping = null
         offer()
     }
 
     private fun offer() {
-        send(HandoffApi.OFFER, HandoffApi.encode(offer))
-        if (two) send(HandoffApi.OFFER, HandoffApi.encode(second))
+        val nonce = nonce ?: return
+        send(HandoffApi.OFFER, HandoffApi.encode(offer, nonce))
+        if (two) send(HandoffApi.OFFER, HandoffApi.encode(second, nonce))
     }
 
     override fun onStop() {
@@ -106,10 +147,12 @@ class EchoPlugin(
         sheet?.dismiss()
     }
 
-    // Reads only the extras it needs, as the contract asks of a provider, and checks them.
+    // Reads only the extras it needs, as the contract asks of a provider, and checks them: without its key, any app
+    // could have sent it.
     private fun handoff(intent: Intent) {
-        val call = intent.getStringExtra("call")?.takeIf(HandoffApi::isCall) ?: return
-        if (intent.getStringExtra("provider") != PROVIDER || intent.getStringExtra("topic") !in setOf(TOPIC, SECOND)) return
+        if (intent.getStringExtra("provider") != PROVIDER || intent.getStringExtra("key") != key) return
+        val call = intent.getStringExtra("call")?.takeIf(HandoffApi::isToken) ?: return
+        if (intent.getStringExtra("topic") !in setOf(TOPIC, SECOND)) return
         val uid = intent.getStringExtra("uid")?.takeIf(::isUid) ?: return
         val what = intent.getStringExtra("name") ?: intent.getStringExtra("type").orEmpty()
         val answer = mode
@@ -135,7 +178,7 @@ class EchoPlugin(
         sheet?.dismiss() // a second hand-off replaces the first, which is cancelled
         var answered = false
         val reply = { state: CallState ->
-            if (!answered) send(HandoffApi.RESULT, HandoffApi.encode(CallResult(call, state)))
+            if (!answered) send(HandoffApi.RESULT, HandoffApi.encode(CallResult(call, state, key)))
             answered = true
         }
         val dialog = Dialog(MapView.getMapView().context).apply { requestWindowFeature(Window.FEATURE_NO_TITLE) }
@@ -187,15 +230,14 @@ class EchoPlugin(
         )
         sheet = dialog
         dialog.show()
-        send(HandoffApi.RESULT, HandoffApi.encode(CallResult(call, CallState.OPEN)))
+        send(HandoffApi.RESULT, HandoffApi.encode(CallResult(call, CallState.OPEN, key)))
     }
 
     /** Takes back the offer under [topic], or every offer. */
-    private fun withdraw(topic: String? = null) =
-        send(
-            HandoffApi.WITHDRAW,
-            mapOf("v" to "${HandoffApi.VERSION}", "provider" to PROVIDER) + listOfNotNull(topic?.let { "topic" to it }),
-        )
+    private fun withdraw(topic: String? = null) {
+        val nonce = nonce ?: return
+        send(HandoffApi.WITHDRAW, HandoffApi.encode(Withdraw(PROVIDER, topic?.let { Topic(it) }), nonce))
+    }
 
     private fun row(vararg views: View) =
         LinearLayout(context).apply {

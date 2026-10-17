@@ -9,12 +9,15 @@ import fi.opendefence.atak.main.core.handoff.CallState
 import fi.opendefence.atak.main.core.handoff.HandoffApi
 import fi.opendefence.atak.main.core.handoff.HandoffRegistry
 import fi.opendefence.atak.main.core.handoff.Verdict
+import java.util.UUID
 
 /**
  * ODMain's end of the family API (`contract/IN-ATAK.md`) on AtakBroadcast, ATAK's in-process bus, never a system
  * broadcast. Of each message it copies only the extras [HandoffApi] lists, with getStringExtra, for `:core` to decode:
  * it never reads a Parcelable or Serializable extra and never walks the Bundle. Each message is handled on its own, and
- * one that fails is dropped whole. Every refusal is counted for the AUDIT log, by kind, never with content.
+ * one that fails is dropped whole. Every refusal is counted for the AUDIT log, by kind, never with content. Any app on
+ * the device can put a message on this bus, so an OFFER or WITHDRAW without this start's nonce, or a result without its
+ * call's key, counts as forged.
  */
 internal class ApiBridge(
     private val registry: HandoffRegistry,
@@ -62,7 +65,7 @@ internal class ApiBridge(
                 addAction(HandoffApi.PING, "A plugin asks whether ODMain is here")
             }
         AtakBroadcast.getInstance().registerReceiver(receiver, filter)
-        discover()
+        discover(registry)
     }
 
     fun stop() = AtakBroadcast.getInstance().unregisterReceiver(receiver)
@@ -70,26 +73,28 @@ internal class ApiBridge(
     private fun handle(intent: Intent) {
         when (intent.action) {
             HandoffApi.OFFER -> {
-                val offer = HandoffApi.decodeOffer(extras(intent, HandoffApi.OFFER_KEYS)) ?: return dropped("malformed offers")
-                refused(registry.offer(offer))
+                val (offer, nonce) = HandoffApi.decodeOffer(extras(intent, HandoffApi.OFFER_KEYS)) ?: return dropped("malformed offers")
+                refused(registry.offer(offer, nonce))
             }
 
             HandoffApi.WITHDRAW -> {
-                val withdraw =
+                val (withdraw, nonce) =
                     HandoffApi.decodeWithdraw(extras(intent, HandoffApi.WITHDRAW_KEYS)) ?: return dropped("malformed withdrawals")
-                registry.withdraw(withdraw)
+                if (registry.withdraw(withdraw, nonce) == Verdict.FORGED) dropped("forged withdrawals")
             }
 
             HandoffApi.RESULT -> {
                 val result = HandoffApi.decodeResult(extras(intent, HandoffApi.RESULT_KEYS)) ?: return dropped("malformed results")
-                // A call ODMain never issued, one that has ended, or a repeated state.
-                val call = registry.result(result) ?: return dropped("stray results")
+                val forged = registry.forged
+                // A call ODMain never issued, one that has ended, or a repeated state; or forged, without the call's key.
+                val call = registry.result(result) ?: return dropped(if (registry.forged > forged) "forged results" else "stray results")
                 events.result(call, result.state)
             }
 
             HandoffApi.PING -> {
                 val id = HandoffApi.decodePing(extras(intent, HandoffApi.PING_KEYS)) ?: return dropped("malformed pings")
-                broadcast(HandoffApi.PING_RESULT, HandoffApi.encodePingResult(id, ver ?: return))
+                // With this start's nonce: a provider takes it only from the reply to its own PING.
+                ver?.let { broadcast(HandoffApi.PING_RESULT, registry.pingResult(id, it)) }
             }
         }
     }
@@ -101,6 +106,7 @@ internal class ApiBridge(
         val kind =
             when (verdict) {
                 Verdict.TAKEN -> return
+                Verdict.FORGED -> "forged offers"
                 Verdict.DROPPED -> "further offers"
                 Verdict.VERSION -> "offers of another version"
                 Verdict.RATE -> "offers over the rate"
@@ -111,8 +117,17 @@ internal class ApiBridge(
     }
 }
 
-/** Asks every provider to offer again: at start, when the menu opens and after a miss. */
-internal fun discover() = broadcast(HandoffApi.DISCOVER, HandoffApi.encodeDiscover())
+/**
+ * Asks every provider to offer again, with [registry]'s nonce: at start, when the menu opens and after a miss. Never in
+ * answer to a provider's message, so no exchange with one loops.
+ */
+internal fun discover(registry: HandoffRegistry) = broadcast(HandoffApi.DISCOVER, registry.discovery())
+
+/**
+ * A fresh token for the bus (`contract/IN-ATAK.md`, Trust): 32 lower-case hex characters, the 122 random bits of a
+ * UUIDv4, which come from SecureRandom. Never logged.
+ */
+internal fun newToken(): String = UUID.randomUUID().toString().replace("-", "")
 
 /** Sends [extras] as [action] on ATAK's in-process bus. */
 internal fun broadcast(

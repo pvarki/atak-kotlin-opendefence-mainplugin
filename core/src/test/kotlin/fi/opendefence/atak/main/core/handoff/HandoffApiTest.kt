@@ -10,6 +10,9 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
+private val KEY = "6b".repeat(16)
+private val NONCE = "5a".repeat(16)
+
 class HandoffApiTest {
     private val offerExtras =
         mapOf(
@@ -23,6 +26,8 @@ class HandoffApiTest {
             "ids" to "uh",
             "roles" to "Team Lead,HQ",
             "ver" to "1.0.0+261016",
+            "nonce" to NONCE,
+            "key" to KEY,
         )
 
     private val offer =
@@ -36,9 +41,10 @@ class HandoffApiTest {
             accepts = setOf(Identity.UNKNOWN, Identity.HOSTILE),
             roles = setOf("Team Lead", "HQ"),
             appVersion = "1.0.0+261016",
+            key = KEY,
         )
 
-    private val call = Call("0a".repeat(16), "fi.example.atak.drone", Topic("example"), "odmain-1", 1, 0L)
+    private val call = Call("0a".repeat(16), "fi.example.atak.drone", Topic("example"), "odmain-1", 1, 0L, KEY)
 
     private val snapshot =
         Snapshot(
@@ -60,11 +66,27 @@ class HandoffApiTest {
 
     @Test
     fun `decodes an offer, and encodes it back`() {
-        assertEquals(offer, HandoffApi.decodeOffer(offerExtras))
-        assertEquals(offerExtras, HandoffApi.encode(offer))
+        assertEquals(Echoed(offer, NONCE), HandoffApi.decodeOffer(offerExtras))
+        assertEquals(offerExtras, HandoffApi.encode(offer, NONCE))
         val plain = offer.copy(labelFi = null, roles = emptySet())
-        assertEquals(plain, HandoffApi.decodeOffer(HandoffApi.encode(plain)))
-        assertEquals("example", offer.key.substringAfter('/'))
+        assertEquals(Echoed(plain, NONCE), HandoffApi.decodeOffer(HandoffApi.encode(plain, NONCE)))
+        assertEquals("example", offer.id.substringAfter('/'))
+    }
+
+    @Test
+    fun `passes on a missing or wrong nonce for the registry to refuse as forged`() {
+        assertEquals(Echoed(offer, null), HandoffApi.decodeOffer(offerExtras - "nonce"))
+        assertEquals(Echoed(offer, "x"), HandoffApi.decodeOffer(offerExtras + ("nonce" to "x")))
+        assertNull(HandoffApi.decodeOffer(offerExtras + ("nonce" to "a".repeat(65))), "too long to be any value")
+        val withdraw = mapOf("v" to "1", "provider" to offer.provider)
+        assertEquals(Echoed(Withdraw(offer.provider), null), HandoffApi.decodeWithdraw(withdraw))
+        assertEquals(Echoed(Withdraw(offer.provider), "x"), HandoffApi.decodeWithdraw(withdraw + ("nonce" to "x")))
+        assertNull(HandoffApi.decodeWithdraw(withdraw + ("nonce" to "x‮")))
+        listOf<() -> Unit>(
+            { HandoffApi.encodeDiscover("x") },
+            { HandoffApi.encode(offer, NONCE.uppercase()) },
+            { HandoffApi.encode(Withdraw(offer.provider), "") },
+        ).forEach { assertFailsWith<IllegalArgumentException> { it() } }
     }
 
     @Test
@@ -110,6 +132,10 @@ class HandoffApiTest {
                 offerExtras + ("ver" to "1.0-beta"),
                 offerExtras + ("ver" to "1".repeat(17)),
                 offerExtras + ("label_fi" to "x".repeat(65)),
+                offerExtras - "key",
+                offerExtras + ("key" to KEY.uppercase()),
+                offerExtras + ("key" to KEY.drop(1)),
+                offerExtras + ("key" to "g".repeat(32)),
             )
         bad.forEach { assertNull(HandoffApi.decodeOffer(it), it.toString()) }
     }
@@ -135,28 +161,35 @@ class HandoffApiTest {
                 appVersion = limits.getValue("ver"),
             )
         assertEquals(listOf(48, 16, 24, 24, 64, 16), limits.values.map { it.length })
-        assertEquals(edge, HandoffApi.decodeOffer(offerExtras + limits))
-        assertEquals(offerExtras + limits, HandoffApi.encode(edge))
+        assertEquals(Echoed(edge, NONCE), HandoffApi.decodeOffer(offerExtras + limits))
+        assertEquals(offerExtras + limits, HandoffApi.encode(edge, NONCE))
     }
 
     @Test
     fun `ignores extras it does not list, so a newer sender's optional extra keeps v`() {
         val unlisted =
             mapOf("inbox" to "1", "request" to "0a".repeat(16), "evil" to "x\u202e".repeat(40)) + (1..16).associate { "x$it" to "y" }
-        assertEquals(offer, HandoffApi.decodeOffer(offerExtras + unlisted))
-        assertEquals(Withdraw(offer.provider), HandoffApi.decodeWithdraw(mapOf("v" to "1", "provider" to offer.provider) + unlisted))
+        assertEquals(Echoed(offer, NONCE), HandoffApi.decodeOffer(offerExtras + unlisted))
         assertEquals(
-            CallResult(call.id, CallState.SENT),
-            HandoffApi.decodeResult(mapOf("v" to "1", "call" to call.id, "state" to "sent") + unlisted),
+            Echoed(Withdraw(offer.provider), NONCE),
+            HandoffApi.decodeWithdraw(mapOf("v" to "1", "provider" to offer.provider, "nonce" to NONCE) + unlisted),
+        )
+        assertEquals(
+            CallResult(call.id, CallState.SENT, KEY),
+            HandoffApi.decodeResult(mapOf("v" to "1", "call" to call.id, "state" to "sent", "key" to KEY) + unlisted),
         )
         assertEquals("x", HandoffApi.decodePing(mapOf("v" to "1", "id" to "x") + unlisted))
     }
 
     @Test
     fun `decodes a withdrawal of one topic or all`() {
-        val extras = mapOf("v" to "1", "provider" to "fi.example.atak.drone")
-        assertEquals(Withdraw("fi.example.atak.drone"), HandoffApi.decodeWithdraw(extras))
-        assertEquals(Withdraw("fi.example.atak.drone", Topic("example")), HandoffApi.decodeWithdraw(extras + ("topic" to "example")))
+        val extras = mapOf("v" to "1", "provider" to "fi.example.atak.drone", "nonce" to NONCE)
+        val all = Withdraw("fi.example.atak.drone")
+        val one = Withdraw("fi.example.atak.drone", Topic("example"))
+        assertEquals(Echoed(all, NONCE), HandoffApi.decodeWithdraw(extras))
+        assertEquals(Echoed(one, NONCE), HandoffApi.decodeWithdraw(extras + ("topic" to "example")))
+        assertEquals(extras, HandoffApi.encode(all, NONCE))
+        assertEquals(Echoed(one, NONCE), HandoffApi.decodeWithdraw(HandoffApi.encode(one, NONCE)))
         listOf(
             extras - "v",
             extras - "provider",
@@ -175,6 +208,7 @@ class HandoffApiTest {
                 "call" to call.id,
                 "provider" to "fi.example.atak.drone",
                 "topic" to "example",
+                "key" to KEY,
                 "uid" to "odmain-1",
                 "type" to "a-h-G-U-C-I",
                 "sidc" to "10061000141211000000",
@@ -193,7 +227,7 @@ class HandoffApiTest {
             extras,
         )
         assertTrue(extras.size <= HandoffApi.MAX_HANDOFF_EXTRAS && extras.values.all { it.length <= HandoffApi.MAX_VALUE })
-        assertTrue(HandoffApi.encode(offer).size <= HandoffApi.MAX_EXTRAS)
+        assertTrue(HandoffApi.encode(offer, NONCE).size <= HandoffApi.MAX_EXTRAS)
         val bare = Snapshot(uid = "odmain-1", type = "a-u-G", lat = -90.0, lon = 180.0, time = 0L, own = false)
         assertEquals(
             mapOf(
@@ -201,6 +235,7 @@ class HandoffApiTest {
                 "call" to call.id,
                 "provider" to call.provider,
                 "topic" to "example",
+                "key" to KEY,
                 "uid" to "odmain-1",
                 "type" to "a-u-G",
                 "lat" to "-90.000000",
@@ -215,12 +250,15 @@ class HandoffApiTest {
 
     @Test
     fun `decodes results`() {
-        val extras = mapOf("v" to "1", "call" to call.id, "state" to "open")
+        val extras = mapOf("v" to "1", "call" to call.id, "state" to "open", "key" to KEY)
         CallState.entries.forEach {
-            val result = CallResult(call.id, it)
+            val result = CallResult(call.id, it, KEY)
             assertEquals(result, HandoffApi.decodeResult(HandoffApi.encode(result)))
         }
-        assertEquals(CallResult(call.id, CallState.OPEN), HandoffApi.decodeResult(extras))
+        assertEquals(CallResult(call.id, CallState.OPEN, KEY), HandoffApi.decodeResult(extras))
+        val keyless = CallResult(call.id, CallState.OPEN, null)
+        assertEquals(keyless, HandoffApi.decodeResult(extras - "key"), "well-formed: the registry refuses it as forged")
+        assertEquals(keyless, HandoffApi.decodeResult(HandoffApi.encode(keyless)))
         listOf(
             extras - "v",
             extras - "call",
@@ -239,11 +277,15 @@ class HandoffApiTest {
         listOf(mapOf("id" to "x"), mapOf("v" to "1"), mapOf("v" to "1", "id" to "a b"), mapOf("v" to "1", "id" to "x\u202e"))
             .forEach { assertNull(HandoffApi.decodePing(it), it.toString()) }
         assertEquals(
-            mapOf("v" to "1", "vmin" to "1", "id" to "sensors-1", "ver" to "1.0.0+261016"),
-            HandoffApi.encodePingResult("sensors-1", "1.0.0+261016"),
+            mapOf("v" to "1", "vmin" to "1", "id" to "sensors-1", "ver" to "1.0.0+261016", "nonce" to NONCE),
+            HandoffApi.encodePingResult("sensors-1", "1.0.0+261016", NONCE),
         )
-        assertFailsWith<IllegalArgumentException> { HandoffApi.encodePingResult("a b", "1.0.0") }
-        assertEquals(mapOf("v" to "1", "vmin" to "1"), HandoffApi.encodeDiscover())
+        listOf<() -> Unit>(
+            { HandoffApi.encodePingResult("a b", "1.0.0", NONCE) },
+            { HandoffApi.encodePingResult("x", "1.0-beta", NONCE) },
+            { HandoffApi.encodePingResult("x", "1.0.0", NONCE.uppercase()) },
+        ).forEach { assertFailsWith<IllegalArgumentException> { it() } }
+        assertEquals(mapOf("v" to "1", "vmin" to "1", "nonce" to NONCE), HandoffApi.encodeDiscover(NONCE))
     }
 
     @Test
