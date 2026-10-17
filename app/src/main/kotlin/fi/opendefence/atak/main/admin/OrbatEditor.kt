@@ -88,13 +88,14 @@ internal class OrbatEditor(
                 action()
             }
         }
+        // The last unit at the top stays: Start over replaces it.
         val cells =
-            listOf(
+            listOfNotNull(
                 look.chip(context.getString(R.string.orbat_rename), close { rename(unit) }),
                 look.chip(context.getString(R.string.orbat_type), close { retype(unit) }),
                 look.chip(context.getString(R.string.size), close { resize(unit) }),
                 look.chip(context.getString(R.string.orbat_add_under), close { add(unit) }, Look.Kind.STRONG),
-                look.chip(context.getString(R.string.orbat_delete), close { delete(unit) }),
+                if (orbat.canRemove(unit.id)) look.chip(context.getString(R.string.orbat_delete), close { delete(unit) }) else null,
                 look.chip(context.getString(R.string.cancel), { menu.dismiss() }, Look.Kind.QUIET),
             )
         val body =
@@ -108,6 +109,7 @@ internal class OrbatEditor(
 
     // A unit under [parent], one level down, named and typed as its neighbours are; the admin renames it if need be.
     private fun add(parent: OrbatUnit?) {
+        if (!current()) return
         val (designation, symbol) = orbat.child(parent)
         val next = orbat.add(parent?.id, designation, symbol) ?: return toast(R.string.orbat_too_many)
         save(next)
@@ -117,15 +119,27 @@ internal class OrbatEditor(
 
     private fun rename(unit: OrbatUnit) =
         look.ask(context.getString(R.string.orbat_rename), unit.designation) { text ->
+            if (!current()) return@ask true
             val next = orbat.rename(unit.id, text)
-            if (next == null) toast(R.string.bad_name) else save(next).also { show() }
+            when {
+                next != null -> save(next).also { show() }
+                orbat.taken(unit.parent, text, unit.id) -> toast(R.string.orbat_name_taken)
+                else -> toast(R.string.bad_name)
+            }
             next != null
         }
 
-    // The type from the friendly favourites or a search; the unit keeps its size.
+    // A land unit type from the friendly favourites or a search; the unit keeps its size.
     private fun retype(unit: OrbatUnit) {
-        val favourites = settings.favourites(Identity.FRIEND).types().map { Favourite(it.symbol, it.label) }
+        val favourites =
+            settings
+                .favourites(Identity.FRIEND)
+                .types()
+                .filter { it.symbol.isUnit }
+                .map { Favourite(it.symbol, it.label) }
         SymbolPicker(context, look).show(favourites, Identity.FRIEND) { picked ->
+            if (!picked.symbol.isUnit) return@show toast(R.string.orbat_not_unit)
+            if (!current()) return@show
             orbat.retype(unit.id, picked.symbol.copy(echelon = unit.symbol.echelon))?.let(::save)
             show()
         }
@@ -137,6 +151,7 @@ internal class OrbatEditor(
             SIZES.map { echelon ->
                 look.chip(labels.size(echelon), {
                     sizes.dismiss()
+                    if (!current()) return@chip
                     orbat.retype(unit.id, unit.symbol.copy(echelon = echelon))?.let(::save)
                     show()
                 }, selected = echelon == unit.symbol.echelon)
@@ -152,6 +167,7 @@ internal class OrbatEditor(
                 look.chip(context.getString(R.string.cancel), { confirm.dismiss() }),
                 look.chip(context.getString(R.string.orbat_delete), {
                     confirm.dismiss()
+                    if (!current()) return@chip
                     save(orbat.remove(unit.id))
                     if (orbat.unit(levelId) == null) levelId = orbat.unit(unit.parent)?.id ?: orbat.root?.id
                     show()
@@ -169,8 +185,10 @@ internal class OrbatEditor(
     // From the top unit alone (an ORBAT is never empty: empty means the built-in one), or the built-in rifle company.
     private fun startOver() {
         lateinit var choice: Dialog
-        val start = { from: Orbat ->
+
+        fun start(from: Orbat) {
             choice.dismiss()
+            if (!current()) return
             val (designation, symbol) = from.child(null)
             save(if (from.units.isEmpty()) from.add(null, designation, symbol) ?: from else from)
             levelId = orbat.root?.id
@@ -183,6 +201,18 @@ internal class OrbatEditor(
                 look.chip(context.getString(R.string.cancel), { choice.dismiss() }, Look.Kind.QUIET),
             )
         choice = look.sheet(look.grid(buttons, 1), WIDTH_DP)
+    }
+
+    // Whether this editor still holds the stored ORBAT. If an import or a data package changed it meanwhile, the editor
+    // shows that one and says so, instead of overwriting it with an edit.
+    private fun current(): Boolean {
+        val stored = settings.orbat()
+        if (stored.units == orbat.units) return true
+        orbat = stored
+        if (orbat.unit(levelId) == null) levelId = orbat.root?.id
+        toast(R.string.config_changed)
+        show()
+        return false
     }
 
     private fun save(next: Orbat) {

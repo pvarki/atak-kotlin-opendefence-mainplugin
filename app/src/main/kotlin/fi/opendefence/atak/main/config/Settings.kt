@@ -35,15 +35,14 @@ internal class Settings(
             Identity.NEUTRAL -> palette("palette_neutral", identity, Palette.DEFAULT_NEUTRAL)
         }
 
-    /** The admin's ORBAT, or a US rifle company when there is none. */
-    fun orbat(): Orbat =
-        Orbat.parse(prefs.getString("${PREFIX}orbat", null), Orbat.FINNISH_RIFLE_COMPANY).also { skipped("orbat", it.skipped) }
+    /** The admin's ORBAT, or the Finnish rifle company when there is none. */
+    fun orbat(): Orbat = Orbat.parse(string(PrefFile.ORBAT), Orbat.FINNISH_RIFLE_COMPANY).also { skipped("orbat", it.skipped) }
 
-    fun myUnitId(): String? = prefs.getString(MY_UNIT, null)
+    fun myUnitId(): String? = string(MY_UNIT)
 
     /** The affiliation the Enemy tool showed last: neutral, unknown or hostile. */
     fun lastAffiliation(): Identity =
-        when (prefs.getString(AFFILIATION, null)) {
+        when (string(AFFILIATION)) {
             "u" -> Identity.UNKNOWN
             "n" -> Identity.NEUTRAL
             else -> Identity.HOSTILE
@@ -53,7 +52,7 @@ internal class Settings(
 
     /** The types this device placed most recently for an identity, newest first, at most [RECENTS], in palette form. */
     fun recents(identity: Identity): List<PaletteEntry> =
-        Palette.parse(prefs.getString(recentKey(identity), null), identity, Palette(emptyList())).entries.take(RECENTS)
+        Palette.parse(string(recentKey(identity)), identity, Palette(emptyList())).entries.take(RECENTS)
 
     /** Records a placed mark, size and all: its type goes first among the recents, its equipment is kept with it. */
     fun recordUse(
@@ -74,8 +73,7 @@ internal class Settings(
 
     /** The positions this device placed most recently, newest first, at most [RECENTS]. */
     fun recentGraphics(): List<Graphic> =
-        prefs
-            .getString(POSITIONS, null)
+        string(POSITIONS)
             .orEmpty()
             .split(',')
             .mapNotNull { name -> Graphic.entries.firstOrNull { it.name == name } }
@@ -87,26 +85,26 @@ internal class Settings(
     }
 
     /** The equipment type written in for the mark placed last for an identity, if it had one. */
-    fun lastOwnType(identity: Identity): String? = prefs.getString(ownTypeKey(identity), null)?.takeIf(::isMarkName)
+    fun lastOwnType(identity: Identity): String? = string(ownTypeKey(identity))?.takeIf(::isMarkName)
 
     /** The equipment of the mark placed last for an identity, if it had one. */
     fun lastEquipment(identity: Identity): Equipment? {
-        val name = prefs.getString(equipmentKey(identity), null) ?: return null
+        val name = string(equipmentKey(identity)) ?: return null
         return Equipment.entries.firstOrNull { it.name == name }
     }
 
     /** Whether ODMain has put its tool on the toolbar once; after that, the toolbar is the user's. */
-    fun pinned(): Boolean = prefs.getBoolean(PINNED, false)
+    fun pinned(): Boolean = read(false) { prefs.getBoolean(PINNED, false) }
 
     fun setPinned() = prefs.edit().putBoolean(PINNED, true).apply()
 
     /** How much white washes the map out, 0 to 100 percent. */
-    fun dim(): Int = prefs.getInt(DIM, 0).coerceIn(0, MAX_DIM)
+    fun dim(): Int = read(0) { prefs.getInt(DIM, 0) }.coerceIn(0, MAX_DIM)
 
     fun setDim(percent: Int) = prefs.edit().putInt(DIM, percent.coerceIn(0, MAX_DIM)).apply()
 
     /** The admin config set on this device, as text: what an admin edits and exports. */
-    fun adminConfig(): Map<String, String> = PrefFile.ADMIN_KEYS.mapNotNull { key -> prefs.getString(key, null)?.let { key to it } }.toMap()
+    fun adminConfig(): Map<String, String> = PrefFile.ADMIN_KEYS.mapNotNull { key -> string(key)?.let { key to it } }.toMap()
 
     /**
      * Sets [values] as this device's admin config, as a data package would; the keys left out are cleared, so the
@@ -137,7 +135,7 @@ internal class Settings(
     }
 
     /** ATAK's own saved form of a toolbar loadout, or null. */
-    fun loadout(uid: String): Set<String>? = prefs.getStringSet(LoadoutManager.LOADOUT_PREFIX + uid, null)
+    fun loadout(uid: String): Set<String>? = read(null) { prefs.getStringSet(LoadoutManager.LOADOUT_PREFIX + uid, null) }
 
     private fun recentKey(identity: Identity) = "${LOCAL}recent_${identity.name.lowercase()}"
 
@@ -149,7 +147,20 @@ internal class Settings(
         key: String,
         identity: Identity,
         fallback: Palette,
-    ): Palette = Palette.parse(prefs.getString(PREFIX + key, null), identity, fallback).also { skipped(key, it.skipped) }
+    ): Palette = Palette.parse(string(PREFIX + key), identity, fallback).also { skipped(key, it.skipped) }
+
+    private fun string(key: String): String? = read(null) { prefs.getString(key, null) }
+
+    // A value of another class, which a data package can set for any key, reads as unset.
+    private inline fun <T> read(
+        unset: T,
+        get: () -> T,
+    ): T =
+        try {
+            get()
+        } catch (_: ClassCastException) {
+            unset
+        }
 
     private fun skipped(
         what: String,

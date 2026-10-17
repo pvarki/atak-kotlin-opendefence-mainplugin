@@ -5,8 +5,10 @@ import fi.opendefence.atak.main.core.symbol.Identity
 import fi.opendefence.atak.main.core.symbol.MilSymbol
 import fi.opendefence.atak.main.core.symbol.SymbolSet
 import fi.opendefence.atak.main.core.symbol.parseSidc
+import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
@@ -78,6 +80,19 @@ class OrbatTest {
         assertEquals("4R", company.child(company.unit("k-j1")).first, "not counting the TJR")
         val gap = company.remove("k-j2")
         assertEquals("2J", gap.child(gap.root).first, "a gap is filled first")
+        val filled = company.rename("k-j4", "5j")!!.let { it.add("k", "4J", it.child(it.root).second)!! }
+        assertEquals("6J", filled.child(filled.root).first, "5j counts, in any case")
+    }
+
+    @Test
+    fun `no two units side by side have one name`() {
+        assertNull(orbat.rename("coy2-p2", "1J"), "a sibling's")
+        assertNull(orbat.rename("coy2-p2", "1j"), "in any case")
+        assertEquals("2J", orbat.rename("coy2-p2", "2J")!!.unit("coy2-p2")!!.designation, "its own")
+        assertEquals("1J", orbat.rename("coy3", "1J")!!.unit("coy3")!!.designation, "not a sibling")
+        assertNull(orbat.add("coy2", "2J", parseSidc(code(Echelon.PLATOON))!!))
+        assertTrue(orbat.taken(null, "3K"))
+        assertTrue(!orbat.taken(null, "3K", except = "coy3"))
     }
 
     @Test
@@ -116,6 +131,8 @@ class OrbatTest {
                 "later|Later|${code(Echelon.PLATOON)}|",
                 "bad id|X|${code(Echelon.SQUAD)}|", // space in id
                 "enemy|E|${MilSymbol(Identity.HOSTILE, SymbolSet.LAND_UNIT, "121100", Echelon.SQUAD).sidc}|", // not friendly
+                "uav|UAV|${MilSymbol(Identity.FRIEND, SymbolSet.AIR, "110300").sidc}|", // not a land unit
+                "uav-crew|1R|${code(Echelon.SQUAD)}|uav", // under a skipped unit
                 "short|S|${code(Echelon.SQUAD)}", // three fields
                 "x|${"c".repeat(25)}|${code(Echelon.SQUAD)}|", // designation too long
                 "y|Y|${code(Echelon.SQUAD)}|bad parent", // malformed parent id
@@ -149,17 +166,45 @@ class OrbatTest {
     fun `an admin builds one from scratch`() {
         val (designation, symbol) = Orbat.EMPTY.child(null)
         assertEquals("1K", designation)
-        val company = Orbat.EMPTY.add(null, designation, symbol)!!
+        val company = Orbat.EMPTY.add(null, designation, symbol, Random(1))!!
         val k = company.root!!
-        assertEquals("u1", k.id)
+        assertTrue(Regex("u[0-9a-z]{8}").matches(k.id), k.id)
         val (j, platoon) = company.child(k)
         assertEquals("1J", j)
         assertEquals(Echelon.PLATOON, platoon.echelon)
         val two = company.add(k.id, j, platoon)!!.let { it.add(k.id, it.child(k).first, platoon)!! }
         assertEquals(listOf("1K", "1J", "2J"), two.units.map { it.designation })
         assertEquals(two.units, Orbat.parse(two.format()).units)
-        val (r, squad) = two.child(two.unit("u2"))
+        val (r, squad) = two.child(two.units[1])
         assertEquals("1R" to Echelon.SQUAD, r to squad.echelon)
+    }
+
+    @Test
+    fun `a new unit never takes an id a unit had`() {
+        val symbol = parseSidc(code(Echelon.COMPANY))!!
+        val first =
+            Orbat.EMPTY
+                .add(null, "1K", symbol, Drawn(0))!!
+                .units
+                .single()
+                .id
+        assertEquals("u00000000", first)
+        val gone = Orbat.EMPTY.add(null, "1K", symbol, Random(7))!!
+        val again = gone.remove(gone.units.single().id).add(null, "1K", symbol, Random(8))!!
+        assertNotEquals(gone.units.single().id, again.units.single().id, "deleted, not reused")
+        val two = Orbat.EMPTY.add(null, "1K", symbol, Drawn(0))!!.add(null, "2K", symbol, Drawn(0, 0, 0, 0, 0, 0, 0, 0, 35))!!
+        assertEquals(listOf("u00000000", "uzzzzzzzz"), two.units.map { it.id }, "drawn again when taken")
+    }
+
+    // Draws [numbers] in turn, then the last one for ever.
+    private class Drawn(
+        vararg val numbers: Int,
+    ) : Random() {
+        private var next = 0
+
+        override fun nextBits(bitCount: Int): Int = 0
+
+        override fun nextInt(until: Int): Int = numbers[minOf(next++, numbers.lastIndex)]
     }
 
     @Test
@@ -169,11 +214,18 @@ class OrbatTest {
         assertNull(orbat.rename("nope", "X"))
         val hostile = MilSymbol(Identity.HOSTILE, SymbolSet.LAND_UNIT, "121100")
         assertNull(orbat.retype("coy2", hostile), "not friendly")
+        val uav = MilSymbol(Identity.FRIEND, SymbolSet.AIR, "110300")
+        assertNull(orbat.retype("coy2", uav), "not a land unit")
+        assertNull(orbat.add("coy2", "UAV", uav), "not a land unit")
         assertEquals("2. KOY", orbat.rename("coy2", "2. KOY")!!.unit("coy2")!!.designation)
         val mortars = MilSymbol(Identity.FRIEND, SymbolSet.LAND_UNIT, "130800", Echelon.SECTION)
         assertEquals(mortars, orbat.retype("coy2-p2", mortars)!!.unit("coy2-p2")!!.symbol)
         assertEquals(listOf("coy2", "coy2-p2", "coy3"), orbat.remove("coy2-p1").units.map { it.id }, "with its squad")
         assertEquals(listOf("coy3"), orbat.remove("coy2").units.map { it.id }, "with every unit under it")
+        assertTrue(orbat.canRemove("coy2") && orbat.canRemove("coy2-p1"))
+        assertTrue(!orbat.remove("coy2").canRemove("coy3"), "the last at the top")
+        assertTrue(!orbat.canRemove("nope"))
+        assertTrue(!Orbat.FINNISH_RIFLE_COMPANY.canRemove("k") && Orbat.FINNISH_RIFLE_COMPANY.canRemove("k-j1"))
         val team = OrbatUnit("t", "1P", MilSymbol(Identity.FRIEND, SymbolSet.LAND_UNIT, "121100", Echelon.TEAM), null)
         assertEquals(
             Echelon.TEAM,

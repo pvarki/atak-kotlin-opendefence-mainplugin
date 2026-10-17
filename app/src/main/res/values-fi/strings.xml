@@ -161,10 +161,13 @@
     <string name="orbat_too_many">Liikaa yksiköitä</string>
     <string name="orbat_empty_start">Yhdestä yksiköstä</string>
     <string name="orbat_company">Jääkärikomppania (oletus)</string>
+    <string name="orbat_not_unit">Valitse joukkotyyppi</string>
+    <string name="orbat_name_taken">Rinnakkaisella yksiköllä on jo tämä nimi</string>
     <string name="favourites_add">Lisää tyyppi</string>
     <string name="favourites_full">Enintään 12 suosikkia</string>
     <string name="favourites_up">Ylemmäs</string>
     <string name="favourites_remove">Poista</string>
+    <string name="config_changed">Asetukset muuttuivat välillä; ladattu uudelleen</string>
     <plurals name="menu_units">
         <item quantity="one">%1$d yksikkö</item>
         <item quantity="other">%1$d yksikköä</item>

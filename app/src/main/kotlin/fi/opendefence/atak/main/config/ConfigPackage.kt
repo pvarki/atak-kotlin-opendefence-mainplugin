@@ -31,40 +31,49 @@ internal object ConfigPackage {
             .sortedByDescending { it.lastModified() }
             .take(MAX_LISTED)
 
-    /** Writes [values] as a data package named for [stamp] into ATAK's export folder; the file, or null. */
+    /**
+     * Writes [values] as a data package named for [stamp] into ATAK's export folder; the file, or null. It is written
+     * aside and renamed when whole, so a failed export leaves no partial package and replaces none.
+     */
     fun export(
         values: Map<String, String>,
         stamp: String,
-    ): File? =
-        try {
-            val folder = FileSystemUtils.getItem(FileSystemUtils.EXPORT_DIRECTORY).apply { mkdirs() }
-            val file = File(folder, "ODMain_Config_$stamp$ZIP")
-            ZipOutputStream(file.outputStream()).use { zip ->
-                zip.putNextEntry(ZipEntry(MANIFEST))
-                zip.write(PrefFile.manifest("odmain-config-$stamp", "ODMain config $stamp").toByteArray())
-                zip.closeEntry()
-                zip.putNextEntry(ZipEntry(PrefFile.ENTRY))
-                zip.write(PrefFile.write(values).toByteArray())
-                zip.closeEntry()
+    ): File? {
+        val folder = FileSystemUtils.getItem(FileSystemUtils.EXPORT_DIRECTORY).apply { mkdirs() }
+        val file = File(folder, "ODMain_Config_$stamp$ZIP")
+        val temp = File(folder, file.name + TEMP)
+        val written =
+            try {
+                ZipOutputStream(temp.outputStream()).use { zip ->
+                    zip.putNextEntry(ZipEntry(MANIFEST))
+                    zip.write(PrefFile.manifest("odmain-config-$stamp", "ODMain config $stamp").toByteArray())
+                    zip.closeEntry()
+                    zip.putNextEntry(ZipEntry(PrefFile.ENTRY))
+                    zip.write(PrefFile.write(values).toByteArray())
+                    zip.closeEntry()
+                }
+                temp.renameTo(file)
+            } catch (_: IOException) {
+                false
             }
-            file
-        } catch (_: IOException) {
-            null
-        }
+        if (!written) temp.delete()
+        return file.takeIf { written }
+    }
 
     /** The admin config in [file], or null if it is not an ODMain config package ODMain can trust. */
     fun read(file: File): Map<String, String>? =
         try {
             ZipFile(file).use { zip ->
-                val entries = zip.entries().toList()
-                if (entries.size > MAX_ENTRIES) return null
-                val prefs = entries.filter { !it.isDirectory && it.name.endsWith(PREF, ignoreCase = true) }
+                if (zip.size() > MAX_ENTRIES) return null
+                val prefs = zip.entries().toList().filter { !it.isDirectory && it.name.endsWith(PREF, ignoreCase = true) }
                 val entry = prefs.singleOrNull() ?: return null
                 val text = zip.getInputStream(entry).use(::readCapped) ?: return null
                 PrefFile.read(text)?.takeIf { it.isNotEmpty() }
             }
         } catch (_: IOException) {
             null
+        } catch (_: IllegalArgumentException) {
+            null // an entry name that is not UTF-8, as a zip from Windows can have
         }
 
     // At most MAX_PREF bytes, whatever the zip says the entry holds: a small file cannot unpack into a large one.
@@ -80,6 +89,7 @@ internal object ConfigPackage {
     }
 
     private const val ZIP = ".zip"
+    private const val TEMP = ".tmp"
     private const val PREF = ".pref"
     private const val MANIFEST = "MANIFEST/manifest.xml"
     private const val DATA_PACKAGES = "tools/datapackage"

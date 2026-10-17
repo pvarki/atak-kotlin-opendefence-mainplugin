@@ -6,6 +6,7 @@ import fi.opendefence.atak.main.core.symbol.Identity
 import fi.opendefence.atak.main.core.symbol.MilSymbol
 import fi.opendefence.atak.main.core.symbol.SymbolSet
 import fi.opendefence.atak.main.core.symbol.parseSidc
+import kotlin.random.Random
 
 /** An own unit: its id, its designation (in Finnish shorthand, e.g. `1R`), its symbol, and the unit above it. */
 data class OrbatUnit(
@@ -65,28 +66,43 @@ class Orbat private constructor(
 
     /**
      * A new unit under [parent] (null: at the top), or null if it would not be valid: a [designation] that is not a
-     * label, a [symbol] that is not friendly, a parent that does not exist, or one unit too many.
+     * label or is [taken], a [symbol] that is not a friendly land unit, a parent that does not exist, or one unit too
+     * many. Its id is drawn from [random].
      */
     fun add(
         parent: String?,
         designation: String,
         symbol: MilSymbol,
+        random: Random = Random.Default,
     ): Orbat? {
-        if (units.size >= MAX_UNITS || (parent != null && parent !in byId)) return null
-        return with(OrbatUnit(nextId(), designation, symbol, parent))
+        if (units.size >= MAX_UNITS || (parent != null && parent !in byId) || taken(parent, designation)) return null
+        return with(OrbatUnit(newId(random), designation, symbol, parent))
     }
 
-    /** [id] named [designation], or null if that is not a label or there is no such unit. */
+    /** [id] named [designation], or null if that is not a label, is [taken], or there is no such unit. */
     fun rename(
         id: String,
         designation: String,
-    ): Orbat? = unit(id)?.let { with(it.copy(designation = designation)) }
+    ): Orbat? = unit(id)?.takeIf { !taken(it.parent, designation, id) }?.let { with(it.copy(designation = designation)) }
 
-    /** [id] drawn as [symbol], or null if that is not friendly or there is no such unit. */
+    /**
+     * Whether a unit under [parent], other than [except], is called [designation], in any case: no two siblings read
+     * the same.
+     */
+    fun taken(
+        parent: String?,
+        designation: String,
+        except: String? = null,
+    ): Boolean = children(parent).any { it.id != except && it.designation.equals(designation, ignoreCase = true) }
+
+    /** [id] drawn as [symbol], or null if that is not a friendly land unit or there is no such unit. */
     fun retype(
         id: String,
         symbol: MilSymbol,
     ): Orbat? = unit(id)?.let { with(it.copy(symbol = symbol)) }
+
+    /** Whether [id] can be removed: not the last unit at the top, since an empty ORBAT reads back as the built-in one. */
+    fun canRemove(id: String): Boolean = unit(id)?.let { it.parent != null || children(null).size > 1 } == true
 
     /** Without [id] and every unit under it. */
     fun remove(id: String): Orbat {
@@ -99,24 +115,27 @@ class Orbat private constructor(
         val echelon = parent?.symbol?.echelon?.let(::below) ?: Echelon.COMPANY
         val letter = LETTERS[echelon].orEmpty()
         // The next free number: after 1J to 4J comes 5J, whatever else the company holds (KNTOJ, KRHJ…).
-        val taken = children(parent?.id).map { it.designation }.toSet()
-        val number = generateSequence(1) { it + 1 }.first { "$it$letter" !in taken }
+        val number = generateSequence(1) { it + 1 }.first { !taken(parent?.id, "$it$letter") }
         val entity = parent?.symbol?.entity ?: INFANTRY
         return "$number$letter" to MilSymbol(Identity.FRIEND, SymbolSet.LAND_UNIT, entity, echelon)
     }
 
     // [unit] in place of the unit with its id, or added at the end: after its parent, which is already there.
     private fun with(unit: OrbatUnit): Orbat? {
-        if (!ConfigText.isLabel(unit.designation) || unit.symbol.identity != Identity.FRIEND) return null
+        if (!ConfigText.isLabel(unit.designation) || !isOwnUnit(unit.symbol)) return null
         val replaced = units.map { if (it.id == unit.id) unit else it }
         return Orbat(if (unit.id in byId) replaced else units + unit, 0)
     }
 
-    // The first free id of the form u1, u2…: short, so deep trees stay within an id's 32 characters.
-    private fun nextId(): String = generateSequence(1) { it + 1 }.map { "u$it" }.first { it !in byId }
+    // u and eight random base-36 characters, never the id of a deleted unit, whose mark would move to this one.
+    private fun newId(random: Random): String =
+        generateSequence { "u" + buildString { repeat(ID_LENGTH) { append(ID_CHARS[random.nextInt(ID_CHARS.length)]) } } }
+            .first { it !in byId }
 
     companion object {
         const val MAX_UNITS = 500
+        private const val ID_LENGTH = 8
+        private const val ID_CHARS = "0123456789abcdefghijklmnopqrstuvwxyz"
 
         // The Finnish shorthand for each level: komppania, joukkue, ryhmä, partio.
         private val LETTERS = mapOf(Echelon.COMPANY to "K", Echelon.PLATOON to "J", Echelon.SQUAD to "R", Echelon.TEAM to "P")
@@ -196,9 +215,10 @@ class Orbat private constructor(
 
         /**
          * Parses ORBAT-lite, one `<id>|<designation>|<APP-6D code>|<parent id or empty>` per line; blank or absent
-         * text gives [fallback]. A unit is kept only if every field is valid, its symbol is a friendly code ODMain can
-         * draw, its id is new, its parent is a kept unit (or empty) and it is within [MAX_UNITS]. Everything else is
-         * skipped and counted. Cycles cannot form, because a parent must appear before its children.
+         * text gives [fallback]. A unit is kept only if every field is valid, its symbol is a friendly land unit ODMain
+         * can draw, its id is new, its parent is a kept unit (or empty) and it is within [MAX_UNITS]. Everything else is
+         * skipped and counted, so a skipped unit takes every unit under it along. Cycles cannot form, because a parent
+         * must appear before its children.
          */
         fun parse(
             text: String?,
@@ -220,8 +240,11 @@ class Orbat private constructor(
             val (id, designation, code, parent) = ConfigText.columns(line, 4) ?: return null
             if (!ConfigText.isId(id) || !ConfigText.isLabel(designation)) return null
             if (parent.isNotEmpty() && !ConfigText.isId(parent)) return null
-            val symbol = parseSidc(code)?.takeIf { it.identity == Identity.FRIEND } ?: return null
+            val symbol = parseSidc(code)?.takeIf(::isOwnUnit) ?: return null
             return OrbatUnit(id, designation, symbol, parent.ifEmpty { null })
         }
+
+        // A unit has a size, so only a friendly land unit can be one.
+        private fun isOwnUnit(symbol: MilSymbol) = symbol.identity == Identity.FRIEND && symbol.isUnit
     }
 }

@@ -174,6 +174,7 @@ kotlin/comparisons/ComparisonsKt.compareValues
 kotlin/comparisons/ComparisonsKt__ComparisonsKt
 kotlin/enums/EnumEntriesKt
 kotlin/enums/EnumEntriesKt.enumEntries
+kotlin/jvm/functions/Function0
 kotlin/jvm/functions/Function1
 kotlin/jvm/internal/Intrinsics
 kotlin/jvm/internal/Intrinsics.areEqual
@@ -185,6 +186,10 @@ kotlin/jvm/internal/Ref
 kotlin/jvm/internal/Ref$DoubleRef
 kotlin/math/MathKt
 kotlin/math/MathKt.roundToInt
+kotlin/random/Random
+kotlin/random/Random$Default
+kotlin/random/Random.Default
+kotlin/random/Random.nextInt
 kotlin/ranges/IntRange
 kotlin/ranges/IntRange.<init>
 kotlin/ranges/IntRange.getFirst
@@ -208,6 +213,7 @@ kotlin/text/Regex.findAll$default
 kotlin/text/Regex.matches
 kotlin/text/StringsKt
 kotlin/text/StringsKt.endsWith$default
+kotlin/text/StringsKt.equals
 kotlin/text/StringsKt.indexOf$default
 kotlin/text/StringsKt.lineSequence
 kotlin/text/StringsKt.replace$default

@@ -162,10 +162,13 @@
     <string name="orbat_too_many">Too many units</string>
     <string name="orbat_empty_start">From one unit</string>
     <string name="orbat_company">Infantry company (built-in)</string>
+    <string name="orbat_not_unit">Pick a unit type</string>
+    <string name="orbat_name_taken">A unit beside it has that name</string>
     <string name="favourites_add">Add type</string>
     <string name="favourites_full">At most 12 favourites</string>
     <string name="favourites_up">Move up</string>
     <string name="favourites_remove">Remove</string>
+    <string name="config_changed">The configuration changed meanwhile; reloaded</string>
     <plurals name="menu_units">
         <item quantity="one">%1$d unit</item>
         <item quantity="other">%1$d units</item>

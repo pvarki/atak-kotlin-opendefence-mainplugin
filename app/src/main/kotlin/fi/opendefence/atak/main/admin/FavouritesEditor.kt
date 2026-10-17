@@ -8,6 +8,7 @@ import android.widget.Toast
 import com.atakmap.android.maps.MapView
 import fi.opendefence.atak.main.R
 import fi.opendefence.atak.main.config.Settings
+import fi.opendefence.atak.main.core.item.isMarkName
 import fi.opendefence.atak.main.core.palette.Palette
 import fi.opendefence.atak.main.core.palette.PaletteEntry
 import fi.opendefence.atak.main.core.symbol.Identity
@@ -54,6 +55,7 @@ internal class FavouritesEditor(
     }
 
     // A type from the search; its name is the symbol table's, shortened to fit a button, and the admin can rename it.
+    // A name the favourites could not read back gives way to the affiliation's.
     private fun add(palette: Palette) {
         if (palette.entries.size >= Palette.MAX_ENTRIES) return toast(R.string.favourites_full)
         SymbolPicker(context, look).show(emptyList(), identity) { picked ->
@@ -62,7 +64,10 @@ internal class FavouritesEditor(
                     .filter { it != '|' && !Character.isISOControl(it) }
                     .take(LABEL_MAX)
                     .trim()
-            save(Palette(palette.entries + PaletteEntry(picked.symbol.type, label.ifEmpty { labels.identity(identity) })))
+            save(
+                palette,
+                Palette(palette.entries + PaletteEntry(picked.symbol.type, label.takeIf(::isMarkName) ?: labels.identity(identity))),
+            )
         }
     }
 
@@ -87,19 +92,24 @@ internal class FavouritesEditor(
                         context.getString(R.string.favourites_up),
                         close {
                             others.add(index - 1, others.removeAt(index))
-                            save(Palette(others))
+                            save(palette, Palette(others))
                         },
                     )
                 } else {
                     null
                 },
-                look.chip(
-                    context.getString(R.string.favourites_remove),
-                    close {
-                        others.removeAt(index)
-                        save(Palette(others))
-                    },
-                ),
+                // The last one stays: none at all reads back as the built-in favourites.
+                if (palette.entries.size > 1) {
+                    look.chip(
+                        context.getString(R.string.favourites_remove),
+                        close {
+                            others.removeAt(index)
+                            save(palette, Palette(others))
+                        },
+                    )
+                } else {
+                    null
+                },
                 look.chip(context.getString(R.string.cancel), { menu.dismiss() }, Look.Kind.QUIET),
             )
         val body =
@@ -115,9 +125,10 @@ internal class FavouritesEditor(
         palette: Palette,
         index: Int,
     ) = look.ask(context.getString(R.string.orbat_rename), palette.entries[index].label) { text ->
-        val ok = text.length in 1..LABEL_MAX && text.none { it == '|' || Character.isISOControl(it) }
+        val ok = isMarkName(text) // as the favourites are read back
         if (ok) {
             save(
+                palette,
                 Palette(
                     palette.entries.mapIndexed { i, e ->
                         if (i ==
@@ -136,8 +147,14 @@ internal class FavouritesEditor(
         ok
     }
 
-    private fun save(palette: Palette) {
-        settings.setFavourites(identity, palette)
+    // [next] in place of [shown], unless an import or a data package changed the favourites meanwhile: then the editor
+    // shows those and says so, instead of overwriting them.
+    private fun save(
+        shown: Palette,
+        next: Palette,
+    ) {
+        val changed = settings.favourites(identity).entries != shown.entries
+        if (changed) toast(R.string.config_changed) else settings.setFavourites(identity, next)
         show()
     }
 

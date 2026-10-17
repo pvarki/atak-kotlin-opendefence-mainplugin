@@ -10,7 +10,7 @@ class PrefFileTest {
     fun `admin config goes out and comes back the same`() {
         val values = mapOf("odmain_orbat" to "k|1K & co <x>|10031000151211000000|", "odmain_palette_enemy" to "a|\"b\"\nc|'d'")
         val xml = PrefFile.write(values + ("odmain_local_pinned" to "true"))
-        assertTrue("com.atakmap.app.civ_preferences" in xml)
+        assertTrue("name=\"com.atakmap.app_preferences\"" in xml, "the name every ATAK flavour reads as its own")
         assertEquals(values, PrefFile.read(xml))
     }
 

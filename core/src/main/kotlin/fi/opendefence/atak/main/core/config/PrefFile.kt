@@ -25,7 +25,7 @@ object PrefFile {
     /** The file's name in the package. */
     const val ENTRY = "ODMain_Config.pref"
 
-    private const val PREFERENCES = "com.atakmap.app.civ_preferences" // ATAK's default preferences
+    private const val PREFERENCES = "com.atakmap.app_preferences" // ATAK maps it to its default preferences on every flavour
     private const val MAX_TEXT = 256 * 1024
     private val KEY = Regex("odmain_[a-z_]{1,40}")
     private val ENTRY_TAG = Regex("""<entry\s+key="([^"]*)"\s+class="class java\.lang\.String">([^<]*)</entry>""")
