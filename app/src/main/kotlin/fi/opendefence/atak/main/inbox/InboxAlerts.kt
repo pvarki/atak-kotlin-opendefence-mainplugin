@@ -29,16 +29,10 @@ import fi.opendefence.atak.main.marker.MapDock
 import fi.opendefence.atak.main.marker.MarkerEngine
 
 /**
- * Whether ODMain vibrates. TODO(owner): the long-short-long vibration on BUZZ_AND_BANNER waits for VIBRATE in the
- * plugin manifest. Until it ships, No buzz, Buzz on and the crossed bell stay hidden: they would tell a soldier that
- * the phone buzzes for a close enemy, and it never does.
- */
-internal const val BUZZES = false
-
-/**
  * What interrupts (owner question 3): only a close enemy, or a request that needs me, and only through the gate, at
- * most once per 10 s, nothing in the first 20 s. Then a silent banner under the toolbar, which waits while a sheet,
- * draw mode, the pen or the firing-area editor has the screen. Never a sound, an Android notification or a screen wake.
+ * most once per 10 s, nothing in the first 20 s. Then the long-short-long vibration, unless No buzz is on, and a silent
+ * banner under the toolbar, which waits while a sheet, draw mode, the pen or the firing-area editor has the screen.
+ * Never a sound, an Android notification or a screen wake.
  */
 internal class InboxAlerts(
     private val context: Context,
@@ -57,6 +51,7 @@ internal class InboxAlerts(
     private val look = engine.look
     private val dock = engine.dock
     private val gate = AlertGate(SystemClock.elapsedRealtime())
+    private val buzz = Buzz(context)
     private var lastKey: String? = null
     private var banner: View? = null
     private var shownAt = 0L
@@ -99,7 +94,7 @@ internal class InboxAlerts(
         held = null
     }
 
-    private fun quiet(): Boolean = BUZZES && settings.inboxQuietUntil(System.currentTimeMillis()) != null
+    private fun quiet(): Boolean = settings.inboxQuietUntil(System.currentTimeMillis()) != null
 
     private fun schedule() {
         MapView.getMapView()?.removeCallbacks(check)
@@ -108,7 +103,7 @@ internal class InboxAlerts(
 
     private fun act(alert: Alert) {
         if (alert.action == Action.NONE) return
-        // BUZZ_AND_BANNER vibrates here once [BUZZES] ships; until then every alert is the banner alone.
+        if (alert.action == Action.BUZZ_AND_BANNER && buzz.buzz()) log.info("inbox vibrated") // never waits for the screen
         if (busy()) {
             held = alert to SystemClock.elapsedRealtime()
             schedule()

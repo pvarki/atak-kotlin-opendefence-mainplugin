@@ -116,7 +116,7 @@ internal class InboxTool(
 
     /** The badge as the Inbox stands: its unread count, and the crossed bell while No buzz is on. */
     fun badge() {
-        val quiet = BUZZES && settings.inboxQuietUntil(System.currentTimeMillis()) != null
+        val quiet = settings.inboxQuietUntil(System.currentTimeMillis()) != null
         apply(watcher.inbox.badge(), if (quiet) bellOff else null)
     }
 

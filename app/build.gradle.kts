@@ -162,8 +162,9 @@ android {
     }
 }
 
-// The merged manifest exports exactly the discovery stub and requests no permission. Anything but an absent
-// attribute or a literal false counts as exported, so a resource reference cannot hide one.
+// The merged manifest exports exactly the discovery stub and requests only VIBRATE, for the Inbox's close-enemy buzz
+// (owner, 2026-10-17; ATAK's process holds it already). Anything but an absent attribute or a literal false counts as
+// exported, so a resource reference cannot hide one.
 androidComponents.onVariants { variant ->
     val manifest = variant.artifacts.get(SingleArtifact.MERGED_MANIFEST)
     val checkSurface =
@@ -195,7 +196,7 @@ androidComponents.onVariants { variant ->
                     }
                 val permissions = names("uses-permission", "uses-permission-sdk-23")
                 check(exported == setOf("com.atakmap.app.component")) { "Exported components: $exported" }
-                check(permissions.isEmpty()) { "Requested permissions: $permissions" }
+                check(permissions - "android.permission.VIBRATE" == emptySet<String>()) { "Requested permissions: $permissions" }
             }
         }
     tasks.named("check") { dependsOn(checkSurface) }

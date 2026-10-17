@@ -99,7 +99,7 @@ internal class InboxSheet(
         // No buzz waits for the buzz itself: its place stays, so Done never moves.
         val chips =
             listOf(
-                if (BUZZES) look.chip(context.getString(R.string.inbox_no_buzz), ::chooseQuiet) else Space(context),
+                look.chip(context.getString(R.string.inbox_no_buzz), ::chooseQuiet),
                 look.chip(context.getString(R.string.done), { sheet?.dismiss() }),
             )
         val body =
@@ -298,7 +298,6 @@ internal class InboxSheet(
     // No buzz, while it is on: how long is left, and Buzz on.
     private fun header(top: LinearLayout) {
         top.removeAllViews()
-        if (!BUZZES) return
         val now = System.currentTimeMillis()
         val until = settings.inboxQuietUntil(now) ?: return
         val left = (until - now) / MINUTE_MS

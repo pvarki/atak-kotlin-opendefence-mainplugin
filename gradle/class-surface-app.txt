@@ -129,6 +129,9 @@ android/graphics/drawable/GradientDrawable.setSize
 android/graphics/drawable/GradientDrawable.setStroke
 android/graphics/drawable/RippleDrawable
 android/graphics/drawable/RippleDrawable.<init>
+android/os/Build
+android/os/Build$VERSION
+android/os/Build$VERSION.SDK_INT
 android/os/Bundle
 android/os/Bundle.<init>
 android/os/Bundle.getString
@@ -138,6 +141,11 @@ android/os/PowerManager.isInteractive
 android/os/SystemClock
 android/os/SystemClock.elapsedRealtime
 android/os/SystemClock.uptimeMillis
+android/os/VibrationEffect
+android/os/VibrationEffect.createWaveform
+android/os/Vibrator
+android/os/Vibrator.hasVibrator
+android/os/Vibrator.vibrate
 android/text/Editable
 android/text/InputFilter
 android/text/InputFilter$LengthFilter
