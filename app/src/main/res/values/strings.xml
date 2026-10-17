@@ -11,6 +11,7 @@
     <string name="owning_unit">Unit</string>
     <string name="owner">Owner</string>
     <string name="owner_own">Callsign</string>
+    <string name="pick_your_unit">Pick your unit</string>
     <string name="affiliation_unknown">Unknown</string>
     <string name="affiliation_enemy">Enemy</string>
     <string name="affiliation_neutral">Neutral</string>

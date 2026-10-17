@@ -11,6 +11,7 @@
     <string name="owning_unit">Yksikkö</string>
     <string name="owner">Omistaja</string>
     <string name="owner_own">Tunnus</string>
+    <string name="pick_your_unit">Valitse yksikkösi</string>
     <string name="affiliation_unknown">Tuntematon</string>
     <string name="affiliation_enemy">Vihollinen</string>
     <string name="affiliation_neutral">Neutraali</string>

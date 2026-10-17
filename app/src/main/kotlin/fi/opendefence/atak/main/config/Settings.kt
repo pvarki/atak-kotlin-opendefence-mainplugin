@@ -51,6 +51,9 @@ internal class Settings(
 
     fun myUnitId(): String? = string(MY_UNIT)
 
+    /** My unit, picked on this device: personal, never an admin key. */
+    fun setMyUnitId(id: String) = prefs.edit().putString(MY_UNIT, id).apply()
+
     /** The types this device placed most recently for an identity, newest first, at most [RECENTS], in palette form. */
     fun recents(identity: Identity): List<PaletteEntry> = recentMarks(identity).map { it.entry }
 

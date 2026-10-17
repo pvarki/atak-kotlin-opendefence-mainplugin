@@ -11,9 +11,9 @@ import fi.opendefence.atak.main.core.orbat.Orbat
 import fi.opendefence.atak.main.core.orbat.OrbatUnit
 
 /**
- * Picks an ORBAT unit a level at a time, like an iOS list. It opens where the current unit is, among its neighbours;
- * a row chooses its unit, its chevron opens the units under it, and the breadcrumb goes back up. [extra] is a last row
- * for something else, e.g. a type that is not in the ORBAT.
+ * Picks an ORBAT unit a level at a time, like an iOS list. It opens where the current unit is, among its neighbours.
+ * One tap rule: a row with › goes into its unit, a row without one chooses it, the card on top chooses the unit it is
+ * in, and the breadcrumb goes back up. [extra] is a last row for something else, e.g. a type that is not in the ORBAT.
  */
 internal class UnitPicker(
     private val context: Context,
@@ -37,9 +37,10 @@ internal class UnitPicker(
             body.removeAllViews()
             level?.let { body.addView(crumbs(orbat, it, ::open)) }
             level?.let { body.addView(look.row(it.symbol.sidc, it.designation, it.id == selected, { pick(it) }, null), look.rowParams()) }
+            // Going in puts another row under the finger: Look's tap guard keeps a double tap from choosing it.
             orbat.children(level?.id).forEach { unit ->
                 val drill = if (orbat.children(unit.id).isEmpty()) null else ({ open(unit) })
-                val row = look.row(unit.symbol.sidc, unit.designation, unit.id == selected, { pick(unit) }, drill)
+                val row = look.row(unit.symbol.sidc, unit.designation, unit.id == selected, drill ?: { pick(unit) }, drill)
                 body.addView(row, look.rowParams().apply { marginStart = look.dp(INDENT_DP) })
             }
             extra?.let { (label, action) ->

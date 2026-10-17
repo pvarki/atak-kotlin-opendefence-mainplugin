@@ -4,7 +4,6 @@ import android.content.Context
 import android.graphics.drawable.Drawable
 import fi.opendefence.atak.main.config.Settings
 import fi.opendefence.atak.main.core.orbat.Orbat
-import fi.opendefence.atak.main.core.orbat.OrbatUnit
 import fi.opendefence.atak.main.core.palette.PaletteEntry
 import fi.opendefence.atak.main.core.palette.Recent
 import fi.opendefence.atak.main.core.symbol.Equipment
@@ -58,13 +57,10 @@ internal abstract class MarkerTool(
     /** Whether tapping the symbol opens the ORBAT first, for a tool whose marks are mostly own units. */
     internal open val picksUnits: Boolean = false
 
-    /** Whether the popup shows the unit and owner of the mark. Every mark carries them; some tools let them change. */
+    /** Whether the popup shows the mark's unit and owner, so they can change; hidden, they are my unit, if any, and me. */
     internal open val showsOwnership: Boolean = false
 
     internal fun orbat(): Orbat = settings.orbat()
-
-    /** My unit, or, until I have one, the unit at the top of the ORBAT. */
-    internal fun myUnit(): OrbatUnit? = orbat().let { it.unit(settings.myUnitId()) ?: it.root }
 
     internal open fun identityChanged(identity: Identity) = Unit
 

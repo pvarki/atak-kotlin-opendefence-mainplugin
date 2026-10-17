@@ -25,6 +25,7 @@ import fi.opendefence.atak.main.core.fire.axis
 import fi.opendefence.atak.main.core.fire.normal
 import fi.opendefence.atak.main.core.fire.supportByFire
 import fi.opendefence.atak.main.core.item.Activity
+import fi.opendefence.atak.main.core.item.MarkUnit
 import fi.opendefence.atak.main.core.item.isMarkName
 import fi.opendefence.atak.main.core.item.parseMgrs
 import fi.opendefence.atak.main.core.orbat.OrbatUnit
@@ -89,8 +90,11 @@ internal class MarkerPopup(
     private var activity: Activity? = null
     private var colour = PATROL_COLOURS.first() // a patrol line's
 
-    // Every mark belongs to a unit and has an owner: by default the unit picked, else my unit, and me.
-    private var unitId: String? = last?.favourite?.unit ?: tool.myUnit()?.id
+    // The unit picked for the mark, an ORBAT unit being its own; MarkUnit makes it the unit the mark is filed under, as
+    // the popup last showed it, so Place files what the cell said. The owner is me by default.
+    private var pickedUnit: String? = last?.favourite?.unit
+    private var owning = MarkUnit(null, asks = false)
+    private val unitId: String? get() = owning.unit?.id
     private var owner: String? = engine.myCallsign()?.takeIf(::isMarkName)
 
     // Kept across renders, so typing is not lost when something else changes.
@@ -116,6 +120,8 @@ internal class MarkerPopup(
 
     private fun render() {
         rows.removeAllViews()
+        val orbat = tool.orbat()
+        owning = MarkUnit.of(orbat, tool.settings.myUnitId(), pickedUnit, own = favourite?.unit?.takeIf { kind.catalogue == null })
         if (tool.identities.size > 1) {
             val options = tool.identities.map { labels.identity(it) to labels.colour(it) }
             rows.addView(look.segmented(options, tool.identities.indexOf(symbol.identity)) { setIdentity(tool.identities[it]) })
@@ -134,11 +140,11 @@ internal class MarkerPopup(
         (nameRow.parent as? ViewGroup)?.removeView(nameRow)
         rows.addView(nameRow, look.rowParams())
         if (tool.showsOwnership) {
-            val orbat = tool.orbat()
-            val unitName = orbat.unit(unitId)?.let(orbat::label)
+            // Without my unit, the cell asks for it, outlined, rather than guess one.
+            val unitValue = if (owning.asks) context.getString(R.string.pick_your_unit) else owning.unit?.let(orbat::label) ?: NONE
             val cells =
                 listOf(
-                    look.cell(context.getString(R.string.owning_unit), unitName ?: NONE, ::chooseUnit),
+                    look.cell(context.getString(R.string.owning_unit), unitValue, ::chooseUnit, selected = owning.asks),
                     look.cell(context.getString(R.string.owner), owner ?: NONE, ::chooseOwner),
                 )
             rows.addView(look.grid(cells, cells.size))
@@ -366,7 +372,7 @@ internal class MarkerPopup(
         set {
             kind = next
             val catalogue = next.catalogue
-            if (catalogue != null) graphic = firstOf(catalogue) else favourite?.unit?.let { unitId = it }
+            if (catalogue != null) graphic = firstOf(catalogue) else favourite?.unit?.let { pickedUnit = it }
         }
 
     /** What the mark is called without a name: the equipment when it changed the symbol, the type, or the affiliation. */
@@ -405,7 +411,7 @@ internal class MarkerPopup(
     private fun take(picked: Favourite) =
         set {
             favourite = picked
-            picked.unit?.let { unitId = it } // an ORBAT unit is its own unit
+            picked.unit?.let { pickedUnit = it } // an ORBAT unit is its own unit
             val chosen = picked.symbol.copy(identity = symbol.identity, status = symbol.status)
             // A type keeps the size and indicators already set; an ORBAT unit brings its own.
             val keep = chosen.isUnit && symbol.isUnit && chosen.echelon == Echelon.NONE
@@ -414,11 +420,15 @@ internal class MarkerPopup(
             ownType = null
         }
 
-    /** The unit the mark belongs to, picked a level at a time. */
+    /** The mark's unit, picked a level at a time; where the cell asked for mine, the one picked is my unit from now on. */
     private fun chooseUnit() {
         val orbat = tool.orbat()
         if (orbat.units.isEmpty()) return
-        UnitPicker(context, look).show(orbat, unitId, null) { unit -> set { unitId = unit.id } }
+        val mine = owning.asks // what the cell showed, not what the ORBAT says now
+        UnitPicker(context, look).show(orbat, unitId, null) { unit ->
+            if (mine) tool.settings.setMyUnitId(unit.id)
+            set { pickedUnit = unit.id }
+        }
     }
 
     /** Me first, then the users ATAK knows; "…" writes a callsign in. */
