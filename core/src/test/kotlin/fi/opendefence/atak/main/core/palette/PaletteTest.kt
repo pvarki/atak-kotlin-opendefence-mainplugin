@@ -64,7 +64,7 @@ class PaletteTest {
 
     @Test
     fun `types drop size, indicators and state, and merge`() {
-        val squad = infPlatoon.copy(echelon = Echelon.SQUAD, status = Status.DESTROYED, indicators = setOf(HqTfDummy.HEADQUARTERS))
+        val squad = infPlatoon.copy(echelon = Echelon.SECTION, status = Status.DESTROYED, indicators = setOf(HqTfDummy.HEADQUARTERS))
         val palette = Palette(listOf(PaletteEntry(infPlatoon, "Jv"), PaletteEntry(squad, "Jv-ryhmä"), PaletteEntry(tankCompany, "Pv")))
         assertEquals(listOf(PaletteEntry(infPlatoon.type, "Jv"), PaletteEntry(tankCompany.type, "Pv")), palette.types())
     }

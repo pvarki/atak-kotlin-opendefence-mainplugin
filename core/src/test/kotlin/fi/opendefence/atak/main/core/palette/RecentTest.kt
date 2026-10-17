@@ -8,7 +8,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class RecentTest {
-    private val squad = MilSymbol(Identity.FRIEND, SymbolSet.LAND_UNIT, "121100", Echelon.SQUAD)
+    private val squad = MilSymbol(Identity.FRIEND, SymbolSet.LAND_UNIT, "121100", Echelon.SECTION) // a ryhmä, two dots
     private val mortar = MilSymbol(Identity.FRIEND, SymbolSet.LAND_UNIT, "130800")
 
     @Test

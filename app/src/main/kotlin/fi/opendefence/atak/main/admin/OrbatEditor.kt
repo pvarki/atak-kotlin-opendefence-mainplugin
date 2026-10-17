@@ -145,11 +145,12 @@ internal class OrbatEditor(
         }
     }
 
+    // Each size by its mark and its name, e.g. •• Squad, so no one takes one dot for a squad.
     private fun resize(unit: OrbatUnit) {
         lateinit var sizes: Dialog
         val cells =
             SIZES.map { echelon ->
-                look.chip(labels.size(echelon), {
+                look.chip("${labels.size(echelon)}  ${labels.sizeName(echelon)}", {
                     sizes.dismiss()
                     if (!current()) return@chip
                     orbat.retype(unit.id, unit.symbol.copy(echelon = echelon))?.let(::save)
@@ -223,6 +224,7 @@ internal class OrbatEditor(
     private fun toast(text: Int) = Toast.makeText(MapView.getMapView().context, context.getString(text), Toast.LENGTH_SHORT).show()
 
     private companion object {
+        // Smallest first: crew, patrol (one dot), squad (two dots), then platoon up.
         val SIZES =
             listOf(
                 Echelon.TEAM,
@@ -234,7 +236,7 @@ internal class OrbatEditor(
                 Echelon.REGIMENT,
                 Echelon.BRIGADE,
             )
-        const val SIZE_COLUMNS = 4
+        const val SIZE_COLUMNS = 2 // a mark and a name each
         const val WIDTH_DP = 380
         const val INDENT_DP = 20
     }

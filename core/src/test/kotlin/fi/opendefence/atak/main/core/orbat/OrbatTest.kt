@@ -1,9 +1,11 @@
 package fi.opendefence.atak.main.core.orbat
 
+import fi.opendefence.atak.main.core.config.ConfigText
 import fi.opendefence.atak.main.core.symbol.Echelon
 import fi.opendefence.atak.main.core.symbol.Identity
 import fi.opendefence.atak.main.core.symbol.MilSymbol
 import fi.opendefence.atak.main.core.symbol.SymbolSet
+import fi.opendefence.atak.main.core.symbol.UnitType
 import fi.opendefence.atak.main.core.symbol.parseSidc
 import kotlin.random.Random
 import kotlin.test.Test
@@ -20,7 +22,7 @@ class OrbatTest {
         """
         coy2|2K|${code(Echelon.COMPANY)}|
         coy2-p1|1J|${code(Echelon.PLATOON)}|coy2
-        coy2-p1-s1|1R|${code(Echelon.SQUAD)}|coy2-p1
+        coy2-p1-s1|1R|${code(Echelon.SECTION)}|coy2-p1
         coy2-p2|2J|${code(Echelon.PLATOON)}|coy2
         coy3|3K|${code(Echelon.COMPANY)}|
         """.trimIndent()
@@ -33,7 +35,7 @@ class OrbatTest {
         val squad = orbat.unit("coy2-p1-s1")!!
         assertEquals("1R", squad.designation)
         assertEquals("coy2-p1", squad.parent)
-        assertEquals(Echelon.SQUAD, squad.symbol.echelon)
+        assertEquals(Echelon.SECTION, squad.symbol.echelon)
         assertEquals("odmain-unit-coy2-p1-s1", squad.markUid)
         assertNull(orbat.unit("coy2")!!.parent)
         assertEquals(0, orbat.skipped)
@@ -50,19 +52,29 @@ class OrbatTest {
     fun `the default is the Finnish rifle company with one label per unit, APP-6 style`() {
         val company = Orbat.FINNISH_RIFLE_COMPANY
         assertEquals(0, company.skipped)
-        // 1K; KNTOJ and its five squads; 4 platoons of 3 squads of 3 patrols and a TJR; KRHJ and 4; HUOLJ and 6.
-        assertEquals(1 + 6 + 4 * (1 + 3 * (1 + 3) + 1) + 5 + 7, company.units.size)
+        // 1K; KNTOJ, its JOR and five squads; 4 platoons of a JOR, 3 squads and a TJR; KRHJ, its JOR and 4; HUOLJ, its JOR and 6.
+        assertEquals(1 + 7 + 4 * 6 + 6 + 8, company.units.size)
         val labels = company.units.map(company::label)
         assertEquals(labels.size, labels.toSet().size)
         val expected =
-            listOf("1K", "KNTOJ", "TJR/KNTOJ", "4J", "3R/4J", "TJR/1J", "3P/2R/1J", "KRHJ", "TASOR/KRHJ", "2TÄYDR/HUOLJ", "LÄÄKR/HUOLJ")
+            listOf(
+                "1K",
+                "KNTOJ",
+                "JOR/KNTOJ",
+                "KNTOR/KNTOJ",
+                "TJR/KNTOJ",
+                "4J",
+                "JOR/4J",
+                "3R/4J",
+                "TJR/1J",
+                "KRHJ",
+                "JOR/KRHJ",
+                "TASOR/KRHJ",
+                "JOR/HUOLJ",
+                "2TÄYDR/HUOLJ",
+                "LÄÄKR/HUOLJ",
+            )
         assertTrue(expected.all { it in labels }, (expected - labels.toSet()).toString())
-        assertEquals(
-            Echelon.TEAM,
-            company.units
-                .first { company.label(it) == "3P/2R/1J" }
-                .symbol.echelon,
-        )
         assertEquals(
             "130800",
             company.units
@@ -74,10 +86,44 @@ class OrbatTest {
     }
 
     @Test
+    fun `the default company is valid config, its squads of two dots and no patrols`() {
+        val company = Orbat.FINNISH_RIFLE_COMPANY
+        val ids = company.units.map { it.id }
+        assertEquals(ids.size, ids.toSet().size, "unique ids")
+        company.units.forEachIndexed { i, unit ->
+            assertTrue(ConfigText.isId(unit.id) && unit.id.length <= 32, unit.id)
+            assertTrue(unit.parent == null || ids.indexOf(unit.parent) in 0 until i, "${unit.id}: its parent first")
+            assertEquals(unit.symbol, parseSidc(unit.symbol.sidc), "${unit.id}: a well-formed code")
+            assertTrue(UnitType.entries.any { it.entity == unit.symbol.entity }, "${unit.id}: a type from ATAK's 2525D table")
+            assertTrue(unit.symbol.identity == Identity.FRIEND && unit.symbol.set == SymbolSet.LAND_UNIT, unit.id)
+            assertTrue(ConfigText.isLabel(unit.designation) && ConfigText.isLabel(company.label(unit)), unit.id)
+        }
+        assertEquals(
+            mapOf(Echelon.COMPANY to 1, Echelon.PLATOON to 7, Echelon.SECTION to 38),
+            company.units.groupingBy { it.symbol.echelon }.eachCount(),
+        )
+    }
+
+    @Test
+    fun `every platoon of the default company opens with its johtoryhmä`() {
+        val company = Orbat.FINNISH_RIFLE_COMPANY
+        val platoons = company.children("k")
+        assertEquals(listOf("KNTOJ", "1J", "2J", "3J", "4J", "KRHJ", "HUOLJ"), platoons.map { it.designation })
+        platoons.forEach { platoon ->
+            val first = company.children(platoon.id).first()
+            assertEquals("${platoon.id}-jo" to "JOR", first.id to first.designation)
+            assertEquals(MilSymbol(Identity.FRIEND, SymbolSet.LAND_UNIT, "110000", Echelon.SECTION), first.symbol, "C2, a ryhmä")
+        }
+        assertEquals(listOf("JOR", "1R", "2R", "3R", "TJR"), company.children("k-j3").map { it.designation })
+        assertEquals("110000", company.unit("k-knto-kom")!!.symbol.entity, "KNTOR, the company's command squad, is C2")
+        assertTrue(platoons.none { it.designation == "JOR" }, "the company has none of its own")
+    }
+
+    @Test
     fun `a new unit takes the next free number of its size`() {
         val company = Orbat.FINNISH_RIFLE_COMPANY
         assertEquals("5J", company.child(company.root).first, "not counting KNTOJ, KRHJ and HUOLJ")
-        assertEquals("4R", company.child(company.unit("k-j1")).first, "not counting the TJR")
+        assertEquals("4R", company.child(company.unit("k-j1")).first, "not counting the JOR and the TJR")
         val gap = company.remove("k-j2")
         assertEquals("2J", gap.child(gap.root).first, "a gap is filled first")
         val filled = company.rename("k-j4", "5j")!!.let { it.add("k", "4J", it.child(it.root).second)!! }
@@ -176,7 +222,26 @@ class OrbatTest {
         assertEquals(listOf("1K", "1J", "2J"), two.units.map { it.designation })
         assertEquals(two.units, Orbat.parse(two.format()).units)
         val (r, squad) = two.child(two.units[1])
-        assertEquals("1R" to Echelon.SQUAD, r to squad.echelon)
+        assertEquals("1R" to Echelon.SECTION, r to squad.echelon)
+    }
+
+    @Test
+    fun `a unit under another is one size down, lettered as the Finnish SML`() {
+        fun under(echelon: Echelon?): Pair<String, Echelon> {
+            val parent = echelon?.let { OrbatUnit("u", "U", MilSymbol(Identity.FRIEND, SymbolSet.LAND_UNIT, "121100", it), null) }
+            val (designation, symbol) = Orbat.EMPTY.child(parent)
+            return designation to symbol.echelon
+        }
+        assertEquals("1K" to Echelon.COMPANY, under(null), "at the top")
+        assertEquals("1P" to Echelon.BATTALION, under(Echelon.BRIGADE), "P for pataljoona")
+        assertEquals("1P" to Echelon.BATTALION, under(Echelon.REGIMENT))
+        assertEquals("1K" to Echelon.COMPANY, under(Echelon.BATTALION))
+        assertEquals("1J" to Echelon.PLATOON, under(Echelon.COMPANY))
+        assertEquals("1R" to Echelon.SECTION, under(Echelon.PLATOON), "a ryhmä: two dots")
+        assertEquals("1P" to Echelon.SQUAD, under(Echelon.SECTION), "a partio: one dot")
+        assertEquals("1" to Echelon.TEAM, under(Echelon.SQUAD), "a team has no letter")
+        assertEquals("1" to Echelon.TEAM, under(Echelon.TEAM), "nothing below a team")
+        assertEquals("1" to Echelon.TEAM, under(Echelon.NONE))
     }
 
     @Test
@@ -226,13 +291,5 @@ class OrbatTest {
         assertTrue(!orbat.remove("coy2").canRemove("coy3"), "the last at the top")
         assertTrue(!orbat.canRemove("nope"))
         assertTrue(!Orbat.FINNISH_RIFLE_COMPANY.canRemove("k") && Orbat.FINNISH_RIFLE_COMPANY.canRemove("k-j1"))
-        val team = OrbatUnit("t", "1P", MilSymbol(Identity.FRIEND, SymbolSet.LAND_UNIT, "121100", Echelon.TEAM), null)
-        assertEquals(
-            Echelon.TEAM,
-            Orbat.EMPTY
-                .child(team)
-                .second.echelon,
-            "nothing below a team",
-        )
     }
 }

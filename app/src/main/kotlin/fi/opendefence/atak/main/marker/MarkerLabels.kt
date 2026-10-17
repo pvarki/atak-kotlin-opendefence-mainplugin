@@ -16,18 +16,11 @@ import fi.opendefence.atak.main.core.symbol.Status
 internal class MarkerLabels(
     private val context: Context,
 ) {
-    /** What the size choice offers, smallest first. APP-6D has no mark for one person: an individual has none. */
-    val sizes: List<Echelon> =
-        listOf(
-            Echelon.NONE,
-            Echelon.TEAM,
-            Echelon.SQUAD,
-            Echelon.PLATOON,
-            Echelon.COMPANY,
-            Echelon.BATTALION,
-            Echelon.REGIMENT,
-            Echelon.BRIGADE,
-        )
+    /**
+     * What the size choice offers, smallest first: every size, as the Finnish SML draws them, a partio one dot and a
+     * ryhmä two. APP-6D has no mark for one person: an individual has none.
+     */
+    val sizes: List<Echelon> = Echelon.entries
 
     /** The APP-6D size mark, e.g. •••, as drawn above the frame; empty for none. */
     fun size(echelon: Echelon): String =
@@ -42,6 +35,22 @@ internal class MarkerLabels(
             Echelon.REGIMENT -> "III"
             Echelon.BRIGADE -> "X"
         }
+
+    /** What a size is called, the Finnish way: one dot is a patrol (partio), two a squad (ryhmä). */
+    fun sizeName(echelon: Echelon): String =
+        context.getString(
+            when (echelon) {
+                Echelon.NONE -> R.string.size_none
+                Echelon.TEAM -> R.string.size_crew
+                Echelon.SQUAD -> R.string.size_patrol
+                Echelon.SECTION -> R.string.size_squad
+                Echelon.PLATOON -> R.string.size_platoon
+                Echelon.COMPANY -> R.string.size_company
+                Echelon.BATTALION -> R.string.size_battalion
+                Echelon.REGIMENT -> R.string.size_regiment
+                Echelon.BRIGADE -> R.string.size_brigade
+            },
+        )
 
     fun activity(activity: Activity): String =
         context.getString(

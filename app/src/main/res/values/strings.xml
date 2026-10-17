@@ -17,6 +17,15 @@
     <string name="modifiers">Modifiers</string>
     <string name="cancel">Cancel</string>
     <string name="size">Size</string>
+    <string name="size_none">No size</string>
+    <string name="size_crew">Crew</string>
+    <string name="size_patrol">Patrol</string>
+    <string name="size_squad">Squad</string>
+    <string name="size_platoon">Platoon</string>
+    <string name="size_company">Company</string>
+    <string name="size_battalion">Battalion</string>
+    <string name="size_regiment">Regiment</string>
+    <string name="size_brigade">Brigade</string>
     <string name="draw_prompt">Tap the map to place your marker. Swipe at location to indicate direction.</string>
     <string name="position_op">Observation post</string>
     <string name="position_lp">Listening post</string>

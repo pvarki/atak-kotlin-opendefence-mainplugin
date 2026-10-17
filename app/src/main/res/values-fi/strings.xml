@@ -17,6 +17,15 @@
     <string name="modifiers">Lisämerkit</string>
     <string name="cancel">Peruuta</string>
     <string name="size">Koko</string>
+    <string name="size_none">Ei kokoa</string>
+    <string name="size_crew">Miehistö</string>
+    <string name="size_patrol">Partio</string>
+    <string name="size_squad">Ryhmä</string>
+    <string name="size_platoon">Joukkue</string>
+    <string name="size_company">Komppania</string>
+    <string name="size_battalion">Pataljoona</string>
+    <string name="size_regiment">Rykmentti</string>
+    <string name="size_brigade">Prikaati</string>
     <string name="draw_prompt">Napauta karttaa sijoittaaksesi merkin. Pyyhkäise kohdasta näyttääksesi suunnan.</string>
     <string name="position_op">Tähystyspaikka</string>
     <string name="position_lp">Kuuntelupaikka</string>

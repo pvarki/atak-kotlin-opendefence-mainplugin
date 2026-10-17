@@ -24,6 +24,8 @@ Every item is an ordinary CoT event that plain ATAK, WinTAK and iTAK draw correc
 | echelon  | `00` none, `11` team, `12` squad, `13` section, `14` platoon, `15` company, `16` battalion, `17` regiment, `18` brigade                                                                        |
 | entity   | `000000` unspecified, `121100` infantry, `121102` mechanised infantry, `120500` armour, `120400` anti-armour, `130300` field artillery, `130800` mortar, `121300` reconnaissance, `121900` UAS |
 
+Finnish units follow the SML: a ryhmä (squad, two dots) is `13`, and a partio (patrol, one dot) is `12`.
+
 ## `<__odmain>`, kind `obs` (observation, and any mark ODMain places)
 
 | Attribute | Required | Value                                                                                                |

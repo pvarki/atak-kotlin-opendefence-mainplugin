@@ -26,7 +26,7 @@ class ArrivalTest {
                     "$k-j1|1J|${code(Echelon.PLATOON)}|$k",
                     "$k-j2|2J|${code(Echelon.PLATOON)}|$k",
                 ) +
-                    squads.split(',').mapIndexed { i, r -> "$k-r$i|$r|${code(Echelon.SQUAD)}|$k-$squadsIn" }
+                    squads.split(',').mapIndexed { i, r -> "$k-r$i|$r|${code(Echelon.SECTION)}|$k-$squadsIn" }
             ).joinToString("\n"),
         )
 

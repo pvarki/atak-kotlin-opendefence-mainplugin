@@ -137,15 +137,25 @@ class Orbat private constructor(
         private const val ID_LENGTH = 8
         private const val ID_CHARS = "0123456789abcdefghijklmnopqrstuvwxyz"
 
-        // The Finnish shorthand for each level: komppania, joukkue, ryhmä, partio.
-        private val LETTERS = mapOf(Echelon.COMPANY to "K", Echelon.PLATOON to "J", Echelon.SQUAD to "R", Echelon.TEAM to "P")
+        // The Finnish shorthand for each size, after the SML: pataljoona, komppania, joukkue, ryhmä (two dots) and
+        // partio (one dot). P is both pataljoona and partio; the size tells them apart.
+        private val LETTERS =
+            mapOf(
+                Echelon.BATTALION to "P",
+                Echelon.COMPANY to "K",
+                Echelon.PLATOON to "J",
+                Echelon.SECTION to "R",
+                Echelon.SQUAD to "P",
+            )
 
+        // One size down, as Finnish units nest: a joukkue holds ryhmät, a ryhmä partiot.
         private fun below(echelon: Echelon): Echelon =
             when (echelon) {
                 Echelon.BRIGADE, Echelon.REGIMENT -> Echelon.BATTALION
                 Echelon.BATTALION -> Echelon.COMPANY
                 Echelon.COMPANY -> Echelon.PLATOON
-                Echelon.PLATOON, Echelon.SECTION -> Echelon.SQUAD
+                Echelon.PLATOON -> Echelon.SECTION
+                Echelon.SECTION -> Echelon.SQUAD
                 Echelon.SQUAD, Echelon.TEAM, Echelon.NONE -> Echelon.TEAM
             }
 
@@ -154,44 +164,43 @@ class Orbat private constructor(
         /**
          * The ORBAT when the admin gives none: the Finnish public basic infantry company (jääkärikomppania), after the
          * Army's public *Jääkärijoukkueen ja -ryhmän käsikirja* 2018 and the owner's spec. Company 1K; the command
-         * platoon KNTOJ (command, recon, anti-tank, signals and forward observer squads); four rifle platoons 1J to 4J,
-         * each with three rifle squads of three patrols and a forward observer squad; the mortar platoon KRHJ (three fire
-         * squads and the tasoryhmä); and the support platoon HUOLJ (catering, two resupply, support services, maintenance
-         * and medical squads). Designations follow *Sotilasmerkistö ja -lyhenteet*: capitals, no full stops.
+         * platoon KNTOJ (the company's command squad KNTOR, and recon, anti-tank, signals and forward observer squads);
+         * four rifle platoons 1J to 4J, each with three rifle squads and a forward observer squad, no patrols yet; the
+         * mortar platoon KRHJ (three fire squads and the tasoryhmä); and the support platoon HUOLJ (catering, two
+         * resupply, support services, maintenance and medical squads). Every platoon's first squad is its johtoryhmä JOR.
+         * Designations and sizes follow *Sotilasmerkistö ja -lyhenteet*: capitals, no full stops; a squad (ryhmä) has
+         * two dots.
          */
         val FINNISH_RIFLE_COMPANY: Orbat =
             parse(
                 buildList {
                     add(line("k", "1K", Echelon.COMPANY, INFANTRY, null))
-                    add(line("k-knto", "KNTOJ", Echelon.PLATOON, INFANTRY, "k"))
-                    add(line("k-knto-kom", "KNTOR", Echelon.SQUAD, INFANTRY, "k-knto"))
-                    add(line("k-knto-tied", "TIEDR", Echelon.SQUAD, RECON, "k-knto"))
-                    add(line("k-knto-pst", "PSTR", Echelon.SQUAD, ANTI_TANK, "k-knto"))
-                    add(line("k-knto-vi", "VIESTIR", Echelon.SQUAD, SIGNAL, "k-knto"))
-                    add(line("k-knto-tj", "TJR", Echelon.SQUAD, OBSERVER, "k-knto"))
+                    platoon("k-knto", "KNTOJ", INFANTRY)
+                    add(squad("k-knto-kom", "KNTOR", COMMAND, "k-knto"))
+                    add(squad("k-knto-tied", "TIEDR", RECON, "k-knto"))
+                    add(squad("k-knto-pst", "PSTR", ANTI_TANK, "k-knto"))
+                    add(squad("k-knto-vi", "VIESTIR", SIGNAL, "k-knto"))
+                    add(squad("k-knto-tj", "TJR", OBSERVER, "k-knto"))
                     for (j in 1..4) {
-                        val platoon = "k-j$j"
-                        add(line(platoon, "${j}J", Echelon.PLATOON, INFANTRY, "k"))
-                        for (r in 1..3) {
-                            val squad = "$platoon-r$r"
-                            add(line(squad, "${r}R", Echelon.SQUAD, INFANTRY, platoon))
-                            (1..3).forEach { p -> add(line("$squad-p$p", "${p}P", Echelon.TEAM, INFANTRY, squad)) }
-                        }
-                        add(line("$platoon-tj", "TJR", Echelon.SQUAD, OBSERVER, platoon))
+                        val id = "k-j$j"
+                        platoon(id, "${j}J", INFANTRY)
+                        (1..3).forEach { r -> add(squad("$id-r$r", "${r}R", INFANTRY, id)) }
+                        add(squad("$id-tj", "TJR", OBSERVER, id))
                     }
-                    add(line("k-krh", "KRHJ", Echelon.PLATOON, MORTAR, "k"))
-                    (1..3).forEach { r -> add(line("k-krh-r$r", "${r}R", Echelon.SQUAD, MORTAR, "k-krh")) }
-                    add(line("k-krh-taso", "TASOR", Echelon.SQUAD, MORTAR, "k-krh"))
-                    add(line("k-huol", "HUOLJ", Echelon.PLATOON, SUPPORT, "k"))
-                    add(line("k-huol-muon", "MUONR", Echelon.SQUAD, CATERING, "k-huol"))
-                    (1..2).forEach { r -> add(line("k-huol-tayd$r", "${r}TÄYDR", Echelon.SQUAD, RESUPPLY, "k-huol")) }
-                    add(line("k-huol-hpalv", "HPALVR", Echelon.SQUAD, SERVICES, "k-huol"))
-                    add(line("k-huol-korj", "KORJR", Echelon.SQUAD, MAINTENANCE, "k-huol"))
-                    add(line("k-huol-laak", "LÄÄKR", Echelon.SQUAD, MEDICAL, "k-huol"))
+                    platoon("k-krh", "KRHJ", MORTAR)
+                    (1..3).forEach { r -> add(squad("k-krh-r$r", "${r}R", MORTAR, "k-krh")) }
+                    add(squad("k-krh-taso", "TASOR", MORTAR, "k-krh"))
+                    platoon("k-huol", "HUOLJ", SUPPORT)
+                    add(squad("k-huol-muon", "MUONR", CATERING, "k-huol"))
+                    (1..2).forEach { r -> add(squad("k-huol-tayd$r", "${r}TÄYDR", RESUPPLY, "k-huol")) }
+                    add(squad("k-huol-hpalv", "HPALVR", SERVICES, "k-huol"))
+                    add(squad("k-huol-korj", "KORJR", MAINTENANCE, "k-huol"))
+                    add(squad("k-huol-laak", "LÄÄKR", MEDICAL, "k-huol"))
                 }.joinToString("\n"),
             )
 
         // APP-6D land unit entities, from ATAK's 2525D table.
+        private const val COMMAND = "110000" // command and control
         private const val INFANTRY = "121100"
         private const val RECON = "121300"
         private const val ANTI_TANK = "120400"
@@ -212,6 +221,23 @@ class Orbat private constructor(
             entity: String,
             parent: String?,
         ) = "$id|$designation|${MilSymbol(Identity.FRIEND, SymbolSet.LAND_UNIT, entity, echelon).sidc}|${parent.orEmpty()}"
+
+        // A platoon of the company, its johtoryhmä first.
+        private fun MutableList<String>.platoon(
+            id: String,
+            designation: String,
+            entity: String,
+        ) {
+            add(line(id, designation, Echelon.PLATOON, entity, "k"))
+            add(squad("$id-jo", "JOR", COMMAND, id))
+        }
+
+        private fun squad(
+            id: String,
+            designation: String,
+            entity: String,
+            parent: String,
+        ) = line(id, designation, Echelon.SECTION, entity, parent)
 
         /**
          * Parses ORBAT-lite, one `<id>|<designation>|<APP-6D code>|<parent id or empty>` per line; blank or absent

@@ -44,7 +44,10 @@ enum class Identity(
     }
 }
 
-/** Echelon amplifier, APP-6D code digits 9 and 10. */
+/**
+ * Echelon amplifier, APP-6D code digits 9 and 10. Finnish units follow the SML: a ryhmä (squad) is [SECTION], two
+ * dots, and a partio (patrol, about three) is [SQUAD], one dot.
+ */
 enum class Echelon(
     internal val sidc: String,
 ) {

@@ -455,12 +455,14 @@ internal class MarkerPopup(
             ok
         }
 
-    /** The symbol drawn at each size: no words needed. */
+    /** The symbol drawn at each size, smallest first, named under it, so one dot reads Patrol and two Squad. */
     private fun chooseSize() =
         choose(SIZE_COLUMNS) { done ->
             labels.sizes.map { echelon ->
                 val sized = symbol.copy(echelon = echelon)
-                look.tile(sized.sidc, "", SIZE_ICON_DP, selected = echelon == symbol.echelon) { done { symbol = sized } }
+                look.tile(sized.sidc, labels.sizeName(echelon), SIZE_ICON_DP, selected = echelon == symbol.echelon) {
+                    done { symbol = sized }
+                }
             }
         }
 
@@ -761,7 +763,7 @@ internal class MarkerPopup(
         const val CHOICE_WIDTH_DP = 360
         const val ICON_DP = 64
         const val SIZE_ICON_DP = 40
-        const val SIZE_COLUMNS = 4
+        const val SIZE_COLUMNS = 3 // nine sizes, three by three
         const val NAME_MAX = 24
         const val MAX_PEOPLE = 11 // and "…": six rows
         const val NONE = "—"
