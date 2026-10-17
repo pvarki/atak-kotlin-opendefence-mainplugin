@@ -161,7 +161,7 @@
     <string name="orbat_delete">Delete</string>
     <string name="orbat_too_many">Too many units</string>
     <string name="orbat_empty_start">From one unit</string>
-    <string name="orbat_company">Rifle company (built-in)</string>
+    <string name="orbat_company">Infantry company (built-in)</string>
     <string name="favourites_add">Add type</string>
     <string name="favourites_full">At most 12 favourites</string>
     <string name="favourites_up">Move up</string>

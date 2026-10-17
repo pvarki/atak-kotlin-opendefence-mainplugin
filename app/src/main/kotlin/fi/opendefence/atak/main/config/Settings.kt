@@ -36,7 +36,8 @@ internal class Settings(
         }
 
     /** The admin's ORBAT, or a US rifle company when there is none. */
-    fun orbat(): Orbat = Orbat.parse(prefs.getString("${PREFIX}orbat", null), Orbat.US_RIFLE_COMPANY).also { skipped("orbat", it.skipped) }
+    fun orbat(): Orbat =
+        Orbat.parse(prefs.getString("${PREFIX}orbat", null), Orbat.FINNISH_RIFLE_COMPANY).also { skipped("orbat", it.skipped) }
 
     fun myUnitId(): String? = prefs.getString(MY_UNIT, null)
 

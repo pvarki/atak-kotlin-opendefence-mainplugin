@@ -179,7 +179,7 @@ internal class OrbatEditor(
         val buttons =
             listOf(
                 look.chip(context.getString(R.string.orbat_empty_start), { start(Orbat.EMPTY) }),
-                look.chip(context.getString(R.string.orbat_company), { start(Orbat.US_RIFLE_COMPANY) }),
+                look.chip(context.getString(R.string.orbat_company), { start(Orbat.FINNISH_RIFLE_COMPANY) }),
                 look.chip(context.getString(R.string.cancel), { choice.dismiss() }, Look.Kind.QUIET),
             )
         choice = look.sheet(look.grid(buttons, 1), WIDTH_DP)

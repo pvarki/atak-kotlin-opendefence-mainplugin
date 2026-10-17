@@ -45,25 +45,44 @@ class OrbatTest {
     }
 
     @Test
-    fun `the default is a US rifle company with one label per unit, APP-6 style`() {
-        val company = Orbat.US_RIFLE_COMPANY
+    fun `the default is the Finnish rifle company with one label per unit, APP-6 style`() {
+        val company = Orbat.FINNISH_RIFLE_COMPANY
         assertEquals(0, company.skipped)
-        assertEquals(1 + 3 + 3 * 4 + 3 * 3 * 2 + 1, company.units.size)
+        // 1K; KNTOJ and its five squads; 4 platoons of 3 squads of 3 patrols and a TJR; KRHJ and 4; HUOLJ and 6.
+        assertEquals(1 + 6 + 4 * (1 + 3 * (1 + 3) + 1) + 5 + 7, company.units.size)
         val labels = company.units.map(company::label)
         assertEquals(labels.size, labels.toSet().size)
-        assertTrue(listOf("1K", "1J", "1R/1J", "4R/3J", "2P/1R/1J", "Krh").all { it in labels })
+        val expected =
+            listOf("1K", "KNTOJ", "TJR/KNTOJ", "4J", "3R/4J", "TJR/1J", "3P/2R/1J", "KRHJ", "TASOR/KRHJ", "2TÄYDR/HUOLJ", "LÄÄKR/HUOLJ")
+        assertTrue(expected.all { it in labels }, (expected - labels.toSet()).toString())
         assertEquals(
             Echelon.TEAM,
             company.units
-                .first { company.label(it) == "2P/1R/1J" }
+                .first { company.label(it) == "3P/2R/1J" }
                 .symbol.echelon,
+        )
+        assertEquals(
+            "130800",
+            company.units
+                .first { company.label(it) == "1R/KRHJ" }
+                .symbol.entity,
+            "mortars",
         )
         assertEquals("k", company.root?.id)
     }
 
     @Test
+    fun `a new unit takes the next free number of its size`() {
+        val company = Orbat.FINNISH_RIFLE_COMPANY
+        assertEquals("5J", company.child(company.root).first, "not counting KNTOJ, KRHJ and HUOLJ")
+        assertEquals("4R", company.child(company.unit("k-j1")).first, "not counting the TJR")
+        val gap = company.remove("k-j2")
+        assertEquals("2J", gap.child(gap.root).first, "a gap is filled first")
+    }
+
+    @Test
     fun `blank text gives the fallback`() {
-        assertSame(Orbat.US_RIFLE_COMPANY, Orbat.parse(" \n", Orbat.US_RIFLE_COMPANY))
+        assertSame(Orbat.FINNISH_RIFLE_COMPANY, Orbat.parse(" \n", Orbat.FINNISH_RIFLE_COMPANY))
         assertTrue(Orbat.parse(null).units.isEmpty())
     }
 
@@ -123,7 +142,7 @@ class OrbatTest {
     @Test
     fun `an ORBAT goes out as text and comes back the same`() {
         assertEquals(orbat.units, Orbat.parse(orbat.format()).units)
-        assertEquals(Orbat.US_RIFLE_COMPANY.units, Orbat.parse(Orbat.US_RIFLE_COMPANY.format()).units)
+        assertEquals(Orbat.FINNISH_RIFLE_COMPANY.units, Orbat.parse(Orbat.FINNISH_RIFLE_COMPANY.format()).units)
     }
 
     @Test

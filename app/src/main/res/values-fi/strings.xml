@@ -160,7 +160,7 @@
     <string name="orbat_delete">Poista</string>
     <string name="orbat_too_many">Liikaa yksiköitä</string>
     <string name="orbat_empty_start">Yhdestä yksiköstä</string>
-    <string name="orbat_company">Kiväärikomppania (oletus)</string>
+    <string name="orbat_company">Jääkärikomppania (oletus)</string>
     <string name="favourites_add">Lisää tyyppi</string>
     <string name="favourites_full">Enintään 12 suosikkia</string>
     <string name="favourites_up">Ylemmäs</string>
