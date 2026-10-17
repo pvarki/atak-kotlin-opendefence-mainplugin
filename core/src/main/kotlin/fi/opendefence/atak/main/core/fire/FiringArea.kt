@@ -1,3 +1,4 @@
+// Package fire: direct-fire sectors, the firing areas of positions and the ground they see; no indirect fire.
 package fi.opendefence.atak.main.core.fire
 
 import kotlin.math.ceil

@@ -91,4 +91,31 @@ class MilSymbolTest {
         assertNull(fromSymbolTable("10032500001101000000", Identity.HOSTILE)) // a control measure
         assertNull(fromSymbolTable("1003101216121100123", Identity.HOSTILE))
     }
+
+    @Test
+    fun `identity from any TAK client's type, checked against its code`() {
+        val types =
+            mapOf(
+                "a-h-G-U-C-I" to Identity.HOSTILE,
+                "a-s-G" to Identity.HOSTILE,
+                "a-j-A" to Identity.HOSTILE,
+                "a-k-G-E" to Identity.HOSTILE,
+                "a-u-G" to Identity.UNKNOWN,
+                "a-p-S" to Identity.UNKNOWN,
+                "a-n-G" to Identity.NEUTRAL,
+                "a-f-G-U-C" to Identity.FRIEND,
+                "a-a-G" to Identity.FRIEND,
+                "a-h" to Identity.HOSTILE,
+            )
+        types.forEach { (type, identity) -> assertEquals(identity, Identity.fromCotType(type), type) }
+        listOf("", "a-", "a-o-G", "a-x-G", "a-hG", "b-m-p-s-m", "u-d-f", "A-h-G").forEach { assertNull(Identity.fromCotType(it), it) }
+        assertEquals(Identity.HOSTILE, Identity.fromCotType("a-h-G-U-C-I", infantry.sidc))
+        assertEquals(Identity.HOSTILE, Identity.fromCotType("b-m-p-s-m", "10062500001603000000"), "a control point tells by its code")
+        assertEquals(Identity.UNKNOWN, Identity.fromCotType("b-m-p-s-m", "10002500001603000000"), "pending is unknown")
+        assertEquals(Identity.FRIEND, Identity.fromCotType("a-f-G", "10021000001211000000"), "assumed friend is a friend")
+        assertEquals(Identity.HOSTILE, Identity.fromCotType("a-s-G", "10151000001211000000"), "a joker is hostile")
+        assertEquals(Identity.NEUTRAL, Identity.fromCotType("a-n-G", "not a code"), "a broken code tells nothing")
+        assertNull(Identity.fromCotType("a-f-G-U-C-I", infantry.sidc), "type and code disagree")
+        assertNull(Identity.fromCotType("b-m-p-s-m", "10092500001603000000"))
+    }
 }

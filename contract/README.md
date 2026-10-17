@@ -2,7 +2,8 @@
 
 What ODMain sends and accepts over TAK, for anyone building against it in any language: drone adapters, sensor
 gateways, the mission keeper. Version 1, unreleased. `:core`'s tests are the executable fixtures
-(`core/src/test/kotlin/…/item/OdmainDetailTest.kt`, `…/symbol/MilSymbolTest.kt`).
+(`core/src/test/kotlin/…/item/OdmainDetailTest.kt`, `…/item/RequestTest.kt`, `…/symbol/MilSymbolTest.kt`). The
+in-ATAK API for family plugins is in `IN-ATAK.md`.
 
 ## Rule one: standard CoT first
 
@@ -41,13 +42,16 @@ Receivers ignore unknown attributes and reject the whole detail if a known one i
 ## `<__odmain>`, kind `req` (request) and `ans` (answer)
 
 A request asks a role to act on a mark; the role answers. A device applies an answer only to a request it sent, and
-only as a legal next state: `snt` → `rcv` → `acc` or `rej`, `acc` → `don` (`rcv` may be skipped). Signatures arrive
-with Fires (S2); until then an answer proves nothing about who sent it (spike S0-3).
+only as a legal next state: `snt` → `rcv` → `acc` or `rej`, `acc` → `don` (`rcv` may be skipped).
 
-| Attribute | Kind  | Value                                               |
-| --------- | ----- | --------------------------------------------------- |
-| `v`, `k`  | both  | `1`, and `req` or `ans`                             |
-| `id`      | both  | request id, `[A-Za-z0-9._-]{1,32}`                  |
-| `r`       | `req` | what is asked: `fire`                               |
-| `t`       | `req` | uid of the mark it is about, same pattern as `id`   |
-| `s`       | `ans` | new state: `rcv`, `acc`, `rej`, `don` (never `snt`) |
+`req` and `ans` carry ODMain's own topics only, signed by ODMain's `:service` when the first one arrives (S4); until
+then an answer proves nothing about who sent it (spike S0-3). A family plugin's topics travel in that plugin's own CoT
+detail, never in `<__odmain>`.
+
+| Attribute | Kind  | Value                                                                    |
+| --------- | ----- | ------------------------------------------------------------------------ |
+| `v`, `k`  | both  | `1`, and `req` or `ans`                                                  |
+| `id`      | both  | request id, `[A-Za-z0-9._-]{1,32}`                                       |
+| `r`       | `req` | topic, what is asked: `[a-z][a-z0-9-]{0,15}`, e.g. `example`             |
+| `t`       | `req` | uid of the mark it is about, the CoT uid grammar `[A-Za-z0-9._:-]{1,64}` |
+| `s`       | `ans` | new state: `rcv`, `acc`, `rej`, `don` (never `snt`)                      |

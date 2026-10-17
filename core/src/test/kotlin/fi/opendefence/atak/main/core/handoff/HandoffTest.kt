@@ -1,0 +1,118 @@
+package fi.opendefence.atak.main.core.handoff
+
+import fi.opendefence.atak.main.core.item.Activity
+import fi.opendefence.atak.main.core.item.Topic
+import fi.opendefence.atak.main.core.symbol.Identity
+import fi.opendefence.atak.main.core.symbol.parseSidc
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class HandoffTest {
+    private val offer =
+        Offer(
+            provider = "fi.example.atak.drone",
+            topic = Topic("example"),
+            label = "Drone task",
+            app = "Drone",
+            symbol = parseSidc("10031000001219000000")!!,
+            accepts = setOf(Identity.HOSTILE),
+            appVersion = "1.0.0+261016",
+        )
+
+    private val snapshot =
+        Snapshot(
+            uid = "odmain-1",
+            type = "a-h-G-U-C-I",
+            sidc = "10061000141211000000",
+            name = "PANSSARI",
+            lat = 60.1,
+            lon = 24.9,
+            hae = 12.3,
+            ce = 5.0,
+            time = 1_792_000_000_000L,
+            own = true,
+            owner = "KARHU-2",
+            unit = "coy2-p1",
+            count = 3,
+            activity = Activity.MOVING,
+        )
+
+    @Test
+    fun `an offer is named by its provider and topic`() {
+        assertEquals("fi.example.atak.drone/example", offer.key)
+        assertEquals(HandoffApi.VERSION, offer.version)
+    }
+
+    @Test
+    fun `an offer refuses what the API does not allow`() {
+        val bad =
+            listOf<() -> Offer>(
+                { offer.copy(provider = "drone") },
+                { offer.copy(provider = "fi.example") },
+                { offer.copy(provider = "fi.Example.atak") },
+                { offer.copy(provider = "fi.example.atak." + "x".repeat(33)) },
+                { offer.copy(label = "") },
+                { offer.copy(label = "x".repeat(25)) },
+                { offer.copy(labelFi = "evil‮label") },
+                { offer.copy(app = "x".repeat(17)) },
+                { offer.copy(accepts = emptySet()) },
+                { offer.copy(roles = setOf("HQ,Medic")) },
+                { offer.copy(roles = setOf(" HQ")) },
+                { offer.copy(roles = setOf("")) },
+                { offer.copy(roles = (1..10).map { "Role $it" }.toSet()) }, // 70 characters joined: over one extra
+                { offer.copy(version = 0) },
+                { offer.copy(version = 1000) },
+                { offer.copy(appVersion = "1.0-beta") },
+            )
+        bad.forEachIndexed { i, build -> assertFailsWith<IllegalArgumentException>("case $i") { build() } }
+        assertEquals(9, offer.copy(roles = (1..9).map { "Role $it" }.toSet()).roles.size, "62 characters joined fit")
+    }
+
+    @Test
+    fun `a withdrawal names a provider`() {
+        assertEquals(null, Withdraw("fi.example.atak.drone").topic)
+        assertFailsWith<IllegalArgumentException> { Withdraw("not a provider") }
+    }
+
+    @Test
+    fun `a snapshot refuses what cannot be on the wire`() {
+        val bad =
+            listOf<() -> Snapshot>(
+                { snapshot.copy(uid = "has space") },
+                { snapshot.copy(uid = "x".repeat(65)) },
+                { snapshot.copy(type = "A-h-G") },
+                { snapshot.copy(type = "a-h-") },
+                { snapshot.copy(type = "a-" + "h".repeat(63)) },
+                { snapshot.copy(sidc = "1006100014121100000") },
+                { snapshot.copy(sidc = "1006100014121100000x") },
+                { snapshot.copy(name = "x".repeat(25)) },
+                { snapshot.copy(lat = 90.5) },
+                { snapshot.copy(lat = Double.NaN) },
+                { snapshot.copy(lon = -180.1) },
+                { snapshot.copy(lon = Double.POSITIVE_INFINITY) },
+                { snapshot.copy(hae = Double.NaN) },
+                { snapshot.copy(hae = 1e300) },
+                { snapshot.copy(ce = -1.0) },
+                { snapshot.copy(ce = 9_999_999.0) }, // CoT's unknown: null instead
+                { snapshot.copy(time = -1L) },
+                { snapshot.copy(owner = "bell\u0007") },
+                { snapshot.copy(unit = "no/slash") },
+                { snapshot.copy(count = 0) },
+            )
+        bad.forEachIndexed { i, build -> assertFailsWith<IllegalArgumentException>("case $i") { build() } }
+        val edges = Snapshot(uid = "x", type = "a-u-G", lat = -90.0, lon = 180.0, hae = -100_000.0, ce = 0.0, time = 0L, own = false)
+        assertEquals(-100_000.0, edges.hae)
+    }
+
+    @Test
+    fun `call ids and plugin versions have a grammar`() {
+        assertTrue(HandoffApi.isCall("0a".repeat(16)))
+        listOf("", "0A".repeat(16), "0a".repeat(16).drop(1), "g".repeat(32))
+            .forEach { assertFalse(HandoffApi.isCall(it), it) }
+        listOf("1", "1.0.0", "1.10.0+261013").forEach { assertTrue(HandoffApi.isVer(it), it) }
+        listOf("", "v1", "1.0-rc1", "1".repeat(17)).forEach { assertFalse(HandoffApi.isVer(it), it) }
+    }
+}

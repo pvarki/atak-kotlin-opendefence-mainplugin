@@ -146,3 +146,14 @@ repos:
         stages: [pre-commit]
         entry: 'actions/(upload-artifact|cache)(/[\w-]+)?@|gradle/actions/setup-gradle@|^\s*cache:|pull_request_target|workflow_run|secrets:\s*inherit|write-all|--scan\b|^\s*image:(?!\s*\S+@sha256:[0-9a-f]{64})'
         files: '^\.github/(workflows|actions)/'
+      # ODMain stays publishable: fire procedures belong to a provider plugin behind the hand-off (contract/IN-ATAK.md).
+      # Direct-fire basics that are public APP-6D or SALUTE (firing areas, Support by fire, Firing) are not matched.
+      # Identifier spellings count: requestFire, fire_mission, FDCs, fdcLink, toFdc.
+      - id: no-fires-terms
+        name: ODMain names no fire procedures
+        language: pygrep
+        stages: [pre-commit]
+        entry: 'call.?for.?fire|fire.?mission|adjust.?fire|fire.?for.?effect|fire.?direction|request.?fire|STANAG|AArtyP|\bASCA|\bFDC|(?-i:[a-z_](ASCA|Asca|FDC|Fdc))'
+        args: [--ignore-case]
+        types: [text]
+        files: "^(core|app|contract)/"

@@ -1,10 +1,22 @@
 package fi.opendefence.atak.main.core.item
 
-/** What a request asks for. */
-enum class RequestKind(
-    internal val wire: String,
+/** What a request asks for: a token, `[a-z][a-z0-9-]{0,15}`, e.g. `example`. */
+@JvmInline
+value class Topic(
+    val token: String,
 ) {
-    FIRE("fire"),
+    init {
+        require(isToken(token)) { "not a topic token" }
+    }
+
+    companion object {
+        private val TOKEN = Regex("[a-z][a-z0-9-]{0,15}")
+
+        fun isToken(text: String): Boolean = TOKEN.matches(text)
+
+        /** The topic, or null if [text] is not a token. It never throws. */
+        fun parse(text: String?): Topic? = text?.takeIf(::isToken)?.let(::Topic)
+    }
 }
 
 /** Where a request stands. SENT → RECEIVED → ACCEPTED or REJECTED; ACCEPTED → DONE. RECEIVED may be skipped. */
@@ -27,10 +39,10 @@ enum class RequestState(
         }
 }
 
-/** Asks a role to act on a mark, e.g. hand an enemy mark to the fire role. */
+/** Asks a role to act on a mark, under one of ODMain's own topics. */
 data class Request(
     val id: String,
-    val kind: RequestKind,
+    val topic: Topic,
     /** The uid of the mark the request is about. */
     val target: String,
 )
@@ -43,7 +55,7 @@ data class Answer(
 
 /**
  * The requests this device sent, and where each stands. An answer counts only if it matches a request we sent and is
- * a legal next state; anything else is dropped. Signatures (S0-3) arrive with Fires in S2.
+ * a legal next state; anything else is dropped. Signatures (S0-3) arrive with ODMain's first own topic (S4).
  */
 class SentRequests {
     private val states = mutableMapOf<String, RequestState>()
@@ -63,6 +75,7 @@ class SentRequests {
     }
 }
 
-private val ID = Regex("[A-Za-z0-9._:-]{1,64}")
+private val UID = Regex("[A-Za-z0-9._:-]{1,64}")
 
-internal fun isId(text: String?): Boolean = text != null && ID.matches(text)
+/** A CoT uid ODMain accepts: `[A-Za-z0-9._:-]{1,64}`, which fits ODMain's own 43-character `odmain-<UUID>` uids. */
+fun isUid(text: String): Boolean = UID.matches(text)

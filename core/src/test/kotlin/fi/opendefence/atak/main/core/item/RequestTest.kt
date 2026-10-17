@@ -2,17 +2,18 @@ package fi.opendefence.atak.main.core.item
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class RequestTest {
-    private val request = Request("odmain-req-1", RequestKind.FIRE, "odmain-enemy-3")
+    private val request = Request("odmain-req-1", Topic("example"), "odmain-enemy-3")
 
     @Test
     fun `encodes requests and answers to the wire contract`() {
         assertEquals(
-            mapOf("v" to "1", "k" to "req", "id" to "odmain-req-1", "r" to "fire", "t" to "odmain-enemy-3"),
+            mapOf("v" to "1", "k" to "req", "id" to "odmain-req-1", "r" to "example", "t" to "odmain-enemy-3"),
             OdmainDetail.encode(request),
         )
         assertEquals(
@@ -32,6 +33,21 @@ class RequestTest {
     }
 
     @Test
+    fun `a target is any CoT uid, a request id is shorter and plainer`() {
+        val uid = "odmain-00000000-0000-4000-8000-000000000001"
+        assertEquals(43, uid.length)
+        listOf(uid, "ANDROID-0000000000000001", "a:b.c_d-e", "x".repeat(64)).forEach {
+            val request = Request("odmain-req-1", Topic("example"), it)
+            assertEquals(request, OdmainDetail.decodeRequest(OdmainDetail.encode(request)), it)
+        }
+        val good = OdmainDetail.encode(request)
+        listOf(good + ("id" to "a".repeat(33)), good + ("id" to "a:b"), good + ("t" to "x".repeat(65)), good + ("t" to "a/b"))
+            .forEach { assertNull(OdmainDetail.decodeRequest(it), it.toString()) }
+        assertTrue(isUid(uid))
+        assertFalse(isUid(""))
+    }
+
+    @Test
     fun `rejects malformed requests and answers`() {
         val good = OdmainDetail.encode(request)
         listOf(
@@ -40,7 +56,13 @@ class RequestTest {
             good + ("id" to "has space"),
             good + ("id" to "<x>"),
             good + ("id" to "a".repeat(65)),
-            good + ("r" to "smoke"),
+            good - "r",
+            good + ("r" to "Example"),
+            good + ("r" to "1st"),
+            good + ("r" to "-x"),
+            good + ("r" to "a_b"),
+            good + ("r" to ""),
+            good + ("r" to "a".repeat(17)),
             good - "t",
             good + ("t" to ""),
             good + ("v" to "2"),
@@ -48,6 +70,13 @@ class RequestTest {
         val answer = OdmainDetail.encode(Answer("odmain-req-1", RequestState.DONE))
         listOf(answer + ("s" to "fired"), answer - "s", answer + ("id" to "bad id"), answer + ("k" to "req"))
             .forEach { assertNull(OdmainDetail.decodeAnswer(it), it.toString()) }
+    }
+
+    @Test
+    fun `a topic is a short lower-case token`() {
+        listOf("example", "a", "logistics-2", "a".repeat(16)).forEach { assertEquals(it, Topic.parse(it)?.token) }
+        listOf(null, "", "Logistics", "9a", "a b", "a.b", "a".repeat(17), "ä").forEach { assertNull(Topic.parse(it), it) }
+        assertFailsWith<IllegalArgumentException> { Topic("BAD") }
     }
 
     @Test

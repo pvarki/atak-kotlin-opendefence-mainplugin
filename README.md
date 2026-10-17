@@ -1,9 +1,9 @@
 # OpenDefence Main plugin (ODMain)
 
-An ATAK 5.6 plugin with the tools an infantry battlegroup uses on the map: mark the enemy, plan, request fire,
-engineer, drone, sensor and logistics tools, each showing a person only what matters to their mission. The plan of
-record is `MAIN-PLUGIN-CONCEPT.md` and `MAIN-PLUGIN-PLAN.md` in markdown-opendefence-pm. It uses the SDK's current
-plugin pattern (`IPlugin`, `IHostUIService`, `Pane`, `ToolbarItem`).
+An ATAK 5.6 plugin with the tools an infantry battlegroup uses on the map: mark the enemy, plan, engineer, drone,
+sensor and logistics tools, each showing a person only what matters to their mission. The plan of record is
+`MAIN-PLUGIN-CONCEPT.md` and `MAIN-PLUGIN-PLAN.md` in markdown-opendefence-pm. It uses the SDK's current plugin
+pattern (`IPlugin`, `IHostUIService`, `Pane`, `ToolbarItem`).
 
 - `:core` is plain Kotlin with no SDK, so public CI can build, test and measure it.
 - `:app` is the ATAK edge. It needs the ATAK SDK, which may not be redistributed.

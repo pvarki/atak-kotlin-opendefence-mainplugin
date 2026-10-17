@@ -1,0 +1,150 @@
+package fi.opendefence.atak.main.core.handoff
+
+import fi.opendefence.atak.main.core.config.ConfigText
+import fi.opendefence.atak.main.core.item.Activity
+import fi.opendefence.atak.main.core.item.Topic
+import fi.opendefence.atak.main.core.item.isUid
+import fi.opendefence.atak.main.core.symbol.Identity
+import fi.opendefence.atak.main.core.symbol.MilSymbol
+
+/**
+ * A family plugin's offer to act on marks under one [topic]: what ODMain shows on the radial, the dock and in WORKS
+ * WITH. It only ever adds an entry to ODMain's own UI; nothing happens without the user's tap.
+ */
+data class Offer(
+    /** The provider's id, e.g. its package name. */
+    val provider: String,
+    val topic: Topic,
+    val label: String,
+    val labelFi: String? = null,
+    /** The provider's name as WORKS WITH shows it. */
+    val app: String,
+    val symbol: MilSymbol,
+    /** The identities of the marks it takes. */
+    val accepts: Set<Identity>,
+    /** The ATAK roles that see the entry; empty for every role. It gates the UI only. */
+    val roles: Set<String> = emptySet(),
+    /** The in-ATAK API version the provider speaks. */
+    val version: Int = HandoffApi.VERSION,
+    /** The provider's own version. */
+    val appVersion: String,
+) {
+    init {
+        require(isProvider(provider)) { "not a provider id" }
+        require(ConfigText.isLabel(label) && (labelFi == null || ConfigText.isLabel(labelFi))) { "not a label" }
+        require(ConfigText.isLabel(app) && app.length <= MAX_APP) { "not an app name" }
+        require(accepts.isNotEmpty()) { "takes no marks" }
+        require(roles.all(::isRole) && roles.joinToString(",").length <= HandoffApi.MAX_VALUE) { "not ATAK roles" }
+        require(version in 1..HandoffApi.MAX_VERSION) { "not an API version" }
+        require(HandoffApi.isVer(appVersion)) { "not a version" }
+    }
+
+    /** Names the offer among all of them, e.g. for the one used last. */
+    val key: String get() = "$provider/${topic.token}"
+
+    companion object {
+        const val MAX_APP = 16
+        private const val MAX_PROVIDER = 48
+        private val PROVIDER = Regex("[a-z][a-z0-9_]*(\\.[a-z0-9_]+){2,}")
+
+        fun isProvider(text: String): Boolean = text.length <= MAX_PROVIDER && PROVIDER.matches(text)
+
+        private fun isRole(text: String): Boolean = ConfigText.isLabel(text) && ',' !in text && text.trim() == text
+    }
+}
+
+/** A provider takes back its offer under [topic], or all its offers when [topic] is null. */
+data class Withdraw(
+    val provider: String,
+    val topic: Topic? = null,
+) {
+    init {
+        require(Offer.isProvider(provider)) { "not a provider id" }
+    }
+}
+
+/**
+ * A mark as the user saw it when they tapped: what the provider acts on, whatever happens to the live mark later.
+ * Optional fields are null when unknown.
+ */
+data class Snapshot(
+    val uid: String,
+    /** The CoT type, e.g. `a-h-G-U-C-I`. */
+    val type: String,
+    /** The 20-digit APP-6D code from `<__milicon>`. */
+    val sidc: String? = null,
+    val name: String? = null,
+    val lat: Double,
+    val lon: Double,
+    /** Height above the ellipsoid, metres. */
+    val hae: Double? = null,
+    /** Circular error, metres. */
+    val ce: Double? = null,
+    /** When the mark was last updated, epoch milliseconds. */
+    val time: Long,
+    /** Whether this device placed it. */
+    val own: Boolean,
+    /** The callsign of who keeps it, from a validated `__odmain` detail. */
+    val owner: String? = null,
+    /** The ORBAT unit, from a validated `__odmain` detail. */
+    val unit: String? = null,
+    val count: Int? = null,
+    val activity: Activity? = null,
+) {
+    init {
+        require(isUid(uid)) { "not a uid" }
+        require(type.length <= HandoffApi.MAX_VALUE && TYPE.matches(type)) { "not a CoT type" }
+        require(sidc == null || (sidc.length == SIDC_LENGTH && sidc.all { it in '0'..'9' })) { "not a code" }
+        require(name == null || ConfigText.isLabel(name)) { "not a name" }
+        // Range checks also refuse NaN and the infinities.
+        require(lat in -90.0..90.0 && lon in -180.0..180.0) { "not a position" }
+        require(hae == null || hae in -MAX_METRES..MAX_METRES) { "height out of range" }
+        require(ce == null || ce in 0.0..MAX_METRES) { "error out of range" }
+        require(time >= 0) { "not a time" }
+        require(owner == null || ConfigText.isLabel(owner)) { "owner is a callsign" }
+        require(unit == null || ConfigText.isId(unit)) { "unit is an ORBAT id" }
+        require(count == null || count in 1..999) { "count out of range" }
+    }
+
+    private companion object {
+        const val SIDC_LENGTH = 20
+        const val MAX_METRES = 100_000.0
+        val TYPE = Regex("[a-z](-[A-Za-z0-9]+)*")
+    }
+}
+
+/** A hand-off ODMain issued: [id] is the `call` its result must name. */
+data class Call(
+    val id: String,
+    val provider: String,
+    val topic: Topic,
+    /** The uid of the mark handed off. */
+    val uid: String,
+    /** The API version of the offer it answers. */
+    val version: Int,
+    /** When it went out, by the registry's clock. */
+    val started: Long,
+)
+
+/** What became of a hand-off, as the provider reports it. */
+enum class CallState(
+    internal val wire: String,
+) {
+    /** The provider's sheet is up. */
+    OPEN("open"),
+
+    /** The user closed it without sending. */
+    CANCEL("cancel"),
+
+    /** The user sent. */
+    SENT("sent"),
+
+    /** The provider will not act on this mark. */
+    REFUSED("refused"),
+}
+
+/** The provider's report on a [call]. */
+data class CallResult(
+    val call: String,
+    val state: CallState,
+)

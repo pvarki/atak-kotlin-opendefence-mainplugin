@@ -46,6 +46,8 @@ from the unreleased harness branch.
   `AbstractPlugin`, `DropDownMapComponent` or `DropDownReceiver`: the SDK keeps them for migration only.
 - Do not copy: the ATAK SDK samples (SDK licence section 6), the GPL-3.0 atak-civ examples, or XVoice build files.
 - Tripwire: `git grep -nE '^import (androidx?|dalvik|com\.atak|com\.atakmap|gov\.tak)\.' -- core/` prints nothing.
+- Fires stay out: a provider plugin owns fire procedures through the hand-off (`contract/IN-ATAK.md`), and the
+  `no-fires-terms` hook refuses their terms in `core/`, `app/` and `contract/`.
 
 ## Crown jewels
 

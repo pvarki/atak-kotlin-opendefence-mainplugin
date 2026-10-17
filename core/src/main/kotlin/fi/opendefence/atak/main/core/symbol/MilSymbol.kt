@@ -9,6 +9,39 @@ enum class Identity(
     FRIEND('3', 'f'),
     NEUTRAL('4', 'n'),
     HOSTILE('6', 'h'),
+    ;
+
+    companion object {
+        /**
+         * A mark's identity, from any TAK client: its CoT type's second atom (`h`, `s`, `j` and `k` hostile, `u` and
+         * `p` unknown, `n` neutral, `f` and `a` friend), and the identity digit of its 20-digit APP-6D [sidc], if it
+         * has one. Null when neither tells, or when the two disagree.
+         */
+        fun fromCotType(
+            type: String,
+            sidc: String? = null,
+        ): Identity? {
+            val atom = type.takeIf { it.length >= 3 && it.startsWith("a-") && (it.length == 3 || it[3] == '-') }?.get(2)
+            val byType =
+                when (atom) {
+                    'h', 's', 'j', 'k' -> HOSTILE
+                    'u', 'p' -> UNKNOWN
+                    'n' -> NEUTRAL
+                    'f', 'a' -> FRIEND
+                    else -> null
+                }
+            val digit = sidc?.takeIf { it.length == 20 && it.all { c -> c in '0'..'9' } }?.get(3)
+            val byCode =
+                when (digit) {
+                    '0', '1' -> UNKNOWN
+                    '2', '3' -> FRIEND
+                    '4' -> NEUTRAL
+                    '5', '6' -> HOSTILE
+                    else -> null
+                }
+            return if (byType == null || byCode == null || byType == byCode) byType ?: byCode else null
+        }
+    }
 }
 
 /** Echelon amplifier, APP-6D code digits 9 and 10. */

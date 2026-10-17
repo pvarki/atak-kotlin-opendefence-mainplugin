@@ -1,7 +1,7 @@
 <resources>
     <string name="app_name" translatable="false">OpenDefence Main</string>
     <!-- ATAK requires a single line. -->
-    <string name="app_desc">OpenDefence infantry tools: mark the enemy, plan and request fire in a few taps.</string>
+    <string name="app_desc">OpenDefence infantry tools: mark the enemy and plan in a few taps.</string>
     <string name="enemy">Enemy</string>
     <string name="friendly">Friendly</string>
     <string name="kind_unit">Unit</string>

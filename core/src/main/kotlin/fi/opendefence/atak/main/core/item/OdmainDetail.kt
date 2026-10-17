@@ -50,7 +50,7 @@ object OdmainDetail {
     private const val MAX_VALUE_LENGTH = 64
 
     fun encode(request: Request): Map<String, String> =
-        mapOf("v" to VERSION, "k" to REQUEST, "id" to request.id, "r" to request.kind.wire, "t" to request.target)
+        mapOf("v" to VERSION, "k" to REQUEST, "id" to request.id, "r" to request.topic.token, "t" to request.target)
 
     fun encode(answer: Answer): Map<String, String> =
         mapOf(
@@ -62,16 +62,16 @@ object OdmainDetail {
 
     fun decodeRequest(attributes: Map<String, String>): Request? {
         if (!wellFormed(attributes, REQUEST)) return null
-        val id = attributes["id"]?.takeIf(::isId) ?: return null
-        val kind = RequestKind.entries.firstOrNull { it.wire == attributes["r"] } ?: return null
-        val target = attributes["t"]?.takeIf(::isId) ?: return null
-        return Request(id, kind, target)
+        val id = attributes["id"]?.takeIf(ConfigText::isId) ?: return null
+        val topic = Topic.parse(attributes["r"]) ?: return null
+        val target = attributes["t"]?.takeIf(::isUid) ?: return null
+        return Request(id, topic, target)
     }
 
     /** SENT is never an answer: only the requester's own device sets it. */
     fun decodeAnswer(attributes: Map<String, String>): Answer? {
         if (!wellFormed(attributes, ANSWER)) return null
-        val id = attributes["id"]?.takeIf(::isId) ?: return null
+        val id = attributes["id"]?.takeIf(ConfigText::isId) ?: return null
         val state = RequestState.entries.firstOrNull { it.wire == attributes["s"] && it != RequestState.SENT } ?: return null
         return Answer(id, state)
     }

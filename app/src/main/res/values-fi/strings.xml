@@ -1,7 +1,7 @@
 <resources>
     <!-- Finnish, selectable (concept §2, decision 3). app_name is a product name and is not translated. -->
     <!-- ATAK requires a single line. -->
-    <string name="app_desc">OpenDefence-jalkaväkityökalut: merkitse vihollinen, suunnittele ja pyydä tulta muutamalla napautuksella.</string>
+    <string name="app_desc">OpenDefence-jalkaväkityökalut: merkitse vihollinen ja suunnittele muutamalla napautuksella.</string>
     <string name="enemy">Vihollinen</string>
     <string name="friendly">Omat</string>
     <string name="kind_unit">Yksikkö</string>

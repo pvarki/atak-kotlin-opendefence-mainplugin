@@ -1,0 +1,314 @@
+package fi.opendefence.atak.main.core.handoff
+
+import fi.opendefence.atak.main.core.item.Topic
+import fi.opendefence.atak.main.core.symbol.Identity
+import fi.opendefence.atak.main.core.symbol.parseSidc
+import java.util.Locale
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class HandoffRegistryTest {
+    private var now = 1_000L
+    private var issued = 0
+    private var nextId: () -> String = { "%032x".format(Locale.ROOT, ++issued) }
+    private val registry = HandoffRegistry({ now }, { nextId() })
+
+    private fun offer(
+        provider: String = "fi.example.atak.drone",
+        topic: String = "example",
+        label: String = "Drone task",
+        accepts: Set<Identity> = setOf(Identity.HOSTILE, Identity.UNKNOWN),
+        roles: Set<String> = emptySet(),
+        version: Int = 1,
+    ) = Offer(provider, Topic(topic), label, null, "Drone", parseSidc("10031000001219000000")!!, accepts, roles, version, "1.0.0")
+
+    private fun result(
+        call: Call,
+        state: CallState,
+    ) = registry.result(CallResult(call.id, state))
+
+    @Test
+    fun `takes offers and their repeats, and withdraws one topic or all`() {
+        val a = offer()
+        val b = offer(topic = "second", label = "Second")
+        assertEquals(Verdict.TAKEN, registry.offer(a))
+        assertEquals(Verdict.TAKEN, registry.offer(b))
+        assertEquals(Verdict.TAKEN, registry.offer(a), "a repeat refreshes")
+        assertEquals(listOf(a, b), registry.offers)
+        registry.withdraw(Withdraw(a.provider, Topic("second")))
+        assertEquals(listOf(a), registry.offers)
+        registry.withdraw(Withdraw("fi.example.atak.other"))
+        assertEquals(listOf(a), registry.offers)
+        registry.withdraw(Withdraw(a.provider))
+        assertEquals(emptyList(), registry.offers)
+        assertEquals(Verdict.TAKEN, registry.offer(a.copy(label = "Changed")), "after WITHDRAW anyone may take the id")
+    }
+
+    @Test
+    fun `a topic's label and symbol hold until withdrawn, and the rest updates in place`() {
+        val first = offer()
+        val second = offer(topic = "second", label = "Second")
+        registry.offer(first)
+        registry.offer(second)
+        listOf(
+            first.copy(label = "Impostor"),
+            first.copy(labelFi = "Huijari"),
+            first.copy(symbol = parseSidc("10061000001219000000")!!),
+        ).forEach { assertEquals(Verdict.CLAIMED, registry.offer(it), it.toString()) }
+        assertEquals(listOf(first, second), registry.offers)
+        val updated = first.copy(app = "Drone 2", appVersion = "2.0.0", accepts = setOf(Identity.FRIEND), roles = setOf("HQ"))
+        assertEquals(Verdict.TAKEN, registry.offer(updated), "an updated provider that never withdrew")
+        assertEquals(listOf(updated, second), registry.offers, "in arrival order")
+    }
+
+    @Test
+    fun `caps providers, topics and offers`() {
+        (1..4).forEach { assertEquals(Verdict.TAKEN, registry.offer(offer(provider = "fi.example.p$it"))) }
+        assertEquals(Verdict.FULL, registry.offer(offer(provider = "fi.example.p5")), "a fifth provider")
+        (1..3).forEach { assertEquals(Verdict.TAKEN, registry.offer(offer(provider = "fi.example.p1", topic = "t$it"))) }
+        assertEquals(Verdict.FULL, registry.offer(offer(provider = "fi.example.p1", topic = "t4")), "a fifth topic")
+        assertEquals(Verdict.TAKEN, registry.offer(offer(provider = "fi.example.p2", topic = "t1")))
+        assertEquals(8, registry.offers.size)
+        assertEquals(Verdict.FULL, registry.offer(offer(provider = "fi.example.p3", topic = "t1")), "a ninth offer")
+    }
+
+    @Test
+    fun `more than ten new offers a minute from one provider are ignored for that minute`() {
+        val held = (1..4).map { offer(topic = "t$it", label = "T$it") }
+        held.forEach { assertEquals(Verdict.TAKEN, registry.offer(it)) }
+        (5..10).forEach { assertEquals(Verdict.FULL, registry.offer(offer(topic = "t$it"))) }
+        assertEquals(Verdict.RATE, registry.offer(offer(topic = "t11")))
+        assertEquals(Verdict.DROPPED, registry.offer(offer(topic = "t12")), "reported once")
+        assertEquals(Verdict.TAKEN, registry.offer(held[0]), "a repeat of an offer held is free")
+        registry.withdraw(Withdraw(held[0].provider, held[0].topic))
+        assertEquals(Verdict.DROPPED, registry.offer(held[0]))
+        assertEquals(Verdict.TAKEN, registry.offer(offer(provider = "fi.example.atak.other")), "others are not held back")
+        now += 60_000
+        assertEquals(Verdict.TAKEN, registry.offer(held[0]))
+    }
+
+    @Test
+    fun `a provider answering every discover with all its topics is never held back`() {
+        val topics = (1..HandoffRegistry.MAX_TOPICS).map { offer(topic = "t$it", label = "T$it") }
+        repeat(HandoffRegistry.MAX_OFFERS_PER_MINUTE) { topics.forEach { assertEquals(Verdict.TAKEN, registry.offer(it)) } }
+        registry.withdraw(Withdraw(topics[0].provider))
+        topics.forEach { assertEquals(Verdict.TAKEN, registry.offer(it), "a reload in the same minute") }
+        assertEquals(topics, registry.offers)
+    }
+
+    @Test
+    fun `a flood of provider ids leaves bounded state`() {
+        (1..16).forEach { registry.offer(offer(provider = "fi.example.p$it")) }
+        assertEquals(Verdict.DROPPED, registry.offer(offer(provider = "fi.example.p17")))
+        now += 60_000
+        assertEquals(Verdict.FULL, registry.offer(offer(provider = "fi.example.p17")))
+    }
+
+    @Test
+    fun `offers outside the versions are ignored and named in works-with`() {
+        val registry = HandoffRegistry({ now }, { nextId() }, versions = 2..3)
+        assertEquals(Verdict.TAKEN, registry.offer(offer(version = 2)), "v-1 still works")
+        val old = offer(provider = "fi.example.old", version = 1)
+        val new = offer(provider = "fi.example.new", version = 4)
+        assertEquals(Verdict.VERSION, registry.offer(old))
+        assertEquals(Verdict.DROPPED, registry.offer(old.copy(provider = "fi.example.old2")), "reported once per version")
+        assertEquals(Verdict.VERSION, registry.offer(new))
+        assertEquals(Verdict.TAKEN, registry.offer(offer(version = 3)), "a provider moves to another version ODMain speaks")
+        assertEquals(
+            listOf(Health.READY, Health.UPDATE_PROVIDER, Health.UPDATE_PROVIDER, Health.UPDATE_ODMAIN),
+            registry.entries().map { it.health },
+        )
+        assertEquals(Verdict.TAKEN, registry.offer(old.copy(version = 3)), "an update clears the row")
+        val providers = registry.entries().map { it.offer.provider }
+        assertEquals(listOf("fi.example.atak.drone", "fi.example.old", "fi.example.old2", "fi.example.new"), providers)
+        assertEquals(Health.READY, registry.entries()[1].health)
+    }
+
+    @Test
+    fun `offers for a mark follow identity and role, the last used first`() {
+        val a = offer(provider = "fi.example.a", accepts = setOf(Identity.HOSTILE))
+        val b = offer(provider = "fi.example.b", accepts = setOf(Identity.HOSTILE, Identity.UNKNOWN))
+        val c = offer(provider = "fi.example.c", accepts = setOf(Identity.HOSTILE), roles = setOf("HQ"))
+        listOf(a, b, c).forEach(registry::offer)
+        assertEquals(listOf(a, b), registry.offersFor(Identity.HOSTILE, "Team Member", null))
+        assertEquals(listOf(a, b), registry.offersFor(Identity.HOSTILE, null, null))
+        assertEquals(listOf(a, b, c), registry.offersFor(Identity.HOSTILE, "HQ", "stale/value"))
+        assertEquals(listOf(c, a, b), registry.offersFor(Identity.HOSTILE, "HQ", c.key))
+        assertEquals(listOf(b), registry.offersFor(Identity.UNKNOWN, "HQ", a.key))
+        assertEquals(emptyList(), registry.offersFor(Identity.FRIEND, "HQ", null))
+        assertEquals(emptyList(), HandoffRegistry({ now }, { nextId() }).offersFor(Identity.HOSTILE, "HQ", null), "no provider, no entry")
+    }
+
+    @Test
+    fun `one call in flight per mark until open, an end or the timeout`() {
+        val a = offer()
+        registry.offer(a)
+        val first = assertNotNull(registry.begin("odmain-1", a))
+        assertEquals(Call("%032x".format(Locale.ROOT, 1), a.provider, a.topic, "odmain-1", 1, now), first)
+        assertNull(registry.begin("odmain-1", a), "a double tap")
+        assertNotNull(registry.begin("odmain-2", a), "another mark")
+        result(first, CallState.OPEN)
+        val second = assertNotNull(registry.begin("odmain-1", a), "open frees the mark")
+        result(second, CallState.REFUSED)
+        val third = assertNotNull(registry.begin("odmain-1", a))
+        now += HandoffRegistry.OPEN_TIMEOUT_MS
+        assertTrue(registry.overdue(third.id))
+        assertNotNull(registry.begin("odmain-1", a), "a miss frees the mark: try again")
+    }
+
+    @Test
+    fun `begins only for a live offer, a valid uid and a fresh call id`() {
+        val a = offer()
+        assertNull(registry.begin("odmain-1", a), "not offered")
+        registry.offer(a)
+        assertNull(registry.begin("has space", a))
+        nextId = { "not hex" }
+        assertNull(registry.begin("odmain-1", a))
+        nextId = { "0a".repeat(16) }
+        assertNotNull(registry.begin("odmain-1", a))
+        assertNull(registry.begin("odmain-2", a), "the id is taken")
+    }
+
+    @Test
+    fun `results count only for calls issued, once per state`() {
+        val a = offer()
+        registry.offer(a)
+        val call = assertNotNull(registry.begin("odmain-1", a))
+        assertNull(registry.result(CallResult("0b".repeat(16), CallState.OPEN)), "never issued")
+        assertTrue(registry.waiting(call.id))
+        assertEquals(call, result(call, CallState.OPEN))
+        assertFalse(registry.waiting(call.id))
+        assertNull(result(call, CallState.OPEN), "open repeats")
+        assertEquals(call, result(call, CallState.SENT))
+        assertNull(result(call, CallState.SENT), "the call ended")
+        assertNull(result(call, CallState.CANCEL))
+        assertFalse(registry.waiting(call.id))
+        assertFalse(registry.overdue(call.id))
+    }
+
+    @Test
+    fun `a call is overdue once, after the timeout`() {
+        val a = offer()
+        registry.offer(a)
+        val call = assertNotNull(registry.begin("odmain-1", a))
+        now += HandoffRegistry.SLOW_MS
+        assertTrue(registry.waiting(call.id))
+        assertFalse(registry.overdue(call.id), "too early")
+        now += HandoffRegistry.OPEN_TIMEOUT_MS
+        assertTrue(registry.overdue(call.id))
+        assertFalse(registry.overdue(call.id), "counted once")
+        assertEquals(Health.NOT_ANSWERING, registry.entries().single().health)
+        assertEquals(call, result(call, CallState.OPEN), "a late open counts")
+        assertEquals(Health.READY, registry.entries().single().health)
+    }
+
+    @Test
+    fun `three misses in a row drop the provider, and an offer brings it back`() {
+        val a = offer()
+        val b = offer(topic = "second", label = "Second")
+        registry.offer(a)
+        registry.offer(b)
+        repeat(3) { i ->
+            val call = assertNotNull(registry.begin("odmain-$i", a))
+            assertEquals(2, registry.offers.size)
+            registry.offer(a) // its reply to DISCOVER does not clear the count
+            now += HandoffRegistry.OPEN_TIMEOUT_MS
+            assertTrue(registry.overdue(call.id))
+        }
+        assertEquals(emptyList(), registry.offers)
+        assertNull(registry.begin("odmain-9", a))
+        assertEquals(Verdict.TAKEN, registry.offer(a))
+        assertEquals(Health.READY, registry.entries().single().health)
+    }
+
+    @Test
+    fun `a dropped provider comes back with a clean count`() {
+        val a = offer()
+        registry.offer(a)
+        repeat(2) {
+            val call = assertNotNull(registry.begin("odmain-$it", a))
+            now += HandoffRegistry.OPEN_TIMEOUT_MS
+            registry.overdue(call.id)
+        }
+        val x = assertNotNull(registry.begin("odmain-x", a))
+        assertNotNull(registry.begin("odmain-y", a))
+        now += HandoffRegistry.OPEN_TIMEOUT_MS
+        assertTrue(registry.overdue(x.id))
+        assertEquals(emptyList(), registry.offers)
+        registry.offer(a)
+        assertNotNull(registry.begin("odmain-z", a), "odmain-y ended with the drop and is not a miss")
+        assertEquals(Health.READY, registry.entries().single().health)
+    }
+
+    @Test
+    fun `a drop in the sweep at a tap ends the provider's other overdue calls`() {
+        val a = offer()
+        registry.offer(a)
+        repeat(2) {
+            val call = assertNotNull(registry.begin("odmain-$it", a))
+            now += HandoffRegistry.OPEN_TIMEOUT_MS
+            registry.overdue(call.id)
+        }
+        assertNotNull(registry.begin("odmain-x", a))
+        assertNotNull(registry.begin("odmain-y", a))
+        now += HandoffRegistry.OPEN_TIMEOUT_MS
+        assertNull(registry.begin("odmain-z", a), "odmain-x is the third miss")
+        assertEquals(emptyList(), registry.offers)
+        registry.offer(a)
+        assertEquals(Health.READY, registry.entries().single().health, "odmain-y is not a miss")
+        repeat(2) {
+            val call = assertNotNull(registry.begin("odmain-$it", a))
+            now += HandoffRegistry.OPEN_TIMEOUT_MS
+            registry.overdue(call.id)
+        }
+        assertEquals(listOf(a), registry.offers, "three fresh misses to drop again")
+    }
+
+    @Test
+    fun `a call in flight at withdraw ends with its offer`() {
+        val a = offer()
+        val b = offer(topic = "second", label = "Second")
+        registry.offer(a)
+        registry.offer(b)
+        val toA = assertNotNull(registry.begin("odmain-1", a))
+        val toB = assertNotNull(registry.begin("odmain-2", b))
+        registry.withdraw(Withdraw(a.provider, a.topic))
+        assertFalse(registry.waiting(toA.id))
+        assertTrue(registry.waiting(toB.id), "another topic's call still waits")
+        registry.withdraw(Withdraw(a.provider))
+        registry.offer(a) // the provider reloaded
+        now += HandoffRegistry.OPEN_TIMEOUT_MS
+        assertFalse(registry.overdue(toA.id))
+        assertFalse(registry.overdue(toB.id))
+        assertEquals(Health.READY, registry.entries().single().health)
+        assertNotNull(registry.begin("odmain-1", a), "the mark is free")
+    }
+
+    @Test
+    fun `a lost timer still counts the miss at the next tap`() {
+        val a = offer()
+        registry.offer(a)
+        assertNotNull(registry.begin("odmain-1", a))
+        now += HandoffRegistry.OPEN_TIMEOUT_MS
+        assertNotNull(registry.begin("odmain-1", a))
+        assertEquals(Health.NOT_ANSWERING, registry.entries().single().health)
+    }
+
+    @Test
+    fun `withdrawing clears the count, and old calls are forgotten`() {
+        val a = offer()
+        registry.offer(a)
+        val first = assertNotNull(registry.begin("odmain-0", a))
+        now += HandoffRegistry.OPEN_TIMEOUT_MS
+        registry.overdue(first.id)
+        registry.withdraw(Withdraw(a.provider))
+        registry.offer(a)
+        assertEquals(Health.READY, registry.entries().single().health)
+        (1..16).forEach { assertNotNull(registry.begin("odmain-$it", a)) }
+        assertNull(result(first, CallState.OPEN), "the oldest of 17 calls is gone")
+    }
+}

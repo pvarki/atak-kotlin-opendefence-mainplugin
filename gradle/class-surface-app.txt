@@ -598,6 +598,7 @@ java/lang/NoSuchFieldError
 java/lang/Number
 java/lang/Number.doubleValue
 java/lang/Number.intValue
+java/lang/Number.longValue
 java/lang/Object
 java/lang/Object.<init>
 java/lang/Object.clone
@@ -665,9 +666,14 @@ java/util/Iterator.hasNext
 java/util/Iterator.next
 java/util/LinkedHashMap
 java/util/LinkedHashMap.<init>
+java/util/LinkedHashMap.get
+java/util/LinkedHashMap.keySet
 java/util/LinkedHashMap.put
+java/util/LinkedHashMap.remove
 java/util/LinkedHashMap.size
 java/util/LinkedHashMap.values
+java/util/LinkedHashSet
+java/util/LinkedHashSet.<init>
 java/util/List
 java/util/List.add
 java/util/List.clear
@@ -677,6 +683,7 @@ java/util/List.indexOf
 java/util/List.isEmpty
 java/util/List.iterator
 java/util/List.remove
+java/util/List.set
 java/util/List.size
 java/util/List.subList
 java/util/Locale
@@ -691,14 +698,17 @@ java/util/Map.get
 java/util/Map.isEmpty
 java/util/Map.keySet
 java/util/Map.put
+java/util/Map.remove
 java/util/Map.size
 java/util/Map.values
 java/util/NoSuchElementException
 java/util/NoSuchElementException.<init>
 java/util/Set
+java/util/Set.add
 java/util/Set.contains
 java/util/Set.isEmpty
 java/util/Set.iterator
+java/util/Set.size
 java/util/UUID
 java/util/UUID.randomUUID
 java/util/logging/Level
@@ -730,6 +740,7 @@ java/util/zip/ZipOutputStream.write
 kotlin/NoWhenBranchMatchedException
 kotlin/NoWhenBranchMatchedException.<init>
 kotlin/Pair
+kotlin/Pair.<init>
 kotlin/Pair.component1
 kotlin/Pair.component2
 kotlin/Pair.getFirst
@@ -766,6 +777,7 @@ kotlin/collections/CollectionsKt.listOfNotNull
 kotlin/collections/CollectionsKt.minWithOrThrow
 kotlin/collections/CollectionsKt.mutableListOf
 kotlin/collections/CollectionsKt.plus
+kotlin/collections/CollectionsKt.removeAll
 kotlin/collections/CollectionsKt.removeLastOrNull
 kotlin/collections/CollectionsKt.reversed
 kotlin/collections/CollectionsKt.singleOrNull
@@ -775,6 +787,7 @@ kotlin/collections/CollectionsKt.sortedWith
 kotlin/collections/CollectionsKt.sumOfDouble
 kotlin/collections/CollectionsKt.take
 kotlin/collections/CollectionsKt.takeLast
+kotlin/collections/CollectionsKt.throwCountOverflow
 kotlin/collections/CollectionsKt.throwIndexOverflow
 kotlin/collections/CollectionsKt.toList
 kotlin/collections/CollectionsKt.toMutableList
