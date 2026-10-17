@@ -14,14 +14,11 @@ enum class Freshness {
     STALE,
 }
 
-/** Hours until an enemy observation is stale, unless the admin sets other (owner, 2026-10-17). */
+/**
+ * Hours until an enemy observation is stale. The owner lets an admin set other (2026-10-17), but only the published
+ * setup may carry admin settings, and it has no field for this yet.
+ */
 const val STALE_HOURS_DEFAULT = 24
-
-/** The stale hours an admin may set: an hour to 30 days. */
-val STALE_HOURS = 1..720
-
-/** [text] as stale hours when it is a whole number in [STALE_HOURS]; otherwise the default. Admin input: untrusted. */
-fun staleHours(text: String?): Int = text?.trim()?.toIntOrNull()?.takeIf { it in STALE_HOURS } ?: STALE_HOURS_DEFAULT
 
 /** An observation's lifetime in milliseconds for [hours] stale hours. */
 fun lifetimeMs(hours: Int): Long = hours * HOUR_MS

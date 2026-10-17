@@ -132,13 +132,24 @@ repos:
         files: '\.java$'
       # Plugin code runs inside ATAK's process. Early feedback on the usual spellings of process execution, dynamic
       # code, reflection (Kotlin property forms too), custom trust and HTML rendering; scanClasses is the hard stop.
+      # Apache's org.apache.http.client.methods package, which TakServerCalls needs, is not reflection.
       - id: kotlin-forbidden-apis
         name: Kotlin uses no forbidden APIs
         language: pygrep
         stages: [pre-commit]
-        entry: 'ProcessBuilder|ProcessHandle|\bRuntime\b|System\.load|\w*ClassLoader\b|loadClass|Class(\.|::)forName|ServiceLoader|MethodHandles|\bget(Declared)?(Method|Field|Constructor)s?\b|setAccessible|java\.lang\.reflect|kotlin\.reflect|X509(Extended)?TrustManager|(?i:hostnameVerifier)|SSLContext\.getDefault|SSLSocketFactory\.getDefault|SSLCertificateSocketFactory|AndroidCAStore|WebView|Html\.fromHtml|defineClass|\bUnsafe\b|\.(declared(Methods|Fields|Constructors)|methods|fields|constructors)\b|\b(isAccessible|trySetAccessible)\b'
+        entry: 'ProcessBuilder|ProcessHandle|\bRuntime\b|System\.load|\w*ClassLoader\b|loadClass|Class(\.|::)forName|ServiceLoader|MethodHandles|\bget(Declared)?(Method|Field|Constructor)s?\b|setAccessible|java\.lang\.reflect|kotlin\.reflect|X509(Extended)?TrustManager|(?i:hostnameVerifier)|SSLContext\.getDefault|SSLSocketFactory\.getDefault|SSLCertificateSocketFactory|AndroidCAStore|WebView|Html\.fromHtml|defineClass|\bUnsafe\b|(?<!org\.apache\.http\.client)\.(declared(Methods|Fields|Constructors)|methods|fields|constructors)\b|\b(isAccessible|trySetAccessible)\b'
         files: '\.kt$'
         exclude: "^core/src/probe/" # the scanner's probes, which must stay forbidden
+      # Advisory, for review: the one class allowed ATAK's TAK client keeps to its one `execute(request)`, https, no
+      # HttpUtil, and reads no request header: ATAK's execute adds the stored server password as a Basic Authorization
+      # header to a request whose base is not https, or on any base with `true` (ADMIN-CONFIG.md B8). The deny scan
+      # cannot tell these apart by name.
+      - id: tak-server-calls-fixed
+        name: TakServerCalls keeps to its fixed calls
+        language: pygrep
+        stages: [pre-commit]
+        entry: '\bexecute\((?!request\))|::execute\b|"http://|HttpUtil|getFirstHeader|getLastHeader|getAllHeaders|\.allHeaders\b|getHeaders|headerIterator|Authorization'
+        files: 'TakServerCalls\.kt$'
       # SDK material in build/ must never leave through artifacts or caches; no pwn-request shapes; images by digest.
       - id: ci-sealed
         name: Workflows keep no artifacts or caches and hand out no secrets

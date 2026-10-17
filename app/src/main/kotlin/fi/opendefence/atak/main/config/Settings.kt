@@ -5,9 +5,7 @@ import android.content.SharedPreferences
 import com.atakmap.android.maps.MapView
 import com.atakmap.android.navigation.views.loadout.LoadoutManager
 import fi.opendefence.atak.main.core.PluginLog
-import fi.opendefence.atak.main.core.config.LastParse
-import fi.opendefence.atak.main.core.config.PrefFile
-import fi.opendefence.atak.main.core.config.Skipped
+import fi.opendefence.atak.main.core.config.Setup
 import fi.opendefence.atak.main.core.inbox.InboxPrefs
 import fi.opendefence.atak.main.core.item.isMarkName
 import fi.opendefence.atak.main.core.orbat.Orbat
@@ -17,41 +15,30 @@ import fi.opendefence.atak.main.core.palette.PaletteEntry
 import fi.opendefence.atak.main.core.palette.Recent
 import fi.opendefence.atak.main.core.palette.formatRecents
 import fi.opendefence.atak.main.core.palette.parseRecents
+import fi.opendefence.atak.main.core.relevance.STALE_HOURS_DEFAULT
 import fi.opendefence.atak.main.core.symbol.Echelon
 import fi.opendefence.atak.main.core.symbol.Equipment
 import fi.opendefence.atak.main.core.symbol.Graphic
 import fi.opendefence.atak.main.core.symbol.Identity
 import fi.opendefence.atak.main.core.symbol.Status
 import fi.opendefence.atak.main.core.symbol.UnitType
-import fi.opendefence.atak.main.core.relevance.staleHours as parseStaleHours
 
 /**
- * ODMain's settings in ATAK's own preferences: admin config that a Deploy App data package puts there (spike S0-4),
- * and a few things this device remembers. Every value is parsed as untrusted input, because a data package can set any
- * key, and parsed again only when it changes. Popups read them when they open, so a change shows the next time.
+ * ODMain's settings: the setup an admin published, which comes only from the TAK server ([SetupStore]), and, in ATAK's
+ * own preferences, a few things this device remembers. Every preference is read as untrusted input, because a
+ * preference import can set any key. Popups read them when they open, so a change shows the next time.
  */
 internal class Settings(
-    private val log: PluginLog,
+    private val setups: SetupStore,
 ) {
     private val prefs: SharedPreferences =
         MapView.getMapView().context.let { it.getSharedPreferences("${it.packageName}_preferences", Context.MODE_PRIVATE) }
-    private val orbats = LastParse { text: String? -> Orbat.parse(text, Orbat.FINNISH_RIFLE_COMPANY) }
-    private val palettes = HashMap<Identity, LastParse<Palette>>()
 
-    /** The admin's favourites for an identity, or the built-in ones. */
-    fun favourites(identity: Identity): Palette =
-        when (identity) {
-            Identity.HOSTILE -> palette("palette_enemy", identity, Palette.DEFAULT_ENEMY)
-            Identity.UNKNOWN -> palette("palette_unknown", identity, Palette.DEFAULT_UNKNOWN)
-            Identity.FRIEND -> palette("palette_friendly", identity, Palette.DEFAULT_FRIENDLY)
-            Identity.NEUTRAL -> palette("palette_neutral", identity, Palette.DEFAULT_NEUTRAL)
-        }
+    /** The published favourites for an identity, or the built-in ones. */
+    fun favourites(identity: Identity): Palette = setups.current.favourites(identity)
 
-    /** The admin's ORBAT, or the Finnish rifle company when there is none. */
-    fun orbat(): Orbat {
-        val text = string(PrefFile.ORBAT)
-        return orbats.of(text) { if (it.skipped > 0) skipped("orbat", Skipped.orbat(text)) }
-    }
+    /** The published ORBAT, or the Finnish rifle company before one is published. */
+    fun orbat(): Orbat = setups.current.orbat
 
     fun myUnitId(): String? = string(MY_UNIT)
 
@@ -104,8 +91,8 @@ internal class Settings(
         return Equipment.entries.firstOrNull { it.name == name }
     }
 
-    /** Hours until someone else's observation is stale: the admin's setting, a day by default. */
-    fun staleHours(): Int = parseStaleHours(string(STALE_HOURS_KEY))
+    /** Hours until someone else's observation is stale: a day. Never a preference, which any preference import sets. */
+    fun staleHours(): Int = STALE_HOURS_DEFAULT
 
     /** Whether ODMain has put its tool on the toolbar once; after that, the toolbar is the user's. */
     fun pinned(): Boolean = read(false) { prefs.getBoolean(PINNED, false) }
@@ -130,36 +117,8 @@ internal class Settings(
 
     fun setDim(percent: Int) = prefs.edit().putInt(DIM, percent.coerceIn(0, MAX_DIM)).apply()
 
-    /** The admin config set on this device, as text: what an admin edits and exports. */
-    fun adminConfig(): Map<String, String> = PrefFile.ADMIN_KEYS.mapNotNull { key -> string(key)?.let { key to it } }.toMap()
-
-    /**
-     * Sets [values] as this device's admin config, as a data package would; the keys left out are cleared, so the
-     * built-in defaults apply. Only admin keys: anything else is ignored.
-     */
-    fun applyAdminConfig(values: Map<String, String>) {
-        val edit = prefs.edit()
-        PrefFile.ADMIN_KEYS.forEach { key -> values[key]?.let { edit.putString(key, it) } ?: edit.remove(key) }
-        edit.apply()
-        log.audit("admin config applied on this device: ${values.keys.sorted().joinToString()}")
-    }
-
-    /** Sets the admin's ORBAT on this device, as a data package would. */
-    fun setOrbat(orbat: Orbat) = setAdmin(PrefFile.ORBAT, orbat.format())
-
-    /** Sets the admin's favourites for [identity] on this device, as a data package would. */
-    fun setFavourites(
-        identity: Identity,
-        palette: Palette,
-    ) = setAdmin(PrefFile.FAVOURITES.getValue(identity), palette.format())
-
-    private fun setAdmin(
-        key: String,
-        value: String,
-    ) {
-        prefs.edit().putString(key, value).apply()
-        log.audit("admin config changed on this device: $key")
-    }
+    /** The setup this device uses, which the admin's draft follows. */
+    fun inUse(): Setup = setups.current
 
     /** This device's role as ATAK names it, e.g. `Team Member`: what a hand-off offer's roles are matched with. */
     fun atakRole(): String = string(ATAK_ROLE) ?: DEFAULT_ROLE
@@ -218,16 +177,6 @@ internal class Settings(
 
     private fun ownTypeKey(identity: Identity) = "${LOCAL}own_type_${identity.name.lowercase()}"
 
-    private fun palette(
-        key: String,
-        identity: Identity,
-        fallback: Palette,
-    ): Palette {
-        val text = string(PREFIX + key)
-        val last = palettes.getOrPut(identity) { LastParse { Palette.parse(it, identity, fallback) } }
-        return last.of(text) { if (it.skipped > 0) skipped(key, Skipped.palette(text, identity)) }
-    }
-
     private fun string(key: String): String? = read(null) { prefs.getString(key, null) }
 
     // A value of another class, which a data package can set for any key, reads as unset.
@@ -240,14 +189,6 @@ internal class Settings(
         } catch (_: ClassCastException) {
             unset
         }
-
-    private fun skipped(
-        what: String,
-        skipped: Skipped,
-    ) {
-        if (skipped.malformed > 0) log.audit("skipped ${skipped.malformed} malformed admin config lines in $what")
-        if (skipped.overCap > 0) log.audit("skipped ${skipped.overCap} admin config lines over the cap in $what")
-    }
 
     private companion object {
         const val PREFIX = "odmain_"
@@ -262,7 +203,6 @@ internal class Settings(
         const val DIM = "${LOCAL}dim"
         const val BUILDER_LEVEL = "${LOCAL}builder_level"
         const val LAST_START = "${LOCAL}last_start"
-        const val STALE_HOURS_KEY = "odmain_stale_hours"
         const val MAX_DIM = 100
         const val LAST_HANDOFF = "${LOCAL}handoff_last"
         const val INBOX_RADIUS = "${LOCAL}inbox_radius"

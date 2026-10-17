@@ -13,7 +13,7 @@
 # main.jar in :app) and the JDK running the build.
 #
 # Every rule sits in a "## " section. The scan fails on a blank file, an empty section, a lost rule kind, or a lost
-# java/lang/reflect/, dalvik/system/ or java/lang/ClassLoader rule. It always refuses invokedynamic and every method
+# pinned rule: java/lang/reflect/, dalvik/system/, java/lang/ClassLoader and the "Pinned" section below. It always refuses invokedynamic and every method
 # handle, method type or dynamic constant.
 #
 # A plugin that needs one rule lifted for one class lists it in gradle/class-scan-exceptions-<module>.txt, under a
@@ -133,6 +133,25 @@ class gov/tak/api/engine/net/HttpClientBuilder
 package com/atakmap/android/http/rest/
 class com/atakmap/android/network/TakServerHttpsProtocolHandler
 method com/atakmap/io/UriFactory open
+
+## Pinned, so refused even where com/atakmap/comms/http/ is lifted (owner decision D2, 2026-10-17): the direct stored-credential calls, the process-wide plain-HTTP switch and API ports, raw clients and the redirect-following GET shortcuts (main.jar 5.6.0.18)
+# No barrier to the stored credentials on its own: inside main.jar, which is not scanned, the one-argument execute
+# sets ATAK's stored server password as a Basic Authorization header on a request whose base is not https, and
+# execute(request, true) does so on any base. Review checks that the base is https and no request header is read.
+method com/atakmap/comms/http/ addBasicAuthentication
+method com/atakmap/comms/http/ AddBasicAuthentication
+method com/atakmap/comms/http/ setGlobalHttpPermissiveMode
+method com/atakmap/comms/http/ GetHttpClient
+method com/atakmap/comms/http/TakHttpClient get
+method com/atakmap/comms/http/TakHttpClient getGZip
+method com/atakmap/comms/http/TakHttpClient head
+method com/atakmap/comms/SslNetCotPort setSecureServerApiPort
+method com/atakmap/comms/SslNetCotPort setUnsecureServerApiPort
+method com/atakmap/comms/SslNetCotPort setCertEnrollmentApiPort
+
+## ATAK's device profile downloader: ODMain reads its setup through its one TAK client class instead; no exception (proposed D3, pending the owner: a tightening; main.jar 5.6.0.18)
+class com/atakmap/net/DeviceProfileClient
+method com/atakmap/android/cot/CotMapComponent addToolProfileRequest
 
 ## ATAK main.jar wrappers of the capabilities above (5.6.0.18; sweep again on every ATAK upgrade)
 package org/apache/commons/lang/reflect/

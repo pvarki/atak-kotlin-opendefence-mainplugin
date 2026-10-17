@@ -1,2 +1,2 @@
-## Ask the connected TAK server whether this user is an admin: one GET of /Marti/api/util/isAdmin with ATAK's own client (owner approved 2026-10-17; security review pending)
-allow fi/opendefence/atak/main/admin/AdminCheck package com/atakmap/comms/http/
+## TAK server calls with ATAK's own client in one class: isAdmin, the odmain-setup tool profile, and for admins that profile's writes; constant paths, the bound ssl server only (owner decision D1 2026-10-17, ADMIN-CONFIG.md B8; security review pending)
+allow fi/opendefence/atak/main/server/TakServerCalls package com/atakmap/comms/http/

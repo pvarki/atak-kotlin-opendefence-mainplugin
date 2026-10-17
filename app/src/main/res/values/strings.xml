@@ -159,14 +159,35 @@
     <string name="menu_set">Set</string>
     <string name="menu_import">Import…</string>
     <string name="menu_export">Export</string>
-    <string name="menu_hint">Favourites apply on this device at once; the ORBAT when you choose Use on this device. Export makes an ATAK data package of the configuration in use: give it to the server’s users through Deploy App or ATAK’s Data Packages.</string>
-    <string name="menu_export_failed">Could not write the data package</string>
+    <string name="menu_hint">Your changes stay in your draft on this device until you publish them. Publish replaces everyone’s ORBAT and favourites on this TAK server. Export saves the draft as a template file in ATAK’s export folder, for you alone: it does nothing on other phones. Import fills your draft from one.</string>
+    <string name="menu_export_failed">Could not write the template file</string>
     <string name="menu_exported">Saved %1$s</string>
-    <string name="menu_no_packages">No data packages in ATAK’s export, data package or download folders.</string>
-    <string name="menu_not_config">Not an ODMain configuration package</string>
-    <string name="menu_import_replaces">This replaces the ORBAT and favourites on this device; what the package leaves out goes back to the built-in.</string>
-    <string name="menu_apply">Apply here</string>
-    <string name="menu_applied">Configuration applied on this device</string>
+    <string name="menu_no_templates">No template files in ATAK’s export folder.</string>
+    <string name="menu_not_template">Not an ODMain template file</string>
+    <string name="menu_import_fills">This fills your draft; Undo brings back the one before. Nothing changes on other phones.</string>
+    <string name="menu_fill">Fill draft</string>
+    <string name="menu_filled">Draft filled from %1$s.</string>
+    <string name="server_changed">ODMain takes its setup from %1$s. Take it from %2$s instead?</string>
+    <string name="server_use">Use %1$s</string>
+    <string name="publish">Publish…</string>
+    <string name="publish_done">Published</string>
+    <string name="publish_now">Publish</string>
+    <string name="publish_replaces">Replaces everyone’s setup</string>
+    <string name="publish_detail">Every phone on this TAK server takes this ORBAT and these favourites when it next connects, opens ODMain’s menu, or opens Friendly or Enemy.</string>
+    <string name="publishing">Publishing…</string>
+    <string name="publish_live">v%1$s live</string>
+    <string name="publish_live_cleanup">v%1$s live. An older copy stays on the server until the next publish.</string>
+    <string name="publish_not_confirmed">Sent, but the server shows another setup. Open the menu again to check.</string>
+    <string name="publish_not_admin">You are not an admin on this server</string>
+    <string name="publish_no_server">Connect to the TAK server to publish</string>
+    <string name="publish_not_ours">Not sent: the server’s odmain-setup profile is not ODMain’s. Ask the TAK server’s admin.</string>
+    <string name="publish_not_created">Not sent: the server did not create ODMain’s profile</string>
+    <string name="publish_not_kept">Sent, but this phone did not take it. Open the menu again to check.</string>
+    <string name="publish_cannot_follow">Not sent: the server holds a setup this phone cannot follow. Ask the TAK server’s admin to check the odmain-setup profile.</string>
+    <string name="publish_too_big">The setup is too large to publish</string>
+    <string name="publish_failed">Not sent: check the connection</string>
+    <string name="setup_live">v%1$s live · %2$s</string>
+    <string name="setup_none">Nothing published yet: phones use the built-in setup</string>
     <string name="orbat_start_over">Start over…</string>
     <string name="orbat_rename">Rename</string>
     <string name="orbat_type">Type</string>
@@ -224,14 +245,11 @@
     <string name="builder_edit">Edit</string>
     <string name="builder_new">new</string>
     <plurals name="builder_pending">
-        <item quantity="one">%1$d change not in use</item>
-        <item quantity="other">%1$d changes not in use</item>
+        <item quantity="one">%1$d unpublished change</item>
+        <item quantity="other">%1$d unpublished changes</item>
     </plurals>
     <string name="builder_undo">Undo</string>
     <string name="builder_undo_steps">Undo · %1$d</string>
-    <string name="builder_use">Use on this device</string>
-    <string name="builder_in_use">In use on this device</string>
-    <string name="builder_used">Now in use on this device.</string>
     <string name="builder_undone">Undone.</string>
     <string name="builder_added">Added %1$s.</string>
     <plurals name="builder_added_with">
@@ -244,7 +262,7 @@
         <item quantity="one">Throw away %1$d change?</item>
         <item quantity="other">Throw away %1$d changes?</item>
     </plurals>
-    <string name="builder_throw_away_hint">This device keeps the list it uses. Undo brings your changes back.</string>
+    <string name="builder_throw_away_hint">The published setup stays. Undo brings your changes back.</string>
     <string name="builder_keep">Keep</string>
     <string name="builder_throw">Throw away</string>
     <string name="builder_thrown_away">Changes thrown away.</string>
@@ -265,10 +283,6 @@
     <plurals name="menu_favourite_count">
         <item quantity="one">%1$d favourite</item>
         <item quantity="other">%1$d favourites</item>
-    </plurals>
-    <plurals name="menu_skipped">
-        <item quantity="one">(%1$d line skipped)</item>
-        <item quantity="other">(%1$d lines skipped)</item>
     </plurals>
     <plurals name="orbat_delete_what">
         <item quantity="one">Delete %1$s and the %2$d unit under it?</item>

@@ -6,11 +6,14 @@ import com.atak.plugins.impl.PluginContextProvider
 import com.atakmap.android.cot.detail.CotDetailManager
 import fi.opendefence.atak.main.admin.AdminCheck
 import fi.opendefence.atak.main.admin.ConfigMenu
+import fi.opendefence.atak.main.admin.Publisher
 import fi.opendefence.atak.main.api.ApiBridge
 import fi.opendefence.atak.main.api.Refusals
 import fi.opendefence.atak.main.api.newToken
 import fi.opendefence.atak.main.config.DraftStore
 import fi.opendefence.atak.main.config.Settings
+import fi.opendefence.atak.main.config.SetupStore
+import fi.opendefence.atak.main.config.SetupSync
 import fi.opendefence.atak.main.core.PluginLog
 import fi.opendefence.atak.main.core.handoff.Call
 import fi.opendefence.atak.main.core.handoff.CallState
@@ -28,6 +31,9 @@ import fi.opendefence.atak.main.marker.MapDimmer
 import fi.opendefence.atak.main.marker.MarkerEngine
 import fi.opendefence.atak.main.marker.MarkerTool
 import fi.opendefence.atak.main.marker.Pen
+import fi.opendefence.atak.main.server.BoundServer
+import fi.opendefence.atak.main.server.ServerWork
+import fi.opendefence.atak.main.server.TakServerCalls
 import gov.tak.api.plugin.IPlugin
 import gov.tak.api.plugin.IServiceController
 import gov.tak.api.ui.IHostUIService
@@ -64,17 +70,27 @@ class MainPlugin(
     private var refusals: Refusals? = null
     private var watcher: SightingWatcher? = null
     private var inbox: InboxTool? = null
+    private var work: ServerWork? = null
+    private var sync: SetupSync? = null
 
     override fun onStart() {
         CotDetailManager.getInstance().registerHandler(detailHandler)
         // Built here, not in the constructor: they read ATAK's map and preferences, which exist once ATAK starts us.
-        val settings = Settings(log)
+        val setups = SetupStore(log)
+        val settings = Settings(setups)
         engine.start(settings)
         val handoffs = handoffs(settings)
         tools =
             listOf(EnemyTool(context, engine, drawMode, pen, fire, settings), FriendlyTool(context, engine, drawMode, pen, fire, settings))
         tools.forEach { ui?.addToolbarItem(it.toolbarItem) }
         // In ATAK's menu.
+        // The setup an admin publishes, from the TAK server, and the admin's tools for it, all through one worker.
+        val work = ServerWork(log).also { work = it }
+        val bound = BoundServer(log)
+        val calls = TakServerCalls(bound, work, log)
+        val sync = SetupSync(calls, work, setups, settings, log).also { this.sync = it }
+        val admin = AdminCheck(log, calls, work)
+        val publisher = Publisher(context, engine.look, calls, work, bound, sync, settings, admin, log)
         menu =
             ConfigMenu(
                 context,
@@ -85,11 +101,16 @@ class MainPlugin(
                 pen,
                 DraftStore(log),
                 handoffs,
-                AdminCheck(log),
+                admin,
+                sync,
+                bound,
+                publisher,
                 { watcher?.refresh() },
             ).also {
                 ui?.addToolbarItem(it.toolbarItem)
             }
+        sync.start()
+        tools.forEach { it.opening = sync::fetchIfStale }
         toolbarSlot =
             ToolbarSlot(tools.map { it.identifier } + ConfigMenu.IDENTIFIER, InboxTool.IDENTIFIER, settings, log) // Enemy first
         dimmer.set(settings.dim())
@@ -171,6 +192,10 @@ class MainPlugin(
             ui?.removeToolbarItem(it.toolbarItem)
         }
         menu = null
+        sync?.stop()
+        sync = null
+        work?.stop()
+        work = null
         engine.look.dismissAll() // the sheets opened from the popup and the menu, too
         engine.stop()
         dimmer.stop()

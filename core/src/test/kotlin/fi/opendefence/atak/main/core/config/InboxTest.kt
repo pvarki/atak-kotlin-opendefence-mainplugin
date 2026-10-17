@@ -8,8 +8,6 @@ import fi.opendefence.atak.main.core.symbol.MilSymbol
 import fi.opendefence.atak.main.core.symbol.SymbolSet
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNull
-import kotlin.test.assertTrue
 
 class InboxTest {
     private val company = MilSymbol(Identity.FRIEND, SymbolSet.LAND_UNIT, "121100", Echelon.COMPANY).sidc
@@ -29,90 +27,68 @@ class InboxTest {
     )
 
     private val five = setup(5)
-    private val legacy = mapOf("odmain_orbat" to orbat.format(), "odmain_palette_enemy" to "$hostile|Jalka")
-    private val unversioned = Setup.legacy(legacy)!!
-
-    private fun decide(
-        received: Setup,
-        accepted: Setup?,
-    ) = Inbox.decide(received.toPrefs(), accepted)
+    private val unversioned = Setup(orbat, emptyMap(), null)
 
     private fun keep(reason: KeepReason) = Decision.KeepOld(reason)
 
     @Test
-    fun `an inbox without an ODMain list is ignored`() {
+    fun `a setup without a meta line is never taken`() {
         listOf(null, five, unversioned).forEach { accepted ->
-            assertEquals(Decision.Ignore(IgnoreReason.NOTHING), Inbox.decide(emptyMap(), accepted))
-            assertEquals(Decision.Ignore(IgnoreReason.NOTHING), Inbox.decide(mapOf("odmain_local_dim" to "50"), accepted))
+            assertEquals(keep(KeepReason.UNREADABLE), Inbox.decide(unversioned, accepted))
         }
     }
 
     @Test
-    fun `a list without a meta line is taken only as the first`() {
-        val first = Inbox.decide(legacy, null)
-        assertEquals(Decision.Accept(unversioned), first)
-        assertNull((first as Decision.Accept).setup.meta)
-        val favouritesOnly = Inbox.decide(legacy - "odmain_orbat", null) as Decision.Accept
-        assertEquals(Orbat.FINNISH_RIFLE_COMPANY.units, favouritesOnly.setup.orbat.units, "the built-in ORBAT")
-        assertEquals(keep(KeepReason.UNREADABLE), Inbox.decide(legacy + ("odmain_orbat" to "x|y"), null))
-        listOf(five, unversioned).forEach {
-            assertEquals(Decision.Ignore(IgnoreReason.NO_META_AFTER_FIRST), Inbox.decide(legacy, it))
-        }
-    }
-
-    @Test
-    fun `a list that is not whole waits, and one that cannot be read is kept out`() {
-        val six = setup(6, label = "Jalka6").toPrefs()
-        assertEquals(keep(KeepReason.INCOMPLETE), Inbox.decide(six - "odmain_palette_friendly", five), "a key not there yet")
-        assertEquals(
-            keep(KeepReason.INCOMPLETE),
-            Inbox.decide(six + ("odmain_palette_enemy" to five.toPrefs().getValue("odmain_palette_enemy")), five),
-            "a key still from the old list",
-        )
-        assertEquals(keep(KeepReason.UNREADABLE), Inbox.decide(six + (Setup.KEY to "1|6|x"), five), "a bad meta line")
-        assertEquals(keep(KeepReason.UNREADABLE), Inbox.decide(six + (Setup.KEY to "1|6|x") - "odmain_orbat", five), "meta first")
-        assertEquals(keep(KeepReason.UNREADABLE), Inbox.decide(six + ("odmain_orbat" to "x|y"), five), "a skipped line")
-        assertEquals(Decision.Accept(setup(6, label = "Jalka6")), Inbox.decide(six, five))
-    }
-
-    @Test
-    fun `a phone's first list may carry any version`() {
-        assertEquals(Decision.Accept(setup(0)), decide(setup(0), null))
+    fun `a phone's first setup may carry any version`() {
+        assertEquals(Decision.Accept(setup(0)), Inbox.decide(setup(0), null))
         val far = setup(999_999_999_999_999_999)
-        assertEquals(Decision.Accept(far), decide(far, null))
+        assertEquals(Decision.Accept(far), Inbox.decide(far, null))
     }
 
     @Test
     fun `a newer version wins, within a thousand of the accepted one`() {
-        assertEquals(keep(KeepReason.OLDER), decide(setup(4), five))
-        assertEquals(keep(KeepReason.SAME), decide(five, five))
-        assertEquals(keep(KeepReason.SAME), decide(setup(5), five), "sent again")
-        assertEquals(Decision.Accept(setup(6)), decide(setup(6), five))
-        assertEquals(Decision.Accept(setup(1005)), decide(setup(1005), five))
-        assertEquals(keep(KeepReason.TOO_FAR_AHEAD), decide(setup(1006), five))
+        assertEquals(keep(KeepReason.OLDER), Inbox.decide(setup(4), five))
+        assertEquals(keep(KeepReason.SAME), Inbox.decide(five, five))
+        assertEquals(keep(KeepReason.SAME), Inbox.decide(setup(5), five), "sent again")
+        assertEquals(Decision.Accept(setup(6)), Inbox.decide(setup(6), five))
+        assertEquals(Decision.Accept(setup(1005)), Inbox.decide(setup(1005), five))
+        assertEquals(keep(KeepReason.TOO_FAR_AHEAD), Inbox.decide(setup(1006), five))
     }
 
     @Test
-    fun `after a list without a meta line, versions count from 0`() {
-        assertEquals(Decision.Accept(setup(0)), decide(setup(0), unversioned))
-        assertEquals(Decision.Accept(setup(1000)), decide(setup(1000), unversioned))
-        assertEquals(keep(KeepReason.TOO_FAR_AHEAD), decide(setup(1001), unversioned))
+    fun `after a setup without a meta line, versions count from 0`() {
+        assertEquals(Decision.Accept(setup(0)), Inbox.decide(setup(0), unversioned))
+        assertEquals(Decision.Accept(setup(1000)), Inbox.decide(setup(1000), unversioned))
+        assertEquals(keep(KeepReason.TOO_FAR_AHEAD), Inbox.decide(setup(1001), unversioned))
     }
 
     @Test
-    fun `a tie ends on the same list on every phone`() {
-        val rivals =
-            listOf(
-                setup(5, published = 101) to "the later publish",
-                setup(5, publisher = "PAPA") to "the publisher",
-                setup(5, setupId = "zz12cd34") to "the setup id",
-                setup(5, label = "Jalka2") to "the checksum",
-            )
-        rivals.forEach { (rival, why) ->
-            val ways = listOf(decide(rival, five), decide(five, rival))
-            assertTrue(ways.count { it is Decision.Accept } == 1 && keep(KeepReason.OLDER) in ways, "$why: $ways")
-        }
-        assertEquals(Decision.Accept(setup(5, published = 101)), decide(setup(5, published = 101), five), "later wins")
-        assertEquals(keep(KeepReason.OLDER), decide(setup(5, published = 99), five))
+    fun `for one version, the setup the server holds now wins`() {
+        listOf(setup(5, published = 101), setup(5, published = 99), setup(5, publisher = "PAPA"), setup(5, label = "Jalka2"))
+            .forEach { rival ->
+                assertEquals(Decision.Accept(rival), Inbox.decide(rival, five))
+                assertEquals(Decision.Accept(five), Inbox.decide(five, rival))
+            }
+    }
+
+    @Test
+    fun `two admins who publish at once leave every phone on the copy the server keeps`() {
+        val a = setup(6, published = 100, publisher = "ALFA")
+        val b = setup(6, published = 90, publisher = "BRAVO") // tapped first, or a clock behind
+        // P takes A's copy before B's cleanup deletes it; Q only ever sees B's.
+        val p = (Inbox.decide(a, five) as Decision.Accept).setup
+        val q = (Inbox.decide(b, five) as Decision.Accept).setup
+        assertEquals(Decision.Accept(b), Inbox.decide(b, p), "P follows the server")
+        assertEquals(keep(KeepReason.SAME), Inbox.decide(b, q))
+        // While both copies are on the server, every phone's download picks the same one.
+        assertEquals(a, listOf(b, a).maxWith(Inbox.ORDER))
+    }
+
+    @Test
+    fun `the order puts the setup every phone takes first`() {
+        val all = listOf(setup(4), setup(5, published = 101), five, unversioned, setup(5, publisher = "PAPA"))
+        assertEquals(setup(5, published = 101), all.maxWith(Inbox.ORDER))
+        assertEquals(unversioned, all.minWith(Inbox.ORDER), "no meta line is the oldest")
+        assertEquals(listOf(unversioned, setup(4), five, setup(5, publisher = "PAPA")), all.sortedWith(Inbox.ORDER).take(4))
     }
 }

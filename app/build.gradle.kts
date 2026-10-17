@@ -112,6 +112,8 @@ fun versionCodeOf(
 android {
     namespace = "fi.opendefence.atak.main"
     compileSdk = 36
+    // Compile-time only: ATAK's TakHttpClient.execute takes Apache requests, and ATAK declares the library at run time.
+    useLibrary("org.apache.http.legacy")
     defaultConfig {
         minSdk = 21
         targetSdk = 36

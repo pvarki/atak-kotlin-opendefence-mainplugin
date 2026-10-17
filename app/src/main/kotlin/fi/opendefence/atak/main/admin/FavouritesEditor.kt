@@ -7,7 +7,7 @@ import android.widget.ScrollView
 import android.widget.Toast
 import com.atakmap.android.maps.MapView
 import fi.opendefence.atak.main.R
-import fi.opendefence.atak.main.config.Settings
+import fi.opendefence.atak.main.core.config.Setup
 import fi.opendefence.atak.main.core.item.isMarkName
 import fi.opendefence.atak.main.core.palette.Palette
 import fi.opendefence.atak.main.core.palette.PaletteEntry
@@ -19,12 +19,12 @@ import fi.opendefence.atak.main.marker.SymbolPicker
 
 /**
  * The server's favourites, per affiliation: the types a popup offers first. Add a type by search, rename it, move it
- * up, take it out. Each change is set on this device at once; Export in the menu hands it to everyone.
+ * up, take it out. Each change is one Undo step in the admin's draft ([AdminDraft]).
  */
 internal class FavouritesEditor(
     private val context: Context,
     private val look: Look,
-    private val settings: Settings,
+    private val drafts: AdminDraft,
 ) {
     private val labels = MarkerLabels(context)
     private var identity = Identity.HOSTILE
@@ -32,7 +32,7 @@ internal class FavouritesEditor(
 
     fun show() {
         sheet?.dismiss()
-        val palette = settings.favourites(identity)
+        val palette = drafts.draft.setup.favourites(identity)
         val body = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         body.addView(look.caption(context.getString(R.string.menu_favourites).uppercase()))
         val sides = IDENTITIES.map { labels.identity(it) to labels.colour(it) }
@@ -147,14 +147,18 @@ internal class FavouritesEditor(
         ok
     }
 
-    // [next] in place of [shown], unless an import or a data package changed the favourites meanwhile: then the editor
-    // shows those and says so, instead of overwriting them.
+    // [next] in place of [shown] in the draft, unless an import or a publish changed the favourites meanwhile: then the
+    // editor shows those and says so, instead of overwriting them. The built-in favourites are kept as none.
     private fun save(
         shown: Palette,
         next: Palette,
     ) {
-        val changed = settings.favourites(identity).entries != shown.entries
-        if (changed) toast(R.string.config_changed) else settings.setFavourites(identity, next)
+        val setup = drafts.draft.setup
+        val kept = next.takeIf { it.entries != Palette.builtIn(identity).entries } ?: Palette(emptyList())
+        when {
+            setup.favourites(identity).entries != shown.entries -> toast(R.string.config_changed)
+            !drafts.change(Setup(setup.orbat, setup.palettes + (identity to kept), null)) -> toast(R.string.builder_not_saved)
+        }
         show()
     }
 

@@ -22,10 +22,20 @@ data class SetupMeta(
         require(SETUP_ID.matches(setupId)) { "the setup id is 8 of a-z0-9" }
     }
 
-    internal companion object {
-        const val MAX_NUMBER = 999_999_999_999_999_999L // 18 digits: a version plus Inbox.MAX_AHEAD never overflows
-        val NUMBER = Regex("0|[1-9][0-9]{0,17}")
-        val SETUP_ID = Regex("[a-z0-9]{8}")
+    companion object {
+        /** A callsign as a publisher: what a label may hold, at most [ConfigText.MAX_LABEL] characters, else `ODMain`. */
+        fun publisherOf(callsign: String?): String =
+            callsign
+                .orEmpty()
+                .filter { ConfigText.isLabel(it.toString()) }
+                .trim()
+                .take(ConfigText.MAX_LABEL)
+                .trim()
+                .ifEmpty { "ODMain" }
+
+        internal const val MAX_NUMBER = 999_999_999_999_999_999L // 18 digits: a version plus Inbox.MAX_AHEAD never overflows
+        internal val NUMBER = Regex("0|[1-9][0-9]{0,17}")
+        internal val SETUP_ID = Regex("[a-z0-9]{8}")
     }
 }
 
@@ -40,6 +50,9 @@ class Setup(
 ) {
     fun palette(identity: Identity): Palette = palettes[identity] ?: NO_PALETTE
 
+    /** The favourites a popup offers for [identity]: the setup's, or the built-in ones where it has none. */
+    fun favourites(identity: Identity): Palette = palette(identity).takeIf { it.entries.isNotEmpty() } ?: Palette.builtIn(identity)
+
     /** The ORBAT's and the palettes' texts in a fixed order, each after its key: what [checksum] covers. */
     fun canonical(): String = texts().entries.joinToString("\n") { (key, text) -> if (text.isEmpty()) key else "$key\n$text" }
 
@@ -51,10 +64,10 @@ class Setup(
         return String.format(Locale.ROOT, "%08x", crc.value)
     }
 
-    /** The ATAK preferences to publish: each text under its key, and with a meta, the meta line under [KEY]. */
-    fun toPrefs(): Map<String, String> = texts() + listOfNotNull(meta?.let { KEY to line(it, checksum()) })
-
-    /** As text for ODMain's private files, which [parse] reads back to the same setup. */
+    /**
+     * As text, which [parse] reads back to the same setup: with a meta, the meta line first, then [canonical]. ODMain's
+     * private files, the published file and template files (without a meta) hold it.
+     */
     fun format(): String = listOfNotNull(meta?.let { line(it, checksum()) }, canonical()).joinToString("\n")
 
     override fun equals(other: Any?): Boolean = other is Setup && meta == other.meta && canonical() == other.canonical()
@@ -63,25 +76,32 @@ class Setup(
 
     private fun texts(): Map<String, String> =
         LinkedHashMap<String, String>().apply {
-            put(PrefFile.ORBAT, orbat.format())
+            put(ORBAT, orbat.format())
             PALETTES.forEach { (identity, key) -> put(key, palette(identity).format()) }
         }
 
     companion object {
-        /** The meta line's key: `1|<version>|<published epoch s>|<publisher>|<setup id>|<checksum>`. */
-        const val KEY = "odmain_setup"
+        /** The ORBAT's key in the text. */
+        internal const val ORBAT = "odmain_orbat"
 
+        // Each side's favourites key in the text.
+        private val FAVOURITES =
+            mapOf(
+                Identity.HOSTILE to "odmain_palette_enemy",
+                Identity.UNKNOWN to "odmain_palette_unknown",
+                Identity.NEUTRAL to "odmain_palette_neutral",
+                Identity.FRIEND to "odmain_palette_friendly",
+            )
+
+        // The meta line: 1|<version>|<published epoch s>|<publisher>|<setup id>|<checksum>.
         private const val FORMAT = "1"
         private val CHECKSUM = Regex("[0-9a-f]{8}")
         private val NO_PALETTE = Palette(emptyList())
 
         // The order of the palettes in canonical text.
         private val PALETTES =
-            listOf(Identity.HOSTILE, Identity.UNKNOWN, Identity.NEUTRAL, Identity.FRIEND).map { it to PrefFile.FAVOURITES.getValue(it) }
-        private val CONTENT_KEYS = listOf(PrefFile.ORBAT) + PALETTES.map { it.second }
-
-        /** Every key a published setup sets, the meta line's last. */
-        val KEYS: List<String> = CONTENT_KEYS + KEY
+            listOf(Identity.HOSTILE, Identity.UNKNOWN, Identity.NEUTRAL, Identity.FRIEND).map { it to FAVOURITES.getValue(it) }
+        private val CONTENT_KEYS = listOf(ORBAT) + PALETTES.map { it.second }
 
         /** The largest setup text: an ORBAT's 128 KiB, the palettes, the keys and the meta line. */
         internal const val MAX_TEXT = 136 * 1024
@@ -90,16 +110,9 @@ class Setup(
         val BUILT_IN = Setup(Orbat.FINNISH_RIFLE_COMPANY, emptyMap(), null)
 
         /**
-         * A published setup from ATAK preference [values], or null unless it is whole and strictly valid: every key of
-         * [KEYS] there, a well-formed meta line, no skipped line in any text, and a checksum that matches.
+         * What [format] wrote, or null unless it is exactly that: every key once and in order, a well-formed meta line
+         * whose checksum matches, if there is one, and no skipped line in any text.
          */
-        fun parseStrict(values: Map<String, String>): Setup? {
-            val (meta, checksum) = meta(values[KEY]) ?: return null
-            if (KEYS.any { it !in values }) return null
-            return content(values, meta)?.takeIf { it.checksum() == checksum }
-        }
-
-        /** What [format] wrote, read as strictly as [parseStrict], or null. */
         fun parse(text: String?): Setup? {
             if (text == null || text.length > MAX_TEXT) return null
             val lines = text.split('\n')
@@ -123,7 +136,7 @@ class Setup(
             values: Map<String, String>,
             meta: SetupMeta?,
         ): Setup? {
-            val orbat = Orbat.parse(values[PrefFile.ORBAT]).takeIf { it.skipped == 0 && it.units.isNotEmpty() } ?: return null
+            val orbat = Orbat.parse(values[ORBAT]).takeIf { it.skipped == 0 && it.units.isNotEmpty() } ?: return null
             val palettes =
                 PALETTES.associate { (identity, key) ->
                     val text = values[key].orEmpty()
@@ -133,15 +146,6 @@ class Setup(
                     identity to palette
                 }
             return Setup(orbat, palettes, meta)
-        }
-
-        /**
-         * A list without a meta line, as Deploy App's first delivery or an older ODMain sends it: read as strictly, but a
-         * key it leaves out or blank is the built-in one.
-         */
-        internal fun legacy(values: Map<String, String>): Setup? {
-            val orbat = values[PrefFile.ORBAT]?.takeIf { it.isNotBlank() } ?: BUILT_IN.orbat.format()
-            return content(values + (PrefFile.ORBAT to orbat), null)
         }
 
         // [canonical] text, split into its lines: every key once, in order, each followed by its own lines.

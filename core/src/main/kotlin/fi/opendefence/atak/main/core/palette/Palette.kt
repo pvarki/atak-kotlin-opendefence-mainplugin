@@ -51,6 +51,15 @@ data class Palette(
             return Palette(kept, skipped = lines.size - kept.size)
         }
 
+        /** The built-in favourites for [identity]. */
+        fun builtIn(identity: Identity): Palette =
+            when (identity) {
+                Identity.HOSTILE -> DEFAULT_ENEMY
+                Identity.UNKNOWN -> DEFAULT_UNKNOWN
+                Identity.NEUTRAL -> DEFAULT_NEUTRAL
+                Identity.FRIEND -> DEFAULT_FRIENDLY
+            }
+
         val DEFAULT_ENEMY: Palette =
             Palette(
                 listOf(

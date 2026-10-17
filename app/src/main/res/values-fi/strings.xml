@@ -158,14 +158,35 @@
     <string name="menu_set">Asetettu</string>
     <string name="menu_import">Tuo…</string>
     <string name="menu_export">Vie</string>
-    <string name="menu_hint">Suosikit tulevat voimaan tässä laitteessa heti, kokoonpano kun valitset Käytä tässä laitteessa. Vie tekee käytössä olevista asetuksista ATAK-datapaketin: jaa se palvelimen käyttäjille Deploy Appin tai ATAKin datapakettien kautta.</string>
-    <string name="menu_export_failed">Datapakettia ei voitu kirjoittaa</string>
+    <string name="menu_hint">Muutoksesi pysyvät luonnoksessasi tässä laitteessa, kunnes julkaiset ne. Julkaisu korvaa kaikkien kokoonpanon ja suosikit tällä TAK-palvelimella. Vie tallentaa luonnoksen pohjatiedostoksi ATAKin vientikansioon vain sinulle: muissa puhelimissa se ei tee mitään. Tuo täyttää luonnoksesi pohjatiedostosta.</string>
+    <string name="menu_export_failed">Pohjatiedostoa ei voitu kirjoittaa</string>
     <string name="menu_exported">Tallennettu %1$s</string>
-    <string name="menu_no_packages">ATAKin vienti-, datapaketti- tai latauskansioissa ei ole datapaketteja.</string>
-    <string name="menu_not_config">Ei ODMainin asetuspaketti</string>
-    <string name="menu_import_replaces">Tämä korvaa kokoonpanon ja suosikit tässä laitteessa; se, mitä paketissa ei ole, palaa oletukseksi.</string>
-    <string name="menu_apply">Ota käyttöön</string>
-    <string name="menu_applied">Asetukset otettu käyttöön tässä laitteessa</string>
+    <string name="menu_no_templates">ATAKin vientikansiossa ei ole pohjatiedostoja.</string>
+    <string name="menu_not_template">Ei ODMainin pohjatiedosto</string>
+    <string name="menu_import_fills">Tämä täyttää luonnoksesi; Kumoa palauttaa edellisen. Muissa puhelimissa mikään ei muutu.</string>
+    <string name="menu_fill">Täytä luonnos</string>
+    <string name="menu_filled">Luonnos täytetty tiedostosta %1$s.</string>
+    <string name="server_changed">ODMain hakee asetuksensa palvelimelta %1$s. Haetaanko ne sen sijaan palvelimelta %2$s?</string>
+    <string name="server_use">Käytä: %1$s</string>
+    <string name="publish">Julkaise…</string>
+    <string name="publish_done">Julkaistu</string>
+    <string name="publish_now">Julkaise</string>
+    <string name="publish_replaces">Korvaa kaikkien asetukset</string>
+    <string name="publish_detail">Jokainen tämän TAK-palvelimen puhelin ottaa tämän kokoonpanon ja nämä suosikit käyttöön, kun se seuraavan kerran yhdistää, avaa ODMainin valikon tai avaa Omat- tai Vihollinen-työkalun.</string>
+    <string name="publishing">Julkaistaan…</string>
+    <string name="publish_live">v%1$s käytössä</string>
+    <string name="publish_live_cleanup">v%1$s käytössä. Vanhempi kopio jää palvelimelle seuraavaan julkaisuun asti.</string>
+    <string name="publish_not_confirmed">Lähetetty, mutta palvelimella näkyy toinen asetus. Tarkista avaamalla valikko uudelleen.</string>
+    <string name="publish_not_admin">Et ole tämän palvelimen ylläpitäjä</string>
+    <string name="publish_no_server">Yhdistä TAK-palvelimeen julkaistaksesi</string>
+    <string name="publish_not_ours">Ei lähetetty: palvelimen odmain-setup-profiili ei ole ODMainin. Kysy TAK-palvelimen ylläpitäjältä.</string>
+    <string name="publish_not_created">Ei lähetetty: palvelin ei luonut ODMainin profiilia</string>
+    <string name="publish_not_kept">Lähetetty, mutta tämä puhelin ei ottanut sitä käyttöön. Tarkista avaamalla valikko uudelleen.</string>
+    <string name="publish_cannot_follow">Ei lähetetty: palvelimella on asetus, jota tämä puhelin ei voi seurata. Pyydä TAK-palvelimen ylläpitäjää tarkistamaan odmain-setup-profiili.</string>
+    <string name="publish_too_big">Asetukset ovat liian suuret julkaistaviksi</string>
+    <string name="publish_failed">Ei lähetetty: tarkista yhteys</string>
+    <string name="setup_live">v%1$s käytössä · %2$s</string>
+    <string name="setup_none">Mitään ei ole vielä julkaistu: puhelimet käyttävät oletuksia</string>
     <string name="orbat_start_over">Aloita alusta…</string>
     <string name="orbat_rename">Nimeä</string>
     <string name="orbat_type">Tyyppi</string>
@@ -222,14 +243,11 @@
     <string name="builder_edit">Muokkaa</string>
     <string name="builder_new">uusi</string>
     <plurals name="builder_pending">
-        <item quantity="one">%1$d muutos ei käytössä</item>
-        <item quantity="other">%1$d muutosta ei käytössä</item>
+        <item quantity="one">%1$d julkaisematon muutos</item>
+        <item quantity="other">%1$d julkaisematonta muutosta</item>
     </plurals>
     <string name="builder_undo">Kumoa</string>
     <string name="builder_undo_steps">Kumoa · %1$d</string>
-    <string name="builder_use">Käytä tässä laitteessa</string>
-    <string name="builder_in_use">Käytössä tässä laitteessa</string>
-    <string name="builder_used">Nyt käytössä tässä laitteessa.</string>
     <string name="builder_undone">Kumottu.</string>
     <string name="builder_added">Lisätty %1$s.</string>
     <plurals name="builder_added_with">
@@ -242,7 +260,7 @@
         <item quantity="one">Hylätäänkö %1$d muutos?</item>
         <item quantity="other">Hylätäänkö %1$d muutosta?</item>
     </plurals>
-    <string name="builder_throw_away_hint">Laite pitää käyttämänsä luettelon. Kumoa palauttaa muutoksesi.</string>
+    <string name="builder_throw_away_hint">Julkaistut asetukset säilyvät. Kumoa palauttaa muutoksesi.</string>
     <string name="builder_keep">Säilytä</string>
     <string name="builder_throw">Hylkää</string>
     <string name="builder_thrown_away">Muutokset hylätty.</string>
@@ -263,10 +281,6 @@
     <plurals name="menu_favourite_count">
         <item quantity="one">%1$d suosikki</item>
         <item quantity="other">%1$d suosikkia</item>
-    </plurals>
-    <plurals name="menu_skipped">
-        <item quantity="one">(%1$d rivi ohitettu)</item>
-        <item quantity="other">(%1$d riviä ohitettu)</item>
     </plurals>
     <plurals name="orbat_delete_what">
         <item quantity="one">Poistetaanko %1$s ja sen alla oleva %2$d yksikkö?</item>

@@ -109,8 +109,12 @@ internal abstract class MarkerTool(
         fire.stop()
     }
 
+    /** Runs as the popup opens, e.g. to ask the server for a newer setup. */
+    var opening: (() -> Unit)? = null
+
     private fun open() {
         stop()
+        opening?.invoke()
         popup = MarkerPopup(this).also { it.show() }
     }
 }

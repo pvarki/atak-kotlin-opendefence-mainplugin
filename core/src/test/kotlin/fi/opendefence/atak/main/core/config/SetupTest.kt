@@ -21,15 +21,15 @@ class SetupTest {
     private val enemy = Palette.parse("$hostile|Jalka", Identity.HOSTILE, Palette(emptyList()))
     private val meta = SetupMeta(14, 1_792_245_720, "OMEGA", "ab12cd34")
     private val setup = Setup(orbat, mapOf(Identity.HOSTILE to enemy), meta)
-    private val prefs = setup.toPrefs()
+    private val text = setup.format()
 
     @Test
-    fun `a published setup goes out as preferences and comes back the same`() {
-        assertEquals(Setup.KEYS, prefs.keys.toList())
-        assertEquals("1|14|1792245720|OMEGA|ab12cd34|${setup.checksum()}", prefs[Setup.KEY])
-        assertEquals("", prefs["odmain_palette_friendly"], "an empty palette is the built-in favourites")
-        assertEquals(setup, Setup.parseStrict(prefs))
-        assertEquals(enemy, Setup.parseStrict(prefs)!!.palette(Identity.HOSTILE))
+    fun `a published setup goes out as text and comes back the same`() {
+        assertEquals("1|14|1792245720|OMEGA|ab12cd34|${setup.checksum()}", text.substringBefore('\n'))
+        assertEquals(setup.canonical(), text.substringAfter('\n'))
+        assertEquals(setup, Setup.parse(text))
+        assertEquals(enemy, Setup.parse(text)!!.palette(Identity.HOSTILE))
+        assertTrue("odmain_palette_friendly" == text.lines().last(), "an empty palette is the built-in favourites")
     }
 
     @Test
@@ -41,32 +41,28 @@ class SetupTest {
             one.canonical(),
         )
         assertEquals("f601cbec", one.checksum())
-        assertTrue(Setup.KEY !in one.toPrefs(), "no meta, no meta line")
+        assertEquals(one.canonical(), one.format(), "no meta, no meta line")
     }
 
     @Test
-    fun `whitespace a pref import may add changes nothing`() {
-        val loose = prefs + ("odmain_orbat" to " k|1K|$company| \r\n\n k-j1 | 1J |$platoon|k\n") + (Setup.KEY to " ${prefs[Setup.KEY]} ")
-        assertEquals(setup, Setup.parseStrict(loose))
-    }
-
-    @Test
-    fun `a set that is not whole or not strictly valid is refused`() {
-        Setup.KEYS.forEach { assertNull(Setup.parseStrict(prefs - it), "without $it") }
+    fun `text that is not strictly valid is refused`() {
+        val plain = setup.canonical()
         val refused =
             mapOf(
-                "a changed text" to prefs + ("odmain_palette_enemy" to "$hostile|Jalka2"),
-                "a skipped ORBAT line" to prefs + ("odmain_orbat" to prefs.getValue("odmain_orbat") + "\nx|y"),
-                "another side's symbol" to prefs + ("odmain_palette_friendly" to "$hostile|Jalka"),
-                "an oversized palette" to prefs + ("odmain_palette_enemy" to "$hostile|Jalka\n".repeat(6_000)),
-                "no ORBAT" to prefs + ("odmain_orbat" to ""),
+                "a skipped ORBAT line" to plain.replace("\nodmain_palette_enemy", "\nx|y\nodmain_palette_enemy"),
+                "another side's symbol" to "$plain\n$hostile|Jalka",
+                "a palette over its cap" to
+                    plain.replace("\nodmain_palette_unknown", "\n$hostile|Jalka".repeat(12) + "\nodmain_palette_unknown"),
+                "no ORBAT" to plain.lines().filter { '|' !in it || it.contains("Jalka") }.joinToString("\n"),
             )
-        refused.forEach { (why, values) -> assertNull(Setup.parseStrict(values), why) }
+        refused.forEach { (why, value) -> assertNull(Setup.parse(value), why) }
+        assertEquals(Setup(orbat, setup.palettes, null), Setup.parse(plain))
     }
 
     @Test
     fun `a meta line with any bad field is refused`() {
         val sum = setup.checksum()
+        val plain = setup.canonical()
         listOf(
             "2|14|1792245720|OMEGA|ab12cd34|$sum", // an unknown format
             "1|014|1792245720|OMEGA|ab12cd34|$sum", // a leading zero
@@ -80,8 +76,8 @@ class SetupTest {
             "1|14|1792245720|OMEGA|ab12cd34|${sum.uppercase()}",
             "1|14|1792245720|OMEGA|ab12cd34",
             "1|14|1792245720|OM|EGA|ab12cd34|$sum",
-        ).forEach { assertNull(Setup.parseStrict(prefs + (Setup.KEY to it)), it) }
-        assertEquals(setup, Setup.parseStrict(prefs + (Setup.KEY to "1|14|1792245720|OMEGA|ab12cd34|$sum")))
+        ).forEach { assertNull(Setup.parse("$it\n$plain"), it) }
+        assertEquals(setup, Setup.parse("1|14|1792245720|OMEGA|ab12cd34|$sum\n$plain"))
     }
 
     @Test
@@ -133,12 +129,14 @@ class SetupTest {
     }
 
     @Test
-    fun `a list without a meta line fills what it leaves out with the built-in list`() {
-        val noOrbat = Setup.legacy(mapOf("odmain_palette_enemy" to "$hostile|Jalka"))!!
-        assertEquals(Orbat.FINNISH_RIFLE_COMPANY.units, noOrbat.orbat.units)
-        assertEquals(enemy, noOrbat.palette(Identity.HOSTILE))
-        assertEquals(orbat.units, Setup.legacy(mapOf("odmain_orbat" to orbat.format()))!!.orbat.units)
-        assertNull(Setup.legacy(mapOf("odmain_orbat" to "x|y")))
+    fun `favourites the setup leaves empty are the built-in ones`() {
+        assertEquals(enemy, setup.favourites(Identity.HOSTILE))
+        assertEquals(Palette.DEFAULT_FRIENDLY, setup.favourites(Identity.FRIEND))
+        Identity.entries.forEach { assertEquals(Palette.builtIn(it), Setup.BUILT_IN.favourites(it)) }
+        assertEquals(
+            listOf(Palette.DEFAULT_ENEMY, Palette.DEFAULT_UNKNOWN, Palette.DEFAULT_NEUTRAL, Palette.DEFAULT_FRIENDLY),
+            listOf(Identity.HOSTILE, Identity.UNKNOWN, Identity.NEUTRAL, Identity.FRIEND).map(Palette::builtIn),
+        )
     }
 
     @Test

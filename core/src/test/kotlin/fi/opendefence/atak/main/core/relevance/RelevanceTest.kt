@@ -20,13 +20,7 @@ class RelevanceTest {
     }
 
     @Test
-    fun `stale after a day unless the admin says otherwise`() {
-        assertEquals(24 * 60 * 60_000L, life)
-        assertEquals(24, staleHours(null))
-        assertEquals(6, staleHours(" 6 "))
-        assertEquals(720, staleHours("720"))
-        listOf("0", "-1", "721", "1.5", "24h", "", "99999999999").forEach { assertEquals(24, staleHours(it), it) }
-    }
+    fun `stale after a day`() = assertEquals(24 * 60 * 60_000L, life)
 
     @Test
     fun `a time in the future counts as fresh`() = assertEquals(Freshness.FRESH, freshness(10_000, 0, life))

@@ -1,7 +1,7 @@
 package fi.opendefence.atak.main.core.config
 
-import fi.opendefence.atak.main.core.orbat.Orbat
 import fi.opendefence.atak.main.core.orbat.changeCount
+import fi.opendefence.atak.main.core.symbol.Identity
 
 /**
  * An admin's unpublished edits: the [setup] as it stands, the accepted list it started from, up to [MAX_UNDO] earlier
@@ -41,17 +41,42 @@ class Draft private constructor(
     fun synced(synced: Boolean): Draft = if (synced == this.synced) this else Draft(baseVersion, setupId, setup, undos, synced)
 
     /**
-     * This draft against [inUse], the ORBAT this device uses, before it is shown or saved. One with no change over
-     * [inUse] is marked [synced], whatever brought it there. One marked synced that [inUse] has moved past since, by an
-     * import or a data package, takes [inUse] as one more undo step: it held no changes of its own to keep. One with
-     * changes of its own stays as it is.
+     * This draft against [inUse], the setup this device uses, before it is shown or saved. One with no change over
+     * [inUse] is marked [synced], whatever brought it there. One marked synced that [inUse] has moved past since, by a
+     * publish, takes [inUse] as one more undo step: it held no changes of its own to keep. One with changes of its own
+     * stays as it is.
      */
-    fun follow(inUse: Orbat): Draft =
+    fun follow(inUse: Setup): Draft =
         when {
-            setup.orbat.changeCount(inUse) == 0 -> synced(true)
-            synced -> edit(Setup(inUse, setup.palettes, null)).synced(true)
+            changes(inUse) == 0 -> synced(true)
+            synced -> edit(inUse).synced(true)
             else -> this
         }
+
+    /** How many changes this draft holds over [inUse]: the ORBAT's, and one for each side whose favourites differ. */
+    fun changes(inUse: Setup): Int =
+        setup.orbat.changeCount(inUse.orbat) + Identity.entries.count { setup.palette(it).entries != inUse.palette(it).entries }
+
+    /**
+     * This draft as the next published setup: one version past the draft's base, [inUse] (the setup this device uses)
+     * and [newest] (the newest on the server), keeping the newest one's setup id, else the draft's, else [newSetupId].
+     * Null when phones that use [inUse] would refuse it as more than [Inbox.MAX_AHEAD] versions ahead, or when it would
+     * pass the last version: a far-ahead [newest] is never built on.
+     */
+    fun toPublish(
+        inUse: Setup,
+        newest: Setup?,
+        published: Long,
+        publisher: String,
+        newSetupId: String,
+    ): Setup? {
+        val metas = listOfNotNull(inUse.meta, newest?.meta)
+        val version = (metas.map { it.version } + baseVersion).max() + 1
+        val limit = inUse.meta?.let { it.version + Inbox.MAX_AHEAD } ?: SetupMeta.MAX_NUMBER
+        if (version > minOf(limit, SetupMeta.MAX_NUMBER)) return null
+        val id = metas.maxByOrNull { it.version }?.setupId ?: setupId ?: newSetupId
+        return Setup(setup.orbat, setup.palettes, SetupMeta(version, published, publisher, id))
+    }
 
     /** As text, which [parse] reads back to the same draft: a header line, then the setup and each undo step. */
     fun format(): String {
@@ -82,7 +107,7 @@ class Draft private constructor(
             // Each setup's text begins with the ORBAT's key, which no line inside one can be.
             val setups = mutableListOf<MutableList<String>>()
             for (line in lines.drop(1)) {
-                if (line == PrefFile.ORBAT) setups.add(mutableListOf())
+                if (line == Setup.ORBAT) setups.add(mutableListOf())
                 (setups.lastOrNull() ?: return null).add(line)
             }
             if (setups.isEmpty() || setups.size > MAX_UNDO + 1) return null

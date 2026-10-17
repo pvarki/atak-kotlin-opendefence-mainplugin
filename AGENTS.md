@@ -47,6 +47,9 @@ from the unreleased harness branch.
   `AbstractPlugin`, `DropDownMapComponent` or `DropDownReceiver`: the SDK keeps them for migration only.
 - Do not copy: the ATAK SDK samples (SDK licence section 6), the GPL-3.0 atak-civ examples, or XVoice build files.
 - Tripwire: `git grep -nE '^import (androidx?|dalvik|com\.atak|com\.atakmap|gov\.tak)\.' -- core/` prints nothing.
+- TAK server calls: `server/TakServerCalls` alone, through its one scan exception (owner decision D1): constant
+  paths, the bound ssl server, writes only in Publish. The setup comes only from TAK's `odmain-setup` tool profile,
+  never from ATAK's preferences; template files fill an admin's draft only (ADMIN-CONFIG.md in the PM repo).
 - Fires stay out: a provider plugin owns fire procedures through the hand-off (`contract/IN-ATAK.md`), and the
   `no-fires-terms` hook refuses their terms in `core/`, `app/` and `contract/`.
 
@@ -87,6 +90,8 @@ TODO(owner): confirm with `pvarki-crown-jewels`.
 - `:core` is bounded to the JDK 17 API, but no lint checks Android's API level there: review `:core` changes
   against the plugin's minSdk.
 - Never set `takrepo.requireMavenLocal` or `requireMavenLocal`; the build refuses both.
+- ATAK rules get probes through stand-ins under main.jar's names in `core/src/probe/kotlin/com/atakmap/`; nothing
+  there is ATAK's, and none of it reaches main or `:app`.
 - Debug (SDK-key) builds go on test handsets only. A signer change needs an uninstall.
 - Dispatch the PR workflow from a branch: on `main` it fails `no-commit-to-branch`.
 - A Dependabot PR needs a version-bump commit before it can merge.

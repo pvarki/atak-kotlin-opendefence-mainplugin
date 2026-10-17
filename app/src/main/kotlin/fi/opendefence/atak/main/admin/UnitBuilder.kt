@@ -7,15 +7,12 @@ import android.widget.ScrollView
 import android.widget.Toast
 import com.atakmap.android.maps.MapView
 import fi.opendefence.atak.main.R
-import fi.opendefence.atak.main.config.DraftStore
 import fi.opendefence.atak.main.config.Settings
-import fi.opendefence.atak.main.core.config.Draft
 import fi.opendefence.atak.main.core.config.Setup
 import fi.opendefence.atak.main.core.orbat.Edit
 import fi.opendefence.atak.main.core.orbat.Orbat
 import fi.opendefence.atak.main.core.orbat.OrbatUnit
 import fi.opendefence.atak.main.core.orbat.Proposal
-import fi.opendefence.atak.main.core.orbat.changeCount
 import fi.opendefence.atak.main.marker.Look
 import fi.opendefence.atak.main.marker.UnitLevel
 
@@ -24,25 +21,19 @@ import fi.opendefence.atak.main.marker.UnitLevel
  * - The dashed row adds the next unit, filled like its highest-numbered sibling or from a Finnish template; its ⋯
  *   adds something else.
  * - A row with › goes in; a row without one, and the card on top, open the unit's sheet.
- * - Every change is one Undo step, saved at once in ODMain's private files, so a closed sheet or a restart loses
- *   nothing.
- * - Nothing leaves this device: Use on this device sets the draft here, as an imported list would.
+ * - Every change is one Undo step in the admin's draft ([AdminDraft]), so a closed sheet or a restart loses nothing.
+ * - Nothing leaves this device until the admin publishes it ([Publisher]).
  */
 internal class UnitBuilder(
     private val context: Context,
     private val look: Look,
     private val settings: Settings,
-    private val store: DraftStore,
+    private val drafts: AdminDraft,
+    private val publisher: Publisher,
     private val back: () -> Unit,
 ) : DraftEdits {
     private val levels = UnitLevel(context, look)
-
-    // The draft once the admin has changed something. Until then there is none: the builder shows the list in use as
-    // it is now. A draft with no changes of its own, as after Use on this device or Throw away, follows that list too
-    // ([follow]). So a list that arrives meanwhile reads as no change, and Use on this device cannot set the old one back.
-    private var saved: Draft? = store.load { toast(context.getString(R.string.builder_not_read)) }
-    private val draft: Draft get() = saved ?: Draft(0, null, setup(inUse()))
-    override val orbat: Orbat get() = draft.setup.orbat
+    override val orbat: Orbat get() = drafts.draft.setup.orbat
 
     // The unit whose units are shown, by id: a unit object would be stale after an edit. Null is the top. This device
     // remembers it, so Units opens where the admin left off, after a restart too.
@@ -57,13 +48,14 @@ internal class UnitBuilder(
     private var body: LinearLayout? = null
 
     /** How many changes the draft holds that this device does not use; a draft with none of its own follows first. */
-    fun pending(): Int {
-        follow()
-        return changes()
-    }
+    fun pending(): Int = drafts.changes()
 
-    fun show() {
-        follow()
+    /** Opens the builder; [said], when given, is what last changed the draft, e.g. an import. */
+    fun show(said: String? = null) {
+        said?.let {
+            added = null
+            note = it
+        }
         if (sheet == null) {
             val content = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
             body = content
@@ -121,7 +113,7 @@ internal class UnitBuilder(
         val orbat = orbat
         val at = orbat.unit(levelId) ?: orbat.root
         levelId = at?.id
-        val pending = changes()
+        val pending = drafts.changes()
         val title = context.getString(R.string.menu_orbat).uppercase()
         val state = context.resources.getQuantityString(R.plurals.builder_pending, pending, pending).takeIf { pending > 0 }
         body.addView(look.caption(listOfNotNull(title, state).joinToString(" · ")))
@@ -141,12 +133,12 @@ internal class UnitBuilder(
         if (at?.parent == null) {
             body.addView(look.chip(context.getString(R.string.orbat_start_over), ::startOver, Look.Kind.QUIET), look.rowParams())
         }
-        val steps = draft.undos.size
+        val steps = drafts.draft.undos.size
         val undoLabel = if (steps == 0) context.getString(R.string.builder_undo) else context.getString(R.string.builder_undo_steps, steps)
-        val useLabel = context.getString(if (pending > 0) R.string.builder_use else R.string.builder_in_use)
         val undo = look.chip(undoLabel, ::undo, enabled = steps > 0)
-        val use = look.chip(useLabel, ::use, Look.Kind.STRONG, enabled = pending > 0)
-        body.addView(look.grid(listOf(undo, use), 2), look.rowParams())
+        val publishable = publisher.publishable(drafts)
+        val publish = look.chip(publisher.label(drafts), { publisher.ask(drafts, ::render) }, Look.Kind.STRONG, enabled = publishable)
+        body.addView(look.grid(listOf(undo, publish), 2), look.rowParams())
         if (pending > 0) {
             body.addView(look.chip(context.getString(R.string.builder_throw_away), ::throwAway, Look.Kind.QUIET), look.rowParams())
         }
@@ -221,32 +213,23 @@ internal class UnitBuilder(
     }
 
     private fun undo() {
-        val previous = draft.undo() ?: return
         added = null
         note = context.getString(R.string.builder_undone)
-        save(previous)
-        render()
-    }
-
-    // The draft on this device, through the settings an imported list would set; it then follows that list.
-    private fun use() {
-        settings.setOrbat(orbat)
-        saved?.let(::save)
-        added = null
-        note = context.getString(R.string.builder_used)
+        saved(orbat) { drafts.undo() }
         render()
     }
 
     // The list this device uses in place of the draft, as one more Undo step; it asks first, with the count.
     private fun throwAway() {
-        val count = changes()
+        val count = drafts.changes()
         lateinit var ask: Dialog
         val yes =
             look.once {
                 ask.dismiss()
                 added = null
                 note = context.getString(R.string.builder_thrown_away)
-                change(inUse())
+                val was = orbat
+                saved(was) { drafts.change(settings.inUse()) }
                 render()
             }
         val body =
@@ -264,36 +247,21 @@ internal class UnitBuilder(
         ask = look.sheet(body, Look.ASK_WIDTH_DP)
     }
 
-    // [next] as the draft, one more Undo step, unless it changes nothing: an untouched draft stays none.
+    // [next] as the draft's ORBAT, one more Undo step, unless it changes nothing: an untouched draft stays none.
     private fun change(next: Orbat) {
-        val now = draft
-        now.edit(setup(next)).takeIf { it !== now }?.let(::save)
-    }
-
-    // [next] as the draft, marked if it is the list in use ([Draft.follow]), saved. A level that is gone, deleted or
-    // undone, gives way to the nearest unit above it.
-    private fun save(next: Draft) {
         val was = orbat
-        val draft = next.follow(inUse())
-        saved = draft
+        saved(was) { drafts.change(Setup(next, drafts.draft.setup.palettes, null)) }
+    }
+
+    // After [edit] of the draft, which held [was]: a level that is gone, deleted or undone, gives way to the nearest
+    // unit above it; a draft not saved says so.
+    private fun saved(
+        was: Orbat,
+        edit: () -> Boolean,
+    ) {
+        if (!edit()) toast(context.getString(R.string.builder_not_saved))
         levelId = orbat.nearest(levelId, was)?.id
-        if (!store.save(draft)) toast(context.getString(R.string.builder_not_saved))
     }
-
-    // The draft against the list in use, saved when that changes it: one with no changes of its own takes a list that
-    // has come since, an import or a data package, as one more Undo step.
-    private fun follow() {
-        val now = saved ?: return
-        now.follow(inUse()).takeIf { it !== now }?.let(::save)
-    }
-
-    private fun changes(): Int = orbat.changeCount(settings.orbat())
-
-    // The ORBAT this device uses; never empty, which would read back as the built-in one.
-    private fun inUse(): Orbat = settings.orbat().takeIf { it.units.isNotEmpty() } ?: Setup.BUILT_IN.orbat
-
-    // The builder edits only the ORBAT: the favourites stay out of the draft, as their editor still sets them at once.
-    private fun setup(orbat: Orbat) = Setup(orbat, emptyMap(), null)
 
     private fun refusal(reason: Edit.Reason): String =
         when (reason) {

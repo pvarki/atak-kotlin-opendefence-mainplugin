@@ -1,27 +1,25 @@
 package fi.opendefence.atak.main.admin
 
-import com.atakmap.android.cot.CotMapComponent
 import com.atakmap.android.maps.MapView
-import com.atakmap.comms.NetConnectString
-import com.atakmap.comms.http.TakHttpClient
-import com.atakmap.comms.http.TakHttpException
 import fi.opendefence.atak.main.core.PluginLog
 import fi.opendefence.atak.main.core.config.AdminAnswer
 import fi.opendefence.atak.main.core.config.AdminGate
+import fi.opendefence.atak.main.server.ServerWork
+import fi.opendefence.atak.main.server.TakServerCalls
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
 
 /**
- * Whether this user is an admin, as the TAK server they are connected to says: `GET /Marti/api/util/isAdmin` with the
- * user's TAK certificate, through ATAK's own client, as TAK's own pages ask it. Deploy App's promote and demote set and
- * clear that role, so it is the one admin list. This is the only class allowed ATAK's TAK HTTP client
- * (gradle/class-scan-exceptions-app.txt): one fixed path, GET only, the one connected server. The answer is kept in
- * ATAK's private files, where a preference import cannot write.
+ * Whether this user is an admin, as the TAK server they are connected to says ([TakServerCalls.isAdmin]). Deploy App's
+ * promote and demote set and clear that role, so it is the one admin list. The answer is kept in ATAK's private files,
+ * where a preference import cannot write.
  */
 internal class AdminCheck(
     private val log: PluginLog,
+    private val calls: TakServerCalls,
+    private val work: ServerWork,
 ) {
     private val file = File(File(MapView.getMapView().context.filesDir, FOLDER), NAME)
     private var gate = AdminGate.parse(read())
@@ -31,68 +29,21 @@ internal class AdminCheck(
     fun isAdmin(): Boolean = gate.isAdmin(System.currentTimeMillis())
 
     /**
-     * Asks the server again; [done] runs on the UI thread with whether the admin settings show. Offline, or with more
-     * than one server connected, the last answer stands. One question at a time; a second one meanwhile is dropped.
+     * Asks the server again; [done] runs on the UI thread with whether the admin settings show. Without a bound server
+     * to ask, or without an answer, the last answer stands. One question at a time; a second one meanwhile is dropped.
      */
     fun refresh(done: (Boolean) -> Unit) {
         if (asking) return
-        // ponytail: one connected server only; with several, bind to the one that answered first, when needed.
-        val connected =
-            CotMapComponent
-                .getInstance()
-                ?.servers
-                ?.filter { it.isConnected }
-                .orEmpty()
-        val server = connected.singleOrNull()?.connectString
-        if (server == null) {
-            log.info("admin check skipped: ${connected.size} servers connected")
-            return done(isAdmin())
-        }
         asking = true
-        val worker =
-            Thread(
-                object : Runnable {
-                    override fun run() {
-                        val answer = ask(server)
-                        MapView.getMapView()?.post(
-                            object : Runnable {
-                                override fun run() {
-                                    asking = false
-                                    settle(answer)
-                                    done(isAdmin())
-                                }
-                            },
-                        ) ?: run { asking = false }
-                    }
-                },
-                THREAD,
-            )
-        worker.start()
-    }
-
-    // The one call, off the UI thread.
-    private fun ask(connectString: String): AdminAnswer {
-        val host = NetConnectString.fromString(connectString)?.host ?: return AdminAnswer.UNKNOWN
-        val client =
-            try {
-                TakHttpClient("https://$host", connectString)
-            } catch (_: RuntimeException) {
-                return AdminAnswer.UNKNOWN
-            }
-        return try {
-            AdminAnswer.of(OK, client.get(client.getUrl(PATH)))
-        } catch (e: TakHttpException) {
-            AdminAnswer.of(e.statusCode, null)
-        } catch (_: IOException) {
-            AdminAnswer.UNKNOWN
-        } catch (_: RuntimeException) {
-            AdminAnswer.UNKNOWN
-        } finally {
-            client.shutdown()
+        work.run({ calls.isAdmin() }, AdminAnswer.UNKNOWN) { answer ->
+            asking = false
+            settled(answer)
+            done(isAdmin())
         }
     }
 
-    private fun settle(answer: AdminAnswer) {
+    /** Takes [answer], which TAK gave on the worker thread, e.g. before a publish; on the UI thread. */
+    fun settled(answer: AdminAnswer) {
         log.info("admin check answered $answer")
         val was = isAdmin()
         val next = gate.answered(answer, System.currentTimeMillis())
@@ -128,9 +79,6 @@ internal class AdminCheck(
     }
 
     private companion object {
-        const val PATH = "/api/util/isAdmin" // after the client's https://<host>:<api port>/Marti
-        const val OK = 200
-        const val THREAD = "odmain-admin-check"
         const val FOLDER = "odmain"
         const val NAME = "admin.txt"
         const val TEMP = ".tmp"

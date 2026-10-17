@@ -10,13 +10,15 @@ import android.widget.Toast
 import com.atakmap.android.maps.MapView
 import fi.opendefence.atak.main.R
 import fi.opendefence.atak.main.api.discover
-import fi.opendefence.atak.main.config.ConfigPackage
 import fi.opendefence.atak.main.config.DraftStore
 import fi.opendefence.atak.main.config.Settings
-import fi.opendefence.atak.main.core.config.PrefFile
+import fi.opendefence.atak.main.config.SetupSync
+import fi.opendefence.atak.main.config.TemplateFiles
+import fi.opendefence.atak.main.core.config.Setup
 import fi.opendefence.atak.main.core.handoff.Health
 import fi.opendefence.atak.main.core.inbox.InboxPrefs
 import fi.opendefence.atak.main.core.orbat.Orbat
+import fi.opendefence.atak.main.core.orbat.changeCount
 import fi.opendefence.atak.main.core.palette.Palette
 import fi.opendefence.atak.main.core.symbol.Identity
 import fi.opendefence.atak.main.handoff.Handoffs
@@ -26,6 +28,7 @@ import fi.opendefence.atak.main.marker.MapDimmer
 import fi.opendefence.atak.main.marker.MarkerEngine
 import fi.opendefence.atak.main.marker.MarkerLabels
 import fi.opendefence.atak.main.marker.Pen
+import fi.opendefence.atak.main.server.BoundServer
 import gov.tak.api.commons.graphics.Bitmap
 import gov.tak.api.ui.ToolbarItem
 import gov.tak.api.ui.ToolbarItemAdapter
@@ -36,8 +39,8 @@ import java.util.Date
 
 /**
  * ODMain in ATAK's menu: how the map looks on this device, and, only for those the TAK server calls admin, the server's
- * configuration, which an admin builds here (the ORBAT on a private draft, and the favourites), tries on this device,
- * and hands to every user as an ATAK data package. Opening it ends draw mode and the pen, so no tap meant for the menu places a mark.
+ * setup, which an admin builds here on a private draft (the ORBAT and the favourites) and publishes to every phone
+ * through the TAK server. Opening it ends draw mode and the pen, so no tap meant for the menu places a mark.
  */
 internal class ConfigMenu(
     private val context: Context,
@@ -49,6 +52,9 @@ internal class ConfigMenu(
     store: DraftStore,
     private val handoffs: Handoffs,
     private val admin: AdminCheck,
+    private val sync: SetupSync,
+    private val bound: BoundServer,
+    private val publisher: Publisher,
     /** ENEMY NEAR ME changed: the Inbox measures again. */
     private val radiusChanged: () -> Unit,
 ) {
@@ -57,9 +63,11 @@ internal class ConfigMenu(
     private var sheet: Dialog? = null
     private var worksWith: LinearLayout? = null
     private var adminSection: LinearLayout? = null
+    private var serverSection: LinearLayout? = null
 
-    // One builder while ODMain runs, so it opens where the admin left it.
-    private val builder by lazy { UnitBuilder(context, look, settings, store, ::open) }
+    // One draft and one builder while ODMain runs, so the builder opens where the admin left it.
+    private val drafts by lazy { AdminDraft(store, settings::inUse) { toast(context.getString(R.string.builder_not_read)) } }
+    private val builder by lazy { UnitBuilder(context, look, settings, drafts, publisher, ::open) }
 
     val toolbarItem: ToolbarItem =
         ToolbarItem
@@ -73,11 +81,20 @@ internal class ConfigMenu(
                 },
             ).build()
 
+    init {
+        // After each fetch: a new setup shows in the admin section, and another server waiting to be used shows here.
+        sync.fetched = {
+            serverSection?.let(::showServer)
+            adminSection?.let(::showAdmin)
+        }
+    }
+
     fun stop() {
         sheet?.dismiss()
         sheet = null
         worksWith = null
         adminSection = null
+        serverSection = null
     }
 
     /** Redraws WORKS WITH while the menu is open, e.g. when the DISCOVER it sent brings an offer back. */
@@ -104,12 +121,19 @@ internal class ConfigMenu(
         body.addView(works)
         worksWith = works
 
-        // The admin settings only for those TAK calls admin, asked again each time the menu opens.
+        // Another TAK server than the one ODMain calls, waiting for the user's word.
+        val server = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        showServer(server)
+        body.addView(server)
+        serverSection = server
+
+        // The admin settings only for those TAK calls admin, asked again each time the menu opens, as is the setup.
         val section = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         showAdmin(section)
         body.addView(section)
         adminSection = section
         admin.refresh { adminSection?.let(::showAdmin) }
+        sync.fetch()
         sheet = look.sheet(ScrollView(context).apply { addView(body) }, WIDTH_DP)
     }
 
@@ -118,11 +142,17 @@ internal class ConfigMenu(
         section.removeAllViews()
         if (!admin.isAdmin()) return
         section.addView(look.caption(context.getString(R.string.menu_server).uppercase()), look.rowParams())
-        val config = settings.adminConfig()
-        val orbat = settings.orbat()
-        val ownOrbat = PrefFile.ORBAT in config
-        val ownFavourites = PrefFile.FAVOURITES.values.any { it in config }
-        val pending = builder.pending()
+        val live = settings.inUse().meta
+        val state =
+            live?.let { context.getString(R.string.setup_live, it.version.toString(), it.publisher) }
+                ?: context.getString(R.string.setup_none)
+        section.addView(look.caption(state), look.rowParams())
+        val draft = drafts.draft.setup
+        val orbat = draft.orbat
+        val ownOrbat = orbat.format() != Setup.BUILT_IN.orbat.format()
+        val ownFavourites = draft.palettes.values.any { it.entries.isNotEmpty() }
+        val pending = orbat.changeCount(settings.inUse().orbat)
+        val favouritesPending = builder.pending() - pending
         val cells =
             listOf(
                 look.cell(
@@ -138,24 +168,54 @@ internal class ConfigMenu(
                     } else {
                         context.getString(R.string.menu_built_in)
                     },
-                    { edit(builder::show) },
+                    { edit { builder.show() } },
                     selected = ownOrbat || pending > 0,
                 ),
                 look.cell(
                     context.getString(R.string.menu_favourites),
-                    context.getString(if (ownFavourites) R.string.menu_set else R.string.menu_built_in),
-                    { edit { FavouritesEditor(context, look, settings).show() } },
-                    selected = ownFavourites,
+                    if (favouritesPending > 0) {
+                        context.resources.getQuantityString(R.plurals.builder_pending, favouritesPending, favouritesPending)
+                    } else {
+                        context.getString(if (ownFavourites) R.string.menu_set else R.string.menu_built_in)
+                    },
+                    { edit { FavouritesEditor(context, look, drafts).show() } },
+                    selected = ownFavourites || favouritesPending > 0,
                 ),
             )
         section.addView(look.grid(cells, 2), look.rowParams())
+        val publish =
+            look.chip(
+                publisher.label(drafts),
+                { publisher.ask(drafts) { adminSection?.let(::showAdmin) } },
+                Look.Kind.STRONG,
+                enabled = publisher.publishable(drafts),
+            )
+        section.addView(publish, look.rowParams())
         val actions =
             listOf(
                 look.chip(context.getString(R.string.menu_import), { edit(::chooseImport) }),
-                look.chip(context.getString(R.string.menu_export), ::export, Look.Kind.STRONG),
+                look.chip(context.getString(R.string.menu_export), ::export),
             )
         section.addView(look.grid(actions, 2))
         section.addView(look.caption(context.getString(R.string.menu_hint)), look.rowParams())
+    }
+
+    // A connected server ODMain does not call until the user says so, e.g. one a preference import added.
+    private fun showServer(section: LinearLayout) {
+        section.removeAllViews()
+        val pending = bound.pending ?: return
+        val was = bound.boundHost.orEmpty()
+        section.addView(look.caption(context.getString(R.string.server_changed, was, pending.host)), look.rowParams())
+        val use =
+            look.chip(context.getString(R.string.server_use, pending.host), {
+                // Only the server shown: one that took its place since is asked about in its own right.
+                if (bound.rebind(pending.connectString)) {
+                    sync.fetch()
+                    admin.refresh { adminSection?.let(::showAdmin) }
+                }
+                showServer(section)
+            })
+        section.addView(use, look.rowParams())
     }
 
     // The wash-out control in [row], redrawn there on each tap: the sheet stays, so no tap falls through to the map.
@@ -227,20 +287,17 @@ internal class ConfigMenu(
         editor()
     }
 
-    /** The configuration in use, the built-in defaults where the admin set none, as a data package. */
+    // The draft as a template file, for the admin alone: a file does nothing on any phone.
     private fun export() {
-        val values =
-            mapOf(PrefFile.ORBAT to settings.orbat().format()) +
-                PrefFile.FAVOURITES.map { (identity, key) -> key to settings.favourites(identity).format() }
-        val file = ConfigPackage.export(values, engine.stamp().trimEnd('-'))
+        val file = TemplateFiles.export(drafts.draft.setup, engine.stamp().trimEnd('-'))
         toast(if (file == null) context.getString(R.string.menu_export_failed) else context.getString(R.string.menu_exported, file.path))
     }
 
     private fun chooseImport() {
         lateinit var list: Dialog
-        val files = ConfigPackage.candidates()
+        val files = TemplateFiles.candidates()
         val body = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        if (files.isEmpty()) body.addView(look.caption(context.getString(R.string.menu_no_packages)))
+        if (files.isEmpty()) body.addView(look.caption(context.getString(R.string.menu_no_templates)))
         val date = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
         files.forEach { file ->
             val row =
@@ -254,24 +311,14 @@ internal class ConfigMenu(
         list = look.sheet(ScrollView(context).apply { addView(body) }, WIDTH_DP)
     }
 
-    // What the package holds, before it replaces this device's configuration.
+    // What the template holds, before it fills the draft: one Undo step there, nothing on any other phone.
     private fun confirmImport(file: File) {
-        val values = ConfigPackage.read(file) ?: return toast(context.getString(R.string.menu_not_config))
-        val orbat = values[PrefFile.ORBAT]?.let { Orbat.parse(it) }
-        val favourites =
-            PrefFile.FAVOURITES.entries.sumOf { (identity, key) ->
-                values[key]?.let { Palette.parse(it, identity, Palette(emptyList())).entries.size }
-                    ?: 0
-            }
+        val setup = TemplateFiles.read(file) ?: return toast(context.getString(R.string.menu_not_template))
+        val favourites = Identity.entries.sumOf { setup.palette(it).entries.size }
+        val units = setup.orbat.units.size
         val summary =
             listOfNotNull(
-                orbat?.let {
-                    context.resources.getQuantityString(
-                        R.plurals.menu_units,
-                        it.units.size,
-                        it.units.size,
-                    ) + skipped(it.skipped)
-                },
+                context.resources.getQuantityString(R.plurals.menu_units, units, units),
                 context.resources.getQuantityString(R.plurals.menu_favourite_count, favourites, favourites).takeIf { favourites > 0 },
             ).joinToString(" · ")
         lateinit var confirm: Dialog
@@ -280,23 +327,20 @@ internal class ConfigMenu(
                 orientation = LinearLayout.VERTICAL
                 addView(look.caption(file.name, mono = true))
                 addView(look.caption(summary), look.rowParams())
-                addView(look.caption(context.getString(R.string.menu_import_replaces)), look.rowParams())
+                addView(look.caption(context.getString(R.string.menu_import_fills)), look.rowParams())
                 val buttons =
                     listOf(
                         look.chip(context.getString(R.string.cancel), { confirm.dismiss() }),
-                        look.chip(context.getString(R.string.menu_apply), {
+                        look.chip(context.getString(R.string.menu_fill), {
                             confirm.dismiss()
-                            settings.applyAdminConfig(values)
-                            toast(context.getString(R.string.menu_applied))
-                            open()
+                            if (!drafts.change(setup)) toast(context.getString(R.string.builder_not_saved))
+                            builder.show(context.getString(R.string.menu_filled, file.name))
                         }, Look.Kind.STRONG),
                     )
                 addView(look.grid(buttons, 2), look.rowParams())
             }
         confirm = look.sheet(body, WIDTH_DP)
     }
-
-    private fun skipped(count: Int) = if (count > 0) " " + context.resources.getQuantityString(R.plurals.menu_skipped, count, count) else ""
 
     private fun toast(text: String) = Toast.makeText(MapView.getMapView().context, text, Toast.LENGTH_LONG).show()
 

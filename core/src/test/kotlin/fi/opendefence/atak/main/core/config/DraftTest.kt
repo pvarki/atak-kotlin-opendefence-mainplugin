@@ -1,6 +1,7 @@
 package fi.opendefence.atak.main.core.config
 
 import fi.opendefence.atak.main.core.orbat.Orbat
+import fi.opendefence.atak.main.core.palette.Palette
 import fi.opendefence.atak.main.core.symbol.Echelon
 import fi.opendefence.atak.main.core.symbol.Identity
 import fi.opendefence.atak.main.core.symbol.MilSymbol
@@ -110,23 +111,23 @@ class DraftTest {
     @Test
     fun `a draft used on this device follows the next list in use, as one undo step`() {
         val edited = restarted(draft.edit(state("2K")))
-        val used = restarted(edited.follow(state("2K").orbat)) // Use sets the draft as the list in use
+        val used = restarted(edited.follow(state("2K"))) // Use sets the draft as the list in use
         assertTrue(used.synced)
         assertEquals(edited.undos, used.undos, "Use is no step")
-        val imported = restarted(used.follow(state("3K").orbat)) // then an import
+        val imported = restarted(used.follow(state("3K"))) // then an import
         assertEquals(state("3K"), imported.setup)
         assertTrue(imported.synced)
         assertEquals(used.undos + used.setup, imported.undos)
-        assertSame(imported, imported.follow(state("3K").orbat), "once is enough")
+        assertSame(imported, imported.follow(state("3K")), "once is enough")
         assertEquals(state("2K"), imported.undo()!!.setup, "Undo brings back the list used")
     }
 
     @Test
     fun `a draft thrown away follows the next list in use`() {
         val edited = restarted(draft.edit(state("2K")))
-        val thrown = restarted(edited.edit(state("1K")).follow(state("1K").orbat)) // the list in use, one more step
+        val thrown = restarted(edited.edit(state("1K")).follow(state("1K"))) // the list in use, one more step
         assertTrue(thrown.synced)
-        val imported = restarted(thrown.follow(state("4K").orbat))
+        val imported = restarted(thrown.follow(state("4K")))
         assertEquals(state("4K"), imported.setup)
         assertEquals(listOf(state("1K"), state("2K"), state("1K")), imported.undos)
     }
@@ -134,23 +135,87 @@ class DraftTest {
     @Test
     fun `a draft with changes of its own keeps them over the next list in use`() {
         val edited = restarted(draft.edit(state("2K")))
-        assertSame(edited, edited.follow(state("3K").orbat))
-        val unused = restarted(edited.follow(state("3K").orbat))
+        assertSame(edited, edited.follow(state("3K")))
+        val unused = restarted(edited.follow(state("3K")))
         assertEquals(state("2K"), unused.setup)
         assertFalse(unused.synced)
-        assertTrue(unused.edit(state("3K")).follow(state("3K").orbat).synced, "an edit that ends up there is in use")
-        assertTrue(unused.undo()!!.follow(state("1K").orbat).synced, "so is an undo")
+        assertTrue(unused.edit(state("3K")).follow(state("3K")).synced, "an edit that ends up there is in use")
+        assertTrue(unused.undo()!!.follow(state("1K")).synced, "so is an undo")
     }
 
     @Test
     fun `a draft from before the in-use mark follows once it matches the list in use`() {
         val body = draft.edit(state("2K")).format().substringAfter('\n')
         val stale = Draft.parse("1|5|ab12cd34\n$body")!!
-        assertSame(stale, stale.follow(state("3K").orbat), "it may hold changes of its own")
-        val inSync = restarted(stale.follow(state("2K").orbat))
+        assertSame(stale, stale.follow(state("3K")), "it may hold changes of its own")
+        val inSync = restarted(stale.follow(state("2K")))
         assertTrue(inSync.synced)
         assertEquals(stale.undos, inSync.undos)
-        assertEquals(state("5K"), restarted(inSync.follow(state("5K").orbat)).setup)
+        assertEquals(state("5K"), restarted(inSync.follow(state("5K"))).setup)
+    }
+
+    private val hostile = MilSymbol(Identity.HOSTILE, SymbolSet.LAND_UNIT, "121100").sidc
+
+    // The 1K list with enemy favourites that say [label].
+    private fun favourites(label: String) =
+        Setup(state("1K").orbat, mapOf(Identity.HOSTILE to Palette.parse("$hostile|$label", Identity.HOSTILE, Palette(emptyList()))), null)
+
+    @Test
+    fun `favourites count as one change for each side`() {
+        assertEquals(0, draft.changes(state("1K")))
+        assertEquals(1, draft.changes(state("2K")), "the ORBAT")
+        val jalka = draft.edit(favourites("Jalka"))
+        assertEquals(1, jalka.changes(state("1K")), "one side's favourites")
+        assertEquals(0, jalka.changes(favourites("Jalka")))
+        assertEquals(1, jalka.changes(favourites("Ratsu")))
+        val both = Setup(state("2K").orbat, favourites("Jalka").palettes + (Identity.FRIEND to Palette.DEFAULT_FRIENDLY), null)
+        assertEquals(3, draft.edit(both).changes(state("1K")))
+        assertTrue(jalka.follow(favourites("Jalka")).synced, "a publish of the draft is the list in use")
+        assertEquals(favourites("Ratsu"), jalka.follow(favourites("Jalka")).follow(favourites("Ratsu")).setup, "then it follows")
+    }
+
+    @Test
+    fun `a publish is one version past every known setup and keeps the setup id`() {
+        val edited = draft.edit(state("2K"))
+        val server = Setup(state("3K").orbat, emptyMap(), SetupMeta(9, 200, "PAPA", "zz12cd34"))
+        val next = edited.toPublish(accepted, server, 300, "OMEGA", "new12345")
+        assertEquals(SetupMeta(10, 300, "OMEGA", "zz12cd34"), next?.meta)
+        assertEquals(state("2K").orbat.format(), next?.orbat?.format(), "the draft's content")
+        assertEquals(SetupMeta(6, 300, "OMEGA", "ab12cd34"), edited.toPublish(Setup.BUILT_IN, null, 300, "OMEGA", "new12345")?.meta)
+        val first = Draft(0, null, Setup.BUILT_IN)
+        assertEquals(SetupMeta(1, 300, "OMEGA", "new12345"), first.toPublish(Setup.BUILT_IN, null, 300, "OMEGA", "new12345")?.meta)
+        assertEquals(Setup.BUILT_IN.canonical(), first.toPublish(Setup.BUILT_IN, null, 300, "OMEGA", "new12345")?.canonical())
+    }
+
+    @Test
+    fun `a publish never builds on a setup that phones would refuse`() {
+        fun server(version: Long) = Setup(state("3K").orbat, emptyMap(), SetupMeta(version, 200, "PAPA", "zz12cd34"))
+
+        fun Draft.next(
+            inUse: Setup,
+            newest: Setup,
+        ) = toPublish(inUse, newest, 300, "OMEGA", "new12345")
+        val edited = draft.edit(state("2K"))
+        val furthest = edited.next(accepted, server(1004))
+        assertEquals(1005L, furthest?.meta?.version, "phones on version 5 take up to 1005")
+        assertEquals(Decision.Accept(furthest!!), Inbox.decide(furthest, accepted))
+        assertNull(edited.next(accepted, server(1005)), "1006 is too far ahead")
+        assertNull(edited.next(accepted, server(SetupMeta.MAX_NUMBER)), "and the last version has no next")
+        // Before its first setup, a device takes any version: only the last one has no next.
+        val fresh = Draft(0, null, Setup.BUILT_IN)
+        assertEquals(1006L, fresh.next(Setup.BUILT_IN, server(1005))?.meta?.version)
+        assertEquals(SetupMeta.MAX_NUMBER, fresh.next(Setup.BUILT_IN, server(SetupMeta.MAX_NUMBER - 1))?.meta?.version)
+        assertNull(fresh.next(Setup.BUILT_IN, server(SetupMeta.MAX_NUMBER)))
+    }
+
+    @Test
+    fun `a callsign becomes a publisher label`() {
+        assertEquals("OMEGA 1", SetupMeta.publisherOf(" OMEGA 1 "))
+        assertEquals("OMEGA", SetupMeta.publisherOf("OM|EGA"))
+        assertEquals("Jääkäri", SetupMeta.publisherOf("Jää\u200Ekäri\uD83D\uDE00"))
+        assertEquals("A".repeat(24), SetupMeta.publisherOf("A".repeat(30)))
+        assertEquals("ODMain", SetupMeta.publisherOf(null))
+        assertEquals("ODMain", SetupMeta.publisherOf("|\t"))
     }
 
     @Test

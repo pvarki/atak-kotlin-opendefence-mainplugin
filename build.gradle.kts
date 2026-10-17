@@ -205,8 +205,15 @@ class ClassScanRules(
     private val descriptorType = Regex("L([^;]+);")
     private val internalName = Regex("[\\w/\$]*") // java/lang/String; a tab or a dot fails to parse
 
-    // The rules no edit of the file may drop, and no exception may lift.
-    val pinned = listOf("package java/lang/reflect/", "package dalvik/system/", "class java/lang/ClassLoader")
+    // The rules no edit of the file may drop, and no exception may lift: dynamic code, and the members of ATAK's TAK
+    // client that stay refused where the client is lifted (owner decision D2, 2026-10-17).
+    val pinned =
+        listOf("package java/lang/reflect/", "package dalvik/system/", "class java/lang/ClassLoader") +
+            listOf("addBasicAuthentication", "AddBasicAuthentication", "setGlobalHttpPermissiveMode", "GetHttpClient")
+                .map { "method com/atakmap/comms/http/ $it" } +
+            listOf("get", "getGZip", "head").map { "method com/atakmap/comms/http/TakHttpClient $it" } +
+            listOf("setSecureServerApiPort", "setUnsecureServerApiPort", "setCertEnrollmentApiPort")
+                .map { "method com/atakmap/comms/SslNetCotPort $it" }
 
     // Every rule as written, words single-spaced: what an exception names.
     val all: Set<String>
