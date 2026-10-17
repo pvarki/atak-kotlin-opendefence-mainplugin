@@ -43,10 +43,18 @@ internal class OdmainDetailHandler(
         // its start; its time is when it was sent, which for ODMain is when it was placed or last updated.
         (event.start ?: event.time)?.milliseconds?.let { item.setAttribute(SEEN, it.toString()) }
         // ATAK redraws a point symbol only when "milsym" or "modifierVersion" changes, not when an update changes its
-        // modifiers (count, direction). Bumping the version makes every ODMain device redraw it.
-        item.setAttribute(MODIFIER_VERSION, (item.getStringAttribute(MODIFIER_VERSION, "0").toIntOrNull() ?: 0).plus(1).toString())
+        // modifiers (count, direction). Bumping the version makes every ODMain device redraw it. An int, as ATAK keeps it.
+        item.setAttribute(MODIFIER_VERSION, modifierVersion(item) + 1)
         return gov.tak.api.cot.detail.ICotDetailHandler.ImportResult.SUCCESS
     }
+
+    /** The item's modifier version, or 0 if it has none or an older ODMain stored it as text. */
+    private fun modifierVersion(item: AttributeSet): Int =
+        try {
+            item.getIntAttribute(MODIFIER_VERSION, 0)
+        } catch (ignored: IllegalArgumentException) {
+            0
+        }
 
     override fun toCotDetail(
         target: Any?,

@@ -14,6 +14,7 @@ import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
+import android.os.SystemClock
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
@@ -42,8 +43,12 @@ internal class Look(
 ) {
     private val density = context.resources.displayMetrics.density
 
-    // The covers of the sheets on screen, the top one last.
+    // The sheets on screen and their covers, the top one last.
+    private val sheets = mutableListOf<Dialog>()
     private val open = mutableListOf<View>()
+
+    // When a tap on a sheet last did something: the second tap of a double tap lands on what the first one opened.
+    private var tappedAt = 0L
 
     /** Plain for most buttons, strong for the one that moves on, quiet for text on the sheet itself. */
     enum class Kind { PLAIN, STRONG, QUIET }
@@ -89,9 +94,11 @@ internal class Look(
         // A sheet over a sheet darkens the one beneath, so only one ever looks active; closing it lifts that again.
         open.lastOrNull()?.visibility = View.VISIBLE
         open.add(cover)
+        sheets.add(dialog)
         dialog.setOnDismissListener(
             object : DialogInterface.OnDismissListener {
-                override fun onDismiss(dialog: DialogInterface) {
+                override fun onDismiss(closed: DialogInterface) {
+                    sheets.remove(dialog)
                     open.remove(cover)
                     open.lastOrNull()?.visibility = View.GONE
                 }
@@ -105,6 +112,9 @@ internal class Look(
         }
         return dialog
     }
+
+    /** Closes every sheet on screen, whoever opened it: when ODMain stops, none may outlive it. */
+    fun dismissAll() = sheets.toList().forEach { it.dismiss() }
 
     /** A flat button; [selected] outlines it, e.g. modifiers that are set. */
     fun chip(
@@ -479,9 +489,17 @@ internal class Look(
             setMargins(m, 0, m, 0)
         }
 
+    /** [then] on a tap; on a sheet, not again within [TAP_GUARD_MS] of the last tap there. */
     private fun click(then: () -> Unit) =
         object : View.OnClickListener {
-            override fun onClick(v: View) = then()
+            override fun onClick(v: View) {
+                if (sheets.any { it.window?.peekDecorView() === v.rootView }) {
+                    val now = SystemClock.uptimeMillis()
+                    if (now - tappedAt < TAP_GUARD_MS) return
+                    tappedAt = now
+                }
+                then()
+            }
         }
 
     /** [fill] with a touch ripple; null is transparent until pressed. [outlined] marks the current choice. */
@@ -516,6 +534,7 @@ internal class Look(
         private const val DISABLED = 0.35f
         private const val ICON_BOX_PERCENT = 135 // room for the size mark above the frame
         private const val ROW_ICON_DP = 32
+        private const val TAP_GUARD_MS = 600L // a gloved double tap, with room to spare
         val MUTED = Color.rgb(0x8E, 0x8E, 0x93)
         val ACCENT = Color.rgb(0x0A, 0x84, 0xFF)
         val LIGHT = Color.rgb(0xF2, 0xF2, 0xF7) // a neutral knob

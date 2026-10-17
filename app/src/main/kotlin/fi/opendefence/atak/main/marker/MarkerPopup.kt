@@ -26,6 +26,7 @@ import fi.opendefence.atak.main.core.fire.normal
 import fi.opendefence.atak.main.core.fire.supportByFire
 import fi.opendefence.atak.main.core.item.Activity
 import fi.opendefence.atak.main.core.item.isMarkName
+import fi.opendefence.atak.main.core.item.parseMgrs
 import fi.opendefence.atak.main.core.orbat.OrbatUnit
 import fi.opendefence.atak.main.core.relevance.bearingDegrees
 import fi.opendefence.atak.main.core.symbol.Catalogue
@@ -54,7 +55,18 @@ internal class MarkerPopup(
     private val engine = tool.engine
     private val look = engine.look
     private val labels = MarkerLabels(context)
-    private val content = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+
+    // On a short screen, a phone on its side, the rows scroll; Cancel, MGRS and Place stay below them.
+    private val rows = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+    private val actions = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+    private val content =
+        LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            // As tall as the rows, less what the screen lacks.
+            val fit = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            addView(ScrollView(context).apply { addView(rows) }, fit)
+            addView(actions)
+        }
     private var dialog: Dialog? = null
 
     // Friendly marks come in kinds; a tool without kinds places units.
@@ -103,15 +115,15 @@ internal class MarkerPopup(
     }
 
     private fun render() {
-        content.removeAllViews()
+        rows.removeAllViews()
         if (tool.identities.size > 1) {
             val options = tool.identities.map { labels.identity(it) to labels.colour(it) }
-            content.addView(look.segmented(options, tool.identities.indexOf(symbol.identity)) { setIdentity(tool.identities[it]) })
+            rows.addView(look.segmented(options, tool.identities.indexOf(symbol.identity)) { setIdentity(tool.identities[it]) })
         }
         if (tool.kinds.isNotEmpty()) {
             val options = tool.kinds.map { context.getString(it.label) to Look.LIGHT }
             // Apart from the slider above it: a different question, what kind of mark, not whose.
-            content.addView(
+            rows.addView(
                 look.segmented(options, tool.kinds.indexOf(kind), enabled = { tool.kinds[it].built }) { switchKind(tool.kinds[it]) },
                 look.rowParams().apply { if (tool.identities.size > 1) topMargin = look.dp(KIND_GAP_DP) },
             )
@@ -120,7 +132,7 @@ internal class MarkerPopup(
         stamp.text = engine.stamp()
         nameField.hint = defaultName()
         (nameRow.parent as? ViewGroup)?.removeView(nameRow)
-        content.addView(nameRow, look.rowParams())
+        rows.addView(nameRow, look.rowParams())
         if (tool.showsOwnership) {
             val orbat = tool.orbat()
             val unitName = orbat.unit(unitId)?.let(orbat::label)
@@ -129,7 +141,7 @@ internal class MarkerPopup(
                     look.cell(context.getString(R.string.owning_unit), unitName ?: NONE, ::chooseUnit),
                     look.cell(context.getString(R.string.owner), owner ?: NONE, ::chooseOwner),
                 )
-            content.addView(look.grid(cells, cells.size))
+            rows.addView(look.grid(cells, cells.size))
         }
 
         // The size mark sits right above the symbol, as APP-6 draws it.
@@ -146,7 +158,7 @@ internal class MarkerPopup(
                         View.INVISIBLE
                     }
             }
-        content.addView(size, look.rowParams(wrap = true).apply { gravity = Gravity.CENTER_HORIZONTAL })
+        rows.addView(size, look.rowParams(wrap = true).apply { gravity = Gravity.CENTER_HORIZONTAL })
 
         val middle =
             LinearLayout(context).apply {
@@ -158,15 +170,15 @@ internal class MarkerPopup(
         } else {
             renderUnit(middle)
         }
-        content.addView(middle, look.rowParams())
+        rows.addView(middle, look.rowParams())
 
         val status = if (kind.catalogue != null) graphicStatus else symbol.status
         val states = Status.entries.map { labels.status(it) to Look.LIGHT }
-        content.addView(look.segmented(states, Status.entries.indexOf(status)) { setStatus(Status.entries[it]) }, look.rowParams())
+        rows.addView(look.segmented(states, Status.entries.indexOf(status)) { setStatus(Status.entries[it]) }, look.rowParams())
         if (kind == Kind.UNIT && !own()) {
             val doing = Activity.entries.map { labels.activity(it) to Look.LIGHT }
             val chosen = Activity.entries.indexOf(activity)
-            content.addView(
+            rows.addView(
                 look.segmented(doing, chosen, toggles = true) { i -> set { activity = Activity.entries[i].takeIf { it != activity } } },
                 look.rowParams(),
             )
@@ -174,13 +186,14 @@ internal class MarkerPopup(
 
         // MGRS places a point; a line or an area is drawn.
         val point = kind.catalogue == null || graphic.geometry == Geometry.POINT
-        val actions =
+        val buttons =
             listOfNotNull(
                 look.chip(context.getString(R.string.cancel), ::dismiss),
                 if (point) look.chip(context.getString(if (typedAt == null) R.string.mgrs else R.string.mgrs_set), ::askMgrs) else null,
                 look.chip(context.getString(R.string.place), ::place, Look.Kind.STRONG),
             )
-        content.addView(look.grid(actions, actions.size))
+        actions.removeAllViews()
+        actions.addView(look.grid(buttons, buttons.size))
     }
 
     private fun setStatus(status: Status) =
@@ -345,20 +358,15 @@ internal class MarkerPopup(
 
     private fun unitLabel(): String? = tool.orbat().let { orbat -> orbat.unit(unitId)?.let(orbat::label) }
 
-    /** A kind remembers its own last mark: switching to positions or routes offers the last one used there. */
+    /**
+     * Positions, routes and areas offer the last one used there; Unit keeps what was picked in it, and an ORBAT unit
+     * picked is again the mark's unit.
+     */
     private fun switchKind(next: Kind) =
         set {
             kind = next
             val catalogue = next.catalogue
-            if (catalogue != null) {
-                graphic = firstOf(catalogue)
-            } else {
-                val made = tool.lastMade(symbol.identity)
-                favourite = made?.favourite
-                symbol = made?.symbol ?: MilSymbol(symbol.identity, SymbolSet.LAND_UNIT, "000000")
-                equipment = made?.equipment
-                ownType = made?.ownType
-            }
+            if (catalogue != null) graphic = firstOf(catalogue) else favourite?.unit?.let { unitId = it }
         }
 
     /** What the mark is called without a name: the equipment when it changed the symbol, the type, or the affiliation. */
@@ -506,22 +514,26 @@ internal class MarkerPopup(
 
     private fun askMgrs() =
         look.ask(context.getString(R.string.mgrs), typedMgrs) { text ->
-            val point =
-                try {
-                    if (text.isEmpty()) null else CoordinateFormatUtilities.convert(text, CoordinateFormat.MGRS)
-                } catch (ignored: IllegalArgumentException) {
-                    null
-                }
+            val mgrs = parseMgrs(text)
+            val point = mgrs?.let(::convertMgrs)
             val ok = text.isEmpty() || point?.isValid == true
             if (ok) {
                 set {
                     typedAt = point
-                    typedMgrs = text
+                    typedMgrs = mgrs.orEmpty()
                 }
             } else {
                 toast(R.string.bad_mgrs)
             }
             ok
+        }
+
+    /** ATAK's point for a checked MGRS reference, or null where its converter still fails. */
+    private fun convertMgrs(mgrs: String): GeoPoint? =
+        try {
+            CoordinateFormatUtilities.convert(mgrs, CoordinateFormat.MGRS)
+        } catch (ignored: RuntimeException) {
+            null
         }
 
     /** The equipment type written in, for what the list does not have. */
@@ -556,7 +568,7 @@ internal class MarkerPopup(
                 unit = unitId,
                 activity = activity.takeIf { !own() },
             )
-        val placed = { tool.placed(symbol, label(), equipment, ownType) }
+        val placed = { tool.placed(symbol, label(), equipment, ownType, favourite?.unit) }
         val typed = typedAt
         if (typed != null) {
             engine.send(mark, typed)
@@ -588,7 +600,7 @@ internal class MarkerPopup(
             val mark = Mark(symbol, label, engine.newUid(), name, item.type, owner = owner, unit = unitId, colour = spot)
             val put = { at: GeoPoint, heading: Int? ->
                 engine.send(mark.copy(heading = heading), at)
-                if (sight && item.sees) engine.showViewshed(mark.uid, at, SIGHT_RADIUS)
+                if (sight && item.sees && !engine.showViewshed(mark.uid, at, SIGHT_RADIUS)) toast(R.string.sight_no_data)
                 if (fires) {
                     tool.fire.start(listOf(at), (heading ?: 0).toDouble()) {
                         it?.let { set ->

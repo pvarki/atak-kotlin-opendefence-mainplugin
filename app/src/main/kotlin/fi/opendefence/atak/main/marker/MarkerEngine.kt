@@ -21,6 +21,7 @@ import com.atakmap.android.drawing.mapItems.DrawingShape
 import com.atakmap.android.elev.ViewShedReceiver
 import com.atakmap.android.importexport.CotEventFactory
 import com.atakmap.android.ipc.AtakBroadcast
+import com.atakmap.android.maps.DefaultMapGroup
 import com.atakmap.android.maps.MapView
 import com.atakmap.android.maps.Polyline
 import com.atakmap.android.maps.Shape
@@ -45,6 +46,7 @@ import fi.opendefence.atak.main.core.item.OdmainDetail
 import fi.opendefence.atak.main.core.item.Speed
 import fi.opendefence.atak.main.core.item.placedStamp
 import fi.opendefence.atak.main.core.relevance.ENEMY_OBSERVATION_LIFETIME_MS
+import fi.opendefence.atak.main.core.relevance.ages
 import fi.opendefence.atak.main.core.symbol.MilSymbol
 import gov.tak.api.commons.graphics.Bitmap
 import gov.tak.api.engine.map.IMapRendererEnums
@@ -78,12 +80,15 @@ internal data class Mark(
     val colour: Int? = null,
     /** What it is doing (quick SALUTE), when the user said; otherwise a swipe's speed says moving or stationary. */
     val activity: Activity? = null,
-    /** Minutes until receivers count it stale: an enemy observation's by default; longer for a sensor. */
-    val staleMinutes: Int = ENEMY_STALE_MINUTES,
+    /** Minutes until receivers count it stale: an observation of someone else's as it ages; ATAK's year otherwise. */
+    val staleMinutes: Int = if (ages(symbol.cotType)) ENEMY_STALE_MINUTES else OWN_STALE_MINUTES,
 )
 
 /** How long an enemy observation stays fresh, in minutes: [ENEMY_OBSERVATION_LIFETIME_MS]. */
 internal const val ENEMY_STALE_MINUTES = (ENEMY_OBSERVATION_LIFETIME_MS / 60_000).toInt()
+
+/** How long our own marks and graphics stay fresh, in minutes: a year, as ATAK gives a point a user places. */
+internal const val OWN_STALE_MINUTES = 365 * 24 * 60
 
 /** A line or an area on its way to the map. [style] is ATAK's basic line style; [symbol] null draws a plain line. */
 internal data class MarkShape(
@@ -149,8 +154,8 @@ internal class MarkerEngine(
      * graphic when [shape] has a symbol, else a plain line in its style.
      */
     fun sendShape(shape: MarkShape) {
-        val map = MapView.getMapView()
-        val drawing = DrawingShape(map, map.rootGroup, shape.uid)
+        // Only an event is wanted: the shape adds a child group to the group it gets, so that is a loose one, not ATAK's.
+        val drawing = DrawingShape(MapView.getMapView(), DefaultMapGroup(), shape.uid)
         drawing.setPoints(shape.points.map { GeoPointMetaData.wrap(it) }.toTypedArray())
         drawing.setClosed(shape.closed)
         drawing.title = stamp() + (shape.name ?: shape.label)
@@ -197,13 +202,17 @@ internal class MarkerEngine(
         log.info("route sent")
     }
 
-    /** Shows what can be seen from [at], [radius] metres around, with ATAK's viewshed; needs elevation data. */
+    /**
+     * Shows what can be seen from [at], [radius] metres around, with ATAK's viewshed. It needs the ground's height: a
+     * typed MGRS has none, so it comes from ATAK's elevation data; without that, nothing is shown and this is false.
+     */
     fun showViewshed(
         uid: String,
         at: GeoPoint,
         radius: Double,
-    ) {
-        val ground = at.altitude.takeIf { it.isFinite() } ?: 0.0
+    ): Boolean {
+        val ground = at.altitude.takeIf { it.isFinite() } ?: ElevationManager.getElevation(at.latitude, at.longitude, null)
+        if (!ground.isFinite()) return false
         val intent =
             Intent(ViewShedReceiver.ACTION_SHOW_VIEWSHED)
                 .putExtra(ViewShedReceiver.EXTRA_ELEV_POINT, GeoPoint(at.latitude, at.longitude, ground + EYE_HEIGHT))
@@ -213,6 +222,7 @@ internal class MarkerEngine(
         AtakBroadcast.getInstance().sendBroadcast(intent)
         sights.add(uid)
         offerHide()
+        return true
     }
 
     /** Shows the ground a firing area's position sees inside it: filled [rings], on this device only. */
@@ -272,6 +282,9 @@ internal class MarkerEngine(
         look.mapHost()?.addView(layer, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         hideSights = layer
     }
+
+    /** Takes ODMain's sight off the map, as Hide sight does: nothing of a stopped plugin stays on it. */
+    fun stop() = hideViewsheds()
 
     private fun hideViewsheds() {
         sights.forEach {

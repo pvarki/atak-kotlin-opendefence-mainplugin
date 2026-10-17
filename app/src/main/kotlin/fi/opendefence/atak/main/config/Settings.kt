@@ -10,6 +10,9 @@ import fi.opendefence.atak.main.core.item.isMarkName
 import fi.opendefence.atak.main.core.orbat.Orbat
 import fi.opendefence.atak.main.core.palette.Palette
 import fi.opendefence.atak.main.core.palette.PaletteEntry
+import fi.opendefence.atak.main.core.palette.Recent
+import fi.opendefence.atak.main.core.palette.formatRecents
+import fi.opendefence.atak.main.core.palette.parseRecents
 import fi.opendefence.atak.main.core.symbol.Equipment
 import fi.opendefence.atak.main.core.symbol.Graphic
 import fi.opendefence.atak.main.core.symbol.Identity
@@ -51,21 +54,24 @@ internal class Settings(
     fun setLastAffiliation(identity: Identity) = prefs.edit().putString(AFFILIATION, identity.name.take(1).lowercase()).apply()
 
     /** The types this device placed most recently for an identity, newest first, at most [RECENTS], in palette form. */
-    fun recents(identity: Identity): List<PaletteEntry> =
-        Palette.parse(string(recentKey(identity)), identity, Palette(emptyList())).entries.take(RECENTS)
+    fun recents(identity: Identity): List<PaletteEntry> = recentMarks(identity).map { it.entry }
+
+    /** [recents], each with the ORBAT unit it was, if it was one. */
+    fun recentMarks(identity: Identity): List<Recent> = parseRecents(string(recentKey(identity)), identity).take(RECENTS)
 
     /** Records a placed mark, size and all: its type goes first among the recents, its equipment is kept with it. */
     fun recordUse(
-        entry: PaletteEntry,
+        recent: Recent,
         equipment: Equipment?,
         ownType: String?,
     ) {
-        val used = entry.copy(symbol = entry.symbol.copy(status = Status.PRESENT), label = entry.label.take(LABEL_MAX))
-        val identity = used.symbol.identity
-        val after = (listOf(used) + recents(identity).filter { it.symbol.type != used.symbol.type }).take(RECENTS)
+        val entry = recent.entry
+        val used = recent.copy(entry = entry.copy(symbol = entry.symbol.copy(status = Status.PRESENT), label = entry.label.take(LABEL_MAX)))
+        val identity = entry.symbol.identity
+        val after = (listOf(used) + recentMarks(identity).filter { it.entry.symbol.type != entry.symbol.type }).take(RECENTS)
         prefs
             .edit()
-            .putString(recentKey(identity), after.joinToString("\n") { "${it.symbol.sidc}|${it.label}" })
+            .putString(recentKey(identity), formatRecents(after))
             .putString(equipmentKey(identity), equipment?.name)
             .putString(ownTypeKey(identity), ownType)
             .apply()

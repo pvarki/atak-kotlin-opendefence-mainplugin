@@ -136,6 +136,7 @@
     <string name="equipment_own">Tyyppi, esim. BMP-2M</string>
     <string name="bad_name">Enintään 24 tavallista merkkiä</string>
     <string name="bad_mgrs">Ei MGRS-koordinaatti</string>
+    <string name="sight_no_data">Täällä ei ole korkeustietoa: näkyvyyttä ei näytetä.</string>
     <string name="off">Pois</string>
     <string name="menu_map">Haalista kartta</string>
     <string name="menu_server">Palvelimen asetukset (ylläpito)</string>

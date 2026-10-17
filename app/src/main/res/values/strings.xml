@@ -137,6 +137,7 @@
     <string name="equipment_own">Type, e.g. BMP-2M</string>
     <string name="bad_name">Up to 24 plain characters</string>
     <string name="bad_mgrs">Not an MGRS coordinate</string>
+    <string name="sight_no_data">No elevation data here: no sight shown.</string>
     <string name="off">Off</string>
     <string name="menu_map">Wash out the map</string>
     <string name="menu_server">Server configuration (admins)</string>

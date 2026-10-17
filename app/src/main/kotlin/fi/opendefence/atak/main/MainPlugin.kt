@@ -68,6 +68,8 @@ class MainPlugin(
             ui?.removeToolbarItem(it.toolbarItem)
         }
         menu = null
+        engine.look.dismissAll() // the sheets opened from the popup and the menu, too
+        engine.stop()
         dimmer.stop()
         ageing.stop()
         toolbarSlot?.stop()
