@@ -299,5 +299,6 @@ kotlin/text/StringsKt.split$default
 kotlin/text/StringsKt.startsWith$default
 kotlin/text/StringsKt.take
 kotlin/text/StringsKt.toIntOrNull
+kotlin/text/StringsKt.toLongOrNull
 kotlin/text/StringsKt.trim
 kotlin/text/StringsKt.trimIndent

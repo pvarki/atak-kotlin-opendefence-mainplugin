@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.SystemClock
 import com.atak.plugins.impl.PluginContextProvider
 import com.atakmap.android.cot.detail.CotDetailManager
+import fi.opendefence.atak.main.admin.AdminCheck
 import fi.opendefence.atak.main.admin.ConfigMenu
 import fi.opendefence.atak.main.api.ApiBridge
 import fi.opendefence.atak.main.api.Refusals
@@ -68,7 +69,7 @@ class MainPlugin(
         tools.forEach { ui?.addToolbarItem(it.toolbarItem) }
         // In ATAK's menu.
         menu =
-            ConfigMenu(context, engine, settings, dimmer, drawMode, pen, DraftStore(log), handoffs).also {
+            ConfigMenu(context, engine, settings, dimmer, drawMode, pen, DraftStore(log), handoffs, AdminCheck(log)).also {
                 ui?.addToolbarItem(it.toolbarItem)
             }
         toolbarSlot = ToolbarSlot(tools.map { it.identifier } + ConfigMenu.IDENTIFIER, settings, log).also { it.start() } // Enemy first

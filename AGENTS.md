@@ -57,7 +57,7 @@ TODO(owner): confirm with `pvarki-crown-jewels`.
 - J1, ATAK's process (TAK credentials, certificates, positions): plugin code runs there. Guarded by the deny scan
   (the hard stop) and the surface lock (reviewed) of everything that gets dexed, review, no runtime dependencies,
   the compileOnly stdlib, `no-java-sources` and the ATAK-ships guard. CODEOWNERS, at harness adoption, owns
-  `gradle/class-scan-rules.txt`, `gradle/class-surface-core.txt` and `gradle/class-surface-app.txt`.
+  `gradle/class-scan-rules.txt`, `gradle/class-scan-exceptions-*.txt`, `gradle/class-surface-core.txt` and `gradle/class-surface-app.txt`.
 - J2, release and signing: release builds are unsigned and TPP signs them; the debug key loads only in developer
   ATAK; the TPP zip comes from `git archive` of a tag on reviewed `main`, and `v*` tags cannot move.
 - J3, the build supply chain: wrapper sha256, strict dependency verification, the takdev sha256 pin, exact
@@ -112,7 +112,9 @@ TODO(owner): confirm with `pvarki-crown-jewels`.
   Kotlin from emitting. A class rule also matches subtypes, and a method or field rule also matches a reference
   through a subtype, resolved from the scanned classes, the compile classpath and the build's JDK (the SDK-free
   `:core` scan has no android.jar; `:app` rescans `:core` with it). ATAK's `main.jar` itself is not scanned, so
-  an ATAK API the rules do not name passes: review covers the rest. A rule change needs security review.
+  an ATAK API the rules do not name passes: review covers the rest. A rule change needs security review. A plugin that
+  needs one rule lifted for one class lists it in `gradle/class-scan-exceptions-<module>.txt` with its reason: a
+  security relaxation, reviewed like a rule change. Pinned rules cannot be lifted, and an unused exception fails.
   `kotlin-forbidden-apis` is advisory early feedback on the usual spellings in source.
 - The surface lock is J1's reviewed guard: `gradle/class-surface-core.txt` (`:core`, checked by the SDK-free job)
   and `gradle/class-surface-app.txt` (`:app` civRelease) list every external class, field and method the

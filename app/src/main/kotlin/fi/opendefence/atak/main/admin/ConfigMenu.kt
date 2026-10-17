@@ -34,9 +34,9 @@ import java.text.DateFormat
 import java.util.Date
 
 /**
- * ODMain in ATAK's menu: how the map looks on this device, and the server's configuration, which an admin builds here
- * (the ORBAT on a private draft, and the favourites), tries on this device, and hands to every user as an ATAK data
- * package. Opening it ends draw mode and the pen, so no tap meant for the menu places a mark.
+ * ODMain in ATAK's menu: how the map looks on this device, and, only for those the TAK server calls admin, the server's
+ * configuration, which an admin builds here (the ORBAT on a private draft, and the favourites), tries on this device,
+ * and hands to every user as an ATAK data package. Opening it ends draw mode and the pen, so no tap meant for the menu places a mark.
  */
 internal class ConfigMenu(
     private val context: Context,
@@ -47,11 +47,13 @@ internal class ConfigMenu(
     private val pen: Pen,
     store: DraftStore,
     private val handoffs: Handoffs,
+    private val admin: AdminCheck,
 ) {
     private val look = engine.look
     private val labels = MarkerLabels(context)
     private var sheet: Dialog? = null
     private var worksWith: LinearLayout? = null
+    private var adminSection: LinearLayout? = null
 
     // One builder while ODMain runs, so it opens where the admin left it.
     private val builder by lazy { UnitBuilder(context, look, settings, store, ::open) }
@@ -72,6 +74,7 @@ internal class ConfigMenu(
         sheet?.dismiss()
         sheet = null
         worksWith = null
+        adminSection = null
     }
 
     /** Redraws WORKS WITH while the menu is open, e.g. when the DISCOVER it sent brings an offer back. */
@@ -94,7 +97,20 @@ internal class ConfigMenu(
         body.addView(works)
         worksWith = works
 
-        body.addView(look.caption(context.getString(R.string.menu_server).uppercase()), look.rowParams())
+        // The admin settings only for those TAK calls admin, asked again each time the menu opens.
+        val section = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        showAdmin(section)
+        body.addView(section)
+        adminSection = section
+        admin.refresh { adminSection?.let(::showAdmin) }
+        sheet = look.sheet(ScrollView(context).apply { addView(body) }, WIDTH_DP)
+    }
+
+    // The server's configuration, for admins only: Deploy App's promote makes one, and TAK says so.
+    private fun showAdmin(section: LinearLayout) {
+        section.removeAllViews()
+        if (!admin.isAdmin()) return
+        section.addView(look.caption(context.getString(R.string.menu_server).uppercase()), look.rowParams())
         val config = settings.adminConfig()
         val orbat = settings.orbat()
         val ownOrbat = PrefFile.ORBAT in config
@@ -125,15 +141,14 @@ internal class ConfigMenu(
                     selected = ownFavourites,
                 ),
             )
-        body.addView(look.grid(cells, 2), look.rowParams())
+        section.addView(look.grid(cells, 2), look.rowParams())
         val actions =
             listOf(
                 look.chip(context.getString(R.string.menu_import), { edit(::chooseImport) }),
                 look.chip(context.getString(R.string.menu_export), ::export, Look.Kind.STRONG),
             )
-        body.addView(look.grid(actions, 2))
-        body.addView(look.caption(context.getString(R.string.menu_hint)), look.rowParams())
-        sheet = look.sheet(ScrollView(context).apply { addView(body) }, WIDTH_DP)
+        section.addView(look.grid(actions, 2))
+        section.addView(look.caption(context.getString(R.string.menu_hint)), look.rowParams())
     }
 
     // The wash-out control in [row], redrawn there on each tap: the sheet stays, so no tap falls through to the map.
