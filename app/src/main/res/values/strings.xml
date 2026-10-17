@@ -87,6 +87,8 @@
     <string name="pen_prompt_unit">Draw %1$s’s position. Cancel ends the halt’s positions.</string>
     <string name="pen_hint_draw">One finger draws · a tap adds a corner</string>
     <string name="pen_hint_move">Two fingers move the map</string>
+    <string name="pen_few_line">A line needs at least two corners.</string>
+    <string name="pen_few_area">An area needs at least three corners.</string>
     <string name="prompt_gathering">Tap its Y-point: where the unit gathers before moving in.</string>
     <string name="draw_prompt_facing">Tap the map to place it. Swipe at location to show which way it faces.</string>
     <string name="position_fighting">Fighting position</string>

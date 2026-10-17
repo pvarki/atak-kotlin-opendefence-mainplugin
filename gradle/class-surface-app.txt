@@ -114,7 +114,11 @@ android/graphics/drawable/GradientDrawable.setSize
 android/graphics/drawable/GradientDrawable.setStroke
 android/graphics/drawable/RippleDrawable
 android/graphics/drawable/RippleDrawable.<init>
+android/os/Bundle
+android/os/Bundle.<init>
 android/os/Parcelable
+android/os/SystemClock
+android/os/SystemClock.uptimeMillis
 android/text/Editable
 android/text/InputFilter
 android/text/InputFilter$LengthFilter
@@ -127,6 +131,7 @@ android/util/DisplayMetrics
 android/util/DisplayMetrics.density
 android/view/MotionEvent
 android/view/MotionEvent.getActionMasked
+android/view/MotionEvent.getEventTime
 android/view/MotionEvent.getX
 android/view/MotionEvent.getY
 android/view/View
@@ -140,6 +145,7 @@ android/view/View.setContentDescription
 android/view/View.setVisibility
 android/view/ViewConfiguration
 android/view/ViewConfiguration.get
+android/view/ViewConfiguration.getDoubleTapTimeout
 android/view/ViewConfiguration.getScaledTouchSlop
 android/view/ViewGroup
 android/view/ViewGroup$LayoutParams
@@ -295,8 +301,6 @@ com/atakmap/android/maps/MapEventDispatcher
 com/atakmap/android/maps/MapEventDispatcher$MapEventDispatchListener
 com/atakmap/android/maps/MapEventDispatcher.addMapEventListener
 com/atakmap/android/maps/MapEventDispatcher.clearListeners
-com/atakmap/android/maps/MapEventDispatcher.popListeners
-com/atakmap/android/maps/MapEventDispatcher.pushListeners
 com/atakmap/android/maps/MapGroup
 com/atakmap/android/maps/MapGroup.addItem
 com/atakmap/android/maps/MapItem
@@ -313,12 +317,14 @@ com/atakmap/android/maps/MapView.getHeight
 com/atakmap/android/maps/MapView.getLocationOnScreen
 com/atakmap/android/maps/MapView.getMapEventDispatcher
 com/atakmap/android/maps/MapView.getMapResolution
+com/atakmap/android/maps/MapView.getMapTilt
 com/atakmap/android/maps/MapView.getMapTouchController
 com/atakmap/android/maps/MapView.getMapView
 com/atakmap/android/maps/MapView.getParent
 com/atakmap/android/maps/MapView.getRenderer3
 com/atakmap/android/maps/MapView.getRootGroup
 com/atakmap/android/maps/MapView.getWidth
+com/atakmap/android/maps/MapView.inverse
 com/atakmap/android/maps/MapView.post
 com/atakmap/android/maps/MapView.postDelayed
 com/atakmap/android/maps/MapView.removeCallbacks
@@ -375,6 +381,15 @@ com/atakmap/android/routes/Route.setRouteMethod
 com/atakmap/android/routes/RouteMapReceiver
 com/atakmap/android/routes/RouteMapReceiver.getInstance
 com/atakmap/android/routes/RouteMapReceiver.getRouteGroup
+com/atakmap/android/toolbar/Tool
+com/atakmap/android/toolbar/Tool.<init>
+com/atakmap/android/toolbar/ToolManagerBroadcastReceiver
+com/atakmap/android/toolbar/ToolManagerBroadcastReceiver.endCurrentTool
+com/atakmap/android/toolbar/ToolManagerBroadcastReceiver.getActiveTool
+com/atakmap/android/toolbar/ToolManagerBroadcastReceiver.getInstance
+com/atakmap/android/toolbar/ToolManagerBroadcastReceiver.registerTool
+com/atakmap/android/toolbar/ToolManagerBroadcastReceiver.startTool
+com/atakmap/android/toolbar/ToolManagerBroadcastReceiver.unregisterTool
 com/atakmap/android/toolbar/widgets/TextContainer
 com/atakmap/android/toolbar/widgets/TextContainer.closePrompt
 com/atakmap/android/toolbar/widgets/TextContainer.displayPrompt
@@ -644,7 +659,6 @@ java/util/LinkedHashMap.size
 java/util/LinkedHashMap.values
 java/util/List
 java/util/List.add
-java/util/List.addAll
 java/util/List.clear
 java/util/List.contains
 java/util/List.get

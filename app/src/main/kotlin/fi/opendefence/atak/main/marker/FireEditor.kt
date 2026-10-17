@@ -13,6 +13,7 @@ import android.widget.FrameLayout
 import com.atakmap.android.maps.MapView
 import com.atakmap.android.toolbar.widgets.TextContainer
 import com.atakmap.coremap.maps.coords.GeoPoint
+import com.atakmap.map.AtakMapView
 import fi.opendefence.atak.main.R
 import fi.opendefence.atak.main.core.fire.FiringArea
 import fi.opendefence.atak.main.core.fire.Grid
@@ -61,12 +62,14 @@ internal class FireEditor(
         val view = Layer(MapView.getMapView(), from, facing, onDone)
         host.addView(view, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         layer = view
+        MapView.getMapView().addOnMapMovedListener(view.follow)
         TextContainer.getInstance().displayPrompt(context.getString(R.string.fire_working))
     }
 
     fun stop() {
         val view = layer ?: return
         layer = null
+        MapView.getMapView()?.removeOnMapMovedListener(view.follow)
         (view.parent as? ViewGroup)?.removeView(view)
         TextContainer.getInstance().closePrompt()
     }
@@ -115,6 +118,15 @@ internal class FireEditor(
         private val seenPath = Path().apply { fillType = Path.FillType.EVEN_ODD }
         private val edgePath = Path()
         private val symbolPath = Path()
+
+        // Drawn again when the map moves under it, and on each change; never every frame.
+        val follow =
+            object : AtakMapView.OnMapMovedListener {
+                override fun onMapMoved(
+                    view: AtakMapView,
+                    animate: Boolean,
+                ) = postInvalidate()
+            }
 
         init {
             setWillNotDraw(false)
@@ -181,11 +193,10 @@ internal class FireEditor(
             onDone(null)
         }
 
-        // The same spread, on the other side of the line.
+        // The same spread, on the other side of the line: both limits turn round, so the line's ends swap sides.
         private fun flip() {
-            val l = left
-            left = normal(right + HALF_TURN)
-            right = normal(l + HALF_TURN)
+            left = normal(left + HALF_TURN)
+            right = normal(right + HALF_TURN)
             settle()
         }
 
@@ -199,6 +210,7 @@ internal class FireEditor(
                 waiting = true // finishes once the ground is worked out
                 return
             }
+            settle() // the ends and the seen ground as the limits now are, whatever happened to the last drag
             val area = area()
             val result =
                 Result(
@@ -214,6 +226,7 @@ internal class FireEditor(
         private fun settle() {
             ordered = FiringArea.leftToRight(points, area().facing)
             cut()
+            invalidate() // also before the seen ground is worked out
         }
 
         private fun geo(p: Xy) = GeoPoint(plane.lat(p), plane.lon(p))
@@ -238,6 +251,7 @@ internal class FireEditor(
 
                 MotionEvent.ACTION_CANCEL -> {
                     dragging = null
+                    settle() // the limit stays where the drag left it
                 }
             }
             return true
@@ -255,7 +269,7 @@ internal class FireEditor(
             when (handle) {
                 Handle.LEFT -> left = ordered.first().bearingTo(p)
                 Handle.RIGHT -> right = ordered.last().bearingTo(p)
-                Handle.RANGE -> range = middle().distanceTo(p).coerceAtLeast(MIN_RANGE)
+                Handle.RANGE -> range = middle().distanceTo(p).coerceIn(MIN_RANGE, MAX_RANGE)
             }
             invalidate()
         }
@@ -272,13 +286,14 @@ internal class FireEditor(
                 ?.first
         }
 
-        // A limit's handle sits a thumb's reach out along it; the range's on the main direction, at the range.
+        // A limit's handle sits a thumb's reach out along it; the range's on the main direction, at the range. All
+        // round, each limit's handle sits just inside the area on its own side, so a small drag only trims the circle.
         private fun handleAt(handle: Handle): Xy {
             val out = look.dp(HANDLE_DP) * map.mapResolution
             val all = area().spread == FULL
             return when (handle) {
-                Handle.LEFT -> onScreen(ordered.first(), left - if (all) APART else 0.0, out)
-                Handle.RIGHT -> onScreen(ordered.last(), right + if (all) APART else 0.0, out)
+                Handle.LEFT -> onScreen(ordered.first(), left + if (all) APART else 0.0, out)
+                Handle.RIGHT -> onScreen(ordered.last(), right - if (all) APART else 0.0, out)
                 Handle.RANGE -> onScreen(middle(), area().facing, range ?: (out * RANGE_OUT).coerceAtMost(FiringArea.SIGHT))
             }
         }
@@ -336,7 +351,6 @@ internal class FireEditor(
                 canvas.drawPath(symbolPath, symbolInk)
             }
             Handle.entries.forEach { drawHandle(canvas, it) }
-            postInvalidateOnAnimation() // follows the map as it moves
         }
 
         private fun trace(
@@ -381,6 +395,7 @@ internal class FireEditor(
         const val HALF = 0.5
         const val LOOKOUT_CELLS = 2.0 // look from about every second cell along a line
         const val MIN_RANGE = 20.0 // metres
+        const val MAX_RANGE = 20_000.0 // metres: a drag towards the horizon must not reach across the map
         const val HANDLE_DP = 110
         const val RANGE_OUT = 1.6 // the range's handle, without a range, a little beyond the limits'
         const val TOUCH_DP = 36

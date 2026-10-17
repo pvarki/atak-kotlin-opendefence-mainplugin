@@ -18,9 +18,12 @@ internal class MapDimmer {
     private var veil: Polyline? = null
     private var percent = 0
 
-    // Where the veil is centred and how far it reaches, in degrees; it is moved only when the view leaves it.
+    // Where the veil is centred and how far it reaches, in degrees, and the scale and tilt it was laid for; it is laid
+    // again only when the view leaves it, zooms well in or out, or tilts.
     private var centre = GeoPoint(0.0, 0.0)
     private var reach = 0.0
+    private var scale = 0.0
+    private var tilt = 0.0
 
     private val follow =
         object : AtakMapView.OnMapMovedListener {
@@ -57,7 +60,8 @@ internal class MapDimmer {
         shape.removeFromGroup()
     }
 
-    // A square three times the view, re-centred once the view nears its edge or outgrows it.
+    // A square three times the view, laid again once the view nears its edge, zooms or tilts. Only arithmetic until
+    // then, for this runs on every step of a pan.
     private fun cover(force: Boolean) {
         val shape = veil ?: return
         val map = MapView.getMapView() ?: return
@@ -65,20 +69,50 @@ internal class MapDimmer {
         val lat = at.latitude
         val lon = at.longitude
         val metres = map.mapResolution * max(map.width, map.height)
-        val span = (metres / (METRES_PER_DEGREE * cos(Math.toRadians(lat)).coerceAtLeast(MIN_COS))).coerceIn(MIN_SPAN, MAX_SPAN)
-        // Moved near its edge, outgrown, or zoomed in so far that it is needlessly large: ATAK does not draw a veil
-        // that spans much of the globe, as one laid while ATAK starts up, seeing the whole world, would.
+        val flat = (metres / (METRES_PER_DEGREE * cos(Math.toRadians(lat)).coerceAtLeast(MIN_COS))).coerceIn(MIN_SPAN, MAX_SPAN)
+        val tilted = map.mapTilt
+        // Moved near its edge, outgrown, tilted, or zoomed in so far that it is needlessly large: ATAK does not draw a
+        // veil that spans much of the globe, as one laid while ATAK starts up, seeing the whole world, would.
         val inside = abs(lat - centre.latitude) < reach / 2 && abs(lon - centre.longitude) < reach / 2
-        val fits = span < reach && span * GROW * GROW > reach
+        val fits = flat < scale * GROW && flat * GROW > scale && abs(tilted - tilt) < TILT_STEP
         if (inside && fits && !force) return
+        // Tilted, the view reaches far beyond what the scale at its centre says.
+        val span = max(flat, 2 * reachInView(map, lat, lon)).coerceIn(MIN_SPAN, MAX_SPAN)
         centre = GeoPoint(lat, lon)
         reach = span * GROW
+        scale = flat
+        tilt = tilted
         val south = (lat - reach).coerceAtLeast(-LATITUDE)
         val north = (lat + reach).coerceAtMost(LATITUDE)
         val west = lon - reach
         val east = lon + reach
         shape.setPoints(arrayOf(GeoPoint(south, west), GeoPoint(south, east), GeoPoint(north, east), GeoPoint(north, west)))
     }
+
+    // How far from the centre the ground in view goes, in degrees: to the corners, or, for a top corner in the sky, to
+    // the first ground below it on its edge.
+    private fun reachInView(
+        map: MapView,
+        lat: Double,
+        lon: Double,
+    ): Double {
+        val height = map.height.toFloat()
+        var reach = 0.0
+        for (x in floatArrayOf(0f, map.width.toFloat())) {
+            val top = (0..EDGE_STEPS).firstNotNullOfOrNull { ground(map, x, height * it / EDGE_STEPS) }
+            for (p in listOfNotNull(top, ground(map, x, height))) {
+                val east = ((p.longitude - lon) % FULL_TURN + FULL_TURN + HALF_TURN) % FULL_TURN - HALF_TURN // across 180° too
+                reach = max(reach, max(abs(p.latitude - lat), abs(east)))
+            }
+        }
+        return reach
+    }
+
+    private fun ground(
+        map: MapView,
+        x: Float,
+        y: Float,
+    ): GeoPoint? = map.inverse(x, y).get().takeIf { it.isValid }
 
     private companion object {
         const val UID = "odmain-map-dimmer"
@@ -91,5 +125,9 @@ internal class MapDimmer {
         const val LATITUDE = 85.0
         const val METRES_PER_DEGREE = 111_320.0
         const val MIN_COS = 0.1 // near the poles a degree east is tiny
+        const val EDGE_STEPS = 8
+        const val TILT_STEP = 2.0 // degrees
+        const val FULL_TURN = 360.0
+        const val HALF_TURN = 180.0
     }
 }

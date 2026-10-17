@@ -8,6 +8,7 @@ import android.graphics.Path
 import android.graphics.PointF
 import android.graphics.RectF
 import android.graphics.Typeface
+import android.os.SystemClock
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.ViewConfiguration
@@ -73,6 +74,7 @@ internal class DrawMode(
     ) : FrameLayout(context) {
         private val icon = engine.icon(sidc, look.dp(ICON_DP))
         private val slop = ViewConfiguration.get(context).scaledTouchSlop
+        private val opened = SystemClock.uptimeMillis()
         private val bands = Speed.scale(airborne)
         private val line =
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -114,13 +116,22 @@ internal class DrawMode(
             finger = PointF(event.x, event.y)
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
-                    down = PointF(event.x, event.y)
-                    downGeo = engine.groundAt(onMap(finger))
+                    // The second tap of a double tap on Place lands here, too soon to be a placing.
+                    val placing = event.eventTime - opened >= ViewConfiguration.getDoubleTapTimeout()
+                    down = PointF(event.x, event.y).takeIf { placing }
+                    downGeo = if (placing) engine.groundAt(onMap(finger)) else null
                     swiping = false
                 }
 
                 MotionEvent.ACTION_MOVE -> {
                     swiping = swiping || length() > slop
+                }
+
+                MotionEvent.ACTION_POINTER_DOWN -> {
+                    // A second finger is a pinch, never a placing: nothing is placed until a fresh touch.
+                    down = null
+                    downGeo = null
+                    swiping = false
                 }
 
                 MotionEvent.ACTION_UP -> {
