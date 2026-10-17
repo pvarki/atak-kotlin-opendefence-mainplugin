@@ -23,6 +23,7 @@ import fi.opendefence.atak.main.core.handoff.MapMark
 import fi.opendefence.atak.main.core.handoff.Offer
 import fi.opendefence.atak.main.core.handoff.Snapshot
 import fi.opendefence.atak.main.core.handoff.handoffIdentity
+import fi.opendefence.atak.main.core.handoff.noLongerTakes
 import fi.opendefence.atak.main.core.handoff.offersFor
 import fi.opendefence.atak.main.core.handoff.refusesUid
 import fi.opendefence.atak.main.core.handoff.snapshot
@@ -57,6 +58,10 @@ internal class Handoffs(
     // The call the dock's card is about, if it is about one.
     private var cardCall: String? = null
 
+    // Each call's offer label, until the call ends or the registry forgets it: a refusal names the offer it went to,
+    // though the offer may have gone since.
+    private val labels = LinkedHashMap<String, String>()
+
     /**
      * The offers for [item], last used first: none while busy, and none for an item ODMain never hands on. One a live
      * offer would take but for its uid is counted.
@@ -69,12 +74,18 @@ internal class Handoffs(
         return registry.offersFor(mark, role, settings.lastHandoff())
     }
 
-    /** The user tapped ODMain's entry for the mark [uid]: one offer opens at once, two or more open the chooser. */
-    fun tapped(uid: String) {
+    /**
+     * The user tapped ODMain's entry for the mark [uid], which offered [shown]: one offer opens at once, two or more open
+     * the chooser. With none left, [start] says why from what was shown.
+     */
+    fun tapped(
+        uid: String,
+        shown: List<Offer>,
+    ) {
         val mark = find(uid)?.let(::read) ?: return card(R.string.mark_gone)
         val last = settings.lastHandoff()
         val offers = registry.offersFor(mark, settings.atakRole(), last)
-        if (offers.size < 2) return offers.firstOrNull()?.let { start(uid, it) } ?: card(R.string.not_enemy)
+        if (offers.size < 2) return (offers.firstOrNull() ?: shown.firstOrNull())?.let { start(uid, it) } ?: card(R.string.not_enemy)
         val identity = mark.handoffIdentity() ?: return card(R.string.not_enemy)
         val snapshot = mark.snapshot(engine.placed) ?: return card(R.string.mark_gone)
         chooser.show(snapshot, identity, offers, last, settings.staleHours(), ::label) { start(uid, it) }
@@ -82,7 +93,8 @@ internal class Handoffs(
 
     /**
      * Hands the mark [uid] to [offer]: looks it up again, checks that the offer still takes it, as the provider offers it
-     * now, and snapshots it.
+     * now, and snapshots it. An offer still held that no longer takes the mark's identity means the mark changed. Any
+     * other offer that no longer takes it is not available: gone by a WITHDRAW or a third miss, or not for this role.
      */
     fun start(
         uid: String,
@@ -90,7 +102,12 @@ internal class Handoffs(
     ) {
         val mark = find(uid)?.let(::read) ?: return card(R.string.mark_gone)
         val live =
-            registry.offersFor(mark, settings.atakRole(), null).firstOrNull { it.key == offer.key } ?: return card(R.string.not_enemy)
+            registry.offersFor(mark, settings.atakRole(), null).firstOrNull { it.key == offer.key }
+                ?: return if (registry.noLongerTakes(mark, offer.key)) {
+                    card(R.string.not_enemy)
+                } else {
+                    card(context.getString(R.string.not_available, label(offer)))
+                }
         val snapshot = mark.snapshot(engine.placed) ?: return card(R.string.mark_gone)
         send(snapshot, live)
     }
@@ -111,7 +128,7 @@ internal class Handoffs(
         view =
             chip.view(offers, ::label, { offer ->
                 close()
-                if (offer == null) tapped(uid) else start(uid, offer)
+                if (offer == null) tapped(uid, offers) else start(uid, offer)
             }, close)
         dock.show(MapDock.Slot.HANDOFF, view)
         later(CHIP_MS) { close() }
@@ -124,6 +141,7 @@ internal class Handoffs(
     ) {
         if (stopped) return
         if (call.id == cardCall) clearCard()
+        val label = if (state == CallState.OPEN) labels[call.id] else labels.remove(call.id)
         when (state) {
             CallState.OPEN -> {
                 log.info("hand-off opened in ${SystemClock.elapsedRealtime() - call.started} ms")
@@ -140,8 +158,16 @@ internal class Handoffs(
 
             CallState.REFUSED -> {
                 log.info("hand-off refused by the provider")
+                // Refusing needs no sheet, so ODMain says it, also when the offer went meanwhile.
+                label?.let { card(context.getString(R.string.refused, it)) }
             }
         }
+    }
+
+    /** ATAK opened a radial: the card and the chip go, as on a landscape screen they lie across its lower ring. */
+    fun radialOpened() {
+        clearCard()
+        dock.clear(MapDock.Slot.HANDOFF)
     }
 
     /** Cancels the timers and takes the cards off the dock; a late result changes nothing. */
@@ -149,6 +175,7 @@ internal class Handoffs(
         stopped = true
         timers.forEach { MapView.getMapView()?.removeCallbacks(it) }
         timers.clear()
+        labels.clear()
         clearCard()
         dock.clear(MapDock.Slot.HANDOFF)
     }
@@ -162,18 +189,21 @@ internal class Handoffs(
         broadcast(HandoffApi.HANDOFF, HandoffApi.encode(call, snapshot))
         log.info("hand-off offered")
         val label = label(offer)
+        labels[call.id] = label
+        if (labels.size > HandoffRegistry.MAX_CALLS) labels.remove(labels.keys.first())
         later(HandoffRegistry.SLOW_MS) {
             if (registry.waiting(call.id)) show(dock.card(context.getString(R.string.opening, label)), call)
         }
         later(HandoffRegistry.OPEN_TIMEOUT_MS) {
             if (!registry.overdue(call.id)) {
-                // An open or a result takes the card off, so a card still about the call means its offer went meanwhile:
-                // a WITHDRAW, or the provider's third miss. It sends nothing more.
-                if (call.id == cardCall) card(context.getString(R.string.not_available, label))
+                // Its offer went before `open`, a WITHDRAW or the provider's third miss, maybe before the Opening card
+                // came; else an open or a result took the card off. It sends nothing more.
+                if (call.id == cardCall || registry.orphaned(call.id)) card(context.getString(R.string.not_available, label))
                 return@later
             }
             log.info("hand-off not opened in ${HandoffRegistry.OPEN_TIMEOUT_MS} ms")
-            discover()
+            // A DISCOVER heals a lost offer, but after the third miss it would bring the dropped provider straight back.
+            if (registry.holds(call.provider)) discover()
             val retry: () -> Unit = {
                 // The same snapshot, to the offer as it stands now; gone after a WITHDRAW or three misses in a row.
                 val live = registry.offers.firstOrNull { it.key == offer.key }

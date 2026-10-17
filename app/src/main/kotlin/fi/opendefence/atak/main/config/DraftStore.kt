@@ -22,8 +22,9 @@ internal class DraftStore(
 
     /**
      * The saved draft, or null when there is none or it cannot be read; then [lost] runs. A file too large, damaged,
-     * of another format version or not ODMain's is put aside as draft.txt.bad; one that could not be read at all
-     * stays, and nothing is saved over it until ODMain starts again.
+     * of another format version or not ODMain's is put aside as draft.txt.bad-<epoch ms>, never over one put aside
+     * before; one that could not be read at all, or not put aside, stays, and nothing is saved over it until ODMain
+     * starts again.
      */
     fun load(lost: () -> Unit): Draft? {
         if (!file.isFile) return null
@@ -39,8 +40,14 @@ internal class DraftStore(
             }
         val draft = Draft.parse(text)
         if (draft == null) {
-            val aside = file.renameTo(File(folder, NAME + BAD))
-            log.audit("admin draft unreadable; put aside=$aside, a fresh one starts")
+            val target = File(folder, "$NAME$BAD-${System.currentTimeMillis()}")
+            val aside = !target.exists() && file.renameTo(target)
+            if (aside) {
+                log.audit("admin draft unreadable; put aside, a fresh one starts")
+            } else {
+                kept = true
+                log.audit("admin draft unreadable and not put aside; it is kept, and changes are not saved")
+            }
             lost()
         }
         return draft

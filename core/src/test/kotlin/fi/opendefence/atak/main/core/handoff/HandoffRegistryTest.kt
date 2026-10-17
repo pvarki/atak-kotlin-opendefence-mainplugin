@@ -215,11 +215,13 @@ class HandoffRegistryTest {
         repeat(3) { i ->
             val call = assertNotNull(registry.begin("odmain-$i", a))
             assertEquals(2, registry.offers.size)
+            assertTrue(registry.holds(a.provider))
             registry.offer(a) // its reply to DISCOVER does not clear the count
             now += HandoffRegistry.OPEN_TIMEOUT_MS
             assertTrue(registry.overdue(call.id))
         }
         assertEquals(emptyList(), registry.offers)
+        assertFalse(registry.holds(a.provider), "so the app sends no DISCOVER that would bring it straight back")
         assertNull(registry.begin("odmain-9", a))
         assertEquals(Verdict.TAKEN, registry.offer(a))
         assertEquals(Health.READY, registry.entries().single().health)
@@ -278,7 +280,9 @@ class HandoffRegistryTest {
         val toB = assertNotNull(registry.begin("odmain-2", b))
         registry.withdraw(Withdraw(a.provider, a.topic))
         assertFalse(registry.waiting(toA.id))
+        assertTrue(registry.orphaned(toA.id), "before open, so the app says it is not available")
         assertTrue(registry.waiting(toB.id), "another topic's call still waits")
+        assertFalse(registry.orphaned(toB.id))
         registry.withdraw(Withdraw(a.provider))
         registry.offer(a) // the provider reloaded
         now += HandoffRegistry.OPEN_TIMEOUT_MS
@@ -286,6 +290,35 @@ class HandoffRegistryTest {
         assertFalse(registry.overdue(toB.id))
         assertEquals(Health.READY, registry.entries().single().health)
         assertNotNull(registry.begin("odmain-1", a), "the mark is free")
+    }
+
+    @Test
+    fun `only a call that lost its offer before open or an end is orphaned`() {
+        val a = offer()
+        registry.offer(a)
+        val opened = assertNotNull(registry.begin("odmain-1", a))
+        result(opened, CallState.OPEN)
+        val refused = assertNotNull(registry.begin("odmain-2", a))
+        result(refused, CallState.REFUSED)
+        val missed = assertNotNull(registry.begin("odmain-3", a))
+        now += HandoffRegistry.OPEN_TIMEOUT_MS
+        assertTrue(registry.overdue(missed.id))
+        assertFalse(registry.orphaned(missed.id), "a miss is not a lost offer")
+        registry.withdraw(Withdraw(a.provider))
+        assertFalse(registry.orphaned(opened.id), "it opened")
+        assertFalse(registry.orphaned(refused.id), "it ended")
+        assertFalse(registry.orphaned("0".repeat(32)))
+        registry.offer(a)
+        repeat(2) {
+            val call = assertNotNull(registry.begin("odmain-x$it", a))
+            now += HandoffRegistry.OPEN_TIMEOUT_MS
+            assertTrue(registry.overdue(call.id))
+        }
+        val dropped = assertNotNull(registry.begin("odmain-4", a))
+        val third = assertNotNull(registry.begin("odmain-5", a))
+        now += HandoffRegistry.OPEN_TIMEOUT_MS
+        assertTrue(registry.overdue(third.id))
+        assertTrue(registry.orphaned(dropped.id), "the third miss took its offer")
     }
 
     @Test

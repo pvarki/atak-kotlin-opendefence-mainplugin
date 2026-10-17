@@ -146,6 +146,7 @@
     <string name="equipment">Kalusto</string>
     <string name="equipment_own">Tyyppi, esim. BMP-2M</string>
     <string name="bad_name">Enintään 24 tavallista merkkiä</string>
+    <string name="bad_designation">Enintään 24 tavallista merkkiä, ei kauttaviivaa</string>
     <string name="bad_mgrs">Ei MGRS-koordinaatti</string>
     <string name="sight_no_data">Täällä ei ole korkeustietoa: näkyvyyttä ei näytetä.</string>
     <string name="off">Pois</string>
@@ -178,6 +179,7 @@
         <item quantity="other">%1$d yksikköä alla</item>
     </plurals>
     <string name="unit_taken">Yksiköllä %1$s on jo %2$s</string>
+    <string name="top_taken">%1$s on ylimmän yksikön nimi</string>
     <string name="unit_name_not_kept">Nimeä ei muutettu: %1$s</string>
     <string name="unit_move">Siirrä…</string>
     <string name="unit_delete">Poista %1$s…</string>
@@ -199,6 +201,7 @@
     <string name="move_new_name">Uusi nimi</string>
     <string name="move_done">%1$s on nyt yksikön %2$s alla.</string>
     <string name="move_renamed">Nyt %1$s: yksiköllä %2$s oli jo %3$s.</string>
+    <string name="move_renamed_top">Nyt %1$s: %2$s on ylimmän yksikön nimi.</string>
     <string name="start_over_title">Aloita alusta</string>
     <string name="start_over_hint">Korvaa koko luettelon. Kumoa palauttaa sen.</string>
     <string name="start_over_done">Aloitettu alusta: %1$s.</string>
@@ -289,6 +292,7 @@
     <string name="didnt_open">%1$s ei avautunut</string>
     <string name="try_again">Yritä uudelleen</string>
     <string name="not_available">%1$s ei ole käytettävissä</string>
+    <string name="refused">%1$s ei voi ottaa tätä merkkiä</string>
     <string name="mark_gone">Merkki on poistettu</string>
     <string name="not_enemy">Ei enää vihollismerkki</string>
     <string name="by_you">sinulta</string>

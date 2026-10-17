@@ -9,6 +9,7 @@ import com.atakmap.android.menu.MapMenuReceiver
 import com.atakmap.android.menu.MapMenuWidget
 import com.atakmap.android.util.IconUtilities
 import fi.opendefence.atak.main.R
+import fi.opendefence.atak.main.core.handoff.Offer
 import gov.tak.api.widgets.IMapMenuButtonWidget
 import gov.tak.platform.commons.graphics.Icon
 
@@ -24,6 +25,9 @@ internal class HandoffMenu(
     private var image: String? = null
     private var imageSize = 0
 
+    // The offers the radial was opened with, by the mark's uid: if they are gone by the tap, the card names one.
+    private var shown: Pair<String, List<Offer>>? = null
+
     private val click =
         object : IMapMenuButtonWidget.OnButtonClickHandler {
             override fun isSupported(opaque: Any?): Boolean = opaque is MapItem
@@ -31,7 +35,7 @@ internal class HandoffMenu(
             override fun performAction(opaque: Any?) {
                 val uid = (opaque as? MapItem)?.uid ?: return
                 MapMenuReceiver.getInstance()?.hideMenu()
-                handoffs.tapped(uid)
+                handoffs.tapped(uid, shown?.takeIf { it.first == uid }?.second.orEmpty())
             }
         }
 
@@ -41,7 +45,11 @@ internal class HandoffMenu(
                 item: MapItem?,
                 menu: MapMenuWidget?,
             ) {
-                if (item == null || menu == null || handoffs.offersFor(item).isEmpty()) return
+                handoffs.radialOpened()
+                val uid = item?.uid ?: return
+                val offers = handoffs.offersFor(item)
+                if (menu == null || offers.isEmpty()) return
+                shown = uid to offers
                 addButton(menu)
             }
         }

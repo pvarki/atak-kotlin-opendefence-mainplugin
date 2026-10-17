@@ -2,6 +2,7 @@ android/app/Dialog
 android/app/Dialog.<init>
 android/app/Dialog.dismiss
 android/app/Dialog.getWindow
+android/app/Dialog.onTouchEvent
 android/app/Dialog.requestWindowFeature
 android/app/Dialog.setContentView
 android/app/Dialog.setOnDismissListener
@@ -141,6 +142,7 @@ android/view/KeyEvent.getAction
 android/view/KeyEvent.isCanceled
 android/view/MotionEvent
 android/view/MotionEvent.getActionMasked
+android/view/MotionEvent.getDownTime
 android/view/MotionEvent.getEventTime
 android/view/MotionEvent.getX
 android/view/MotionEvent.getY
@@ -637,6 +639,7 @@ java/io/Closeable
 java/io/File
 java/io/File.<init>
 java/io/File.delete
+java/io/File.exists
 java/io/File.getName
 java/io/File.getParentFile
 java/io/File.getPath
@@ -794,6 +797,7 @@ java/util/Iterator.hasNext
 java/util/Iterator.next
 java/util/LinkedHashMap
 java/util/LinkedHashMap.<init>
+java/util/LinkedHashMap.clear
 java/util/LinkedHashMap.get
 java/util/LinkedHashMap.keySet
 java/util/LinkedHashMap.put

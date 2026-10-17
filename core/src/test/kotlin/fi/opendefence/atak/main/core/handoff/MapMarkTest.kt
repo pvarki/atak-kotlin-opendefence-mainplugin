@@ -83,6 +83,21 @@ class MapMarkTest {
     }
 
     @Test
+    fun `an offer that no longer takes a mark says whether the mark is why`() {
+        val enemy = offer()
+        assertFalse(registry.noLongerTakes(mark, enemy.key), "not held: the offer went")
+        registry.offer(enemy)
+        assertFalse(registry.noLongerTakes(mark, enemy.key), "it takes the mark")
+        assertTrue(registry.noLongerTakes(mark.copy(type = "a-f-G", sidc = null), enemy.key), "now a friend")
+        assertTrue(registry.noLongerTakes(mark.copy(point = false), enemy.key), "no longer a mark ODMain hands on")
+        registry.offer(enemy.copy(roles = setOf("HQ")))
+        assertEquals(emptyList(), registry.offersFor(mark, "Team Member", null))
+        assertFalse(registry.noLongerTakes(mark, enemy.key), "the role, not the mark")
+        registry.offer(enemy.copy(accepts = setOf(Identity.UNKNOWN)))
+        assertTrue(registry.noLongerTakes(mark, enemy.key), "no longer hostile marks")
+    }
+
+    @Test
     fun `the snapshot is the mark as seen, with its validated ODMain detail`() {
         val snapshot = assertNotNull(mark.snapshot(Placed().apply { add(mark.uid) }))
         assertEquals(mark.uid, snapshot.uid)

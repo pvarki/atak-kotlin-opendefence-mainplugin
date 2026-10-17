@@ -90,7 +90,7 @@ class Orbat private constructor(
      */
     fun format(): String = units.joinToString("\n") { "${it.id}|${it.designation}|${it.symbol.sidc}|${it.parent.orEmpty()}" }
 
-    /** [id] named [designation], trimmed; refused if that is not a label or a sibling has it, in any case. */
+    /** [id] named [designation], trimmed; refused unless [isDesignation], or if a sibling has it, in any case. */
     fun rename(
         id: String,
         designation: String,
@@ -98,21 +98,35 @@ class Orbat private constructor(
         val unit = unit(id) ?: return Edit.Refused(Edit.Reason.NO_SUCH_UNIT)
         val name = designation.trim()
         return when {
-            !ConfigText.isLabel(name) -> Edit.Refused(Edit.Reason.BAD_LABEL)
+            !isDesignation(name) -> Edit.Refused(Edit.Reason.BAD_LABEL)
             taken(unit.parent, name, id) -> Edit.Refused(Edit.Reason.DUPLICATE_NAME)
             else -> Edit.Ok(replaced(unit.copy(designation = name)), id)
         }
     }
 
     /**
-     * Whether a unit under [parent], other than [except], is called [designation], in any case: no two siblings read
-     * the same.
+     * Whether a unit beside one under [parent], other than [except], is called [designation], in any case, so no two
+     * read the same: a sibling; with one unit at the top, which [label] leaves out, also that unit for those under it,
+     * and those under it for that unit.
      */
     fun taken(
         parent: String?,
         designation: String,
         except: String? = null,
-    ): Boolean = children(parent).any { it.id != except && it.designation.equals(designation, ignoreCase = true) }
+    ): Boolean = namesake(parent, designation, except) != null
+
+    /** The unit that makes [designation] [taken] under [parent], so a refusal can name it; null when it is free. */
+    fun namesake(
+        parent: String?,
+        designation: String,
+        except: String? = null,
+    ): OrbatUnit? = beside(parent).firstOrNull { it.id != except && it.designation.equals(designation, ignoreCase = true) }
+
+    // The units a unit under [parent] could read the same as: the one at the top and those under it are one level.
+    private fun beside(parent: String?): List<OrbatUnit> {
+        val top = root ?: return children(parent)
+        return if (parent == null || parent == top.id) children(null) + children(top.id) else children(parent)
+    }
 
     /** [id] drawn as [symbol], its size included; refused unless that is a friendly land unit. */
     fun retype(
@@ -122,6 +136,19 @@ class Orbat private constructor(
         val unit = unit(id) ?: return Edit.Refused(Edit.Reason.NO_SUCH_UNIT)
         if (!isOwnUnit(symbol)) return Edit.Refused(Edit.Reason.NOT_FRIENDLY)
         return Edit.Ok(replaced(unit.copy(symbol = symbol)), id)
+    }
+
+    /**
+     * [id] as a unit of [type]: only its entity changes, so the size, the status and the HQ, task force or dummy
+     * indicators stay, which a type picked does not carry. Refused unless [type] is a friendly land unit.
+     */
+    fun retypeAs(
+        id: String,
+        type: MilSymbol,
+    ): Edit {
+        val unit = unit(id) ?: return Edit.Refused(Edit.Reason.NO_SUCH_UNIT)
+        if (!isOwnUnit(type)) return Edit.Refused(Edit.Reason.NOT_FRIENDLY)
+        return retype(id, unit.symbol.withEntity(SymbolSet.LAND_UNIT, type.entity))
     }
 
     /**
@@ -152,7 +179,7 @@ class Orbat private constructor(
         val moving = listOf(unit) + subordinates(id)
         if (moving.any { it.id == parentId }) return Edit.Refused(Edit.Reason.CYCLE)
         val asked = designation?.trim() ?: unit.designation
-        if (!ConfigText.isLabel(asked)) return Edit.Refused(Edit.Reason.BAD_LABEL)
+        if (!isDesignation(asked)) return Edit.Refused(Edit.Reason.BAD_LABEL)
         val renumbered =
             NUMBERED
                 .matchEntire(asked)
@@ -162,7 +189,7 @@ class Orbat private constructor(
         val name =
             when {
                 !taken(parentId, asked, id) -> asked
-                renumbered != null && ConfigText.isLabel(renumbered) -> renumbered
+                renumbered != null && isDesignation(renumbered) -> renumbered
                 else -> return Edit.Refused(Edit.Reason.DUPLICATE_NAME)
             }
         val moved = unit.copy(designation = name, parent = parentId)
@@ -297,7 +324,7 @@ class Orbat private constructor(
             when {
                 parentId !in byId -> Edit.Reason.NO_SUCH_UNIT
                 units.size + adding.size > MAX_UNITS -> Edit.Reason.FULL
-                adding.any { !ConfigText.isLabel(it.designation) } -> Edit.Reason.BAD_LABEL
+                adding.any { !isDesignation(it.designation) } -> Edit.Reason.BAD_LABEL
                 adding.any { !isOwnUnit(it.symbol) } -> Edit.Reason.NOT_FRIENDLY
                 taken(parentId, proposal.designation) -> Edit.Reason.DUPLICATE_NAME
                 else -> null
@@ -548,11 +575,14 @@ class Orbat private constructor(
 
         private fun unitFrom(line: String): OrbatUnit? {
             val (id, designation, code, parent) = ConfigText.columns(line, 4) ?: return null
-            if (!ConfigText.isId(id) || !ConfigText.isLabel(designation)) return null
+            if (!ConfigText.isId(id) || !isDesignation(designation)) return null
             if (parent.isNotEmpty() && !ConfigText.isId(parent)) return null
             val symbol = parseSidc(code)?.takeIf(::isOwnUnit) ?: return null
             return OrbatUnit(id, designation, symbol, parent.ifEmpty { null })
         }
+
+        /** Whether [text] can name a unit: a label without '/', which [label] puts between the levels. */
+        private fun isDesignation(text: String): Boolean = ConfigText.isLabel(text) && '/' !in text
 
         // A unit has a size, so only a friendly land unit can be one.
         private fun isOwnUnit(symbol: MilSymbol) = symbol.identity == Identity.FRIEND && symbol.isUnit

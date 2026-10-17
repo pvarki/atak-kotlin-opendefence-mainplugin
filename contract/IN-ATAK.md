@@ -37,7 +37,7 @@ provider's data, and sends no CoT for a hand-off.
 ## `P.HANDOFF_DISCOVER`, ODMain to all
 
 `v`, the highest version ODMain speaks, and `vmin`, the lowest. Sent when ODMain starts, when its menu opens and after
-a miss.
+a miss that keeps the offer.
 
 ## `P.HANDOFF_OFFER`, provider to ODMain
 
@@ -114,8 +114,10 @@ ODMain's version. No reply within 500 ms means ODMain is absent.
   of a provider's topic hold until WITHDRAW: an OFFER that changes them is refused, and any other change updates the
   offer in place.
 - It keeps one call in flight per mark, until `open`, a final state or 3 s. No `open` within 3 s is a miss: ODMain
-  sends DISCOVER again and keeps the offer. After 3 misses in a row it drops the provider's offers; any result
-  clears the count, and any later OFFER brings the offer back.
+  sends DISCOVER again and keeps the offer. After 3 misses in a row it drops the provider's offers, and that miss
+  sends no DISCOVER; any result clears the count, and any later OFFER brings the offer back, such as the reply to the
+  DISCOVER sent when the menu opens.
+- It tells the user when a provider replies `refused`, or loses the offer before `open`.
 - It ignores an offer outside `vmin`–`v`, and tells the user which side needs an update.
 
 ## What a provider must do

@@ -29,9 +29,9 @@ import fi.opendefence.atak.main.marker.tableSymbol
 
 /**
  * One unit of the draft, over the builder: its name, its size as pictures with a word under each, its type, Move… and
- * Delete. A size or a type applies at once and redraws; the name applies on Done or when the sheet closes, unless a
- * unit beside it has that name: Done then stays, and any other way out says the name was not changed. The top unit has
- * no Move and no Delete: Start over replaces it.
+ * Delete. A size or a type applies at once and redraws; the name applies on Done or when the sheet closes, unless
+ * another unit would read the same: Done then stays, and any other way out says the name was not changed. The top unit
+ * has no Move and no Delete: Start over replaces it.
  */
 internal class UnitSheet(
     private val context: Context,
@@ -168,7 +168,7 @@ internal class UnitSheet(
             when (refused) {
                 null -> null
                 Edit.Reason.DUPLICATE_NAME -> taken(orbat, unit?.parent, text)
-                else -> context.getString(R.string.bad_name)
+                else -> context.getString(R.string.bad_designation)
             }
         problem.text = said.orEmpty()
         problem.visibility = if (said == null) View.GONE else View.VISIBLE
@@ -201,12 +201,11 @@ internal class UnitSheet(
             ?: context.getString(R.string.orbat_type)
     }
 
-    // A friendly land unit type, at the unit's size.
+    // A friendly land unit type; the size, status and indicators stay.
     private fun retype() {
         val unit = edits.orbat.unit(id) ?: return
         SymbolPicker(context, look).showUnitTypes(unit.symbol.echelon, table = true) { picked ->
-            val now = edits.orbat.unit(id) ?: return@showUnitTypes
-            edits.apply(edits.orbat.retype(id, picked.symbol.copy(echelon = now.symbol.echelon))) { null }
+            edits.apply(edits.orbat.retypeAs(id, picked.symbol)) { null }
             render()
         }
     }
@@ -321,24 +320,34 @@ internal class UnitSheet(
         }
     }
 
+    // Where the unit went, and why it was renumbered: a sibling had its name, or the unit at the top.
     private fun moved(
         ok: Edit.Ok,
         target: OrbatUnit,
     ): String {
         val now = ok.orbat.unit(id) ?: return ""
         val under = ok.orbat.label(target)
-        return ok.renamedFrom?.let { context.getString(R.string.move_renamed, ok.orbat.label(now), under, it) }
-            ?: context.getString(R.string.move_done, now.designation, under)
+        val was = ok.renamedFrom ?: return context.getString(R.string.move_done, now.designation, under)
+        val top = ok.orbat.namesake(target.id, was, id)?.takeIf { it.parent == null }
+        return top?.let { context.getString(R.string.move_renamed_top, ok.orbat.label(now), it.designation) }
+            ?: context.getString(R.string.move_renamed, ok.orbat.label(now), under, was)
     }
 
-    // That a unit under [parent] is called [text] already.
+    // That this unit, under [parent], cannot be called [text], naming the unit that is: one beside it, the one at the
+    // top, or for the top, one under it.
     private fun taken(
         orbat: Orbat,
         parent: String?,
         text: String,
-    ): String =
-        orbat.unit(parent)?.let { context.getString(R.string.unit_taken, orbat.label(it), text) }
-            ?: context.getString(R.string.orbat_name_taken)
+    ): String {
+        val other = orbat.namesake(parent, text, id) ?: return context.getString(R.string.orbat_name_taken)
+        val above = orbat.unit(other.parent)
+        return when {
+            above != null -> context.getString(R.string.unit_taken, orbat.label(above), other.designation)
+            parent != null -> context.getString(R.string.top_taken, other.designation)
+            else -> context.getString(R.string.orbat_name_taken)
+        }
+    }
 
     private fun toast(text: String) = Toast.makeText(MapView.getMapView().context, text, Toast.LENGTH_SHORT).show()
 

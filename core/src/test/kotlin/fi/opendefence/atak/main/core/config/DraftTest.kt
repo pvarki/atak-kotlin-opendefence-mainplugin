@@ -8,6 +8,7 @@ import fi.opendefence.atak.main.core.symbol.SymbolSet
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
@@ -30,6 +31,7 @@ class DraftTest {
         assertEquals(expected.setupId, actual?.setupId)
         assertEquals(expected.setup, actual?.setup)
         assertEquals(expected.undos, actual?.undos)
+        assertEquals(expected.synced, actual?.synced)
     }
 
     @Test
@@ -71,10 +73,84 @@ class DraftTest {
         assertSameDraft(edited, Draft.parse(edited.format()))
         val first = Draft(0, null, Setup.BUILT_IN)
         assertSameDraft(first, Draft.parse(first.format()))
-        assertTrue(first.format().startsWith("1|0|\nodmain_orbat\n"))
+        assertTrue(first.format().startsWith("1|0||\nodmain_orbat\n"))
         var full = draft
         (1..40).forEach { full = full.edit(state("${it}K")) }
         assertSameDraft(full, Draft.parse(full.format()))
+    }
+
+    @Test
+    fun `a draft says whether it was the list in use until it changes`() {
+        val edited = draft.edit(state("2K"))
+        assertFalse(edited.synced)
+        val synced = edited.synced(true)
+        assertTrue(synced.synced)
+        assertSame(synced, synced.synced(true))
+        assertEquals(edited.setup, synced.setup)
+        assertEquals(edited.undos, synced.undos, "no undo step")
+        assertSameDraft(synced, Draft.parse(synced.format()))
+        assertTrue(synced.format().startsWith("1|5|ab12cd34|s\n"))
+        assertFalse(synced.edit(state("3K")).synced)
+        assertFalse(synced.undo()!!.synced)
+        assertSame(synced, synced.edit(state("2K")), "no change keeps it")
+        assertFalse(synced.synced(false).synced)
+    }
+
+    @Test
+    fun `a header without the in-use column reads as not in use`() {
+        val body = draft.edit(state("2K")).format().substringAfter('\n')
+        val old = Draft.parse("1|5|ab12cd34\n$body")!!
+        assertFalse(old.synced)
+        assertEquals(state("2K"), old.setup)
+    }
+
+    // The draft as ODMain reads it back after a restart.
+    private fun restarted(draft: Draft) = Draft.parse(draft.format())!!
+
+    @Test
+    fun `a draft used on this device follows the next list in use, as one undo step`() {
+        val edited = restarted(draft.edit(state("2K")))
+        val used = restarted(edited.follow(state("2K").orbat)) // Use sets the draft as the list in use
+        assertTrue(used.synced)
+        assertEquals(edited.undos, used.undos, "Use is no step")
+        val imported = restarted(used.follow(state("3K").orbat)) // then an import
+        assertEquals(state("3K"), imported.setup)
+        assertTrue(imported.synced)
+        assertEquals(used.undos + used.setup, imported.undos)
+        assertSame(imported, imported.follow(state("3K").orbat), "once is enough")
+        assertEquals(state("2K"), imported.undo()!!.setup, "Undo brings back the list used")
+    }
+
+    @Test
+    fun `a draft thrown away follows the next list in use`() {
+        val edited = restarted(draft.edit(state("2K")))
+        val thrown = restarted(edited.edit(state("1K")).follow(state("1K").orbat)) // the list in use, one more step
+        assertTrue(thrown.synced)
+        val imported = restarted(thrown.follow(state("4K").orbat))
+        assertEquals(state("4K"), imported.setup)
+        assertEquals(listOf(state("1K"), state("2K"), state("1K")), imported.undos)
+    }
+
+    @Test
+    fun `a draft with changes of its own keeps them over the next list in use`() {
+        val edited = restarted(draft.edit(state("2K")))
+        assertSame(edited, edited.follow(state("3K").orbat))
+        val unused = restarted(edited.follow(state("3K").orbat))
+        assertEquals(state("2K"), unused.setup)
+        assertFalse(unused.synced)
+        assertTrue(unused.edit(state("3K")).follow(state("3K").orbat).synced, "an edit that ends up there is in use")
+        assertTrue(unused.undo()!!.follow(state("1K").orbat).synced, "so is an undo")
+    }
+
+    @Test
+    fun `a draft from before the in-use mark follows once it matches the list in use`() {
+        val body = draft.edit(state("2K")).format().substringAfter('\n')
+        val stale = Draft.parse("1|5|ab12cd34\n$body")!!
+        assertSame(stale, stale.follow(state("3K").orbat), "it may hold changes of its own")
+        val inSync = restarted(stale.follow(state("2K").orbat))
+        assertTrue(inSync.synced)
+        assertEquals(stale.undos, inSync.undos)
+        assertEquals(state("5K"), restarted(inSync.follow(state("5K").orbat)).setup)
     }
 
     @Test
@@ -88,6 +164,8 @@ class DraftTest {
             "1|05|ab12cd34\n$body",
             "1|5|AB12CD34\n$body",
             "1|5\n$body",
+            "1|5|ab12cd34|S\n$body", // an unknown in-use mark
+            "1|5|ab12cd34|s|\n$body",
             "1|5|ab12cd34", // no setup
             "1|5|ab12cd34\n${accepted.format()}", // a meta line before the first setup
             "1|5|ab12cd34\n$body\nx|y", // a skipped line

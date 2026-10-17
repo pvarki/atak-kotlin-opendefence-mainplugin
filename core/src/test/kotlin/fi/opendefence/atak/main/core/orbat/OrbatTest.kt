@@ -2,8 +2,10 @@ package fi.opendefence.atak.main.core.orbat
 
 import fi.opendefence.atak.main.core.config.ConfigText
 import fi.opendefence.atak.main.core.symbol.Echelon
+import fi.opendefence.atak.main.core.symbol.HqTfDummy
 import fi.opendefence.atak.main.core.symbol.Identity
 import fi.opendefence.atak.main.core.symbol.MilSymbol
+import fi.opendefence.atak.main.core.symbol.Status
 import fi.opendefence.atak.main.core.symbol.SymbolSet
 import fi.opendefence.atak.main.core.symbol.UnitType
 import fi.opendefence.atak.main.core.symbol.parseSidc
@@ -164,6 +166,50 @@ class OrbatTest {
         )
         assertTrue(orbat.taken(null, "3K"))
         assertTrue(!orbat.taken(null, "3K", except = "coy3"))
+        val renamed = orbat.rename("coy2-p1", "2K").ok()
+        assertEquals("2K/2K", renamed.label(renamed.unit("coy2-p1")!!), "with several at the top, a label names its top")
+    }
+
+    @Test
+    fun `no unit under the one at the top has its name, as the top is left out of labels`() {
+        val company = Orbat.FINNISH_RIFLE_COMPANY
+        assertEquals(refused(Edit.Reason.DUPLICATE_NAME), company.rename("k-j1", "1k"), "it would read as the company")
+        assertEquals(refused(Edit.Reason.DUPLICATE_NAME), company.rename("k", "1J"), "the company would read as 1J")
+        assertEquals(
+            "1K",
+            company
+                .rename("k", "1K")
+                .ok()
+                .root!!
+                .designation,
+            "its own name",
+        )
+        val moved = company.move("k-j1-r1", "k", "1K")
+        assertEquals("2K" to "1K", moved.ok().unit("k-j1-r1")!!.designation to (moved as Edit.Ok).renamedFrom)
+        val battalion = company.resize("k", Echelon.BATTALION).ok()
+        assertEquals("2K", battalion.proposal("k")!!.designation, "not a second 1K")
+        assertEquals("1K2", battalion.freeName("k", "1K"))
+        assertEquals(
+            "1K",
+            battalion
+                .rename("k-j1-r1", "1K")
+                .ok()
+                .unit("k-j1-r1")!!
+                .designation,
+            "deeper, it reads 1K/1J",
+        )
+    }
+
+    @Test
+    fun `a name taken says which unit has it`() {
+        val company = Orbat.FINNISH_RIFLE_COMPANY
+        assertEquals("k", company.namesake("k", "1k", except = "k-j1")?.id, "the unit at the top")
+        assertEquals("k-j1", company.namesake(null, "1J", except = "k")?.id, "for the top, a unit under it")
+        assertEquals("k-j2", company.namesake("k", "2J", except = "k-j1")?.id, "a sibling")
+        assertEquals("k-j1-r2", company.namesake("k-j1", "2R", except = "k-j1-r1")?.id, "deeper, a sibling only")
+        assertNull(company.namesake("k-j1", "1K"))
+        assertNull(company.namesake("k", "1J", except = "k-j1"), "its own name")
+        assertNull(orbat.namesake("coy2", "3K"), "with several at the top, siblings only")
     }
 
     @Test
@@ -220,6 +266,7 @@ class OrbatTest {
                 "short|S|${code(Echelon.SQUAD)}", // three fields
                 "x|${"c".repeat(25)}|${code(Echelon.SQUAD)}|", // designation too long
                 "y|Y|${code(Echelon.SQUAD)}|bad parent", // malformed parent id
+                "z|1R/1J|${code(Echelon.SQUAD)}|", // a '/', which separates the levels of a label
             )
         val parsed = Orbat.parse(text + "\n" + bad.joinToString("\n"))
         assertEquals(orbat.units.map { it.id } + "later", parsed.units.map { it.id })
@@ -355,6 +402,7 @@ class OrbatTest {
                 Triple("coy2-p2", "", Edit.Reason.BAD_LABEL),
                 Triple("coy2-p2", "   ", Edit.Reason.BAD_LABEL),
                 Triple("coy2-p2", "a|b", Edit.Reason.BAD_LABEL),
+                Triple("coy2-p2", "1R/1J", Edit.Reason.BAD_LABEL), // it would read as a unit under 1J
                 Triple("coy2-p2", "c".repeat(25), Edit.Reason.BAD_LABEL),
                 Triple("coy2-p2", "2J\u202E", Edit.Reason.BAD_LABEL), // a bidi override
                 Triple("coy2-p2", "2\nJ", Edit.Reason.BAD_LABEL),
@@ -416,6 +464,23 @@ class OrbatTest {
     }
 
     @Test
+    fun `a type picked changes the type alone, keeping the status and indicators`() {
+        val hq =
+            MilSymbol(Identity.FRIEND, SymbolSet.LAND_UNIT, "121100", Echelon.PLATOON, Status.ANTICIPATED, setOf(HqTfDummy.HEADQUARTERS))
+        assertEquals("12", hq.sidc.substring(6, 8), "anticipated, headquarters")
+        val imported = Orbat.parse("p|1J|${hq.sidc}|")
+        val recon = UnitType.RECONNAISSANCE.symbol(Echelon.SQUAD) // as the picker gives it: present, bare, any size
+        val retyped = imported.retypeAs("p", recon).ok()
+        assertEquals(hq.copy(entity = recon.entity), retyped.unit("p")!!.symbol)
+        assertEquals(retyped.units, Orbat.parse(retyped.format()).units)
+        assertEquals(imported.units, imported.retypeAs("p", UnitType.INFANTRY.symbol(Echelon.NONE)).ok().units, "the same type")
+        val enemy = MilSymbol(Identity.HOSTILE, SymbolSet.LAND_UNIT, "121300")
+        assertEquals(refused(Edit.Reason.NOT_FRIENDLY), imported.retypeAs("p", enemy))
+        assertEquals(refused(Edit.Reason.NOT_FRIENDLY), imported.retypeAs("p", MilSymbol(Identity.FRIEND, SymbolSet.AIR, "110300")))
+        assertEquals(refused(Edit.Reason.NO_SUCH_UNIT), imported.retypeAs("nope", recon))
+    }
+
+    @Test
     fun `a resize keeps the name and the type, at any size`() {
         assertEquals(refused(Edit.Reason.NO_SUCH_UNIT), orbat.resize("nope", Echelon.COMPANY))
         Echelon.entries.forEach { echelon ->
@@ -445,6 +510,7 @@ class OrbatTest {
             )
         cases.forEach { (id, parent, reason) -> assertEquals(refused(reason), company.move(id, parent), "$id under $parent") }
         assertEquals(refused(Edit.Reason.BAD_LABEL), company.move("k-knto-tj", "k-j2", "TJ|R"))
+        assertEquals(refused(Edit.Reason.BAD_LABEL), company.move("k-knto-tj", "k-j2", "TJR/2J"))
         assertEquals(refused(Edit.Reason.BAD_LABEL), company.move("k-knto-tj", "k-j2", " "))
         assertEquals(refused(Edit.Reason.DUPLICATE_NAME), company.move("k-knto-tj", "k-j2", "jor"), "the name asked for, too")
         val long = "9" + "R".repeat(23)

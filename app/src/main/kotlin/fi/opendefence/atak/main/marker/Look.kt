@@ -17,6 +17,7 @@ import android.graphics.drawable.RippleDrawable
 import android.os.SystemClock
 import android.text.TextUtils
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.Window
@@ -47,7 +48,8 @@ internal class Look(
     private val sheets = mutableListOf<Dialog>()
     private val open = mutableListOf<View>()
 
-    // When a tap on a sheet last did something: the second tap of a double tap lands on what the first one opened.
+    // When a tap on a sheet last did something, or a sheet opened: the second tap of a double tap lands on what the
+    // first one opened, wherever that tap was.
     private var tappedAt = 0L
 
     /**
@@ -94,11 +96,16 @@ internal class Look(
                 addView(card)
                 addView(cover, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
             }
-        val dialog =
-            Dialog(MapView.getMapView().context).apply {
-                requestWindowFeature(Window.FEATURE_NO_TITLE)
-                setContentView(frame)
+        // Typed as a Dialog, so the surface lock still sees the calls on it.
+        val dialog: Dialog =
+            object : Dialog(MapView.getMapView().context) {
+                // A touch beside a sheet closes it, but not the second tap of a double tap, which can land beside the
+                // sheet the first one opened or shrank.
+                override fun onTouchEvent(event: MotionEvent): Boolean =
+                    event.downTime - tappedAt < TAP_GUARD_MS || super.onTouchEvent(event)
             }
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        dialog.setContentView(frame)
         // A sheet over a sheet darkens the one beneath, so only one ever looks active; closing it lifts that again.
         open.lastOrNull()?.visibility = View.VISIBLE
         open.add(cover)
@@ -114,6 +121,7 @@ internal class Look(
             },
         )
         dialog.show()
+        tappedAt = SystemClock.uptimeMillis()
         dialog.window?.apply {
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
             setLayout(minOf(dp(widthDp), MapView.getMapView().width - dp(24)), ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -587,7 +595,7 @@ internal class Look(
             setMargins(m, 0, m, 0)
         }
 
-    /** [then] on a tap; on a sheet, not again within [TAP_GUARD_MS] of the last tap there. */
+    /** [then] on a tap; on a sheet, not within [TAP_GUARD_MS] of the last tap there or of a sheet opening. */
     private fun click(then: () -> Unit) =
         object : View.OnClickListener {
             override fun onClick(v: View) {

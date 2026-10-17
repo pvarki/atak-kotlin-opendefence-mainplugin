@@ -83,7 +83,7 @@ class HandoffRegistry(
     fun withdraw(withdraw: Withdraw) {
         live.removeAll { withdraw.covers(it.provider, it.topic) }
         // Its calls in flight end with the offer, so they cannot count against the one a later OFFER brings back.
-        calls.values.filter { withdraw.covers(it.call.provider, it.call.topic) }.forEach { it.lapsed = true }
+        calls.values.filter { withdraw.covers(it.call.provider, it.call.topic) }.forEach { it.orphaned = true }
         if (live.none { it.provider == withdraw.provider }) {
             misses.remove(withdraw.provider)
             outdated.remove(withdraw.provider)
@@ -121,8 +121,14 @@ class HandoffRegistry(
         return call
     }
 
+    /** Whether any offer of [provider] is live: after its third miss in a row, none is until it offers again. */
+    fun holds(provider: String): Boolean = live.any { it.provider == provider }
+
     /** Whether [call] still waits for `open`: after [SLOW_MS] the app says it is opening. */
     fun waiting(call: String): Boolean = calls[call]?.waiting == true
+
+    /** Whether [call] lost its offer before `open`, to a WITHDRAW or its provider's third miss: the app says so. */
+    fun orphaned(call: String): Boolean = calls[call]?.let { it.orphaned && !it.opened } == true
 
     /** Whether [call] is past [OPEN_TIMEOUT_MS] without `open`: then it counts, once, as a miss. */
     fun overdue(call: String): Boolean {
@@ -184,7 +190,7 @@ class HandoffRegistry(
     // Three misses in a row drop the provider's offers; any result clears the count, and a later OFFER restores them.
     private fun miss(pending: Pending) {
         if (!pending.waiting) return
-        pending.lapsed = true
+        pending.missed = true
         val provider = pending.call.provider
         val count = (misses[provider] ?: 0) + 1
         if (count < MAX_MISSES) {
@@ -194,7 +200,7 @@ class HandoffRegistry(
         misses.remove(provider)
         live.removeAll { it.provider == provider }
         // Its other calls end with it, so they cannot count against the offers a later OFFER restores.
-        calls.values.filter { it.call.provider == provider }.forEach { it.lapsed = true }
+        calls.values.filter { it.call.provider == provider }.forEach { it.orphaned = true }
     }
 
     private class Window(
@@ -209,9 +215,12 @@ class HandoffRegistry(
     ) {
         var opened = false
 
-        /** It timed out, or its offer went. */
-        var lapsed = false
-        val waiting: Boolean get() = !opened && !lapsed
+        /** It timed out. */
+        var missed = false
+
+        /** Its offer went: a WITHDRAW, or its provider's third miss. */
+        var orphaned = false
+        val waiting: Boolean get() = !opened && !missed && !orphaned
     }
 
     companion object {
@@ -224,8 +233,10 @@ class HandoffRegistry(
         const val OPEN_TIMEOUT_MS = 3_000L
         private const val MINUTE_MS = 60_000L
 
-        // Bounds the state a flood of provider ids or forgotten calls can leave behind.
+        /** The calls kept, the oldest forgotten first: a result for one forgotten is stray. */
+        const val MAX_CALLS = 16
+
+        // Bounds the state a flood of provider ids can leave behind.
         private const val MAX_WINDOWS = 16
-        private const val MAX_CALLS = 16
     }
 }

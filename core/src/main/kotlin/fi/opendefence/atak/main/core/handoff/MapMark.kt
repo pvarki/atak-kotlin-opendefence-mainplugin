@@ -51,6 +51,18 @@ fun HandoffRegistry.refusesUid(
 
 private fun MapMark.identity(): Identity? = if (!point || contact) null else Identity.fromCotType(type, sidc)
 
+/**
+ * Whether the live offer [key] would turn [mark] away for the mark's sake: it is no longer one ODMain hands on, or of
+ * an identity the offer no longer takes. False when the offer is gone, or takes the mark but not this device's role.
+ */
+fun HandoffRegistry.noLongerTakes(
+    mark: MapMark,
+    key: String,
+): Boolean {
+    val held = offers.firstOrNull { it.key == key } ?: return false
+    return mark.handoffIdentity()?.let { it !in held.accepts } ?: true
+}
+
 /** The offers for [mark], in the chooser's order; none for a mark ODMain never hands on. */
 fun HandoffRegistry.offersFor(
     mark: MapMark,

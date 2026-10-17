@@ -147,6 +147,7 @@
     <string name="equipment">Equipment</string>
     <string name="equipment_own">Type, e.g. BMP-2M</string>
     <string name="bad_name">Up to 24 plain characters</string>
+    <string name="bad_designation">Up to 24 plain characters, no /</string>
     <string name="bad_mgrs">Not an MGRS coordinate</string>
     <string name="sight_no_data">No elevation data here: no sight shown.</string>
     <string name="off">Off</string>
@@ -179,6 +180,7 @@
         <item quantity="other">%1$d units under it</item>
     </plurals>
     <string name="unit_taken">%1$s already has a %2$s</string>
+    <string name="top_taken">%1$s is the name of the unit at the top</string>
     <string name="unit_name_not_kept">Name not changed: %1$s</string>
     <string name="unit_move">Move…</string>
     <string name="unit_delete">Delete %1$s…</string>
@@ -200,6 +202,7 @@
     <string name="move_new_name">New name</string>
     <string name="move_done">%1$s is now under %2$s.</string>
     <string name="move_renamed">Now %1$s: %2$s already had a %3$s.</string>
+    <string name="move_renamed_top">Now %1$s: %2$s is the name of the unit at the top.</string>
     <string name="start_over_title">Start over with</string>
     <string name="start_over_hint">Replaces the whole list. Undo brings it back.</string>
     <string name="start_over_done">Started over with %1$s.</string>
@@ -291,6 +294,7 @@
     <string name="didnt_open">%1$s didn\'t open</string>
     <string name="try_again">Try again</string>
     <string name="not_available">%1$s is not available</string>
+    <string name="refused">%1$s can\'t take this mark</string>
     <string name="mark_gone">The mark is gone</string>
     <string name="not_enemy">No longer an enemy mark</string>
     <string name="by_you">by you</string>

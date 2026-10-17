@@ -197,6 +197,8 @@ class ProposalTest {
         assertEquals(refused(Edit.Reason.NO_SUCH_UNIT), company.remove("k-j4").addFilled("k-j4", company.proposal("k-j4")!!))
         val bad = Proposal(listOf(OrbatUnit("x", "a|b", unit("121100", Echelon.PLATOON), null)), null, null, null)
         assertEquals(refused(Edit.Reason.BAD_LABEL), company.addFilled("k", bad))
+        val slash = Proposal(listOf(OrbatUnit("x", "5/J", unit("121100", Echelon.PLATOON), null)), null, null, null)
+        assertEquals(refused(Edit.Reason.BAD_LABEL), company.addFilled("k", slash))
         val hostile = MilSymbol(Identity.HOSTILE, SymbolSet.LAND_UNIT, "121100", Echelon.PLATOON)
         val enemy = Proposal(next.units + OrbatUnit("y", "1R", hostile, next.units.first().id), null, null, null)
         assertEquals(refused(Edit.Reason.NOT_FRIENDLY), company.addFilled("k", enemy), "any unit in it")
