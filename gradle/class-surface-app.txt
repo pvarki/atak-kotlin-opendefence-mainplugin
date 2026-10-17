@@ -4,6 +4,7 @@ android/app/Dialog.dismiss
 android/app/Dialog.getWindow
 android/app/Dialog.requestWindowFeature
 android/app/Dialog.setContentView
+android/app/Dialog.setOnDismissListener
 android/app/Dialog.show
 android/content/Context
 android/content/Context.getDrawable
@@ -12,6 +13,8 @@ android/content/Context.getResources
 android/content/Context.getSharedPreferences
 android/content/Context.getString
 android/content/Context.setTheme
+android/content/DialogInterface
+android/content/DialogInterface$OnDismissListener
 android/content/Intent
 android/content/Intent.<init>
 android/content/Intent.putExtra
@@ -127,9 +130,12 @@ android/view/MotionEvent.getActionMasked
 android/view/MotionEvent.getX
 android/view/MotionEvent.getY
 android/view/View
+android/view/View$MeasureSpec
+android/view/View$MeasureSpec.getMode
 android/view/View$OnClickListener
 android/view/View.<init>
 android/view/View.getParent
+android/view/View.onMeasure
 android/view/View.setContentDescription
 android/view/View.setVisibility
 android/view/ViewConfiguration
@@ -693,6 +699,7 @@ kotlin/collections/CollectionsKt.getLastIndex
 kotlin/collections/CollectionsKt.indexOf
 kotlin/collections/CollectionsKt.joinToString$default
 kotlin/collections/CollectionsKt.last
+kotlin/collections/CollectionsKt.lastOrNull
 kotlin/collections/CollectionsKt.listOf
 kotlin/collections/CollectionsKt.listOfNotNull
 kotlin/collections/CollectionsKt.minWithOrThrow

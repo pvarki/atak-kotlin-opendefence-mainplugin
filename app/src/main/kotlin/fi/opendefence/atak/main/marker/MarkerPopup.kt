@@ -110,8 +110,10 @@ internal class MarkerPopup(
         }
         if (tool.kinds.isNotEmpty()) {
             val options = tool.kinds.map { context.getString(it.label) to Look.LIGHT }
+            // Apart from the slider above it: a different question, what kind of mark, not whose.
             content.addView(
                 look.segmented(options, tool.kinds.indexOf(kind), enabled = { tool.kinds[it].built }) { switchKind(tool.kinds[it]) },
+                look.rowParams().apply { if (tool.identities.size > 1) topMargin = look.dp(KIND_GAP_DP) },
             )
         }
         // Above the marker, as on the map: its name, after the stamp every placed mark gets.
@@ -722,6 +724,7 @@ internal class MarkerPopup(
     private companion object {
         const val SIGHT_RADIUS = 2000.0 // metres
         const val SIGHT_LABEL = "2 km"
+        const val KIND_GAP_DP = 14
         const val SWATCH = "⬤"
         const val SWATCH_DP = 36
         const val RGB = 0xFFFFFF

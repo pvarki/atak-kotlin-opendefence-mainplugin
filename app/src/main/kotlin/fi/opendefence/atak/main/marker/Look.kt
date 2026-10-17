@@ -2,6 +2,7 @@ package fi.opendefence.atak.main.marker
 
 import android.app.Dialog
 import android.content.Context
+import android.content.DialogInterface
 import android.content.res.ColorStateList
 import android.graphics.Canvas
 import android.graphics.Color
@@ -41,6 +42,9 @@ internal class Look(
 ) {
     private val density = context.resources.displayMetrics.density
 
+    // The covers of the sheets on screen, the top one last.
+    private val open = mutableListOf<View>()
+
     /** Plain for most buttons, strong for the one that moves on, quiet for text on the sheet itself. */
     enum class Kind { PLAIN, STRONG, QUIET }
 
@@ -60,6 +64,11 @@ internal class Look(
         content: View,
         widthDp: Int,
     ): Dialog {
+        val cover =
+            Cover(context).apply {
+                background = rounded(COVERED, 24)
+                visibility = View.GONE
+            }
         val card =
             FrameLayout(context).apply {
                 background = rounded(SHEET, 24).apply { setStroke(dp(1), HAIRLINE) } // apart from a dark map
@@ -67,11 +76,27 @@ internal class Look(
                 setPadding(pad, pad, pad, pad)
                 addView(content)
             }
+        val frame =
+            FrameLayout(context).apply {
+                addView(card)
+                addView(cover, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            }
         val dialog =
             Dialog(MapView.getMapView().context).apply {
                 requestWindowFeature(Window.FEATURE_NO_TITLE)
-                setContentView(card)
+                setContentView(frame)
             }
+        // A sheet over a sheet darkens the one beneath, so only one ever looks active; closing it lifts that again.
+        open.lastOrNull()?.visibility = View.VISIBLE
+        open.add(cover)
+        dialog.setOnDismissListener(
+            object : DialogInterface.OnDismissListener {
+                override fun onDismiss(dialog: DialogInterface) {
+                    open.remove(cover)
+                    open.lastOrNull()?.visibility = View.GONE
+                }
+            },
+        )
         dialog.show()
         dialog.window?.apply {
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
@@ -495,7 +520,24 @@ internal class Look(
         val ACCENT = Color.rgb(0x0A, 0x84, 0xFF)
         val LIGHT = Color.rgb(0xF2, 0xF2, 0xF7) // a neutral knob
         const val DOT_DP = 22
+        val COVERED = Color.argb(0x8C, 0, 0, 0) // a sheet under another one
         const val ASK_WIDTH_DP = 360
+    }
+}
+
+/**
+ * Darkens a sheet while another is on top. It takes no room of its own, so the sheet keeps its size; the frame then
+ * stretches it exactly over the sheet.
+ */
+private class Cover(
+    context: Context,
+) : View(context) {
+    override fun onMeasure(
+        widthSpec: Int,
+        heightSpec: Int,
+    ) {
+        val exact = MeasureSpec.getMode(widthSpec) == MeasureSpec.EXACTLY && MeasureSpec.getMode(heightSpec) == MeasureSpec.EXACTLY
+        if (exact) super.onMeasure(widthSpec, heightSpec) else setMeasuredDimension(0, 0)
     }
 }
 

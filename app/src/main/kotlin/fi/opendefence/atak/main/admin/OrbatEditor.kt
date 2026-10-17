@@ -31,11 +31,14 @@ internal class OrbatEditor(
 ) {
     private val labels = MarkerLabels(context)
     private var orbat = settings.orbat()
-    private var level: OrbatUnit? = orbat.root
+
+    // The unit whose units are shown, by id: a unit object would be stale after an edit. Null is the top.
+    private var levelId: String? = orbat.root?.id
     private var sheet: Dialog? = null
 
     fun show() {
         sheet?.dismiss()
+        val level = orbat.unit(levelId) ?: orbat.root.takeIf { levelId != null }
         val body = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         body.addView(look.caption(context.getString(R.string.menu_orbat).uppercase()))
         level?.let { body.addView(crumbs(it), look.rowParams()) }
@@ -59,7 +62,7 @@ internal class OrbatEditor(
     }
 
     private fun open(unit: OrbatUnit?) {
-        level = unit
+        levelId = unit?.id
         show()
     }
 
@@ -108,7 +111,7 @@ internal class OrbatEditor(
         val (designation, symbol) = orbat.child(parent)
         val next = orbat.add(parent?.id, designation, symbol) ?: return toast(R.string.orbat_too_many)
         save(next)
-        level = parent ?: next.root
+        levelId = parent?.id ?: next.root?.id
         show()
     }
 
@@ -150,7 +153,7 @@ internal class OrbatEditor(
                 look.chip(context.getString(R.string.orbat_delete), {
                     confirm.dismiss()
                     save(orbat.remove(unit.id))
-                    if (level?.id == unit.id || orbat.unit(level?.id) == null) level = orbat.unit(unit.parent) ?: orbat.root
+                    if (orbat.unit(levelId) == null) levelId = orbat.unit(unit.parent)?.id ?: orbat.root?.id
                     show()
                 }, Look.Kind.STRONG),
             )
@@ -170,7 +173,7 @@ internal class OrbatEditor(
             choice.dismiss()
             val (designation, symbol) = from.child(null)
             save(if (from.units.isEmpty()) from.add(null, designation, symbol) ?: from else from)
-            level = orbat.root
+            levelId = orbat.root?.id
             show()
         }
         val buttons =
