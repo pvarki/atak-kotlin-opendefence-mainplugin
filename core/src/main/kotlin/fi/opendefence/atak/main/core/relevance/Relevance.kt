@@ -14,8 +14,17 @@ enum class Freshness {
     STALE,
 }
 
-/** Default lifetime of an enemy observation (concept §4.1); adjustable per type later. */
-const val ENEMY_OBSERVATION_LIFETIME_MS: Long = 30 * 60 * 1000L
+/** Hours until an enemy observation is stale, unless the admin sets other (owner, 2026-10-17). */
+const val STALE_HOURS_DEFAULT = 24
+
+/** The stale hours an admin may set: an hour to 30 days. */
+val STALE_HOURS = 1..720
+
+/** [text] as stale hours when it is a whole number in [STALE_HOURS]; otherwise the default. Admin input: untrusted. */
+fun staleHours(text: String?): Int = text?.trim()?.toIntOrNull()?.takeIf { it in STALE_HOURS } ?: STALE_HOURS_DEFAULT
+
+/** An observation's lifetime in milliseconds for [hours] stale hours. */
+fun lifetimeMs(hours: Int): Long = hours * HOUR_MS
 
 /**
  * Fresh for the first half of its lifetime, aging for the second, stale after. Times are epoch milliseconds. An
@@ -35,8 +44,11 @@ fun freshness(
     }
 }
 
-/** Whether a CoT type is someone else's: hostile, unknown or neutral, the marks that age on the map. */
-fun ages(cotType: String): Boolean = cotType.startsWith("a-h-") || cotType.startsWith("a-u-") || cotType.startsWith("a-n-")
+/**
+ * Whether a CoT type is someone else's, the marks that age on the map: hostile, unknown and neutral, and the other
+ * non-friendly affiliations other clients send (suspect, joker, faker, pending). Friend and assumed friend never age.
+ */
+fun ages(cotType: String): Boolean = cotType.length > 3 && cotType.startsWith("a-") && cotType[3] == '-' && cotType[2] !in "fa"
 
 /** The units an age is told in. */
 enum class AgeUnit {
@@ -68,6 +80,7 @@ fun age(
 }
 
 private const val MINUTE_MS = 60_000L
+private const val HOUR_MS = 60 * MINUTE_MS
 private const val HOUR_MINUTES = 60L
 private const val DAY_MINUTES = 24 * HOUR_MINUTES
 

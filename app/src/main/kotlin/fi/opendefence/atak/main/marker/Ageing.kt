@@ -5,17 +5,18 @@ import android.graphics.Color
 import com.atakmap.android.maps.MapView
 import com.atakmap.android.maps.Marker
 import fi.opendefence.atak.main.R
+import fi.opendefence.atak.main.config.Settings
 import fi.opendefence.atak.main.core.relevance.Age
 import fi.opendefence.atak.main.core.relevance.AgeUnit
-import fi.opendefence.atak.main.core.relevance.ENEMY_OBSERVATION_LIFETIME_MS
 import fi.opendefence.atak.main.core.relevance.Freshness
 import fi.opendefence.atak.main.core.relevance.age
 import fi.opendefence.atak.main.core.relevance.ages
 import fi.opendefence.atak.main.core.relevance.freshness
+import fi.opendefence.atak.main.core.relevance.lifetimeMs
 
 /**
  * Enemy marks age visibly (concept §5.1): an observation of someone else, hostile, unknown or neutral, carries its age
- * as a second label line, in steps as ATAK and air traffic control show age: white while fresh, amber while ageing,
+ * as a second label line, in steps as ATAK and air traffic control show age: white while fresh, amber while ageing (the second half of the stale time the admin sets, a day by default),
  * grey and "stale" after its lifetime, in minutes, hours or days, when its label also gives way first on a crowded map. ATAK has no supported way
  * to fade the symbol itself. Checked every half minute; on this device only, never sent.
  */
@@ -30,8 +31,11 @@ internal class Ageing(
             }
         }
 
-    fun start() {
+    private var settings: Settings? = null
+
+    fun start(settings: Settings) {
         stop()
+        this.settings = settings
         MapView.getMapView()?.post(tick)
     }
 
@@ -41,14 +45,16 @@ internal class Ageing(
         marks().forEach {
             it.setSummary(null)
             it.setTextColor(Color.WHITE)
+            it.setLabelPriority(Marker.LabelPriority.Standard)
         }
     }
 
     private fun update() {
         val now = System.currentTimeMillis()
+        val lifetime = lifetimeMs(settings?.staleHours() ?: return)
         for (mark in marks()) {
             val seen = mark.getMetaString(SEEN, null)?.toLongOrNull() ?: continue
-            val state = freshness(seen, now, ENEMY_OBSERVATION_LIFETIME_MS)
+            val state = freshness(seen, now, lifetime)
             val told = told(age(seen, now))
             val text = if (state == Freshness.STALE) context.getString(R.string.age_stale, told) else told
             val colour =
@@ -59,7 +65,7 @@ internal class Ageing(
                 }
             if (mark.summary != text) mark.setSummary(text)
             if (mark.textColor != colour) mark.setTextColor(colour)
-            val priority = if (state == Freshness.STALE) Marker.LabelPriority.Low else Marker.LabelPriority.High
+            val priority = if (state == Freshness.STALE) Marker.LabelPriority.Standard else Marker.LabelPriority.High
             if (mark.labelPriority != priority) mark.setLabelPriority(priority)
         }
     }

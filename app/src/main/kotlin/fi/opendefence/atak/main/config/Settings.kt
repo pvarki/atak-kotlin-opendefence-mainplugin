@@ -17,6 +17,7 @@ import fi.opendefence.atak.main.core.symbol.Equipment
 import fi.opendefence.atak.main.core.symbol.Graphic
 import fi.opendefence.atak.main.core.symbol.Identity
 import fi.opendefence.atak.main.core.symbol.Status
+import fi.opendefence.atak.main.core.relevance.staleHours as parseStaleHours
 
 /**
  * ODMain's settings in ATAK's own preferences: admin config that a Deploy App data package puts there (spike S0-4),
@@ -42,16 +43,6 @@ internal class Settings(
     fun orbat(): Orbat = Orbat.parse(string(PrefFile.ORBAT), Orbat.FINNISH_RIFLE_COMPANY).also { skipped("orbat", it.skipped) }
 
     fun myUnitId(): String? = string(MY_UNIT)
-
-    /** The affiliation the Enemy tool showed last: neutral, unknown or hostile. */
-    fun lastAffiliation(): Identity =
-        when (string(AFFILIATION)) {
-            "u" -> Identity.UNKNOWN
-            "n" -> Identity.NEUTRAL
-            else -> Identity.HOSTILE
-        }
-
-    fun setLastAffiliation(identity: Identity) = prefs.edit().putString(AFFILIATION, identity.name.take(1).lowercase()).apply()
 
     /** The types this device placed most recently for an identity, newest first, at most [RECENTS], in palette form. */
     fun recents(identity: Identity): List<PaletteEntry> = recentMarks(identity).map { it.entry }
@@ -98,6 +89,9 @@ internal class Settings(
         val name = string(equipmentKey(identity)) ?: return null
         return Equipment.entries.firstOrNull { it.name == name }
     }
+
+    /** Hours until someone else's observation is stale: the admin's setting, a day by default. */
+    fun staleHours(): Int = parseStaleHours(string(STALE_HOURS_KEY))
 
     /** Whether ODMain has put its tool on the toolbar once; after that, the toolbar is the user's. */
     fun pinned(): Boolean = read(false) { prefs.getBoolean(PINNED, false) }
@@ -181,12 +175,12 @@ internal class Settings(
         // What this device remembers for itself.
         const val LOCAL = "${PREFIX}local_"
         const val MY_UNIT = "${PREFIX}my_unit"
-        const val AFFILIATION = "${LOCAL}affiliation"
         const val PINNED = "${LOCAL}pinned"
         const val POSITIONS = "${LOCAL}recent_positions"
         const val RECENTS = 8 // units and positions share them
         const val LABEL_MAX = 24
         const val DIM = "${LOCAL}dim"
+        const val STALE_HOURS_KEY = "odmain_stale_hours"
         const val MAX_DIM = 100
     }
 }

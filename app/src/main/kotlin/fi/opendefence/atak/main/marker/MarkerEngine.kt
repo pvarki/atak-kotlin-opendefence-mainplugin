@@ -37,6 +37,7 @@ import com.atakmap.map.elevation.ElevationManager
 import com.atakmap.map.elevation.ElevationSource
 import com.atakmap.math.PointD
 import fi.opendefence.atak.main.R
+import fi.opendefence.atak.main.config.Settings
 import fi.opendefence.atak.main.core.PluginLog
 import fi.opendefence.atak.main.core.fire.Grid
 import fi.opendefence.atak.main.core.fire.Plane
@@ -45,7 +46,7 @@ import fi.opendefence.atak.main.core.item.Observation
 import fi.opendefence.atak.main.core.item.OdmainDetail
 import fi.opendefence.atak.main.core.item.Speed
 import fi.opendefence.atak.main.core.item.placedStamp
-import fi.opendefence.atak.main.core.relevance.ENEMY_OBSERVATION_LIFETIME_MS
+import fi.opendefence.atak.main.core.relevance.STALE_HOURS_DEFAULT
 import fi.opendefence.atak.main.core.relevance.ages
 import fi.opendefence.atak.main.core.symbol.MilSymbol
 import gov.tak.api.commons.graphics.Bitmap
@@ -80,15 +81,14 @@ internal data class Mark(
     val colour: Int? = null,
     /** What it is doing (quick SALUTE), when the user said; otherwise a swipe's speed says moving or stationary. */
     val activity: Activity? = null,
-    /** Minutes until receivers count it stale: an observation of someone else's as it ages; ATAK's year otherwise. */
-    val staleMinutes: Int = if (ages(symbol.cotType)) ENEMY_STALE_MINUTES else OWN_STALE_MINUTES,
+    /** Minutes until receivers count it stale; null: someone else's observation by the admin's stale hours, else a year. */
+    val staleMinutes: Int? = null,
 )
-
-/** How long an enemy observation stays fresh, in minutes: [ENEMY_OBSERVATION_LIFETIME_MS]. */
-internal const val ENEMY_STALE_MINUTES = (ENEMY_OBSERVATION_LIFETIME_MS / 60_000).toInt()
 
 /** How long our own marks and graphics stay fresh, in minutes: a year, as ATAK gives a point a user places. */
 internal const val OWN_STALE_MINUTES = 365 * 24 * 60
+
+private const val MINUTES_PER_HOUR = 60
 
 /** A line or an area on its way to the map. [style] is ATAK's basic line style; [symbol] null draws a plain line. */
 internal data class MarkShape(
@@ -118,6 +118,15 @@ internal class MarkerEngine(
 ) {
     /** The widgets every popup is built from. */
     val look = Look(context, this)
+
+    private var settings: Settings? = null
+
+    /** Starts with the settings that exist once ATAK has started ODMain. */
+    fun start(settings: Settings) {
+        this.settings = settings
+    }
+
+    private fun staleHours() = settings?.staleHours() ?: STALE_HOURS_DEFAULT
 
     // The viewsheds and seen ground shown, and the chip on the map that hides them all.
     private val sights = mutableListOf<String>()
@@ -203,19 +212,20 @@ internal class MarkerEngine(
     }
 
     /**
-     * Shows what can be seen from [at], [radius] metres around, with ATAK's viewshed. It needs the ground's height: a
-     * typed MGRS has none, so it comes from ATAK's elevation data; without that, nothing is shown and this is false.
+     * Shows what can be seen from [at], [radius] metres around, with ATAK's viewshed, for someone standing there.
+     * ATAK adds the ground's height itself, so the point carries the eye's height above ground. Without elevation data
+     * at [at], nothing is shown and this is false.
      */
     fun showViewshed(
         uid: String,
         at: GeoPoint,
         radius: Double,
     ): Boolean {
-        val ground = at.altitude.takeIf { it.isFinite() } ?: ElevationManager.getElevation(at.latitude, at.longitude, null)
-        if (!ground.isFinite()) return false
+        if (!ElevationManager.getElevation(at.latitude, at.longitude, null).isFinite()) return false
+        val eye = GeoPoint(at.latitude, at.longitude, EYE_HEIGHT, GeoPoint.AltitudeReference.AGL)
         val intent =
             Intent(ViewShedReceiver.ACTION_SHOW_VIEWSHED)
-                .putExtra(ViewShedReceiver.EXTRA_ELEV_POINT, GeoPoint(at.latitude, at.longitude, ground + EYE_HEIGHT))
+                .putExtra(ViewShedReceiver.EXTRA_ELEV_POINT, eye)
                 .putExtra(ViewShedReceiver.VIEWSHED_UID, uid)
                 .putExtra(ViewShedReceiver.EXTRA_ELEV_RADIUS, radius)
                 .putExtra(ViewShedReceiver.EXTRA_ELEV_CIRCLE, true)
@@ -385,7 +395,8 @@ internal class MarkerEngine(
             how = "h-g-i-g-o"
             time = now
             start = now
-            stale = now.addMinutes(mark.staleMinutes)
+            stale =
+                now.addMinutes(mark.staleMinutes ?: if (ages(mark.symbol.cotType)) staleHours() * MINUTES_PER_HOUR else OWN_STALE_MINUTES)
             val hae = at.altitude.takeIf { it.isFinite() } ?: CotPoint.UNKNOWN
             setPoint(CotPoint(at.latitude, at.longitude, hae, CotPoint.UNKNOWN, CotPoint.UNKNOWN))
             setDetail(detail)

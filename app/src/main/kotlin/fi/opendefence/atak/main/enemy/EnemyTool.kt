@@ -31,9 +31,8 @@ internal class EnemyTool(
     // The same drawing tools as Friendly, under the affiliation slider: their positions, obstacles and movement.
     override val kinds = Kind.entries
 
-    override fun startIdentity(): Identity = settings.lastAffiliation()
-
-    override fun identityChanged(identity: Identity) = settings.setLastAffiliation(identity)
+    // Every contact starts as unknown until the observer says otherwise (owner, 2026-10-17).
+    override fun startIdentity(): Identity = Identity.UNKNOWN
 
     /** Types only, the admin's first, then this device's recent ones; the size is picked in the popup. */
     override fun favourites(identity: Identity): List<Favourite> =

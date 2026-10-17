@@ -336,7 +336,7 @@ com/atakmap/android/maps/MapView.removeOnMapMovedListener
 com/atakmap/android/maps/Marker
 com/atakmap/android/maps/Marker$LabelPriority
 com/atakmap/android/maps/Marker$LabelPriority.High
-com/atakmap/android/maps/Marker$LabelPriority.Low
+com/atakmap/android/maps/Marker$LabelPriority.Standard
 com/atakmap/android/maps/Marker.getLabelPriority
 com/atakmap/android/maps/Marker.getMetaString
 com/atakmap/android/maps/Marker.getSummary
@@ -425,6 +425,8 @@ com/atakmap/coremap/filesystem/FileSystemUtils
 com/atakmap/coremap/filesystem/FileSystemUtils.getItem
 com/atakmap/coremap/filesystem/FileSystemUtils.getRoot
 com/atakmap/coremap/maps/coords/GeoPoint
+com/atakmap/coremap/maps/coords/GeoPoint$AltitudeReference
+com/atakmap/coremap/maps/coords/GeoPoint$AltitudeReference.AGL
 com/atakmap/coremap/maps/coords/GeoPoint.<init>
 com/atakmap/coremap/maps/coords/GeoPoint.createMutable
 com/atakmap/coremap/maps/coords/GeoPoint.getAltitude
@@ -881,6 +883,7 @@ kotlin/text/StringsKt.replaceRange
 kotlin/text/StringsKt.split$default
 kotlin/text/StringsKt.startsWith$default
 kotlin/text/StringsKt.take
+kotlin/text/StringsKt.toIntOrNull
 kotlin/text/StringsKt.toLongOrNull
 kotlin/text/StringsKt.trim
 kotlin/text/StringsKt.trimEnd

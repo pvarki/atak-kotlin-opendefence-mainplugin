@@ -8,7 +8,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class RelevanceTest {
-    private val life = ENEMY_OBSERVATION_LIFETIME_MS
+    private val life = lifetimeMs(STALE_HOURS_DEFAULT)
 
     @Test
     fun `ages in three steps`() {
@@ -17,6 +17,15 @@ class RelevanceTest {
         assertEquals(Freshness.AGING, freshness(0, life / 2, life))
         assertEquals(Freshness.AGING, freshness(0, life - 1, life))
         assertEquals(Freshness.STALE, freshness(0, life, life))
+    }
+
+    @Test
+    fun `stale after a day unless the admin says otherwise`() {
+        assertEquals(24 * 60 * 60_000L, life)
+        assertEquals(24, staleHours(null))
+        assertEquals(6, staleHours(" 6 "))
+        assertEquals(720, staleHours("720"))
+        listOf("0", "-1", "721", "1.5", "24h", "", "99999999999").forEach { assertEquals(24, staleHours(it), it) }
     }
 
     @Test
@@ -57,7 +66,9 @@ class RelevanceTest {
     @Test
     fun `only someone else's marks age`() {
         assertTrue(ages("a-h-G-U-C-I") && ages("a-u-G") && ages("a-n-G"))
-        assertFalse(ages("a-f-G-U-C-I") || ages("b-m-p-s-m") || ages("u-d-f"))
+        assertTrue(ages("a-s-G") && ages("a-j-A") && ages("a-k-G-E") && ages("a-p-G"), "suspect, joker, faker, pending")
+        assertFalse(ages("a-f-G-U-C-I") || ages("a-a-G"), "friend and assumed friend")
+        assertFalse(ages("b-m-p-s-m") || ages("u-d-f") || ages("a-h") || ages("a-") || ages(""))
     }
 
     @Test

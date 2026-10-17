@@ -254,5 +254,6 @@ kotlin/text/StringsKt.lineSequence
 kotlin/text/StringsKt.replace$default
 kotlin/text/StringsKt.split$default
 kotlin/text/StringsKt.startsWith$default
+kotlin/text/StringsKt.toIntOrNull
 kotlin/text/StringsKt.trim
 kotlin/text/StringsKt.trimIndent
