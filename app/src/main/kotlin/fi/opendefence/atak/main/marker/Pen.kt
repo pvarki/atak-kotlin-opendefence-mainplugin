@@ -28,10 +28,10 @@ import com.atakmap.map.elevation.ElevationManager
 import com.atakmap.math.PointD
 import fi.opendefence.atak.main.R
 import fi.opendefence.atak.main.core.fire.Plane
+import fi.opendefence.atak.main.core.fire.hasNoSize
 import fi.opendefence.atak.main.core.symbol.ScreenPoint
 import fi.opendefence.atak.main.core.symbol.simplify
 import gov.tak.api.engine.map.IMapRendererEnums
-import kotlin.math.abs
 import kotlin.math.hypot
 
 /**
@@ -242,17 +242,10 @@ internal class Pen(
         then?.invoke(points)
     }
 
-    // A line with no length, its corners all within a few metres of each other; or an area with none, its corners all
-    // within a few metres of the line through the two farthest apart.
+    // A line or an area with no real size, a few metres being none.
     private fun flat(points: List<GeoPoint>): Boolean {
         val plane = Plane(points.first().latitude, points.first().longitude)
-        val xy = points.map { plane.xy(it.latitude, it.longitude) }
-        val a = xy.maxBy { p -> xy.maxOf(p::distanceTo) }
-        val b = xy.maxBy(a::distanceTo)
-        val extent = a.distanceTo(b)
-        if (!closed || extent < FEW_METRES) return extent < FEW_METRES
-        // Each corner's distance off that line: the cross product over the line's length.
-        return xy.all { p -> abs((b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x)) / extent < FEW_METRES }
+        return hasNoSize(points.map { plane.xy(it.latitude, it.longitude) }, closed, FEW_METRES)
     }
 
     /** The shape so far, drawn by ATAK itself, so it follows the map as it moves. */

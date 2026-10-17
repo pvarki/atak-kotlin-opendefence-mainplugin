@@ -62,8 +62,6 @@ internal abstract class MarkerTool(
 
     internal fun orbat(): Orbat = settings.orbat()
 
-    internal open fun identityChanged(identity: Identity) = Unit
-
     /** A mark was placed, as [unit] if it was an ORBAT unit: it is what this tool offers first next time. */
     internal fun placed(
         symbol: MilSymbol,
@@ -92,7 +90,13 @@ internal abstract class MarkerTool(
             unit?.let { Favourite(it.symbol, orbat.label(it), it.markUid, it.id) }
                 ?: favourites(identity).firstOrNull { it.label == last.label && it.symbol.type == last.symbol.type }
                 ?: Favourite(last.symbol.type, last.label)
-        val symbol = if (unit != null && unit.symbol.type != last.symbol.type) unit.symbol else last.symbol
+        // An ORBAT unit keeps the size the ORBAT gives it, whatever size was last placed.
+        val symbol =
+            when {
+                unit == null -> last.symbol
+                unit.symbol.type != last.symbol.type -> unit.symbol
+                else -> last.symbol.copy(echelon = unit.symbol.echelon)
+            }
         val equipment = settings.lastEquipment(identity)?.takeIf { it in Equipment.forSymbol(symbol) }
         return Made(favourite, symbol, equipment, settings.lastOwnType(identity))
     }

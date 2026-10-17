@@ -32,6 +32,17 @@ class FiringAreaTest {
     }
 
     @Test
+    fun `a shape with no size is told apart`() {
+        val dot = listOf(Xy(0.0, 0.0), Xy(1.0, 1.0), Xy(2.0, 0.0))
+        assertTrue(hasNoSize(dot, closed = false, tolerance = 3.0), "a line within 3 m")
+        assertFalse(hasNoSize(listOf(Xy(0.0, 0.0), Xy(10.0, 0.0)), closed = false, tolerance = 3.0))
+        assertTrue(hasNoSize(dot, closed = true, tolerance = 3.0), "an area within 3 m")
+        assertTrue(hasNoSize(listOf(Xy(0.0, 0.0), Xy(50.0, 1.0), Xy(100.0, 0.0)), closed = true, tolerance = 3.0), "in a row")
+        assertFalse(hasNoSize(listOf(Xy(0.0, 0.0), Xy(30.0, 5.0), Xy(60.0, 0.0)), closed = true, tolerance = 3.0), "narrow but real")
+        assertTrue(hasNoSize(emptyList(), closed = true, tolerance = 3.0))
+    }
+
+    @Test
     fun `bearings run clockwise from north`() {
         near(Xy(0.0, 10.0), o.toward(0.0, 10.0))
         near(Xy(10.0, 0.0), o.toward(90.0, 10.0))

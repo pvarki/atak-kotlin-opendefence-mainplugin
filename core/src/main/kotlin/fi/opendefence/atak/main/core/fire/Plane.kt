@@ -1,5 +1,6 @@
 package fi.opendefence.atak.main.core.fire
 
+import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
@@ -48,6 +49,24 @@ class Plane(
         const val METRES_PER_DEGREE = 111_320.0
         const val HALF_TURN = 180.0
     }
+}
+
+/**
+ * Whether a drawn shape has no real size: a line whose corners all lie within [tolerance] metres of each other, or an
+ * area whose corners all lie within [tolerance] metres of one straight line (in a row), so it encloses nothing.
+ */
+fun hasNoSize(
+    points: List<Xy>,
+    closed: Boolean,
+    tolerance: Double,
+): Boolean {
+    if (points.isEmpty()) return true
+    val a = points.maxBy { p -> points.maxOf(p::distanceTo) }
+    val b = points.maxBy(a::distanceTo)
+    val extent = a.distanceTo(b)
+    if (!closed || extent < tolerance) return extent < tolerance
+    // Each corner's distance off the longest line: the cross product over the line's length.
+    return points.all { p -> abs((b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x)) / extent < tolerance }
 }
 
 /** [degrees] as 0 to 360. */

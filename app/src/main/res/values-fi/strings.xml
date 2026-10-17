@@ -96,8 +96,8 @@
     <string name="pen_prompt_unit">Piirrä %1$s:n asema. Peruuta lopettaa tauon asemat.</string>
     <string name="pen_hint_draw">Yksi sormi piirtää · napautus lisää kulman</string>
     <string name="pen_hint_move">Kaksi sormea siirtää karttaa</string>
-    <string name="pen_few_line">Viivaan tarvitaan vähintään kaksi kulmaa.</string>
-    <string name="pen_few_area">Alueeseen tarvitaan vähintään kolme kulmaa.</string>
+    <string name="pen_few_line">Viivaan tarvitaan kaksi erillistä kulmaa.</string>
+    <string name="pen_few_area">Alueeseen tarvitaan kolme kulmaa, ei samalle suoralle.</string>
     <string name="prompt_gathering">Napauta sen Y-piste: missä yksikkö kokoontuu ennen asemiin menoa.</string>
     <string name="draw_prompt_facing">Napauta karttaa sijoittaaksesi. Pyyhkäise kohdasta näyttääksesi, mihin se katsoo.</string>
     <string name="position_fighting">Asema</string>

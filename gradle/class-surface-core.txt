@@ -36,6 +36,7 @@ java/lang/Long.hashCode
 java/lang/Long.parseLong
 java/lang/Long.valueOf
 java/lang/Math
+java/lang/Math.abs
 java/lang/Math.asin
 java/lang/Math.atan2
 java/lang/Math.ceil

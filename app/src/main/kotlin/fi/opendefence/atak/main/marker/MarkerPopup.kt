@@ -391,7 +391,6 @@ internal class MarkerPopup(
 
     private fun setIdentity(identity: Identity) =
         set {
-            tool.identityChanged(identity)
             symbol = symbol.copy(identity = identity)
             kind.catalogue?.let { if (!graphic.placeableBy(identity)) graphic = firstOf(it, identity) }
         }
@@ -611,13 +610,17 @@ internal class MarkerPopup(
             val spot = if (item.internal) PURPLE else null // a peitepiste: for the unit itself, plainly not a symbol
             val mark = Mark(symbol, label, engine.newUid(), name, item.type, owner = owner, unit = unitId, colour = spot)
             val put = { at: GeoPoint, heading: Int? ->
-                engine.send(mark.copy(heading = heading), at)
-                if (sight && item.sees && !engine.showViewshed(mark.uid, at, SIGHT_RADIUS)) toast(R.string.sight_no_data)
-                if (fires) {
+                val send = {
+                    engine.send(mark.copy(heading = heading), at)
+                    if (sight && item.sees && !engine.showViewshed(mark.uid, at, SIGHT_RADIUS)) toast(R.string.sight_no_data)
+                }
+                if (!fires) {
+                    send()
+                } else {
+                    // The position goes out with its firing area, or without one on Skip; Cancel sends nothing.
                     tool.fire.start(listOf(at), (heading ?: 0).toDouble()) {
-                        it?.let { set ->
-                            sendFiringArea(set, name ?: label, colour = ink)
-                        }
+                        send()
+                        it?.let { set -> sendFiringArea(set, name ?: label, colour = ink) }
                     }
                 }
             }
