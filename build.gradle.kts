@@ -222,7 +222,9 @@ class ClassScanRules(
                 "class com/atakmap/app/preferences/json/JSONPreferenceControl",
             ) +
             listOf("loadCotStreamProperties", "getConnectionsDir", "getConnectionConfig")
-                .map { "method com/atakmap/comms/CotService $it" }
+                .map { "method com/atakmap/comms/CotService $it" } +
+            listOf("CotServiceRemote\$OutputsChangedListener", "CotServiceRemote\$ConnectionListener", "CotStreamListener")
+                .map { "class com/atakmap/comms/$it" }
 
     // Every rule as written, words single-spaced: what an exception names.
     val all: Set<String>

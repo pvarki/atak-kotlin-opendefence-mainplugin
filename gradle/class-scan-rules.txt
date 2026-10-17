@@ -157,8 +157,8 @@ method com/atakmap/comms/SslNetCotPort setCertEnrollmentApiPort
 # hands the same serializer out under its interface type, so neither call names TAKServerSerializer.
 # loadCotStreamProperties reads the saved connection files that hold the passwords, and getConnectionsDir and
 # getConnectionConfig name those files. Plain file I/O under filesDir/cotservice/ reaches them without any of these
-# calls, and the same Bundle also reaches every CotServiceRemote listener and CotStreamListener; neither can be denied
-# by name, so review checks that no code reads files there and no listener reads its Bundle.
+# calls: review checks that no code reads files there. The same Bundle reaches every CotServiceRemote listener and
+# CotStreamListener, so those are denied too.
 method com/atakmap/comms/TAKServer getPassword
 method com/atakmap/comms/TAKServer getData
 method com/atakmap/comms/CommsMapComponent getAllPortsBundle
@@ -167,6 +167,9 @@ class com/atakmap/app/preferences/json/JSONPreferenceControl
 method com/atakmap/comms/CotService loadCotStreamProperties
 method com/atakmap/comms/CotService getConnectionsDir
 method com/atakmap/comms/CotService getConnectionConfig
+class com/atakmap/comms/CotServiceRemote$OutputsChangedListener
+class com/atakmap/comms/CotServiceRemote$ConnectionListener
+class com/atakmap/comms/CotStreamListener
 
 ## ATAK's device profile downloader: ODMain reads its setup through its one TAK client class instead; no exception (proposed D3, pending the owner: a tightening; main.jar 5.6.0.18)
 class com/atakmap/net/DeviceProfileClient

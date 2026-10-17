@@ -550,14 +550,8 @@ com/atakmap/android/util/ATAKUtilities.scaleToFit
 com/atakmap/android/util/IconUtilities
 com/atakmap/android/util/IconUtilities.encodeBitmap
 com/atakmap/android/util/IconUtilities.getBitmap
-com/atakmap/comms/CommsMapComponent
-com/atakmap/comms/CommsMapComponent.addOutputsChangedListener
-com/atakmap/comms/CommsMapComponent.getInstance
-com/atakmap/comms/CommsMapComponent.removeOutputsChangedListener
 com/atakmap/comms/CotDispatcher
 com/atakmap/comms/CotDispatcher.dispatch
-com/atakmap/comms/CotServiceRemote
-com/atakmap/comms/CotServiceRemote$OutputsChangedListener
 com/atakmap/comms/NetConnectString
 com/atakmap/comms/NetConnectString.fromString
 com/atakmap/comms/NetConnectString.getHost
