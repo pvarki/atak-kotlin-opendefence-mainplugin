@@ -5,7 +5,9 @@ import android.content.SharedPreferences
 import com.atakmap.android.maps.MapView
 import com.atakmap.android.navigation.views.loadout.LoadoutManager
 import fi.opendefence.atak.main.core.PluginLog
+import fi.opendefence.atak.main.core.config.LastParse
 import fi.opendefence.atak.main.core.config.PrefFile
+import fi.opendefence.atak.main.core.config.Skipped
 import fi.opendefence.atak.main.core.item.isMarkName
 import fi.opendefence.atak.main.core.orbat.Orbat
 import fi.opendefence.atak.main.core.palette.Palette
@@ -22,13 +24,15 @@ import fi.opendefence.atak.main.core.relevance.staleHours as parseStaleHours
 /**
  * ODMain's settings in ATAK's own preferences: admin config that a Deploy App data package puts there (spike S0-4),
  * and a few things this device remembers. Every value is parsed as untrusted input, because a data package can set any
- * key. Popups read them when they open, so a change shows the next time.
+ * key, and parsed again only when it changes. Popups read them when they open, so a change shows the next time.
  */
 internal class Settings(
     private val log: PluginLog,
 ) {
     private val prefs: SharedPreferences =
         MapView.getMapView().context.let { it.getSharedPreferences("${it.packageName}_preferences", Context.MODE_PRIVATE) }
+    private val orbats = LastParse { text: String? -> Orbat.parse(text, Orbat.FINNISH_RIFLE_COMPANY) }
+    private val palettes = HashMap<Identity, LastParse<Palette>>()
 
     /** The admin's favourites for an identity, or the built-in ones. */
     fun favourites(identity: Identity): Palette =
@@ -40,7 +44,10 @@ internal class Settings(
         }
 
     /** The admin's ORBAT, or the Finnish rifle company when there is none. */
-    fun orbat(): Orbat = Orbat.parse(string(PrefFile.ORBAT), Orbat.FINNISH_RIFLE_COMPANY).also { skipped("orbat", it.skipped) }
+    fun orbat(): Orbat {
+        val text = string(PrefFile.ORBAT)
+        return orbats.of(text) { if (it.skipped > 0) skipped("orbat", Skipped.orbat(text)) }
+    }
 
     fun myUnitId(): String? = string(MY_UNIT)
 
@@ -147,7 +154,11 @@ internal class Settings(
         key: String,
         identity: Identity,
         fallback: Palette,
-    ): Palette = Palette.parse(string(PREFIX + key), identity, fallback).also { skipped(key, it.skipped) }
+    ): Palette {
+        val text = string(PREFIX + key)
+        val last = palettes.getOrPut(identity) { LastParse { Palette.parse(it, identity, fallback) } }
+        return last.of(text) { if (it.skipped > 0) skipped(key, Skipped.palette(text, identity)) }
+    }
 
     private fun string(key: String): String? = read(null) { prefs.getString(key, null) }
 
@@ -164,9 +175,10 @@ internal class Settings(
 
     private fun skipped(
         what: String,
-        count: Int,
+        skipped: Skipped,
     ) {
-        if (count > 0) log.audit("skipped $count malformed admin config lines in $what")
+        if (skipped.malformed > 0) log.audit("skipped ${skipped.malformed} malformed admin config lines in $what")
+        if (skipped.overCap > 0) log.audit("skipped ${skipped.overCap} admin config lines over the cap in $what")
     }
 
     private companion object {

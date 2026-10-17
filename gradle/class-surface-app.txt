@@ -642,6 +642,9 @@ java/lang/Thread
 java/lang/Thread.<init>
 java/lang/Thread.start
 java/lang/Throwable
+java/security/MessageDigest
+java/security/MessageDigest.digest
+java/security/MessageDigest.getInstance
 java/text/DateFormat
 java/text/DateFormat.format
 java/text/DateFormat.getDateTimeInstance
@@ -673,6 +676,8 @@ java/util/HashMap.values
 java/util/HashSet
 java/util/HashSet.<init>
 java/util/HashSet.add
+java/util/HashSet.clear
+java/util/HashSet.size
 java/util/Iterator
 java/util/Iterator.hasNext
 java/util/Iterator.next
@@ -887,6 +892,7 @@ kotlin/text/CharsKt
 kotlin/text/CharsKt.getCategory
 kotlin/text/CharsKt.isWhitespace
 kotlin/text/Charsets
+kotlin/text/Charsets.ISO_8859_1
 kotlin/text/Charsets.UTF_8
 kotlin/text/MatchResult
 kotlin/text/MatchResult.getGroupValues

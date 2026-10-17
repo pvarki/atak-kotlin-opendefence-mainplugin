@@ -51,7 +51,7 @@ class MainPlugin(
         tools =
             listOf(EnemyTool(context, engine, drawMode, pen, fire, settings), FriendlyTool(context, engine, drawMode, pen, fire, settings))
         tools.forEach { ui?.addToolbarItem(it.toolbarItem) }
-        menu = ConfigMenu(context, engine, settings, dimmer).also { ui?.addToolbarItem(it.toolbarItem) } // in ATAK's menu
+        menu = ConfigMenu(context, engine, settings, dimmer, drawMode, pen).also { ui?.addToolbarItem(it.toolbarItem) } // in ATAK's menu
         toolbarSlot = ToolbarSlot(tools.map { it.identifier } + ConfigMenu.IDENTIFIER, settings, log).also { it.start() } // Enemy first
         dimmer.set(settings.dim())
         ageing.start(settings)

@@ -37,5 +37,6 @@ class PlacementTest {
         assertTrue(isMarkName("2.JOUK"))
         assertFalse(isMarkName("x".repeat(25)))
         assertFalse(isMarkName("bad\u202Ename"))
+        assertFalse(isMarkName("TJR \uD83D\uDE80"), "an emoji")
     }
 }

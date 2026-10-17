@@ -37,27 +37,28 @@ class UnitTypeTest {
                 MAINTENANCE,
                 SUPPLY,
                 MECHANISED_INFANTRY,
-                AIR_DEFENCE,
+                FIRE_OBSERVER,
             ),
             UnitType.COMMON,
         )
 
     @Test
-    fun `every type is a friendly land unit ODMain draws, once, with a label`() {
+    fun `every type is a friendly land unit ODMain draws, once, with a label in English and Finnish`() {
         val codes = UnitType.entries.map { it.entity }
         assertEquals(codes.size, codes.toSet().size)
         UnitType.entries.forEach {
             assertEquals(it.symbol(Echelon.NONE), parseSidc(it.symbol(Echelon.NONE).sidc), it.name)
-            assertTrue(ConfigText.isLabel(it.label), it.name)
+            assertTrue(ConfigText.isLabel(it.label) && ConfigText.isLabel(it.finnishLabel), it.name)
         }
         assertEquals(MilSymbol(Identity.FRIEND, SymbolSet.LAND_UNIT, "130800", Echelon.PLATOON), MORTAR.symbol(Echelon.PLATOON))
+        assertEquals("Command" to "Johto", HEADQUARTERS.label to HEADQUARTERS.finnishLabel, "the tile says what the unit does")
     }
 
     // Each code was checked in ATAK's 2525D table (msd.txt, symbol set 10); a change needs the same check.
     @Test
     fun `the codes are pinned`() =
         assertEquals(
-            "121100 121300 120400 140700 111000 110000 130800 161300 161100 161700 121102 130100 130400 130300 120500 121104 " +
+            "121100 121300 120400 140700 111000 110000 130800 161300 161100 161700 121102 130400 130100 130300 120500 121104 " +
                 "121500 121900 160600 162900 161800 160400 163600 130900 141200 141700 140100 140800 150500",
             UnitType.entries.joinToString(" ") { it.entity },
         )
@@ -87,6 +88,7 @@ class UnitTypeTest {
                 "pion" to ENGINEER,
                 "ilmatorjunta" to AIR_DEFENCE,
                 "esik" to HEADQUARTERS,
+                "johto" to HEADQUARTERS,
             )
         pinned.forEach { (query, type) -> assertEquals(listOf(type), UnitType.search(query), query) }
         assertEquals(listOf(SUPPLY, SUSTAINMENT, QUARTERMASTER), UnitType.search("huolto"), "supply, sustainment, then huoltopalvelu")

@@ -60,6 +60,7 @@ java/lang/Object.clone
 java/lang/Object.hashCode
 java/lang/Object.toString
 java/lang/String
+java/lang/String.<init>
 java/lang/String.charAt
 java/lang/String.compareTo
 java/lang/String.format
@@ -74,6 +75,9 @@ java/lang/StringBuilder
 java/lang/StringBuilder.<init>
 java/lang/StringBuilder.append
 java/lang/StringBuilder.toString
+java/security/MessageDigest
+java/security/MessageDigest.digest
+java/security/MessageDigest.getInstance
 java/util/ArrayList
 java/util/ArrayList.<init>
 java/util/ArrayList.add
@@ -92,6 +96,8 @@ java/util/HashMap.values
 java/util/HashSet
 java/util/HashSet.<init>
 java/util/HashSet.add
+java/util/HashSet.clear
+java/util/HashSet.size
 java/util/Iterator
 java/util/Iterator.hasNext
 java/util/Iterator.next
@@ -213,6 +219,7 @@ kotlin/enums/EnumEntriesKt.enumEntries
 kotlin/jvm/functions/Function0
 kotlin/jvm/functions/Function0.invoke
 kotlin/jvm/functions/Function1
+kotlin/jvm/functions/Function1.invoke
 kotlin/jvm/internal/Intrinsics
 kotlin/jvm/internal/Intrinsics.areEqual
 kotlin/jvm/internal/Intrinsics.checkNotNullExpressionValue
@@ -251,6 +258,7 @@ kotlin/text/CharsKt
 kotlin/text/CharsKt.getCategory
 kotlin/text/CharsKt.isWhitespace
 kotlin/text/Charsets
+kotlin/text/Charsets.ISO_8859_1
 kotlin/text/Charsets.UTF_8
 kotlin/text/MatchResult
 kotlin/text/MatchResult.getGroupValues

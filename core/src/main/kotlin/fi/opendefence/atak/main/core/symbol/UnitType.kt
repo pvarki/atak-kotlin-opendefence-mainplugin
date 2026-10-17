@@ -4,43 +4,44 @@ import java.util.Locale
 
 /**
  * The friendly land-unit types an admin starts over with or adds from More…: the [COMMON] tiles first, then the rest a
- * search finds. Each has its APP-6D entity from ATAK's 2525D table, a tile label, and the English and Finnish words a
- * search matches.
+ * search finds. Each has its APP-6D entity from ATAK's 2525D table, a tile label in English and in Finnish, and the
+ * English and Finnish words a search matches.
  */
 enum class UnitType(
     internal val entity: String,
     val label: String,
+    val finnishLabel: String,
     words: String,
 ) {
-    INFANTRY("121100", "Infantry", "infantry jalkaväki jääkäri jv"),
-    RECONNAISSANCE("121300", "Recon", "reconnaissance recon scout cavalry tiedustelu"),
-    ANTI_ARMOUR("120400", "Anti-armour", "anti-armour anti-armor anti-tank antitank at panssarintorjunta pst"),
-    ENGINEER("140700", "Engineer", "engineer sapper pioneeri"),
-    SIGNAL("111000", "Signal", "signal signals communications viesti"),
-    HEADQUARTERS("110000", "HQ", "hq headquarters command control c2 esikunta komento"), // APP-6D command and control
-    MORTAR("130800", "Mortar", "mortar kranaatinheitin krh"),
-    MEDICAL("161300", "Medical", "medical medic lääkintä"),
-    MAINTENANCE("161100", "Maintenance", "maintenance repair mechanic korjaus kunnossapito"),
-    SUPPLY("161700", "Supply", "supply huolto täydennys"), // multiple classes of supply
-    MECHANISED_INFANTRY("121102", "Mech. infantry", "mechanised mechanized mech infantry ifv mekanisoitu panssarijääkäri"),
-    AIR_DEFENCE("130100", "Air defence", "air defence defense ilmatorjunta it"),
-    FIRE_OBSERVER("130400", "Fire observer", "fire observer forward fo artillery tulenjohto tj"),
-    FIELD_ARTILLERY("130300", "Artillery", "field artillery tykistö kenttätykistö"),
-    ARMOUR("120500", "Armour", "armour armor armoured tank panssari panssarivaunu"),
-    MOTORISED_INFANTRY("121104", "Motorised infantry", "motorised motorized infantry moottoroitu"),
-    SNIPER("121500", "Sniper", "sniper tarkka-ampuja"),
-    DRONES("121900", "Drones", "unmanned aerial uas uav drone drones lennokki"),
-    SUSTAINMENT("160600", "Sustainment", "sustainment combat service support css logistics huolto"),
-    QUARTERMASTER("162900", "Quartermaster", "quartermaster huoltopalvelu"),
-    RATIONS("161800", "Rations", "rations food catering class muonitus"), // NATO supply class I
-    AMMUNITION("160400", "Ammunition", "ammunition ammo ampumatarvike"),
-    TRANSPORT("163600", "Transport", "transportation transport kuljetus"),
-    SURVEY("130900", "Survey", "survey mittaus tasoryhmä"),
-    MILITARY_POLICE("141200", "Military police", "military police mp sotilaspoliisi"),
-    SECURITY("141700", "Security", "security guard vartio"),
-    CBRN("140100", "CBRN defence", "cbrn chemical biological radiological nuclear nbc suojelu"),
-    EOD("140800", "EOD", "explosive ordnance disposal eod raivaaja"),
-    ELECTRONIC_WARFARE("150500", "Electronic warfare", "electronic warfare ew elso"),
+    INFANTRY("121100", "Infantry", "Jalkaväki", "infantry jalkaväki jääkäri jv"),
+    RECONNAISSANCE("121300", "Recon", "Tiedustelu", "reconnaissance recon scout cavalry tiedustelu"),
+    ANTI_ARMOUR("120400", "Anti-armour", "Panssarintorjunta", "anti-armour anti-armor anti-tank antitank at panssarintorjunta pst"),
+    ENGINEER("140700", "Engineer", "Pioneeri", "engineer sapper pioneeri"),
+    SIGNAL("111000", "Signal", "Viesti", "signal signals communications viesti"),
+    HEADQUARTERS("110000", "Command", "Johto", "hq headquarters command control c2 esikunta komento johto"), // APP-6D command and control
+    MORTAR("130800", "Mortar", "Kranaatinheitin", "mortar kranaatinheitin krh"),
+    MEDICAL("161300", "Medical", "Lääkintä", "medical medic lääkintä"),
+    MAINTENANCE("161100", "Maintenance", "Kunnossapito", "maintenance repair mechanic korjaus kunnossapito"),
+    SUPPLY("161700", "Supply", "Täydennys", "supply huolto täydennys"), // multiple classes of supply
+    MECHANISED_INFANTRY("121102", "Mech. infantry", "Mek. jalkaväki", "mechanised mechanized infantry ifv mekanisoitu panssarijääkäri"),
+    FIRE_OBSERVER("130400", "Fire observer", "Tulenjohto", "fire observer forward fo artillery tulenjohto tj"),
+    AIR_DEFENCE("130100", "Air defence", "Ilmatorjunta", "air defence defense ilmatorjunta it"),
+    FIELD_ARTILLERY("130300", "Artillery", "Tykistö", "field artillery tykistö kenttätykistö"),
+    ARMOUR("120500", "Armour", "Panssari", "armour armor armoured tank panssari panssarivaunu"),
+    MOTORISED_INFANTRY("121104", "Motorised infantry", "Moottoroitu jalkaväki", "motorised motorized infantry moottoroitu"),
+    SNIPER("121500", "Sniper", "Tarkka-ampuja", "sniper tarkka-ampuja"),
+    DRONES("121900", "Drones", "Lennokit", "unmanned aerial uas uav drone drones lennokki"),
+    SUSTAINMENT("160600", "Sustainment", "Huolto", "sustainment combat service support css logistics huolto"),
+    QUARTERMASTER("162900", "Quartermaster", "Huoltopalvelu", "quartermaster huoltopalvelu"),
+    RATIONS("161800", "Rations", "Muonitus", "rations food catering class muonitus"), // NATO supply class I
+    AMMUNITION("160400", "Ammunition", "Ampumatarvikkeet", "ammunition ammo ampumatarvike"),
+    TRANSPORT("163600", "Transport", "Kuljetus", "transportation transport kuljetus"),
+    SURVEY("130900", "Survey", "Mittaus", "survey mittaus tasoryhmä"),
+    MILITARY_POLICE("141200", "Military police", "Sotilaspoliisi", "military police mp sotilaspoliisi"),
+    SECURITY("141700", "Security", "Vartiointi", "security guard vartio"),
+    CBRN("140100", "CBRN defence", "Suojelu", "cbrn chemical biological radiological nuclear nbc suojelu"),
+    EOD("140800", "EOD", "Raivaus", "explosive ordnance disposal eod raivaaja"),
+    ELECTRONIC_WARFARE("150500", "Electronic warfare", "Elektroninen sodankäynti", "electronic warfare ew elso"),
     ;
 
     private val keys: List<String> = searchWords(words)

@@ -13,9 +13,11 @@ import fi.opendefence.atak.main.config.Settings
 import fi.opendefence.atak.main.core.config.PrefFile
 import fi.opendefence.atak.main.core.orbat.Orbat
 import fi.opendefence.atak.main.core.palette.Palette
+import fi.opendefence.atak.main.marker.DrawMode
 import fi.opendefence.atak.main.marker.Look
 import fi.opendefence.atak.main.marker.MapDimmer
 import fi.opendefence.atak.main.marker.MarkerEngine
+import fi.opendefence.atak.main.marker.Pen
 import gov.tak.api.commons.graphics.Bitmap
 import gov.tak.api.ui.ToolbarItem
 import gov.tak.api.ui.ToolbarItemAdapter
@@ -26,13 +28,16 @@ import java.util.Date
 
 /**
  * ODMain in ATAK's menu: how the map looks on this device, and the server's configuration, which an admin builds here
- * (the ORBAT and the favourites), tries on this device, and hands to every user as an ATAK data package.
+ * (the ORBAT and the favourites), tries on this device, and hands to every user as an ATAK data package. Opening it
+ * ends draw mode and the pen, so no tap meant for the menu places a mark.
  */
 internal class ConfigMenu(
     private val context: Context,
     private val engine: MarkerEngine,
     private val settings: Settings,
     private val dimmer: MapDimmer,
+    private val drawMode: DrawMode,
+    private val pen: Pen,
 ) {
     private val look = engine.look
     private var sheet: Dialog? = null
@@ -56,11 +61,13 @@ internal class ConfigMenu(
 
     private fun open() {
         stop()
+        drawMode.stop()
+        pen.stop()
         val body = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         body.addView(look.caption(context.getString(R.string.menu_map).uppercase()))
-        val levels = DIM_LEVELS.map { (if (it == 0) context.getString(R.string.off) else "$it %") to Look.LIGHT }
-        val current = DIM_LEVELS.indexOf(settings.dim()).coerceAtLeast(0)
-        body.addView(look.segmented(levels, current) { dim(DIM_LEVELS[it]) }, look.rowParams())
+        val dim = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        showDim(dim)
+        body.addView(dim, look.rowParams())
 
         body.addView(look.caption(context.getString(R.string.menu_server).uppercase()), look.rowParams())
         val config = settings.adminConfig()
@@ -101,10 +108,18 @@ internal class ConfigMenu(
         sheet = look.sheet(ScrollView(context).apply { addView(body) }, WIDTH_DP)
     }
 
-    private fun dim(percent: Int) {
-        settings.setDim(percent)
-        dimmer.set(percent)
-        open()
+    // The wash-out control in [row], redrawn there on each tap: the sheet stays, so no tap falls through to the map.
+    private fun showDim(row: LinearLayout) {
+        val levels = DIM_LEVELS.map { (if (it == 0) context.getString(R.string.off) else "$it %") to Look.LIGHT }
+        val current = DIM_LEVELS.indexOf(settings.dim()).coerceAtLeast(0)
+        row.removeAllViews()
+        row.addView(
+            look.segmented(levels, current) {
+                settings.setDim(DIM_LEVELS[it])
+                dimmer.set(DIM_LEVELS[it])
+                showDim(row)
+            },
+        )
     }
 
     // An editor on its own sheet; this one closes behind it.

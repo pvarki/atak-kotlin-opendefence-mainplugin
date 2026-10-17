@@ -31,9 +31,12 @@ internal object ConfigText {
 
     /**
      * A label shown on a button or the map: 1 to [MAX_LABEL] characters, no control or format characters (which would
-     * allow bidi tricks), and no separator.
+     * allow bidi tricks), nothing outside the Basic Multilingual Plane (emoji, which ATAK draws as boxes), and no
+     * separator. Letters of any script in the plane are fine.
      */
     fun isLabel(text: String): Boolean =
-        text.length in 1..MAX_LABEL &&
-            text.none { it == '|' || Character.isISOControl(it) || Character.getType(it) == Character.FORMAT.toInt() }
+        text.length in 1..MAX_LABEL && text.none { it == '|' || Character.isISOControl(it) || refused(Character.getType(it)) }
+
+    // A surrogate is half of a character outside the plane.
+    private fun refused(type: Int) = type == Character.FORMAT.toInt() || type == Character.SURROGATE.toInt()
 }

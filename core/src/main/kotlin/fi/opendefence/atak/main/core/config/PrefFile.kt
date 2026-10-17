@@ -19,8 +19,11 @@ object PrefFile {
             Identity.FRIEND to "odmain_palette_friendly",
         )
 
-    /** The keys an admin sets for every user of the server: the favourites and the ORBAT. */
-    val ADMIN_KEYS = FAVOURITES.values.toList() + ORBAT
+    /**
+     * The keys an admin sets for every user of the server: the favourites, the ORBAT and a published setup's meta line,
+     * which goes last, as in [Setup.KEYS].
+     */
+    val ADMIN_KEYS = FAVOURITES.values.toList() + ORBAT + Setup.KEY
 
     /** The file's name in the package. */
     const val ENTRY = "ODMain_Config.pref"
@@ -44,8 +47,9 @@ object PrefFile {
         }
 
     /**
-     * The admin keys a preference file sets, or null if it is not one ODMain can trust: too long, or setting an
-     * ODMain key that is not an admin key. Other keys (ATAK's own) are ignored, and an admin key twice is refused.
+     * The admin keys a preference file sets, or null if it is not one ODMain can trust: too long, setting an ODMain key
+     * that is not an admin key, or carrying a meta line without the whole published setup it describes. Other keys
+     * (ATAK's own) are ignored, and an admin key twice is refused.
      */
     fun read(xml: String): Map<String, String>? {
         if (xml.length > MAX_TEXT) return null
@@ -56,7 +60,7 @@ object PrefFile {
             if (key !in ADMIN_KEYS || key in found) return null
             found[key] = unescape(match.groupValues[2]) ?: return null
         }
-        return found
+        return found.takeIf { Setup.KEY !in it || Setup.parseStrict(it) != null }
     }
 
     /** The data package's manifest, naming the preference file. */
