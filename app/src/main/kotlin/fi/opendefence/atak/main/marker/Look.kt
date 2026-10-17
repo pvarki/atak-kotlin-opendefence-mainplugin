@@ -50,8 +50,11 @@ internal class Look(
     // When a tap on a sheet last did something: the second tap of a double tap lands on what the first one opened.
     private var tappedAt = 0L
 
-    /** Plain for most buttons, strong for the one that moves on, quiet for text on the sheet itself. */
-    enum class Kind { PLAIN, STRONG, QUIET }
+    /**
+     * Plain for most buttons, strong for the one that moves on, quiet for text on the sheet itself, destructive for
+     * quiet red text that deletes.
+     */
+    enum class Kind { PLAIN, STRONG, QUIET, DESTRUCTIVE }
 
     /** What a line's sample shows besides its stroke: a fighting position's teeth, an arrowhead, a route's ends. */
     enum class Mark { NONE, TEETH, ARROW, ENDS }
@@ -64,10 +67,14 @@ internal class Look(
             .filterIsInstance<ViewGroup>()
             .firstOrNull { it is FrameLayout || it is RelativeLayout }
 
-    /** Shows [content] on a rounded dark sheet over the map, [widthDp] wide or the screen less a margin. */
+    /**
+     * Shows [content] on a rounded dark sheet over the map, [widthDp] wide or the screen less a margin; [onClose] runs
+     * when it closes, however it closes.
+     */
     fun sheet(
         content: View,
         widthDp: Int,
+        onClose: (() -> Unit)? = null,
     ): Dialog {
         val cover =
             Cover(context).apply {
@@ -101,6 +108,7 @@ internal class Look(
                     sheets.remove(dialog)
                     open.remove(cover)
                     open.lastOrNull()?.visibility = View.GONE
+                    onClose?.invoke()
                 }
             },
         )
@@ -116,12 +124,13 @@ internal class Look(
     /** Closes every sheet on screen, whoever opened it: when ODMain stops, none may outlive it. */
     fun dismissAll() = sheets.toList().forEach { it.dismiss() }
 
-    /** A flat button; [selected] outlines it, e.g. modifiers that are set. */
+    /** A flat button; [selected] outlines it, e.g. modifiers that are set. One not [enabled] is greyed out. */
     fun chip(
         label: String,
         onClick: () -> Unit,
         kind: Kind = Kind.PLAIN,
         selected: Boolean = false,
+        enabled: Boolean = true,
     ): Button =
         Button(context).apply {
             text = label
@@ -141,10 +150,11 @@ internal class Look(
                 when (kind) {
                     Kind.PLAIN -> pressable(SURFACE, 12, selected)
                     Kind.STRONG -> pressable(ACCENT, 12, selected)
-                    Kind.QUIET -> pressable(null, 12, selected)
+                    Kind.QUIET, Kind.DESTRUCTIVE -> pressable(null, 12, selected)
                 }
+            if (kind == Kind.DESTRUCTIVE) setTextColor(RED)
             setPadding(dp(12), 0, dp(12), 0)
-            setOnClickListener(click(onClick))
+            if (enabled) setOnClickListener(click(onClick)) else alpha = DISABLED
         }
 
     /**
@@ -244,8 +254,9 @@ internal class Look(
         }
 
     /**
-     * A list row: a symbol and a [title]. A tap on the row is [onClick]; with [onOpen], a wide chevron at the end opens
-     * what is under it instead, big enough for gloves. [selected] outlines the current choice.
+     * A list row: a symbol and a [title], and a muted [detail] at the end, e.g. how many units are under it. A tap on
+     * the row is [onClick]; with [onOpen], a wide chevron at the end opens what is under it instead, big enough for
+     * gloves. [selected] outlines the current choice; a row not [enabled] is greyed out and does nothing.
      */
     fun row(
         sidc: String,
@@ -253,28 +264,18 @@ internal class Look(
         selected: Boolean,
         onClick: () -> Unit,
         onOpen: (() -> Unit)?,
+        detail: String? = null,
+        enabled: Boolean = true,
     ): View =
         LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL
             minimumHeight = dp(56)
             background = pressable(SURFACE, 12, outlined = selected)
             setPadding(dp(8), dp(4), dp(4), dp(4))
-            setOnClickListener(click(onClick))
-            val icon =
-                ImageView(context).apply {
-                    setImageDrawable(engine.icon(sidc, dp(ROW_ICON_DP)))
-                    scaleType = ImageView.ScaleType.CENTER_INSIDE
-                }
-            addView(icon, LinearLayout.LayoutParams(dp(ROW_ICON_DP + 16), dp(ROW_ICON_DP + 12)))
-            val text =
-                TextView(context).apply {
-                    this.text = title
-                    textSize = 17f // sp
-                    typeface = MEDIUM
-                    setTextColor(TEXT)
-                    setPadding(dp(12), 0, dp(8), 0)
-                }
-            addView(text, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            if (enabled) setOnClickListener(click(onClick)) else alpha = DISABLED
+            addView(symbol(sidc), LinearLayout.LayoutParams(dp(ROW_ICON_DP + 16), dp(ROW_ICON_DP + 12)))
+            addView(rowTitle(title, TEXT), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            detail?.let { addView(rowDetail(it)) }
             onOpen?.let { open ->
                 val chevron =
                     TextView(context).apply {
@@ -283,10 +284,90 @@ internal class Look(
                         gravity = Gravity.CENTER
                         setTextColor(MUTED)
                         background = pressable(RAISED, 10)
-                        setOnClickListener(click(open))
+                        if (enabled) setOnClickListener(click(open))
                     }
                 addView(chevron, LinearLayout.LayoutParams(dp(64), dp(48)))
             }
+        }
+
+    /**
+     * A dashed row for what one tap would add: its symbol, its [title] in accent and a muted [detail], e.g. “like 4J”.
+     * A tap is [onAdd]; the wide ⋯ at the end is [onMore], for something else.
+     */
+    fun ghostRow(
+        sidc: String,
+        title: String,
+        detail: String?,
+        onAdd: () -> Unit,
+        onMore: () -> Unit,
+    ): View =
+        LinearLayout(context).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(56)
+            background = pressable(null, 12, dashed = true)
+            setPadding(dp(8), dp(4), dp(4), dp(4))
+            setOnClickListener(click(onAdd))
+            addView(symbol(sidc), LinearLayout.LayoutParams(dp(ROW_ICON_DP + 16), dp(ROW_ICON_DP + 12)))
+            addView(rowTitle(title, ACCENT), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            detail?.let { addView(rowDetail(it)) }
+            val more =
+                TextView(context).apply {
+                    this.text = "⋯"
+                    textSize = 22f // sp
+                    gravity = Gravity.CENTER
+                    setTextColor(TEXT)
+                    background = pressable(RAISED, 10)
+                    setOnClickListener(click(onMore))
+                }
+            addView(more, LinearLayout.LayoutParams(dp(64), dp(48)))
+        }
+
+    /**
+     * [action], run by the first call only: a button that adds or commits stays one change, however often a glove
+     * taps it before its sheet redraws or closes.
+     */
+    fun once(action: () -> Unit): () -> Unit {
+        var done = false
+        return {
+            if (!done) {
+                done = true
+                action()
+            }
+        }
+    }
+
+    /** [row], a [fieldRow], outlined in red while what it holds cannot be used. */
+    fun markError(
+        row: View,
+        error: Boolean,
+    ) {
+        row.background = rounded(SURFACE, 12).apply { if (error) setStroke(dp(2), RED) }
+    }
+
+    private fun symbol(sidc: String) =
+        ImageView(context).apply {
+            setImageDrawable(engine.icon(sidc, dp(ROW_ICON_DP)))
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+        }
+
+    private fun rowTitle(
+        title: String,
+        colour: Int,
+    ) = TextView(context).apply {
+        this.text = title
+        textSize = 17f // sp
+        typeface = MEDIUM
+        setTextColor(colour)
+        setPadding(dp(12), 0, dp(8), 0)
+    }
+
+    private fun rowDetail(detail: String) =
+        TextView(context).apply {
+            this.text = detail
+            textSize = 14f // sp
+            setTextColor(MUTED)
+            maxLines = 1
+            setPadding(0, 0, dp(12), 0)
         }
 
     /** A round spot of [colour], [sizeDp] across, as ATAK draws a coloured point. */
@@ -502,14 +583,19 @@ internal class Look(
             }
         }
 
-    /** [fill] with a touch ripple; null is transparent until pressed. [outlined] marks the current choice. */
+    /**
+     * [fill] with a touch ripple; null is transparent until pressed. [outlined] marks the current choice; [dashed] is
+     * the outline of something not there yet.
+     */
     private fun pressable(
         fill: Int?,
         radius: Int,
         outlined: Boolean = false,
+        dashed: Boolean = false,
     ): Drawable {
         val content = fill?.let { rounded(it, radius) } ?: rounded(Color.TRANSPARENT, radius)
         if (outlined) content.setStroke(dp(2), ACCENT)
+        if (dashed) content.setStroke(dp(2), MUTED, dp(DASH_DP).toFloat(), dp(DASH_DP).toFloat())
         return RippleDrawable(ColorStateList.valueOf(RIPPLE), content, rounded(Color.WHITE, radius))
     }
 
@@ -535,8 +621,10 @@ internal class Look(
         private const val ICON_BOX_PERCENT = 135 // room for the size mark above the frame
         private const val ROW_ICON_DP = 32
         private const val TAP_GUARD_MS = 600L // a gloved double tap, with room to spare
+        private const val DASH_DP = 6
         val MUTED = Color.rgb(0x8E, 0x8E, 0x93)
         val ACCENT = Color.rgb(0x0A, 0x84, 0xFF)
+        val RED = Color.rgb(0xFF, 0x45, 0x3A) // iOS dark-mode red: text that deletes, a name that cannot be used
         val LIGHT = Color.rgb(0xF2, 0xF2, 0xF7) // a neutral knob
         const val DOT_DP = 22
         val COVERED = Color.argb(0x8C, 0, 0, 0) // a sheet under another one

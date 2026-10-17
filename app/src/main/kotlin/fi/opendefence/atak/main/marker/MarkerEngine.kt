@@ -51,6 +51,7 @@ import fi.opendefence.atak.main.core.relevance.ages
 import fi.opendefence.atak.main.core.symbol.MilSymbol
 import gov.tak.api.commons.graphics.Bitmap
 import gov.tak.api.engine.map.IMapRendererEnums
+import gov.tak.api.symbology.ISymbolTable
 import gov.tak.api.symbology.ISymbologyProvider
 import gov.tak.api.util.AttributeSet
 import gov.tak.platform.marshal.MarshalManager
@@ -344,8 +345,7 @@ internal class MarkerEngine(
         sidc: String,
         size: Int,
     ): Drawable? {
-        val table = SymbologyProvider.getProviderFromSymbol(sidc)?.symbolTable ?: return null
-        val symbol = table.getSymbol(sidc) ?: table.getSymbol(sidc.replaceRange(IDENTITY, IDENTITY + 1, "0")) ?: return null
+        val symbol = tableSymbol(sidc) ?: return null
         val picture =
             MarshalManager.marshal(symbol.getPreviewDrawable(Color.WHITE), TakDrawable::class.java, Drawable::class.java) ?: return null
         val bitmap = AndroidBitmap.createBitmap(size, size, AndroidBitmap.Config.ARGB_8888)
@@ -436,6 +436,13 @@ internal class MarkerEngine(
         val SEEN = Color.argb(0x66, 0x30, 0xD1, 0x58) // what ATAK's viewshed shows as seen, in iOS green
         const val KMH_PER_MS = 3.6
         const val ROUTE_POINTS = "CP" // ATAK names a route's turning points CP1, CP2…
-        const val IDENTITY = 3 // the SIDC digit a symbol table may leave at 0
     }
 }
+
+/** ATAK's symbol table entry for the APP-6D code [sidc], with its full name and its picture; null if it has none. */
+internal fun tableSymbol(sidc: String): ISymbolTable.Symbol? {
+    val table = SymbologyProvider.getProviderFromSymbol(sidc)?.symbolTable ?: return null
+    return table.getSymbol(sidc) ?: table.getSymbol(sidc.replaceRange(IDENTITY, IDENTITY + 1, "0"))
+}
+
+private const val IDENTITY = 3 // the SIDC digit a symbol table may leave at 0

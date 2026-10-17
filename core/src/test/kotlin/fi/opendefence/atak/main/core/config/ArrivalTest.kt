@@ -1,6 +1,7 @@
 package fi.opendefence.atak.main.core.config
 
 import fi.opendefence.atak.main.core.orbat.Orbat
+import fi.opendefence.atak.main.core.orbat.ok
 import fi.opendefence.atak.main.core.symbol.Echelon
 import fi.opendefence.atak.main.core.symbol.Identity
 import fi.opendefence.atak.main.core.symbol.MilSymbol
@@ -46,7 +47,7 @@ class ArrivalTest {
 
     @Test
     fun `my unit keeps its id when renamed or moved, and the card shows its new label`() {
-        val renamed = setup(orbat().rename(mine, "4R")!!)
+        val renamed = setup(orbat().rename(mine, "4R").ok())
         assertEquals(Card.Updated("4R/1J"), card(renamed))
         val moved = setup(orbat(squadsIn = "j2"))
         assertEquals(mine, Arrival.myUnit(previous, moved, mine))

@@ -1,6 +1,7 @@
 java/lang/Appendable
 java/lang/Appendable.append
 java/lang/Boolean
+java/lang/Boolean.booleanValue
 java/lang/Boolean.hashCode
 java/lang/Boolean.valueOf
 java/lang/CharSequence
@@ -33,6 +34,7 @@ java/lang/Iterable
 java/lang/Iterable.iterator
 java/lang/Long
 java/lang/Long.hashCode
+java/lang/Long.longValue
 java/lang/Long.parseLong
 java/lang/Long.valueOf
 java/lang/Math
@@ -98,6 +100,7 @@ java/util/HashSet
 java/util/HashSet.<init>
 java/util/HashSet.add
 java/util/HashSet.clear
+java/util/HashSet.contains
 java/util/HashSet.size
 java/util/Iterator
 java/util/Iterator.hasNext
@@ -118,9 +121,13 @@ java/util/List.contains
 java/util/List.get
 java/util/List.isEmpty
 java/util/List.iterator
+java/util/List.listIterator
 java/util/List.set
 java/util/List.size
 java/util/List.subList
+java/util/ListIterator
+java/util/ListIterator.hasPrevious
+java/util/ListIterator.previous
 java/util/Locale
 java/util/Locale.ROOT
 java/util/Map
@@ -130,6 +137,7 @@ java/util/Map$Entry.getValue
 java/util/Map.containsKey
 java/util/Map.entrySet
 java/util/Map.get
+java/util/Map.keySet
 java/util/Map.put
 java/util/Map.remove
 java/util/Map.size
@@ -169,7 +177,9 @@ kotlin/collections/CollectionsKt.addAll
 kotlin/collections/CollectionsKt.asReversed
 kotlin/collections/CollectionsKt.build
 kotlin/collections/CollectionsKt.collectionSizeOrDefault
+kotlin/collections/CollectionsKt.contains
 kotlin/collections/CollectionsKt.createListBuilder
+kotlin/collections/CollectionsKt.distinct
 kotlin/collections/CollectionsKt.drop
 kotlin/collections/CollectionsKt.dropLast
 kotlin/collections/CollectionsKt.emptyList
@@ -182,11 +192,14 @@ kotlin/collections/CollectionsKt.last
 kotlin/collections/CollectionsKt.lastOrNull
 kotlin/collections/CollectionsKt.listOf
 kotlin/collections/CollectionsKt.listOfNotNull
+kotlin/collections/CollectionsKt.maxOrNull
 kotlin/collections/CollectionsKt.minWithOrThrow
+kotlin/collections/CollectionsKt.minus
 kotlin/collections/CollectionsKt.mutableListOf
 kotlin/collections/CollectionsKt.plus
 kotlin/collections/CollectionsKt.removeAll
 kotlin/collections/CollectionsKt.reversed
+kotlin/collections/CollectionsKt.single
 kotlin/collections/CollectionsKt.singleOrNull
 kotlin/collections/CollectionsKt.sortWith
 kotlin/collections/CollectionsKt.sumOfDouble
@@ -270,6 +283,8 @@ kotlin/text/Regex.matchEntire
 kotlin/text/Regex.matches
 kotlin/text/StringsKt
 kotlin/text/StringsKt.contains$default
+kotlin/text/StringsKt.dropLast
+kotlin/text/StringsKt.endsWith
 kotlin/text/StringsKt.endsWith$default
 kotlin/text/StringsKt.equals
 kotlin/text/StringsKt.indexOf$default
@@ -278,6 +293,7 @@ kotlin/text/StringsKt.lineSequence
 kotlin/text/StringsKt.replace$default
 kotlin/text/StringsKt.split$default
 kotlin/text/StringsKt.startsWith$default
+kotlin/text/StringsKt.take
 kotlin/text/StringsKt.toIntOrNull
 kotlin/text/StringsKt.trim
 kotlin/text/StringsKt.trimIndent

@@ -9,6 +9,7 @@ import android.widget.Toast
 import com.atakmap.android.maps.MapView
 import fi.opendefence.atak.main.R
 import fi.opendefence.atak.main.config.ConfigPackage
+import fi.opendefence.atak.main.config.DraftStore
 import fi.opendefence.atak.main.config.Settings
 import fi.opendefence.atak.main.core.config.PrefFile
 import fi.opendefence.atak.main.core.orbat.Orbat
@@ -28,8 +29,8 @@ import java.util.Date
 
 /**
  * ODMain in ATAK's menu: how the map looks on this device, and the server's configuration, which an admin builds here
- * (the ORBAT and the favourites), tries on this device, and hands to every user as an ATAK data package. Opening it
- * ends draw mode and the pen, so no tap meant for the menu places a mark.
+ * (the ORBAT on a private draft, and the favourites), tries on this device, and hands to every user as an ATAK data
+ * package. Opening it ends draw mode and the pen, so no tap meant for the menu places a mark.
  */
 internal class ConfigMenu(
     private val context: Context,
@@ -38,9 +39,13 @@ internal class ConfigMenu(
     private val dimmer: MapDimmer,
     private val drawMode: DrawMode,
     private val pen: Pen,
+    store: DraftStore,
 ) {
     private val look = engine.look
     private var sheet: Dialog? = null
+
+    // One builder while ODMain runs, so it opens where the admin left it.
+    private val builder by lazy { UnitBuilder(context, look, settings, store, ::open) }
 
     val toolbarItem: ToolbarItem =
         ToolbarItem
@@ -74,11 +79,14 @@ internal class ConfigMenu(
         val orbat = settings.orbat()
         val ownOrbat = PrefFile.ORBAT in config
         val ownFavourites = PrefFile.FAVOURITES.values.any { it in config }
+        val pending = builder.pending()
         val cells =
             listOf(
                 look.cell(
                     context.getString(R.string.menu_orbat),
-                    if (ownOrbat) {
+                    if (pending > 0) {
+                        context.resources.getQuantityString(R.plurals.builder_pending, pending, pending)
+                    } else if (ownOrbat) {
                         context.resources.getQuantityString(
                             R.plurals.menu_units,
                             orbat.units.size,
@@ -87,8 +95,8 @@ internal class ConfigMenu(
                     } else {
                         context.getString(R.string.menu_built_in)
                     },
-                    { edit { OrbatEditor(context, look, settings).show() } },
-                    selected = ownOrbat,
+                    { edit(builder::show) },
+                    selected = ownOrbat || pending > 0,
                 ),
                 look.cell(
                     context.getString(R.string.menu_favourites),

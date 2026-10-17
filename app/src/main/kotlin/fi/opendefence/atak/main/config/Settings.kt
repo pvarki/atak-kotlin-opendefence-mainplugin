@@ -10,15 +10,18 @@ import fi.opendefence.atak.main.core.config.PrefFile
 import fi.opendefence.atak.main.core.config.Skipped
 import fi.opendefence.atak.main.core.item.isMarkName
 import fi.opendefence.atak.main.core.orbat.Orbat
+import fi.opendefence.atak.main.core.orbat.Template
 import fi.opendefence.atak.main.core.palette.Palette
 import fi.opendefence.atak.main.core.palette.PaletteEntry
 import fi.opendefence.atak.main.core.palette.Recent
 import fi.opendefence.atak.main.core.palette.formatRecents
 import fi.opendefence.atak.main.core.palette.parseRecents
+import fi.opendefence.atak.main.core.symbol.Echelon
 import fi.opendefence.atak.main.core.symbol.Equipment
 import fi.opendefence.atak.main.core.symbol.Graphic
 import fi.opendefence.atak.main.core.symbol.Identity
 import fi.opendefence.atak.main.core.symbol.Status
+import fi.opendefence.atak.main.core.symbol.UnitType
 import fi.opendefence.atak.main.core.relevance.staleHours as parseStaleHours
 
 /**
@@ -108,6 +111,19 @@ internal class Settings(
 
     fun setPinned() = prefs.edit().putBoolean(PINNED, true).apply()
 
+    /** The unit the ORBAT builder showed last, by id: Units opens there again, after a restart too. */
+    fun builderLevel(): String? = string(BUILDER_LEVEL)
+
+    fun setBuilderLevel(id: String?) = prefs.edit().putString(BUILDER_LEVEL, id).apply()
+
+    /** The unit type and size Start over's More… made last: the sheet offers it again, first. */
+    fun lastStart(): Pair<UnitType, Echelon>? = Template.lastStart(string(LAST_START))
+
+    fun setLastStart(
+        type: UnitType,
+        echelon: Echelon,
+    ) = prefs.edit().putString(LAST_START, Template.startText(type, echelon)).apply()
+
     /** How much white washes the map out, 0 to 100 percent. */
     fun dim(): Int = read(0) { prefs.getInt(DIM, 0) }.coerceIn(0, MAX_DIM)
 
@@ -195,6 +211,8 @@ internal class Settings(
         const val RECENTS = 8 // units and positions share them
         const val LABEL_MAX = 24
         const val DIM = "${LOCAL}dim"
+        const val BUILDER_LEVEL = "${LOCAL}builder_level"
+        const val LAST_START = "${LOCAL}last_start"
         const val STALE_HOURS_KEY = "odmain_stale_hours"
         const val MAX_DIM = 100
     }

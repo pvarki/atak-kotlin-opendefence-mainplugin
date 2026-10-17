@@ -117,6 +117,7 @@
     <string name="speed_fast">FAST &lt; 200 km/h</string>
     <string name="speed_fastmover">FASTMOVER &gt; 300 km/h</string>
     <string name="search_symbols">Search symbols</string>
+    <string name="search_unit_types">Search, e.g. pion, recon</string>
     <string name="other_type">Other type or search…</string>
     <string name="status_anticipated">Anticipated</string>
     <string name="status_present">Present</string>
@@ -157,7 +158,7 @@
     <string name="menu_set">Set</string>
     <string name="menu_import">Import…</string>
     <string name="menu_export">Export</string>
-    <string name="menu_hint">Changes apply on this device at once. Export makes an ATAK data package of the configuration in use: give it to the server’s users through Deploy App or ATAK’s Data Packages.</string>
+    <string name="menu_hint">Favourites apply on this device at once; the ORBAT when you choose Use on this device. Export makes an ATAK data package of the configuration in use: give it to the server’s users through Deploy App or ATAK’s Data Packages.</string>
     <string name="menu_export_failed">Could not write the data package</string>
     <string name="menu_exported">Saved %1$s</string>
     <string name="menu_no_packages">No data packages in ATAK’s export, data package or download folders.</string>
@@ -165,18 +166,90 @@
     <string name="menu_import_replaces">This replaces the ORBAT and favourites on this device; what the package leaves out goes back to the built-in.</string>
     <string name="menu_apply">Apply here</string>
     <string name="menu_applied">Configuration applied on this device</string>
-    <string name="orbat_empty">No units yet.</string>
     <string name="orbat_start_over">Start over…</string>
-    <string name="orbat_add">Add unit</string>
     <string name="orbat_rename">Rename</string>
     <string name="orbat_type">Type</string>
-    <string name="orbat_add_under">Add under</string>
     <string name="orbat_delete">Delete</string>
-    <string name="orbat_too_many">Too many units</string>
-    <string name="orbat_empty_start">From one unit</string>
-    <string name="orbat_company">Infantry company (built-in)</string>
     <string name="orbat_not_unit">Pick a unit type</string>
     <string name="orbat_name_taken">A unit beside it has that name</string>
+    <string name="unit_name">Name</string>
+    <string name="unit_in">In %1$s</string>
+    <plurals name="unit_under">
+        <item quantity="one">%1$d unit under it</item>
+        <item quantity="other">%1$d units under it</item>
+    </plurals>
+    <string name="unit_taken">%1$s already has a %2$s</string>
+    <string name="unit_name_not_kept">Name not changed: %1$s</string>
+    <string name="unit_move">Move…</string>
+    <string name="unit_delete">Delete %1$s…</string>
+    <plurals name="unit_delete_with">
+        <item quantity="one">Delete %1$s and %2$d under it…</item>
+        <item quantity="other">Delete %1$s and %2$d under it…</item>
+    </plurals>
+    <string name="unit_delete_ask">Delete %1$s?</string>
+    <string name="unit_delete_marks">Marks already on maps keep their names.</string>
+    <string name="unit_delete_count">Delete %1$d</string>
+    <string name="unit_deleted">Deleted %1$s.</string>
+    <plurals name="unit_deleted_with">
+        <item quantity="one">Deleted %1$s and %2$d unit under it.</item>
+        <item quantity="other">Deleted %1$s and %2$d units under it.</item>
+    </plurals>
+    <string name="move_title">Move %1$s under…</string>
+    <string name="move_now">now</string>
+    <string name="move_under">Move under %1$s</string>
+    <string name="move_new_name">New name</string>
+    <string name="move_done">%1$s is now under %2$s.</string>
+    <string name="move_renamed">Now %1$s: %2$s already had a %3$s.</string>
+    <string name="start_over_title">Start over with</string>
+    <string name="start_over_hint">Replaces the whole list. Undo brings it back.</string>
+    <string name="start_over_done">Started over with %1$s.</string>
+    <string name="add_under_title">Add under %1$s</string>
+    <string name="more_types">More…</string>
+    <string name="more_types_any">any unit type</string>
+    <string name="how_big">How big?</string>
+    <string name="template_rifle_company">Rifle company</string>
+    <string name="template_rifle_platoon">Rifle platoon</string>
+    <string name="template_mortar_platoon">Mortar platoon</string>
+    <string name="template_command_platoon">Command platoon</string>
+    <string name="template_support_platoon">Support platoon</string>
+    <string name="builder_add" translatable="false">+ %1$s</string>
+    <string name="builder_like">like %1$s</string>
+    <plurals name="builder_under">
+        <item quantity="one">%1$d under</item>
+        <item quantity="other">%1$d under</item>
+    </plurals>
+    <string name="builder_edit">Edit</string>
+    <string name="builder_new">new</string>
+    <plurals name="builder_pending">
+        <item quantity="one">%1$d change not in use</item>
+        <item quantity="other">%1$d changes not in use</item>
+    </plurals>
+    <string name="builder_undo">Undo</string>
+    <string name="builder_undo_steps">Undo · %1$d</string>
+    <string name="builder_use">Use on this device</string>
+    <string name="builder_in_use">In use on this device</string>
+    <string name="builder_used">Now in use on this device.</string>
+    <string name="builder_undone">Undone.</string>
+    <string name="builder_added">Added %1$s.</string>
+    <plurals name="builder_added_with">
+        <item quantity="one">Added %1$s and %2$d unit under it.</item>
+        <item quantity="other">Added %1$s and %2$d units under it.</item>
+    </plurals>
+    <string name="builder_renamed">%1$s was taken, so it is %2$s.</string>
+    <string name="builder_throw_away">Throw away changes…</string>
+    <plurals name="builder_throw_away_ask">
+        <item quantity="one">Throw away %1$d change?</item>
+        <item quantity="other">Throw away %1$d changes?</item>
+    </plurals>
+    <string name="builder_throw_away_hint">This device keeps the list it uses. Undo brings your changes back.</string>
+    <string name="builder_keep">Keep</string>
+    <string name="builder_throw">Throw away</string>
+    <string name="builder_thrown_away">Changes thrown away.</string>
+    <string name="builder_not_saved">Could not save your changes</string>
+    <string name="builder_not_read">Your saved changes could not be read</string>
+    <string name="builder_full">The list is full: at most %1$d</string>
+    <string name="builder_cycle">A unit cannot go under itself or its own units</string>
+    <string name="builder_gone">That unit is no longer in the list</string>
     <string name="favourites_add">Add type</string>
     <string name="favourites_full">At most 12 favourites</string>
     <string name="favourites_up">Move up</string>

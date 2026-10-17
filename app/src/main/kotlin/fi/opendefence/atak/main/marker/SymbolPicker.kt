@@ -5,12 +5,15 @@ import android.content.Context
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import fi.opendefence.atak.main.R
+import fi.opendefence.atak.main.core.symbol.Echelon
 import fi.opendefence.atak.main.core.symbol.Identity
 import fi.opendefence.atak.main.core.symbol.MilSymbol
+import fi.opendefence.atak.main.core.symbol.UnitType
 import fi.opendefence.atak.main.core.symbol.fromSymbolTable
 import gov.tak.api.symbology.ShapeType
 import gov.tak.platform.symbology.SymbologyProvider
@@ -18,16 +21,20 @@ import java.util.EnumSet
 
 /**
  * A symbol the picker offers, with its label. An ORBAT unit also has its own mark uid, so placing it again moves it,
- * and its ORBAT id.
+ * and its ORBAT id; one of ODMain's unit types has its [type].
  */
 internal data class Favourite(
     val symbol: MilSymbol,
     val label: String,
     val uid: String? = null,
     val unit: String? = null,
+    val type: UnitType? = null,
 )
 
-/** What tapping the marker opens: the favourites as tiles, and a search over every point symbol ATAK knows. */
+/**
+ * What tapping the marker opens: the favourites as tiles, and a search over every point symbol ATAK knows. For an
+ * ORBAT unit, only friendly land unit types.
+ */
 internal class SymbolPicker(
     private val context: Context,
     private val look: Look,
@@ -37,9 +44,45 @@ internal class SymbolPicker(
         identity: Identity,
         onPick: (Favourite) -> Unit,
     ) {
+        open(context.getString(R.string.search_symbols), favourites, { search(it, identity) }, onPick)
+    }
+
+    /**
+     * Friendly land unit types drawn at [echelon]: the common ones as tiles before any typing, so gloves need no
+     * keyboard, then what a search finds among ODMain's types, Finnish words included, and with [table], among the
+     * land units of ATAK's symbol table too. Without it, every pick has its [Favourite.type].
+     */
+    fun showUnitTypes(
+        echelon: Echelon,
+        table: Boolean,
+        onPick: (Favourite) -> Unit,
+    ) {
+        val finnish = context.resources.getBoolean(R.bool.unit_types_in_finnish)
+        val types = { list: List<UnitType> ->
+            list.map { Favourite(it.symbol(echelon), if (finnish) it.finnishLabel else it.label, type = it) }
+        }
+        val search = { query: String ->
+            val atak = if (table) search(query, Identity.FRIEND).filter { it.symbol.isUnit } else emptyList()
+            (types(UnitType.search(query)) + atak.map { it.copy(symbol = it.symbol.copy(echelon = echelon)) })
+                .distinctBy { it.symbol.type }
+                .take(MAX_RESULTS)
+        }
+        // The tiles first: the keyboard only once the field is tapped.
+        open(context.getString(R.string.search_unit_types), types(UnitType.COMMON), search, onPick)
+            .window
+            ?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN)
+    }
+
+    // A search field over tiles: [initial] until two letters are typed, then what [search] finds. The sheet.
+    private fun open(
+        hint: String,
+        initial: List<Favourite>,
+        search: (String) -> List<Favourite>,
+        onPick: (Favourite) -> Unit,
+    ): Dialog {
         val results = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         val searchBox =
-            look.field(context.getString(R.string.search_symbols)).apply {
+            look.field(hint).apply {
                 imeOptions = EditorInfo.IME_ACTION_SEARCH or EditorInfo.IME_FLAG_NO_EXTRACT_UI
             }
         val body =
@@ -69,7 +112,7 @@ internal class SymbolPicker(
             object : TextWatcher {
                 override fun afterTextChanged(text: Editable) {
                     val query = text.toString().trim()
-                    fill(if (query.length < 2) favourites else search(query, identity))
+                    fill(if (query.length < 2) initial else search(query))
                 }
 
                 override fun beforeTextChanged(
@@ -88,7 +131,8 @@ internal class SymbolPicker(
             },
         )
         sheet = look.sheet(body, WIDTH_DP)
-        fill(favourites)
+        fill(initial)
+        return sheet
     }
 
     private fun search(

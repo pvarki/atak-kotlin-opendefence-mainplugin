@@ -8,6 +8,7 @@ android/app/Dialog.setOnDismissListener
 android/app/Dialog.show
 android/content/Context
 android/content/Context.getDrawable
+android/content/Context.getFilesDir
 android/content/Context.getPackageName
 android/content/Context.getResources
 android/content/Context.getSharedPreferences
@@ -33,6 +34,7 @@ android/content/SharedPreferences.getStringSet
 android/content/res/ColorStateList
 android/content/res/ColorStateList.valueOf
 android/content/res/Resources
+android/content/res/Resources.getBoolean
 android/content/res/Resources.getDisplayMetrics
 android/content/res/Resources.getQuantityString
 android/graphics/Bitmap
@@ -146,6 +148,7 @@ android/view/View.<init>
 android/view/View.getParent
 android/view/View.getRootView
 android/view/View.onMeasure
+android/view/View.setBackground
 android/view/View.setContentDescription
 android/view/View.setVisibility
 android/view/ViewConfiguration
@@ -168,6 +171,7 @@ android/view/Window.setSoftInputMode
 android/widget/Button
 android/widget/Button.<init>
 android/widget/Button.setAllCaps
+android/widget/Button.setAlpha
 android/widget/Button.setBackground
 android/widget/Button.setEllipsize
 android/widget/Button.setGravity
@@ -194,6 +198,7 @@ android/widget/EditText.setHint
 android/widget/EditText.setHintTextColor
 android/widget/EditText.setImeOptions
 android/widget/EditText.setInputType
+android/widget/EditText.setOnEditorActionListener
 android/widget/EditText.setPadding
 android/widget/EditText.setSingleLine
 android/widget/EditText.setText
@@ -235,6 +240,7 @@ android/widget/LinearLayout.getChildCount
 android/widget/LinearLayout.getContext
 android/widget/LinearLayout.getParent
 android/widget/LinearLayout.removeAllViews
+android/widget/LinearLayout.setAlpha
 android/widget/LinearLayout.setBackground
 android/widget/LinearLayout.setBaselineAligned
 android/widget/LinearLayout.setGravity
@@ -249,7 +255,9 @@ android/widget/ScrollView.addView
 android/widget/Space
 android/widget/Space.<init>
 android/widget/TextView
+android/widget/TextView$OnEditorActionListener
 android/widget/TextView.<init>
+android/widget/TextView.getText
 android/widget/TextView.setAlpha
 android/widget/TextView.setBackground
 android/widget/TextView.setEllipsize
@@ -264,6 +272,7 @@ android/widget/TextView.setText
 android/widget/TextView.setTextColor
 android/widget/TextView.setTextSize
 android/widget/TextView.setTypeface
+android/widget/TextView.setVisibility
 android/widget/Toast
 android/widget/Toast.makeText
 android/widget/Toast.show
@@ -543,8 +552,15 @@ java/io/File.length
 java/io/File.listFiles
 java/io/File.mkdirs
 java/io/File.renameTo
+java/io/FileDescriptor
+java/io/FileDescriptor.sync
+java/io/FileInputStream
+java/io/FileInputStream.<init>
+java/io/FileInputStream.read
 java/io/FileOutputStream
 java/io/FileOutputStream.<init>
+java/io/FileOutputStream.getFD
+java/io/FileOutputStream.write
 java/io/IOException
 java/io/InputStream
 java/io/InputStream.read
@@ -677,6 +693,7 @@ java/util/HashSet
 java/util/HashSet.<init>
 java/util/HashSet.add
 java/util/HashSet.clear
+java/util/HashSet.contains
 java/util/HashSet.size
 java/util/Iterator
 java/util/Iterator.hasNext
@@ -699,10 +716,14 @@ java/util/List.get
 java/util/List.indexOf
 java/util/List.isEmpty
 java/util/List.iterator
+java/util/List.listIterator
 java/util/List.remove
 java/util/List.set
 java/util/List.size
 java/util/List.subList
+java/util/ListIterator
+java/util/ListIterator.hasPrevious
+java/util/ListIterator.previous
 java/util/Locale
 java/util/Locale.ROOT
 java/util/Map
@@ -754,6 +775,10 @@ java/util/zip/ZipOutputStream.<init>
 java/util/zip/ZipOutputStream.closeEntry
 java/util/zip/ZipOutputStream.putNextEntry
 java/util/zip/ZipOutputStream.write
+kotlin/Lazy
+kotlin/Lazy.getValue
+kotlin/LazyKt
+kotlin/LazyKt.lazy
 kotlin/NoWhenBranchMatchedException
 kotlin/NoWhenBranchMatchedException.<init>
 kotlin/Pair
@@ -775,6 +800,7 @@ kotlin/collections/CollectionsKt.asReversed
 kotlin/collections/CollectionsKt.build
 kotlin/collections/CollectionsKt.chunked
 kotlin/collections/CollectionsKt.collectionSizeOrDefault
+kotlin/collections/CollectionsKt.contains
 kotlin/collections/CollectionsKt.createListBuilder
 kotlin/collections/CollectionsKt.distinct
 kotlin/collections/CollectionsKt.drop
@@ -791,12 +817,15 @@ kotlin/collections/CollectionsKt.last
 kotlin/collections/CollectionsKt.lastOrNull
 kotlin/collections/CollectionsKt.listOf
 kotlin/collections/CollectionsKt.listOfNotNull
+kotlin/collections/CollectionsKt.maxOrNull
 kotlin/collections/CollectionsKt.minWithOrThrow
+kotlin/collections/CollectionsKt.minus
 kotlin/collections/CollectionsKt.mutableListOf
 kotlin/collections/CollectionsKt.plus
 kotlin/collections/CollectionsKt.removeAll
 kotlin/collections/CollectionsKt.removeLastOrNull
 kotlin/collections/CollectionsKt.reversed
+kotlin/collections/CollectionsKt.single
 kotlin/collections/CollectionsKt.singleOrNull
 kotlin/collections/CollectionsKt.sortWith
 kotlin/collections/CollectionsKt.sorted
@@ -857,6 +886,9 @@ kotlin/jvm/internal/Intrinsics.throwUninitializedPropertyAccessException
 kotlin/jvm/internal/Lambda
 kotlin/jvm/internal/Lambda.<init>
 kotlin/jvm/internal/Ref
+kotlin/jvm/internal/Ref$BooleanRef
+kotlin/jvm/internal/Ref$BooleanRef.<init>
+kotlin/jvm/internal/Ref$BooleanRef.element
 kotlin/jvm/internal/Ref$DoubleRef
 kotlin/jvm/internal/Ref$ObjectRef
 kotlin/jvm/internal/Ref$ObjectRef.<init>
@@ -903,6 +935,7 @@ kotlin/text/Regex.matchEntire
 kotlin/text/Regex.matches
 kotlin/text/StringsKt
 kotlin/text/StringsKt.contains$default
+kotlin/text/StringsKt.dropLast
 kotlin/text/StringsKt.endsWith
 kotlin/text/StringsKt.endsWith$default
 kotlin/text/StringsKt.equals

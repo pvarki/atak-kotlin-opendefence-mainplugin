@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Whether unit type tiles take their Finnish labels, which come from core, not from strings. -->
+    <bool name="unit_types_in_finnish">false</bool>
+</resources>
