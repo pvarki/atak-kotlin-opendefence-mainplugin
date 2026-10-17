@@ -15,6 +15,7 @@ import fi.opendefence.atak.main.config.DraftStore
 import fi.opendefence.atak.main.config.Settings
 import fi.opendefence.atak.main.core.config.PrefFile
 import fi.opendefence.atak.main.core.handoff.Health
+import fi.opendefence.atak.main.core.inbox.InboxPrefs
 import fi.opendefence.atak.main.core.orbat.Orbat
 import fi.opendefence.atak.main.core.palette.Palette
 import fi.opendefence.atak.main.core.symbol.Identity
@@ -48,6 +49,8 @@ internal class ConfigMenu(
     store: DraftStore,
     private val handoffs: Handoffs,
     private val admin: AdminCheck,
+    /** ENEMY NEAR ME changed: the Inbox measures again. */
+    private val radiusChanged: () -> Unit,
 ) {
     private val look = engine.look
     private val labels = MarkerLabels(context)
@@ -92,6 +95,10 @@ internal class ConfigMenu(
         val dim = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         showDim(dim)
         body.addView(dim, look.rowParams())
+        body.addView(look.caption(context.getString(R.string.menu_near).uppercase()), look.rowParams())
+        val near = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        showNear(near)
+        body.addView(near, look.rowParams())
         val works = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         showWorksWith(works)
         body.addView(works)
@@ -161,6 +168,20 @@ internal class ConfigMenu(
                 settings.setDim(DIM_LEVELS[it])
                 dimmer.set(DIM_LEVELS[it])
                 showDim(row)
+            },
+        )
+    }
+
+    // The Inbox's one setting, this device's own and applied at once: what counts as near me.
+    private fun showNear(row: LinearLayout) {
+        val radii = InboxPrefs.RADII
+        val options = radii.map { context.getString(R.string.inbox_km, it / METRES_PER_KM) to Look.LIGHT }
+        row.removeAllViews()
+        row.addView(
+            look.segmented(options, radii.indexOf(settings.inboxRadius())) {
+                settings.setInboxRadius(radii[it])
+                radiusChanged()
+                showNear(row)
             },
         )
     }
@@ -284,6 +305,7 @@ internal class ConfigMenu(
         const val IDENTIFIER = "fi.opendefence.atak.main.menu"
 
         private val DIM_LEVELS = listOf(0, 25, 50, 75)
+        private const val METRES_PER_KM = 1_000
         private const val ODMAIN = "ODMain"
 
         // The marks an offer takes, as WORKS WITH lists them: the enemy first.

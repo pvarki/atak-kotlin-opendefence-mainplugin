@@ -1,0 +1,135 @@
+package fi.opendefence.atak.main.core.inbox
+
+import fi.opendefence.atak.main.core.config.ConfigText
+import fi.opendefence.atak.main.core.handoff.Offer
+import fi.opendefence.atak.main.core.item.Request
+import fi.opendefence.atak.main.core.item.RequestState
+import fi.opendefence.atak.main.core.item.isUid
+import fi.opendefence.atak.main.core.symbol.parseSidc
+
+/** What a post is. */
+enum class PostKind(
+    internal val wire: String,
+) {
+    /** It needs me: FOR YOU, and on the badge until its source clears it. */
+    NEEDS("needs"),
+
+    /** For my information: FOR YOU, never on the badge. */
+    INFO("info"),
+
+    /** A request I sent: SENT, unread once on each change of state. */
+    SENT("sent"),
+}
+
+/** A source in ODMain's compiled table: only these may post, and the Inbox shows ODMain's label for them, never theirs. */
+data class Source(
+    val id: String,
+    val label: String,
+    val labelFi: String,
+) {
+    init {
+        require(Offer.isProvider(id) && ConfigText.isLabel(label) && ConfigText.isLabel(labelFi)) { "not a source" }
+    }
+}
+
+/**
+ * A generic Inbox row from a family plugin or from ODMain's own requests: the source's own [title] and [line], an
+ * icon, an optional mark to fly to, a state, and whether it needs me. ODMain holds no vocabulary of a source's: a tap
+ * hands control back to it.
+ */
+data class Post(
+    /** The source's id, in the grammar of a hand-off provider. */
+    val source: String,
+    val id: String,
+    val kind: PostKind,
+    val title: String,
+    val line: String? = null,
+    /** Where a request stands; a [PostKind.SENT] post always has one. */
+    val state: RequestState? = null,
+    /** Its icon: a 20-digit APP-6D code that ODMain draws. */
+    val sidc: String? = null,
+    /** The uid of a mark to fly to. */
+    val target: String? = null,
+    /** Interrupts when it needs me (owner question 3). */
+    val urgent: Boolean = false,
+    /** How long it lives unless its source clears it first. */
+    val ttlMs: Long = InboxPost.TTL_MAX_MS,
+) {
+    init {
+        require(Offer.isProvider(source) && ConfigText.isId(id)) { "not a source and an id" }
+        require(ConfigText.isText(title, InboxPost.MAX_TITLE) && (line == null || ConfigText.isText(line, InboxPost.MAX_LINE))) {
+            "not a title and a line"
+        }
+        require(kind != PostKind.SENT || state != null) { "a sent request has a state" }
+        require(sidc == null || parseSidc(sidc) != null) { "not a code ODMain draws" }
+        require(target == null || isUid(target)) { "not a uid" }
+        require(ttlMs in 1..InboxPost.TTL_MAX_MS) { "lives up to a day" }
+    }
+
+    /** Names it among every source's posts, so two sources never collide. */
+    val key: String get() = "$source:$id"
+}
+
+/**
+ * The Inbox post, contract v1 (`contract/inbox/`), as a plain extras map: the bridge, built with the first provider,
+ * copies only [KEYS] with `getStringExtra`, so `:core` never sees an Intent. A missing or malformed field, an over-long
+ * value, or a source outside the compiled table drops the whole post with null; any other key is ignored. It never
+ * throws.
+ */
+object InboxPost {
+    const val VERSION = "1"
+    const val MAX_TITLE = 32
+    const val MAX_LINE = 48
+    private const val MAX_VALUE = 64
+    private const val TTL_MAX_S = 24 * 60 * 60L
+    const val TTL_MAX_MS = TTL_MAX_S * 1_000
+
+    val KEYS = setOf("v", "source", "id", "kind", "state", "title", "line", "sidc", "target", "urgent", "ttl")
+
+    /** ODMain's own requests' source: never accepted from a post. */
+    const val ODMAIN = "fi.opendefence.atak.main"
+
+    /** The sources that may post, compiled in. Empty until the first provider, whose row comes with its review. */
+    val SOURCES: Map<String, Source> = emptyMap()
+
+    private val TTL = Regex("[0-9]{1,9}")
+
+    fun parse(
+        extras: Map<String, String>,
+        sources: Map<String, Source> = SOURCES,
+    ): Post? {
+        if (KEYS.any { key -> extras[key]?.let { it.length > MAX_VALUE || it.any(::isHidden) } == true }) return null
+        if (extras["v"] != VERSION) return null
+        val source = extras["source"]?.takeIf { it in sources && it != ODMAIN } ?: return null
+        val id = extras["id"]?.takeIf(ConfigText::isId) ?: return null
+        val kind = PostKind.entries.firstOrNull { it.wire == extras["kind"] } ?: return null
+        val state = extras["state"]?.let { wire -> RequestState.entries.firstOrNull { it.wire == wire } ?: return null }
+        val title = extras["title"]?.takeIf { ConfigText.isText(it, MAX_TITLE) } ?: return null
+        val line = extras["line"]?.let { it.takeIf { ConfigText.isText(it, MAX_LINE) } ?: return null }
+        val sidc = extras["sidc"]?.let { it.takeIf { parseSidc(it) != null } ?: return null }
+        val target = extras["target"]?.let { it.takeIf(::isUid) ?: return null }
+        val urgent =
+            when (extras["urgent"]) {
+                null, "0" -> false
+                "1" -> true
+                else -> return null
+            }
+        val ttl = extras["ttl"]?.let { it.takeIf(TTL::matches)?.toLong()?.takeIf { s -> s > 0 } ?: return null } ?: TTL_MAX_S
+        return try {
+            Post(source, id, kind, title, line, state, sidc, target, urgent, minOf(ttl, TTL_MAX_S) * 1_000)
+        } catch (e: IllegalArgumentException) {
+            null
+        }
+    }
+
+    /** ODMain's own [request], sent from this device, as a SENT row in [state]. */
+    fun of(
+        request: Request,
+        state: RequestState,
+        title: String,
+        line: String? = null,
+    ): Post = Post(ODMAIN, request.id, PostKind.SENT, title, line, state, target = request.target)
+
+    // Control and format characters, which include the bidi overrides and isolates.
+    private fun isHidden(c: Char): Boolean = Character.isISOControl(c) || Character.getType(c) == Character.FORMAT.toInt()
+}

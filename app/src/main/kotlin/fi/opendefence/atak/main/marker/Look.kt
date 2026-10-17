@@ -15,7 +15,10 @@ import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.os.SystemClock
+import android.text.SpannableString
+import android.text.Spanned
 import android.text.TextUtils
+import android.text.style.ForegroundColorSpan
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -179,6 +182,7 @@ internal class Look(
         onClick: () -> Unit,
         selected: Boolean = false,
         tint: Int = TEXT,
+        dot: Boolean = false, // an unread dot after the caption, the same as on rows
     ): View =
         LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -189,7 +193,14 @@ internal class Look(
             setOnClickListener(click(onClick))
             addView(
                 TextView(context).apply {
-                    text = caption.uppercase()
+                    text =
+                        if (dot) {
+                            SpannableString("${caption.uppercase()} $DOT").apply {
+                                setSpan(ForegroundColorSpan(ACCENT), length - 1, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                            }
+                        } else {
+                            caption.uppercase()
+                        }
                     textSize = 11f // sp
                     letterSpacing = 0.08f
                     setTextColor(MUTED)
@@ -314,6 +325,75 @@ internal class Look(
                 addView(chevron, LinearLayout.LayoutParams(dp(64), dp(48)))
             }
         }
+
+    /** The parts of an [itemRow] that change in place: its words, arrow and read dot, never its place in the list. */
+    class ItemRow(
+        val view: View,
+        val title: TextView,
+        val caption: TextView,
+        val arrow: TextView,
+        val distance: TextView,
+        val dot: View,
+    )
+
+    /**
+     * A row for one item in a list, the whole row its target: a read dot, its [icon], a one-line title over a muted
+     * caption, then an arrow and a distance. [outline] draws its edge in that colour, e.g. a close enemy's red. No
+     * chevron, no swipe and no long press.
+     */
+    fun itemRow(
+        icon: Drawable?,
+        outline: Int?,
+        onClick: () -> Unit,
+    ): ItemRow {
+        val dot =
+            View(context).apply {
+                background = GradientDrawable().apply { shape = GradientDrawable.OVAL }.apply { setColor(ACCENT) }
+                visibility = View.INVISIBLE
+            }
+        val image =
+            ImageView(context).apply {
+                setImageDrawable(icon)
+                scaleType = ImageView.ScaleType.CENTER_INSIDE
+            }
+        val title = line(17f, TEXT, MEDIUM)
+        val caption = line(14f, MUTED, null)
+        val arrow = line(17f, TEXT, MEDIUM).apply { gravity = Gravity.CENTER }
+        val distance = line(15f, TEXT, MEDIUM)
+        val text =
+            LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(title)
+                addView(caption)
+            }
+        val view =
+            LinearLayout(context).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                minimumHeight = dp(ITEM_ROW_DP)
+                background = pressable(SURFACE, 12, stroke = outline)
+                setPadding(dp(8), dp(6), dp(12), dp(6))
+                setOnClickListener(click(onClick))
+                addView(dot, LinearLayout.LayoutParams(dp(8), dp(8)).apply { marginEnd = dp(6) })
+                addView(image, LinearLayout.LayoutParams(dp(ROW_ICON_DP), dp(ROW_ICON_DP)))
+                addView(text, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(12) })
+                addView(arrow, LinearLayout.LayoutParams(dp(20), ViewGroup.LayoutParams.WRAP_CONTENT))
+                addView(distance)
+            }
+        return ItemRow(view, title, caption, arrow, distance, dot)
+    }
+
+    // One line of text at [sp], cut with an ellipsis.
+    private fun line(
+        sp: Float,
+        colour: Int,
+        face: Typeface?,
+    ) = TextView(context).apply {
+        textSize = sp
+        setTextColor(colour)
+        face?.let { typeface = it }
+        maxLines = 1
+        ellipsize = TextUtils.TruncateAt.END
+    }
 
     /**
      * A dashed row for what one tap would add: its symbol, its [title] in accent and a muted [detail], e.g. “like 4J”.
@@ -617,9 +697,11 @@ internal class Look(
         radius: Int,
         outlined: Boolean = false,
         dashed: Boolean = false,
+        stroke: Int? = null,
     ): Drawable {
         val content = fill?.let { rounded(it, radius) } ?: rounded(Color.TRANSPARENT, radius)
         if (outlined) content.setStroke(dp(2), ACCENT)
+        stroke?.let { content.setStroke(dp(2), it) }
         if (dashed) content.setStroke(dp(2), MUTED, dp(DASH_DP).toFloat(), dp(DASH_DP).toFloat())
         return RippleDrawable(ColorStateList.valueOf(RIPPLE), content, rounded(Color.WHITE, radius))
     }
@@ -645,6 +727,8 @@ internal class Look(
         private const val DISABLED = 0.35f
         private const val ICON_BOX_PERCENT = 135 // room for the size mark above the frame
         private const val ROW_ICON_DP = 32
+        private const val ITEM_ROW_DP = 72
+        private const val DOT = "●"
         private const val TAP_GUARD_MS = 600L // a gloved double tap, with room to spare
         private const val DASH_DP = 6
         val MUTED = Color.rgb(0x8E, 0x8E, 0x93)

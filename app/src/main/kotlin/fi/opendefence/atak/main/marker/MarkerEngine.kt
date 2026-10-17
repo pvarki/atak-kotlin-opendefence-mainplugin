@@ -122,6 +122,9 @@ internal class MarkerEngine(
     /** Told of each point the user places, after it is sent: its uid and symbol. */
     var onPlaced: ((String, MilSymbol) -> Unit)? = null
 
+    /** Told of the uid of each mark, line, area and route this device sends, just before it goes. */
+    var onSent: ((String) -> Unit)? = null
+
     /** The points this device placed while ODMain runs: the marks a hand-off calls its own. */
     val placed = Placed()
 
@@ -157,6 +160,7 @@ internal class MarkerEngine(
         at: GeoPoint,
     ) {
         placed.add(mark.uid)
+        onSent?.invoke(mark.uid)
         CotMapComponent.getInternalDispatcher().dispatch(event(mark, at))
         CotMapComponent.getExternalDispatcher().dispatch(event(mark, at))
         log.info("mark sent")
@@ -188,6 +192,7 @@ internal class MarkerEngine(
         OdmainDetail.encode(observation).forEach { (k, v) -> drawing.setMetaString("odmain.$k", v) }
         // ponytail: ATAK draws the APP-6D graphic on its next camera move, here and on receivers; until then the outline.
         val event = CotEventFactory.createCotEvent(drawing)
+        onSent?.invoke(shape.uid)
         CotMapComponent.getInternalDispatcher().dispatch(event)
         CotMapComponent.getExternalDispatcher().dispatch(event)
         log.info("shape sent")
@@ -210,6 +215,7 @@ internal class MarkerEngine(
         route.setRouteMethod(Route.RouteMethod.Walking.name)
         route.setMetaBoolean("archive", true)
         OdmainDetail.encode(Observation(owner = owner, unit = unit)).forEach { (k, v) -> route.setMetaString("odmain.$k", v) }
+        onSent?.invoke(uid)
         RouteMapReceiver.getInstance().routeGroup.addItem(route)
         route.persist(map.mapEventDispatcher, null, javaClass)
         CotMapComponent.getExternalDispatcher().dispatch(CotEventFactory.createCotEvent(route))

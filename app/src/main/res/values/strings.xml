@@ -311,4 +311,72 @@
     <string name="needs_newer">Needs a newer ODMain</string>
     <string name="ask_update">Ask your admin to update %1$s</string>
     <string name="ask_check">Ask your admin to check %1$s</string>
+    <!-- Inbox: what is near me and in my unit's area. A report's own text goes in as it came, uninflected. -->
+    <string name="inbox_here">Here</string>
+    <string name="inbox_removed_ago">Removed %1$s ago</string>
+    <string name="inbox_removed_now">Removed just now</string>
+    <string name="inbox_ageing">ageing</string>
+    <string name="inbox_moved">moved %1$s</string>
+    <string name="inbox_near">near %1$s</string>
+    <string name="inbox_seen_by">seen by %1$s</string>
+    <string name="inbox_turned">No longer enemy (unconfirmed)</string>
+    <string name="inbox_turned_by">No longer enemy · by %1$s (unconfirmed)</string>
+    <string name="inbox_state_sent">Sent</string>
+    <string name="inbox_state_received">Received</string>
+    <string name="inbox_state_accepted">Accepted</string>
+    <string name="inbox_state_rejected">Rejected</string>
+    <string name="inbox_km">%1$d km</string>
+    <string name="inbox_for_you">For you</string>
+    <string name="inbox_sent">Sent</string>
+    <string name="inbox_close">Close · under 500 m</string>
+    <string name="inbox_near_you">Near you · %1$s</string>
+    <string name="inbox_area">%1$s area</string>
+    <string name="inbox_area_plain">My unit\'s area</string>
+    <string name="inbox_reports">Reports</string>
+    <string name="inbox_older_plain">Older reports</string>
+    <string name="inbox_older">Older reports (%1$d)  ⌄</string>
+    <string name="inbox_empty">No new reports within %1$s of you.</string>
+    <string name="inbox_empty_older">Older reports stay on the map.</string>
+    <string name="inbox_set_unit">Set your unit to watch its area  ›</string>
+    <string name="inbox_no_fix">No position fix: every report, newest first, no distances.</string>
+    <string name="inbox_no_gps">No GPS: distances are from the last known or a set position.</string>
+    <string name="inbox_offline">Offline %1$s: new reports can\'t reach you.</string>
+    <plurals name="inbox_pill_new">
+        <item quantity="one">%1$d new · show</item>
+        <item quantity="other">%1$d new · show</item>
+    </plurals>
+    <plurals name="inbox_pill_close">
+        <item quantity="one">%1$d close · show</item>
+        <item quantity="other">%1$d close · show</item>
+    </plurals>
+    <string name="inbox_no_buzz">No buzz…</string>
+    <string name="inbox_no_buzz_for">No buzz for</string>
+    <string name="inbox_no_buzz_hint">The badge and banners still show.</string>
+    <string name="inbox_hours">%1$d h</string>
+    <string name="inbox_hours_minutes">%1$d h %2$d min</string>
+    <string name="inbox_minutes">%1$d min</string>
+    <string name="inbox_quiet">⊘ No buzz · %1$s</string>
+    <string name="inbox_buzz_on">Buzz on</string>
+    <string name="inbox_back">‹ Back</string>
+    <string name="inbox_next">Next · %1$d</string>
+    <string name="inbox_name">Inbox</string>
+    <string name="inbox_picture_squad">Enemy by squad · last %1$s</string>
+    <string name="inbox_picture_platoon">Enemy by platoon · last %1$s</string>
+    <string name="inbox_picture_company">Enemy by company · last %1$s</string>
+    <string name="inbox_grouped_squad">Grouped by the nearest squad.</string>
+    <string name="inbox_grouped_platoon">Grouped by the nearest platoon.</string>
+    <string name="inbox_grouped_company">Grouped by the nearest company.</string>
+    <string name="inbox_no_sector">No sector</string>
+    <plurals name="inbox_sector_reports">
+        <item quantity="one">%1$s · %2$d report</item>
+        <item quantity="other">%1$s · %2$d reports</item>
+    </plurals>
+    <string name="inbox_sector_empty">No reports in %1$s\'s sector in %2$s</string>
+    <string name="inbox_no_sector_empty">No reports without a sector in %1$s</string>
+    <string name="inbox_show_all">Show all on map</string>
+    <plurals name="inbox_close_enemy">
+        <item quantity="one">%1$d close enemy</item>
+        <item quantity="other">%1$d close enemy</item>
+    </plurals>
+    <string name="menu_near">Enemy near me</string>
 </resources>

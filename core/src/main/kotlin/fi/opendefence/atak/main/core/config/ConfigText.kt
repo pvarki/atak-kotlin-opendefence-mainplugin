@@ -34,8 +34,13 @@ internal object ConfigText {
      * allow bidi tricks), nothing outside the Basic Multilingual Plane (emoji, which ATAK draws as boxes), and no
      * separator. Letters of any script in the plane are fine.
      */
-    fun isLabel(text: String): Boolean =
-        text.length in 1..MAX_LABEL && text.none { it == '|' || Character.isISOControl(it) || refused(Character.getType(it)) }
+    fun isLabel(text: String): Boolean = isText(text, MAX_LABEL)
+
+    /** A label of 1 to [max] characters, e.g. a family plugin's title in the Inbox. */
+    fun isText(
+        text: String,
+        max: Int,
+    ): Boolean = text.length in 1..max && text.none { it == '|' || Character.isISOControl(it) || refused(Character.getType(it)) }
 
     // A surrogate is half of a character outside the plane.
     private fun refused(type: Int) = type == Character.FORMAT.toInt() || type == Character.SURROGATE.toInt()

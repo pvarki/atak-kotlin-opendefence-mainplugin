@@ -6,7 +6,7 @@ when the user taps. Version 1, unreleased. `:core`'s tests are the executable fi
 
 ODMain shows one entry point and hands over a snapshot of the mark. Everything after that is the provider's: its
 sheet, its Send, its wire format, its audience and its signing. ODMain never parses, stores, relays or sends a
-provider's data, and sends no CoT for a hand-off.
+provider's data, and sends no CoT for a hand-off. A provider's rows in ODMain's Inbox are in `in-atak/inbox-v1.md`.
 
 ## Transport
 

@@ -8,6 +8,7 @@ import fi.opendefence.atak.main.core.PluginLog
 import fi.opendefence.atak.main.core.config.LastParse
 import fi.opendefence.atak.main.core.config.PrefFile
 import fi.opendefence.atak.main.core.config.Skipped
+import fi.opendefence.atak.main.core.inbox.InboxPrefs
 import fi.opendefence.atak.main.core.item.isMarkName
 import fi.opendefence.atak.main.core.orbat.Orbat
 import fi.opendefence.atak.main.core.orbat.Template
@@ -168,6 +169,46 @@ internal class Settings(
 
     fun setLastHandoff(key: String) = prefs.edit().putString(LAST_HANDOFF, key).apply()
 
+    /** ENEMY NEAR ME, metres: this device's own choice, never an admin key. */
+    fun inboxRadius(): Int = InboxPrefs.radius(string(INBOX_RADIUS))
+
+    fun setInboxRadius(metres: Int) = prefs.edit().putString(INBOX_RADIUS, metres.toString()).apply()
+
+    /** When No buzz ends, epoch milliseconds, or null while it is off: always within 8 h of [now]. */
+    fun inboxQuietUntil(now: Long): Long? = InboxPrefs.quietUntil(string(INBOX_QUIET_UNTIL), now)
+
+    /** The No buzz choice used last, hours, to highlight. */
+    fun inboxQuietLast(): Int? = InboxPrefs.quietLast(string(INBOX_QUIET_LAST))
+
+    /** No buzz for [hours] from [now]; null turns it off. */
+    fun setInboxQuiet(
+        hours: Int?,
+        now: Long,
+    ) {
+        val edit = prefs.edit()
+        if (hours == null) {
+            edit.remove(INBOX_QUIET_UNTIL)
+        } else {
+            edit.putString(INBOX_QUIET_UNTIL, InboxPrefs.quietFor(hours, now).toString()).putString(INBOX_QUIET_LAST, hours.toString())
+        }
+        edit.apply()
+    }
+
+    /** The marks read on this device, as `:core`'s ReadSet writes them; never sent anywhere. */
+    fun inboxRead(): String? = string(INBOX_READ)
+
+    fun setInboxRead(text: String) = prefs.edit().putString(INBOX_READ, text).apply()
+
+    /** The uids this device sent, as `:core`'s SentSet writes them: what makes a mark mine. */
+    fun inboxSent(): String? = string(INBOX_SENT)
+
+    fun setInboxSent(text: String) = prefs.edit().putString(INBOX_SENT, text).apply()
+
+    /** Whether ODMain has put the Inbox on the toolbar once; after that, the toolbar is the user's. */
+    fun inboxPinned(): Boolean = read(false) { prefs.getBoolean(INBOX_PINNED, false) }
+
+    fun setInboxPinned() = prefs.edit().putBoolean(INBOX_PINNED, true).apply()
+
     /** ATAK's own saved form of a toolbar loadout, or null. */
     fun loadout(uid: String): Set<String>? = read(null) { prefs.getStringSet(LoadoutManager.LOADOUT_PREFIX + uid, null) }
 
@@ -224,6 +265,12 @@ internal class Settings(
         const val STALE_HOURS_KEY = "odmain_stale_hours"
         const val MAX_DIM = 100
         const val LAST_HANDOFF = "${LOCAL}handoff_last"
+        const val INBOX_RADIUS = "${LOCAL}inbox_radius"
+        const val INBOX_QUIET_UNTIL = "${LOCAL}inbox_quiet_until"
+        const val INBOX_QUIET_LAST = "${LOCAL}inbox_quiet_last"
+        const val INBOX_READ = "${LOCAL}inbox_read"
+        const val INBOX_SENT = "${LOCAL}inbox_sent"
+        const val INBOX_PINNED = "${LOCAL}inbox_pinned"
 
         // ATAK's own preference, and the role ATAK reads it as when unset.
         const val ATAK_ROLE = "atakRoleType"

@@ -1,0 +1,215 @@
+# Inbox post, contract v1: posts a receiver must drop whole.
+#
+# Format as in accept.txt. Each block is a valid post with one thing wrong.
+
+## no version
+source=fi.opendefence.atak.example
+id=x
+kind=info
+title=No version
+
+## a later version
+v=2
+source=fi.opendefence.atak.example
+id=x
+kind=info
+title=Later
+
+## a source outside the compiled table
+v=1
+source=fi.opendefence.atak.unknown
+id=x
+kind=info
+title=Stranger
+
+## ODMain itself as the source
+v=1
+source=fi.opendefence.atak.main
+id=x
+kind=info
+title=Impostor
+
+## no source
+v=1
+id=x
+kind=info
+title=Nobody
+
+## an id with a space
+v=1
+source=fi.opendefence.atak.example
+id=a b
+kind=info
+title=Bad id
+
+## an id of 33 characters
+v=1
+source=fi.opendefence.atak.example
+id=iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
+kind=info
+title=Long id
+
+## an unknown kind
+v=1
+source=fi.opendefence.atak.example
+id=x
+kind=order
+title=Unknown kind
+
+## a request I sent without its state
+v=1
+source=fi.opendefence.atak.example
+id=x
+kind=sent
+title=Stateless
+
+## an unknown state
+v=1
+source=fi.opendefence.atak.example
+id=x
+kind=sent
+state=ok
+title=Bad state
+
+## no title
+v=1
+source=fi.opendefence.atak.example
+id=x
+kind=info
+
+## an empty title
+v=1
+source=fi.opendefence.atak.example
+id=x
+kind=info
+title=
+
+## a title of 33 characters
+v=1
+source=fi.opendefence.atak.example
+id=x
+kind=info
+title=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+
+## a bidi override in the title
+v=1
+source=fi.opendefence.atak.example
+id=x
+kind=info
+title=Tank ‮knat
+
+## a bidi isolate in the line
+v=1
+source=fi.opendefence.atak.example
+id=x
+kind=info
+title=Isolate
+line=a⁧b
+
+## a zero-width joiner in the line
+v=1
+source=fi.opendefence.atak.example
+id=x
+kind=info
+title=Joiner
+line=a‍b
+
+## a control character in the title
+v=1
+source=fi.opendefence.atak.example
+id=x
+kind=info
+title=Bell\u0007
+
+## a line break in the title
+v=1
+source=fi.opendefence.atak.example
+id=x
+kind=info
+title=Two\u000Alines
+
+## a separator in the title
+v=1
+source=fi.opendefence.atak.example
+id=x
+kind=info
+title=A|B
+
+## an emoji in the title
+v=1
+source=fi.opendefence.atak.example
+id=x
+kind=info
+title=Smile 😀
+
+## a line of 49 characters
+v=1
+source=fi.opendefence.atak.example
+id=x
+kind=info
+title=Long line
+line=BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB
+
+## a code ODMain cannot draw
+v=1
+source=fi.opendefence.atak.example
+id=x
+kind=info
+title=Bad icon
+sidc=1006100000121100000
+
+## a target that is not a uid
+v=1
+source=fi.opendefence.atak.example
+id=x
+kind=needs
+title=Bad target
+target=odmain 1
+
+## a target of 65 characters
+v=1
+source=fi.opendefence.atak.example
+id=x
+kind=needs
+title=Long target
+target=uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu
+
+## urgent as a word
+v=1
+source=fi.opendefence.atak.example
+id=x
+kind=needs
+title=Urgent word
+urgent=yes
+
+## a lifetime of nothing
+v=1
+source=fi.opendefence.atak.example
+id=x
+kind=info
+title=Zero
+ttl=0
+
+## a negative lifetime
+v=1
+source=fi.opendefence.atak.example
+id=x
+kind=info
+title=Negative
+ttl=-5
+
+## a lifetime with a unit
+v=1
+source=fi.opendefence.atak.example
+id=x
+kind=info
+title=Unit
+ttl=1h
+
+## a lifetime of ten digits
+v=1
+source=fi.opendefence.atak.example
+id=x
+kind=info
+title=Ten digits
+ttl=1000000000

@@ -1,0 +1,70 @@
+package fi.opendefence.atak.main.core.inbox
+
+import java.util.Locale
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+
+class DisplayTest {
+    private val fi = Locale.forLanguageTag("fi-FI")
+
+    @Test
+    fun `the title is the name without its stamp, with the count`() {
+        assertEquals("Panssari ×2", Display.title("161605OCT26-Panssari", "Tank", 2))
+        assertEquals("Panssari", Display.title("Panssari", "Tank", 1))
+        assertEquals("Tank ×3", Display.title(null, "Tank", 3))
+    }
+
+    @Test
+    fun `an unsafe or overlong name shows the type instead`() {
+        listOf(
+            "Pans‮sari", // bidi override
+            "Pans⁦sari", // bidi isolate
+            "Pans\u0000sari",
+            "Pans\nsari",
+            "A".repeat(2_000),
+            "Tank|1",
+            "😀",
+            "",
+        ).forEach { assertEquals("Infantry", Display.title(it, "Infantry", null), it) }
+    }
+
+    @Test
+    fun `the title is ellipsised at 24 characters`() {
+        val title = Display.title("A".repeat(24), "Tank", 12)
+        assertEquals(24, title.length)
+        assertEquals("A".repeat(23) + "…", title)
+        assertEquals("A".repeat(24), Display.title("A".repeat(24), "Tank", null))
+    }
+
+    @Test
+    fun `the ellipsis never splits a character`() {
+        val face = "😀"
+        assertEquals("ab…", Display.ellipsised("ab${face}cd", 4))
+        assertEquals("abc…", Display.ellipsised("abcde", 4))
+        assertFailsWith<IllegalArgumentException> { Display.ellipsised("abc", 1) }
+    }
+
+    @Test
+    fun `distances in metres to 10 m, then kilometres by locale`() {
+        assertEquals("0 m", Display.distance(4.0, Locale.ROOT))
+        assertEquals("420 m", Display.distance(417.0, Locale.ROOT))
+        assertEquals("990 m", Display.distance(994.0, Locale.ROOT))
+        assertEquals("1.0 km", Display.distance(995.0, Locale.ROOT))
+        assertEquals("1.4 km", Display.distance(1_449.0, Locale.ENGLISH))
+        assertEquals("1,4 km", Display.distance(1_449.0, fi))
+        assertEquals("9.9 km", Display.distance(9_944.0, Locale.ROOT))
+        assertEquals("10 km", Display.distance(9_950.0, Locale.ROOT))
+        assertEquals("38 km", Display.distance(37_600.0, Locale.ROOT))
+        assertEquals("0 m", Display.distance(-5.0, Locale.ROOT))
+        assertEquals("0 m", Display.distance(Double.NaN, Locale.ROOT))
+    }
+
+    @Test
+    fun `the arrow turns against the map`() {
+        assertEquals(45.0, Display.arrow(45, 0.0))
+        assertEquals(315.0, Display.arrow(45, 90.0))
+        assertEquals(10.0, Display.arrow(0, 350.0))
+        assertEquals(0.0, Display.arrow(90, 90.0))
+    }
+}

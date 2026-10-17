@@ -18,6 +18,8 @@ import fi.opendefence.atak.main.enemy.EnemyTool
 import fi.opendefence.atak.main.friendly.FriendlyTool
 import fi.opendefence.atak.main.handoff.HandoffMenu
 import fi.opendefence.atak.main.handoff.Handoffs
+import fi.opendefence.atak.main.inbox.InboxTool
+import fi.opendefence.atak.main.inbox.SightingWatcher
 import fi.opendefence.atak.main.marker.Ageing
 import fi.opendefence.atak.main.marker.DrawMode
 import fi.opendefence.atak.main.marker.FireEditor
@@ -50,6 +52,9 @@ class MainPlugin(
     private val fire = FireEditor(context, engine)
     private val dimmer = MapDimmer()
     private val ageing = Ageing(context)
+
+    // Whether draw mode, the pen, the firing-area editor or an ODMain sheet has the screen.
+    private val busy: () -> Boolean = { drawMode.active || pen.active || fire.active || engine.look.showing }
     private var tools: List<MarkerTool> = emptyList()
     private var menu: ConfigMenu? = null
     private var toolbarSlot: ToolbarSlot? = null
@@ -57,6 +62,8 @@ class MainPlugin(
     private var handoffMenu: HandoffMenu? = null
     private var bridge: ApiBridge? = null
     private var refusals: Refusals? = null
+    private var watcher: SightingWatcher? = null
+    private var inbox: InboxTool? = null
 
     override fun onStart() {
         CotDetailManager.getInstance().registerHandler(detailHandler)
@@ -69,13 +76,27 @@ class MainPlugin(
         tools.forEach { ui?.addToolbarItem(it.toolbarItem) }
         // In ATAK's menu.
         menu =
-            ConfigMenu(context, engine, settings, dimmer, drawMode, pen, DraftStore(log), handoffs, AdminCheck(log)).also {
+            ConfigMenu(
+                context,
+                engine,
+                settings,
+                dimmer,
+                drawMode,
+                pen,
+                DraftStore(log),
+                handoffs,
+                AdminCheck(log),
+                { watcher?.refresh() },
+            ).also {
                 ui?.addToolbarItem(it.toolbarItem)
             }
-        toolbarSlot = ToolbarSlot(tools.map { it.identifier } + ConfigMenu.IDENTIFIER, settings, log).also { it.start() } // Enemy first
+        toolbarSlot =
+            ToolbarSlot(tools.map { it.identifier } + ConfigMenu.IDENTIFIER, InboxTool.IDENTIFIER, settings, log) // Enemy first
         dimmer.set(settings.dim())
         ageing.start(settings)
         startHandoffs(handoffs)
+        startInbox(settings, handoffs)
+        toolbarSlot?.start() // once the Inbox is on the toolbar too
         log.info("started")
     }
 
@@ -83,7 +104,6 @@ class MainPlugin(
     // offered while draw mode, the pen or an ODMain sheet has the screen.
     private fun handoffs(settings: Settings): Handoffs {
         val registry = HandoffRegistry({ SystemClock.elapsedRealtime() }, { UUID.randomUUID().toString().replace("-", "") })
-        val busy = { drawMode.active || pen.active || fire.active || engine.look.showing }
         val refusals = Refusals(log)
         this.refusals = refusals
         return Handoffs(context, engine, registry, settings, log, refusals, busy).also { handoffs = it }
@@ -107,7 +127,31 @@ class MainPlugin(
         bridge = ApiBridge(handoffs.registry, context.getString(R.string.plugin_version), handoffs.refusals, events).also { it.start() }
     }
 
+    // What is near me and in my unit's area: built from the map now, kept up to date by its events and a tick.
+    private fun startInbox(
+        settings: Settings,
+        handoffs: Handoffs,
+    ) {
+        val watcher = SightingWatcher(settings, log)
+        this.watcher = watcher
+        engine.onSent = watcher::sent
+        inbox =
+            InboxTool(context, engine, settings, watcher, handoffs, log, busy).also {
+                ui?.addToolbarItem(it.toolbarItem)
+                it.start()
+            }
+        watcher.start()
+    }
+
     override fun onStop() {
+        inbox?.let {
+            it.stop()
+            ui?.removeToolbarItem(it.toolbarItem)
+        }
+        inbox = null
+        engine.onSent = null
+        watcher?.stop()
+        watcher = null
         bridge?.stop()
         bridge = null
         handoffMenu?.stop()

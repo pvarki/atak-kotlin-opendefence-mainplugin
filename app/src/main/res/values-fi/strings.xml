@@ -309,4 +309,72 @@
     <string name="needs_newer">Vaatii uudemman ODMainin</string>
     <string name="ask_update">Pyydä ylläpitäjää päivittämään %1$s</string>
     <string name="ask_check">Pyydä ylläpitäjää tarkistamaan %1$s</string>
+    <!-- Inbox: what is near me and in my unit's area. A report's own text goes in as it came, uninflected. -->
+    <string name="inbox_here">Tässä</string>
+    <string name="inbox_removed_ago">Poistettu %1$s sitten</string>
+    <string name="inbox_removed_now">Poistettu juuri nyt</string>
+    <string name="inbox_ageing">vanhenee</string>
+    <string name="inbox_moved">siirtynyt %1$s</string>
+    <string name="inbox_near">%1$s:n lähellä</string>
+    <string name="inbox_seen_by">havainnut %1$s</string>
+    <string name="inbox_turned">Ei enää vihollinen (vahvistamaton)</string>
+    <string name="inbox_turned_by">Ei enää vihollinen · muuttanut %1$s (vahvistamaton)</string>
+    <string name="inbox_state_sent">Lähetetty</string>
+    <string name="inbox_state_received">Vastaanotettu</string>
+    <string name="inbox_state_accepted">Hyväksytty</string>
+    <string name="inbox_state_rejected">Hylätty</string>
+    <string name="inbox_km">%1$d km</string>
+    <string name="inbox_for_you">Sinulle</string>
+    <string name="inbox_sent">Lähetetyt</string>
+    <string name="inbox_close">Aivan lähellä · alle 500 m</string>
+    <string name="inbox_near_you">Lähelläsi · %1$s</string>
+    <string name="inbox_area">%1$s:n alue</string>
+    <string name="inbox_area_plain">Yksikköni alue</string>
+    <string name="inbox_reports">Ilmoitukset</string>
+    <string name="inbox_older_plain">Vanhemmat ilmoitukset</string>
+    <string name="inbox_older">Vanhemmat ilmoitukset (%1$d)  ⌄</string>
+    <string name="inbox_empty">Ei uusia ilmoituksia %1$s:n säteellä.</string>
+    <string name="inbox_empty_older">Vanhemmat ilmoitukset jäävät kartalle.</string>
+    <string name="inbox_set_unit">Valitse yksikkösi, niin sen alue seurataan  ›</string>
+    <string name="inbox_no_fix">Ei sijaintia: kaikki ilmoitukset uusin ensin, ilman etäisyyksiä.</string>
+    <string name="inbox_no_gps">Ei GPS-sijaintia: etäisyydet viimeisestä tunnetusta tai asetetusta sijainnista.</string>
+    <string name="inbox_offline">Ei yhteyttä %1$s: uudet ilmoitukset eivät tavoita sinua.</string>
+    <plurals name="inbox_pill_new">
+        <item quantity="one">%1$d uusi · näytä</item>
+        <item quantity="other">%1$d uutta · näytä</item>
+    </plurals>
+    <plurals name="inbox_pill_close">
+        <item quantity="one">%1$d aivan lähellä · näytä</item>
+        <item quantity="other">%1$d aivan lähellä · näytä</item>
+    </plurals>
+    <string name="inbox_no_buzz">Ei värinää…</string>
+    <string name="inbox_no_buzz_for">Ei värinää</string>
+    <string name="inbox_no_buzz_hint">Merkki ja ilmoitukset näkyvät yhä.</string>
+    <string name="inbox_hours">%1$d h</string>
+    <string name="inbox_hours_minutes">%1$d h %2$d min</string>
+    <string name="inbox_minutes">%1$d min</string>
+    <string name="inbox_quiet">⊘ Ei värinää · %1$s</string>
+    <string name="inbox_buzz_on">Värinä päälle</string>
+    <string name="inbox_back">‹ Takaisin</string>
+    <string name="inbox_next">Seuraava · %1$d</string>
+    <string name="inbox_name">Saapuneet</string>
+    <string name="inbox_picture_squad">Vihollinen ryhmittäin · %1$s</string>
+    <string name="inbox_picture_platoon">Vihollinen joukkueittain · %1$s</string>
+    <string name="inbox_picture_company">Vihollinen komppanioittain · %1$s</string>
+    <string name="inbox_grouped_squad">Lähimmän ryhmän mukaan.</string>
+    <string name="inbox_grouped_platoon">Lähimmän joukkueen mukaan.</string>
+    <string name="inbox_grouped_company">Lähimmän komppanian mukaan.</string>
+    <string name="inbox_no_sector">Ei lohkoa</string>
+    <plurals name="inbox_sector_reports">
+        <item quantity="one">%1$s · %2$d ilmoitus</item>
+        <item quantity="other">%1$s · %2$d ilmoitusta</item>
+    </plurals>
+    <string name="inbox_sector_empty">Ei ilmoituksia %1$s:n lohkossa %2$s:n aikana</string>
+    <string name="inbox_no_sector_empty">Ei ilmoituksia ilman lohkoa %1$s:n aikana</string>
+    <string name="inbox_show_all">Näytä kaikki kartalla</string>
+    <plurals name="inbox_close_enemy">
+        <item quantity="one">%1$d vihollinen aivan lähellä</item>
+        <item quantity="other">%1$d vihollista aivan lähellä</item>
+    </plurals>
+    <string name="menu_near">Vihollinen lähelläni</string>
 </resources>

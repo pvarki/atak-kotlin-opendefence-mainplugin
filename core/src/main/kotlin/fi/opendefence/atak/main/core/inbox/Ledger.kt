@@ -1,0 +1,146 @@
+package fi.opendefence.atak.main.core.inbox
+
+import fi.opendefence.atak.main.core.item.isUid
+
+/** What a parse of local text gave: the [value], and how many lines it [skipped] as malformed or over the cap. */
+data class Parsed<T>(
+    val value: T,
+    val skipped: Int,
+)
+
+/**
+ * The marks the user has read, each with the minute of the report read, so that a report at least two minutes newer
+ * reads as new again. Kept in a local preference as [format] writes it; never sent anywhere.
+ */
+class ReadSet(
+    cap: Int = MAX,
+) {
+    private val minutes = Minutes(cap)
+
+    val size: Int get() = minutes.size
+
+    /** Whether the report of [uid] observed at [observedAt], epoch milliseconds, has been read. */
+    fun contains(
+        uid: String,
+        observedAt: Long,
+    ): Boolean {
+        val read = minutes[uid] ?: return false
+        return minute(observedAt) - read < RESEEN_MINUTES
+    }
+
+    fun add(
+        uid: String,
+        observedAt: Long,
+    ) = minutes.put(uid, minute(observedAt))
+
+    fun format(): String = minutes.format()
+
+    companion object {
+        const val MAX = 300
+        private const val RESEEN_MINUTES = 2
+
+        fun parse(text: String?): Parsed<ReadSet> = ReadSet().let { Parsed(it, it.minutes.read(text)) }
+    }
+}
+
+/**
+ * The uids this device sent, each with the minute it sent them: what makes a mark mine. Kept in a local preference as
+ * [format] writes it.
+ */
+class SentSet(
+    cap: Int = MAX,
+) {
+    private val minutes = Minutes(cap)
+
+    val size: Int get() = minutes.size
+
+    operator fun contains(uid: String): Boolean = minutes[uid] != null
+
+    /** Notes [uid] as sent at [now], epoch milliseconds. */
+    fun add(
+        uid: String,
+        now: Long,
+    ) = minutes.put(uid, minute(now))
+
+    fun format(): String = minutes.format()
+
+    companion object {
+        const val MAX = 200
+
+        fun parse(text: String?): Parsed<SentSet> = SentSet().let { Parsed(it, it.minutes.read(text)) }
+    }
+}
+
+private const val MINUTE_MS = 60_000L
+
+private fun minute(epochMs: Long): Long = Math.floorDiv(epochMs, MINUTE_MS)
+
+/**
+ * Uids with a minute each, as strict `uid|epochMinute` lines: the newest [cap] kept, in at most [MAX_TEXT] characters.
+ * Text from a local preference is untrusted: a data package can fill it with anything.
+ */
+private class Minutes(
+    private val cap: Int,
+) {
+    private val byUid = HashMap<String, Long>()
+
+    val size: Int get() = byUid.size
+
+    operator fun get(uid: String): Long? = byUid[uid]
+
+    /** Keeps the later minute for a uid; a bad uid or a negative minute changes nothing. */
+    fun put(
+        uid: String,
+        minute: Long,
+    ) {
+        if (!isUid(uid) || minute < 0) return
+        byUid[uid] = maxOf(byUid[uid] ?: minute, minute)
+        trim()
+    }
+
+    // Drops the oldest down to the cap, in one sort however many lines a data package stuffed in, and says how many.
+    private fun trim(): Int {
+        val over = byUid.size - cap
+        if (over <= 0) return 0
+        for (uid in byUid.entries
+            .sortedWith(ORDER)
+            .take(over)
+            .map { it.key }) {
+            byUid.remove(uid)
+        }
+        return over
+    }
+
+    /** Oldest first, the newest that fit in [MAX_TEXT]. */
+    fun format(): String {
+        val lines = byUid.entries.sortedWith(ORDER).map { "${it.key}|${it.value}" }
+        var size = -1
+        val fit = lines.asReversed().takeWhile { line -> (size + line.length + 1).also { size = it } <= MAX_TEXT }
+        return fit.asReversed().joinToString("\n")
+    }
+
+    /** Adds what [text] holds and returns the lines skipped; text over [MAX_TEXT] is refused whole, as one. */
+    fun read(text: String?): Int {
+        if (text == null) return 0
+        if (text.length > MAX_TEXT) return 1
+        var skipped = 0
+        for (line in text.split('\n')) {
+            if (line.isEmpty()) continue
+            val bar = line.indexOf('|')
+            val uid = if (bar < 0) "" else line.substring(0, bar)
+            val minute = if (bar < 0) "" else line.substring(bar + 1)
+            if (!isUid(uid) || !MINUTE.matches(minute)) {
+                skipped++
+                continue
+            }
+            byUid[uid] = maxOf(byUid[uid] ?: 0L, minute.toLong())
+        }
+        return skipped + trim()
+    }
+
+    companion object {
+        const val MAX_TEXT = 16 * 1024
+        private val MINUTE = Regex("[0-9]{1,10}")
+        private val ORDER = compareBy<Map.Entry<String, Long>>({ it.value }, { it.key })
+    }
+}

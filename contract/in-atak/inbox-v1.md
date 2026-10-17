@@ -1,0 +1,83 @@
+# ODMain Inbox posts, version 1
+
+How a family plugin in the same ATAK puts a row in ODMain's Inbox: a request that needs the user, information, or
+the state of a request the user sent. Specified now; ODMain builds the receiver together with its first provider, so
+ODMain opens no entry point before then. Version 1, unreleased. `:core`'s tests are the executable fixtures
+(`core/src/test/kotlin/…/inbox/InboxPostFixturesTest.kt` over `contract/inbox/accept.txt` and `reject.txt`, and
+`…/inbox/InboxPostsTest.kt`).
+
+ODMain shows a provider's row and hands control back on a tap. Everything else is the provider's: its sheet, its
+words, its states, its wire format and its audience. ODMain holds none of a provider's vocabulary, stores no post and
+sends nothing over TAK for one.
+
+## Transport
+
+The rules of `IN-ATAK.md` hold: `AtakBroadcast` inside ATAK's process only, never an Android system broadcast;
+actions start with `fi.opendefence.atak.main.api.`, written `P.` below; String extras only, at most 64 characters,
+without control or format (bidi) characters; a receiver reads only the extras listed, with `getStringExtra`. A post
+with a listed extra missing or malformed is dropped whole and counted in ODMain's AUDIT log, never half-applied.
+
+## `P.INBOX_READY`, ODMain to all
+
+`v`, the version ODMain speaks. Sent when ODMain starts: a provider posts again whatever is still open, since ODMain
+keeps no post across a restart.
+
+## `P.INBOX_POST`, provider to ODMain
+
+| Extra    | Required   | Value                                                                                  |
+| -------- | ---------- | -------------------------------------------------------------------------------------- |
+| `v`      | yes        | `1`                                                                                    |
+| `source` | yes        | the provider grammar of `IN-ATAK.md`, and a source in ODMain's compiled table          |
+| `id`     | yes        | `[A-Za-z0-9._-]{1,32}`, the source's own id for the row                                |
+| `kind`   | yes        | `needs` (needs the user), `info` (for information) or `sent` (a request the user sent) |
+| `state`  | for `sent` | `snt` sent, `rcv` received, `acc` accepted, `rej` rejected or `don` done               |
+| `title`  | yes        | 1–32 characters, no `\|`, control, format or surrogate characters                      |
+| `line`   | no         | the same, 1–48 characters                                                              |
+| `sidc`   | no         | a 20-digit APP-6D code that ODMain draws, the row's icon                               |
+| `target` | no         | the CoT uid grammar `[A-Za-z0-9._:-]{1,64}`: a mark to fly to                          |
+| `urgent` | no         | `1` or `0`; `1` on a `needs` post interrupts, as a close enemy does                    |
+| `ttl`    | no         | seconds it lives unless cleared, `1` to `999999999`; more than a day counts as a day   |
+
+A row is named `source:id`, so two sources never collide. A post with a key ODMain holds replaces that row in place;
+a change of `kind` or `state` makes it unread once.
+
+## `P.INBOX_CLEAR`, provider to ODMain
+
+`v`, `source` and `id`: the row leaves the Inbox and the badge.
+
+## `P.INBOX_OPEN`, ODMain to the source
+
+`v`, `source` and `id`. Sent only after the user taps the row: ODMain closes its own sheet first, flies to `target`
+if that mark is on the map, then sends OPEN, so the source's sheet is the only one active. A source ignores an OPEN
+that is not its own. A missing `target` means OPEN without a fly.
+
+## An action on a mark
+
+The Inbox's map card offers one family plugin's action on an enemy mark through the hand-off of `IN-ATAK.md`: the
+offers that take the mark, the same chip and chooser, the same `P.HANDOFF`. There is no separate Inbox message for
+it, and ODMain never sends an action string taken from a post.
+
+## What ODMain does
+
+- Sources are compiled in: a source outside ODMain's table is refused and audited, and ODMain's own id is never
+  accepted from a post. The source's label in the Inbox comes from that table, never from the post.
+- The title and the line are shown as the source wrote them, as plain text, never HTML.
+- `needs` rows sit under FOR YOU and count on the badge until their source clears them or they lapse; `info` rows
+  sit under FOR YOU and never count; `sent` rows sit under SENT, with their state in ODMain's generic words.
+- Quotas cap only the clutter: at most 50 rows held per source, 4 sources, and 10 posts a second from each. Over a
+  quota a post is dropped.
+- An urgent `needs` post goes through the same gate as a close enemy: at most one banner every 10 s, none in
+  ODMain's first 20 s, and no buzz while the user has No buzz on.
+- Posts are never persisted. A source's rows vanish when they lapse, or when ODMain restarts.
+- Reading and opening a row, and the read state, stay on the device: nothing about them is sent.
+
+## What a source must do
+
+- Post again on every READY; clear a row once it no longer needs the user.
+- Keep `title` and `line` short and free of secrets, keys and message content: other code in ATAK's process can read
+  every broadcast.
+- Open its own sheet on OPEN, for its own `source` only, and treat the `id` as untrusted.
+- Validate every message from ODMain as ODMain validates the source's: any code in ATAK's process can send them.
+
+Any plugin in ATAK's process can already do everything this contract allows. The quotas cap clutter; they are not
+access control.
