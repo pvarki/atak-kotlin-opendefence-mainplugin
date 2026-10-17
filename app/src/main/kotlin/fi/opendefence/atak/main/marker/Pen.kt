@@ -27,15 +27,18 @@ import com.atakmap.coremap.maps.coords.GeoPointMetaData
 import com.atakmap.map.elevation.ElevationManager
 import com.atakmap.math.PointD
 import fi.opendefence.atak.main.R
+import fi.opendefence.atak.main.core.fire.Plane
 import fi.opendefence.atak.main.core.symbol.ScreenPoint
 import fi.opendefence.atak.main.core.symbol.simplify
 import gov.tak.api.engine.map.IMapRendererEnums
+import kotlin.math.abs
 import kotlin.math.hypot
 
 /**
  * The pen, for lines and areas, the same in every ODMain tool: the map darkens and a card shows the gestures. One
  * finger draws, and the stroke becomes the few corners it means; a tap adds a corner; two fingers move and zoom the
- * map as always. Undo takes back the last stroke or tap, Done finishes, Cancel leaves.
+ * map as always. Undo takes back the last stroke or tap, Done finishes, Cancel leaves, and so does BACK, which ATAK
+ * hands to the tool in use.
  */
 internal class Pen(
     private val context: Context,
@@ -229,7 +232,7 @@ internal class Pen(
     private fun done() {
         // An outline drawn back to its start closes itself: that last corner is the first.
         val points = corners.toList().let { if (closed && it.size > 1 && same(it.first(), it.last())) it.dropLast(1) else it }
-        if (points.size < if (closed) 3 else 2) {
+        if (points.size < (if (closed) 3 else 2) || flat(points)) {
             TextContainer.getInstance().displayPrompt(context.getString(if (closed) R.string.pen_few_area else R.string.pen_few_line))
             hinted = true
             return
@@ -237,6 +240,19 @@ internal class Pen(
         val then = onDone
         stop()
         then?.invoke(points)
+    }
+
+    // A line with no length, its corners all within a few metres of each other; or an area with none, its corners all
+    // within a few metres of the line through the two farthest apart.
+    private fun flat(points: List<GeoPoint>): Boolean {
+        val plane = Plane(points.first().latitude, points.first().longitude)
+        val xy = points.map { plane.xy(it.latitude, it.longitude) }
+        val a = xy.maxBy { p -> xy.maxOf(p::distanceTo) }
+        val b = xy.maxBy(a::distanceTo)
+        val extent = a.distanceTo(b)
+        if (!closed || extent < FEW_METRES) return extent < FEW_METRES
+        // Each corner's distance off that line: the cross product over the line's length.
+        return xy.all { p -> abs((b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x)) / extent < FEW_METRES }
     }
 
     /** The shape so far, drawn by ATAK itself, so it follows the map as it moves. */
@@ -405,6 +421,7 @@ internal class Pen(
         const val STROKE = 4.0
         const val TOLERANCE_DP = 6 // a wobble smaller than this is not a corner
         const val SAME_DP = 8
+        const val FEW_METRES = 3.0
         const val BUTTONS_DP = 84 // the card sits above the buttons
         const val ICON_DP = 48
     }

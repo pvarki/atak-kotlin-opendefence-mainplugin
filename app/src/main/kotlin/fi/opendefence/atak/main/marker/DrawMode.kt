@@ -10,11 +10,14 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import android.os.SystemClock
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.RelativeLayout
+import com.atakmap.android.dropdown.DropDownManager
 import com.atakmap.android.maps.MapView
 import com.atakmap.android.toolbar.widgets.TextContainer
 import com.atakmap.coremap.maps.coords.GeoPoint
@@ -28,7 +31,8 @@ import kotlin.math.sin
 
 /**
  * Draw mode, the same in every ODMain tool: the map darkens and ATAK's prompt says what to do. Where the finger lands is
- * where the mark goes; swiping from there points it, and the longer the swipe, the faster it moves. Cancel leaves.
+ * where the mark goes; swiping from there points it, and the longer the swipe, the faster it moves. Cancel, or BACK,
+ * leaves.
  */
 internal class DrawMode(
     private val context: Context,
@@ -36,6 +40,7 @@ internal class DrawMode(
 ) {
     private val look = engine.look
     private var overlay: Overlay? = null
+    private val back = BackKey(::stop)
 
     /**
      * [onPlace] gets the position, and the heading and speed when the user swiped. Without [speeds], a swipe only says
@@ -54,6 +59,7 @@ internal class DrawMode(
         val view = Overlay(map, sidc, airborne, speeds, onPlace)
         host.addView(view, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         overlay = view
+        map.addOnKeyListener(back)
         val text = prompt ?: if (speeds) R.string.draw_prompt else R.string.draw_prompt_facing
         TextContainer.getInstance().displayPrompt(context.getString(text))
     }
@@ -61,6 +67,7 @@ internal class DrawMode(
     fun stop() {
         val view = overlay ?: return
         overlay = null
+        MapView.getMapView()?.removeOnKeyListener(back)
         (view.parent as? ViewGroup)?.removeView(view)
         TextContainer.getInstance().closePrompt()
     }
@@ -239,5 +246,24 @@ internal class DrawMode(
                 Speed.FAST -> R.string.speed_fast
                 Speed.FASTMOVER -> R.string.speed_fastmover
             }
+    }
+}
+
+/**
+ * BACK as ATAK's own tools take it: the map hears the keys before any view does, and a drop-down that asks to close
+ * before a tool, such as ATAK's list of overlapping marks, has BACK first. [then] runs as BACK is let go; the press is
+ * taken too, so nothing else acts on it.
+ */
+internal class BackKey(
+    private val then: () -> Unit,
+) : View.OnKeyListener {
+    override fun onKey(
+        v: View,
+        keyCode: Int,
+        event: KeyEvent,
+    ): Boolean {
+        if (keyCode != KeyEvent.KEYCODE_BACK || DropDownManager.getInstance().shouldCloseFirst()) return false
+        if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) then()
+        return true
     }
 }

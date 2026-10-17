@@ -10,6 +10,7 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.LinearLayout
 import com.atakmap.android.maps.MapView
 import com.atakmap.android.toolbar.widgets.TextContainer
 import com.atakmap.coremap.maps.coords.GeoPoint
@@ -32,7 +33,7 @@ import kotlin.math.hypot
 /**
  * The firing area, set right after a fighting or firing position is placed. It first shows all the ground that can be
  * seen from the position; dragging the left and right limits, and the range if there is one, cuts it down to the
- * firing area. Two fingers, or one away from the handles, move the map as always.
+ * firing area. Two fingers, or one away from the handles, move the map as always. Cancel, or BACK, drops it all.
  */
 internal class FireEditor(
     private val context: Context,
@@ -40,6 +41,7 @@ internal class FireEditor(
 ) {
     private val look = engine.look
     private var layer: Layer? = null
+    private val back = BackKey(::stop)
 
     /** A firing area as set, on the map: its outline, a fighting position's symbol, and the seen ground in it. */
     class Result(
@@ -50,7 +52,7 @@ internal class FireEditor(
 
     /**
      * Starts from [from], the position's point or its line, facing [facing]. [onDone] gets the result, or null when
-     * the user skips the firing area.
+     * the user skips the firing area; it is not called when the user cancels.
      */
     fun start(
         from: List<GeoPoint>,
@@ -63,13 +65,17 @@ internal class FireEditor(
         host.addView(view, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         layer = view
         MapView.getMapView().addOnMapMovedListener(view.follow)
+        MapView.getMapView().addOnKeyListener(back)
         TextContainer.getInstance().displayPrompt(context.getString(R.string.fire_working))
     }
 
     fun stop() {
         val view = layer ?: return
         layer = null
-        MapView.getMapView()?.removeOnMapMovedListener(view.follow)
+        MapView.getMapView()?.apply {
+            removeOnMapMovedListener(view.follow)
+            removeOnKeyListener(back)
+        }
         (view.parent as? ViewGroup)?.removeView(view)
         TextContainer.getInstance().closePrompt()
     }
@@ -97,6 +103,7 @@ internal class FireEditor(
         private var grid: Grid? = null
         private var seen: BooleanArray? = null
         private var rings: List<List<Xy>> = emptyList()
+        private var cuts = 0 // the last cut asked for: an earlier one that finishes after it is dropped
         private var waiting = false
 
         private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = SEEN }
@@ -130,15 +137,24 @@ internal class FireEditor(
 
         init {
             setWillNotDraw(false)
-            val chips =
+            val edits =
                 listOfNotNull(
-                    look.chip(context.getString(R.string.skip), ::skip),
                     if (line) look.chip(context.getString(R.string.flip), ::flip) else null,
                     look.chip(context.getString(R.string.no_range), ::clearRange),
+                )
+            // Cancel and Done where the pen, just before, has them.
+            val ends =
+                listOf(
+                    look.chip(context.getString(R.string.skip), ::skip),
+                    look.chip(context.getString(R.string.cancel), ::stop),
                     look.chip(context.getString(R.string.done), ::done, Look.Kind.STRONG),
                 )
             addView(
-                look.grid(chips, chips.size),
+                LinearLayout(context).apply {
+                    orientation = LinearLayout.VERTICAL
+                    addView(look.grid(edits, 2))
+                    addView(look.grid(ends, ends.size))
+                },
                 LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM).apply {
                     val m = look.dp(12)
                     setMargins(m, 0, m, m)
@@ -159,9 +175,11 @@ internal class FireEditor(
         private fun work() {
             val whole = FiringArea(points, 0.0, 0.0)
             val g = Grid.around(whole)
-            val heights = engine.heights(g, plane)
-            val s = visible(Terrain(g, heights), lookouts(points, g.cell * LOOKOUT_CELLS))
-            val known = heights.any { !it.isNaN() }
+            val terrain = Terrain(g, engine.heights(g, plane))
+            val from = lookouts(points, g.cell * LOOKOUT_CELLS)
+            val s = visible(terrain, from)
+            // As visible() has it: a lookout without ground under it sees nothing, whatever data there is around it.
+            val known = from.any { !terrain.height(it).isNaN() }
             post(
                 object : Runnable {
                     override fun run() {
@@ -178,14 +196,29 @@ internal class FireEditor(
             )
         }
 
-        // The seen ground inside the area, as rings in metres.
+        // The seen ground cut to the area as it is now, off the main thread, so letting go never stalls the map.
         private fun cut() {
             val g = grid ?: return
             val s = seen ?: return
             val outline = area().outline()
-            val mask = BooleanArray(g.size) { s[it] && inside(g.centre(it), outline) }
-            rings = patches(mask, g).map { ring -> ring.map(g::at) }
-            invalidate()
+            val asked = ++cuts
+            Thread(
+                object : Runnable {
+                    override fun run() {
+                        val cut = seenIn(g, s, outline)
+                        post(
+                            object : Runnable {
+                                override fun run() {
+                                    if (layer !== this@Layer || asked != cuts) return
+                                    rings = cut
+                                    invalidate()
+                                }
+                            },
+                        )
+                    }
+                },
+                "odmain-cut",
+            ).start()
         }
 
         private fun skip() {
@@ -206,17 +239,21 @@ internal class FireEditor(
         }
 
         private fun done() {
-            if (seen == null) {
+            val g = grid
+            val s = seen
+            if (g == null || s == null) {
                 waiting = true // finishes once the ground is worked out
                 return
             }
-            settle() // the ends and the seen ground as the limits now are, whatever happened to the last drag
+            // The ends and the seen ground as the limits now are, whatever happened to the last drag or cut.
+            ordered = FiringArea.leftToRight(points, area().facing)
             val area = area()
+            val outline = area.outline()
             val result =
                 Result(
-                    area.outline().map(::geo),
+                    outline.map(::geo),
                     if (line) fightingPosition(ordered, area).map(::geo) else null,
-                    rings.map { ring -> ring.map(::geo) },
+                    seenIn(g, s, outline).map { ring -> ring.map(::geo) },
                 )
             stop()
             onDone(result)
@@ -298,21 +335,29 @@ internal class FireEditor(
             }
         }
 
-        // Out along [bearing] from [from], but drawn no further than keeps the handle clear of the edges and the buttons.
+        // Out along [bearing] from [from], but drawn no further than keeps the handle clear of the edges, the buttons, and
+        // ATAK's toolbar along the top of the map: as tall as ATAK says it is, and no less than a safe band.
         private fun onScreen(
             from: Xy,
             bearing: Double,
             distance: Double,
         ): Xy {
             val edge = look.dp(KNOB_DP * 2).toFloat()
+            val top = shift.y + maxOf(map.maxActionBarHeight, look.dp(TOOLBAR_DP)) + look.dp(KNOB_DP)
             val bottom = height - look.dp(BUTTONS_DP).toFloat()
             var d = distance
             repeat(FIT_TRIES) {
                 val s = screen(from.toward(bearing, d))
-                if (s.x in edge..(width - edge) && s.y in edge..bottom) return from.toward(bearing, d)
+                if (s.x in edge..(width - edge) && s.y in top..bottom) return from.toward(bearing, d)
                 d *= FIT_SHRINK
             }
-            return from.toward(bearing, d)
+            // None is clear, as when the map is moved until the position itself is under the toolbar: the handle sits
+            // where the full reach would be, pulled into the clear, and its first drag swings the limit to the finger.
+            val s = screen(from.toward(bearing, distance))
+            val x = s.x.coerceIn(edge, maxOf(edge, width - edge))
+            val y = s.y.coerceIn(top, maxOf(top, bottom))
+            val clear = engine.groundAt(PointF(x - shift.x, y - shift.y)) ?: return from.toward(bearing, d)
+            return plane.xy(clear.latitude, clear.longitude)
         }
 
         private fun middle(): Xy = pointAlong(ordered, HALF)
@@ -400,8 +445,19 @@ internal class FireEditor(
         const val RANGE_OUT = 1.6 // the range's handle, without a range, a little beyond the limits'
         const val TOUCH_DP = 36
         const val KNOB_DP = 16
-        const val BUTTONS_DP = 96 // the button row at the bottom
+        const val BUTTONS_DP = 148 // the two button rows at the bottom
+        const val TOOLBAR_DP = 72 // ATAK's toolbar, where ATAK does not say
         const val FIT_TRIES = 12
         const val FIT_SHRINK = 0.8
+
+        // The ground [seen] on [grid] inside [outline], as rings in metres. It touches no view: any thread.
+        fun seenIn(
+            grid: Grid,
+            seen: BooleanArray,
+            outline: List<Xy>,
+        ): List<List<Xy>> {
+            val mask = BooleanArray(grid.size) { seen[it] && inside(grid.centre(it), outline) }
+            return patches(mask, grid).map { ring -> ring.map(grid::at) }
+        }
     }
 }

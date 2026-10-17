@@ -129,6 +129,9 @@ android/text/TextUtils$TruncateAt.END
 android/text/TextWatcher
 android/util/DisplayMetrics
 android/util/DisplayMetrics.density
+android/view/KeyEvent
+android/view/KeyEvent.getAction
+android/view/KeyEvent.isCanceled
 android/view/MotionEvent
 android/view/MotionEvent.getActionMasked
 android/view/MotionEvent.getEventTime
@@ -138,6 +141,7 @@ android/view/View
 android/view/View$MeasureSpec
 android/view/View$MeasureSpec.getMode
 android/view/View$OnClickListener
+android/view/View$OnKeyListener
 android/view/View.<init>
 android/view/View.getParent
 android/view/View.getRootView
@@ -291,6 +295,9 @@ com/atakmap/android/drawing/mapItems/DrawingShape.setStrokeColor
 com/atakmap/android/drawing/mapItems/DrawingShape.setStrokeWeight
 com/atakmap/android/drawing/mapItems/DrawingShape.setTitle
 com/atakmap/android/drawing/mapItems/DrawingShape.toggleMetaData
+com/atakmap/android/dropdown/DropDownManager
+com/atakmap/android/dropdown/DropDownManager.getInstance
+com/atakmap/android/dropdown/DropDownManager.shouldCloseFirst
 com/atakmap/android/importexport/CotEventFactory
 com/atakmap/android/importexport/CotEventFactory.createCotEvent
 com/atakmap/android/ipc/AtakBroadcast
@@ -312,6 +319,7 @@ com/atakmap/android/maps/MapTouchController
 com/atakmap/android/maps/MapTouchController.setToolActive
 com/atakmap/android/maps/MapTouchController.skipDeconfliction
 com/atakmap/android/maps/MapView
+com/atakmap/android/maps/MapView.addOnKeyListener
 com/atakmap/android/maps/MapView.addOnMapMovedListener
 com/atakmap/android/maps/MapView.forward
 com/atakmap/android/maps/MapView.getCenterPoint
@@ -324,6 +332,7 @@ com/atakmap/android/maps/MapView.getMapResolution
 com/atakmap/android/maps/MapView.getMapTilt
 com/atakmap/android/maps/MapView.getMapTouchController
 com/atakmap/android/maps/MapView.getMapView
+com/atakmap/android/maps/MapView.getMaxActionBarHeight
 com/atakmap/android/maps/MapView.getParent
 com/atakmap/android/maps/MapView.getRenderer3
 com/atakmap/android/maps/MapView.getRootGroup
@@ -332,6 +341,7 @@ com/atakmap/android/maps/MapView.inverse
 com/atakmap/android/maps/MapView.post
 com/atakmap/android/maps/MapView.postDelayed
 com/atakmap/android/maps/MapView.removeCallbacks
+com/atakmap/android/maps/MapView.removeOnKeyListener
 com/atakmap/android/maps/MapView.removeOnMapMovedListener
 com/atakmap/android/maps/Marker
 com/atakmap/android/maps/Marker$LabelPriority
@@ -348,6 +358,7 @@ com/atakmap/android/maps/Marker.setSummary
 com/atakmap/android/maps/Marker.setTextColor
 com/atakmap/android/maps/Polyline
 com/atakmap/android/maps/Polyline.<init>
+com/atakmap/android/maps/Polyline.getVisible
 com/atakmap/android/maps/Polyline.removeFromGroup
 com/atakmap/android/maps/Polyline.setClickable
 com/atakmap/android/maps/Polyline.setFillColor
@@ -355,6 +366,7 @@ com/atakmap/android/maps/Polyline.setMetaBoolean
 com/atakmap/android/maps/Polyline.setPoints
 com/atakmap/android/maps/Polyline.setStrokeColor
 com/atakmap/android/maps/Polyline.setStyle
+com/atakmap/android/maps/Polyline.setVisible
 com/atakmap/android/maps/Polyline.setZOrder
 com/atakmap/android/maps/RootMapGroup
 com/atakmap/android/maps/RootMapGroup.addItem

@@ -12,7 +12,8 @@ import kotlin.math.max
 
 /**
  * Washes the map out with white, so marks stand out on busy imagery: a see-through white area under every mark that
- * follows the view, drawn by ATAK like any shape and never touched.
+ * follows the view, drawn by ATAK like any shape and never touched. Zoomed out to continents and the globe, where no
+ * mark can be read anyway, there is none.
  */
 internal class MapDimmer {
     private var veil: Polyline? = null
@@ -69,7 +70,10 @@ internal class MapDimmer {
         val lat = at.latitude
         val lon = at.longitude
         val metres = map.mapResolution * max(map.width, map.height)
-        val flat = (metres / (METRES_PER_DEGREE * cos(Math.toRadians(lat)).coerceAtLeast(MIN_COS))).coerceIn(MIN_SPAN, MAX_SPAN)
+        val wide = metres / (METRES_PER_DEGREE * cos(Math.toRadians(lat)).coerceAtLeast(MIN_COS))
+        // Wider, the square reaches round the globe and up to the poles, where ATAK shows a white cap or a dark dot.
+        if (wide > MAX_SPAN) return hide(shape)
+        val flat = wide.coerceAtLeast(MIN_SPAN)
         val tilted = map.mapTilt
         // Moved near its edge, outgrown, tilted, or zoomed in so far that it is needlessly large: ATAK does not draw a
         // veil that spans much of the globe, as one laid while ATAK starts up, seeing the whole world, would.
@@ -87,6 +91,12 @@ internal class MapDimmer {
         val west = lon - reach
         val east = lon + reach
         shape.setPoints(arrayOf(GeoPoint(south, west), GeoPoint(south, east), GeoPoint(north, east), GeoPoint(north, west)))
+        shape.visible = true
+    }
+
+    private fun hide(shape: Polyline) {
+        scale = 0.0 // laid for no view: laid again, and shown, once the view is narrow enough
+        if (shape.visible) shape.visible = false
     }
 
     // How far from the centre the ground in view goes, in degrees: to the corners, or, for a top corner in the sky, to
@@ -121,7 +131,7 @@ internal class MapDimmer {
         const val UNDER_EVERYTHING = 1.0e7 // ATAK draws the highest z first
         const val GROW = 3.0
         const val MIN_SPAN = 0.01 // degrees
-        const val MAX_SPAN = 40.0
+        const val MAX_SPAN = 25.0 // the widest view with a veil, whose square then reaches 75° each way
         const val LATITUDE = 85.0
         const val METRES_PER_DEGREE = 111_320.0
         const val MIN_COS = 0.1 // near the poles a degree east is tiny
