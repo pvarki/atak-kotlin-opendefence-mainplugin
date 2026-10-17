@@ -27,6 +27,8 @@ java/lang/Integer.parseInt
 java/lang/Integer.valueOf
 java/lang/Iterable
 java/lang/Iterable.iterator
+java/lang/Long
+java/lang/Long.hashCode
 java/lang/Math
 java/lang/Math.asin
 java/lang/Math.atan2

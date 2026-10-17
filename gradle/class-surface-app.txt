@@ -319,7 +319,23 @@ com/atakmap/android/maps/MapView.getParent
 com/atakmap/android/maps/MapView.getRenderer3
 com/atakmap/android/maps/MapView.getRootGroup
 com/atakmap/android/maps/MapView.getWidth
+com/atakmap/android/maps/MapView.post
+com/atakmap/android/maps/MapView.postDelayed
+com/atakmap/android/maps/MapView.removeCallbacks
 com/atakmap/android/maps/MapView.removeOnMapMovedListener
+com/atakmap/android/maps/Marker
+com/atakmap/android/maps/Marker$LabelPriority
+com/atakmap/android/maps/Marker$LabelPriority.High
+com/atakmap/android/maps/Marker$LabelPriority.Low
+com/atakmap/android/maps/Marker.getLabelPriority
+com/atakmap/android/maps/Marker.getMetaString
+com/atakmap/android/maps/Marker.getSummary
+com/atakmap/android/maps/Marker.getTextColor
+com/atakmap/android/maps/Marker.getType
+com/atakmap/android/maps/Marker.hasMetaValue
+com/atakmap/android/maps/Marker.setLabelPriority
+com/atakmap/android/maps/Marker.setSummary
+com/atakmap/android/maps/Marker.setTextColor
 com/atakmap/android/maps/Polyline
 com/atakmap/android/maps/Polyline.<init>
 com/atakmap/android/maps/Polyline.removeFromGroup
@@ -332,6 +348,7 @@ com/atakmap/android/maps/Polyline.setStyle
 com/atakmap/android/maps/Polyline.setZOrder
 com/atakmap/android/maps/RootMapGroup
 com/atakmap/android/maps/RootMapGroup.addItem
+com/atakmap/android/maps/RootMapGroup.deepFindItems
 com/atakmap/android/navigation/NavButtonManager
 com/atakmap/android/navigation/NavButtonManager$OnModelListChangedListener
 com/atakmap/android/navigation/NavButtonManager.addModelListChangedListener
@@ -415,6 +432,8 @@ com/atakmap/math/PointD
 com/atakmap/math/PointD.<init>
 gov/tak/api/commons/graphics/Bitmap
 gov/tak/api/commons/graphics/Drawable
+gov/tak/api/cot/CoordinatedTime
+gov/tak/api/cot/CoordinatedTime.getMilliseconds
 gov/tak/api/cot/detail/ICotDetailHandler
 gov/tak/api/cot/detail/ICotDetailHandler$ImportResult
 gov/tak/api/cot/detail/ICotDetailHandler$ImportResult.IGNORE
@@ -429,6 +448,8 @@ gov/tak/api/cot/event/CotDetail.addChild
 gov/tak/api/cot/event/CotDetail.getAttributes
 gov/tak/api/cot/event/CotDetail.setAttribute
 gov/tak/api/cot/event/CotEvent
+gov/tak/api/cot/event/CotEvent.getStart
+gov/tak/api/cot/event/CotEvent.getTime
 gov/tak/api/engine/map/IMapRendererEnums
 gov/tak/api/engine/map/IMapRendererEnums$DisplayOrigin
 gov/tak/api/engine/map/IMapRendererEnums$DisplayOrigin.UpperLeft
@@ -528,6 +549,8 @@ java/lang/Integer.valueOf
 java/lang/Iterable
 java/lang/Iterable.iterator
 java/lang/Long
+java/lang/Long.hashCode
+java/lang/Long.longValue
 java/lang/Long.valueOf
 java/lang/Math
 java/lang/Math.abs
@@ -572,6 +595,8 @@ java/lang/StringBuilder
 java/lang/StringBuilder.<init>
 java/lang/StringBuilder.append
 java/lang/StringBuilder.toString
+java/lang/System
+java/lang/System.currentTimeMillis
 java/lang/Thread
 java/lang/Thread.<init>
 java/lang/Thread.start
@@ -806,6 +831,7 @@ kotlin/text/StringsKt.split$default
 kotlin/text/StringsKt.startsWith$default
 kotlin/text/StringsKt.take
 kotlin/text/StringsKt.toIntOrNull
+kotlin/text/StringsKt.toLongOrNull
 kotlin/text/StringsKt.trim
 kotlin/text/StringsKt.trimEnd
 kotlin/text/StringsKt.trimIndent

@@ -182,4 +182,18 @@
         <item quantity="one">Delete %1$s and the %2$d unit under it?</item>
         <item quantity="other">Delete %1$s and the %2$d units under it?</item>
     </plurals>
+    <string name="age_now">now</string>
+    <plurals name="age_minutes">
+        <item quantity="one">%1$d min</item>
+        <item quantity="other">%1$d min</item>
+    </plurals>
+    <plurals name="age_hours">
+        <item quantity="one">%1$d h</item>
+        <item quantity="other">%1$d h</item>
+    </plurals>
+    <plurals name="age_days">
+        <item quantity="one">%1$d d</item>
+        <item quantity="other">%1$d d</item>
+    </plurals>
+    <string name="age_stale">stale · %1$s</string>
 </resources>

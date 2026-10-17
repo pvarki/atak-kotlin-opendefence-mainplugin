@@ -8,6 +8,7 @@ import fi.opendefence.atak.main.config.Settings
 import fi.opendefence.atak.main.core.PluginLog
 import fi.opendefence.atak.main.enemy.EnemyTool
 import fi.opendefence.atak.main.friendly.FriendlyTool
+import fi.opendefence.atak.main.marker.Ageing
 import fi.opendefence.atak.main.marker.DrawMode
 import fi.opendefence.atak.main.marker.FireEditor
 import fi.opendefence.atak.main.marker.MapDimmer
@@ -37,6 +38,7 @@ class MainPlugin(
     private val pen = Pen(context, engine)
     private val fire = FireEditor(context, engine)
     private val dimmer = MapDimmer()
+    private val ageing = Ageing(context)
     private var tools: List<MarkerTool> = emptyList()
     private var menu: ConfigMenu? = null
     private var toolbarSlot: ToolbarSlot? = null
@@ -51,6 +53,7 @@ class MainPlugin(
         menu = ConfigMenu(context, engine, settings, dimmer).also { ui?.addToolbarItem(it.toolbarItem) } // in ATAK's menu
         toolbarSlot = ToolbarSlot(tools.map { it.identifier } + ConfigMenu.IDENTIFIER, settings, log).also { it.start() } // Enemy first
         dimmer.set(settings.dim())
+        ageing.start()
         log.info("started")
     }
 
@@ -66,6 +69,7 @@ class MainPlugin(
         }
         menu = null
         dimmer.stop()
+        ageing.stop()
         toolbarSlot?.stop()
         toolbarSlot = null
         CotDetailManager.getInstance().unregisterHandler(detailHandler)

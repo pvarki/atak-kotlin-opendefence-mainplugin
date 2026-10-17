@@ -181,4 +181,18 @@
         <item quantity="one">Poistetaanko %1$s ja sen alla oleva %2$d yksikkö?</item>
         <item quantity="other">Poistetaanko %1$s ja sen alla olevat %2$d yksikköä?</item>
     </plurals>
+    <string name="age_now">nyt</string>
+    <plurals name="age_minutes">
+        <item quantity="one">%1$d min</item>
+        <item quantity="other">%1$d min</item>
+    </plurals>
+    <plurals name="age_hours">
+        <item quantity="one">%1$d h</item>
+        <item quantity="other">%1$d h</item>
+    </plurals>
+    <plurals name="age_days">
+        <item quantity="one">%1$d vrk</item>
+        <item quantity="other">%1$d vrk</item>
+    </plurals>
+    <string name="age_stale">vanha · %1$s</string>
 </resources>

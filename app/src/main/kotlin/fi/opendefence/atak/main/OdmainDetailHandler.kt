@@ -39,6 +39,9 @@ internal class OdmainDetailHandler(
             return gov.tak.api.cot.detail.ICotDetailHandler.ImportResult.IGNORE
         }
         OdmainDetail.encode(observation).forEach { (k, v) -> item.setAttribute(PREFIX + k, v) }
+        // When it was seen, for its age on the map: this device's own note, never sent on. ATAK's event here may lack
+        // its start; its time is when it was sent, which for ODMain is when it was placed or last updated.
+        (event.start ?: event.time)?.milliseconds?.let { item.setAttribute(SEEN, it.toString()) }
         // ATAK redraws a point symbol only when "milsym" or "modifierVersion" changes, not when an update changes its
         // modifiers (count, direction). Bumping the version makes every ODMain device redraw it.
         item.setAttribute(MODIFIER_VERSION, (item.getStringAttribute(MODIFIER_VERSION, "0").toIntOrNull() ?: 0).plus(1).toString())
@@ -60,6 +63,9 @@ internal class OdmainDetailHandler(
     private companion object {
         const val PREFIX = "odmain."
         const val MODIFIER_VERSION = "modifierVersion"
+
+        /** When the mark was seen, epoch milliseconds, as its event says. */
+        const val SEEN = "odmain.local.seen"
         val KEYS = listOf("v", "k", "n", "a", "h", "o", "u")
     }
 }

@@ -35,6 +35,42 @@ fun freshness(
     }
 }
 
+/** Whether a CoT type is someone else's: hostile, unknown or neutral, the marks that age on the map. */
+fun ages(cotType: String): Boolean = cotType.startsWith("a-h-") || cotType.startsWith("a-u-") || cotType.startsWith("a-n-")
+
+/** The units an age is told in. */
+enum class AgeUnit {
+    MINUTES,
+    HOURS,
+    DAYS,
+}
+
+/** An age in whole [unit]s. */
+data class Age(
+    val count: Long,
+    val unit: AgeUnit,
+)
+
+/**
+ * The age since [observedAt] in the largest whole unit that fits: minutes under an hour, hours under a day, then days.
+ * Never negative: a clock running ahead on the sender counts as now.
+ */
+fun age(
+    observedAt: Long,
+    now: Long,
+): Age {
+    val minutes = ((now - observedAt) / MINUTE_MS).coerceAtLeast(0)
+    return when {
+        minutes < HOUR_MINUTES -> Age(minutes, AgeUnit.MINUTES)
+        minutes < DAY_MINUTES -> Age(minutes / HOUR_MINUTES, AgeUnit.HOURS)
+        else -> Age(minutes / DAY_MINUTES, AgeUnit.DAYS)
+    }
+}
+
+private const val MINUTE_MS = 60_000L
+private const val HOUR_MINUTES = 60L
+private const val DAY_MINUTES = 24 * HOUR_MINUTES
+
 private const val EARTH_RADIUS_M = 6_371_008.8 // mean radius
 
 /**

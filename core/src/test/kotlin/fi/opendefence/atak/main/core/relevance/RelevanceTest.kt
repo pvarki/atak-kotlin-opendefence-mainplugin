@@ -4,6 +4,7 @@ import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class RelevanceTest {
@@ -52,4 +53,23 @@ class RelevanceTest {
         actual: Double,
         tolerance: Double,
     ) = assertTrue(abs(expected - actual) <= tolerance, "expected $expected ± $tolerance, was $actual")
+
+    @Test
+    fun `only someone else's marks age`() {
+        assertTrue(ages("a-h-G-U-C-I") && ages("a-u-G") && ages("a-n-G"))
+        assertFalse(ages("a-f-G-U-C-I") || ages("b-m-p-s-m") || ages("u-d-f"))
+    }
+
+    @Test
+    fun `age is in the largest whole unit and never negative`() {
+        val minute = 60_000L
+        assertEquals(Age(0, AgeUnit.MINUTES), age(1_000, 59_999 + 1_000))
+        assertEquals(Age(12, AgeUnit.MINUTES), age(0, 12 * minute + 30_000))
+        assertEquals(Age(59, AgeUnit.MINUTES), age(0, 60 * minute - 1))
+        assertEquals(Age(1, AgeUnit.HOURS), age(0, 60 * minute))
+        assertEquals(Age(23, AgeUnit.HOURS), age(0, 24 * 60 * minute - 1))
+        assertEquals(Age(1, AgeUnit.DAYS), age(0, 24 * 60 * minute))
+        assertEquals(Age(3, AgeUnit.DAYS), age(0, 3 * 24 * 60 * minute + 5 * 60 * minute))
+        assertEquals(Age(0, AgeUnit.MINUTES), age(10_000, 0), "the sender's clock ahead")
+    }
 }
