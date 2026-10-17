@@ -8,7 +8,6 @@ import android.widget.Toast
 import com.atakmap.android.maps.MapView
 import fi.opendefence.atak.main.R
 import fi.opendefence.atak.main.config.Settings
-import fi.opendefence.atak.main.core.config.Setup
 import fi.opendefence.atak.main.core.orbat.Edit
 import fi.opendefence.atak.main.core.orbat.Orbat
 import fi.opendefence.atak.main.core.orbat.OrbatUnit
@@ -250,7 +249,7 @@ internal class UnitBuilder(
     // [next] as the draft's ORBAT, one more Undo step, unless it changes nothing: an untouched draft stays none.
     private fun change(next: Orbat) {
         val was = orbat
-        saved(was) { drafts.change(Setup(next, drafts.draft.setup.palettes, null)) }
+        saved(was) { drafts.change(drafts.draft.setup.copy(orbat = next)) }
     }
 
     // After [edit] of the draft, which held [was]: a level that is gone, deleted or undone, gives way to the nearest

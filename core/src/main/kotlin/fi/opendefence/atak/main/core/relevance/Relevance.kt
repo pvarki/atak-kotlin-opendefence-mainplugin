@@ -14,11 +14,24 @@ enum class Freshness {
     STALE,
 }
 
-/**
- * Hours until an enemy observation is stale. The owner lets an admin set other (2026-10-17), but only the published
- * setup may carry admin settings, and it has no field for this yet.
- */
+/** Hours until an enemy observation is stale, unless the published setup sets other (owner, 2026-10-17). */
 const val STALE_HOURS_DEFAULT = 24
+
+/** The stale hours a setup may set: an hour to 30 days. */
+val STALE_HOURS = 1..720
+
+/** The stale hours an admin picks from: 6 h, 12 h, a day, two days and a week. */
+val STALE_HOURS_CHOICES = listOf(6, 12, 24, 48, 168)
+
+/** [STALE_HOURS_CHOICES] with each of [kept] among them, in order: a setup may hold another value, e.g. from a template. */
+fun staleChoices(vararg kept: Int): List<Int> = (STALE_HOURS_CHOICES + kept.toList()).distinct().sorted()
+
+/** Stale [hours] as an age to show: hours up to two days, whole days beyond, so a week reads 7 d. */
+fun staleAge(hours: Int): Age =
+    when {
+        hours > 2 * DAY_HOURS && hours % DAY_HOURS == 0 -> Age((hours / DAY_HOURS).toLong(), AgeUnit.DAYS)
+        else -> Age(hours.toLong(), AgeUnit.HOURS)
+    }
 
 /** An observation's lifetime in milliseconds for [hours] stale hours. */
 fun lifetimeMs(hours: Int): Long = hours * HOUR_MS
@@ -80,6 +93,7 @@ private const val MINUTE_MS = 60_000L
 private const val HOUR_MS = 60 * MINUTE_MS
 private const val HOUR_MINUTES = 60L
 private const val DAY_MINUTES = 24 * HOUR_MINUTES
+private const val DAY_HOURS = 24
 
 private const val EARTH_RADIUS_M = 6_371_008.8 // mean radius
 

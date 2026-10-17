@@ -159,7 +159,7 @@
     <string name="menu_set">Set</string>
     <string name="menu_import">Import…</string>
     <string name="menu_export">Export</string>
-    <string name="menu_hint">Your changes stay in your draft on this device until you publish them. Publish replaces everyone’s ORBAT and favourites on this TAK server. Export saves the draft as a template file in ATAK’s export folder, for you alone: it does nothing on other phones. Import fills your draft from one.</string>
+    <string name="menu_hint">Your changes stay in your draft on this device until you publish them. Publish replaces everyone’s ORBAT, favourites and stale time on this TAK server. Export saves the draft as a template file in ATAK’s export folder, for you alone: it does nothing on other phones. Import fills your draft from one.</string>
     <string name="menu_export_failed">Could not write the template file</string>
     <string name="menu_exported">Saved %1$s</string>
     <string name="menu_no_templates">No template files in ATAK’s export folder.</string>
@@ -167,13 +167,15 @@
     <string name="menu_import_fills">This fills your draft; Undo brings back the one before. Nothing changes on other phones.</string>
     <string name="menu_fill">Fill draft</string>
     <string name="menu_filled">Draft filled from %1$s.</string>
+    <string name="menu_stale">Enemy marks go stale after</string>
+    <string name="stale_after">stale after %1$s</string>
     <string name="server_changed">ODMain takes its setup from %1$s. Take it from %2$s instead?</string>
     <string name="server_use">Use %1$s</string>
     <string name="publish">Publish…</string>
     <string name="publish_done">Published</string>
     <string name="publish_now">Publish</string>
     <string name="publish_replaces">Replaces everyone’s setup</string>
-    <string name="publish_detail">Every phone on this TAK server takes this ORBAT and these favourites when it next connects, opens ODMain’s menu, or opens Friendly or Enemy.</string>
+    <string name="publish_detail">Every phone on this TAK server takes this setup when it next connects, opens ODMain’s menu, or opens Friendly or Enemy.</string>
     <string name="publishing">Publishing…</string>
     <string name="publish_live">v%1$s live</string>
     <string name="publish_live_cleanup">v%1$s live. An older copy stays on the server until the next publish.</string>

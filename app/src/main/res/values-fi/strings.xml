@@ -158,7 +158,7 @@
     <string name="menu_set">Asetettu</string>
     <string name="menu_import">Tuo…</string>
     <string name="menu_export">Vie</string>
-    <string name="menu_hint">Muutoksesi pysyvät luonnoksessasi tässä laitteessa, kunnes julkaiset ne. Julkaisu korvaa kaikkien kokoonpanon ja suosikit tällä TAK-palvelimella. Vie tallentaa luonnoksen pohjatiedostoksi ATAKin vientikansioon vain sinulle: muissa puhelimissa se ei tee mitään. Tuo täyttää luonnoksesi pohjatiedostosta.</string>
+    <string name="menu_hint">Muutoksesi pysyvät luonnoksessasi tässä laitteessa, kunnes julkaiset ne. Julkaisu korvaa kaikkien kokoonpanon, suosikit ja vanhenemisajan tällä TAK-palvelimella. Vie tallentaa luonnoksen pohjatiedostoksi ATAKin vientikansioon vain sinulle: muissa puhelimissa se ei tee mitään. Tuo täyttää luonnoksesi pohjatiedostosta.</string>
     <string name="menu_export_failed">Pohjatiedostoa ei voitu kirjoittaa</string>
     <string name="menu_exported">Tallennettu %1$s</string>
     <string name="menu_no_templates">ATAKin vientikansiossa ei ole pohjatiedostoja.</string>
@@ -166,13 +166,15 @@
     <string name="menu_import_fills">Tämä täyttää luonnoksesi; Kumoa palauttaa edellisen. Muissa puhelimissa mikään ei muutu.</string>
     <string name="menu_fill">Täytä luonnos</string>
     <string name="menu_filled">Luonnos täytetty tiedostosta %1$s.</string>
+    <string name="menu_stale">Vihollismerkkien vanhenemisaika</string>
+    <string name="stale_after">vanhenemisaika %1$s</string>
     <string name="server_changed">ODMain hakee asetuksensa palvelimelta %1$s. Haetaanko ne sen sijaan palvelimelta %2$s?</string>
     <string name="server_use">Käytä: %1$s</string>
     <string name="publish">Julkaise…</string>
     <string name="publish_done">Julkaistu</string>
     <string name="publish_now">Julkaise</string>
     <string name="publish_replaces">Korvaa kaikkien asetukset</string>
-    <string name="publish_detail">Jokainen tämän TAK-palvelimen puhelin ottaa tämän kokoonpanon ja nämä suosikit käyttöön, kun se seuraavan kerran yhdistää, avaa ODMainin valikon tai avaa Omat- tai Vihollinen-työkalun.</string>
+    <string name="publish_detail">Jokainen tämän TAK-palvelimen puhelin ottaa nämä asetukset käyttöön, kun se seuraavan kerran yhdistää, avaa ODMainin valikon tai avaa Omat- tai Vihollinen-työkalun.</string>
     <string name="publishing">Julkaistaan…</string>
     <string name="publish_live">v%1$s käytössä</string>
     <string name="publish_live_cleanup">v%1$s käytössä. Vanhempi kopio jää palvelimelle seuraavaan julkaisuun asti.</string>

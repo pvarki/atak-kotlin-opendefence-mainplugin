@@ -2,6 +2,7 @@ package fi.opendefence.atak.main.core.config
 
 import fi.opendefence.atak.main.core.orbat.Orbat
 import fi.opendefence.atak.main.core.palette.Palette
+import fi.opendefence.atak.main.core.relevance.STALE_HOURS_DEFAULT
 import fi.opendefence.atak.main.core.symbol.Echelon
 import fi.opendefence.atak.main.core.symbol.Identity
 import fi.opendefence.atak.main.core.symbol.MilSymbol
@@ -172,6 +173,19 @@ class DraftTest {
         assertEquals(3, draft.edit(both).changes(state("1K")))
         assertTrue(jalka.follow(favourites("Jalka")).synced, "a publish of the draft is the list in use")
         assertEquals(favourites("Ratsu"), jalka.follow(favourites("Jalka")).follow(favourites("Ratsu")).setup, "then it follows")
+    }
+
+    @Test
+    fun `stale hours are one change and one undo step, kept to the publish`() {
+        val week = draft.edit(state("1K").copy(staleHours = 168))
+        assertEquals(1, week.changes(state("1K")))
+        assertEquals(0, week.changes(state("1K").copy(staleHours = 168)))
+        assertEquals(2, week.edit(state("2K").copy(staleHours = 168)).changes(state("1K")), "and the ORBAT")
+        assertEquals(STALE_HOURS_DEFAULT, week.undo()?.setup?.staleHours)
+        assertSameDraft(week, Draft.parse(week.format()))
+        assertEquals(168, week.toPublish(accepted, null, 300, "OMEGA", "new12345")?.staleHours)
+        assertSame(week, week.edit(state("1K").copy(meta = accepted.meta, staleHours = 168)), "a meta is not an edit")
+        assertEquals(168, Draft(5, null, accepted.copy(staleHours = 168)).setup.staleHours, "nor is it lost with the meta")
     }
 
     @Test

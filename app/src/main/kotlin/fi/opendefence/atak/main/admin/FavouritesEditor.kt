@@ -7,7 +7,6 @@ import android.widget.ScrollView
 import android.widget.Toast
 import com.atakmap.android.maps.MapView
 import fi.opendefence.atak.main.R
-import fi.opendefence.atak.main.core.config.Setup
 import fi.opendefence.atak.main.core.item.isMarkName
 import fi.opendefence.atak.main.core.palette.Palette
 import fi.opendefence.atak.main.core.palette.PaletteEntry
@@ -157,7 +156,7 @@ internal class FavouritesEditor(
         val kept = next.takeIf { it.entries != Palette.builtIn(identity).entries } ?: Palette(emptyList())
         when {
             setup.favourites(identity).entries != shown.entries -> toast(R.string.config_changed)
-            !drafts.change(Setup(setup.orbat, setup.palettes + (identity to kept), null)) -> toast(R.string.builder_not_saved)
+            !drafts.change(setup.copy(palettes = setup.palettes + (identity to kept))) -> toast(R.string.builder_not_saved)
         }
         show()
     }

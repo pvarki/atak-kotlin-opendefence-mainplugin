@@ -20,6 +20,8 @@ import fi.opendefence.atak.main.core.inbox.InboxPrefs
 import fi.opendefence.atak.main.core.orbat.Orbat
 import fi.opendefence.atak.main.core.orbat.changeCount
 import fi.opendefence.atak.main.core.palette.Palette
+import fi.opendefence.atak.main.core.relevance.staleAge
+import fi.opendefence.atak.main.core.relevance.staleChoices
 import fi.opendefence.atak.main.core.symbol.Identity
 import fi.opendefence.atak.main.handoff.Handoffs
 import fi.opendefence.atak.main.marker.DrawMode
@@ -28,6 +30,7 @@ import fi.opendefence.atak.main.marker.MapDimmer
 import fi.opendefence.atak.main.marker.MarkerEngine
 import fi.opendefence.atak.main.marker.MarkerLabels
 import fi.opendefence.atak.main.marker.Pen
+import fi.opendefence.atak.main.marker.told
 import fi.opendefence.atak.main.server.BoundServer
 import gov.tak.api.commons.graphics.Bitmap
 import gov.tak.api.ui.ToolbarItem
@@ -39,8 +42,8 @@ import java.util.Date
 
 /**
  * ODMain in ATAK's menu: how the map looks on this device, and, only for those the TAK server calls admin, the server's
- * setup, which an admin builds here on a private draft (the ORBAT and the favourites) and publishes to every phone
- * through the TAK server. Opening it ends draw mode and the pen, so no tap meant for the menu places a mark.
+ * setup, which an admin builds here on a private draft (the ORBAT, the favourites and the stale hours) and publishes to
+ * every phone through the TAK server. Opening it ends draw mode and the pen, so no tap meant for the menu places a mark.
  */
 internal class ConfigMenu(
     private val context: Context,
@@ -140,8 +143,9 @@ internal class ConfigMenu(
         val orbat = draft.orbat
         val ownOrbat = orbat.format() != Setup.BUILT_IN.orbat.format()
         val ownFavourites = draft.palettes.values.any { it.entries.isNotEmpty() }
+        val liveStale = settings.inUse().staleHours
         val pending = orbat.changeCount(settings.inUse().orbat)
-        val favouritesPending = builder.pending() - pending
+        val favouritesPending = builder.pending() - pending - (if (draft.staleHours != liveStale) 1 else 0)
         val cells =
             listOf(
                 look.cell(
@@ -172,6 +176,7 @@ internal class ConfigMenu(
                 ),
             )
         section.addView(look.grid(cells, 2), look.rowParams())
+        showStale(section, draft.staleHours, liveStale)
         val publish =
             look.chip(
                 publisher.label(drafts),
@@ -187,6 +192,25 @@ internal class ConfigMenu(
             )
         section.addView(look.grid(actions, 2))
         section.addView(look.caption(context.getString(R.string.menu_hint)), look.rowParams())
+    }
+
+    // When enemy marks go stale on every phone, in the draft: each tap is one Undo step, published with the rest. The
+    // published value keeps its segment, as does a draft's value from a template, if neither is one of the five.
+    private fun showStale(
+        section: LinearLayout,
+        drafted: Int,
+        live: Int,
+    ) {
+        val state = context.resources.getQuantityString(R.plurals.builder_pending, 1, 1).takeIf { drafted != live }
+        section.addView(look.caption(listOfNotNull(context.getString(R.string.menu_stale), state).joinToString(" · ")), look.rowParams())
+        val hours = staleChoices(drafted, live)
+        val options = hours.map { told(context, staleAge(it)) to Look.LIGHT }
+        val control =
+            look.segmented(options, hours.indexOf(drafted)) {
+                if (!drafts.change(drafts.draft.setup.copy(staleHours = hours[it]))) toast(context.getString(R.string.builder_not_saved))
+                showAdmin(section)
+            }
+        section.addView(control, look.rowParams())
     }
 
     // A connected server ODMain does not call until the user says so, e.g. one a preference import added.
@@ -274,6 +298,7 @@ internal class ConfigMenu(
             listOfNotNull(
                 context.resources.getQuantityString(R.plurals.menu_units, units, units),
                 context.resources.getQuantityString(R.plurals.menu_favourite_count, favourites, favourites).takeIf { favourites > 0 },
+                context.getString(R.string.stale_after, told(context, staleAge(setup.staleHours))),
             ).joinToString(" · ")
         lateinit var confirm: Dialog
         val body =

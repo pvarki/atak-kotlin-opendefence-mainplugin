@@ -53,9 +53,13 @@ class Draft private constructor(
             else -> this
         }
 
-    /** How many changes this draft holds over [inUse]: the ORBAT's, and one for each side whose favourites differ. */
+    /**
+     * How many changes this draft holds over [inUse]: the ORBAT's, one for each side whose favourites differ, and one
+     * for other stale hours.
+     */
     fun changes(inUse: Setup): Int =
-        setup.orbat.changeCount(inUse.orbat) + Identity.entries.count { setup.palette(it).entries != inUse.palette(it).entries }
+        setup.orbat.changeCount(inUse.orbat) + Identity.entries.count { setup.palette(it).entries != inUse.palette(it).entries } +
+            (if (setup.staleHours != inUse.staleHours) 1 else 0)
 
     /**
      * This draft as the next published setup: one version past the draft's base, [inUse] (the setup this device uses)
@@ -75,7 +79,7 @@ class Draft private constructor(
         val limit = inUse.meta?.let { it.version + Inbox.MAX_AHEAD } ?: SetupMeta.MAX_NUMBER
         if (version > minOf(limit, SetupMeta.MAX_NUMBER)) return null
         val id = metas.maxByOrNull { it.version }?.setupId ?: setupId ?: newSetupId
-        return Setup(setup.orbat, setup.palettes, SetupMeta(version, published, publisher, id))
+        return setup.copy(meta = SetupMeta(version, published, publisher, id))
     }
 
     /** As text, which [parse] reads back to the same draft: a header line, then the setup and each undo step. */
@@ -91,7 +95,7 @@ class Draft private constructor(
         private const val SYNCED = "s"
         private const val MAX_TEXT = (MAX_UNDO + 1) * Setup.MAX_TEXT
 
-        private fun bare(setup: Setup) = if (setup.meta == null) setup else Setup(setup.orbat, setup.palettes, null)
+        private fun bare(setup: Setup) = if (setup.meta == null) setup else setup.copy(meta = null)
 
         /** What [format] wrote, or null for anything else: every setup in it is read as strictly as a published one. */
         fun parse(text: String?): Draft? {

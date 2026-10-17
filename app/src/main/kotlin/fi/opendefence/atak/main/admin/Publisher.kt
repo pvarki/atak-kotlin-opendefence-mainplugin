@@ -15,8 +15,10 @@ import fi.opendefence.atak.main.core.config.Published
 import fi.opendefence.atak.main.core.config.Setup
 import fi.opendefence.atak.main.core.config.SetupBundle
 import fi.opendefence.atak.main.core.config.SetupMeta
+import fi.opendefence.atak.main.core.relevance.staleAge
 import fi.opendefence.atak.main.core.symbol.Identity
 import fi.opendefence.atak.main.marker.Look
+import fi.opendefence.atak.main.marker.told
 import fi.opendefence.atak.main.server.BoundServer
 import fi.opendefence.atak.main.server.ServerWork
 import fi.opendefence.atak.main.server.TakServerCalls
@@ -77,7 +79,8 @@ internal class Publisher(
                 addView(look.caption(context.getString(R.string.publish_replaces)))
                 val summary =
                     context.resources.getQuantityString(R.plurals.menu_units, units, units) + " · " +
-                        context.resources.getQuantityString(R.plurals.menu_favourite_count, favourites, favourites)
+                        context.resources.getQuantityString(R.plurals.menu_favourite_count, favourites, favourites) + " · " +
+                        context.getString(R.string.stale_after, told(context, staleAge(draft.setup.staleHours)))
                 addView(look.caption(summary), look.rowParams())
                 addView(look.caption(context.getString(R.string.publish_detail)), look.rowParams())
                 val buttons =

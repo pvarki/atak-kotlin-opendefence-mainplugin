@@ -13,8 +13,10 @@ import fi.opendefence.atak.main.core.inbox.Fit
 import fi.opendefence.atak.main.core.inbox.Picture
 import fi.opendefence.atak.main.core.inbox.Sectors
 import fi.opendefence.atak.main.core.orbat.Orbat
+import fi.opendefence.atak.main.core.relevance.staleAge
 import fi.opendefence.atak.main.core.symbol.Echelon
 import fi.opendefence.atak.main.marker.Look
+import fi.opendefence.atak.main.marker.told
 
 /**
  * A leader's enemy picture on top of the Inbox: one cell per sub-unit with its fresh reports, then No sector, a red
@@ -49,7 +51,7 @@ internal class InboxPicture(
     ) {
         box.removeAllViews()
         picture ?: return
-        val hours = context.getString(R.string.inbox_hours, settings.staleHours())
+        val hours = told(context, staleAge(settings.staleHours()))
         val (heading, grouped) =
             when (picture.echelon) {
                 Echelon.COMPANY, Echelon.BATTALION, Echelon.REGIMENT, Echelon.BRIGADE -> {
@@ -104,7 +106,7 @@ internal class InboxPicture(
             look.caption(context.resources.getQuantityString(R.plurals.inbox_sector_reports, reports.size, name, reports.size).uppercase()),
         )
         if (reports.isEmpty()) {
-            val hours = context.getString(R.string.inbox_hours, settings.staleHours())
+            val hours = told(context, staleAge(settings.staleHours()))
             val empty =
                 if (cell.unit == null) {
                     context.getString(R.string.inbox_no_sector_empty, hours)

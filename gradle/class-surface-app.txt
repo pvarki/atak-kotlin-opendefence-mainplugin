@@ -1183,6 +1183,7 @@ kotlin/text/StringsKt.equals
 kotlin/text/StringsKt.indexOf$default
 kotlin/text/StringsKt.isBlank
 kotlin/text/StringsKt.lineSequence
+kotlin/text/StringsKt.removePrefix
 kotlin/text/StringsKt.removeSuffix
 kotlin/text/StringsKt.replace$default
 kotlin/text/StringsKt.replaceRange

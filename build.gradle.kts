@@ -205,15 +205,24 @@ class ClassScanRules(
     private val descriptorType = Regex("L([^;]+);")
     private val internalName = Regex("[\\w/\$]*") // java/lang/String; a tab or a dot fails to parse
 
-    // The rules no edit of the file may drop, and no exception may lift: dynamic code, and the members of ATAK's TAK
-    // client that stay refused where the client is lifted (owner decision D2, 2026-10-17).
+    // The rules no edit of the file may drop, and no exception may lift: dynamic code, the members of ATAK's TAK client
+    // that stay refused where the client is lifted (owner decision D2, 2026-10-17), and ATAK's stored TAK server
+    // passwords (owner default, 2026-10-17).
     val pinned =
         listOf("package java/lang/reflect/", "package dalvik/system/", "class java/lang/ClassLoader") +
             listOf("addBasicAuthentication", "AddBasicAuthentication", "setGlobalHttpPermissiveMode", "GetHttpClient")
                 .map { "method com/atakmap/comms/http/ $it" } +
             listOf("get", "getGZip", "head").map { "method com/atakmap/comms/http/TakHttpClient $it" } +
             listOf("setSecureServerApiPort", "setUnsecureServerApiPort", "setCertEnrollmentApiPort")
-                .map { "method com/atakmap/comms/SslNetCotPort $it" }
+                .map { "method com/atakmap/comms/SslNetCotPort $it" } +
+            listOf("getPassword", "getData").map { "method com/atakmap/comms/TAKServer $it" } +
+            listOf(
+                "method com/atakmap/comms/CommsMapComponent getAllPortsBundle",
+                "class com/atakmap/comms/TAKServerSerializer",
+                "class com/atakmap/app/preferences/json/JSONPreferenceControl",
+            ) +
+            listOf("loadCotStreamProperties", "getConnectionsDir", "getConnectionConfig")
+                .map { "method com/atakmap/comms/CotService $it" }
 
     // Every rule as written, words single-spaced: what an exception names.
     val all: Set<String>

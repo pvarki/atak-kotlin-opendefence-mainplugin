@@ -2,6 +2,7 @@ package fi.opendefence.atak.main.core.config
 
 import fi.opendefence.atak.main.core.orbat.Orbat
 import fi.opendefence.atak.main.core.palette.Palette
+import fi.opendefence.atak.main.core.relevance.STALE_HOURS_DEFAULT
 import fi.opendefence.atak.main.core.symbol.Echelon
 import fi.opendefence.atak.main.core.symbol.Identity
 import fi.opendefence.atak.main.core.symbol.MilSymbol
@@ -140,12 +141,65 @@ class SetupTest {
     }
 
     @Test
+    fun `stale hours off the default go out last, and the checksum covers them`() {
+        val week = setup.copy(staleHours = 168)
+        val text = week.format()
+        assertTrue(text.endsWith("\nodmain_palette_friendly\nodmain_settings\nstale_hours|168"), text)
+        assertEquals(week, Setup.parse(text))
+        assertEquals(168, Setup.parse(text)!!.staleHours)
+        assertNotEquals(setup.checksum(), week.checksum())
+        assertNull(Setup.parse(text.replace("stale_hours|168", "stale_hours|48")), "the checksum no longer matches")
+        assertEquals(Setup(orbat, setup.palettes, null, 6), Setup.parse(Setup(orbat, setup.palettes, null, 6).format()))
+    }
+
+    @Test
+    fun `a setup from before stale hours, or at the default, means a day`() {
+        assertEquals(STALE_HOURS_DEFAULT, Setup.parse(text)!!.staleHours)
+        assertEquals(STALE_HOURS_DEFAULT, Setup.BUILT_IN.staleHours)
+        assertEquals(text, setup.copy(staleHours = STALE_HOURS_DEFAULT).format(), "the default is not written")
+    }
+
+    @Test
+    fun `settings that are not exactly what format writes are refused`() {
+        val plain = setup.canonical()
+        listOf(
+            "stale_hours|24", // the default, which is never written
+            "stale_hours|0",
+            "stale_hours|721",
+            "stale_hours|048",
+            "stale_hours|-1",
+            "stale_hours| 48",
+            "stale_hours|48|",
+            "stale_hours|x",
+            "stale_hours|48\nstale_hours|48",
+            "stale_hour|48",
+            "other|48",
+        ).forEach { assertNull(Setup.parse("$plain\nodmain_settings\n$it"), it) }
+        assertNull(Setup.parse("$plain\nodmain_settings"), "a settings key with none")
+        assertNull(Setup.parse(plain.replace("odmain_palette_friendly", "odmain_settings\nstale_hours|48\nodmain_palette_friendly")))
+        assertEquals(48, Setup.parse("$plain\nodmain_settings\nstale_hours|48")?.staleHours)
+        assertEquals(720, Setup.parse("$plain\nodmain_settings\nstale_hours|720")?.staleHours)
+        assertEquals(1, Setup.parse("$plain\nodmain_settings\nstale_hours|1")?.staleHours)
+    }
+
+    @Test
+    fun `stale hours are an hour to 30 days, and a copy keeps them`() {
+        assertFailsWith<IllegalArgumentException> { Setup(orbat, emptyMap(), null, 0) }
+        assertFailsWith<IllegalArgumentException> { Setup(orbat, emptyMap(), null, 721) }
+        val week = setup.copy(staleHours = 168)
+        assertEquals(168, week.copy(meta = null).staleHours)
+        assertEquals(168, week.copy(orbat = Orbat.FINNISH_RIFLE_COMPANY, palettes = emptyMap()).staleHours)
+        assertEquals(meta, week.meta)
+    }
+
+    @Test
     fun `setups are equal when their meta and texts are`() {
         val same = Setup(Orbat.parse(orbat.format()), mapOf(Identity.HOSTILE to enemy, Identity.FRIEND to Palette(emptyList())), meta)
         assertEquals(setup, same)
         assertEquals(setup.hashCode(), same.hashCode())
         assertNotEquals(setup, Setup(orbat, setup.palettes, meta.copy(version = 15)))
         assertNotEquals(setup, Setup(orbat, emptyMap(), meta))
+        assertNotEquals(setup, setup.copy(staleHours = 48))
         assertNotEquals<Any>(setup, setup.canonical())
     }
 }

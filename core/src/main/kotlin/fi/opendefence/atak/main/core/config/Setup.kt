@@ -2,6 +2,8 @@ package fi.opendefence.atak.main.core.config
 
 import fi.opendefence.atak.main.core.orbat.Orbat
 import fi.opendefence.atak.main.core.palette.Palette
+import fi.opendefence.atak.main.core.relevance.STALE_HOURS
+import fi.opendefence.atak.main.core.relevance.STALE_HOURS_DEFAULT
 import fi.opendefence.atak.main.core.symbol.Identity
 import java.util.Locale
 import java.util.zip.CRC32
@@ -40,20 +42,38 @@ data class SetupMeta(
 }
 
 /**
- * What an admin publishes to every user: the ORBAT, each side's favourites and the [meta] line saying which list it is.
- * The ORBAT is never empty; an empty palette means the built-in favourites. Equal setups have the same meta and text.
+ * What an admin publishes to every user: the ORBAT, each side's favourites, the [staleHours] and the [meta] line saying
+ * which list it is. The ORBAT is never empty; an empty palette means the built-in favourites. Equal setups have the same
+ * meta and text.
  */
 class Setup(
     val orbat: Orbat,
     val palettes: Map<Identity, Palette>,
     val meta: SetupMeta?,
+    /** Hours until someone else's observation is stale, on every phone that uses this setup. */
+    val staleHours: Int = STALE_HOURS_DEFAULT,
 ) {
+    init {
+        require(staleHours in STALE_HOURS) { "stale hours are 1 to 720" }
+    }
+
+    /** This setup with the given fields changed and the rest kept. */
+    fun copy(
+        orbat: Orbat = this.orbat,
+        palettes: Map<Identity, Palette> = this.palettes,
+        meta: SetupMeta? = this.meta,
+        staleHours: Int = this.staleHours,
+    ) = Setup(orbat, palettes, meta, staleHours)
+
     fun palette(identity: Identity): Palette = palettes[identity] ?: NO_PALETTE
 
     /** The favourites a popup offers for [identity]: the setup's, or the built-in ones where it has none. */
     fun favourites(identity: Identity): Palette = palette(identity).takeIf { it.entries.isNotEmpty() } ?: Palette.builtIn(identity)
 
-    /** The ORBAT's and the palettes' texts in a fixed order, each after its key: what [checksum] covers. */
+    /**
+     * The ORBAT's, the palettes' and the settings' texts in a fixed order, each after its key: what [checksum] covers.
+     * The settings come only when one is off its default, so a setup from before them keeps its text and checksum.
+     */
     fun canonical(): String = texts().entries.joinToString("\n") { (key, text) -> if (text.isEmpty()) key else "$key\n$text" }
 
     /** The CRC-32 of [canonical] in 8 hex digits. It shows a set arrived whole and consistent; it is not security. */
@@ -78,6 +98,7 @@ class Setup(
         LinkedHashMap<String, String>().apply {
             put(ORBAT, orbat.format())
             PALETTES.forEach { (identity, key) -> put(key, palette(identity).format()) }
+            if (staleHours != STALE_HOURS_DEFAULT) put(SETTINGS, "$STALE_HOURS_KEY|$staleHours")
         }
 
     companion object {
@@ -103,15 +124,22 @@ class Setup(
             listOf(Identity.HOSTILE, Identity.UNKNOWN, Identity.NEUTRAL, Identity.FRIEND).map { it to FAVOURITES.getValue(it) }
         private val CONTENT_KEYS = listOf(ORBAT) + PALETTES.map { it.second }
 
-        /** The largest setup text: an ORBAT's 128 KiB, the palettes, the keys and the meta line. */
+        // The settings' key, after the palettes and only with a setting off its default; today stale hours alone.
+        private const val SETTINGS = "odmain_settings"
+        private const val STALE_HOURS_KEY = "stale_hours"
+        private val HOURS = Regex("[1-9][0-9]{0,2}")
+        private val KEYS = CONTENT_KEYS + SETTINGS
+
+        /** The largest setup text: an ORBAT's 128 KiB, the palettes, the settings, the keys and the meta line. */
         internal const val MAX_TEXT = 136 * 1024
 
         /** The list in use until one is accepted: the Finnish rifle company and the built-in favourites. */
         val BUILT_IN = Setup(Orbat.FINNISH_RIFLE_COMPANY, emptyMap(), null)
 
         /**
-         * What [format] wrote, or null unless it is exactly that: every key once and in order, a well-formed meta line
-         * whose checksum matches, if there is one, and no skipped line in any text.
+         * What [format] wrote, or null unless it is exactly that: every key once and in order, the settings' key only
+         * with a setting off its default, a well-formed meta line whose checksum matches, if there is one, and no skipped
+         * line in any text. A setup without settings has every default: stale hours [STALE_HOURS_DEFAULT].
          */
         fun parse(text: String?): Setup? {
             if (text == null || text.length > MAX_TEXT) return null
@@ -131,7 +159,10 @@ class Setup(
             return if (valid) SetupMeta(version.toLong(), published.toLong(), publisher, setupId) to fields[5] else null
         }
 
-        /** The setup [values] hold, without checking a checksum: null on a skipped line, an oversized text or no ORBAT. */
+        /**
+         * The setup [values] hold, without checking a checksum: null on a skipped line, an oversized text, no ORBAT or
+         * settings that are not exactly what [format] writes.
+         */
         internal fun content(
             values: Map<String, String>,
             meta: SetupMeta?,
@@ -145,10 +176,19 @@ class Setup(
                     if (palette.skipped > 0 || (palette.entries.isEmpty() && text.isNotBlank())) return null
                     identity to palette
                 }
-            return Setup(orbat, palettes, meta)
+            val staleHours = staleHours(values[SETTINGS]) ?: return null
+            return Setup(orbat, palettes, meta, staleHours)
         }
 
-        // [canonical] text, split into its lines: every key once, in order, each followed by its own lines.
+        // The settings' text: none is every default; else the stale hours' one line, in range and off the default.
+        private fun staleHours(text: String?): Int? {
+            if (text == null) return STALE_HOURS_DEFAULT
+            val hours = text.removePrefix("$STALE_HOURS_KEY|").takeIf { it != text && HOURS.matches(it) }?.toInt()
+            return hours?.takeIf { it in STALE_HOURS && it != STALE_HOURS_DEFAULT }
+        }
+
+        // [canonical] text, split into its lines: every key once, in order, each followed by its own lines; the
+        // settings' key may be left out.
         internal fun fromCanonical(
             lines: List<String>,
             meta: SetupMeta?,
@@ -159,11 +199,11 @@ class Setup(
                 if ('|' in line) {
                     (current ?: return null).add(line)
                 } else {
-                    if (line != CONTENT_KEYS.getOrNull(texts.size)) return null
+                    if (line != KEYS.getOrNull(texts.size)) return null
                     current = mutableListOf<String>().also { texts[line] = it }
                 }
             }
-            if (texts.size != CONTENT_KEYS.size) return null
+            if (texts.size < CONTENT_KEYS.size) return null
             return content(texts.mapValues { it.value.joinToString("\n") }, meta)
         }
 

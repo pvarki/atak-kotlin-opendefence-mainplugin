@@ -38,7 +38,7 @@ internal object TemplateFiles {
         val written =
             try {
                 FileOutputStream(temp).use { out ->
-                    out.write(Setup(setup.orbat, setup.palettes, null).format().toByteArray(Charsets.UTF_8))
+                    out.write(setup.copy(meta = null).format().toByteArray(Charsets.UTF_8))
                     out.fd.sync()
                 }
                 temp.renameTo(file)

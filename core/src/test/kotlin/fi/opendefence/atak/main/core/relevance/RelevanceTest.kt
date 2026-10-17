@@ -23,6 +23,24 @@ class RelevanceTest {
     fun `stale after a day`() = assertEquals(24 * 60 * 60_000L, life)
 
     @Test
+    fun `an admin picks stale hours from five, and keeps any other the setup holds`() {
+        assertEquals(listOf(6, 12, 24, 48, 168), staleChoices())
+        assertEquals(listOf(6, 12, 24, 36, 48, 168), staleChoices(36, 24))
+        assertEquals(listOf(1, 6, 12, 24, 48, 168, 720), staleChoices(720, 1))
+        assertTrue(STALE_HOURS_CHOICES.all { it in STALE_HOURS } && STALE_HOURS_DEFAULT in STALE_HOURS_CHOICES)
+    }
+
+    @Test
+    fun `stale hours read in hours up to two days, then in whole days`() {
+        assertEquals(Age(6, AgeUnit.HOURS), staleAge(6))
+        assertEquals(Age(48, AgeUnit.HOURS), staleAge(48))
+        assertEquals(Age(7, AgeUnit.DAYS), staleAge(168))
+        assertEquals(Age(3, AgeUnit.DAYS), staleAge(72))
+        assertEquals(Age(50, AgeUnit.HOURS), staleAge(50))
+        assertEquals(Age(30, AgeUnit.DAYS), staleAge(720))
+    }
+
+    @Test
     fun `a time in the future counts as fresh`() = assertEquals(Freshness.FRESH, freshness(10_000, 0, life))
 
     @Test

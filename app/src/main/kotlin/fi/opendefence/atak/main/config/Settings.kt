@@ -15,7 +15,6 @@ import fi.opendefence.atak.main.core.palette.PaletteEntry
 import fi.opendefence.atak.main.core.palette.Recent
 import fi.opendefence.atak.main.core.palette.formatRecents
 import fi.opendefence.atak.main.core.palette.parseRecents
-import fi.opendefence.atak.main.core.relevance.STALE_HOURS_DEFAULT
 import fi.opendefence.atak.main.core.symbol.Echelon
 import fi.opendefence.atak.main.core.symbol.Equipment
 import fi.opendefence.atak.main.core.symbol.Graphic
@@ -91,8 +90,11 @@ internal class Settings(
         return Equipment.entries.firstOrNull { it.name == name }
     }
 
-    /** Hours until someone else's observation is stale: a day. Never a preference, which any preference import sets. */
-    fun staleHours(): Int = STALE_HOURS_DEFAULT
+    /**
+     * Hours until someone else's observation is stale: the published setup's, a day before one sets other. Never a
+     * preference, which any preference import sets.
+     */
+    fun staleHours(): Int = setups.current.staleHours
 
     /** Whether ODMain has put its tool on the toolbar once; after that, the toolbar is the user's. */
     fun pinned(): Boolean = read(false) { prefs.getBoolean(PINNED, false) }
