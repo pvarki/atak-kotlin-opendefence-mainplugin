@@ -21,20 +21,19 @@ import fi.opendefence.atak.main.send.DataSyncFeeds
  * Each unit's usual targets (owner decision 2), published with the setup under `odmain_send_to`: a line per unit, or
  * for every unit, naming a feed or an ATAK role. A unit's first line is its usual target, the next its alternative; a
  * unit without lines takes its nearest parent's. Add a line, or take one out; each change is one Undo step in the
- * admin's draft ([AdminDraft]).
+ * admin's draft ([AdminDraft]). It is a page of the admin [pane]; the pickers open as sheets over it.
  */
 internal class TargetsEditor(
     private val context: Context,
     private val look: Look,
     private val drafts: AdminDraft,
-) {
-    private var sheet: Dialog? = null
+    private val pane: AdminPane,
+) : AdminPage {
+    override fun title(): String = context.getString(R.string.targets_cell) // short, beside ‹ in the header
 
-    fun show() {
-        sheet?.dismiss()
+    override fun fill(body: LinearLayout) {
         val setup = drafts.draft.setup
         val orbat = setup.orbat
-        val body = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         body.addView(look.caption(context.getString(R.string.targets_hint)))
         val lines = setup.sendTo.lines
         lines.forEachIndexed { index, line ->
@@ -46,18 +45,16 @@ internal class TargetsEditor(
         }
         val buttons =
             listOf(
-                look.chip(context.getString(R.string.done), { sheet?.dismiss() }, Look.Kind.QUIET),
+                look.chip(context.getString(R.string.done), { pane.pop() }, Look.Kind.QUIET),
                 look.chip(context.getString(R.string.targets_add), ::add, Look.Kind.STRONG),
             )
         body.addView(look.grid(buttons, 2), look.rowParams())
-        sheet = look.sheet(ScrollView(context).apply { addView(body) }, WIDTH_DP, context.getString(R.string.targets_title))
     }
 
     // For which unit, or every unit; then the target.
     private fun add() {
         val sendTo = drafts.draft.setup.sendTo
         if (sendTo.lines.size >= SendTo.MAX_LINES) return toast(context.getString(R.string.targets_full, SendTo.MAX_LINES))
-        sheet?.dismiss()
         val orbat = drafts.draft.setup.orbat
         UnitPicker(context, look).show(orbat, null, context.getString(R.string.targets_every) to { target(null) }) { target(it.id) }
     }
@@ -102,7 +99,7 @@ internal class TargetsEditor(
             lines.size >= SendTo.MAX_LINES -> toast(context.getString(R.string.targets_full, SendTo.MAX_LINES))
             else -> change(SendTo(lines + line))
         }
-        show()
+        pane.refresh()
     }
 
     private fun remove(line: UnitTarget) {
@@ -113,7 +110,7 @@ internal class TargetsEditor(
             context.getString(R.string.targets_take_out),
         ) {
             change(SendTo(drafts.draft.setup.sendTo.lines - line))
-            show()
+            pane.refresh()
         }
     }
 

@@ -3,7 +3,6 @@ package fi.opendefence.atak.main.admin
 import android.app.Dialog
 import android.content.Context
 import android.widget.LinearLayout
-import android.widget.ScrollView
 import android.widget.Toast
 import com.atakmap.android.maps.MapView
 import fi.opendefence.atak.main.R
@@ -18,21 +17,21 @@ import fi.opendefence.atak.main.marker.SymbolPicker
 
 /**
  * The server's favourites, per affiliation: the types a popup offers first. Add a type by search, rename it, move it
- * up, take it out. Each change is one Undo step in the admin's draft ([AdminDraft]).
+ * up, take it out. Each change is one Undo step in the admin's draft ([AdminDraft]). It is a page of the admin [pane].
  */
 internal class FavouritesEditor(
     private val context: Context,
     private val look: Look,
     private val drafts: AdminDraft,
-) {
+    private val pane: AdminPane,
+) : AdminPage {
     private val labels = MarkerLabels(context)
     private var identity = Identity.HOSTILE
-    private var sheet: Dialog? = null
 
-    fun show() {
-        sheet?.dismiss()
+    override fun title(): String = context.getString(R.string.menu_favourites)
+
+    override fun fill(body: LinearLayout) {
         val palette = drafts.draft.setup.favourites(identity)
-        val body = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         val sides = IDENTITIES.map { labels.identity(it) to labels.colour(it) }
         body.addView(look.segmented(sides, IDENTITIES.indexOf(identity)) { switch(IDENTITIES[it]) })
         palette.entries.forEachIndexed { index, entry ->
@@ -40,16 +39,15 @@ internal class FavouritesEditor(
         }
         val buttons =
             listOf(
-                look.chip(context.getString(R.string.done), { sheet?.dismiss() }, Look.Kind.QUIET),
+                look.chip(context.getString(R.string.done), { pane.pop() }, Look.Kind.QUIET),
                 look.chip(context.getString(R.string.favourites_add), { add(palette) }, Look.Kind.STRONG),
             )
         body.addView(look.grid(buttons, 2), look.rowParams())
-        sheet = look.sheet(ScrollView(context).apply { addView(body) }, WIDTH_DP, context.getString(R.string.menu_favourites))
     }
 
     private fun switch(next: Identity) {
         identity = next
-        show()
+        pane.refresh()
     }
 
     // A type from the search; its name is the symbol table's, shortened to fit a button, and the admin can rename it.
@@ -157,7 +155,7 @@ internal class FavouritesEditor(
             setup.favourites(identity).entries != shown.entries -> toast(R.string.config_changed)
             !drafts.change(setup.copy(palettes = setup.palettes + (identity to kept))) -> toast(R.string.builder_not_saved)
         }
-        show()
+        pane.refresh()
     }
 
     private fun toast(text: Int) = Toast.makeText(MapView.getMapView().context, context.getString(text), Toast.LENGTH_SHORT).show()

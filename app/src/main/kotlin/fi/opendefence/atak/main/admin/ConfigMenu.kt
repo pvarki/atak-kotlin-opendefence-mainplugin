@@ -3,9 +3,7 @@ package fi.opendefence.atak.main.admin
 import android.app.Dialog
 import android.content.Context
 import android.graphics.drawable.Drawable
-import android.view.View
 import android.widget.LinearLayout
-import android.widget.ScrollView
 import android.widget.Toast
 import com.atakmap.android.maps.MapView
 import fi.opendefence.atak.main.R
@@ -33,6 +31,7 @@ import fi.opendefence.atak.main.marker.Pen
 import fi.opendefence.atak.main.marker.told
 import fi.opendefence.atak.main.server.BoundServer
 import gov.tak.api.commons.graphics.Bitmap
+import gov.tak.api.ui.IHostUIService
 import gov.tak.api.ui.ToolbarItem
 import gov.tak.api.ui.ToolbarItemAdapter
 import gov.tak.platform.marshal.MarshalManager
@@ -41,12 +40,17 @@ import java.text.DateFormat
 import java.util.Date
 
 /**
- * ODMain in ATAK's menu: how the map looks on this device, and, only for those the TAK server calls admin, the server's
- * setup, which an admin builds here on a private draft (the ORBAT, the favourites, the stale hours and each unit's usual
- * targets) and publishes to every phone through the TAK server. Opening it ends draw mode and the pen, so no tap meant for the menu places a mark.
+ * ODMain in ATAK's menu, on a pane of its own ([AdminPane]): how the map looks on this device, and, only for those the
+ * TAK server calls admin, the server's setup, which an admin builds here on a private draft (the ORBAT, the favourites,
+ * the stale hours and each unit's usual targets) and publishes to every phone through the TAK server. The menu is the
+ * pane's first page; the ORBAT builder, the favourites, the usual targets and the import list are pages over it.
+ * Opening it ends draw mode and the pen, so no tap meant for the menu places a mark.
  */
 internal class ConfigMenu(
     private val context: Context,
+    ui: IHostUIService?,
+    /** Whether draw mode, the pen, the fire editor or a sheet has the screen: Back is theirs then. */
+    busy: () -> Boolean,
     private val engine: MarkerEngine,
     private val settings: Settings,
     private val dimmer: MapDimmer,
@@ -63,14 +67,27 @@ internal class ConfigMenu(
 ) {
     private val look = engine.look
     private val labels = MarkerLabels(context)
-    private var sheet: Dialog? = null
     private var adminSection: LinearLayout? = null
     private var serverSection: LinearLayout? = null
 
+    private val menu =
+        object : AdminPage {
+            override fun title(): String = context.getString(R.string.app_name)
+
+            override fun fill(body: LinearLayout) = fillMenu(body)
+        }
+    private val pane = AdminPane(context, look, ui, busy, menu)
+    private val imports =
+        object : AdminPage {
+            override fun title(): String = context.getString(R.string.menu_import_title)
+
+            override fun fill(body: LinearLayout) = fillImport(body)
+        }
+
     // One draft and one builder while ODMain runs, so the builder opens where the admin left it.
     private val drafts by lazy { AdminDraft(store, settings::inUse) { toast(context.getString(R.string.builder_not_read)) } }
-    private val builder by lazy { UnitBuilder(context, look, settings, drafts, publisher, ::open) }
-    private val targets by lazy { TargetsEditor(context, look, drafts) }
+    private val builder by lazy { UnitBuilder(context, look, settings, drafts, publisher, pane) }
+    private val targets by lazy { TargetsEditor(context, look, drafts, pane) }
 
     val toolbarItem: ToolbarItem =
         ToolbarItem
@@ -86,25 +103,39 @@ internal class ConfigMenu(
 
     init {
         // After each fetch: a new setup shows in the admin section, and another server waiting to be used shows here.
-        sync.fetched = {
-            serverSection?.let(::showServer)
-            adminSection?.let(::showAdmin)
-        }
+        sync.fetched = ::menuChanged
     }
 
     fun stop() {
-        sheet?.dismiss()
-        sheet = null
+        pane.stop()
         adminSection = null
         serverSection = null
     }
 
+    // The pane where the admin left it, or on the menu; the admin check and the setup are asked again each time.
     private fun open() {
-        stop()
         drawMode.stop()
         pen.stop()
         discover(handoffs.registry) // heals a family plugin's offer missed earlier
-        val body = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        admin.refresh(::adminAnswered)
+        sync.fetch()
+        pane.show()
+    }
+
+    // The admin check's answer: no admin page outlives a no, and the menu shows the answer if it is on top.
+    private fun adminAnswered(shows: Boolean) {
+        if (!shows) pane.home()
+        menuChanged()
+    }
+
+    // A new setup, the admin check's answer or another server: the menu shows them if it is the page on top.
+    private fun menuChanged() {
+        if (!pane.shows(menu)) return
+        serverSection?.let(::showServer)
+        adminSection?.let(::showAdmin)
+    }
+
+    private fun fillMenu(body: LinearLayout) {
         body.addView(look.caption(context.getString(R.string.menu_map).uppercase()))
         val dim = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         showDim(dim)
@@ -125,9 +156,6 @@ internal class ConfigMenu(
         showAdmin(section)
         body.addView(section)
         adminSection = section
-        admin.refresh { adminSection?.let(::showAdmin) }
-        sync.fetch()
-        sheet = look.sheet(ScrollView(context).apply { addView(body) }, WIDTH_DP, context.getString(R.string.app_name))
     }
 
     // The server's configuration, for admins only: Deploy App's promote makes one, and TAK says so.
@@ -163,7 +191,7 @@ internal class ConfigMenu(
                     } else {
                         context.getString(R.string.menu_built_in)
                     },
-                    { edit { builder.show() } },
+                    { pane.push(builder) },
                     selected = ownOrbat || pending > 0,
                 ),
                 look.cell(
@@ -173,7 +201,7 @@ internal class ConfigMenu(
                     } else {
                         context.getString(if (ownFavourites) R.string.menu_set else R.string.menu_built_in)
                     },
-                    { edit { FavouritesEditor(context, look, drafts).show() } },
+                    { pane.push(FavouritesEditor(context, look, drafts, pane)) },
                     selected = ownFavourites || favouritesPending > 0,
                 ),
             )
@@ -189,7 +217,7 @@ internal class ConfigMenu(
             look.cell(
                 context.getString(R.string.targets_cell),
                 targetsValue,
-                { edit { targets.show() } },
+                { pane.push(targets) },
                 selected =
                     lines > 0 || targetsPending,
             )
@@ -198,14 +226,14 @@ internal class ConfigMenu(
         val publish =
             look.chip(
                 publisher.label(drafts),
-                { publisher.ask(drafts) { adminSection?.let(::showAdmin) } },
+                { publisher.ask(drafts, ::menuChanged) },
                 Look.Kind.STRONG,
                 enabled = publisher.publishable(drafts),
             )
         section.addView(publish, look.rowParams())
         val actions =
             listOf(
-                look.chip(context.getString(R.string.menu_import), { edit(::chooseImport) }),
+                look.chip(context.getString(R.string.menu_import), { pane.push(imports) }),
                 look.chip(context.getString(R.string.menu_export), ::export),
             )
         section.addView(look.grid(actions, 2))
@@ -242,14 +270,14 @@ internal class ConfigMenu(
                 // Only the server shown: one that took its place since is asked about in its own right.
                 if (bound.rebind(pending.connectString)) {
                     sync.fetch()
-                    admin.refresh { adminSection?.let(::showAdmin) }
+                    admin.refresh(::adminAnswered)
                 }
                 showServer(section)
             })
         section.addView(use, look.rowParams())
     }
 
-    // The wash-out control in [row], redrawn there on each tap: the sheet stays, so no tap falls through to the map.
+    // The wash-out control in [row], redrawn there on each tap: the pane stays, so no tap falls through to the map.
     private fun showDim(row: LinearLayout) {
         val levels = DIM_LEVELS.map { (if (it == 0) context.getString(R.string.off) else "$it %") to Look.LIGHT }
         val current = DIM_LEVELS.indexOf(settings.dim()).coerceAtLeast(0)
@@ -277,37 +305,25 @@ internal class ConfigMenu(
         )
     }
 
-    // An editor on its own sheet; this one closes behind it.
-    private fun edit(editor: () -> Unit) {
-        stop()
-        editor()
-    }
-
     // The draft as a template file, for the admin alone: a file does nothing on any phone.
     private fun export() {
         val file = TemplateFiles.export(drafts.draft.setup, engine.stamp().trimEnd('-'))
         toast(if (file == null) context.getString(R.string.menu_export_failed) else context.getString(R.string.menu_exported, file.path))
     }
 
-    private fun chooseImport() {
-        lateinit var list: Dialog
+    // The template files in ATAK's export folder, newest first as TemplateFiles lists them; a tap asks before it fills.
+    private fun fillImport(body: LinearLayout) {
         val files = TemplateFiles.candidates()
-        val body = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         if (files.isEmpty()) body.addView(look.caption(context.getString(R.string.menu_no_templates)))
         val date = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
         files.forEach { file ->
-            val row =
-                look.cell(date.format(Date(file.lastModified())), file.name, {
-                    list.dismiss()
-                    confirmImport(file)
-                })
-            body.addView(row, look.rowParams())
+            body.addView(look.cell(date.format(Date(file.lastModified())), file.name, { confirmImport(file) }), look.rowParams())
         }
-        body.addView(look.cancel { list.dismiss() }, look.rowParams())
-        list = look.sheet(ScrollView(context).apply { addView(body) }, WIDTH_DP, context.getString(R.string.menu_import))
+        body.addView(look.cancel { pane.pop() }, look.rowParams())
     }
 
-    // What the template holds, before it fills the draft: one Undo step there, nothing on any other phone.
+    // What the template holds, before it fills the draft: one Undo step there, nothing on any other phone. Filled, the
+    // builder takes the import list's place, so ‹ goes back to the menu.
     private fun confirmImport(file: File) {
         val setup = TemplateFiles.read(file) ?: return toast(context.getString(R.string.menu_not_template))
         val favourites = Identity.entries.sumOf { setup.palette(it).entries.size }
@@ -331,12 +347,13 @@ internal class ConfigMenu(
                         look.chip(context.getString(R.string.menu_fill), {
                             confirm.dismiss()
                             if (!drafts.change(setup)) toast(context.getString(R.string.builder_not_saved))
-                            builder.show(context.getString(R.string.menu_filled, file.name))
+                            builder.tell(context.getString(R.string.menu_filled, file.name))
+                            pane.replace(builder)
                         }, Look.Kind.STRONG),
                     )
                 addView(look.grid(buttons, 2), look.rowParams())
             }
-        confirm = look.sheet(body, WIDTH_DP, context.getString(R.string.menu_import))
+        confirm = look.sheet(body, WIDTH_DP, context.getString(R.string.menu_import_title))
     }
 
     private fun toast(text: String) = Toast.makeText(MapView.getMapView().context, text, Toast.LENGTH_LONG).show()
@@ -348,7 +365,7 @@ internal class ConfigMenu(
         private val DIM_LEVELS = listOf(0, 25, 50, 75)
         private const val METRES_PER_KM = 1_000
 
-        // The marks an offer takes, as WORKS WITH lists them: the enemy first.
+        // The import confirm sheet's width.
         private const val WIDTH_DP = 400
     }
 }

@@ -158,6 +158,7 @@
     <string name="menu_favourites">Favourites</string>
     <string name="menu_set">Set</string>
     <string name="menu_import">Import…</string>
+    <string name="menu_import_title">Import</string>
     <string name="menu_export">Export</string>
     <string name="menu_hint">Your changes stay in your draft on this device until you publish them. Publish replaces everyone’s ORBAT, favourites, stale time and usual targets on this TAK server. Export saves the draft as a template file in ATAK’s export folder, for you alone: it does nothing on other phones. Import fills your draft from one.</string>
     <string name="menu_export_failed">Could not write the template file</string>
@@ -174,8 +175,7 @@
         <item quantity="other">%1$d lines</item>
     </plurals>
     <string name="targets_none">None · last used</string>
-    <string name="targets_title">Usual targets · published with the setup</string>
-    <string name="targets_hint">A unit’s first line is its usual target, the next one its alternative. A unit without lines takes its nearest parent’s, else Every unit’s.</string>
+    <string name="targets_hint">Published with the setup. A unit’s first line is its usual target, the next one its alternative. A unit without lines takes its nearest parent’s, else Every unit’s.</string>
     <string name="targets_usual">usual</string>
     <string name="targets_alternative">alternative</string>
     <string name="targets_line">%1$s → %2$s</string>

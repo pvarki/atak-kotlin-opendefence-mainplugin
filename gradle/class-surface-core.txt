@@ -160,6 +160,7 @@ java/util/List.indexOf
 java/util/List.isEmpty
 java/util/List.iterator
 java/util/List.listIterator
+java/util/List.remove
 java/util/List.set
 java/util/List.size
 java/util/List.subList

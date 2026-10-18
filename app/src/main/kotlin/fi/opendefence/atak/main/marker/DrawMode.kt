@@ -264,17 +264,18 @@ internal class DrawMode(
 /**
  * BACK as ATAK's own tools take it: the map hears the keys before any view does, and a drop-down that asks to close
  * before a tool, such as ATAK's list of overlapping marks, has BACK first. [then] runs as BACK is let go; the press is
- * taken too, so nothing else acts on it.
+ * taken too, so nothing else acts on it. While [active] says no, BACK goes on to the next listener, then to ATAK.
  */
 internal class BackKey(
     private val then: () -> Unit,
+    private val active: () -> Boolean = { true },
 ) : View.OnKeyListener {
     override fun onKey(
         v: View,
         keyCode: Int,
         event: KeyEvent,
     ): Boolean {
-        if (keyCode != KeyEvent.KEYCODE_BACK || DropDownManager.getInstance().shouldCloseFirst()) return false
+        if (keyCode != KeyEvent.KEYCODE_BACK || !active() || DropDownManager.getInstance().shouldCloseFirst()) return false
         if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) then()
         return true
     }

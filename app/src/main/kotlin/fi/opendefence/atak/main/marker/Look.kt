@@ -57,6 +57,9 @@ internal class Look(
     private val open = mutableListOf<View>()
     private val titles = HashMap<Dialog, TextView>()
 
+    // Views outside a sheet whose taps are guarded as a sheet's are: a pane whose page changes under the finger.
+    private val guarded = mutableListOf<View>()
+
     // When a tap on a sheet last did something, or a sheet opened: the second tap of a double tap lands on what the
     // first one opened, wherever that tap was.
     private var tappedAt = 0L
@@ -196,21 +199,64 @@ internal class Look(
                 grabber,
                 LinearLayout.LayoutParams(dp(GRABBER_WIDTH_DP), dp(GRABBER_HEIGHT_DP)).apply { gravity = Gravity.CENTER_HORIZONTAL },
             )
-            val words = context.getString(R.string.close) // the plugin's words, not the button's context
-            val cross =
-                chip(CROSS, close, Kind.QUIET).apply {
-                    contentDescription = words
-                    setPadding(0, 0, 0, 0)
-                }
             val row =
                 LinearLayout(context).apply {
                     gravity = Gravity.CENTER_VERTICAL
                     minimumHeight = dp(TARGET_DP)
                     addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-                    addView(cross, LinearLayout.LayoutParams(dp(TARGET_DP), dp(TARGET_DP)))
+                    addView(cross(close), LinearLayout.LayoutParams(dp(TARGET_DP), dp(TARGET_DP)))
                 }
             addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
+
+    // ✕, which [close]s a sheet or a pane, named for TalkBack.
+    private fun cross(close: () -> Unit): Button {
+        val words = context.getString(R.string.close) // the plugin's words, not the button's context
+        return chip(CROSS, close, Kind.QUIET).apply {
+            contentDescription = words
+            setPadding(0, 0, 0, 0)
+        }
+    }
+
+    /**
+     * The header of a page in ATAK's pane, one row: ‹ and the title of the page before, [back], when there is one,
+     * which runs [onBack]; then [title] as a sheet's (caption, upper case, muted) and ✕, which [close]s the pane.
+     */
+    fun paneHeader(
+        title: String,
+        back: String?,
+        onBack: () -> Unit,
+        close: () -> Unit,
+    ): View =
+        LinearLayout(context).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(TARGET_DP)
+            back?.let { addView(chip("‹ $it", onBack, Kind.QUIET).apply { maxLines = 1 }) }
+            val heading =
+                caption(title.uppercase()).apply {
+                    maxLines = 2 // a page's title is short; a long one is cut, never the header taller
+                    ellipsize = TextUtils.TruncateAt.END
+                }
+            addView(heading, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            addView(cross(close), LinearLayout.LayoutParams(dp(TARGET_DP), dp(TARGET_DP)))
+        }
+
+    /** The background of ATAK's pane under a page: the sheet's colour, edge to edge, since no theme lies under it. */
+    fun paneBackground(): Drawable = ColorDrawable(SHEET)
+
+    /**
+     * Guards taps on [root] and everything in it as a sheet's are, until [unguard]: e.g. a pane's pages. Like a sheet
+     * opening, it arms the guard, so the second tap of a double tap that showed [root] does nothing on it.
+     */
+    fun guard(root: View) {
+        if (root !in guarded) guarded.add(root)
+        tappedAt = SystemClock.uptimeMillis()
+    }
+
+    /** Stops guarding [root], e.g. when its pane goes. */
+    fun unguard(root: View) {
+        guarded.remove(root)
+    }
 
     /** Whether any ODMain sheet is on screen. */
     val showing: Boolean get() = sheets.isNotEmpty()
@@ -846,11 +892,14 @@ internal class Look(
             setMargins(m, 0, m, 0)
         }
 
-    /** [then] on a tap; on a sheet, not within [TAP_GUARD_MS] of the last tap there or of a sheet opening. */
+    /**
+     * [then] on a tap; on a sheet or a [guard]ed view, not within [TAP_GUARD_MS] of the last tap there or of a sheet
+     * opening.
+     */
     private fun click(then: () -> Unit) =
         object : View.OnClickListener {
             override fun onClick(v: View) {
-                if (sheets.any { it.window?.peekDecorView() === v.rootView }) {
+                if (sheets.any { it.window?.peekDecorView() === v.rootView } || guarded.any { inside(v, it) }) {
                     val now = SystemClock.uptimeMillis()
                     if (now - tappedAt < TAP_GUARD_MS) return
                     tappedAt = now
@@ -858,6 +907,12 @@ internal class Look(
                 then()
             }
         }
+
+    // Whether [view] is [root] or lies in it.
+    private fun inside(
+        view: View,
+        root: View,
+    ): Boolean = generateSequence<Any>(view) { (it as? View)?.parent }.any { it === root }
 
     /**
      * [fill] with a touch ripple; null is transparent until pressed. [outlined] marks the current choice; [dashed] is

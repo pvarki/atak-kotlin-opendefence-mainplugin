@@ -3,7 +3,6 @@ package fi.opendefence.atak.main.admin
 import android.app.Dialog
 import android.content.Context
 import android.widget.LinearLayout
-import android.widget.ScrollView
 import android.widget.Toast
 import com.atakmap.android.maps.MapView
 import fi.opendefence.atak.main.R
@@ -20,8 +19,10 @@ import fi.opendefence.atak.main.marker.UnitLevel
  * - The dashed row adds the next unit, filled like its highest-numbered sibling or from a Finnish template; its ⋯
  *   adds something else.
  * - A row with › goes in; a row without one, and the card on top, open the unit's sheet.
- * - Every change is one Undo step in the admin's draft ([AdminDraft]), so a closed sheet or a restart loses nothing.
+ * - Every change is one Undo step in the admin's draft ([AdminDraft]), so a closed pane or a restart loses nothing.
  * - Nothing leaves this device until the admin publishes it ([Publisher]).
+ *
+ * It is a page of the admin [pane]; the pane's ‹ goes back to the menu.
  */
 internal class UnitBuilder(
     private val context: Context,
@@ -29,8 +30,9 @@ internal class UnitBuilder(
     private val settings: Settings,
     private val drafts: AdminDraft,
     private val publisher: Publisher,
-    private val back: () -> Unit,
-) : DraftEdits {
+    private val pane: AdminPane,
+) : DraftEdits,
+    AdminPage {
     private val levels = UnitLevel(context, look)
     override val orbat: Orbat get() = drafts.draft.setup.orbat
 
@@ -43,28 +45,14 @@ internal class UnitBuilder(
         }
     private var added: String? = null // outlined as new until the next change
     private var note: String? = null // what the last change did, until the next one
-    private var sheet: Dialog? = null
-    private var body: LinearLayout? = null
 
     /** How many changes the draft holds that this device does not use; a draft with none of its own follows first. */
     fun pending(): Int = drafts.changes()
 
-    /** Opens the builder; [said], when given, is what last changed the draft, e.g. an import. */
-    fun show(said: String? = null) {
-        said?.let {
-            added = null
-            note = it
-        }
-        if (sheet == null) {
-            val content = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-            body = content
-            sheet = look.sheet(ScrollView(context).apply { addView(content) }, WIDTH_DP, title(), onClose = ::closed)
-        }
-        render()
-    }
-
-    fun stop() {
-        sheet?.dismiss()
+    /** [said] is what last changed the draft, e.g. an import: the builder says so until the next change. */
+    fun tell(said: String) {
+        added = null
+        note = said
     }
 
     override fun apply(
@@ -106,14 +94,15 @@ internal class UnitBuilder(
         }
     }
 
-    private fun render() {
-        val body = body ?: return
-        body.removeAllViews()
+    // The pane draws the builder again, the count of changes too.
+    private fun render() = pane.refresh()
+
+    override fun fill(body: LinearLayout) {
         val orbat = orbat
         val at = orbat.unit(levelId) ?: orbat.root
         levelId = at?.id
         val pending = drafts.changes()
-        sheet?.let { look.retitle(it, title()) }
+        if (pending > 0) body.addView(look.caption(context.resources.getQuantityString(R.plurals.builder_pending, pending, pending)))
         levels.fill(
             body,
             orbat,
@@ -124,7 +113,6 @@ internal class UnitBuilder(
             selected = { it.id == at?.id || it.id == added },
             detail = { detail(orbat, at, it) },
             extra = at?.let(::ghost),
-            home = context.getString(R.string.app_name) to ::leave,
         )
         note?.let { body.addView(look.caption(it).apply { setTextColor(Look.ACCENT) }, look.rowParams()) }
         if (at?.parent == null) {
@@ -198,23 +186,8 @@ internal class UnitBuilder(
 
     private fun sheets() = TemplateSheets(context, look, this, settings)
 
-    // ORBAT, and how many changes the draft holds.
-    private fun title(): String {
-        val pending = drafts.changes()
-        val state = context.resources.getQuantityString(R.plurals.builder_pending, pending, pending).takeIf { pending > 0 }
-        return listOfNotNull(context.getString(R.string.menu_orbat), state).joinToString(" · ")
-    }
-
-    // From the top, ‹ goes back to the menu. Android Back closes the builder, which loses nothing.
-    private fun leave() {
-        stop()
-        back()
-    }
-
-    private fun closed() {
-        sheet = null
-        body = null
-    }
+    // Short, beside ‹ in the pane's header; how many changes the draft holds is the page's first line.
+    override fun title(): String = context.getString(R.string.menu_orbat)
 
     private fun undo() {
         added = null
@@ -277,8 +250,4 @@ internal class UnitBuilder(
         }
 
     private fun toast(text: String) = Toast.makeText(MapView.getMapView().context, text, Toast.LENGTH_SHORT).show()
-
-    private companion object {
-        const val WIDTH_DP = 380
-    }
 }

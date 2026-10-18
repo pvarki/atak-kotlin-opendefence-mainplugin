@@ -23,7 +23,6 @@ internal class UnitLevel(
      *   have ›.
      * - [selected] outlines a unit, [detail] is its muted note, and a unit not [enabled] is greyed out.
      * - [extra] is a row of the caller's, after the unit with that id, or after the last row for null.
-     * - [home] is a way out above the top.
      */
     fun fill(
         body: LinearLayout,
@@ -36,9 +35,8 @@ internal class UnitLevel(
         detail: (OrbatUnit) -> String? = { null },
         enabled: (OrbatUnit) -> Boolean = { true },
         extra: Pair<String?, View>? = null,
-        home: Pair<String, () -> Unit>? = null,
     ) {
-        crumbs(orbat, level, open, home)?.let { body.addView(it) }
+        crumbs(orbat, level, open)?.let { body.addView(it) }
         level?.let {
             body.addView(
                 look.row(it.symbol.sidc, it.designation, selected(it), { choose(it) }, null, detail(it)),
@@ -66,18 +64,14 @@ internal class UnitLevel(
 
     private fun indented() = look.rowParams().apply { marginStart = look.dp(INDENT_DP) } // under the unit they belong to
 
-    /** The units above [level], each a tap back up, and [home] before them; null when there is nothing to show. */
+    /** The units above [level], each a tap back up; null when there is nothing to show. */
     private fun crumbs(
         orbat: Orbat,
         level: OrbatUnit?,
         open: (OrbatUnit?) -> Unit,
-        home: Pair<String, () -> Unit>?,
     ): View? {
         val line = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
         val above = level?.let(orbat::ancestors).orEmpty()
-        if (home != null && above.isEmpty() && (level == null || orbat.root != null)) {
-            line.addView(look.chip("‹ ${home.first}", home.second, Look.Kind.QUIET))
-        }
         if (level != null && orbat.root == null) line.addView(look.chip("⌂", { open(null) }, Look.Kind.QUIET))
         above.forEachIndexed { i, unit ->
             if (line.childCount > 0) line.addView(look.caption("›"))

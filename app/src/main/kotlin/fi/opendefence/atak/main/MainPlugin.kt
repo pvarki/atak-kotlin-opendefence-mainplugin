@@ -134,6 +134,8 @@ class MainPlugin(
         menu =
             ConfigMenu(
                 context,
+                ui,
+                busy,
                 engine,
                 settings,
                 dimmer,
