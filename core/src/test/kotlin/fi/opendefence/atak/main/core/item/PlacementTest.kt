@@ -41,6 +41,15 @@ class PlacementTest {
     }
 
     @Test
+    fun `a title shows its name after the stamp, or a diamond when it has none`() {
+        assertEquals("T-72", titleOf("171242OCT26-T-72"))
+        assertEquals("T-72", titleOf("T-72"))
+        assertEquals("◆", titleOf("171242OCT26-  "))
+        assertEquals("◆", titleOf(" "))
+        assertEquals("◆", titleOf(null))
+    }
+
+    @Test
     fun `a mark name is short and plain`() {
         assertTrue(isMarkName("2.JOUK"))
         assertFalse(isMarkName("x".repeat(25)))

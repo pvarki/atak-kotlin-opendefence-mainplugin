@@ -10,7 +10,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import fi.opendefence.atak.main.R
 import fi.opendefence.atak.main.core.handoff.Offer
-import fi.opendefence.atak.main.core.item.splitStamp
+import fi.opendefence.atak.main.core.item.titleOf
 import fi.opendefence.atak.main.core.send.MyMark
 import fi.opendefence.atak.main.core.send.SendSheet
 import fi.opendefence.atak.main.core.send.SendState
@@ -78,11 +78,7 @@ internal class SendToSheet(
             if (one == null) {
                 context.resources.getQuantityString(R.plurals.send_title_many, marks.size, marks.size)
             } else {
-                engine
-                    .find(one.uid)
-                    ?.title
-                    ?.let { splitStamp(it).second }
-                    ?.takeIf { it.isNotBlank() } ?: UNNAMED
+                titleOf(engine.find(one.uid)?.title)
             }
         return context.getString(R.string.send_title, text)
     }
@@ -254,7 +250,6 @@ internal class SendToSheet(
     private companion object {
         const val WIDTH_DP = 400
         const val GAP_DP = 24
-        const val UNNAMED = "◆"
         const val HAND = "⌖"
         const val FEED = "▤"
         const val ROLE = "◎"

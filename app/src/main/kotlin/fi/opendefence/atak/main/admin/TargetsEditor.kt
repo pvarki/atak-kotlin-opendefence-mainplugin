@@ -84,7 +84,7 @@ internal class TargetsEditor(
             }, Look.Kind.QUIET)
         body.addView(other, look.rowParams())
         body.addView(look.caption(context.getString(R.string.targets_roles).uppercase()), look.rowParams())
-        Roles.OFFERED.forEach { role ->
+        Roles.ATAK.forEach { role ->
             body.addView(look.glyphRow(ROLE, role, null, { chosen(Target(TargetKind.ROLE, role)) }), look.rowParams())
         }
         body.addView(look.cancel { pick.dismiss() }, look.rowParams())

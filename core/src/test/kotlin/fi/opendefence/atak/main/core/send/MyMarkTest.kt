@@ -121,7 +121,7 @@ class MyMarkTest {
         }
         assertFailsWith<IllegalArgumentException> { mark(SendState.Handed("Fires")) }
         assertFailsWith<IllegalArgumentException> { RoleSend(listOf("Everyone"), setOf("ANDROID-1"), 0) }
-        assertEquals(listOf("Team Member"), RoleSend(listOf("Team Member"), setOf("ANDROID-1"), 0).roles, "an earlier send")
+        assertFailsWith<IllegalArgumentException> { RoleSend(listOf("Team Member"), setOf("ANDROID-1"), 0) }
         assertFailsWith<IllegalArgumentException> { RoleSend(listOf("HQ", "HQ"), setOf("ANDROID-1"), 0) }
         assertFailsWith<IllegalArgumentException> { RoleSend(emptyList(), setOf("ANDROID-1"), 0) }
         assertFailsWith<IllegalArgumentException> { RoleSend(listOf("HQ"), emptySet(), 0) }

@@ -114,7 +114,7 @@ internal class Sends(
         uids: List<String>,
         role: String,
     ): Int {
-        if (!Roles.isOffered(role) || !connected()) return 0
+        if (!Roles.isRole(role) || !connected()) return 0
         val phones = phones(role)
         if (phones.isEmpty()) return 0
         val now = System.currentTimeMillis()
@@ -142,7 +142,7 @@ internal class Sends(
     /** The phones online now per role Send to… offers that a known contact holds, by contact uid, this phone left out. */
     fun roles(): Map<String, List<String>> {
         val contacts = Contacts.getInstance() ?: return emptyMap()
-        return Roles.OFFERED
+        return Roles.ATAK
             .mapNotNull { role ->
                 contacts.getAllContactsWithRole(role).takeIf { it.isNotEmpty() }?.let { role to online(it) }
             }.toMap()

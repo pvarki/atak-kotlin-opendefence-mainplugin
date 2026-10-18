@@ -229,8 +229,9 @@ data class MilSymbol(
     }
 
     /**
-     * [modifier] toggled, each slot holding one at most: an indicator off, or on in place of the other indicators; a
-     * sector modifier off, or on in place of its sector's other one. A modifier the set cannot carry changes nothing.
+     * [modifier] toggled: an indicator on or off beside the others, since digit 8 carries any of HQ, task force and
+     * dummy together; a sector modifier off, or on in place of its sector's other one. A modifier the set cannot carry
+     * changes nothing.
      */
     fun toggled(modifier: Modifier): MilSymbol =
         when (modifier) {
@@ -238,7 +239,7 @@ data class MilSymbol(
                 when {
                     modifier !in set.indicators -> this
                     modifier in indicators -> copy(indicators = indicators - modifier)
-                    else -> copy(indicators = setOf(modifier))
+                    else -> copy(indicators = indicators + modifier)
                 }
             }
 

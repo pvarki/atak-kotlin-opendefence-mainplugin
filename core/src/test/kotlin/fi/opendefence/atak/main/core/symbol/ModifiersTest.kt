@@ -92,24 +92,28 @@ class ModifiersTest {
     }
 
     @Test
-    fun `a sector modifier replaces its sector's other one, and an indicator replaces the other indicators`() {
+    fun `a sector modifier replaces its sector's other one, and indicators combine`() {
         val unit = MilSymbol(Identity.HOSTILE, SymbolSet.LAND_UNIT, "121100")
         val wheeled = unit.toggled(WHEELED)
         assertEquals(setOf(WHEELED), wheeled.sectors)
         assertEquals(setOf(TRACKED), wheeled.toggled(TRACKED).sectors)
         assertEquals(setOf(TRACKED, ARMOURED), wheeled.toggled(TRACKED).toggled(ARMOURED).sectors)
         assertEquals(emptySet(), wheeled.toggled(WHEELED).sectors)
-        val tf = unit.toggled(HEADQUARTERS).toggled(TASK_FORCE)
-        assertEquals(setOf(TASK_FORCE), tf.indicators)
-        assertEquals("10061004001211000000", tf.sidc)
-        assertEquals(emptySet(), tf.toggled(TASK_FORCE).indicators)
-        assertEquals(setOf(TASK_FORCE), tf.toggled(WHEELED).indicators, "the slots are apart")
-        val both = unit.copy(indicators = setOf(HEADQUARTERS, TASK_FORCE))
-        assertEquals(both, parseSidc("10061006001211000000"), "an HQ task force from elsewhere still reads")
+        val both = unit.toggled(HEADQUARTERS).toggled(TASK_FORCE)
+        assertEquals(setOf(HEADQUARTERS, TASK_FORCE), both.indicators)
+        assertEquals("10061006001211000000", both.sidc, "an HQ task force")
+        assertEquals(both, parseSidc(both.sidc))
+        val all = both.toggled(FEINT_DUMMY)
+        assertEquals("10061007001211000000", all.sidc, "a dummy HQ task force: every combination is a digit")
+        assertEquals(all, parseSidc(all.sidc))
         assertEquals(setOf(TASK_FORCE), both.toggled(HEADQUARTERS).indicators)
-        assertEquals(setOf(FEINT_DUMMY), both.toggled(FEINT_DUMMY).indicators)
-        assertEquals(listOf(TASK_FORCE, ARMOURED, TRACKED), tf.toggled(TRACKED).toggled(ARMOURED).modifiers, "the cell's order")
-        assertEquals(listOf(HEADQUARTERS, TASK_FORCE), both.modifiers)
+        assertEquals(setOf(HEADQUARTERS, TASK_FORCE), both.toggled(WHEELED).indicators, "the sectors are apart")
+        assertEquals(
+            listOf(HEADQUARTERS, TASK_FORCE, ARMOURED, TRACKED),
+            both.toggled(TRACKED).toggled(ARMOURED).modifiers,
+            "the cell's order",
+        )
+        assertEquals(listOf(HEADQUARTERS, TASK_FORCE, FEINT_DUMMY), all.modifiers)
         assertEquals(emptyList(), unit.modifiers)
     }
 

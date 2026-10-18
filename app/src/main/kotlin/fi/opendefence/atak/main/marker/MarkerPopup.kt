@@ -390,7 +390,7 @@ internal class MarkerPopup(
                 set.ifEmpty { NONE },
                 ::chooseModifiers,
                 selected = set.isNotEmpty(),
-                lines = MODIFIER_LINES, // one for each slot
+                lines = MODIFIER_LINES, // up to five short words: the indicators, then a sector modifier in each sector
             )
         modifiers.visibility = if (symbol.offered.isNotEmpty()) View.VISIBLE else View.INVISIBLE
         val kitValue = equipment?.let(labels::equipment) ?: ownType
@@ -730,7 +730,7 @@ internal class MarkerPopup(
 
     /**
      * What is offered for the symbol's identity and set, the indicators, sector 1's and sector 2's each in rows of their
-     * own: a toggle, applied at once, that replaces the one set in its rows; OK closes.
+     * own: a toggle, applied at once. Indicators combine; a sector modifier replaces the one set in its rows. OK closes.
      */
     private fun chooseModifiers() {
         val body = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }

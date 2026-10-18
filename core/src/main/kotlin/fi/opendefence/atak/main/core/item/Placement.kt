@@ -66,5 +66,10 @@ private val STAMPED = Regex("([0-9]{6}(?:${MONTHS.joinToString("|")})[0-9]{2}-)(
  */
 fun splitStamp(title: String): Pair<String?, String> = STAMPED.matchEntire(title)?.groupValues?.let { it[1] to it[2] } ?: (null to title)
 
+/** A mark's [title] as the card and Send to… show it: its name after the stamp, or ◆ when it has none. */
+fun titleOf(title: String?): String = title?.let { splitStamp(it).second }?.takeIf { it.isNotBlank() } ?: UNNAMED
+
+private const val UNNAMED = "◆"
+
 /** A name the user gives a mark: up to 24 characters, none of them control or format characters. */
 fun isMarkName(text: String): Boolean = ConfigText.isLabel(text)

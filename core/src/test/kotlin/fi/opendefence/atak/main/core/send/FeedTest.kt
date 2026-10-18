@@ -41,15 +41,11 @@ class FeedTest {
     }
 
     @Test
-    fun `only ATAK's own roles count, and Send to offers them all but Team Member`() {
+    fun `only ATAK's own roles count, all but Team Member`() {
         assertTrue(Roles.isRole("HQ"))
         assertFalse(Roles.isRole("hq"))
         assertFalse(Roles.isRole("Everyone"))
+        assertFalse(Roles.isRole("Team Member"), "ATAK's default reaches nearly every phone")
         assertEquals("HQ", Roles.ATAK.first())
-        assertTrue(Roles.isRole("Team Member"), "an earlier send's record")
-        assertFalse(Roles.isOffered("Team Member"), "ATAK's default reaches nearly every phone")
-        assertTrue(Roles.isOffered("HQ"))
-        assertFalse(Roles.isOffered("Everyone"))
-        assertEquals(Roles.ATAK - "Team Member", Roles.OFFERED)
     }
 }

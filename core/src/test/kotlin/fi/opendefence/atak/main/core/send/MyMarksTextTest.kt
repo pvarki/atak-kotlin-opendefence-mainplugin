@@ -31,15 +31,6 @@ class MyMarksTextTest {
     private fun marks(list: List<MyMark>) = MyMarks().also { m -> list.forEach { m.restore(it) } }
 
     @Test
-    fun `a record of an earlier send to Team Member reads back, so its Undo still reaches each phone`() {
-        val mark =
-            MyMark("odmain-t", null, MarkKind.POINT, Identity.HOSTILE, t0, roles = RoleSend(listOf("Team Member"), setOf("ANDROID-1"), t0))
-        val back = MyMarksText.parse(MyMarksText.format(marks(listOf(mark))))
-        assertEquals(0, back.skipped)
-        assertEquals(listOf(mark), back.value.all)
-    }
-
-    @Test
     fun `every state, role send and spot reads back the same`() {
         val list =
             states.mapIndexed { i, state ->
@@ -104,6 +95,7 @@ class MyMarksTextTest {
                 line(5 to "H", 10 to "Fires"),
                 line(5 to "H", contact, name, 10 to "fi.example.fires"),
                 line(11 to "Everyone", 12 to "ANDROID-1", 13 to "$t0"),
+                line(11 to "Team Member", 12 to "ANDROID-1", 13 to "$t0"),
                 line(11 to "HQ", 12 to "ANDROID-1,ANDROID-1", 13 to "$t0"),
                 line(11 to "HQ", 12 to "ANDROID-1"),
                 line(11 to "HQ", 13 to "$t0"),

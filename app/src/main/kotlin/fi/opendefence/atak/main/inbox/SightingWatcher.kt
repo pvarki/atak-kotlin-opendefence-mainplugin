@@ -30,6 +30,7 @@ import fi.opendefence.atak.main.core.inbox.Shape
 import fi.opendefence.atak.main.core.inbox.Sighting
 import fi.opendefence.atak.main.core.inbox.Situation
 import fi.opendefence.atak.main.core.inbox.Standing
+import fi.opendefence.atak.main.core.item.ImportFrom
 import fi.opendefence.atak.main.core.item.Observation
 import fi.opendefence.atak.main.core.item.OdmainDetail
 import fi.opendefence.atak.main.core.relevance.lifetimeMs
@@ -121,14 +122,13 @@ internal class SightingWatcher(
                 val item = event.item ?: return
                 val uid = item.uid ?: return
                 val removed = event.type == MapEvent.ITEM_REMOVED
-                val from = event.extras?.getString(FROM)
-                // A copy from the network carries its event's uid as `from`, so an event with uid DataSync is not one.
-                val catchUp = event.type == MapEvent.ITEM_IMPORTED && from == DATA_SYNC && uid != DATA_SYNC
+                val from = event.extras?.getString(ImportFrom.KEY)
+                val catchUp = event.type == MapEvent.ITEM_IMPORTED && ImportFrom.isCatchUp(from, uid)
                 // A flood of friendly positions stops here, before anything is copied: only enemy candidates, items held,
                 // and what came through a feed (tagged by a notice, or fetched by Data Sync after offline time) go on.
                 val feed = catchUp || uid in tagged
                 if (uid !in known && (removed || !(feed || Sighting.isCandidate(item.type.orEmpty())))) return
-                val imported = event.type == MapEvent.ITEM_IMPORTED && from !in LOCAL_FROM
+                val imported = event.type == MapEvent.ITEM_IMPORTED && ImportFrom.isNetwork(from, uid)
                 MapView.getMapView()?.post(
                     object : Runnable {
                         override fun run() = if (removed) gone(uid) else seen(item, imported, catchUp)
@@ -414,11 +414,6 @@ internal class SightingWatcher(
         const val TICK_MS = 15_000L
         val EVENTS = listOf(MapEvent.ITEM_ADDED, MapEvent.ITEM_REFRESH, MapEvent.ITEM_IMPORTED, MapEvent.ITEM_REMOVED)
 
-        // ATAK's import extra: `internal` for this device's own dispatch, `StateSaver` and `MissionPackage` for what it
-        // restores here; a copy from the network carries its event's uid.
-        const val FROM = "from"
-        val LOCAL_FROM = setOf("internal", "StateSaver", "MissionPackage")
-        const val DATA_SYNC = "DataSync" // Data Sync's catch-up import after offline time
         const val TAGGED = 2_000
         const val MILSYM = "milsym"
         const val ODMAIN = "odmain."

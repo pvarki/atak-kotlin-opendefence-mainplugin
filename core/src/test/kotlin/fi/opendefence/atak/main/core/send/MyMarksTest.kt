@@ -170,15 +170,6 @@ class MyMarksTest {
     }
 
     @Test
-    fun `a mark an earlier build sent to Team Member can still go to an offered role`() {
-        marks.restore(
-            MyMark("odmain-1", null, MarkKind.POINT, Identity.HOSTILE, t0, roles = RoleSend(listOf("Team Member"), setOf("ANDROID-1"), t0)),
-        )
-        assertTrue(marks.sentToRoles("odmain-1", listOf("HQ"), listOf("ANDROID-2"), t0 + 1))
-        assertEquals(RoleSend(listOf("Team Member", "HQ"), setOf("ANDROID-1", "ANDROID-2"), t0 + 1), marks["odmain-1"]!!.roles)
-    }
-
-    @Test
     fun `Put back after a role Undo comes back sent to no role`() {
         place()
         marks.sentToRoles("odmain-1", listOf("HQ"), listOf("ANDROID-1", "ANDROID-2"), t0)

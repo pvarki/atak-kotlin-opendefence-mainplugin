@@ -91,7 +91,7 @@ data class SendSheet(
                         feedRows.filter { it.target.name !in adminNames }.sortedWith(A_TO_Z)
                 }
             val roleRows =
-                Roles.OFFERED
+                Roles.ATAK
                     .filter { it in roles && !(usual?.target?.kind == TargetKind.ROLE && usual.target.name == it) }
                     .map { context.row(Used(Target(TargetKind.ROLE, it))) }
             val alternative = mine.getOrNull(1)?.takeIf { usualRow?.mute != null }?.let { context.row(Used(it)) }

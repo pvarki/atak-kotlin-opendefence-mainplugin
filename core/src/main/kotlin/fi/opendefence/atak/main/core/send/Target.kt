@@ -46,7 +46,7 @@ data class Target(
         private fun valid(
             kind: TargetKind,
             name: String,
-        ): Boolean = if (kind == TargetKind.FEED) NetText.isFeedName(name, emptySet()) else Roles.isOffered(name)
+        ): Boolean = if (kind == TargetKind.FEED) NetText.isFeedName(name, emptySet()) else Roles.isRole(name)
     }
 }
 

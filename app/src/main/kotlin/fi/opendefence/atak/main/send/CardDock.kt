@@ -22,7 +22,7 @@ import fi.opendefence.atak.main.config.Settings
 import fi.opendefence.atak.main.core.PluginLog
 import fi.opendefence.atak.main.core.inbox.Point
 import fi.opendefence.atak.main.core.item.Remarks
-import fi.opendefence.atak.main.core.item.splitStamp
+import fi.opendefence.atak.main.core.item.titleOf
 import fi.opendefence.atak.main.core.send.Access
 import fi.opendefence.atak.main.core.send.Chip
 import fi.opendefence.atak.main.core.send.ChipState
@@ -553,11 +553,10 @@ internal class CardDock(
     private fun name(uid: String): Pair<String, String?> {
         val item = engine.find(uid)
         if (item != null) {
-            val title = item.title?.let { splitStamp(it).second }?.takeIf { it.isNotBlank() } ?: UNNAMED
-            names[uid] = title to item.getMetaString(MILSYM, null)
+            names[uid] = titleOf(item.title) to item.getMetaString(MILSYM, null)
             notes[uid] = Remarks.oneLine(item.remarks)
         }
-        return names[uid] ?: (UNNAMED to null)
+        return names[uid] ?: (titleOf(null) to null)
     }
 
     private fun click(then: () -> Unit) =
@@ -574,7 +573,6 @@ internal class CardDock(
         const val TARGET_DP = 44 // gloves
         const val FAINT = 0.35f
         const val CROSS = "✕"
-        const val UNNAMED = "◆"
         const val MILSYM = "milsym"
         const val TEXT = Color.WHITE
     }

@@ -7,6 +7,7 @@ import fi.opendefence.atak.main.config.Settings
 import fi.opendefence.atak.main.core.PluginLog
 import fi.opendefence.atak.main.core.inbox.MineNotice
 import fi.opendefence.atak.main.core.inbox.Point
+import fi.opendefence.atak.main.core.item.ImportFrom
 import fi.opendefence.atak.main.core.send.ContentKind
 import fi.opendefence.atak.main.core.send.FeedChange
 import fi.opendefence.atak.main.core.send.FeedTags
@@ -85,11 +86,11 @@ internal class Mine(
             override fun onMapEvent(event: MapEvent) {
                 val item = event.item ?: return
                 val uid = item.uid?.takeIf { it in uids } ?: return
-                val from = event.extras?.getString(FROM)?.takeIf { it !in LOCAL_FROM } ?: return
+                val from = event.extras?.getString(ImportFrom.KEY)?.takeIf { ImportFrom.isNetwork(it, uid) } ?: return
                 val title = item.title
                 MapView.getMapView()?.post(
                     object : Runnable {
-                        override fun run() = imported(uid, from == DATA_SYNC, title)
+                        override fun run() = imported(uid, ImportFrom.isCatchUp(from, uid), title)
                     },
                 )
             }
@@ -207,11 +208,6 @@ internal class Mine(
     }
 
     private companion object {
-        // ATAK's import extra: `internal` for this device's own dispatch, `StateSaver` and `MissionPackage` for what it
-        // restores here; a copy from the network carries its event's uid, and Data Sync's catch-up `DataSync`.
-        const val FROM = "from"
-        val LOCAL_FROM = setOf("internal", "StateSaver", "MissionPackage")
-        const val DATA_SYNC = "DataSync"
         const val ATTRIBUTE_MS = 2_000L
         const val MAX_WAITING = 64
     }
