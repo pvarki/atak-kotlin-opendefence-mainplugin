@@ -23,6 +23,7 @@ import com.atakmap.android.maps.Polyline
 import com.atakmap.android.maps.Shape
 import com.atakmap.android.routes.Route
 import com.atakmap.android.routes.RouteMapReceiver
+import com.atakmap.android.util.ATAKUtilities
 import com.atakmap.coremap.cot.event.CotDetail
 import com.atakmap.coremap.cot.event.CotEvent
 import com.atakmap.coremap.cot.event.CotPoint
@@ -176,17 +177,18 @@ internal class MarkerEngine(
 
     /**
      * Puts [mark] at [at] on this map only, as one of [setId]'s items if it is part of a placement of several. Its uid
-     * on the map already, an ORBAT unit placed again, moves it, and its spot before is kept for Move back.
+     * on the map already, an ORBAT unit placed again, moves it, and its spot before is kept for Move back. It gets this
+     * device as its author unless its uid has one.
      */
     fun place(
         mark: Mark,
         at: GeoPoint,
         setId: String? = null,
     ) {
-        val before = (MapView.getMapView()?.rootGroup?.deepFindUID(mark.uid) as? PointMapItem)?.point
-        val previous = before?.let { Point(it.latitude, it.longitude) }?.takeIf { it.valid }
+        val held = find(mark.uid)
+        val previous = (held as? PointMapItem)?.point?.let { Point(it.latitude, it.longitude) }?.takeIf { it.valid }
         onSent?.invoke(mark.uid)
-        CotMapComponent.getInternalDispatcher().dispatch(event(mark, at))
+        CotMapComponent.getInternalDispatcher().dispatch(event(mark, at, authored = held?.hasMetaValue(PARENT_UID) != true))
         log.info("mark placed")
         onPlaced?.invoke(Placing(mark.uid, setId, MarkKind.POINT, mark.symbol.identity, previous, mark.symbol))
     }
@@ -218,6 +220,7 @@ internal class MarkerEngine(
         if (shape.symbol == null && !shape.closed) drawing.toggleMetaData("labels_on", true) // a plain line's name along it
         val observation = Observation(owner = shape.owner, unit = shape.unit)
         OdmainDetail.encode(observation).forEach { (k, v) -> drawing.setMetaString("odmain.$k", v) }
+        ATAKUtilities.setAuthorInformation(drawing) // this device, as ATAK's own drawing tools stamp a new shape
         // ponytail: ATAK draws the APP-6D graphic on its next camera move, here and on receivers; until then the outline.
         val event = CotEventFactory.createCotEvent(drawing)
         onSent?.invoke(shape.uid)
@@ -246,6 +249,7 @@ internal class MarkerEngine(
         route.setMetaBoolean("archive", true)
         remarks?.let { route.remarks = it }
         OdmainDetail.encode(Observation(owner = owner, unit = unit)).forEach { (k, v) -> route.setMetaString("odmain.$k", v) }
+        ATAKUtilities.setAuthorInformation(route) // this device, as ATAK's own route tool stamps a new route
         onSent?.invoke(uid)
         RouteMapReceiver.getInstance().routeGroup.addItem(route)
         route.persist(map.mapEventDispatcher, null, javaClass) // no extras: archived, and nothing sent
@@ -253,7 +257,7 @@ internal class MarkerEngine(
         onPlaced?.invoke(Placing(uid, setId, MarkKind.ROUTE, Identity.FRIEND, null, null))
     }
 
-    /** Changes the point [mark] to this, at [at], on this map only: its uid and placing stamp stay. */
+    /** Changes the point [mark] to this, at [at], on this map only: its uid, placing stamp and author stay. */
     fun update(
         mark: Mark,
         at: GeoPoint,
@@ -504,9 +508,11 @@ internal class MarkerEngine(
         return BitmapDrawable(context.resources, bitmap)
     }
 
+    // [mark] as CoT; [authored] adds this device as its author.
     private fun event(
         mark: Mark,
         at: GeoPoint,
+        authored: Boolean = false,
     ): CotEvent {
         val now = CoordinatedTime()
         val activity = mark.activity ?: mark.speed?.let { if (it.moving) Activity.MOVING else Activity.STATIONARY }
@@ -542,6 +548,7 @@ internal class MarkerEngine(
                     )
                 addChild(CotDetail(OdmainDetail.NAME).apply { OdmainDetail.encode(observation).forEach { (k, v) -> setAttribute(k, v) } })
                 addChild(CotDetail("archive")) // ATAK keeps archived items across restarts; marks must survive one
+                if (authored) addChild(author(now))
                 mark.remarks?.let { text -> addChild(CotDetail("remarks").apply { setInnerText(text) }) } // escaped as text
                 mark.heading?.let { course ->
                     addChild(
@@ -578,6 +585,22 @@ internal class MarkerEngine(
             )
         }
 
+    /**
+     * ATAK's standard author of a new point, the values `ATAKUtilities.setAuthorInformation` gives one: this device's
+     * uid, its device type, its callsign and [now]. ATAK keeps it through every later send and edit, and sends it again
+     * as `<creator>` too.
+     */
+    private fun author(now: CoordinatedTime): CotDetail {
+        val map = MapView.getMapView()
+        return CotDetail("link").apply {
+            setAttribute("uid", MapView.getDeviceUid())
+            setAttribute("type", map.mapData.getMetaString("deviceType", DEVICE_TYPE))
+            setAttribute("relation", "p-p")
+            map.deviceCallsign?.let { setAttribute("parent_callsign", it) }
+            setAttribute("production_time", now.toString())
+        }
+    }
+
     private fun modifier(
         code: String,
         value: String,
@@ -602,6 +625,8 @@ internal class MarkerEngine(
         const val TO_UIDS = "toUIDs" // ATAK's dispatch extra: the contacts it goes to
         const val DELETE = "t-x-d-d"
         const val ANY_TYPE = "a-u-G"
+        const val PARENT_UID = "parent_uid" // ATAK's meta for an item's author
+        const val DEVICE_TYPE = "a-f-G" // ATAK's default deviceType
     }
 }
 

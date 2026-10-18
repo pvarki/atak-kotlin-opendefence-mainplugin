@@ -7,6 +7,7 @@ import android.os.SystemClock
 import com.atakmap.android.contact.Contacts
 import com.atakmap.android.maps.MapView
 import fi.opendefence.atak.main.R
+import fi.opendefence.atak.main.core.inbox.Author
 import fi.opendefence.atak.main.core.inbox.Display
 import fi.opendefence.atak.main.core.inbox.FeedNames
 import fi.opendefence.atak.main.core.inbox.MineLine
@@ -271,7 +272,8 @@ internal class InboxText(
      * refuses it.
      */
     fun by(uid: String?): String? {
-        val name = uid?.let { Contacts.getInstance()?.getContactByUuid(it)?.name }?.let { NetText.shown(it, MAX_NAME) } ?: return null
+        val name =
+            uid?.let { Contacts.getInstance()?.getContactByUuid(it)?.name }?.let { NetText.shown(it, Author.MAX_NAME) } ?: return null
         return context.getString(R.string.by, Display.ellipsised(name, MAX_CALLSIGN))
     }
 
@@ -287,6 +289,5 @@ internal class InboxText(
         const val LOAD = 0.75f
         const val MAX_KEY = 40 // a 30-digit code, its kind and size
         const val MAX_CALLSIGN = 32 // shown, ellipsised
-        const val MAX_NAME = 64 // longer is refused
     }
 }

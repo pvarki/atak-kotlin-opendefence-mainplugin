@@ -12,7 +12,12 @@ Every item is an ordinary CoT event that plain ATAK, WinTAK and iTAK draw correc
 - the CoT `type` is the 2525C-derived type ATAK itself maps the symbol to, e.g. `a-h-G-U-C-I`;
 - points carry the APP-6D (2525D) code in `<__milicon id='…'/>`; lines and areas in `<__milsym id='…'/>`, with
   `<unitmodifier code='T'>…</unitmodifier>` children for names and designations;
-- ODMain's own fields go in one `<__odmain …/>` detail. A client that does not know it loses nothing it could draw.
+- ODMain's own fields go in one `<__odmain …/>` detail. A client that does not know it loses nothing it could draw;
+- a new item carries ATAK's own author, set once when ODMain creates it and never by an edit, as ATAK's own tools do.
+  A point gets `<link relation='p-p'/>` with `uid` this device's uid, `type` its device type (ATAK's `deviceType`),
+  `parent_callsign` and `production_time`, which ATAK sends on as `<link>` and `<creator>`; a line, an area or a route
+  gets `<creator uid type callsign time/>`. A uid that already has an author keeps it, and Data Sync rewrites a
+  point's author to its last publisher. Receivers take the author as the sender's word, a hint and never proof.
 
 ## Land unit codes (Enemy palette)
 

@@ -473,6 +473,7 @@ com/atakmap/android/maps/MapView.getDeviceCallsign
 com/atakmap/android/maps/MapView.getDeviceUid
 com/atakmap/android/maps/MapView.getHeight
 com/atakmap/android/maps/MapView.getLocationOnScreen
+com/atakmap/android/maps/MapView.getMapData
 com/atakmap/android/maps/MapView.getMapEventDispatcher
 com/atakmap/android/maps/MapView.getMapResolution
 com/atakmap/android/maps/MapView.getMapRotation
@@ -504,6 +505,8 @@ com/atakmap/android/maps/Marker.getTextColor
 com/atakmap/android/maps/Marker.setLabelPriority
 com/atakmap/android/maps/Marker.setSummary
 com/atakmap/android/maps/Marker.setTextColor
+com/atakmap/android/maps/MetaDataHolder2
+com/atakmap/android/maps/MetaDataHolder2.getMetaString
 com/atakmap/android/maps/PointMapItem
 com/atakmap/android/maps/PointMapItem.getPoint
 com/atakmap/android/maps/Polyline
@@ -607,6 +610,7 @@ com/atakmap/android/util/ATAKConstants
 com/atakmap/android/util/ATAKConstants.getPackageName
 com/atakmap/android/util/ATAKUtilities
 com/atakmap/android/util/ATAKUtilities.scaleToFit
+com/atakmap/android/util/ATAKUtilities.setAuthorInformation
 com/atakmap/android/util/IconUtilities
 com/atakmap/android/util/IconUtilities.encodeBitmap
 com/atakmap/android/util/IconUtilities.getBitmap
@@ -685,6 +689,7 @@ com/atakmap/coremap/maps/coords/GeoPointMetaData.wrap
 com/atakmap/coremap/maps/time/CoordinatedTime
 com/atakmap/coremap/maps/time/CoordinatedTime.<init>
 com/atakmap/coremap/maps/time/CoordinatedTime.addMinutes
+com/atakmap/coremap/maps/time/CoordinatedTime.toString
 com/atakmap/map/AtakMapView
 com/atakmap/map/AtakMapView$OnMapMovedListener
 com/atakmap/map/CameraController

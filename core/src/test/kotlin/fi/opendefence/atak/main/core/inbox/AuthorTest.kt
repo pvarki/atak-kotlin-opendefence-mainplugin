@@ -1,0 +1,111 @@
+package fi.opendefence.atak.main.core.inbox
+
+import fi.opendefence.atak.main.core.inbox.Author.How
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class AuthorTest {
+    private val alfa = "ANDROID-alfa"
+    private val hq = "ANDROID-hq"
+    private val cp = "ANDROID-cp"
+    private val contacts = mapOf(alfa to "ALFA-2", hq to "HQ", cp to "CP-1")
+    private val point = AuthorFacts(point = true)
+
+    private fun of(f: AuthorFacts) = Author.of(f)
+
+    @Test
+    fun `my own mark is mine whatever it carries, and this device as its parent is only named`() {
+        assertEquals(Author(How.YOU), of(point.copy(mine = true, owner = "ALFA-2", parentUid = alfa, contacts = contacts)))
+        val me = "ANDROID-me"
+        assertEquals(
+            Author(How.BY, Who("BEN")),
+            of(point.copy(parentUid = me, contacts = contacts + (me to "BEN"))),
+            "not in MyMarks: never you, but this device's callsign",
+        )
+    }
+
+    @Test
+    fun `the owner comes first, and the card names a sender who is someone else`() {
+        assertEquals(
+            Author(How.BY, Who("ALFA-2"), sentBy = Who("HQ")),
+            of(point.copy(owner = "ALFA-2", parentUid = hq, contacts = contacts)),
+            "HQ drew it on ALFA-2's behalf",
+        )
+        assertEquals(Author(How.BY, Who("ALFA-2")), of(point.copy(owner = "ALFA-2", parentUid = alfa, contacts = contacts)))
+        assertEquals(Author(How.BY, Who("ALFA-2")), of(point.copy(owner = "ALFA-2", parentUid = "ANDROID-x")), "no name to say")
+        assertEquals(
+            Author(How.BY, Who("ALFA-2")),
+            of(point.copy(owner = "ALFA-2", fromFeed = true, firstAdder = hq, parentUid = alfa, contacts = contacts)),
+            "an owner holds through feeds",
+        )
+    }
+
+    @Test
+    fun `an owner longer than a label, with a bar or that NetText refuses counts as none`() {
+        val parent = point.copy(parentUid = alfa, contacts = contacts)
+        listOf("x".repeat(25), "A|B", "ALFA 2").forEach {
+            assertEquals(Author(How.BY, Who("ALFA-2")), of(parent.copy(owner = it)), it)
+        }
+    }
+
+    @Test
+    fun `a line, an area or a route is by its parent, a feed or not`() {
+        val shape = AuthorFacts(point = false, parentUid = alfa, parentCallsign = "OLD-NAME", contacts = contacts)
+        assertEquals(Author(How.BY, Who("ALFA-2")), of(shape), "the live contact name over parent_callsign")
+        assertEquals(Author(How.BY, Who("ALFA-2")), of(shape.copy(fromFeed = true, firstAdder = hq)), "Data Sync leaves it")
+        assertEquals(Author(How.BY, Who("OLD-NAME")), of(shape.copy(contacts = emptyMap())), "no contact: its callsign")
+        assertEquals(Author(How.BY, Who(null)), of(shape.copy(parentCallsign = null, contacts = emptyMap())), "unknown")
+    }
+
+    @Test
+    fun `a point not from a feed is by its parent`() {
+        assertEquals(Author(How.BY, Who("BRAVO-1")), of(point.copy(parentUid = "ANDROID-b", parentCallsign = "BRAVO-1")))
+        assertEquals(Author(How.NONE), of(point.copy(parentCallsign = "BRAVO-1")), "a callsign without a uid says nothing")
+        assertEquals(Author(How.NONE), of(point))
+    }
+
+    @Test
+    fun `a feed point is by its first adder, and the card names a later changer`() {
+        val feed = point.copy(fromFeed = true, firstAdder = alfa, parentUid = hq, parentCallsign = "HQ-OLD", contacts = contacts)
+        assertEquals(Author(How.BY, Who("ALFA-2"), changedBy = Who("HQ")), of(feed), "HQ published it last")
+        assertEquals(Author(How.BY, Who("ALFA-2"), changedBy = Who("CP-1")), of(feed.copy(lastChanger = cp)), "the latest notice")
+        assertEquals(Author(How.BY, Who("ALFA-2")), of(feed.copy(parentUid = alfa)), "never changed by another")
+        assertEquals(Author(How.BY, Who("ALFA-2")), of(feed.copy(lastChanger = alfa)), "its adder changed it last")
+        assertEquals(Author(How.BY, Who("ALFA-2")), of(feed.copy(parentUid = null)))
+        assertEquals(
+            Author(How.BY, Who("ALFA-2"), changedBy = Who(null)),
+            of(feed.copy(lastChanger = "ANDROID-stranger")),
+            "a changer with no contact and not the parent is unknown",
+        )
+    }
+
+    @Test
+    fun `a first adder with no contact is named by parent_callsign only when it is the parent`() {
+        val feed = point.copy(fromFeed = true, firstAdder = "ANDROID-a", parentUid = "ANDROID-a", parentCallsign = "ALFA-2")
+        assertEquals(Author(How.BY, Who("ALFA-2")), of(feed))
+        assertEquals(
+            Author(How.BY, Who(null), changedBy = Who("BRAVO-1")),
+            of(feed.copy(parentUid = "ANDROID-b", parentCallsign = "BRAVO-1")),
+            "never another device's callsign",
+        )
+    }
+
+    @Test
+    fun `a feed point with no first add known is published by its parent`() {
+        val feed = point.copy(fromFeed = true, parentUid = hq, contacts = contacts)
+        assertEquals(Author(How.PUBLISHED_BY, Who("HQ")), of(feed))
+        assertEquals(Author(How.PUBLISHED_BY, Who("HQ")), of(feed.copy(firstAdder = "not a uid!")), "a bad uid counts as none")
+        assertEquals(Author(How.NONE), of(feed.copy(parentUid = null)))
+    }
+
+    @Test
+    fun `never a raw uid, and every name passes NetText`() {
+        assertEquals(Author(How.NONE), of(point.copy(parentUid = "bad uid", parentCallsign = "ALFA-2")), "a bad uid counts as none")
+        val refused = mapOf(alfa to "ALFA 2")
+        assertEquals(Author(How.BY, Who("ALFA-2")), of(point.copy(parentUid = alfa, parentCallsign = "ALFA-2", contacts = refused)))
+        assertEquals(Author(How.BY, Who(null)), of(point.copy(parentUid = alfa, parentCallsign = "ㅤ", contacts = refused)))
+        assertEquals(Author(How.BY, Who(null)), of(point.copy(parentUid = alfa, parentCallsign = "x".repeat(Author.MAX_NAME + 1))))
+        val longest = "x".repeat(Author.MAX_NAME)
+        assertEquals(Author(How.BY, Who(longest)), of(point.copy(parentUid = alfa, parentCallsign = longest)))
+    }
+}
