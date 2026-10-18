@@ -142,7 +142,7 @@ class MyMarks(
                 when (val s = mark.state) {
                     is SendState.Sending -> {
                         when {
-                            !online -> SendState.Queued(s.feed, s.at)
+                            !online -> SendState.Queued(s.feed)
                             now - s.at !in 0 until timeoutMs(mark) -> SendState.NotConfirmed(s.feed)
                             else -> null
                         }

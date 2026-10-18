@@ -24,42 +24,19 @@ data class ChipState(
     val muted: Boolean = false,
 )
 
-/** What the card's last line, under the mark's title and description, says. */
-enum class CardStatus {
-    /**
-     * A small amber NOT SENT, then its state's detail, if any: [MyMark.labelled], and not a role send before a feed.
-     */
-    NOT_SENT,
-
-    /** Its role send: the roles and phones it reached, with no receipt. */
-    ROLES,
-
-    /** Its state's own line, e.g. in a feed ✓, handed on, removed: anything else. */
-    STATE,
-}
-
-/** What the card's slot shows. */
-enum class Shape {
-    CARD,
-
-    /** Nothing for now: a sheet, the popup, draw mode or ATAK's radial is up. */
-    HIDDEN,
-    GONE,
-}
-
 /**
  * The card after Place, in the dock: it follows the mark placed last and says where it stands. A single-threaded state
- * machine on monotonic milliseconds (uptime): `:app` tells it what happens and draws [shape] and [chips]. It never times
- * out while its mark is on its way or not sent; once the mark is settled it leaves after [SETTLED_MS]. ✕ only closes it:
- * a mark not sent keeps its yellow NOT SENT label on the map (owner, 2026-10-18). Its chips ignore taps for [GUARD_MS]
- * after it appears or changes, and after a sheet closes, and are spent at the first tap until then.
+ * machine on monotonic milliseconds (uptime): `:app` tells it what happens and draws it while [showing], with [chips].
+ * It never times out while its mark is on its way or not sent; once the mark is settled it leaves after [SETTLED_MS].
+ * ✕ only closes it: a mark not sent keeps its yellow NOT SENT label on the map (owner, 2026-10-18). Its chips ignore
+ * taps for [GUARD_MS] after it appears or changes, and after a sheet closes, and are spent at the first tap until then.
  */
 class MarkCard {
     /** The mark the card follows. */
     var uid: String? = null
         private set
 
-    private var shape = Shape.GONE
+    private var open = false
     private var busy = false
     private var guardFrom = 0L
     private var spent = false
@@ -67,8 +44,8 @@ class MarkCard {
     private var settledAt: Long? = null
     private var putBackUntil: Long? = null
 
-    /** What the slot shows now. */
-    val shown: Shape get() = if (busy && shape != Shape.GONE) Shape.HIDDEN else shape
+    /** Whether the slot shows the card now: it is open, and no sheet, popup, draw mode or ATAK's radial is up. */
+    val showing: Boolean get() = open && !busy
 
     /** I placed [uid] at [now]: the card follows it, and Put back for the one before is gone. */
     fun placed(
@@ -76,7 +53,7 @@ class MarkCard {
         now: Long,
     ) {
         this.uid = uid
-        shape = Shape.CARD
+        open = true
         state = null
         settledAt = null
         putBackUntil = null
@@ -102,7 +79,7 @@ class MarkCard {
 
     /** Whether a tap on a chip at [now] counts: on the card, after the guard, and not spent. Then every chip is spent. */
     fun tap(now: Long): Boolean {
-        if (shown != Shape.CARD || !live(now)) return false
+        if (!showing || !live(now)) return false
         spent = true
         return true
     }
@@ -112,7 +89,7 @@ class MarkCard {
 
     /** ✕: the card goes, and Put back with it. */
     fun close() {
-        shape = Shape.GONE
+        open = false
         putBackUntil = null
     }
 
@@ -125,7 +102,7 @@ class MarkCard {
         mark: MyMark?,
     ) {
         if (putBackUntil?.let { now >= it } == true) putBackUntil = null
-        if (shape != Shape.CARD) return
+        if (!open) return
         if (mark == null || mark.uid != uid) {
             close()
             return
@@ -151,18 +128,6 @@ class MarkCard {
         const val GUARD_MS = 600L
         const val SETTLED_MS = 2 * 60_000L
         const val PUT_BACK_MS = 2 * 60_000L
-
-        /**
-         * The card's last line for [mark] (owner, 2026-10-18): NOT SENT, in place of 'only on this phone', while it is
-         * not sent, on its way included, until TAK confirms it, followed by what is under way; a role send before a feed
-         * keeps its own line, which says where it went; every other state its line.
-         */
-        fun status(mark: MyMark): CardStatus =
-            when {
-                mark.roles != null && mark.beforeFeed -> CardStatus.ROLES
-                mark.labelled -> CardStatus.NOT_SENT
-                else -> CardStatus.STATE
-            }
 
         /**
          * The chips for [mark], in the owner's order, Undo · Edit · Send to… · the usual target, with [access] read at

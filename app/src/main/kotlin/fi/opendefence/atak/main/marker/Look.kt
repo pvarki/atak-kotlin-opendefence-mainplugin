@@ -57,7 +57,7 @@ internal class Look(
     // The sheets on screen and their covers, the top one last.
     private val sheets = mutableListOf<Dialog>()
     private val open = mutableListOf<View>()
-    private val titles = HashMap<Dialog, (String) -> Unit>()
+    private val titles = HashMap<Dialog, TextView>()
 
     // Views outside a sheet whose taps are guarded as a sheet's are: a pane whose page changes under the finger.
     private val guarded = mutableListOf<View>()
@@ -112,10 +112,12 @@ internal class Look(
                 background = rounded(COVERED, 24)
                 visibility = View.GONE
             }
-        val heading = caption() // never cut, so a question in it reads whole
-        val shown = { text: String -> heading.text = if (headline) text else text.uppercase() }
-        if (headline) heading.setTextColor(TEXT)
-        shown(title.orEmpty())
+        // Never cut, so a question in it reads whole.
+        val heading =
+            caption(title.orEmpty()).apply {
+                isAllCaps = !headline
+                if (headline) setTextColor(TEXT)
+            }
         val header = header(heading) { dialog.cancel() }
         val card =
             LinearLayout(context).apply {
@@ -160,7 +162,7 @@ internal class Look(
         open.lastOrNull()?.visibility = View.VISIBLE
         open.add(cover)
         sheets.add(dialog)
-        titles[dialog] = shown
+        titles[dialog] = heading
         dialog.setOnDismissListener(
             object : DialogInterface.OnDismissListener {
                 override fun onDismiss(closed: DialogInterface) {
@@ -191,7 +193,7 @@ internal class Look(
         sheet: Dialog,
         title: String,
     ) {
-        titles[sheet]?.invoke(title)
+        titles[sheet]?.text = title
     }
 
     // A sheet's header: a grabber to pull it down by, then [title] and ✕, which [close]s it as Back does.
@@ -206,22 +208,35 @@ internal class Look(
                 grabber,
                 LinearLayout.LayoutParams(dp(GRABBER_WIDTH_DP), dp(GRABBER_HEIGHT_DP)).apply { gravity = Gravity.CENTER_HORIZONTAL },
             )
-            val row =
-                LinearLayout(context).apply {
-                    gravity = Gravity.CENTER_VERTICAL
-                    minimumHeight = dp(TARGET_DP)
-                    addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-                    addView(cross(close), LinearLayout.LayoutParams(dp(TARGET_DP), dp(TARGET_DP)))
-                }
-            addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            val wide = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            addView(titleRow(title, null, close), wide)
         }
 
-    // ✕, which [close]s a sheet or a pane, named for TalkBack.
-    private fun cross(close: () -> Unit): Button {
+    // A header's one row: [leading], if any, then [title] and ✕, which [close]s.
+    private fun titleRow(
+        title: TextView,
+        leading: View?,
+        close: () -> Unit,
+    ): LinearLayout =
+        LinearLayout(context).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(TARGET_DP)
+            leading?.let { addView(it) }
+            addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            addView(cross(close), LinearLayout.LayoutParams(dp(TARGET_DP), dp(TARGET_DP)))
+        }
+
+    /** ✕, which [close]s a sheet, a pane or a card on the map, named for TalkBack and as wide as a gloved finger. */
+    fun cross(
+        close: () -> Unit,
+        kind: Kind = Kind.QUIET,
+    ): Button {
         val words = context.getString(R.string.close) // the plugin's words, not the button's context
-        return chip(CROSS, close, Kind.QUIET).apply {
+        return chip(CROSS, close, kind).apply {
             contentDescription = words
             setPadding(0, 0, 0, 0)
+            minWidth = dp(TARGET_DP)
+            minimumWidth = dp(TARGET_DP)
         }
     }
 
@@ -234,19 +249,15 @@ internal class Look(
         back: String?,
         onBack: () -> Unit,
         close: () -> Unit,
-    ): View =
-        LinearLayout(context).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = dp(TARGET_DP)
-            back?.let { addView(chip("‹ $it", onBack, Kind.QUIET).apply { maxLines = 1 }) }
-            val heading =
-                caption(title.uppercase()).apply {
-                    maxLines = 2 // a page's title is short; a long one is cut, never the header taller
-                    ellipsize = TextUtils.TruncateAt.END
-                }
-            addView(heading, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            addView(cross(close), LinearLayout.LayoutParams(dp(TARGET_DP), dp(TARGET_DP)))
-        }
+    ): View {
+        val heading =
+            caption(title).apply {
+                isAllCaps = true
+                maxLines = 2 // a page's title is short; a long one is cut, never the header taller
+                ellipsize = TextUtils.TruncateAt.END
+            }
+        return titleRow(heading, back?.let { chip("‹ $it", onBack, Kind.QUIET).apply { maxLines = 1 } }, close)
+    }
 
     /** The background of ATAK's pane under a page: the sheet's colour, edge to edge, since no theme lies under it. */
     fun paneBackground(): Drawable = ColorDrawable(SHEET)
@@ -287,8 +298,8 @@ internal class Look(
             gravity = Gravity.CENTER
             maxLines = 2
             ellipsize = TextUtils.TruncateAt.END
-            minHeight = dp(44) // gloves
-            minimumHeight = dp(44)
+            minHeight = dp(TARGET_DP)
+            minimumHeight = dp(TARGET_DP)
             minWidth = 0
             minimumWidth = 0
             stateListAnimator = null // flat, no Material shadow
@@ -566,16 +577,19 @@ internal class Look(
         return ItemRow(view, title, caption, arrow, distance, dot)
     }
 
-    // One line of text at [sp], cut with an ellipsis.
-    private fun line(
+    /** [text] at [sp], in [rows] lines at most, cut with an ellipsis. */
+    fun line(
         sp: Float,
         colour: Int,
-        face: Typeface?,
+        face: Typeface? = null,
+        text: String = "",
+        rows: Int = 1,
     ) = TextView(context).apply {
+        this.text = text
         textSize = sp
         setTextColor(colour)
         face?.let { typeface = it }
-        maxLines = 1
+        maxLines = rows
         ellipsize = TextUtils.TruncateAt.END
     }
 
@@ -833,7 +847,7 @@ internal class Look(
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
             gravity = Gravity.CENTER_VERTICAL
-            height = dp(44) // gloves
+            height = dp(TARGET_DP)
             background = pressable(SURFACE, 12, outlined = set)
             setPadding(dp(12), 0, dp(12), 0)
             setOnClickListener(click(onClick))

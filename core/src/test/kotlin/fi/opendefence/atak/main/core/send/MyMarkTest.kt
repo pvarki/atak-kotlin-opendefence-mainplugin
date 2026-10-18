@@ -26,7 +26,7 @@ class MyMarkTest {
         listOf(
             SendState.Local,
             SendState.Sending(obs, now),
-            SendState.Queued(obs, now),
+            SendState.Queued(obs),
             SendState.InFeed(obs, now),
             SendState.NotConfirmed(obs),
             SendState.Changed(obs),
@@ -73,7 +73,7 @@ class MyMarkTest {
             listOf(
                 SendState.Local,
                 SendState.Sending(obs, now),
-                SendState.Queued(obs, now),
+                SendState.Queued(obs),
                 SendState.NotConfirmed(obs),
                 SendState.Changed(obs),
             ),
@@ -102,13 +102,6 @@ class MyMarkTest {
     fun `its feed is the one it is in, or may be in`() {
         assertEquals(listOf(obs, obs, obs, obs, obs, obs), every.mapNotNull { mark(it).feed })
         assertNull(mark(SendState.Removed(RemovedBy.ME, obs)).feed, "gone from it")
-    }
-
-    @Test
-    fun `enemy is hostile or unknown`() {
-        assertTrue(mark(identity = Identity.UNKNOWN).enemy)
-        assertFalse(mark(identity = Identity.FRIEND).enemy)
-        assertFalse(mark(identity = Identity.NEUTRAL).enemy)
     }
 
     @Test

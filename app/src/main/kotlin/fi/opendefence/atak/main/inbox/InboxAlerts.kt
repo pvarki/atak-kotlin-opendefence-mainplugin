@@ -5,13 +5,11 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.os.SystemClock
-import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.TextView
 import com.atakmap.android.maps.MapView
 import fi.opendefence.atak.main.R
 import fi.opendefence.atak.main.config.Settings
@@ -245,7 +243,7 @@ internal class InboxAlerts(
     private fun merged(
         title: String,
         line: String = "",
-    ): View = card(title, line, null, null, tap = openInbox)
+    ): View = card(title, line, null, null, openInbox)
 
     // One item new or changed in a feed, or 'n new from feeds · RECON 30 · PLAN 7'.
     private fun feedBanner(
@@ -292,8 +290,6 @@ internal class InboxAlerts(
         line: String,
         second: String?,
         icon: Drawable?,
-        /** A chip's label before ✕, e.g. Send to…, which does what a tap on the body does. */
-        action: String? = null,
         tap: () -> Unit,
     ): View {
         val guard = { action: () -> Unit ->
@@ -302,14 +298,11 @@ internal class InboxAlerts(
         val texts =
             LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
-                addView(text(title, TITLE_SP, Color.WHITE, MEDIUM))
-                if (line.isNotEmpty()) addView(text(line, CAPTION_SP, Look.MUTED, null))
-                second?.let { addView(text(it, CAPTION_SP, Look.MUTED, null)) }
+                addView(look.line(TITLE_SP, Color.WHITE, MEDIUM, title))
+                if (line.isNotEmpty()) addView(look.line(CAPTION_SP, Look.MUTED, text = line))
+                second?.let { addView(look.line(CAPTION_SP, Look.MUTED, text = it)) }
             }
-        val close = look.chip(CROSS, { guard(::hideNow) })
-        close.contentDescription = context.getString(R.string.close)
-        close.minWidth = look.dp(TARGET_DP)
-        close.minimumWidth = look.dp(TARGET_DP)
+        val close = look.cross({ guard(::hideNow) }, Look.Kind.PLAIN)
         return LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL
             background = look.card()
@@ -323,16 +316,6 @@ internal class InboxAlerts(
                 )
             }
             addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = look.dp(12) })
-            action?.let { label ->
-                addView(
-                    look.chip(label, {
-                        guard {
-                            hideNow()
-                            tap()
-                        }
-                    }),
-                )
-            }
             addView(close)
             setOnClickListener(
                 object : View.OnClickListener {
@@ -351,20 +334,6 @@ internal class InboxAlerts(
         hide.run()
     }
 
-    private fun text(
-        value: String,
-        sp: Float,
-        colour: Int,
-        face: Typeface?,
-    ) = TextView(context).apply {
-        text = value
-        textSize = sp
-        setTextColor(colour)
-        face?.let { typeface = it }
-        maxLines = 1
-        ellipsize = TextUtils.TruncateAt.END
-    }
-
     private companion object {
         const val CHECK_MS = 1_000L
         const val SHOW_MS = 15_000L
@@ -372,10 +341,8 @@ internal class InboxAlerts(
         const val TOP_FEEDS = 3
         const val STALE_BANNER_MS = 2 * 60_000L
         const val ICON_DP = 32
-        const val TARGET_DP = 44 // gloves
         const val TITLE_SP = 17f
         const val CAPTION_SP = 14f
-        const val CROSS = "✕"
         const val SEPARATOR = " · "
         const val EIGHTH = 45f
 

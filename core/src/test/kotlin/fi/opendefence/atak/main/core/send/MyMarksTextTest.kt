@@ -16,8 +16,8 @@ class MyMarksTextTest {
             SendState.Local,
             SendState.Sending(obs, t0),
             SendState.Sending(obs, t0, batch = true),
-            SendState.Queued(obs, t0),
-            SendState.Queued(obs, t0, t0 + 1),
+            SendState.Queued(obs),
+            SendState.Queued(obs, t0 + 1),
             SendState.InFeed(obs, t0),
             SendState.InFeed(obs, null),
             SendState.NotConfirmed(obs),
@@ -82,7 +82,8 @@ class MyMarksTextTest {
                 line(5 to "S", contact, 7 to "O\u202EBS", 8 to "$t0"),
                 line(5 to "S", contact, name, 8 to "$t0", 10 to "m"),
                 line(5 to "N", contact, name, 10 to "b"),
-                line(5 to "Q", contact, name, 8 to "$t0", 9 to "x"),
+                line(5 to "Q", contact, name, 9 to "x"),
+                line(5 to "Q", contact, name, 8 to "$t0"),
                 line(5 to "F", contact, name, 8 to "x"),
                 line(5 to "F", contact, name, 9 to "$t0"),
                 line(5 to "N", contact, name, 8 to "$t0"),
@@ -108,7 +109,7 @@ class MyMarksTextTest {
                 "x".repeat(9000),
             )
         bad.forEach { assertEquals(1, MyMarksText.parse(it).skipped, it) }
-        val fine = listOf(line(5 to "Q", contact, name, 8 to "$t0"), line(5 to "F", contact, name), line(5 to "X", 10 to "o"))
+        val fine = listOf(line(5 to "Q", contact, name, 9 to "$t0"), line(5 to "F", contact, name), line(5 to "X", 10 to "o"))
         fine.forEach { assertEquals(0, MyMarksText.parse(it).skipped, it) }
         assertEquals(1, MyMarksText.parse("$good\n$good").skipped, "a uid twice")
         assertEquals(0, MyMarksText.parse("\n$good\n").skipped, "blank lines")

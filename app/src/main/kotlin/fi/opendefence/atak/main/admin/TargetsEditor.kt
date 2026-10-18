@@ -43,12 +43,7 @@ internal class TargetsEditor(
             val title = context.getString(R.string.targets_line, unit(orbat, line.unit), line.target.name)
             body.addView(look.glyphRow(glyph, title, detail, { remove(line) }), look.rowParams())
         }
-        val buttons =
-            listOf(
-                look.chip(context.getString(R.string.done), { pane.pop() }, Look.Kind.QUIET),
-                look.chip(context.getString(R.string.targets_add), ::add, Look.Kind.STRONG),
-            )
-        body.addView(look.grid(buttons, 2), look.rowParams())
+        body.addView(look.chip(context.getString(R.string.targets_add), ::add, Look.Kind.STRONG), look.rowParams())
     }
 
     // For which unit, or every unit; then the target.

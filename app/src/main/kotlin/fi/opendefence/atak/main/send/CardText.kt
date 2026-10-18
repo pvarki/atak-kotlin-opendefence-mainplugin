@@ -2,8 +2,7 @@ package fi.opendefence.atak.main.send
 
 import android.content.Context
 import fi.opendefence.atak.main.R
-import fi.opendefence.atak.main.core.send.CardStatus
-import fi.opendefence.atak.main.core.send.MarkCard
+import fi.opendefence.atak.main.core.relevance.LabelStatus
 import fi.opendefence.atak.main.core.send.MyMark
 import fi.opendefence.atak.main.core.send.RemovedBy
 import fi.opendefence.atak.main.core.send.SendState
@@ -36,17 +35,16 @@ internal class CardText(
         locked: Boolean,
         overdue: Boolean,
     ): Line {
-        val roles = mark.roles
-        val status = MarkCard.status(mark)
-        if (status == CardStatus.ROLES && roles != null) {
+        // The map label's order: a role send before a feed says where it went, else NOT SENT until TAK confirms it.
+        val roles = mark.roles?.takeIf { mark.labelStatus is LabelStatus.Roles }
+        if (roles != null) {
             val phones = roles.uids.size
             return Line(context.resources.getQuantityString(R.plurals.card_roles, phones, roles.roles.joinToString(", "), phones), true)
         }
         val feed = mark.feed?.name
         val said = if (locked && feed != null) Line(text(R.string.card_locked, feed), amber = false) else state(mark, overdue)
-        val notSent = status == CardStatus.NOT_SENT
-        val words = listOfNotNull(text(R.string.not_sent).takeIf { notSent }, said?.text).joinToString(SEP)
-        return Line(words, amber = notSent || said?.amber == true)
+        val words = listOfNotNull(text(R.string.not_sent).takeIf { mark.labelled }, said?.text).joinToString(SEP)
+        return Line(words, amber = mark.labelled || said?.amber == true)
     }
 
     // Where [mark] stands, without NOT SENT; null when that is all there is to say.

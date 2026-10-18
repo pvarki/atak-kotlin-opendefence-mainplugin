@@ -39,10 +39,9 @@ sealed interface SendState {
         val batch: Boolean = false,
     ) : SendState
 
-    /** Queued by Data Sync while no TAK server is connected, since [since]; connected again since [connectedAt]. */
+    /** Queued by Data Sync while no TAK server is connected; connected again since [connectedAt]. */
     data class Queued(
         val feed: Feed,
-        val since: Long,
         val connectedAt: Long? = null,
     ) : SendState
 
@@ -126,9 +125,6 @@ data class MyMark(
         require(state !is SendState.Handed || Offer.isProvider(state.provider)) { "a provider id" }
     }
 
-    /** Hostile or unknown, as the Inbox counts them. */
-    val enemy: Boolean get() = identity == Identity.HOSTILE || identity == Identity.UNKNOWN
-
     /** The feed it went to or is going to, while it is or may be there. */
     val feed: Feed?
         get() =
@@ -200,7 +196,7 @@ data class MyMark(
         }
 
     companion object {
-        /** A send queued longer than this counts as not sent; connected this long without a notice, as not confirmed. */
+        /** Connected this long without a notice, a queued send is not confirmed. */
         const val QUEUED_MS = 10 * 60_000L
     }
 }

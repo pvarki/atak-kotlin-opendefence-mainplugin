@@ -26,7 +26,6 @@ import fi.opendefence.atak.main.marker.DrawMode
 import fi.opendefence.atak.main.marker.Look
 import fi.opendefence.atak.main.marker.MapDimmer
 import fi.opendefence.atak.main.marker.MarkerEngine
-import fi.opendefence.atak.main.marker.MarkerLabels
 import fi.opendefence.atak.main.marker.Pen
 import fi.opendefence.atak.main.marker.told
 import fi.opendefence.atak.main.server.BoundServer
@@ -66,7 +65,6 @@ internal class ConfigMenu(
     private val radiusChanged: () -> Unit,
 ) {
     private val look = engine.look
-    private val labels = MarkerLabels(context)
     private var adminSection: LinearLayout? = null
     private var serverSection: LinearLayout? = null
 
@@ -124,7 +122,7 @@ internal class ConfigMenu(
 
     // The admin check's answer: no admin page outlives a no, and the menu shows the answer if it is on top.
     private fun adminAnswered(shows: Boolean) {
-        if (!shows) pane.home()
+        if (!shows) pane.back()
         menuChanged()
     }
 
@@ -319,7 +317,6 @@ internal class ConfigMenu(
         files.forEach { file ->
             body.addView(look.cell(date.format(Date(file.lastModified())), file.name, { confirmImport(file) }), look.rowParams())
         }
-        body.addView(look.cancel { pane.pop() }, look.rowParams())
     }
 
     // What the template holds, before it fills the draft: one Undo step there, nothing on any other phone. Filled, the

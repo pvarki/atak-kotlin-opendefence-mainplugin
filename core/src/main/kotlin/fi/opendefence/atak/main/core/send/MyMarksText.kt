@@ -51,7 +51,7 @@ object MyMarksText {
         val times =
             when (s) {
                 is SendState.Sending -> listOf(s.at, null)
-                is SendState.Queued -> listOf(s.since, s.connectedAt)
+                is SendState.Queued -> listOf(null, s.connectedAt)
                 is SendState.InFeed -> listOf(s.confirmedAt, null)
                 is SendState.Removing -> listOf(s.at, null)
                 else -> listOf(null, null)
@@ -160,7 +160,7 @@ object MyMarksText {
         val second = if (t2.isEmpty()) null else time(t2) ?: return null
         return when (token) {
             "S" -> SendState.Sending(feed, at ?: return null, batch).takeIf { second == null }
-            "Q" -> SendState.Queued(feed, at ?: return null, second)
+            "Q" -> SendState.Queued(feed, second).takeIf { t1.isEmpty() }
             "F" -> if (t1.isEmpty()) SendState.InFeed(feed, null).takeIf { second == null } else at?.let { SendState.InFeed(feed, it) }
             "N" -> SendState.NotConfirmed(feed).takeIf { t1.isEmpty() && second == null }
             "C" -> SendState.Changed(feed).takeIf { t1.isEmpty() && second == null }

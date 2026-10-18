@@ -134,10 +134,7 @@ internal class InboxCard(
         val item = look.itemRow(icon(row), null) {}
         item.view.isClickable = false
         item.view.background = null
-        val close = look.chip(CROSS, guard(::stop))
-        close.contentDescription = context.getString(R.string.close)
-        close.minWidth = look.dp(TARGET_DP)
-        close.minimumWidth = look.dp(TARGET_DP)
+        val close = look.cross(guard(::stop), Look.Kind.PLAIN)
         val top =
             LinearLayout(context).apply {
                 gravity = Gravity.CENTER_VERTICAL
@@ -248,10 +245,8 @@ internal class InboxCard(
     private companion object {
         const val GUARD_MS = 500L
         const val ICON_DP = 32
-        const val TARGET_DP = 44 // gloves
         const val SIDE_DP = 96
         const val CARD_ROOM_DP = 560 // the card and the toolbar, kept clear above and below the fit
         const val CHIPS = 3
-        const val CROSS = "✕"
     }
 }

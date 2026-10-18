@@ -396,7 +396,6 @@ internal class InboxSheet(
 
     private companion object {
         const val WIDTH_DP = 400
-        const val CHEVRON = "›"
         const val ICON_DP = 32
         const val AGE_TICK_MS = 30_000L
         const val PILL_GUARD_MS = 400L

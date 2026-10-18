@@ -7,7 +7,6 @@ import android.widget.ScrollView
 import com.atakmap.android.maps.MapView
 import com.atakmap.android.menu.MapMenuReceiver
 import com.atakmap.android.toolbar.ToolManagerBroadcastReceiver
-import fi.opendefence.atak.main.core.sheet.PageStack
 import fi.opendefence.atak.main.marker.BackKey
 import fi.opendefence.atak.main.marker.Look
 import gov.tak.api.ui.IHostUIService
@@ -23,20 +22,20 @@ internal interface AdminPage {
 
 /**
  * ODMain's menu as one of ATAK's panes, like OpenDefence Voice's: half the screen beside the map, ATAK's handle above
- * it to hide it, and a stack of pages in it with the menu at the bottom (D5). The header's ‹ goes back a page and ✕
- * closes the pane. Back goes back a page too, unless draw mode, the pen, the fire editor or a sheet is [busy], or
- * ATAK's radial menu or a tool is open; on the menu, and on a pane hidden to its handle, it is ATAK's, which closes the
- * pane. Hidden to its handle, the pane keeps its pages; closed, it opens on the menu again. Everything else opens as a
- * sheet over it.
+ * it to hide it, and its pages in it (D5): the menu, and one page over it at most, as every page opens from the menu.
+ * The header's ‹ goes back to the menu and ✕ closes the pane. Back goes back too, unless draw mode, the pen, the fire
+ * editor or a sheet is [busy], or ATAK's radial menu or a tool is open; on the menu, and on a pane hidden to its
+ * handle, it is ATAK's, which closes the pane. Hidden to its handle, the pane keeps its page; closed, it opens on the
+ * menu again. Everything else opens as a sheet over it.
  */
 internal class AdminPane(
     context: Context,
     private val look: Look,
     private val ui: IHostUIService?,
     private val busy: () -> Boolean,
-    root: AdminPage,
+    private val menu: AdminPage,
 ) {
-    private val stack = PageStack(root)
+    private var page: AdminPage? = null // over the menu
     private var pane: Pane? = null
     private var visible = false // on screen, not hidden to its handle
     private var listening = false
@@ -55,7 +54,7 @@ internal class AdminPane(
             addView(header, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         }
-    private val back = BackKey(::pop, active = { stack.takesBack(visible, busy() || atakTakesBack()) })
+    private val backKey = BackKey(::back, active = { visible && page != null && !busy() && !atakTakesBack() })
     private val lifecycle =
         object : IHostUIService.IPaneLifecycleListener {
             override fun onPaneVisible(visible: Boolean) {
@@ -65,8 +64,8 @@ internal class AdminPane(
             override fun onPaneClose() = closed()
         }
 
-    /** Whether [page] is the one on top, e.g. to redraw it in place. */
-    fun shows(page: AdminPage): Boolean = stack.top === page
+    /** Whether [page] is the one shown, e.g. to redraw it in place. */
+    fun shows(page: AdminPage): Boolean = (this.page ?: menu) === page
 
     /** Shows the pane drawn afresh, on the page it was left on, or on the menu once it was closed. */
     fun show() {
@@ -83,32 +82,29 @@ internal class AdminPane(
         if (!host.isPaneVisible(shown)) host.showPane(shown, lifecycle)
         visible = true
         if (!listening) {
-            MapView.getMapView().addOnKeyListener(back)
+            MapView.getMapView().addOnKeyListener(backKey)
             listening = true
         }
     }
 
-    /** [page] on top, scrolled to its start; a page already on the stack is gone back to. */
+    /** [page] over the menu, scrolled to its start. */
     fun push(page: AdminPage) {
-        stack.push(page)
+        this.page = page
         turned()
     }
 
-    /** [page] in place of the one on top, e.g. the builder that an import filled, in place of the import list. */
+    /**
+     * [page] in place of the page shown, e.g. the builder that an import filled, in place of the import list; nothing
+     * on the menu, where a sheet left open after a page went has nothing to replace.
+     */
     fun replace(page: AdminPage) {
-        stack.replace(page)
-        turned()
+        if (this.page != null) push(page)
     }
 
-    /** Back a page, as ‹ does; nothing on the menu. */
-    fun pop() {
-        if (stack.pop()) turned()
-    }
-
-    /** Back to the menu alone, e.g. once TAK no longer calls this user admin: no admin page outlives that answer. */
-    fun home() {
-        if (stack.depth == 1) return
-        stack.reset()
+    /** Back to the menu, as ‹ does, e.g. once TAK no longer calls this user admin: no page outlives that answer. */
+    fun back() {
+        if (page == null) return
+        page = null
         turned()
     }
 
@@ -129,11 +125,11 @@ internal class AdminPane(
     }
 
     private fun closed() {
-        stack.reset()
+        page = null
         scroll.scrollTo(0, 0) // opens on the menu's start, not where the last page was scrolled to
         visible = false
         if (listening) {
-            MapView.getMapView()?.removeOnKeyListener(back)
+            MapView.getMapView()?.removeOnKeyListener(backKey)
             listening = false
         }
     }
@@ -149,12 +145,12 @@ internal class AdminPane(
     }
 
     private fun render() {
-        val page = stack.top
+        val shown = page ?: menu
         header.removeAllViews()
-        val row = look.paneHeader(page.title(), stack.previous?.title(), ::pop, ::close)
+        val row = look.paneHeader(shown.title(), page?.let { menu.title() }, ::back, ::close)
         header.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         body.removeAllViews()
-        page.fill(body)
+        shown.fill(body)
     }
 
     private companion object {

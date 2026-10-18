@@ -37,12 +37,7 @@ internal class FavouritesEditor(
         palette.entries.forEachIndexed { index, entry ->
             body.addView(look.row(entry.symbol.sidc, labels.favourite(entry), false, { actions(palette, index) }, null), look.rowParams())
         }
-        val buttons =
-            listOf(
-                look.chip(context.getString(R.string.done), { pane.pop() }, Look.Kind.QUIET),
-                look.chip(context.getString(R.string.favourites_add), { add(palette) }, Look.Kind.STRONG),
-            )
-        body.addView(look.grid(buttons, 2), look.rowParams())
+        body.addView(look.chip(context.getString(R.string.favourites_add), { add(palette) }, Look.Kind.STRONG), look.rowParams())
     }
 
     private fun switch(next: Identity) {

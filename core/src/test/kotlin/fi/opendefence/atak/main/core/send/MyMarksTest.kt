@@ -48,12 +48,12 @@ class MyMarksTest {
         assertFalse(marks.sending("odmain-1", recon, t0), "it may be in OBS")
         assertTrue(marks.sending("odmain-1", obs, t0 + 1), "Try again")
         marks.tick(t0 + 2, online = false)
-        assertEquals(SendState.Queued(obs, t0 + 1), state())
+        assertEquals(SendState.Queued(obs), state())
         assertEquals(emptyList(), marks.tick(t0 + 3, online = false))
         marks.tick(t0 + 4, online = true)
-        assertEquals(SendState.Queued(obs, t0 + 1, t0 + 4), state(), "connected again")
+        assertEquals(SendState.Queued(obs, t0 + 4), state(), "connected again")
         marks.tick(t0 + 5, online = false)
-        assertEquals(SendState.Queued(obs, t0 + 1), state(), "the connected time starts over")
+        assertEquals(SendState.Queued(obs), state(), "the connected time starts over")
         marks.tick(t0 + 6, online = true)
         assertEquals(emptyList(), marks.tick(t0 + 6 + MyMark.QUEUED_MS - 1, online = true))
         marks.tick(t0 + 6 + MyMark.QUEUED_MS, online = true)
@@ -191,12 +191,11 @@ class MyMarksTest {
     @Test
     fun `another device's copy ends a mark that never went to a feed, and is a change to one in a feed`() {
         place("odmain-unit-1J")
-        place("odmain-k")
         place("odmain-h")
         marks.handed("odmain-h", "fi.example.fires")
         place("odmain-r")
         marks.sentToRoles("odmain-r", listOf("HQ"), listOf("ANDROID-1"), t0)
-        listOf("odmain-unit-1J", "odmain-k", "odmain-h", "odmain-r").forEach {
+        listOf("odmain-unit-1J", "odmain-h", "odmain-r").forEach {
             assertTrue(marks.replaced(it), it)
             assertFalse(it in marks, it)
         }

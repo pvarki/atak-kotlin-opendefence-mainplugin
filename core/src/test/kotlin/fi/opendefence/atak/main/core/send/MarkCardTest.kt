@@ -39,7 +39,7 @@ class MarkCardTest {
         val locked = chips(SendState.InFeed(obs, 1), Access.LOCKED)
         assertEquals(listOf(true, true, false), locked.take(3).map { it.muted })
         assertTrue(chips(SendState.Sending(obs, 1))[1].muted)
-        assertTrue(chips(SendState.Queued(obs, 1))[1].muted)
+        assertTrue(chips(SendState.Queued(obs))[1].muted)
         assertFalse(chips(SendState.Sending(obs, 1))[0].muted, "Undo still removes it")
     }
 
@@ -55,7 +55,7 @@ class MarkCardTest {
     @Test
     fun `taps count only after the guard, once, until the card changes or a sheet closes`() {
         card.placed("odmain-1", 1_000)
-        assertEquals(Shape.CARD, card.shown)
+        assertTrue(card.showing)
         assertFalse(card.tap(1_599), "a stray tap as it appears")
         assertTrue(card.tap(1_600))
         assertFalse(card.tap(1_700), "spent")
@@ -73,10 +73,10 @@ class MarkCardTest {
     fun `it hides while something else is up, and comes back with a fresh guard`() {
         card.placed("odmain-1", 0)
         card.busy(true, 1_000)
-        assertEquals(Shape.HIDDEN, card.shown)
+        assertFalse(card.showing)
         assertFalse(card.tap(1_000))
         card.busy(false, 2_000)
-        assertEquals(Shape.CARD, card.shown)
+        assertTrue(card.showing)
         assertFalse(card.live(2_100))
         assertTrue(card.live(2_600))
         card.busy(false, 9_000)
@@ -87,12 +87,12 @@ class MarkCardTest {
     fun `it never times out while the mark is not sent, and leaves two minutes after it settles`() {
         card.placed("odmain-1", 0)
         card.tick(MarkCard.SETTLED_MS * 10, mark())
-        assertEquals(Shape.CARD, card.shown)
+        assertTrue(card.showing)
         card.tick(1_000_000, mark(SendState.InFeed(obs, 1)))
         card.tick(1_000_000 + MarkCard.SETTLED_MS - 1, mark(SendState.InFeed(obs, 1)))
-        assertEquals(Shape.CARD, card.shown)
+        assertTrue(card.showing)
         card.tick(1_000_000 + MarkCard.SETTLED_MS, mark(SendState.InFeed(obs, 1)))
-        assertEquals(Shape.GONE, card.shown)
+        assertFalse(card.showing)
     }
 
     @Test
@@ -100,10 +100,10 @@ class MarkCardTest {
         card.placed("odmain-1", 0)
         card.tick(0, mark(SendState.Removing(obs, 1)))
         card.tick(MarkCard.SETTLED_MS, mark(SendState.Removing(obs, 1)))
-        assertEquals(Shape.CARD, card.shown, "removing is not settled")
+        assertTrue(card.showing, "removing is not settled")
         card.tick(MarkCard.SETTLED_MS, mark(SendState.Removed(RemovedBy.ME, obs)))
         card.tick(2 * MarkCard.SETTLED_MS, mark(SendState.Removed(RemovedBy.ME, obs)))
-        assertEquals(Shape.GONE, card.shown)
+        assertFalse(card.showing)
     }
 
     @Test
@@ -112,13 +112,13 @@ class MarkCardTest {
         card.undone(0)
         assertTrue(card.putBack)
         card.close()
-        assertEquals(Shape.GONE, card.shown)
+        assertFalse(card.showing)
         assertFalse(card.putBack)
         assertFalse(card.tap(5_000))
         card.tick(31_000, mark(SendState.NotConfirmed(obs)))
-        assertEquals(Shape.GONE, card.shown, "a failed send shows on the map, not here")
+        assertFalse(card.showing, "a failed send shows on the map, not here")
         card.placed("odmain-2", 40_000)
-        assertEquals(Shape.CARD, card.shown)
+        assertTrue(card.showing)
     }
 
     @Test
@@ -134,29 +134,7 @@ class MarkCardTest {
         assertFalse(card.putBack)
         assertEquals("odmain-2", card.uid)
         card.tick(MarkCard.PUT_BACK_MS + 2, mark(uid = "odmain-1"))
-        assertEquals(Shape.GONE, card.shown, "another mark: the card's own is gone")
+        assertFalse(card.showing, "another mark: the card's own is gone")
         assertNull(MarkCard().uid)
-    }
-
-    @Test
-    fun `the last line says NOT SENT until TAK confirms it, and a role send its own line`() {
-        val local =
-            listOf(
-                SendState.Local,
-                SendState.Sending(obs, 1),
-                SendState.Queued(obs, 1),
-                SendState.NotConfirmed(obs),
-                SendState.Changed(obs),
-            )
-        local.forEach { assertEquals(CardStatus.NOT_SENT, MarkCard.status(mark(it)), "$it") }
-        val settled =
-            listOf(SendState.InFeed(obs, 1), SendState.InFeed(obs, null), SendState.Removing(obs, 1), SendState.Removed(RemovedBy.ME))
-        settled.forEach { assertEquals(CardStatus.STATE, MarkCard.status(mark(it)), "$it") }
-        assertEquals(CardStatus.STATE, MarkCard.status(mark(SendState.Handed("fi.opendefence.fires"))), "handed on, never sent")
-        val roles = RoleSend(listOf("HQ"), setOf("ANDROID-1", "ANDROID-2"), 1)
-        assertEquals(CardStatus.ROLES, MarkCard.status(mark().copy(roles = roles)))
-        assertEquals(CardStatus.ROLES, MarkCard.status(mark(SendState.Handed("fi.opendefence.fires")).copy(roles = roles)))
-        assertEquals(CardStatus.NOT_SENT, MarkCard.status(mark(SendState.Sending(obs, 1)).copy(roles = roles)), "then sent to a feed")
-        assertEquals(CardStatus.STATE, MarkCard.status(mark(SendState.InFeed(obs, 1)).copy(roles = roles)))
     }
 }
