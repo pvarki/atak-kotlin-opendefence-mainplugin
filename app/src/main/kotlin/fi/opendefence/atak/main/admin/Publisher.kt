@@ -76,16 +76,15 @@ internal class Publisher(
         val body =
             LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
-                addView(look.caption(context.getString(R.string.publish_replaces)))
                 val summary =
                     context.resources.getQuantityString(R.plurals.menu_units, units, units) + " · " +
                         context.resources.getQuantityString(R.plurals.menu_favourite_count, favourites, favourites) + " · " +
                         context.getString(R.string.stale_after, told(context, staleAge(draft.setup.staleHours)))
-                addView(look.caption(summary), look.rowParams())
+                addView(look.caption(summary))
                 addView(look.caption(context.getString(R.string.publish_detail)), look.rowParams())
                 val buttons =
                     listOf(
-                        look.chip(context.getString(R.string.cancel), { sheet.dismiss() }),
+                        look.cancel { sheet.dismiss() },
                         look.chip(
                             context.getString(R.string.publish_now),
                             look.once {
@@ -97,7 +96,7 @@ internal class Publisher(
                     )
                 addView(look.grid(buttons, 2), look.rowParams())
             }
-        sheet = look.sheet(body, Look.ASK_WIDTH_DP)
+        sheet = look.sheet(body, Look.ASK_WIDTH_DP, context.getString(R.string.publish_replaces))
     }
 
     private class Result(

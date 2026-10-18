@@ -35,8 +35,7 @@ internal class TargetsEditor(
         val setup = drafts.draft.setup
         val orbat = setup.orbat
         val body = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        body.addView(look.caption(context.getString(R.string.targets_title).uppercase()))
-        body.addView(look.caption(context.getString(R.string.targets_hint)), look.rowParams())
+        body.addView(look.caption(context.getString(R.string.targets_hint)))
         val lines = setup.sendTo.lines
         lines.forEachIndexed { index, line ->
             val second = index > 0 && lines.subList(0, index).any { it.unit == line.unit }
@@ -51,7 +50,7 @@ internal class TargetsEditor(
                 look.chip(context.getString(R.string.targets_add), ::add, Look.Kind.STRONG),
             )
         body.addView(look.grid(buttons, 2), look.rowParams())
-        sheet = look.sheet(ScrollView(context).apply { addView(body) }, WIDTH_DP)
+        sheet = look.sheet(ScrollView(context).apply { addView(body) }, WIDTH_DP, context.getString(R.string.targets_title))
     }
 
     // For which unit, or every unit; then the target.
@@ -67,8 +66,7 @@ internal class TargetsEditor(
     private fun target(unit: String?) {
         lateinit var pick: Dialog
         val body = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        body.addView(look.caption(context.getString(R.string.targets_for, unit(drafts.draft.setup.orbat, unit)).uppercase()))
-        body.addView(look.caption(context.getString(R.string.send_feeds).uppercase()), look.rowParams())
+        body.addView(look.caption(context.getString(R.string.send_feeds).uppercase()))
         val chosen = { target: Target ->
             pick.dismiss()
             put(UnitTarget(unit, target))
@@ -91,8 +89,9 @@ internal class TargetsEditor(
         Roles.OFFERED.forEach { role ->
             body.addView(look.glyphRow(ROLE, role, null, { chosen(Target(TargetKind.ROLE, role)) }), look.rowParams())
         }
-        body.addView(look.chip(context.getString(R.string.cancel), { pick.dismiss() }, Look.Kind.QUIET), look.rowParams())
-        pick = look.sheet(ScrollView(context).apply { addView(body) }, WIDTH_DP)
+        body.addView(look.cancel { pick.dismiss() }, look.rowParams())
+        val title = context.getString(R.string.targets_for, unit(drafts.draft.setup.orbat, unit))
+        pick = look.sheet(ScrollView(context).apply { addView(body) }, WIDTH_DP, title)
     }
 
     // [line] as the last line, once: one Undo step.

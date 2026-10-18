@@ -122,7 +122,7 @@ internal class DrawMode(
             setWillNotDraw(false)
             setBackgroundColor(DIM)
             addView(
-                look.chip(context.getString(R.string.cancel), ::stop),
+                look.cancel(::stop),
                 LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END).apply {
                     val m = look.dp(16)
                     setMargins(m, m, m, m)

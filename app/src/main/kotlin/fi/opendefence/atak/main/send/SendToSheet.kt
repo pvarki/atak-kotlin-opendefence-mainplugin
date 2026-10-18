@@ -2,7 +2,6 @@ package fi.opendefence.atak.main.send
 
 import android.app.Dialog
 import android.content.Context
-import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.ViewGroup
@@ -26,9 +25,9 @@ import fi.opendefence.atak.main.marker.MarkerEngine
 /**
  * Send to… (screens 5 and 6), one sheet: HAND TO, the riskiest rows, at the top, far from the thumb; FEEDS, the admin's
  * for my unit first and the rest folded; ROLES, the mildest, nearest the usual row; then a gap, a hairline and the
- * strong usual row pinned at the bottom, under the thumb. ✕, Back and a tap outside cancel and send nothing. One tap
- * sends to one target, closes the sheet and gives a haptic tick; a muted row only says why. Targets are read when it
- * opens, and again at the tap.
+ * strong usual row pinned at the bottom, under the thumb. ✕, a pull down, Back and a tap outside cancel and send
+ * nothing. One tap sends to one target, closes the sheet and gives a haptic tick; a muted row only says why. Targets are
+ * read when it opens, and again at the tap.
  */
 internal class SendToSheet(
     private val context: Context,
@@ -65,19 +64,15 @@ internal class SendToSheet(
         val body =
             LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
-                addView(title(marks) { dialog.dismiss() })
                 addView(ScrollView(context).apply { addView(list) }, listParams())
                 addView(explain, look.rowParams()) // pinned too: why a row is muted shows wherever it was tapped
                 usual(this, sheet, marks, send, explain)
             }
-        dialog = look.sheet(body, WIDTH_DP)
+        dialog = look.sheet(body, WIDTH_DP, title(marks))
     }
 
-    // The heading and the ✕, the one cancel, 44 dp.
-    private fun title(
-        marks: List<MyMark>,
-        close: () -> Unit,
-    ): View {
+    // The heading: the mark's name, stamp and feed, or how many marks.
+    private fun title(marks: List<MyMark>): String {
         val one = marks.singleOrNull()
         val text =
             if (one == null) {
@@ -87,18 +82,7 @@ internal class SendToSheet(
                 val where = one.feed?.let { context.getString(R.string.send_where, it.name) }
                 listOfNotNull(name?.takeIf { it.isNotBlank() } ?: UNNAMED, stamp?.trimEnd('-'), where).joinToString(" · ")
             }
-        val cross = look.chip(CROSS, close, Look.Kind.QUIET)
-        cross.contentDescription = context.getString(R.string.cancel) // the plugin's words, not the button's context
-        cross.minWidth = look.dp(TARGET_DP)
-        cross.minimumWidth = look.dp(TARGET_DP)
-        return LinearLayout(context).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            addView(
-                look.caption(context.getString(R.string.send_title, text).uppercase()),
-                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
-            )
-            addView(cross)
-        }
+        return context.getString(R.string.send_title, text)
     }
 
     // A provider plugin's own sheet, through the hand-off seam: it sends nothing under the mark's uid.
@@ -267,9 +251,7 @@ internal class SendToSheet(
 
     private companion object {
         const val WIDTH_DP = 400
-        const val TARGET_DP = 44 // gloves
         const val GAP_DP = 24
-        const val CROSS = "✕"
         const val UNNAMED = "◆"
         const val HAND = "⌖"
         const val FEED = "▤"

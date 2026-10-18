@@ -122,7 +122,7 @@ internal class InboxSheet(
         this.pill = pill
         fill(list)
         lateinit var dialog: Dialog
-        dialog = look.sheet(body, WIDTH_DP) { closed(dialog) }
+        dialog = look.sheet(body, WIDTH_DP, context.getString(R.string.inbox_name)) { closed(dialog) }
         sheet = dialog
         reader.start(dialog)
         MapView.getMapView()?.apply {
@@ -372,7 +372,6 @@ internal class InboxSheet(
         val body =
             LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
-                addView(look.caption(context.getString(R.string.inbox_no_buzz_for).uppercase()))
                 addView(
                     look.segmented(options, hours.indexOf(settings.inboxQuietLast()), toggles = true) {
                         settings.setInboxQuiet(hours[it], System.currentTimeMillis())
@@ -380,11 +379,10 @@ internal class InboxSheet(
                         quietChanged()
                         this@InboxSheet.top?.let(::header)
                     },
-                    look.rowParams(),
                 )
                 addView(look.caption(context.getString(R.string.inbox_no_buzz_hint)), look.rowParams())
             }
-        chooser = look.sheet(body, Look.ASK_WIDTH_DP)
+        chooser = look.sheet(body, Look.ASK_WIDTH_DP, context.getString(R.string.inbox_no_buzz_for))
     }
 
     // My unit, from the ORBAT picker: the local choice only, nothing placed on the map.

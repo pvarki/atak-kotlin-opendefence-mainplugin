@@ -30,7 +30,6 @@ internal class AlertsSheet(
         closed: () -> Unit,
     ) {
         val body = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        body.addView(look.caption(context.getString(R.string.alerts_title).uppercase()))
         for (category in Category.entries) {
             body.addView(look.caption(label(category)), look.rowParams())
             val row = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
@@ -53,7 +52,7 @@ internal class AlertsSheet(
                 addView(ScrollView(context).apply { addView(body) }, listParams())
                 addView(done, look.rowParams()) // pinned: Done never scrolls away
             }
-        sheet = look.sheet(column, WIDTH_DP, onClose = closed)
+        sheet = look.sheet(column, WIDTH_DP, context.getString(R.string.alerts_title), onClose = closed)
     }
 
     // One category's control in [row], redrawn there on each tap; close enemy down to List only asks first.

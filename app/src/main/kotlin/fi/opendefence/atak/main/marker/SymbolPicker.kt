@@ -68,18 +68,18 @@ internal class SymbolPicker(
                 .take(MAX_RESULTS)
         }
         // The tiles first: the keyboard only once the field is tapped.
-        open(context.getString(R.string.search_unit_types), types(UnitType.COMMON), search, onPick)
-            .window
-            ?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN)
+        open(context.getString(R.string.search_unit_types), types(UnitType.COMMON), search, onPick, HIDDEN)
     }
 
-    // A search field over tiles: [initial] until two letters are typed, then what [search] finds. The sheet.
+    // A search field over tiles, titled with its [hint], as ask's sheet is: [initial] until two letters are typed, then
+    // what [search] finds; [keyboard] as sheet's.
     private fun open(
         hint: String,
         initial: List<Favourite>,
         search: (String) -> List<Favourite>,
         onPick: (Favourite) -> Unit,
-    ): Dialog {
+        keyboard: Int = WindowManager.LayoutParams.SOFT_INPUT_STATE_UNSPECIFIED,
+    ) {
         val results = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         val searchBox =
             look.field(hint).apply {
@@ -130,9 +130,8 @@ internal class SymbolPicker(
                 ) = Unit
             },
         )
-        sheet = look.sheet(body, WIDTH_DP)
+        sheet = look.sheet(body, WIDTH_DP, hint, keyboard) // the hint stays above the field once there is text
         fill(initial)
-        return sheet
     }
 
     private fun search(
@@ -150,6 +149,7 @@ internal class SymbolPicker(
 
     private companion object {
         const val WIDTH_DP = 440
+        const val HIDDEN = WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN
         const val TILE_DP = 40
         const val COLUMNS = 4
         const val MAX_RESULTS = 24

@@ -99,10 +99,8 @@ internal class UnitSheet(
                 addView(problem, look.rowParams())
                 addView(rest)
             }
-        sheet =
-            look.sheet(ScrollView(context).apply { addView(body) }, WIDTH_DP, onClose = ::closed).apply {
-                window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN) // the keyboard only for Name
-            }
+        val hidden = WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN // the keyboard only for Name
+        sheet = look.sheet(ScrollView(context).apply { addView(body) }, WIDTH_DP, keyboard = hidden, onClose = ::closed)
         render()
     }
 
@@ -234,16 +232,15 @@ internal class UnitSheet(
         val body =
             LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
-                addView(look.caption(question))
-                addView(look.caption(context.getString(R.string.unit_delete_marks)), look.rowParams())
+                addView(look.caption(context.getString(R.string.unit_delete_marks)))
                 val buttons =
                     listOf(
-                        look.chip(context.getString(R.string.cancel), { ask.dismiss() }),
+                        look.cancel { ask.dismiss() },
                         look.chip(yes, delete, Look.Kind.DESTRUCTIVE),
                     )
                 addView(look.grid(buttons, 2), look.rowParams())
             }
-        ask = look.sheet(body, Look.ASK_WIDTH_DP)
+        ask = look.sheet(body, Look.ASK_WIDTH_DP, question)
     }
 
     private fun deleted(
@@ -272,7 +269,6 @@ internal class UnitSheet(
 
         fun open(at: OrbatUnit?) {
             body.removeAllViews()
-            body.addView(look.caption(context.getString(R.string.move_title, orbat.label(unit)).uppercase()))
             levels.fill(
                 body,
                 orbat,
@@ -288,7 +284,7 @@ internal class UnitSheet(
             val go = look.once { target?.let { move(unit, it, picker) } }
             val buttons =
                 listOf(
-                    look.chip(context.getString(R.string.cancel), { picker.dismiss() }),
+                    look.cancel { picker.dismiss() },
                     look.chip(
                         context.getString(R.string.move_under, at?.designation ?: "…"),
                         go,
@@ -299,7 +295,8 @@ internal class UnitSheet(
             body.addView(look.grid(buttons, 2), look.rowParams())
         }
         open(orbat.unit(unit.parent)?.let { orbat.unit(it.parent) ?: it })
-        picker = look.sheet(ScrollView(context).apply { addView(body) }, WIDTH_DP)
+        picker =
+            look.sheet(ScrollView(context).apply { addView(body) }, WIDTH_DP, context.getString(R.string.move_title, orbat.label(unit)))
     }
 
     // [unit] under [target]. A numbered name taken there is renumbered by core; any other asks for a free one.

@@ -147,9 +147,14 @@ internal class MarkerPopup(
     fun show() {
         render()
         dialog =
-            look.sheet(content, WIDTH_DP, mayCancel = ::mayLeave, onClose = { gone = true }).apply {
-                window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN) // keyboard only for Name
-            }
+            look.sheet(
+                content,
+                WIDTH_DP,
+                title(),
+                WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN, // keyboard only for Name
+                mayCancel = ::mayLeave,
+                onClose = { gone = true },
+            )
     }
 
     fun dismiss() {
@@ -158,8 +163,8 @@ internal class MarkerPopup(
     }
 
     /**
-     * Whether the popup may close at once: Cancel, Back or a touch beside it asks first with a description set, and
-     * in Edit with any change made; then a toolbar tap asks too. Nothing else asks.
+     * Whether the popup may close at once: Cancel, ✕, a pull down, Back or a touch beside it asks first with a
+     * description set, and in Edit with any change made; then a toolbar tap asks too. Nothing else asks.
      */
     fun mayLeave(): Boolean {
         val edit = editing
@@ -172,8 +177,8 @@ internal class MarkerPopup(
         return false
     }
 
-    /** Whether a toolbar tap may close it: only Edit with changes made asks. */
-    fun mayReopen(): Boolean = editing == null || mayLeave()
+    /** Whether a toolbar tap may close it: only an Edit still open with changes made asks. */
+    fun mayReopen(): Boolean = gone || editing == null || mayLeave()
 
     private fun cancel() {
         if (mayLeave()) dismiss()
@@ -181,10 +186,13 @@ internal class MarkerPopup(
 
     private fun describe() = DescriptionSheet(context, look).show(remarks) { text -> set { remarks = text } }
 
+    // The tool's name, or Edit's header while it edits a mark: Edit a copy places a new mark, so it is the tool's again.
+    private fun title(): String = editing?.header ?: tool.label
+
     private fun render() {
+        dialog?.let { look.retitle(it, title()) }
         rows.removeAllViews()
         val edit = editing
-        if (edit != null) rows.addView(look.caption(edit.header.uppercase()))
         if (edit?.shape == true) return renderShape(edit)
         val orbat = tool.orbat()
         owning = MarkUnit.of(orbat, tool.settings.myUnitId(), pickedUnit, own = favourite?.unit?.takeIf { kind.catalogue == null })
@@ -263,7 +271,7 @@ internal class MarkerPopup(
         val point = kind.catalogue == null || graphic.geometry == Geometry.POINT
         val buttons =
             listOfNotNull(
-                look.chip(context.getString(R.string.cancel), ::cancel),
+                look.cancel(::cancel),
                 if (point) look.chip(context.getString(if (typedAt == null) R.string.mgrs else R.string.mgrs_set), ::askMgrs) else null,
                 if (edit == null) {
                     look.chip(context.getString(R.string.place), ::place, Look.Kind.STRONG)
@@ -289,7 +297,7 @@ internal class MarkerPopup(
         )
         val buttons =
             listOf(
-                look.chip(context.getString(R.string.cancel), ::cancel),
+                look.cancel(::cancel),
                 look.chip(context.getString(R.string.save), ::save, Look.Kind.STRONG),
             )
         actions.removeAllViews()
@@ -469,7 +477,7 @@ internal class MarkerPopup(
 
     /** A patrol line's colour, as swatches: one tap. */
     private fun chooseColour() =
-        choose(PATROL_COLOURS.size / 2) { done ->
+        choose(PATROL_COLOURS.size / 2, R.string.colour) { done ->
             PATROL_COLOURS.map { c ->
                 look.tile("", "", SWATCH_DP, selected = c == colour, icon = look.dot(c, SWATCH_DP)) { done { colour = c } }.apply {
                     contentDescription = String.format(Locale.ROOT, "#%06X", c and RGB)
@@ -497,7 +505,8 @@ internal class MarkerPopup(
                 .filter { it.catalogue == kind.catalogue && it.placeableBy(symbol.identity) }
                 .groupBy { it.group }
                 .map { (group, items) -> labels.group(group) to items.map(tile) }
-        sheet = look.sheet(ScrollView(context).apply { addView(look.sections(listOf(recent) + groups, GRAPHIC_COLUMNS)) }, CHOICE_WIDTH_DP)
+        val body = ScrollView(context).apply { addView(look.sections(listOf(recent) + groups, GRAPHIC_COLUMNS)) }
+        sheet = look.sheet(body, CHOICE_WIDTH_DP, context.getString(kind.label))
     }
 
     /**
@@ -598,7 +607,7 @@ internal class MarkerPopup(
     /** Me first, then the users ATAK knows; "…" writes a callsign in. */
     private fun chooseOwner() {
         val people = (listOfNotNull(engine.myCallsign()) + engine.contactCallsigns()).filter(::isMarkName).distinct().take(MAX_PEOPLE)
-        choose(2) { done ->
+        choose(2, R.string.owner) { done ->
             val known =
                 people.map { person ->
                     look.chip(
@@ -631,7 +640,7 @@ internal class MarkerPopup(
 
     /** The symbol drawn at each size, smallest first, named under it, so one dot reads Patrol and two Squad. */
     private fun chooseSize() =
-        choose(SIZE_COLUMNS) { done ->
+        choose(SIZE_COLUMNS, R.string.size) { done ->
             labels.sizes.map { echelon ->
                 val sized = symbol.copy(echelon = echelon)
                 look.tile(sized.sidc, labels.sizeName(echelon), SIZE_ICON_DP, selected = echelon == symbol.echelon) {
@@ -644,7 +653,7 @@ internal class MarkerPopup(
     private fun chooseEquipment() {
         val fits = Equipment.forSymbol(symbol)
         val options = if (Equipment.GENERAL in fits) fits else listOf(null) + fits
-        choose(2) { done ->
+        choose(2, R.string.equipment) { done ->
             val listed =
                 options.map { option ->
                     val kind = if (option == equipment && ownType == null) Look.Kind.STRONG else Look.Kind.PLAIN
@@ -685,7 +694,7 @@ internal class MarkerPopup(
             body.addView(look.grid(toggles + look.chip(context.getString(R.string.ok), { sheet.dismiss() }, Look.Kind.QUIET), 1))
         }
         fill()
-        sheet = look.sheet(body, CHOICE_WIDTH_DP)
+        sheet = look.sheet(body, CHOICE_WIDTH_DP, context.getString(R.string.modifiers))
     }
 
     private fun askMgrs() =
@@ -941,9 +950,13 @@ internal class MarkerPopup(
             LineStyle.SOLID, null -> Shape.BASIC_LINE_STYLE_SOLID
         }
 
-    /** A sheet of [cells] in [columns]; a cell calls `done { change }` to apply its change and close the sheet. */
+    /**
+     * A sheet of [cells] in [columns] under [title]; a cell calls `done { change }` to apply its change and close the
+     * sheet.
+     */
     private fun choose(
         columns: Int,
+        title: Int,
         cells: (done: (() -> Unit) -> Unit) -> List<View>,
     ) {
         lateinit var sheet: Dialog
@@ -952,7 +965,8 @@ internal class MarkerPopup(
             set(change)
         }
         // A long list, such as a whole company's units, scrolls inside the sheet.
-        sheet = look.sheet(ScrollView(context).apply { addView(look.grid(cells(done), columns)) }, CHOICE_WIDTH_DP)
+        sheet =
+            look.sheet(ScrollView(context).apply { addView(look.grid(cells(done), columns)) }, CHOICE_WIDTH_DP, context.getString(title))
     }
 
     private fun toast(message: Int) = Toast.makeText(MapView.getMapView().context, context.getString(message), Toast.LENGTH_SHORT).show()

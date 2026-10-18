@@ -102,9 +102,6 @@ internal class InboxPicture(
         val reports = watcher.inbox.reports().filter { it.key in picture.sectors && picture.sectors[it.key] == cell.unit?.id }
         val now = System.currentTimeMillis()
         val list = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        list.addView(
-            look.caption(context.resources.getQuantityString(R.plurals.inbox_sector_reports, reports.size, name, reports.size).uppercase()),
-        )
         if (reports.isEmpty()) {
             val hours = told(context, staleAge(settings.staleHours()))
             val empty =
@@ -113,7 +110,7 @@ internal class InboxPicture(
                 } else {
                     context.getString(R.string.inbox_sector_empty, name, hours)
                 }
-            list.addView(look.caption(empty), look.rowParams())
+            list.addView(look.caption(empty))
         }
         reports.forEach { report ->
             val row =
@@ -125,7 +122,7 @@ internal class InboxPicture(
             row.dot.visibility = if (report.unread) View.VISIBLE else View.INVISIBLE
             if (report.unread) reader.track(report.key, row.view)
             text.fill(row, report, now, orbat)
-            list.addView(row.view, look.rowParams())
+            list.addView(row.view, look.rowParams().apply { if (list.childCount == 0) topMargin = 0 }) // right under the title
         }
         val marks =
             cell.unit
@@ -147,8 +144,9 @@ internal class InboxPicture(
                 addView(ScrollView(context).apply { addView(list) }, listParams())
                 addView(look.grid(chips, 2), look.rowParams())
             }
+        val title = context.resources.getQuantityString(R.plurals.inbox_sector_reports, reports.size, name, reports.size)
         sheet =
-            look.sheet(body, WIDTH_DP) {
+            look.sheet(body, WIDTH_DP, title) {
                 reader.stop()
                 closed()
             }

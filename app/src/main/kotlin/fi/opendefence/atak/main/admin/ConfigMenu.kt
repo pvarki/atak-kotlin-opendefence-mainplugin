@@ -127,7 +127,7 @@ internal class ConfigMenu(
         adminSection = section
         admin.refresh { adminSection?.let(::showAdmin) }
         sync.fetch()
-        sheet = look.sheet(ScrollView(context).apply { addView(body) }, WIDTH_DP)
+        sheet = look.sheet(ScrollView(context).apply { addView(body) }, WIDTH_DP, context.getString(R.string.app_name))
     }
 
     // The server's configuration, for admins only: Deploy App's promote makes one, and TAK says so.
@@ -303,8 +303,8 @@ internal class ConfigMenu(
                 })
             body.addView(row, look.rowParams())
         }
-        body.addView(look.chip(context.getString(R.string.cancel), { list.dismiss() }, Look.Kind.QUIET), look.rowParams())
-        list = look.sheet(ScrollView(context).apply { addView(body) }, WIDTH_DP)
+        body.addView(look.cancel { list.dismiss() }, look.rowParams())
+        list = look.sheet(ScrollView(context).apply { addView(body) }, WIDTH_DP, context.getString(R.string.menu_import))
     }
 
     // What the template holds, before it fills the draft: one Undo step there, nothing on any other phone.
@@ -327,7 +327,7 @@ internal class ConfigMenu(
                 addView(look.caption(context.getString(R.string.menu_import_fills)), look.rowParams())
                 val buttons =
                     listOf(
-                        look.chip(context.getString(R.string.cancel), { confirm.dismiss() }),
+                        look.cancel { confirm.dismiss() },
                         look.chip(context.getString(R.string.menu_fill), {
                             confirm.dismiss()
                             if (!drafts.change(setup)) toast(context.getString(R.string.builder_not_saved))
@@ -336,7 +336,7 @@ internal class ConfigMenu(
                     )
                 addView(look.grid(buttons, 2), look.rowParams())
             }
-        confirm = look.sheet(body, WIDTH_DP)
+        confirm = look.sheet(body, WIDTH_DP, context.getString(R.string.menu_import))
     }
 
     private fun toast(text: String) = Toast.makeText(MapView.getMapView().context, text, Toast.LENGTH_LONG).show()

@@ -33,9 +33,8 @@ internal class FavouritesEditor(
         sheet?.dismiss()
         val palette = drafts.draft.setup.favourites(identity)
         val body = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        body.addView(look.caption(context.getString(R.string.menu_favourites).uppercase()))
         val sides = IDENTITIES.map { labels.identity(it) to labels.colour(it) }
-        body.addView(look.segmented(sides, IDENTITIES.indexOf(identity)) { switch(IDENTITIES[it]) }, look.rowParams())
+        body.addView(look.segmented(sides, IDENTITIES.indexOf(identity)) { switch(IDENTITIES[it]) })
         palette.entries.forEachIndexed { index, entry ->
             body.addView(look.row(entry.symbol.sidc, entry.label, false, { actions(palette, index) }, null), look.rowParams())
         }
@@ -45,7 +44,7 @@ internal class FavouritesEditor(
                 look.chip(context.getString(R.string.favourites_add), { add(palette) }, Look.Kind.STRONG),
             )
         body.addView(look.grid(buttons, 2), look.rowParams())
-        sheet = look.sheet(ScrollView(context).apply { addView(body) }, WIDTH_DP)
+        sheet = look.sheet(ScrollView(context).apply { addView(body) }, WIDTH_DP, context.getString(R.string.menu_favourites))
     }
 
     private fun switch(next: Identity) {
@@ -109,7 +108,7 @@ internal class FavouritesEditor(
                 } else {
                     null
                 },
-                look.chip(context.getString(R.string.cancel), { menu.dismiss() }, Look.Kind.QUIET),
+                look.cancel { menu.dismiss() },
             )
         val body =
             LinearLayout(context).apply {

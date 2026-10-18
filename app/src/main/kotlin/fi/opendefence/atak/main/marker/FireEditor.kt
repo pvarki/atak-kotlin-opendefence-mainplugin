@@ -151,7 +151,7 @@ internal class FireEditor(
             val ends =
                 listOf(
                     look.chip(context.getString(R.string.skip), ::skip),
-                    look.chip(context.getString(R.string.cancel), ::stop),
+                    look.cancel(::stop),
                     look.chip(context.getString(R.string.done), ::done, Look.Kind.STRONG),
                 )
             addView(

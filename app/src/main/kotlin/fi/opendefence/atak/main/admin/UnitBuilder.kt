@@ -58,7 +58,7 @@ internal class UnitBuilder(
         if (sheet == null) {
             val content = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
             body = content
-            sheet = look.sheet(ScrollView(context).apply { addView(content) }, WIDTH_DP, onClose = ::closed)
+            sheet = look.sheet(ScrollView(context).apply { addView(content) }, WIDTH_DP, title(), onClose = ::closed)
         }
         render()
     }
@@ -113,9 +113,7 @@ internal class UnitBuilder(
         val at = orbat.unit(levelId) ?: orbat.root
         levelId = at?.id
         val pending = drafts.changes()
-        val title = context.getString(R.string.menu_orbat).uppercase()
-        val state = context.resources.getQuantityString(R.plurals.builder_pending, pending, pending).takeIf { pending > 0 }
-        body.addView(look.caption(listOfNotNull(title, state).joinToString(" · ")))
+        sheet?.let { look.retitle(it, title()) }
         levels.fill(
             body,
             orbat,
@@ -200,6 +198,13 @@ internal class UnitBuilder(
 
     private fun sheets() = TemplateSheets(context, look, this, settings)
 
+    // ORBAT, and how many changes the draft holds.
+    private fun title(): String {
+        val pending = drafts.changes()
+        val state = context.resources.getQuantityString(R.plurals.builder_pending, pending, pending).takeIf { pending > 0 }
+        return listOfNotNull(context.getString(R.string.menu_orbat), state).joinToString(" · ")
+    }
+
     // From the top, ‹ goes back to the menu. Android Back closes the builder, which loses nothing.
     private fun leave() {
         stop()
@@ -234,8 +239,7 @@ internal class UnitBuilder(
         val body =
             LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
-                addView(look.caption(context.resources.getQuantityString(R.plurals.builder_throw_away_ask, count, count)))
-                addView(look.caption(context.getString(R.string.builder_throw_away_hint)), look.rowParams())
+                addView(look.caption(context.getString(R.string.builder_throw_away_hint)))
                 val buttons =
                     listOf(
                         look.chip(context.getString(R.string.builder_keep), { ask.dismiss() }),
@@ -243,7 +247,7 @@ internal class UnitBuilder(
                     )
                 addView(look.grid(buttons, 2), look.rowParams())
             }
-        ask = look.sheet(body, Look.ASK_WIDTH_DP)
+        ask = look.sheet(body, Look.ASK_WIDTH_DP, context.resources.getQuantityString(R.plurals.builder_throw_away_ask, count, count))
     }
 
     // [next] as the draft's ORBAT, one more Undo step, unless it changes nothing: an untouched draft stays none.

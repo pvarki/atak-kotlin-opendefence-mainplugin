@@ -32,9 +32,12 @@ internal abstract class MarkerTool(
 ) {
     private var popup: MarkerPopup? = null
 
+    /** The tool's name, e.g. Enemy: its popup's title. */
+    internal val label: String = context.getString(title)
+
     val toolbarItem: ToolbarItem =
         ToolbarItem
-            .Builder(context.getString(title), MarshalManager.marshal(context.getDrawable(icon), Drawable::class.java, Bitmap::class.java))
+            .Builder(label, MarshalManager.marshal(context.getDrawable(icon), Drawable::class.java, Bitmap::class.java))
             .setIdentifier(identifier)
             .setListener(
                 // An object, not a SAM lambda: lambdas break in release builds.

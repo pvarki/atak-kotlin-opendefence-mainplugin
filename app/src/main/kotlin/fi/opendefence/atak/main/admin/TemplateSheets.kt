@@ -67,13 +67,12 @@ internal class TemplateSheets(
         val body =
             LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
-                addView(look.caption(context.getString(R.string.start_over_title).uppercase()))
-                addView(tile(company, hero = true, look.once { start(company.orbat, name(company)) }), look.rowParams())
+                addView(tile(company, hero = true, look.once { start(company.orbat, name(company)) }))
                 addView(look.grid(small, small.size), look.rowParams())
                 addView(look.caption(context.getString(R.string.start_over_hint)), look.rowParams())
-                addView(look.chip(context.getString(R.string.cancel), { sheet.dismiss() }, Look.Kind.QUIET), look.rowParams())
+                addView(look.cancel { sheet.dismiss() }, look.rowParams())
             }
-        sheet = look.sheet(ScrollView(context).apply { addView(body) }, WIDTH_DP)
+        sheet = look.sheet(ScrollView(context).apply { addView(body) }, WIDTH_DP, context.getString(R.string.start_over_title))
     }
 
     /**
@@ -109,11 +108,11 @@ internal class TemplateSheets(
         val body =
             LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
-                addView(look.caption(context.getString(R.string.add_under_title, parent.designation).uppercase()))
-                addView(look.grid(tiles + more, ADD_COLUMNS), look.rowParams())
-                addView(look.chip(context.getString(R.string.cancel), { sheet.dismiss() }, Look.Kind.QUIET), look.rowParams())
+                addView(look.grid(tiles + more, ADD_COLUMNS))
+                addView(look.cancel { sheet.dismiss() }, look.rowParams())
             }
-        sheet = look.sheet(ScrollView(context).apply { addView(body) }, WIDTH_DP)
+        val title = context.getString(R.string.add_under_title, parent.designation)
+        sheet = look.sheet(ScrollView(context).apply { addView(body) }, WIDTH_DP, title)
     }
 
     private fun tile(
@@ -173,11 +172,10 @@ internal class TemplateSheets(
         val body =
             LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
-                addView(look.caption(context.getString(R.string.how_big).uppercase()))
-                addView(look.grid(tiles, UnitSheet.SIZE_COLUMNS), look.rowParams())
-                addView(look.chip(context.getString(R.string.cancel), { sheet.dismiss() }, Look.Kind.QUIET), look.rowParams())
+                addView(look.grid(tiles, UnitSheet.SIZE_COLUMNS))
+                addView(look.cancel { sheet.dismiss() }, look.rowParams())
             }
-        sheet = look.sheet(body, WIDTH_DP)
+        sheet = look.sheet(body, WIDTH_DP, context.getString(R.string.how_big))
     }
 
     private fun typeName(type: UnitType): String =

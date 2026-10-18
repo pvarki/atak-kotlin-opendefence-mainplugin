@@ -22,8 +22,7 @@ internal object LockSheet {
         val body =
             LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
-                addView(look.caption(context.getString(R.string.lock_title, feed).uppercase()))
-                addView(look.caption(context.getString(R.string.lock_owner)).apply { setTextColor(Color.WHITE) }, look.rowParams())
+                addView(look.caption(context.getString(R.string.lock_owner)).apply { setTextColor(Color.WHITE) })
                 val ok = look.chip(context.getString(R.string.ok), { sheet.dismiss() }, Look.Kind.STRONG)
                 val buttons =
                     listOfNotNull(
@@ -40,6 +39,6 @@ internal object LockSheet {
                     )
                 addView(look.grid(buttons, buttons.size), look.rowParams())
             }
-        sheet = look.sheet(body, Look.ASK_WIDTH_DP)
+        sheet = look.sheet(body, Look.ASK_WIDTH_DP, context.getString(R.string.lock_title, feed))
     }
 }

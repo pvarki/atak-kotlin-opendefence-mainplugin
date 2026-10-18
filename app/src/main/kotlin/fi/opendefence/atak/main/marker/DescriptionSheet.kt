@@ -21,8 +21,9 @@ import java.util.Locale
 
 /**
  * A mark's description, on its own sheet: a field of three to six wrapping lines with the keyboard up at once. The
- * keyboard's action key is Done, which keeps the text, as do the Done button, Back (after it hides the keyboard) and
- * a touch beside the sheet; only Cancel throws away what was typed here, and it asks first when the text changed.
+ * keyboard's action key is Done, which keeps the text, as do the Done button, ✕, a pull down, Back (after it hides the
+ * keyboard) and a touch beside the sheet; only Cancel throws away what was typed here, and it asks first when the text
+ * changed.
  * Typing stops at 500 characters, a paste over that is cut, and control and format characters never get in.
  */
 internal class DescriptionSheet(
@@ -111,8 +112,7 @@ internal class DescriptionSheet(
         val body =
             LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
-                addView(look.caption(context.getString(R.string.description).uppercase()))
-                addView(look.fieldRow(field), look.rowParams())
+                addView(look.fieldRow(field))
                 val foot =
                     LinearLayout(context).apply {
                         gravity = Gravity.CENTER_VERTICAL
@@ -122,15 +122,19 @@ internal class DescriptionSheet(
                 addView(foot, look.rowParams())
                 val buttons =
                     listOf(
-                        look.chip(context.getString(R.string.cancel), cancel),
+                        look.cancel(cancel),
                         look.chip(context.getString(R.string.done), { sheet.dismiss() }, Look.Kind.STRONG),
                     )
                 addView(look.grid(buttons, 2), look.rowParams())
             }
         sheet =
-            look.sheet(body, Look.ASK_WIDTH_DP, onClose = { if (!cancelled) done(Remarks.clean(field.text.toString())) }).apply {
-                window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
-            }
+            look.sheet(
+                body,
+                Look.ASK_WIDTH_DP,
+                context.getString(R.string.description),
+                WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE,
+                onClose = { if (!cancelled) done(Remarks.clean(field.text.toString())) },
+            )
         field.requestFocus()
     }
 

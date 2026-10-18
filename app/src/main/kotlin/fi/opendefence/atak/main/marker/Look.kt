@@ -21,9 +21,12 @@ import android.text.TextUtils
 import android.text.style.ForegroundColorSpan
 import android.view.Gravity
 import android.view.MotionEvent
+import android.view.VelocityTracker
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.Window
+import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.widget.Button
 import android.widget.EditText
@@ -36,6 +39,8 @@ import android.widget.TextView
 import com.atakmap.android.maps.MapView
 import com.atakmap.android.maps.Shape
 import fi.opendefence.atak.main.R
+import fi.opendefence.atak.main.core.sheet.swipeDismisses
+import kotlin.math.abs
 
 /**
  * How ODMain's popups look: dark, rounded and flat, in iOS dark-mode colours, so they read as one designed thing on top
@@ -50,6 +55,7 @@ internal class Look(
     // The sheets on screen and their covers, the top one last.
     private val sheets = mutableListOf<Dialog>()
     private val open = mutableListOf<View>()
+    private val titles = HashMap<Dialog, TextView>()
 
     // When a tap on a sheet last did something, or a sheet opened: the second tap of a double tap lands on what the
     // first one opened, wherever that tap was.
@@ -57,9 +63,10 @@ internal class Look(
 
     /**
      * Plain for most buttons, strong for the one that moves on, quiet for text on the sheet itself, destructive for
-     * quiet red text that deletes, danger for the one red button that removes something for everyone.
+     * quiet red text that deletes, danger for the one red button that removes something for everyone, cancel for
+     * Cancel, outlined in red.
      */
-    enum class Kind { PLAIN, STRONG, QUIET, DESTRUCTIVE, DANGER }
+    enum class Kind { PLAIN, STRONG, QUIET, DESTRUCTIVE, DANGER, CANCEL }
 
     /** What a line's sample shows besides its stroke: a fighting position's teeth, an arrowhead, a route's ends. */
     enum class Mark { NONE, TEETH, ARROW, ENDS }
@@ -73,55 +80,82 @@ internal class Look(
             .firstOrNull { it is FrameLayout || it is RelativeLayout }
 
     /**
-     * Shows [content] on a rounded dark sheet over the map, [widthDp] wide or the screen less a margin; [onClose] runs
-     * when it closes, however it closes. Back or a touch beside it closes it only when [mayCancel] says so; it can ask
-     * first instead.
+     * Shows [content] on a rounded dark sheet over the map, [widthDp] wide or the screen less a margin, under a header:
+     * a grabber, [title] and ✕. ✕, Back, a pull down and a touch beside it all cancel it, which closes it only when
+     * [mayCancel] says so; it can ask first instead. [onClose] runs when it closes, however it closes. [keyboard] is
+     * the window's soft input state, e.g. hidden until a field is tapped.
      */
     fun sheet(
         content: View,
         widthDp: Int,
+        title: String? = null,
+        keyboard: Int = WindowManager.LayoutParams.SOFT_INPUT_STATE_UNSPECIFIED,
         mayCancel: (() -> Boolean)? = null,
         onClose: (() -> Unit)? = null,
     ): Dialog {
+        // Typed as a Dialog, so the surface lock still sees the calls on it.
+        val dialog: Dialog =
+            object : Dialog(MapView.getMapView().context) {
+                override fun cancel() {
+                    if (mayCancel?.invoke() != false) super.cancel()
+                }
+            }
         val cover =
             Cover(context).apply {
                 background = rounded(COVERED, 24)
                 visibility = View.GONE
             }
+        val heading = caption(title?.uppercase().orEmpty()) // never cut, so a question in it reads whole
+        val header = header(heading) { dialog.cancel() }
         val card =
-            FrameLayout(context).apply {
+            LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
                 background = rounded(SHEET, 24).apply { setStroke(dp(1), HAIRLINE) } // apart from a dark map
                 val pad = dp(16)
-                setPadding(pad, pad, pad, pad)
+                setPadding(pad, dp(GRABBER_TOP_DP), pad, pad)
+                addView(header)
                 addView(content)
             }
-        val frame =
+        // The card and its cover move together, so a sheet pulled down stays dimmed while another is on top.
+        val box =
             FrameLayout(context).apply {
                 addView(card)
                 addView(cover, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
             }
-        // Typed as a Dialog, so the surface lock still sees the calls on it.
-        val dialog: Dialog =
-            object : Dialog(MapView.getMapView().context) {
+        // The window is the whole screen, so the card can follow a finger down past where it sat.
+        val frame =
+            SwipeFrame(
+                box,
+                header,
+                slides = mayCancel == null,
                 // A touch beside a sheet closes it, but not the second tap of a double tap, which can land beside the
                 // sheet the first one opened or shrank.
-                override fun onTouchEvent(event: MotionEvent): Boolean =
-                    event.downTime - tappedAt < TAP_GUARD_MS || super.onTouchEvent(event)
-
-                override fun cancel() {
-                    if (mayCancel?.invoke() != false) super.cancel()
-                }
-            }
+                onBeside = { downTime -> if (downTime - tappedAt >= TAP_GUARD_MS) dialog.cancel() },
+                onPulled = {
+                    tappedAt = SystemClock.uptimeMillis() // a quick next tap is not for the sheet below
+                    dialog.cancel()
+                },
+            )
+        val width = minOf(dp(widthDp), MapView.getMapView().width - dp(24))
+        frame.addView(
+            box,
+            FrameLayout.LayoutParams(width, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER).apply {
+                topMargin = dp(SCREEN_MARGIN_DP)
+                bottomMargin = dp(SCREEN_MARGIN_DP)
+            },
+        )
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
         dialog.setContentView(frame)
         // A sheet over a sheet darkens the one beneath, so only one ever looks active; closing it lifts that again.
         open.lastOrNull()?.visibility = View.VISIBLE
         open.add(cover)
         sheets.add(dialog)
+        titles[dialog] = heading
         dialog.setOnDismissListener(
             object : DialogInterface.OnDismissListener {
                 override fun onDismiss(closed: DialogInterface) {
                     sheets.remove(dialog)
+                    titles.remove(dialog)
                     open.remove(cover)
                     open.lastOrNull()?.visibility = View.GONE
                     onClose?.invoke()
@@ -129,16 +163,54 @@ internal class Look(
                 }
             },
         )
+        // Before show: the window asks for the keyboard, or not, as it gains focus. Android pans or resizes it above it.
+        dialog.window?.setSoftInputMode(keyboard)
         dialog.show()
         engine.busyChanged() // the card after Place waits behind a sheet
         tappedAt = SystemClock.uptimeMillis()
         dialog.window?.apply {
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-            setLayout(minOf(dp(widthDp), MapView.getMapView().width - dp(24)), ViewGroup.LayoutParams.WRAP_CONTENT)
+            setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
             setDimAmount(DIM)
         }
         return dialog
     }
+
+    /** A new [title] in [sheet]'s header, e.g. a count that changed. */
+    fun retitle(
+        sheet: Dialog,
+        title: String,
+    ) {
+        titles[sheet]?.text = title.uppercase()
+    }
+
+    // A sheet's header: a grabber to pull it down by, then [title] and ✕, which [close]s it as Back does.
+    private fun header(
+        title: TextView,
+        close: () -> Unit,
+    ): LinearLayout =
+        LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            val grabber = View(context).apply { background = rounded(MUTED, GRABBER_HEIGHT_DP) }
+            addView(
+                grabber,
+                LinearLayout.LayoutParams(dp(GRABBER_WIDTH_DP), dp(GRABBER_HEIGHT_DP)).apply { gravity = Gravity.CENTER_HORIZONTAL },
+            )
+            val words = context.getString(R.string.close) // the plugin's words, not the button's context
+            val cross =
+                chip(CROSS, close, Kind.QUIET).apply {
+                    contentDescription = words
+                    setPadding(0, 0, 0, 0)
+                }
+            val row =
+                LinearLayout(context).apply {
+                    gravity = Gravity.CENTER_VERTICAL
+                    minimumHeight = dp(TARGET_DP)
+                    addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                    addView(cross, LinearLayout.LayoutParams(dp(TARGET_DP), dp(TARGET_DP)))
+                }
+            addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
 
     /** Whether any ODMain sheet is on screen. */
     val showing: Boolean get() = sheets.isNotEmpty()
@@ -174,11 +246,15 @@ internal class Look(
                     Kind.STRONG -> pressable(ACCENT, 12, selected)
                     Kind.DANGER -> pressable(RED, 12, selected)
                     Kind.QUIET, Kind.DESTRUCTIVE -> pressable(null, 12, selected)
+                    Kind.CANCEL -> pressable(SURFACE, 12, selected, stroke = RED)
                 }
             if (kind == Kind.DESTRUCTIVE) setTextColor(RED)
             setPadding(dp(12), 0, dp(12), 0)
             if (enabled) setOnClickListener(click(onClick)) else alpha = DISABLED
         }
+
+    /** Cancel, the same on every sheet and map card: outlined in red, white words. */
+    fun cancel(onClick: () -> Unit): Button = chip(context.getString(R.string.cancel), onClick, Kind.CANCEL)
 
     /**
      * A setting in a popup, like an iOS cell: a small grey [caption] over its [value]. [selected] outlines it, when the
@@ -645,7 +721,7 @@ internal class Look(
         lateinit var sheet: Dialog
         val buttons =
             listOf(
-                chip(context.getString(R.string.cancel), { sheet.dismiss() }),
+                cancel { sheet.dismiss() },
                 chip(context.getString(R.string.ok), { if (accept(input.text.toString().trim())) sheet.dismiss() }, Kind.STRONG),
             )
         val body =
@@ -654,10 +730,10 @@ internal class Look(
                 addView(fieldRow(input))
                 addView(grid(buttons, 2))
             }
-        sheet = sheet(body, ASK_WIDTH_DP)
+        sheet = sheet(body, ASK_WIDTH_DP, hint) // the hint stays above the field once there is text
     }
 
-    /** Asks [question] on its own sheet: [keep] closes it, [drop] closes it and runs [onDrop]. */
+    /** Asks [question], the sheet's title: [keep] closes it, [drop] closes it and runs [onDrop]. */
     fun confirm(
         question: String,
         keep: String,
@@ -665,25 +741,19 @@ internal class Look(
         onDrop: () -> Unit,
     ) {
         lateinit var sheet: Dialog
-        val body =
-            LinearLayout(context).apply {
-                orientation = LinearLayout.VERTICAL
-                addView(caption(question).apply { setTextColor(TEXT) })
-                val buttons =
-                    listOf(
-                        chip(keep, { sheet.dismiss() }),
-                        chip(
-                            drop,
-                            once {
-                                sheet.dismiss()
-                                onDrop()
-                            },
-                            Kind.DESTRUCTIVE,
-                        ),
-                    )
-                addView(grid(buttons, 2), rowParams())
-            }
-        sheet = sheet(body, ASK_WIDTH_DP)
+        val buttons =
+            listOf(
+                chip(keep, { sheet.dismiss() }),
+                chip(
+                    drop,
+                    once {
+                        sheet.dismiss()
+                        onDrop()
+                    },
+                    Kind.DESTRUCTIVE,
+                ),
+            )
+        sheet = sheet(grid(buttons, 2), ASK_WIDTH_DP, question)
     }
 
     /**
@@ -815,6 +885,163 @@ internal class Look(
         cornerRadius = dp(radius).toFloat()
     }
 
+    /**
+     * A sheet's window, the whole screen, with the [sheet] in the middle. A finger pulling the sheet down moves it, from the
+     * [header] always, from below it where nothing under the finger scrolls up or takes text; let go far or fast enough,
+     * it closes through [onPulled], sliding off first when [slides], and anything else springs back. Children get a cancel
+     * once the pull starts, so no button fires, and nothing on a sheet sliding off takes a touch. A second finger ends a
+     * pull, which springs back. A touch beside the sheet tells [onBeside], with when it went down.
+     */
+    private inner class SwipeFrame(
+        private val sheet: View,
+        private val header: View,
+        private val slides: Boolean,
+        private val onBeside: (Long) -> Unit,
+        private val onPulled: () -> Unit,
+    ) : FrameLayout(context) {
+        private val slop = ViewConfiguration.get(context).scaledTouchSlop
+        private var downX = 0f
+        private var downY = 0f
+        private var from = 0f // where the sheet was when the pull started, e.g. still springing back
+        private var pullable = false
+        private var beside = false
+        private var pulling = false
+        private var leaving = false // sliding off: its buttons are no longer there to tap
+        private var speed: VelocityTracker? = null
+
+        override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
+            if (leaving) return true
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> down(event)
+                MotionEvent.ACTION_POINTER_DOWN -> pullable = false
+            }
+            speed?.addMovement(event)
+            when (event.actionMasked) {
+                MotionEvent.ACTION_MOVE -> if (!pulling) startPull(event)
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (!pulling) end() // a child took the touch
+            }
+            return pulling
+        }
+
+        // Here come a pull once it started, and every touch no child took: the card's own background, or beside it.
+        override fun onTouchEvent(event: MotionEvent): Boolean {
+            if (leaving) return true
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    return true // seen in onInterceptTouchEvent, and kept, so the rest of the touch comes here
+                }
+
+                MotionEvent.ACTION_POINTER_DOWN -> {
+                    // Two fingers are not a pull, nor a tap beside: the sheet goes back, and stays, until the next touch.
+                    if (pulling) settle()
+                    end()
+                    pullable = false
+                    beside = false
+                }
+
+                MotionEvent.ACTION_MOVE -> {
+                    speed?.addMovement(event)
+                    if (!pulling) startPull(event)
+                    if (pulling) sheet.translationY = (from + event.y - downY - slop).coerceAtLeast(0f)
+                }
+
+                MotionEvent.ACTION_UP -> {
+                    speed?.addMovement(event)
+                    if (pulling) {
+                        letGo()
+                    } else if (beside && !on(event)) {
+                        performClick() // a tap beside, like a click
+                        onBeside(event.downTime)
+                    }
+                    end()
+                }
+
+                MotionEvent.ACTION_CANCEL -> {
+                    if (pulling) settle()
+                    end()
+                }
+            }
+            return true
+        }
+
+        override fun performClick(): Boolean = super.performClick()
+
+        private fun down(event: MotionEvent) {
+            downX = event.x
+            downY = event.y
+            pulling = false
+            beside = !on(event)
+            pullable = !beside && !blocks(sheet, event.x - sheet.left, event.y - sheet.top - sheet.translationY)
+            speed?.recycle()
+            speed = VelocityTracker.obtain()
+        }
+
+        private fun startPull(event: MotionEvent) {
+            val dy = event.y - downY
+            if (!pullable || dy <= slop || dy <= abs(event.x - downX) * STEEP) return
+            pulling = true
+            sheet.animate().cancel()
+            from = sheet.translationY
+        }
+
+        // Closes when the rule in core says so; with a sheet that may ask first, it springs back if it is still open.
+        private fun letGo() {
+            val tracker = speed ?: return settle()
+            tracker.computeCurrentVelocity(MS_PER_S)
+            if (!swipeDismisses(sheet.translationY / density, sheet.height / density, tracker.yVelocity / density)) return settle()
+            if (!slides) {
+                onPulled()
+                if (isAttachedToWindow) settle() // it asked first
+                return
+            }
+            val gone =
+                object : Runnable {
+                    override fun run() = onPulled()
+                }
+            leaving = true
+            sheet
+                .animate()
+                .translationY(height.toFloat())
+                .setDuration(SLIDE_MS)
+                .withEndAction(gone)
+        }
+
+        private fun settle() {
+            sheet.animate().translationY(0f).setDuration(SETTLE_MS)
+        }
+
+        private fun end() {
+            pulling = false
+            speed?.recycle()
+            speed = null
+        }
+
+        private fun on(event: MotionEvent): Boolean {
+            val x = event.x - sheet.left
+            val y = event.y - sheet.top - sheet.translationY
+            return x >= 0 && y >= 0 && x < sheet.width && y < sheet.height
+        }
+
+        // Whether what lies under ([x], [y]) in [view] keeps the pull from starting: a list scrolled down, or a text field.
+        private fun blocks(
+            view: View,
+            x: Float,
+            y: Float,
+        ): Boolean {
+            if (view === header) return false
+            if (view is EditText || view.canScrollVertically(-1)) return true
+            val group = view as? ViewGroup ?: return false
+            for (i in 0 until group.childCount) {
+                val child = group.getChildAt(i)
+                val cx = x + view.scrollX - child.left
+                val cy = y + view.scrollY - child.top
+                val under = child.visibility == View.VISIBLE && cx >= 0 && cy >= 0 && cx < child.width && cy < child.height
+                if (under && blocks(child, cx, cy)) return true
+            }
+            return false
+        }
+    }
+
     companion object {
         // iOS dark mode: background, secondary and tertiary fills, labels and system blue.
         private val SHEET = Color.rgb(0x1C, 0x1C, 0x1E)
@@ -833,6 +1060,16 @@ internal class Look(
         private const val DOT = "●"
         private const val TAP_GUARD_MS = 600L // a gloved double tap, with room to spare
         private const val DASH_DP = 6
+        private const val CROSS = "✕"
+        private const val TARGET_DP = 44 // gloves
+        private const val GRABBER_WIDTH_DP = 36
+        private const val GRABBER_HEIGHT_DP = 5
+        private const val GRABBER_TOP_DP = 8
+        private const val SCREEN_MARGIN_DP = 8
+        private const val STEEP = 1.5f // a pull goes down, not across
+        private const val MS_PER_S = 1000
+        private const val SLIDE_MS = 180L
+        private const val SETTLE_MS = 150L
         val MUTED = Color.rgb(0x8E, 0x8E, 0x93)
         val ACCENT = Color.rgb(0x0A, 0x84, 0xFF)
         val RED = Color.rgb(0xFF, 0x45, 0x3A) // iOS dark-mode red: text that deletes, a name that cannot be used

@@ -287,7 +287,7 @@ internal class Pen(
                 look.grid(
                     listOf(
                         look.chip(context.getString(R.string.undo), ::undo),
-                        look.chip(context.getString(R.string.cancel), ::stop),
+                        look.cancel(::stop),
                         look.chip(context.getString(R.string.done), ::done, Look.Kind.STRONG),
                     ),
                     3,

@@ -28,7 +28,6 @@ import fi.opendefence.atak.main.core.symbol.Identity
 import fi.opendefence.atak.main.core.symbol.MilSymbol
 import fi.opendefence.atak.main.core.symbol.SymbolSet
 import fi.opendefence.atak.main.marker.AGING
-import fi.opendefence.atak.main.marker.Look
 import fi.opendefence.atak.main.marker.MarkerEngine
 import fi.opendefence.atak.main.marker.MarkerLabels
 import fi.opendefence.atak.main.marker.told
@@ -79,7 +78,7 @@ internal class HandoffChooser(
                 }, null, dot)
             body.addView(row, look.rowParams())
         }
-        body.addView(look.chip(context.getString(R.string.cancel), { sheet?.dismiss() }, Look.Kind.QUIET), look.rowParams())
+        body.addView(look.cancel { sheet?.dismiss() }, look.rowParams())
         sheet = look.sheet(ScrollView(context).apply { addView(body) }, WIDTH_DP)
     }
 
