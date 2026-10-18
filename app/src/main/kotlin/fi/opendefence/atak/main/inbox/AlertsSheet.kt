@@ -30,15 +30,15 @@ internal class AlertsSheet(
     ) {
         val body = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         for (category in Category.entries) {
-            body.addView(look.caption(label(category)), look.rowParams())
+            body.addView(look.heading(label(category)), look.rowParams())
             val row = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
             category(row, prefs, category)
             body.addView(row, look.rowParams())
         }
         val feeds = feedRows()
-        if (feeds.isNotEmpty()) body.addView(look.caption(context.getString(R.string.inbox_from_feeds).uppercase()), look.rowParams())
+        if (feeds.isNotEmpty()) body.addView(look.heading(context.getString(R.string.inbox_from_feeds)), look.rowParams())
         for (name in feeds) {
-            body.addView(look.caption(name), look.rowParams())
+            body.addView(look.heading(name), look.rowParams())
             val row = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
             feed(row, prefs, name)
             body.addView(row, look.rowParams())

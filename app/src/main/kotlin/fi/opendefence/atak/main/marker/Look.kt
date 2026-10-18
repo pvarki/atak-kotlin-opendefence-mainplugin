@@ -88,15 +88,13 @@ internal class Look(
      * Shows [content] on a rounded dark sheet over the map, [widthDp] wide or the screen less a margin, under a header:
      * a grabber, [title] and ✕. ✕, Back, a pull down and a touch beside it all cancel it, which closes it only when
      * [mayCancel] says so; it can ask first instead. [onClose] runs when it closes, however it closes. [keyboard] is
-     * the window's soft input state, e.g. hidden until a field is tapped. A [headline] title shows as written, in
-     * white, e.g. Send to…'s; any other as a caption, upper case and muted.
+     * the window's soft input state, e.g. hidden until a field is tapped. The title is a [heading].
      */
     fun sheet(
         content: View,
         widthDp: Int,
         title: String? = null,
         keyboard: Int = WindowManager.LayoutParams.SOFT_INPUT_STATE_UNSPECIFIED,
-        headline: Boolean = false,
         mayCancel: (() -> Boolean)? = null,
         onClose: (() -> Unit)? = null,
     ): Dialog {
@@ -112,13 +110,8 @@ internal class Look(
                 background = rounded(COVERED, 24)
                 visibility = View.GONE
             }
-        // Never cut, so a question in it reads whole.
-        val heading =
-            caption(title.orEmpty()).apply {
-                isAllCaps = !headline
-                if (headline) setTextColor(TEXT)
-            }
-        val header = header(heading) { dialog.cancel() }
+        val titled = heading(title.orEmpty()) // never cut, so a question in it reads whole
+        val header = header(titled) { dialog.cancel() }
         val card =
             LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
@@ -162,7 +155,7 @@ internal class Look(
         open.lastOrNull()?.visibility = View.VISIBLE
         open.add(cover)
         sheets.add(dialog)
-        titles[dialog] = heading
+        titles[dialog] = titled
         dialog.setOnDismissListener(
             object : DialogInterface.OnDismissListener {
                 override fun onDismiss(closed: DialogInterface) {
@@ -242,7 +235,7 @@ internal class Look(
 
     /**
      * The header of a page in ATAK's pane, one row: ‹ and the title of the page before, [back], when there is one,
-     * which runs [onBack]; then [title] as a sheet's (caption, upper case, muted) and ✕, which [close]s the pane.
+     * which runs [onBack]; then [title], a [heading] as a sheet's, and ✕, which [close]s the pane.
      */
     fun paneHeader(
         title: String,
@@ -250,13 +243,12 @@ internal class Look(
         onBack: () -> Unit,
         close: () -> Unit,
     ): View {
-        val heading =
-            caption(title).apply {
-                isAllCaps = true
+        val titled =
+            heading(title).apply {
                 maxLines = 2 // a page's title is short; a long one is cut, never the header taller
                 ellipsize = TextUtils.TruncateAt.END
             }
-        return titleRow(heading, back?.let { chip("‹ $it", onBack, Kind.QUIET).apply { maxLines = 1 } }, close)
+        return titleRow(titled, back?.let { chip("‹ $it", onBack, Kind.QUIET).apply { maxLines = 1 } }, close)
     }
 
     /** The background of ATAK's pane under a page: the sheet's colour, edge to edge, since no theme lies under it. */
@@ -321,8 +313,8 @@ internal class Look(
     fun cancel(onClick: () -> Unit): Button = chip(context.getString(R.string.cancel), onClick, Kind.CANCEL)
 
     /**
-     * A setting in a popup, like an iOS cell: a small grey [caption] over its [value], in up to [lines] lines.
-     * [selected] outlines it, when the value is set.
+     * A setting in a popup, like an iOS cell: a small grey [caption], as written, over its [value], in up to [lines]
+     * lines. [selected] outlines it, when the value is set.
      */
     fun cell(
         caption: String,
@@ -344,14 +336,13 @@ internal class Look(
                 TextView(context).apply {
                     text =
                         if (dot) {
-                            SpannableString("${caption.uppercase()} $DOT").apply {
+                            SpannableString("$caption $DOT").apply {
                                 setSpan(ForegroundColorSpan(ACCENT), length - 1, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                             }
                         } else {
-                            caption.uppercase()
+                            caption
                         }
-                    textSize = 11f // sp
-                    letterSpacing = 0.08f
+                    textSize = 13f // sp
                     setTextColor(MUTED)
                     gravity = Gravity.CENTER
                     maxLines = 1
@@ -733,15 +724,15 @@ internal class Look(
             addView(text, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
 
-    /** Headed groups of cells in one scrolling sheet body: a heading, then its cells in rows of [columns]. */
+    /** Headed groups of cells in one scrolling sheet body: a [heading], then its cells in rows of [columns]. */
     fun sections(
         groups: List<Pair<String, List<View>>>,
         columns: Int,
     ): LinearLayout =
         LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            groups.filter { it.second.isNotEmpty() }.forEach { (heading, cells) ->
-                addView(caption(heading.uppercase()), rowParams())
+            groups.filter { it.second.isNotEmpty() }.forEach { (title, cells) ->
+                addView(heading(title), rowParams())
                 addView(grid(cells, columns))
             }
         }
@@ -847,7 +838,7 @@ internal class Look(
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
             gravity = Gravity.CENTER_VERTICAL
-            height = dp(TARGET_DP)
+            minHeight = dp(TARGET_DP) // a fixed height would undo maxLines, and a long line would wrap
             background = pressable(SURFACE, 12, outlined = set)
             setPadding(dp(12), 0, dp(12), 0)
             setOnClickListener(click(onClick))
@@ -877,7 +868,20 @@ internal class Look(
             addView(field, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         }
 
-    /** Small grey text; [mono] for codes such as the stamp. */
+    /**
+     * A heading: a sheet's or a pane's title, or a section's on one, white and as written, in the buttons' face and
+     * size. Never upper-cased: its words are written in sentence case.
+     */
+    fun heading(text: String): TextView =
+        TextView(context).apply {
+            this.text = text
+            textSize = 15f // sp, a button's
+            typeface = MEDIUM
+            setTextColor(TEXT)
+            setPadding(dp(12), 0, 0, 0)
+        }
+
+    /** Small grey text: a line that explains, never a [heading]; [mono] for codes such as the stamp. */
     fun caption(
         text: String = "",
         mono: Boolean = false,

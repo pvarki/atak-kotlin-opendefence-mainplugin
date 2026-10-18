@@ -43,7 +43,7 @@ internal class InboxPicture(
         return Sectors.group(watcher.inbox.reports(), orbat, settings.myUnitId(), ground.areasByChild, ground.marksByChild)
     }
 
-    /** Fills [box] with [picture]'s heading, cells and how it groups; empty for none. */
+    /** Fills [box] with [picture]'s heading and cells; empty for none. */
     fun fill(
         box: LinearLayout,
         picture: Picture?,
@@ -51,22 +51,19 @@ internal class InboxPicture(
     ) {
         box.removeAllViews()
         picture ?: return
-        val hours = told(context, staleAge(settings.staleHours()))
-        val (heading, grouped) =
+        val heading =
             when (picture.echelon) {
-                Echelon.COMPANY, Echelon.BATTALION, Echelon.REGIMENT, Echelon.BRIGADE -> {
-                    R.string.inbox_picture_company to R.string.inbox_grouped_company
-                }
-
-                Echelon.PLATOON -> {
-                    R.string.inbox_picture_platoon to R.string.inbox_grouped_platoon
-                }
-
-                else -> {
-                    R.string.inbox_picture_squad to R.string.inbox_grouped_squad
-                }
+                Echelon.NONE -> R.string.inbox_picture_unit
+                Echelon.TEAM -> R.string.inbox_picture_crew
+                Echelon.SQUAD -> R.string.inbox_picture_patrol
+                Echelon.SECTION -> R.string.inbox_picture_squad
+                Echelon.PLATOON -> R.string.inbox_picture_platoon
+                Echelon.COMPANY -> R.string.inbox_picture_company
+                Echelon.BATTALION -> R.string.inbox_picture_battalion
+                Echelon.REGIMENT -> R.string.inbox_picture_regiment
+                Echelon.BRIGADE -> R.string.inbox_picture_brigade
             }
-        box.addView(look.caption(context.getString(heading, hours).uppercase()), look.rowParams())
+        box.addView(look.heading(context.getString(heading)), look.rowParams())
         val cells =
             picture.shown.map { cell ->
                 look.cell(
@@ -85,7 +82,6 @@ internal class InboxPicture(
                 )
             }
         box.addView(look.grid(cells, COLUMNS), look.rowParams())
-        box.addView(look.caption(context.getString(grouped)), look.rowParams())
     }
 
     private fun name(cell: Cell): String = cell.unit?.designation ?: context.getString(R.string.inbox_no_sector)

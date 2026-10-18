@@ -68,10 +68,10 @@ internal class SendToSheet(
                 addView(explain, look.rowParams()) // pinned too: why a row is muted shows wherever it was tapped
                 usual(this, sheet, marks, send, explain)
             }
-        dialog = look.sheet(body, WIDTH_DP, title(marks), headline = true)
+        dialog = look.sheet(body, WIDTH_DP, title(marks))
     }
 
-    // The headline, 'Send: Car / small': the mark's title without its stamp, or how many marks.
+    // The title, 'Send: Car / small': the mark's title without its stamp, or how many marks.
     private fun title(marks: List<MyMark>): String {
         val one = marks.singleOrNull()
         val text =
@@ -90,7 +90,7 @@ internal class SendToSheet(
         offers: List<Offer>,
         close: () -> Unit,
     ) {
-        list.addView(look.caption(context.getString(R.string.send_hand_to).uppercase()), look.rowParams())
+        list.addView(look.heading(context.getString(R.string.send_hand_to)), look.rowParams())
         for (offer in offers) {
             val row =
                 look.glyphRow(HAND, handoffs.label(offer), null, {
@@ -108,7 +108,7 @@ internal class SendToSheet(
         send: (SheetRow, View) -> Unit,
         explain: TextView,
     ) {
-        list.addView(look.caption(context.getString(R.string.send_feeds).uppercase()), look.rowParams())
+        list.addView(look.heading(context.getString(R.string.send_feeds)), look.rowParams())
         if (!sheet.dataSync) return list.addView(look.caption(context.getString(R.string.send_no_data_sync)), look.rowParams())
         if (sheet.feeds.isEmpty() && sheet.otherFeeds.isEmpty() && sheet.usual?.feed == null) {
             val name =
@@ -145,7 +145,7 @@ internal class SendToSheet(
         explain: TextView,
     ) {
         if (sheet.roles.isEmpty()) return
-        list.addView(look.caption(context.getString(R.string.send_roles).uppercase()), look.rowParams())
+        list.addView(look.heading(context.getString(R.string.send_roles)), look.rowParams())
         sheet.roles.forEach { list.addView(row(it, marks, send, explain, false), look.rowParams()) }
     }
 

@@ -106,16 +106,16 @@
     <string name="position_supplementary">Supplementary position</string>
     <string name="position_gathering">Y-point</string>
     <string name="position_sentry">Guard post</string>
-    <string name="speed_stationary">STATIONARY</string>
-    <string name="speed_slow">SLOW &lt; 5 km/h</string>
-    <string name="speed_running">RUNNING &lt; 15 km/h</string>
-    <string name="speed_driving_slow">DRIVING SLOW &lt; 30 km/h</string>
-    <string name="speed_driving">DRIVING &lt; 60 km/h</string>
-    <string name="speed_driving_fast">DRIVING FAST &gt; 60 km/h</string>
-    <string name="speed_air_slow">SLOW &lt; 50 km/h</string>
-    <string name="speed_quick">QUICK &lt; 100 km/h</string>
-    <string name="speed_fast">FAST &lt; 200 km/h</string>
-    <string name="speed_fastmover">FASTMOVER &gt; 300 km/h</string>
+    <string name="speed_stationary">Stationary</string>
+    <string name="speed_slow">Slow &lt; 5 km/h</string>
+    <string name="speed_running">Running &lt; 15 km/h</string>
+    <string name="speed_driving_slow">Driving slow &lt; 30 km/h</string>
+    <string name="speed_driving">Driving &lt; 60 km/h</string>
+    <string name="speed_driving_fast">Driving fast &gt; 60 km/h</string>
+    <string name="speed_air_slow">Slow &lt; 50 km/h</string>
+    <string name="speed_quick">Quick &lt; 100 km/h</string>
+    <string name="speed_fast">Fast &lt; 200 km/h</string>
+    <string name="speed_fastmover">Fastmover &gt; 300 km/h</string>
     <string name="search_symbols">Search symbols</string>
     <string name="search_unit_types">Search, e.g. pion, recon</string>
     <string name="other_type">Other type or search…</string>
@@ -364,7 +364,7 @@
     <string name="label_feed">Feed %1$s</string>
     <string name="label_in_feed">In a feed</string>
     <string name="label_handed">Handed on</string>
-    <string name="label_local">LOCAL</string>
+    <string name="label_local">Local</string>
     <!-- Hand-off to a family plugin (contract/IN-ATAK.md). A provider's label goes in as it came, uninflected. -->
     <string name="handoff_language">en</string>
     <string name="opening">Opening %1$s…</string>
@@ -406,7 +406,6 @@
     <string name="inbox_older_plain">Older reports</string>
     <string name="inbox_older">Older reports (%1$d)  ⌄</string>
     <string name="inbox_empty">No new reports within %1$s of you.</string>
-    <string name="inbox_empty_older">Older reports stay on the map.</string>
     <string name="inbox_set_unit">Set your unit to watch its area  ›</string>
     <string name="inbox_no_fix">No position fix: every report, newest first, no distances.</string>
     <string name="inbox_no_gps">No GPS: distances are from the last known or a set position.</string>
@@ -430,12 +429,16 @@
     <string name="inbox_back">‹ Back</string>
     <string name="inbox_next">Next · %1$d</string>
     <string name="inbox_name">Inbox</string>
-    <string name="inbox_picture_squad">Enemy by squad · last %1$s</string>
-    <string name="inbox_picture_platoon">Enemy by platoon · last %1$s</string>
-    <string name="inbox_picture_company">Enemy by company · last %1$s</string>
-    <string name="inbox_grouped_squad">Grouped by the nearest squad.</string>
-    <string name="inbox_grouped_platoon">Grouped by the nearest platoon.</string>
-    <string name="inbox_grouped_company">Grouped by the nearest company.</string>
+    <!-- The leader's picture, named by the sub-units' size. -->
+    <string name="inbox_picture_unit">Reported per unit</string>
+    <string name="inbox_picture_crew">Reported per crew</string>
+    <string name="inbox_picture_patrol">Reported per patrol</string>
+    <string name="inbox_picture_squad">Reported per squad</string>
+    <string name="inbox_picture_platoon">Reported per platoon</string>
+    <string name="inbox_picture_company">Reported per company</string>
+    <string name="inbox_picture_battalion">Reported per battalion</string>
+    <string name="inbox_picture_regiment">Reported per regiment</string>
+    <string name="inbox_picture_brigade">Reported per brigade</string>
     <string name="inbox_no_sector">No sector</string>
     <plurals name="inbox_sector_reports">
         <item quantity="one">%1$s · %2$d report</item>

@@ -117,7 +117,7 @@ internal class UndoSheet(
     /**
      * Undo on a set called [title] (screen 9): 'Undo all n' on top, then a row per item with its picture, the one
      * placed last marked. A row undoes only that item, through [one]; [all] undoes every item. Without [all], it is
-     * Edit's: titled EDIT, and a row opens that item.
+     * Edit's: titled Edit, and a row opens that item.
      */
     fun set(
         title: String,

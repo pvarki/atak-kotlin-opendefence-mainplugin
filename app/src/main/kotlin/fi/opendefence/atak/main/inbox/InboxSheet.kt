@@ -224,14 +224,13 @@ internal class InboxSheet(
             if (section == Section.FOR_YOU) {
                 forYou(list, at.radius, now)
             } else {
-                list.addView(look.caption(text.heading(section, at.radius, myUnit?.designation).uppercase()), look.rowParams())
+                list.addView(look.heading(text.heading(section, at.radius, myUnit?.designation)), look.rowParams())
             }
             items.forEach { list.addView(row(it, section, now, orbat), look.rowParams()) }
         }
         // Never 'nothing new near you' unless a GPS fix was checked: not without one, nor from a set or last position.
         if (live.isEmpty() && InboxStatus.checked(at.me)) {
             list.addView(look.caption(context.getString(R.string.inbox_empty, text.radius(at.radius))), look.rowParams())
-            list.addView(look.caption(context.getString(R.string.inbox_empty_older)), look.rowParams())
         }
         feedRows.feeds(list, live.values.flatten().mapTo(HashSet()) { it.key }, now, ::tap)
         rows[Section.OLDER]?.let { older -> list.addView(fold(list, older, now, orbat), look.rowParams()) }
@@ -244,7 +243,7 @@ internal class InboxSheet(
         radius: Int,
         now: Long,
     ) {
-        list.addView(look.caption(text.heading(Section.FOR_YOU, radius, null).uppercase()), look.rowParams())
+        list.addView(look.heading(text.heading(Section.FOR_YOU, radius, null)), look.rowParams())
         feedRows.mine(list, now, ::tap, removeFromRoles)
     }
 
@@ -364,7 +363,7 @@ internal class InboxSheet(
         top.addView(line)
     }
 
-    // NO BUZZ FOR, on a sheet over the Inbox: it closes on the choice; a tap outside or Back changes nothing.
+    // No buzz for, on a sheet over the Inbox: it closes on the choice; a tap outside or Back changes nothing.
     private fun chooseQuiet() {
         lateinit var chooser: Dialog
         val hours = InboxPrefs.QUIET_HOURS

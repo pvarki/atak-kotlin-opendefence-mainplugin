@@ -19,7 +19,7 @@ data class Cell(
 
 /** The enemy picture by sub-unit, on top of a leader's Inbox. */
 data class Picture(
-    /** The sub-units' echelon, for the heading: by squad, platoon or company. */
+    /** The sub-units' echelon, for the heading: reported per squad, per platoon, per company… */
     val echelon: Echelon,
     /** One cell per direct sub-unit in ORBAT order, then No sector. */
     val cells: List<Cell>,

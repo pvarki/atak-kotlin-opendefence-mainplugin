@@ -134,11 +134,11 @@ internal class ConfigMenu(
     }
 
     private fun fillMenu(body: LinearLayout) {
-        body.addView(look.caption(context.getString(R.string.menu_map).uppercase()))
+        body.addView(look.heading(context.getString(R.string.menu_map)))
         val dim = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         showDim(dim)
         body.addView(dim, look.rowParams())
-        body.addView(look.caption(context.getString(R.string.menu_near).uppercase()), look.rowParams())
+        body.addView(look.heading(context.getString(R.string.menu_near)), look.rowParams())
         val near = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         showNear(near)
         body.addView(near, look.rowParams())
@@ -160,7 +160,7 @@ internal class ConfigMenu(
     private fun showAdmin(section: LinearLayout) {
         section.removeAllViews()
         if (!admin.isAdmin()) return
-        section.addView(look.caption(context.getString(R.string.menu_server).uppercase()), look.rowParams())
+        section.addView(look.heading(context.getString(R.string.menu_server)), look.rowParams())
         val live = settings.inUse().meta
         val state =
             live?.let { context.getString(R.string.setup_live, it.version.toString(), it.publisher) }
@@ -246,7 +246,7 @@ internal class ConfigMenu(
         live: Int,
     ) {
         val state = context.resources.getQuantityString(R.plurals.builder_pending, 1, 1).takeIf { drafted != live }
-        section.addView(look.caption(listOfNotNull(context.getString(R.string.menu_stale), state).joinToString(" · ")), look.rowParams())
+        section.addView(look.heading(listOfNotNull(context.getString(R.string.menu_stale), state).joinToString(" · ")), look.rowParams())
         val hours = staleChoices(drafted, live)
         val options = hours.map { told(context, staleAge(it)) to Look.LIGHT }
         val control =

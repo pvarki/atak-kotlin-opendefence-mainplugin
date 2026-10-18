@@ -115,14 +115,14 @@ internal class UnitSheet(
                 context.resources.getQuantityString(R.plurals.unit_under, under, under).takeIf { under > 0 },
             ).joinToString(" · ")
         if (where.isNotEmpty()) rest.addView(look.caption(where), look.rowParams())
-        rest.addView(look.caption(context.getString(R.string.size).uppercase()), look.rowParams())
+        rest.addView(look.heading(context.getString(R.string.size)), look.rowParams())
         val sizes =
             SIZES.map { echelon ->
                 val sized = unit.symbol.copy(echelon = echelon)
                 look.tile(sized.sidc, labels.sizeName(echelon), SIZE_ICON_DP, selected = echelon == unit.symbol.echelon) { resize(echelon) }
             }
         rest.addView(look.grid(sizes, SIZE_COLUMNS), look.rowParams())
-        rest.addView(look.caption(context.getString(R.string.orbat_type).uppercase()), look.rowParams())
+        rest.addView(look.heading(context.getString(R.string.orbat_type)), look.rowParams())
         rest.addView(look.row(unit.symbol.sidc, typeName(unit), false, ::retype, ::retype), look.rowParams())
         if (orbat.canRemove(id)) rest.addView(look.chip(context.getString(R.string.unit_move), ::pickParent), look.rowParams())
         val delete =

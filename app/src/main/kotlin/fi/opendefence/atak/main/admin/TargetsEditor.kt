@@ -58,7 +58,7 @@ internal class TargetsEditor(
     private fun target(unit: String?) {
         lateinit var pick: Dialog
         val body = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        body.addView(look.caption(context.getString(R.string.send_feeds).uppercase()))
+        body.addView(look.heading(context.getString(R.string.send_feeds)))
         val chosen = { target: Target ->
             pick.dismiss()
             put(UnitTarget(unit, target))
@@ -78,7 +78,7 @@ internal class TargetsEditor(
                 }
             }, Look.Kind.QUIET)
         body.addView(other, look.rowParams())
-        body.addView(look.caption(context.getString(R.string.targets_roles).uppercase()), look.rowParams())
+        body.addView(look.heading(context.getString(R.string.targets_roles)), look.rowParams())
         Roles.ATAK.forEach { role ->
             body.addView(look.glyphRow(ROLE, role, null, { chosen(Target(TargetKind.ROLE, role)) }), look.rowParams())
         }

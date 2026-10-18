@@ -65,7 +65,7 @@ internal class FeedRows(
         val rows = watcher.feeds.rows(listed)
         val caught = watcher.feeds.caughtUp()
         if (rows.isEmpty() && caught.isEmpty()) return
-        list.addView(look.caption(context.getString(R.string.inbox_from_feeds).uppercase()), look.rowParams())
+        list.addView(look.heading(context.getString(R.string.inbox_from_feeds)), look.rowParams())
         rows.forEach { list.addView(row(it, now, tap), look.rowParams()) }
         if (caught.isEmpty()) return
         lateinit var fold: View
