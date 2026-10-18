@@ -95,4 +95,12 @@ class RelevanceTest {
         assertEquals(Age(3, AgeUnit.DAYS), age(0, 3 * 24 * 60 * minute + 5 * 60 * minute))
         assertEquals(Age(0, AgeUnit.MINUTES), age(10_000, 0), "the sender's clock ahead")
     }
+
+    @Test
+    fun `under a minute is now, never 0 min ago`() {
+        assertTrue(Age(0, AgeUnit.MINUTES).now)
+        assertFalse(Age(1, AgeUnit.MINUTES).now)
+        assertFalse(Age(0, AgeUnit.HOURS).now, "not an age the clock gives, and not now")
+        assertFalse(Age(0, AgeUnit.DAYS).now)
+    }
 }

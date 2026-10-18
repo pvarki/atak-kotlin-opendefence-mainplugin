@@ -325,8 +325,14 @@
         <item quantity="one">%1$d d</item>
         <item quantity="other">%1$d d</item>
     </plurals>
-    <string name="age_stale">stale · %1$s</string>
     <string name="not_sent">NOT SENT</string>
+    <!-- A mark's second label line on the map, "12 min ago · Feed RECON". -->
+    <string name="label_ago">%1$s ago</string>
+    <string name="label_sent_to">Sent to %1$s</string>
+    <string name="label_feed">Feed %1$s</string>
+    <string name="label_in_feed">In a feed</string>
+    <string name="label_handed">Handed on</string>
+    <string name="label_local">LOCAL</string>
     <!-- Hand-off to a family plugin (contract/IN-ATAK.md). A provider's label goes in as it came, uninflected. -->
     <string name="handoff_language">en</string>
     <string name="opening">Opening %1$s…</string>

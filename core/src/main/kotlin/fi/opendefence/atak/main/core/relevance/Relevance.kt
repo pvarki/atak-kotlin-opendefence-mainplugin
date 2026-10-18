@@ -71,7 +71,10 @@ enum class AgeUnit {
 data class Age(
     val count: Long,
     val unit: AgeUnit,
-)
+) {
+    /** Under a minute: told as now, never as `0 min ago`. */
+    val now: Boolean get() = unit == AgeUnit.MINUTES && count < 1
+}
 
 /**
  * The age since [observedAt] in the largest whole unit that fits: minutes under an hour, hours under a day, then days.

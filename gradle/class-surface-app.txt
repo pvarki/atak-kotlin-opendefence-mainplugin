@@ -490,8 +490,10 @@ com/atakmap/android/maps/MapView.removeOnMapMovedListener
 com/atakmap/android/maps/Marker
 com/atakmap/android/maps/Marker$LabelPriority
 com/atakmap/android/maps/Marker$LabelPriority.High
+com/atakmap/android/maps/Marker$LabelPriority.Low
 com/atakmap/android/maps/Marker$LabelPriority.Standard
 com/atakmap/android/maps/Marker.getLabelPriority
+com/atakmap/android/maps/Marker.getMetaLong
 com/atakmap/android/maps/Marker.getMetaString
 com/atakmap/android/maps/Marker.getPoint
 com/atakmap/android/maps/Marker.getSummary

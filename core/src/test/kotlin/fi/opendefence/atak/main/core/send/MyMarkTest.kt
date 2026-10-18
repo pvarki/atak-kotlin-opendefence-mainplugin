@@ -1,6 +1,7 @@
 package fi.opendefence.atak.main.core.send
 
 import fi.opendefence.atak.main.core.inbox.Point
+import fi.opendefence.atak.main.core.relevance.LabelStatus
 import fi.opendefence.atak.main.core.symbol.Identity
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -80,6 +81,21 @@ class MyMarkTest {
         )
         assertTrue(mark(SendState.Handed("fi.example.fires"), hq).labelled)
         assertFalse(mark(SendState.InFeed(obs, null)).labelled, "handed to Data Sync, the fallback")
+    }
+
+    @Test
+    fun `its label names the roles it went to, NOT SENT until confirmed, then its feed or provider`() {
+        val notSent = LabelStatus.NotSent
+        val inObs = LabelStatus.InFeed("OBS")
+        assertEquals(
+            listOf(notSent, notSent, notSent, inObs, notSent, notSent, inObs, notSent, LabelStatus.Handed("fi.example.fires")),
+            every.map { mark(it).labelStatus },
+        )
+        val two = RoleSend(listOf("HQ", "Medic"), setOf("ANDROID-1"), 5)
+        assertEquals(LabelStatus.Roles(listOf("HQ")), mark(SendState.Local, hq).labelStatus)
+        assertEquals(LabelStatus.Roles(listOf("HQ", "Medic")), mark(SendState.Handed("fi.example.fires"), two).labelStatus)
+        assertEquals(notSent, mark(SendState.Sending(obs, now), hq).labelStatus, "on its way to a feed: not confirmed")
+        assertEquals(inObs, mark(SendState.InFeed(obs, null), hq).labelStatus)
     }
 
     @Test

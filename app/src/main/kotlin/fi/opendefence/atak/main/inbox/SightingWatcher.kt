@@ -49,7 +49,10 @@ import com.atakmap.android.maps.Shape as MapShape
 internal class SightingWatcher(
     private val settings: Settings,
     private val log: PluginLog,
-    /** What TAK's change notices last said about each item: which feed it came through, a display hint. */
+    /**
+     * What TAK's change notices last said about each item: which feed it came through, a display hint. The watcher adds
+     * what Data Sync's catch-up fetched, for the map labels.
+     */
     val tags: FeedTags,
     /** Whether a uid is one of my marks: never a row from a feed. */
     private val mine: (String) -> Boolean,
@@ -86,6 +89,9 @@ internal class SightingWatcher(
 
     var listener: Listener? = null
 
+    /** Data Sync's catch-up fetched an item: its map label now says it is in a feed. */
+    var onCaughtUp: (() -> Unit)? = null
+
     // The uids the Inbox holds, for the event thread: a copy, replaced whole.
     @Volatile private var known: Set<String> = emptySet()
 
@@ -116,7 +122,8 @@ internal class SightingWatcher(
                 val uid = item.uid ?: return
                 val removed = event.type == MapEvent.ITEM_REMOVED
                 val from = event.extras?.getString(FROM)
-                val catchUp = event.type == MapEvent.ITEM_IMPORTED && from == DATA_SYNC
+                // A copy from the network carries its event's uid as `from`, so an event with uid DataSync is not one.
+                val catchUp = event.type == MapEvent.ITEM_IMPORTED && from == DATA_SYNC && uid != DATA_SYNC
                 // A flood of friendly positions stops here, before anything is copied: only enemy candidates, items held,
                 // and what came through a feed (tagged by a notice, or fetched by Data Sync after offline time) go on.
                 val feed = catchUp || uid in tagged
@@ -235,6 +242,10 @@ internal class SightingWatcher(
         val uid = item.uid ?: return
         if (stopped) return
         val now = System.currentTimeMillis()
+        if (catchUp) {
+            tags.caughtUp(uid, now) // in a feed, for its map label
+            onCaughtUp?.invoke()
+        }
         if (imported && !mine(uid)) fromFeed(item, catchUp, now)
         val origin = own.origin(uid, SystemClock.elapsedRealtime(), imported, inbox.has(uid))
         if (origin == Origin.LOCAL) return

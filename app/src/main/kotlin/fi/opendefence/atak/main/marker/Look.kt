@@ -1133,6 +1133,7 @@ internal class Look(
         val MUTED = Color.rgb(0x8E, 0x8E, 0x93)
         val ACCENT = Color.rgb(0x0A, 0x84, 0xFF)
         val RED = Color.rgb(0xFF, 0x45, 0x3A) // iOS dark-mode red: text that deletes, a name that cannot be used
+        val LOCAL = Color.rgb(0xBF, 0x5A, 0xF2) // iOS dark-mode purple: someone's mark not known to be in a feed
         val LIGHT = Color.rgb(0xF2, 0xF2, 0xF7) // a neutral knob
         const val DOT_DP = 22
         val COVERED = Color.argb(0x8C, 0, 0, 0) // a sheet under another one

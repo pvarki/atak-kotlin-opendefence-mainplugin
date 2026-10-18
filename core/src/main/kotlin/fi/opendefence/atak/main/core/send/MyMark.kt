@@ -3,6 +3,7 @@ package fi.opendefence.atak.main.core.send
 import fi.opendefence.atak.main.core.handoff.Offer
 import fi.opendefence.atak.main.core.inbox.Point
 import fi.opendefence.atak.main.core.item.isUid
+import fi.opendefence.atak.main.core.relevance.LabelStatus
 import fi.opendefence.atak.main.core.symbol.Identity
 
 /** What a mark of mine is on the map. */
@@ -168,7 +169,10 @@ data class MyMark(
         return if (feed in writable) Access.OPEN else Access.LOCKED
     }
 
-    /** Whether the map shows NOT SENT under it: until TAK confirms it arrived, not merely until it was sent. */
+    /**
+     * Not yet confirmed anywhere, not merely not yet sent: the card's NOT SENT and Edit's not-sent note. A role send
+     * counts, for it has no receipt; the map label is [labelStatus].
+     */
     val labelled: Boolean
         get() =
             when (state) {
@@ -176,6 +180,24 @@ data class MyMark(
                 is SendState.Handed -> roles != null
                 else -> false
             }
+
+    /**
+     * What its second label line says after the age (owner, 2026-10-18), as the card tells it: a role send before a
+     * feed names the roles; NOT SENT until TAK confirms it in a feed; then its feed, or the provider it was handed to.
+     * A mark removed is off the map, and only here if it comes back.
+     */
+    val labelStatus: LabelStatus
+        get() {
+            val s = state
+            return when {
+                roles != null && beforeFeed -> LabelStatus.Roles(roles.roles)
+                labelled -> LabelStatus.NotSent
+                s is SendState.InFeed -> LabelStatus.InFeed(s.feed.name)
+                s is SendState.Removing -> LabelStatus.InFeed(s.feed.name)
+                s is SendState.Handed -> LabelStatus.Handed(s.provider)
+                else -> LabelStatus.NotSent
+            }
+        }
 
     companion object {
         /** A send queued longer than this counts as not sent; connected this long without a notice, as not confirmed. */

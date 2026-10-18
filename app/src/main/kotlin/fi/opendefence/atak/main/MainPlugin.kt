@@ -77,7 +77,7 @@ class MainPlugin(
     private var mine: Mine? = null
     private var notices: FeedListener? = null
 
-    // What TAK's change notices last said about each item: a display hint, in memory only.
+    // What TAK's change notices last said about each item, and what Data Sync caught up: display hints, in memory only.
     private val tags = FeedTags()
     private var bridge: ApiBridge? = null
     private var refusals: Refusals? = null
@@ -94,8 +94,15 @@ class MainPlugin(
         engine.start(settings)
         val mine = Mine(settings, log, tags).also { it.start() }
         this.mine = mine
-        summaries.notSent = { uid -> mine[uid]?.labelled == true }
+        summaries.status = { uid -> mine[uid]?.labelStatus ?: tags.status(uid) }
         val handoffs = handoffs(settings, mine)
+        summaries.provider = { id ->
+            handoffs
+                .entries()
+                .firstOrNull { it.offer.provider == id }
+                ?.offer
+                ?.app
+        }
         val cards = CardDock(context, engine, mine, settings, log, busy).also { this.cards = it }
         mine.onChange = {
             summaries.refresh()
@@ -114,6 +121,7 @@ class MainPlugin(
                     tags.note(change, at)
                     mine.noticed(change, server, at)
                     watcher?.noticed(change, at)
+                    summaries.refresh() // the feed names on the map
                 }
                 it.start()
             }
@@ -209,6 +217,7 @@ class MainPlugin(
         val watcher = SightingWatcher(settings, log, tags) { uid -> mine?.contains(uid) == true }
         this.watcher = watcher
         mine?.onNotice = watcher::noticed
+        watcher.onCaughtUp = summaries::refresh
         engine.onSent = watcher::sent
         inbox =
             InboxTool(context, engine, settings, watcher, handoffs, log, busy).also {
