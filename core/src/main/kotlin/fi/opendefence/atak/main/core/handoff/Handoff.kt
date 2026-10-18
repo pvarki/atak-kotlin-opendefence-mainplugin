@@ -2,6 +2,7 @@ package fi.opendefence.atak.main.core.handoff
 
 import fi.opendefence.atak.main.core.config.ConfigText
 import fi.opendefence.atak.main.core.item.Activity
+import fi.opendefence.atak.main.core.item.NetText
 import fi.opendefence.atak.main.core.item.Topic
 import fi.opendefence.atak.main.core.item.isUid
 import fi.opendefence.atak.main.core.symbol.Identity
@@ -17,7 +18,7 @@ data class Offer(
     val topic: Topic,
     val label: String,
     val labelFi: String? = null,
-    /** The provider's name as WORKS WITH shows it. */
+    /** The provider's name as WORKS WITH and its Send to… rows show it, never one that reads as ODMain's own. */
     val app: String,
     val symbol: MilSymbol,
     /** The identities of the marks it takes. */
@@ -39,6 +40,7 @@ data class Offer(
         require(isProvider(provider)) { "not a provider id" }
         require(ConfigText.isLabel(label) && (labelFi == null || ConfigText.isLabel(labelFi))) { "not a label" }
         require(ConfigText.isLabel(app) && app.length <= MAX_APP) { "not an app name" }
+        require(NetText.fold(app) !in OWN_NAMES) { "ODMain's own name" }
         require(accepts.isNotEmpty()) { "takes no marks" }
         require(roles.all(::isRole) && roles.joinToString(",").length <= HandoffApi.MAX_VALUE) { "not ATAK roles" }
         require(version in 1..HandoffApi.MAX_VERSION) { "not an API version" }
@@ -50,10 +52,19 @@ data class Offer(
     /** Names the offer among all of them, e.g. for the one used last. */
     val id: String get() = idOf(provider, topic)
 
+    /** Its label in ODMain's language: [labelFi] in Finnish when it has one, else [label]. */
+    fun labelIn(finnish: Boolean): String = labelFi?.takeIf { finnish } ?: label
+
+    /** Its Send to… row: the label with the provider's [app] beside it, e.g. `To Element · ODMatrix`. */
+    fun sendRow(finnish: Boolean): String = "${labelIn(finnish)} · $app"
+
     companion object {
         const val MAX_APP = 16
         private const val MAX_PROVIDER = 48
         private val PROVIDER = Regex("[a-z][a-z0-9_]*(\\.[a-z0-9_]+){2,}")
+
+        // ODMain's own names, as lookalikes compare: an app named like them could pose as ODMain's own rows.
+        private val OWN_NAMES = setOf("ODMain", "OpenDefence Main").mapTo(HashSet(), NetText::fold)
 
         fun isProvider(text: String): Boolean = text.length <= MAX_PROVIDER && PROVIDER.matches(text)
 
@@ -149,6 +160,8 @@ data class Call(
     val started: Long,
     /** The [Offer.key] of the offer at the hand-off: the HANDOFF carries it, and a result must echo it. */
     val key: String,
+    /** To a Send to… row ([Offer.send]): its `sent` shared the item, and handed nothing on. */
+    val send: Boolean,
 ) {
     /** The [Offer.id] of the offer it answers. */
     val offerId: String get() = idOf(provider, topic)

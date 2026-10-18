@@ -45,7 +45,7 @@ class HandoffApiTest {
             key = KEY,
         )
 
-    private val call = Call("0a".repeat(16), "fi.example.atak.drone", Topic("example"), "odmain-1", 1, 0L, KEY)
+    private val call = Call("0a".repeat(16), "fi.example.atak.drone", Topic("example"), "odmain-1", 1, 0L, KEY, send = false)
 
     private val snapshot =
         Snapshot(

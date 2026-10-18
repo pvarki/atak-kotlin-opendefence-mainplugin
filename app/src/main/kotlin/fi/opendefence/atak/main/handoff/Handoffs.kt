@@ -144,10 +144,10 @@ internal class Handoffs(
             }
 
             CallState.SENT -> {
-                // HAND TO's last used first: a Send to… row such as To Element is none of its cards.
-                if (registry.offers.none { it.id == call.offerId && it.send }) settings.setLastHandoff(call.offerId)
-                mine.change { it.handed(call.uid, call.provider) } // its nonce checked; the mark itself never left
-                log.info("hand-off sent by the provider")
+                // A Send to… row, e.g. To Element, shared the item: not HAND TO's last used, and nothing handed on.
+                if (!call.send) settings.setLastHandoff(call.offerId)
+                mine.change { it.handed(call) } // its key checked; the mark itself never left
+                log.info(if (call.send) "item shared by the provider" else "hand-off sent by the provider")
             }
 
             CallState.CANCEL -> {
@@ -220,7 +220,12 @@ internal class Handoffs(
     fun entries(): List<Entry> = registry.entries()
 
     /** The offer's label in ODMain's language. */
-    fun label(offer: Offer): String = offer.labelFi?.takeIf { context.getString(R.string.handoff_language) == "fi" } ?: offer.label
+    fun label(offer: Offer): String = offer.labelIn(finnish())
+
+    /** The offer's Send to… row in ODMain's language, its app beside it: `To Element · ODMatrix`. */
+    fun sendRow(offer: Offer): String = offer.sendRow(finnish())
+
+    private fun finnish() = context.getString(R.string.handoff_language) == "fi"
 
     private fun card(text: Int) = card(context.getString(text))
 
@@ -260,12 +265,14 @@ internal class Handoffs(
 
     /**
      * What ODMain reads of [item] to decide and to snapshot; raw, for `:core` to check. A drawing's, an R&B line's or a
-     * route's spot is its centre.
+     * route's spot is the centre of its bounds (`contract/IN-ATAK.md`).
      */
     fun read(item: MapItem): MapMark? {
         val uid = item.uid ?: return null
         val marker = item as? Marker
-        val point = marker?.point ?: (item as? Shape)?.center?.get()
+        // ATAK bounds a shape with nothing drawn, such as a circle without a ring, at 0° 0°: no spot to hand on.
+        val bounds = (item as? Shape)?.getBounds(null)?.takeIf { it.north != it.south || it.east != it.west }
+        val point = marker?.point ?: bounds?.getCenter(null)
         return MapMark(
             uid = uid,
             type = item.type.orEmpty(),

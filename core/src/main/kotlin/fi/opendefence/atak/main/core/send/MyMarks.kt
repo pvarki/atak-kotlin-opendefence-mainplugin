@@ -1,5 +1,6 @@
 package fi.opendefence.atak.main.core.send
 
+import fi.opendefence.atak.main.core.handoff.Call
 import fi.opendefence.atak.main.core.handoff.Offer
 import fi.opendefence.atak.main.core.inbox.Point
 import fi.opendefence.atak.main.core.item.isUid
@@ -102,14 +103,15 @@ class MyMarks(
         return true
     }
 
-    /** [uid] was handed to [provider], its result checked; in a feed it stays as it is. False once it is removed. */
-    fun handed(
-        uid: String,
-        provider: String,
-    ): Boolean {
-        val mark = marks[uid]?.takeIf { it.canHandOff && Offer.isProvider(provider) } ?: return false
+    /**
+     * The provider reported `sent` on [call], its key checked: a HAND TO call hands the mark on, and in a feed it stays
+     * as it is. A Send to… row's call, e.g. To Element, only shared it, so the mark and its label stay as they are.
+     * False then, and once it is removed.
+     */
+    fun handed(call: Call): Boolean {
+        val mark = marks[call.uid]?.takeIf { it.canHandOff && !call.send && Offer.isProvider(call.provider) } ?: return false
         if (mark.state == SendState.Local || mark.state is SendState.Handed) {
-            put(mark.copy(state = SendState.Handed(provider)))
+            put(mark.copy(state = SendState.Handed(call.provider)))
         }
         return true
     }

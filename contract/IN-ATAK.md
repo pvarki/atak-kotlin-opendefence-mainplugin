@@ -87,11 +87,13 @@ One message per topic.
 | `any`      | no       | `1`, only with `where=send`: it takes every item Send to… shows, not only marks of `ids` |
 
 `ids` names each identity once: `h` hostile, `u` unknown, `n` neutral, `f` friend. `roles` names each role once, as
-ATAK spells it, with no space around a comma; it only gates what ODMain shows, and is not access control.
+ATAK spells it, with no space around a comma; it only gates what ODMain shows, and is not access control. `app` is
+never ODMain's own name: ODMain drops an offer whose `app` reads as `ODMain` or `OpenDefence Main`, in any case or
+spacing, or with lookalike letters.
 
-Send to… is ODMain's menu on the radial and on the after-place card. `symbol` and `ids` stay required with
-`where=send`: an ODMain from before `where`, which ignores both new extras, shows the offer as a HAND TO card for marks
-of `ids`.
+Send to… is ODMain's menu on the radial and on the after-place card. A `where=send` row shows `app` beside the label,
+e.g. `To Element · ODMatrix`. `symbol` and `ids` stay required with `where=send`: an ODMain from before `where`, which
+ignores both new extras, shows the offer as a HAND TO card for marks of `ids`.
 
 ## `P.HANDOFF_WITHDRAW`, provider to ODMain
 
@@ -121,10 +123,10 @@ with its own `provider` and `key`.
 
 This is the item as the user saw it at the tap. ODMain hands an item it reads no identity from, such as most
 `b-m-p-…` points, a drawing (`u-d-…`), a range and bearing line (`u-rb-a`) or a route (`b-m-r`), only to a
-`where=send` offer with `any=1`. For an item that is not a point, `lat` and `lon` are its centre and `sidc` is absent.
-Its uid proves nothing about who placed it: any enrolled user can reuse a uid (spike S0-3). So `own` is a hint, not
-proof: ODMain never takes it from the sender's `parent_uid` or `owner`, but a reused uid can still change a mark this
-device placed.
+`where=send` offer with `any=1`. For an item that is not a point, `lat` and `lon` are the centre of its bounds as ATAK
+holds them, and `sidc`, `hae` and `ce` are absent. Its uid proves nothing about who placed it: any enrolled user can
+reuse a uid (spike S0-3). So `own` is a hint, not proof: ODMain never takes it from the sender's `parent_uid` or
+`owner`, but a reused uid can still change a mark this device placed.
 
 ## `P.HANDOFF.result`, provider to ODMain
 
@@ -136,7 +138,7 @@ device placed.
 - `refused`: the provider will not act on this item.
 
 ODMain takes each state once per call, only for a call it issued and only with the call's `key`. `cancel`, `sent`
-and `refused` end the call.
+and `refused` end the call. A `sent` on a `where=send` row is a share: ODMain does not record the item as handed on.
 
 ## `P.PING`, any plugin to ODMain
 

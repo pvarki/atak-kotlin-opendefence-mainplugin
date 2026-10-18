@@ -22,6 +22,7 @@ data class MapMark(
     val sidc: String? = null,
     /** Its title on the map. */
     val title: String? = null,
+    /** With [lon], a point's spot, or the centre of the bounds of a line, an area or a route. */
     val lat: Double,
     val lon: Double,
     /** Height above the ellipsoid, metres, when ATAK has one. */
@@ -113,9 +114,9 @@ fun HandoffRegistry.offersFor(
 
 /**
  * The mark as the user saw it, to hand on, or null when its uid, type, position or time fail the contract. An optional
- * value that fails is left out, a code is a point's only, and a title too long for a label goes without its placing
- * stamp. It is this device's [own] only when this device placed it, as its own marks record: its owner and parent are
- * the sender's word.
+ * value that fails is left out, a code, a height and an error are a point's only, and a title too long for a label
+ * goes without its placing stamp. It is this device's [own] only when this device placed it, as its own marks record:
+ * its owner and parent are the sender's word.
  */
 fun MapMark.snapshot(own: Boolean): Snapshot? {
     val observation = OdmainDetail.decodeObservation(detail)
@@ -133,8 +134,8 @@ fun MapMark.snapshot(own: Boolean): Snapshot? {
             name = name,
             lat = lat,
             lon = lon,
-            hae = hae?.takeIf { Snapshot.isHeight(it) },
-            ce = ce?.takeIf { Snapshot.isError(it) },
+            hae = hae?.takeIf { point && Snapshot.isHeight(it) },
+            ce = ce?.takeIf { point && Snapshot.isError(it) },
             time = time,
             own = own,
             owner = owner,

@@ -1,6 +1,9 @@
 package fi.opendefence.atak.main.core.send
 
+import fi.opendefence.atak.main.core.handoff.Call
 import fi.opendefence.atak.main.core.inbox.Point
+import fi.opendefence.atak.main.core.item.Topic
+import fi.opendefence.atak.main.core.relevance.LabelStatus
 import fi.opendefence.atak.main.core.symbol.Identity
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -23,6 +26,13 @@ class MyMarksTest {
     ) = marks.place(uid, setId, MarkKind.POINT, identity, at)
 
     private fun state(uid: String = "odmain-1") = marks[uid]?.state
+
+    // A provider's `sent`, its key checked: to a HAND TO card, or to a Send to… row ([send]).
+    private fun sent(
+        uid: String = "odmain-1",
+        provider: String = "fi.example.fires",
+        send: Boolean = false,
+    ) = marks.handed(Call("0a".repeat(16), provider, Topic("fires"), uid, 1, t0, "6b".repeat(16), send))
 
     @Test
     fun `a placed mark is only here, and a feed send waits for TAK's notice`() {
@@ -192,7 +202,7 @@ class MyMarksTest {
     fun `another device's copy ends a mark that never went to a feed, and is a change to one in a feed`() {
         place("odmain-unit-1J")
         place("odmain-h")
-        marks.handed("odmain-h", "fi.example.fires")
+        sent("odmain-h")
         place("odmain-r")
         marks.sentToRoles("odmain-r", listOf("HQ"), listOf("ANDROID-1"), t0)
         listOf("odmain-unit-1J", "odmain-h", "odmain-r").forEach {
@@ -215,14 +225,28 @@ class MyMarksTest {
     @Test
     fun `a hand-off is recorded before a feed, and leaves a feed send as it is`() {
         place()
-        assertTrue(marks.handed("odmain-1", "fi.example.fires"))
+        assertTrue(sent())
         assertEquals(SendState.Handed("fi.example.fires"), state())
-        assertFalse(marks.handed("odmain-1", "Fires"), "not a provider id")
+        assertTrue(sent(provider = "fi.example.drone"))
+        assertEquals(SendState.Handed("fi.example.drone"), state(), "the latest provider")
+        assertFalse(sent(provider = "Fires"), "not a provider id")
+        assertFalse(sent("nobody"))
         marks.sending("odmain-1", obs, t0)
-        assertTrue(marks.handed("odmain-1", "fi.example.fires"))
+        assertTrue(sent())
         assertEquals(SendState.Sending(obs, t0), state())
         marks.removed("odmain-1", RemovedBy.OTHER)
-        assertFalse(marks.handed("odmain-1", "fi.example.fires"))
+        assertFalse(sent())
+    }
+
+    @Test
+    fun `a Send to row's sent is a share, so the mark and its label stay as they are`() {
+        val local = place()
+        assertFalse(sent(provider = "fi.opendefence.atak.matrix", send = true))
+        assertEquals(local, marks["odmain-1"])
+        assertEquals(LabelStatus.NotSent, marks["odmain-1"]?.labelStatus)
+        sent()
+        assertFalse(sent(provider = "fi.opendefence.atak.matrix", send = true))
+        assertEquals(SendState.Handed("fi.example.fires"), state(), "handed to Fires, never to ODMatrix")
     }
 
     @Test

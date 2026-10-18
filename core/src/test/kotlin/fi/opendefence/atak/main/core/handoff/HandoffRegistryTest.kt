@@ -212,6 +212,19 @@ class HandoffRegistryTest {
     }
 
     @Test
+    fun `a call to a Send to row is a share, also when its offer went before the result`() {
+        val card = offer(provider = "fi.example.a")
+        val row = offer(provider = "fi.example.b").copy(send = true, anyItem = true)
+        listOf(card, row).forEach(registry::offer)
+        assertFalse(assertNotNull(registry.begin("odmain-1", card)).send, "HAND TO hands the mark on")
+        val share = assertNotNull(registry.begin("odmain-2", row))
+        assertTrue(share.send)
+        result(share, CallState.OPEN)
+        registry.withdraw(Withdraw(row.provider))
+        assertEquals(share, result(share, CallState.SENT), "sent after sign-out is still a share")
+    }
+
+    @Test
     fun `a WITHDRAW then an OFFER, as at sign-out and sign-in, brings the row back as normal`() {
         val row = offer().copy(send = true, anyItem = true)
         assertEquals(Verdict.TAKEN, registry.offer(row))
@@ -229,7 +242,7 @@ class HandoffRegistryTest {
         val a = offer()
         registry.offer(a)
         val first = assertNotNull(registry.begin("odmain-1", a))
-        assertEquals(Call("%032x".format(Locale.ROOT, 1), a.provider, a.topic, "odmain-1", 1, now, KEY), first)
+        assertEquals(Call("%032x".format(Locale.ROOT, 1), a.provider, a.topic, "odmain-1", 1, now, KEY, send = false), first)
         assertNull(registry.begin("odmain-1", a), "a double tap")
         assertNotNull(registry.begin("odmain-2", a), "another mark")
         result(first, CallState.OPEN)

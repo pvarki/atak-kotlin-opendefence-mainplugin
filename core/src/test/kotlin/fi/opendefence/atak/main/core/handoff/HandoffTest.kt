@@ -46,8 +46,17 @@ class HandoffTest {
     @Test
     fun `an offer is named by its provider and topic`() {
         assertEquals("fi.example.atak.drone/example", offer.id)
-        assertEquals(offer.id, Call("0a".repeat(16), offer.provider, offer.topic, "odmain-1", 1, 0, KEY).offerId)
+        assertEquals(offer.id, Call("0a".repeat(16), offer.provider, offer.topic, "odmain-1", 1, 0, KEY, send = false).offerId)
         assertEquals(HandoffApi.VERSION, offer.version)
+    }
+
+    @Test
+    fun `a Send to row names the provider's app beside the label, in ODMain's language`() {
+        val element = offer.copy(label = "To Element", labelFi = "Elementiin", app = "ODMatrix", send = true, anyItem = true)
+        assertEquals("To Element · ODMatrix", element.sendRow(finnish = false))
+        assertEquals("Elementiin · ODMatrix", element.sendRow(finnish = true))
+        assertEquals("Elementiin", element.labelIn(finnish = true))
+        assertEquals("Feed · Drone", offer.copy(label = "Feed").sendRow(finnish = true), "no Finnish label: the English one")
     }
 
     @Test
@@ -62,6 +71,10 @@ class HandoffTest {
                 { offer.copy(label = "x".repeat(25)) },
                 { offer.copy(labelFi = "evil‮label") },
                 { offer.copy(app = "x".repeat(17)) },
+                { offer.copy(app = "ODMain") },
+                { offer.copy(app = "od main") },
+                { offer.copy(app = "\u041EDMain") }, // a Cyrillic O
+                { offer.copy(app = "OpenDefence Main") },
                 { offer.copy(accepts = emptySet()) },
                 { offer.copy(roles = setOf("HQ,Medic")) },
                 { offer.copy(roles = setOf(" HQ")) },

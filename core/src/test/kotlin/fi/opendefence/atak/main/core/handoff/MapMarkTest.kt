@@ -148,13 +148,15 @@ class MapMarkTest {
     }
 
     @Test
-    fun `a drawing, an R&B line or a route hands on without a code`() {
+    fun `a drawing, an R&B line or a route hands on its centre, without a code, a height or an error`() {
         val coded = drawing.copy(sidc = "10062500001101000000")
         val shape = assertNotNull(coded.snapshot(own = false))
         assertEquals("u-d-f", shape.type)
         assertNull(shape.sidc, "a code is a point's only")
         assertEquals("Linja", shape.name)
-        assertEquals(60.1, shape.lat)
+        assertEquals(60.1 to 24.9, shape.lat to shape.lon)
+        assertNull(shape.hae, "a height is a point's only")
+        assertNull(shape.ce, "an error is a point's only")
         assertEquals("b-m-r", assertNotNull(route.snapshot(own = false)).type)
         assertEquals("u-rb-a", assertNotNull(bearing.snapshot(own = false)).type)
     }
@@ -254,6 +256,7 @@ class MapMarkTest {
         assertNull(snapshot.ce)
         assertNull(snapshot.owner, "a malformed detail gives nothing")
         assertNull(mark.copy(hae = Double.POSITIVE_INFINITY, ce = -1.0).snapshot(own = false)?.hae)
+        assertNull(mark.copy(hae = null, ce = null).snapshot(own = false)?.ce, "none known")
     }
 
     @Test

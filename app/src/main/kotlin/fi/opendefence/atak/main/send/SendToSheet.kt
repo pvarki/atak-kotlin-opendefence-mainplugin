@@ -28,12 +28,12 @@ import fi.opendefence.atak.main.marker.MarkerEngine
 
 /**
  * Send to… (RS2), one short menu from the radial and from the card after Place: Feed ›, the favourite target, strong,
- * Role ›, a family plugin's Send to… rows such as To Element ›, then HAND TO. Feed › and Role › open a selector over it,
- * which dims it: the admin's feeds for my unit first, then the rest A to Z; the roles, with their phones online. One tap
- * sends to one target, closes the sheets and gives a haptic tick; a muted row only says why. A plugin's row closes the
- * menu and hands the item on, and the plugin's own picker sends. ✕, a pull down, Back and a tap outside cancel and send
- * nothing. Targets are read when it opens, and again at the tap. It sends my marks, as one, or anyone's item it shows
- * on (RS3), which never becomes mine.
+ * Role ›, a family plugin's Send to… rows with its app beside them, such as To Element · ODMatrix ›, then HAND TO.
+ * Feed › and Role › open a selector over it, which dims it: the admin's feeds for my unit first, then the rest A to Z;
+ * the roles, with their phones online. One tap sends to one target, closes the sheets and gives a haptic tick; a muted
+ * row only says why. A plugin's row closes the menu and hands the item on, and the plugin's own picker sends. ✕, a pull
+ * down, Back and a tap outside cancel and send nothing. Targets are read when it opens, and again at the tap. It sends
+ * my marks, as one, or anyone's item it shows on (RS3), which never becomes mine.
  */
 internal class SendToSheet(
     private val context: Context,
@@ -72,7 +72,7 @@ internal class SendToSheet(
         if (uid != null) {
             for (offer in rows) {
                 val row =
-                    look.glyphRow(SHARE, handoffs.label(offer), CHEVRON, {
+                    look.glyphRow(SHARE, handoffs.sendRow(offer), CHEVRON, {
                         close()
                         handoffs.start(uid, offer)
                     })

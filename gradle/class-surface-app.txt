@@ -523,7 +523,7 @@ com/atakmap/android/maps/RootMapGroup.deepFindItems
 com/atakmap/android/maps/RootMapGroup.deepFindUID
 com/atakmap/android/maps/RootMapGroup.deepForEachItem
 com/atakmap/android/maps/Shape
-com/atakmap/android/maps/Shape.getCenter
+com/atakmap/android/maps/Shape.getBounds
 com/atakmap/android/maps/Shape.getPoints
 com/atakmap/android/maps/Shape.getStyle
 com/atakmap/android/menu/MapMenuButtonWidget
@@ -668,6 +668,12 @@ com/atakmap/coremap/cot/event/CotPoint
 com/atakmap/coremap/cot/event/CotPoint.<init>
 com/atakmap/coremap/filesystem/FileSystemUtils
 com/atakmap/coremap/filesystem/FileSystemUtils.getItem
+com/atakmap/coremap/maps/coords/GeoBounds
+com/atakmap/coremap/maps/coords/GeoBounds.getCenter
+com/atakmap/coremap/maps/coords/GeoBounds.getEast
+com/atakmap/coremap/maps/coords/GeoBounds.getNorth
+com/atakmap/coremap/maps/coords/GeoBounds.getSouth
+com/atakmap/coremap/maps/coords/GeoBounds.getWest
 com/atakmap/coremap/maps/coords/GeoPoint
 com/atakmap/coremap/maps/coords/GeoPoint$AltitudeReference
 com/atakmap/coremap/maps/coords/GeoPoint$AltitudeReference.AGL
