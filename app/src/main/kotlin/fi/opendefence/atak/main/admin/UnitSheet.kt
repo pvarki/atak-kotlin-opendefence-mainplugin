@@ -189,10 +189,11 @@ internal class UnitSheet(
         if (!rename()) toast(context.getString(R.string.unit_name_not_kept, problem.text))
     }
 
-    // The unit's type by name: ODMain's in the user's language; else the full name in ATAK's symbol table, as the Type
-    // search showed it; else the word Type.
+    // The unit's type by name: ODMain's in the user's language, whatever its sector modifiers; else the full name in
+    // ATAK's symbol table, as the Type search showed it; else the word Type.
     private fun typeName(unit: OrbatUnit): String {
-        val type = UnitType.entries.firstOrNull { it.symbol(unit.symbol.echelon).type == unit.symbol.type }
+        val plain = unit.symbol.type.copy(sectors = emptySet())
+        val type = UnitType.entries.firstOrNull { it.symbol(unit.symbol.echelon).type == plain }
         val finnish = context.resources.getBoolean(R.bool.unit_types_in_finnish)
         return type?.let { if (finnish) it.finnishLabel else it.label }
             ?: tableSymbol(unit.symbol.sidc)?.fullName?.takeIf { it.isNotBlank() }

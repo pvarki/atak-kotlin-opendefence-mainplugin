@@ -16,7 +16,7 @@ Every item is an ordinary CoT event that plain ATAK, WinTAK and iTAK draw correc
 
 ## Land unit codes (Enemy palette)
 
-`100` + identity + `1000` + echelon + entity + `0000`, 20 digits:
+`100` + identity + `1000` + echelon + entity + sector 1 + sector 2 (`0000` for none, see below), 20 digits:
 
 | Part     | Values                                                                                                                                                                                         |
 | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -25,6 +25,22 @@ Every item is an ordinary CoT event that plain ATAK, WinTAK and iTAK draw correc
 | entity   | `000000` unspecified, `121100` infantry, `121102` mechanised infantry, `120500` armour, `120400` anti-armour, `130300` field artillery, `130800` mortar, `121300` reconnaissance, `121900` UAS |
 
 Finnish units follow the SML: a ryhmä (squad, two dots) is `13`, and a partio (patrol, one dot) is `12`.
+
+## What a point carries besides its type
+
+ODMain reads and writes only these, and refuses a code with anything else (`MilSymbolTest`):
+
+| Set                 | Size, digits 9–10 | Digit 8               | Sector 1, digits 17–18                                  | Sector 2, digits 19–20                              |
+| ------------------- | ----------------- | --------------------- | ------------------------------------------------------- | --------------------------------------------------- |
+| `10` land unit      | echelon           | HQ, task force, dummy | `14` riot control, `20` dog, `58` armoured, `61` sniper | `01` airborne, `42` ski, `51` wheeled, `77` tracked |
+| `11` land civilian  | echelon           | none                  | `09` refugees, `14` aid organisation                    | `01` leader                                         |
+| `15` land equipment | `00`              | dummy                 | `16` armoured                                           | `05` tracked, `08` wheeled                          |
+| `01` air            | `00`              | dummy                 | `01` attack, `18` reconnaissance                        | none                                                |
+
+Text fields go in `<unitmodifier code='…'>` children of `<__milicon>`: the equipment type in `H` on sets `10` and
+`11`, where ATAK draws no `V`, and in `V` on the others; a count, `1`–`999`, in `C` on set `15`. Air has no `C`, so
+an air mark's count is only in `__odmain n` and before its name, `3× FPV`. An update sends every field empty that the
+mark no longer uses.
 
 ## `<__odmain>`, kind `obs` (observation, and any mark ODMain places)
 

@@ -1,6 +1,8 @@
 package fi.opendefence.atak.main.core.item
 
+import fi.opendefence.atak.main.core.symbol.COUNTS
 import fi.opendefence.atak.main.core.symbol.MilSymbol
+import fi.opendefence.atak.main.core.symbol.Sizing
 import fi.opendefence.atak.main.core.symbol.Status
 import fi.opendefence.atak.main.core.symbol.parseSidc
 
@@ -19,16 +21,16 @@ data class ItemFacts(
  * its own value.
  */
 data class MarkFill(
-    /** A point's symbol, as ODMain draws it. */
+    /** A point's symbol, as ODMain draws it, with its count. */
     val symbol: MilSymbol?,
     /** Its state, from its APP-6D code: a line's or an area's too, whose code [symbol] does not read. */
     val status: Status?,
     /** The placing stamp, kept on Save so the name on the map does not change; null when the title has none. */
     val stamp: String?,
-    /** The name after the stamp. */
+    /** The name after the stamp, without the count an air symbol's title starts with. */
     val name: String?,
     val remarks: String?,
-    /** The equipment type, APP-6D modifier V. */
+    /** The equipment type: APP-6D field V, or H on a land unit, where ATAK draws no V. */
     val equipmentType: String?,
     /** Degrees true. */
     val heading: Int?,
@@ -41,7 +43,10 @@ data class MarkFill(
 /** Reads an item's metadata into the popup's state (Edit fills the same popup from the mark). It never throws. */
 object MarkReader {
     private const val MILSYM = "milsym"
-    private const val TYPE = "milsym.modifier.V"
+    private const val MODIFIER = "milsym.modifier."
+    private const val COUNT = MODIFIER + UnitModifiers.COUNT
+    private const val INFO = MODIFIER + UnitModifiers.INFO
+    private const val TYPE = MODIFIER + UnitModifiers.TYPE
     private const val DIRECTION = "milsym.modifier.Q"
     private const val ICON = "iconsetpath"
     private const val ODMAIN = "odmain."
@@ -52,7 +57,7 @@ object MarkReader {
     private const val STATUS = 6 // the code's status digit
 
     /** The metadata keys [read] uses: `:app` copies only these. */
-    val KEYS: List<String> = listOf(MILSYM, TYPE, DIRECTION, ICON) + ODMAIN_KEYS.map { ODMAIN + it }
+    val KEYS: List<String> = listOf(MILSYM, COUNT, INFO, TYPE, DIRECTION, ICON) + ODMAIN_KEYS.map { ODMAIN + it }
 
     fun read(facts: ItemFacts): MarkFill {
         val metas = facts.metas
@@ -64,13 +69,16 @@ object MarkReader {
                 .takeIf { it.isNotEmpty() }
                 ?.let(OdmainDetail::decodeObservation)
         val direction = metas[DIRECTION]?.takeIf(DEGREES::matches)?.toInt()?.takeIf { it in 0..MAX_DEGREES }
+        // A count drawn as field C, else the one `__odmain` carries: air has no C.
+        val count = metas[COUNT]?.let { OdmainDetail.number(it, COUNTS) } ?: observation?.count
+        val symbol = metas[MILSYM]?.let(::parseSidc)?.let { if (it.set.sizing == Sizing.COUNT) it.copy(count = count) else it }
         return MarkFill(
-            symbol = metas[MILSYM]?.let(::parseSidc),
+            symbol = symbol,
             status = metas[MILSYM]?.takeIf(CODE::matches)?.let { code -> Status.entries.firstOrNull { it.sidc == code[STATUS] } },
             stamp = stamp,
-            name = rest?.takeIf(::isMarkName),
+            name = rest?.let { symbol?.untitled(it) ?: it }?.takeIf(::isMarkName),
             remarks = Remarks.value(facts.remarks),
-            equipmentType = metas[TYPE]?.takeIf(::isMarkName),
+            equipmentType = metas[TYPE]?.takeIf(::isMarkName) ?: metas[INFO]?.takeIf(::isMarkName),
             heading = observation?.heading ?: direction,
             observation = observation,
             colour =

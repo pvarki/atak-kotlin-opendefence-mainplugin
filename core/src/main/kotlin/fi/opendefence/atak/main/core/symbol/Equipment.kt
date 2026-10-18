@@ -1,8 +1,8 @@
 package fi.opendefence.atak.main.core.symbol
 
 /**
- * What the Equipment button offers. [type] is the APP-6D type text (modifier V), e.g. `T-72`; an option with a
- * [set] and [entity] also changes the symbol itself, e.g. an unknown contact turns out to be an SUV.
+ * What the Equipment button offers. [type] is the APP-6D type text, e.g. `T-72` (field V, or H on a land unit); an
+ * option with a [set] and [entity] also changes the symbol itself, e.g. an unknown contact turns out to be an SUV.
  */
 enum class Equipment(
     val type: String?,

@@ -41,6 +41,7 @@ import fi.opendefence.atak.main.core.symbol.HqTfDummy
 import fi.opendefence.atak.main.core.symbol.Identity
 import fi.opendefence.atak.main.core.symbol.LineStyle
 import fi.opendefence.atak.main.core.symbol.MilSymbol
+import fi.opendefence.atak.main.core.symbol.Sizing
 import fi.opendefence.atak.main.core.symbol.Status
 import fi.opendefence.atak.main.core.symbol.SymbolSet
 import java.util.Locale
@@ -233,7 +234,7 @@ internal class MarkerPopup(
                 visibility =
                     if (kind.catalogue != null) {
                         View.GONE
-                    } else if (symbol.isUnit) {
+                    } else if (symbol.set.sizing == Sizing.ECHELON) {
                         View.VISIBLE
                     } else {
                         View.INVISIBLE
@@ -388,7 +389,7 @@ internal class MarkerPopup(
                 ::chooseModifiers,
                 selected = indicators.isNotEmpty(),
             )
-        modifiers.visibility = if (symbol.isUnit) View.VISIBLE else View.INVISIBLE
+        modifiers.visibility = if (symbol.set.indicators.isNotEmpty()) View.VISIBLE else View.INVISIBLE
         val kitValue = equipment?.let(labels::equipment) ?: ownType
         val kit = look.cell(context.getString(R.string.equipment), kitValue ?: NONE, ::chooseEquipment, selected = kitValue != null)
         kit.visibility = if (symbol.isControl) View.INVISIBLE else View.VISIBLE
@@ -684,10 +685,10 @@ internal class MarkerPopup(
         fun fill() {
             body.removeAllViews()
             val toggles =
-                HqTfDummy.entries.map { indicator ->
+                HqTfDummy.entries.filter { it in symbol.set.indicators }.map { indicator ->
                     val on = indicator in symbol.indicators
                     look.chip(labels.indicator(indicator), {
-                        set { symbol = symbol.copy(indicators = if (on) symbol.indicators - indicator else symbol.indicators + indicator) }
+                        set { symbol = symbol.toggled(indicator) }
                         fill()
                     }, if (on) Look.Kind.STRONG else Look.Kind.PLAIN)
                 }

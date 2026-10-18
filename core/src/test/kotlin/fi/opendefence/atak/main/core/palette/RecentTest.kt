@@ -3,6 +3,7 @@ package fi.opendefence.atak.main.core.palette
 import fi.opendefence.atak.main.core.symbol.Echelon
 import fi.opendefence.atak.main.core.symbol.Identity
 import fi.opendefence.atak.main.core.symbol.MilSymbol
+import fi.opendefence.atak.main.core.symbol.SectorModifier
 import fi.opendefence.atak.main.core.symbol.SymbolSet
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -17,6 +18,14 @@ class RecentTest {
         val text = formatRecents(recents)
         assertEquals("${squad.sidc}|1R/1J|k-j1-r1\n${mortar.sidc}|Mortar", text)
         assertEquals(recents, parseRecents(text, Identity.FRIEND))
+    }
+
+    @Test
+    fun `a recent keeps sector modifiers but never a count`() {
+        val tanks =
+            MilSymbol(Identity.HOSTILE, SymbolSet.LAND_EQUIPMENT, "120200", sectors = setOf(SectorModifier.TRACKED_VEHICLE), count = 3)
+        val read = parseRecents(formatRecents(listOf(Recent(PaletteEntry(tanks, "T-72")))), Identity.HOSTILE)
+        assertEquals(listOf(Recent(PaletteEntry(tanks.copy(count = null), "T-72"))), read)
     }
 
     @Test

@@ -32,8 +32,8 @@ enum class GraphicGroup(
  * assembly areas. Areas: command areas, manoeuvre graphics and control lines. Most draw as an APP-6D symbol from [set] and [entity], no two points or lines alike; areas may share
  * one when the name drawn inside tells them apart (`AA TAUKO 1J`). What APP-6D has no graphic for, or ATAK cannot
  * draw (a fighting position, a patrol, a cable, a direction of attack), is a plain line in its [style]. [short] starts
- * the default name, e.g. `AS 1R/1J`; [type] goes in the APP-6D type field where the symbol alone does not say it, e.g.
- * `5G`.
+ * the default name, e.g. `AS 1R/1J`; [type] goes in the mark's type text (field H on a land unit, V otherwise), drawn
+ * beside the symbol, where the symbol alone does not say it, e.g. `5G`.
  */
 enum class Graphic(
     val group: GraphicGroup,

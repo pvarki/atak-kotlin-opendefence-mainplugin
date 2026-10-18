@@ -5,6 +5,8 @@ import fi.opendefence.atak.main.core.item.OdmainDetail
 import fi.opendefence.atak.main.core.item.isUid
 import fi.opendefence.atak.main.core.item.splitStamp
 import fi.opendefence.atak.main.core.symbol.Identity
+import fi.opendefence.atak.main.core.symbol.titleCount
+import fi.opendefence.atak.main.core.symbol.withoutCount
 
 /**
  * A map item as ATAK holds it, read raw by `:app`: what decides whether ODMain offers to hand it on, and what its
@@ -78,7 +80,11 @@ fun HandoffRegistry.offersFor(
 fun MapMark.snapshot(own: Boolean): Snapshot? {
     val observation = OdmainDetail.decodeObservation(detail)
     val owner = observation?.owner
-    val name = title?.let { it.takeIf(ConfigText::isLabel) ?: splitStamp(it).second.takeIf(ConfigText::isLabel) }
+    val count = observation?.count
+    val rest = title?.let { splitStamp(it).second }
+    // An air mark's count before its name, `3× `, may make it too long: the count travels on its own.
+    val bare = rest?.takeIf { count != null && titleCount(it) == count }?.let(::withoutCount)
+    val name = title?.takeIf(ConfigText::isLabel) ?: rest?.takeIf(ConfigText::isLabel) ?: bare?.takeIf(ConfigText::isLabel)
     return try {
         Snapshot(
             uid = uid,
@@ -93,7 +99,7 @@ fun MapMark.snapshot(own: Boolean): Snapshot? {
             own = own,
             owner = owner,
             unit = observation?.unit,
-            count = observation?.count,
+            count = count,
             activity = observation?.activity,
         )
     } catch (e: IllegalArgumentException) {

@@ -3,6 +3,9 @@ package fi.opendefence.atak.main.core.inbox
 import fi.opendefence.atak.main.core.config.ConfigText
 import fi.opendefence.atak.main.core.fire.normal
 import fi.opendefence.atak.main.core.item.splitStamp
+import fi.opendefence.atak.main.core.symbol.titleCount
+import fi.opendefence.atak.main.core.symbol.withCount
+import fi.opendefence.atak.main.core.symbol.withoutCount
 import java.util.Locale
 import kotlin.math.roundToLong
 
@@ -14,16 +17,25 @@ object Display {
 
     /**
      * A row's title: the mark's [name] without its placing stamp when that is a label, else [typeLabel]; then ×[count]
-     * for more than one; ellipsised at [MAX_TITLE]. A name with bidi overrides, control characters or 2000 characters
-     * is not a label, so the type shows instead. Never HTML.
+     * for more than one, or the [count] before it where the name shows it so, as an air mark's does (`3× FPV`);
+     * ellipsised at [MAX_TITLE]. A name with bidi overrides, control characters or 2000 characters is not a label, so
+     * the type shows instead. Never HTML.
      */
     fun title(
         name: String?,
         typeLabel: String,
         count: Int?,
     ): String {
-        val shown = name?.let { splitStamp(it).second }?.takeIf(ConfigText::isLabel) ?: typeLabel
-        return ellipsised(if (count != null && count > 1) "$shown ×$count" else shown, MAX_TITLE)
+        val rest = name?.let { splitStamp(it).second }
+        val before = count?.takeIf { rest != null && titleCount(rest) == it } // shown once, where the name has it
+        val shown = (if (before != null) rest?.let(::withoutCount) else rest)?.takeIf(ConfigText::isLabel) ?: typeLabel
+        val text =
+            when {
+                before != null -> withCount(shown, before)
+                count != null && count > 1 -> "$shown ×$count"
+                else -> shown
+            }
+        return ellipsised(text, MAX_TITLE)
     }
 
     /** [text] cut to [max] characters with an ellipsis, never through a character outside the Basic Multilingual Plane. */

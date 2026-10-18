@@ -16,6 +16,15 @@ class DisplayTest {
     }
 
     @Test
+    fun `an air mark's count before its name shows once, and its name stays when that makes it long`() {
+        assertEquals("3× Lancet", Display.title("171242OCT26-3× Lancet", "UAV", 3))
+        assertEquals("T-72 ×3", Display.title("171242OCT26-T-72", "Tank", 3))
+        assertEquals("3× " + "N".repeat(20) + "…", Display.title("171242OCT26-3× " + "N".repeat(24), "UAV", 3))
+        assertEquals("3× UAV", Display.title("171242OCT26-3× " + "N".repeat(25), "UAV", 3))
+        assertEquals("2× Lancet ×3", Display.title("171242OCT26-2× Lancet", "UAV", 3), "another count is the name's")
+    }
+
+    @Test
     fun `an unsafe or overlong name shows the type instead`() {
         listOf(
             "Pans‮sari", // bidi override

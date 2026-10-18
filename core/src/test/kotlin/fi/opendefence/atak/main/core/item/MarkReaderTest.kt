@@ -105,6 +105,43 @@ class MarkReaderTest {
     fun `it copies only its own keys`() {
         assertTrue("milsym" in MarkReader.KEYS)
         assertTrue("odmain.u" in MarkReader.KEYS)
+        assertTrue(listOf("C", "H", "V").all { "milsym.modifier.$it" in MarkReader.KEYS })
         assertEquals(MarkReader.KEYS.distinct(), MarkReader.KEYS)
+    }
+
+    @Test
+    fun `a land unit's type reads from H, where ODMain now writes it, and from V before that`() {
+        val armour = MilSymbol(Identity.HOSTILE, SymbolSet.LAND_UNIT, "120500").sidc
+        assertEquals("T-72", read("X", null, "milsym" to armour, "milsym.modifier.H" to "T-72").equipmentType)
+        assertEquals(
+            "T-80",
+            read("X", null, "milsym" to armour, "milsym.modifier.V" to "T-80", "milsym.modifier.H" to "T-72").equipmentType,
+        )
+        assertEquals("T-72", read("X", null, "milsym" to armour, "milsym.modifier.V" to "", "milsym.modifier.H" to "T-72").equipmentType)
+        assertNull(read("X", null, "milsym.modifier.V" to "", "milsym.modifier.H" to "").equipmentType)
+    }
+
+    @Test
+    fun `a count reads from C, else from the detail, on equipment and air only`() {
+        val tanks = MilSymbol(Identity.HOSTILE, SymbolSet.LAND_EQUIPMENT, "120200", count = 3)
+        val obs = arrayOf("odmain.v" to "1", "odmain.k" to "obs", "odmain.n" to "4")
+        assertEquals(tanks, read("X", null, "milsym" to tanks.sidc, "milsym.modifier.C" to "3", *obs).symbol)
+        assertEquals(tanks.copy(count = 4), read("X", null, "milsym" to tanks.sidc, "milsym.modifier.C" to "", *obs).symbol)
+        assertEquals(tanks.copy(count = null), read("X", null, "milsym" to tanks.sidc, "milsym.modifier.C" to "1000").symbol)
+        assertEquals(tank, read("X", null, "milsym" to tank.sidc, "milsym.modifier.C" to "3", *obs).symbol, "a unit has no count")
+    }
+
+    @Test
+    fun `an air symbol's title gives its name back without the count`() {
+        val drones = MilSymbol(Identity.HOSTILE, SymbolSet.AIR, "110300", count = 3)
+        val obs = arrayOf("odmain.v" to "1", "odmain.k" to "obs", "odmain.n" to "3")
+        val fill = read("171242OCT26-3× Lancet", null, "milsym" to drones.sidc, *obs)
+        assertEquals(drones, fill.symbol)
+        assertEquals("Lancet", fill.name)
+        val long = "N".repeat(24)
+        assertEquals(long, read("171242OCT26-3× $long", null, "milsym" to drones.sidc, *obs).name, "the count is not the name's")
+        assertEquals("3× Lancet", read("171242OCT26-3× Lancet", null, "milsym" to drones.sidc).name, "no count, nothing to take off")
+        val four = arrayOf("odmain.v" to "1", "odmain.k" to "obs", "odmain.n" to "4")
+        assertEquals("Lancet", read("171242OCT26-3× Lancet", null, "milsym" to drones.sidc, *four).name, "a count since changed")
     }
 }

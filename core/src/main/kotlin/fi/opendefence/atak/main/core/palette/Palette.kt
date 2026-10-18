@@ -19,7 +19,8 @@ data class Palette(
 ) {
     /**
      * The entries as types, each once under its first label: a size, indicator or state in admin config is not part of
-     * a type, so "inf platoon" and "inf squad" are one favourite, and the user picks the size in the popup.
+     * a type, so "inf platoon" and "inf squad" are one favourite, and the user picks the size in the popup. Sector
+     * modifiers stay, so "refugees" and "civilian group" are two.
      */
     fun types(): List<PaletteEntry> = entries.map { it.copy(symbol = it.symbol.type) }.distinctBy { it.symbol }
 

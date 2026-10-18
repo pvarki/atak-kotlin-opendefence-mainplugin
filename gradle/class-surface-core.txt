@@ -280,6 +280,7 @@ kotlin/collections/MapsKt.plus
 kotlin/collections/MapsKt.toMap
 kotlin/collections/SetsKt
 kotlin/collections/SetsKt.emptySet
+kotlin/collections/SetsKt.minus
 kotlin/collections/SetsKt.plus
 kotlin/collections/SetsKt.setOf
 kotlin/collections/SetsKt.setOfNotNull
@@ -355,7 +356,6 @@ kotlin/text/StringsKt
 kotlin/text/StringsKt.contains$default
 kotlin/text/StringsKt.dropLast
 kotlin/text/StringsKt.endsWith
-kotlin/text/StringsKt.endsWith$default
 kotlin/text/StringsKt.equals
 kotlin/text/StringsKt.indexOf$default
 kotlin/text/StringsKt.isBlank

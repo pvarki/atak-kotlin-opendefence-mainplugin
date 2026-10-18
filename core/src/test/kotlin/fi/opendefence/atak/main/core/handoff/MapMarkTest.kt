@@ -155,6 +155,18 @@ class MapMarkTest {
     }
 
     @Test
+    fun `an air mark's name too long with its count before it goes without the count`() {
+        val long = "N".repeat(24)
+        val drones = mark.copy(title = "171023OCT26-3× $long")
+        assertEquals(long, drones.snapshot(own = false)?.name)
+        assertEquals(3, drones.snapshot(own = false)?.count)
+        assertEquals("171023OCT26-3× Lancet", mark.copy(title = "171023OCT26-3× Lancet").snapshot(own = false)?.name)
+        val shorter = "171023OCT26-3× " + "N".repeat(12)
+        assertEquals("3× " + "N".repeat(12), mark.copy(title = shorter).snapshot(own = false)?.name, "the count stays where it fits")
+        assertNull(mark.copy(title = "171023OCT26-2× $long").snapshot(own = false)?.name, "not its count")
+    }
+
+    @Test
     fun `a mark that fails the contract has no snapshot`() {
         listOf(
             mark.copy(uid = "spaced uid"),

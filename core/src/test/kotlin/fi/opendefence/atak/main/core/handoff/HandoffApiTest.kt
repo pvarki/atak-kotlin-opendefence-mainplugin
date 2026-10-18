@@ -117,7 +117,7 @@ class HandoffApiTest {
                 offerExtras - "symbol",
                 offerExtras + ("symbol" to "1003100000121900000"),
                 offerExtras + ("symbol" to "S-F-G-U-C-I-------"),
-                offerExtras + ("symbol" to "10031000001219000001"),
+                offerExtras + ("symbol" to "10031000001219000002"), // a sector modifier ODMain does not draw
                 offerExtras - "ids",
                 offerExtras + ("ids" to ""),
                 offerExtras + ("ids" to "hh"),

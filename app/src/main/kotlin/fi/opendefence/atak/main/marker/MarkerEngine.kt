@@ -42,6 +42,7 @@ import fi.opendefence.atak.main.core.item.Activity
 import fi.opendefence.atak.main.core.item.Observation
 import fi.opendefence.atak.main.core.item.OdmainDetail
 import fi.opendefence.atak.main.core.item.Speed
+import fi.opendefence.atak.main.core.item.UnitModifiers
 import fi.opendefence.atak.main.core.item.placedStamp
 import fi.opendefence.atak.main.core.relevance.STALE_HOURS_DEFAULT
 import fi.opendefence.atak.main.core.relevance.ages
@@ -69,7 +70,7 @@ internal data class Mark(
     val label: String,
     val uid: String,
     val name: String? = null,
-    /** The equipment type, APP-6D modifier V, e.g. `T-72`. */
+    /** The equipment type, e.g. `T-72`: APP-6D field V, or H on a land unit, where ATAK draws no V. */
     val type: String? = null,
     /** Degrees true, set by a swipe. */
     val heading: Int? = null,
@@ -511,14 +512,18 @@ internal class MarkerEngine(
         val activity = mark.activity ?: mark.speed?.let { if (it.moving) Activity.MOVING else Activity.STATIONARY }
         val detail =
             CotDetail("detail").apply {
-                addChild(CotDetail("contact").apply { setAttribute("callsign", (mark.stamp ?: stamp()) + (mark.name ?: mark.label)) })
+                val called = mark.symbol.titled(mark.name ?: mark.label) // an air symbol's count is in its title only
+                addChild(CotDetail("contact").apply { setAttribute("callsign", (mark.stamp ?: stamp()) + called) })
                 val colour = mark.colour
                 if (colour == null) {
                     addChild(
                         CotDetail("__milicon").apply {
                             setAttribute("id", mark.symbol.sidc)
-                            // The equipment type; an edit that drops it says so, or the item keeps the old one.
-                            (mark.type ?: "".takeIf { mark.stamp != null })?.let { addChild(modifier("V", it)) }
+                            // Count and equipment type, each field the mark does not use empty, or an item kept under
+                            // the uid (an edit, an ORBAT unit placed again) keeps the old one.
+                            UnitModifiers.of(mark.symbol, mark.type).forEach { (code, text) ->
+                                addChild(modifier(code, text))
+                            }
                             mark.heading?.let { addChild(modifier("Q", it.toString())) } // direction of movement
                         },
                     )
@@ -527,7 +532,14 @@ internal class MarkerEngine(
                     addChild(CotDetail("color").apply { setAttribute("argb", colour.toString()) })
                     addChild(CotDetail("usericon").apply { setAttribute("iconsetpath", "COT_MAPPING_SPOTMAP/b-m-p-s-m/$colour") })
                 }
-                val observation = Observation(activity = activity, heading = mark.heading, owner = mark.owner, unit = mark.unit)
+                val observation =
+                    Observation(
+                        count = mark.symbol.count,
+                        activity = activity,
+                        heading = mark.heading,
+                        owner = mark.owner,
+                        unit = mark.unit,
+                    )
                 addChild(CotDetail(OdmainDetail.NAME).apply { OdmainDetail.encode(observation).forEach { (k, v) -> setAttribute(k, v) } })
                 addChild(CotDetail("archive")) // ATAK keeps archived items across restarts; marks must survive one
                 mark.remarks?.let { text -> addChild(CotDetail("remarks").apply { setInnerText(text) }) } // escaped as text

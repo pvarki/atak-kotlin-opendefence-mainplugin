@@ -1,6 +1,7 @@
 package fi.opendefence.atak.main.core.item
 
 import fi.opendefence.atak.main.core.config.ConfigText
+import fi.opendefence.atak.main.core.symbol.COUNTS
 
 /** Quick SALUTE activity of an observed unit. */
 enum class Activity(
@@ -28,7 +29,7 @@ data class Observation(
     val unit: String? = null,
 ) {
     init {
-        require(count == null || count in 1..999) { "count out of range" }
+        require(count == null || count in COUNTS) { "count out of range" }
         require(heading == null || heading in 0..359) { "heading out of range" }
         require(owner == null || ConfigText.isLabel(owner)) { "owner is a callsign" }
         require(unit == null || ConfigText.isId(unit)) { "unit is an ORBAT id" }
@@ -98,7 +99,7 @@ object OdmainDetail {
 
     fun decodeObservation(attributes: Map<String, String>): Observation? {
         if (!wellFormed(attributes, OBSERVATION)) return null
-        val count = attributes["n"]?.let { number(it, 1..999) ?: return null }
+        val count = attributes["n"]?.let { number(it, COUNTS) ?: return null }
         val activity = attributes["a"]?.let { wire -> Activity.entries.firstOrNull { it.wire == wire } ?: return null }
         val heading = attributes["h"]?.let { number(it, 0..359) ?: return null }
         val owner = attributes["o"]?.let { it.takeIf(ConfigText::isLabel) ?: return null }
@@ -106,8 +107,8 @@ object OdmainDetail {
         return Observation(count, activity, heading, owner, unit)
     }
 
-    // Digits only: no sign, no spaces, no leading plus, at most three of them.
-    private fun number(
+    /** [text] as a number in [range]: digits only, no sign, spaces or leading plus, and at most three of them. */
+    internal fun number(
         text: String,
         range: IntRange,
     ): Int? = text.takeIf { it.length in 1..3 && it.all { c -> c in '0'..'9' } }?.toInt()?.takeIf { it in range }

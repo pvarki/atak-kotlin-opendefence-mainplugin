@@ -1271,7 +1271,6 @@ kotlin/text/StringsKt
 kotlin/text/StringsKt.contains$default
 kotlin/text/StringsKt.dropLast
 kotlin/text/StringsKt.endsWith
-kotlin/text/StringsKt.endsWith$default
 kotlin/text/StringsKt.equals
 kotlin/text/StringsKt.indexOf$default
 kotlin/text/StringsKt.isBlank
