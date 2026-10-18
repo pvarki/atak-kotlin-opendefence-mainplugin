@@ -130,8 +130,8 @@ class HandoffRegistry(
     }
 
     /**
-     * The offers for a mark of [identity] on a device in ATAK [role]: the chooser's rows and the dock's chips, the one
-     * used last ([Offer.id], from settings; a stale or bad value matches nothing) first, then in arrival order.
+     * The HAND TO offers for a mark of [identity] on a device in ATAK [role]: the chooser's rows and the dock's chips,
+     * the one used last ([Offer.id], from settings; a stale or bad value matches nothing) first, then in arrival order.
      */
     fun offersFor(
         identity: Identity,
@@ -140,10 +140,13 @@ class HandoffRegistry(
     ): List<Offer> {
         val (last, rest) =
             live
-                .filter { identity in it.accepts && (it.roles.isEmpty() || (role != null && role in it.roles)) }
+                .filter { !it.send && identity in it.accepts && it.shownTo(role) }
                 .partition { it.id == lastUsed }
         return last + rest
     }
+
+    /** The Send to… offers ([Offer.send]) for ATAK [role], in arrival order: [destinationsFor] keeps the item's. */
+    internal fun destinations(role: String?): List<Offer> = live.filter { it.send && it.shownTo(role) }
 
     /** A new hand-off of the mark [uid] to [offer], or null while one to that mark waits for `open`. */
     fun begin(
@@ -202,6 +205,8 @@ class HandoffRegistry(
     fun entries(): List<Entry> =
         live.map { Entry(it, if (it.provider in misses) Health.NOT_ANSWERING else Health.READY) } +
             outdated.values.map { Entry(it, if (it.version < versions.first) Health.UPDATE_PROVIDER else Health.UPDATE_ODMAIN) }
+
+    private fun Offer.shownTo(role: String?): Boolean = roles.isEmpty() || (role != null && role in roles)
 
     private fun forged(echo: String?): Boolean {
         if (echo == nonce) return false

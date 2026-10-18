@@ -374,7 +374,7 @@
     <string name="didnt_open">%1$s ei avautunut</string>
     <string name="try_again">Yritä uudelleen</string>
     <string name="not_available">%1$s ei ole käytettävissä</string>
-    <string name="refused">%1$s ei voi ottaa tätä merkkiä</string>
+    <string name="refused">%1$s ei voi ottaa tätä kohdetta</string>
     <string name="mark_gone">Merkki on poistettu</string>
     <string name="not_enemy">Ei enää vihollismerkki</string>
     <string name="by_you">sinulta</string>
@@ -541,7 +541,6 @@
     <string name="send_feeds">Syötteet</string>
     <string name="send_roles">Roolit · vain nyt verkossa olevat puhelimet</string>
     <string name="send_unit_feed">yksikön syöte</string>
-    <string name="send_other_feeds">Muut syötteet (%1$d)</string>
     <plurals name="send_online">
         <item quantity="one">%1$d verkossa</item>
         <item quantity="other">%1$d verkossa</item>
@@ -561,6 +560,13 @@
     <string name="send_short_two_feeds">kahdella palvelimella</string>
     <string name="send_short_offline">ei yhteyttä</string>
     <string name="send_short_in_a_feed">jo syötteessä %1$s</string>
+    <string name="send_short_in_some_feed">jo syötteessä</string>
+    <string name="send_in_their_feed">Jo syötteessä %1$s. Kaikilla syötteen %1$s tilaajilla on se.</string>
+    <string name="send_in_some_feed">Jo syötteessä. Kaikilla sen tilaajilla on se.</string>
+    <string name="send_feed">Syöte</string>
+    <string name="send_role">Rooli</string>
+    <string name="send_no_role">Kukaan täällä ei ole roolissa, jolle voit lähettää.</string>
+    <string name="send_short_no_role">ei rooleja</string>
     <string name="put_back">Palauta</string>
     <string name="card_moved_back">%1$s siirretty takaisin</string>
     <plurals name="undo_set_title">

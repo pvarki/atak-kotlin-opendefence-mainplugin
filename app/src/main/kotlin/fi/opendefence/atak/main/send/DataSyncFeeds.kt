@@ -43,9 +43,9 @@ internal object DataSyncFeeds {
     fun loaded(): Boolean = Contacts.getInstance()?.getContactByUuid(GROUP) != null
 
     /**
-     * Hands my marks [uids], already on this map, to Data Sync for [feed], exactly as ATAK's contact list does: Data
-     * Sync picks the server, sends large content as a package, queues while offline and tracks each item. Quiet: no
-     * Data Sync dialog.
+     * Hands the items [uids], my marks or someone else's item, already on this map, to Data Sync for [feed], exactly as
+     * ATAK's contact list does: Data Sync picks the server, sends large content as a package, queues while offline and
+     * tracks each item. Quiet: no Data Sync dialog.
      */
     fun send(
         feed: Feed,

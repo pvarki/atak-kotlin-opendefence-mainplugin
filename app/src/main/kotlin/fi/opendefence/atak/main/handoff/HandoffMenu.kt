@@ -9,39 +9,27 @@ import com.atakmap.android.menu.MapMenuReceiver
 import com.atakmap.android.menu.MapMenuWidget
 import com.atakmap.android.util.IconUtilities
 import fi.opendefence.atak.main.R
-import fi.opendefence.atak.main.core.handoff.Offer
 import gov.tak.api.widgets.IMapMenuButtonWidget
 import gov.tak.platform.commons.graphics.Icon
 
 /**
- * ODMain's one button on ATAK's radial menu, ODMain's own icon, on a mark of mine ([mine]) and on a mark a live offer
- * takes ([Handoffs.offersFor]). On anyone else's mark that no offer takes, the radial is exactly ATAK's. The button only
- * opens: a tap hides the menu and opens the card on a mark of mine ([open]), or hands the mark, found again by its uid,
- * to [Handoffs].
+ * ODMain's buttons on ATAK's radial menu (RS1): Send to…, the usual share sign, on every item Send to… shows
+ * ([Handoffs.sendable]), and ODMain's own icon on a mark of mine ([mine]) alone. On anything else the radial is exactly
+ * ATAK's, and while draw mode, the pen or an ODMain sheet has the screen it gets neither. A button only opens: a tap
+ * hides the menu, then opens the card on my mark ([open]) or Send to… on the item ([sendTo]), found again by its uid.
  */
 internal class HandoffMenu(
     private val context: Context,
     private val handoffs: Handoffs,
     private val mine: (String) -> Boolean,
     private val open: (String) -> Unit,
+    private val sendTo: (String) -> Unit,
 ) {
-    private var image: String? = null
-    private var imageSize = 0
+    // Each icon as the radial takes it, by its drawable and size.
+    private val images = HashMap<Pair<Int, Int>, String?>()
 
-    // The offers the radial was opened with, by the mark's uid: if they are gone by the tap, the card names one.
-    private var shown: Pair<String, List<Offer>>? = null
-
-    private val click =
-        object : IMapMenuButtonWidget.OnButtonClickHandler {
-            override fun isSupported(opaque: Any?): Boolean = opaque is MapItem
-
-            override fun performAction(opaque: Any?) {
-                val uid = (opaque as? MapItem)?.uid ?: return
-                MapMenuReceiver.getInstance()?.hideMenu()
-                if (mine(uid)) return open(uid)
-                handoffs.tapped(uid, shown?.takeIf { it.first == uid }?.second.orEmpty())
-            }
-        }
+    private val own = click { open(it) }
+    private val share = click { sendTo(it) }
 
     private val handler =
         object : MapMenuHandler {
@@ -51,11 +39,9 @@ internal class HandoffMenu(
             ) {
                 handoffs.radialOpened()
                 val uid = item?.uid ?: return
-                val offers = handoffs.offersFor(item)
-                val my = mine(uid) && !handoffs.busy()
-                if (menu == null || (offers.isEmpty() && !my)) return
-                shown = uid to offers
-                addButton(menu)
+                if (menu == null || handoffs.busy()) return
+                if (mine(uid)) addButton(menu, own, R.drawable.ic_plugin)
+                if (handoffs.sendable(item)) addButton(menu, share, R.drawable.ic_share)
             }
         }
 
@@ -68,9 +54,24 @@ internal class HandoffMenu(
         MapMenuReceiver.getInstance()?.unregisterMapMenuHandler(handler)
     }
 
+    private fun click(action: (String) -> Unit) =
+        object : IMapMenuButtonWidget.OnButtonClickHandler {
+            override fun isSupported(opaque: Any?): Boolean = opaque is MapItem
+
+            override fun performAction(opaque: Any?) {
+                val uid = (opaque as? MapItem)?.uid ?: return
+                MapMenuReceiver.getInstance()?.hideMenu()
+                action(uid)
+            }
+        }
+
     // ATAK places a radial button by the geometry its menu file gives it, so this one takes a neighbour's; ATAK then
     // spreads the buttons round the ring again.
-    private fun addButton(menu: MapMenuWidget) {
+    private fun addButton(
+        menu: MapMenuWidget,
+        click: IMapMenuButtonWidget.OnButtonClickHandler,
+        drawable: Int,
+    ) {
         val buttons = menu.children.filterIsInstance<MapMenuButtonWidget>()
         if (buttons.any { it.onButtonClickHandler === click }) return
         val like = buttons.firstOrNull() ?: return
@@ -81,7 +82,7 @@ internal class HandoffMenu(
         button.widgetIcon =
             Icon
                 .Builder()
-                .setImageUri(0, image(width, height))
+                .setImageUri(0, image(drawable, width, height))
                 .setSize(width, height)
                 .setAnchor(icon?.anchorX ?: (width / 2), icon?.anchorY ?: (height / 2))
                 .build()
@@ -93,18 +94,15 @@ internal class HandoffMenu(
         menu.addChildWidget(button)
     }
 
-    /** ODMain's icon as the radial takes an image, a data URI, at its neighbours' size; drawn once per size. */
+    /** An icon as the radial takes an image, a data URI, at its neighbours' size, so ODMain's two match; drawn once. */
     private fun image(
+        drawable: Int,
         width: Int,
         height: Int,
-    ): String? {
-        if (image == null || imageSize != width) {
-            val glyph = context.getDrawable(R.drawable.ic_plugin) ?: return null
-            image = IconUtilities.encodeBitmap(IconUtilities.getBitmap(glyph, width, height))
-            imageSize = width
+    ): String? =
+        images.getOrPut(drawable to width) {
+            context.getDrawable(drawable)?.let { IconUtilities.encodeBitmap(IconUtilities.getBitmap(it, width, height)) }
         }
-        return image
-    }
 
     private companion object {
         const val SIZE = 64 // pixels, when the neighbour has no icon

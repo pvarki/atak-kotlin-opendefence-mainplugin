@@ -285,7 +285,6 @@ kotlin/collections/SetsKt.emptySet
 kotlin/collections/SetsKt.minus
 kotlin/collections/SetsKt.plus
 kotlin/collections/SetsKt.setOf
-kotlin/collections/SetsKt.setOfNotNull
 kotlin/comparisons/ComparisonsKt
 kotlin/comparisons/ComparisonsKt.compareBy
 kotlin/comparisons/ComparisonsKt.compareValues

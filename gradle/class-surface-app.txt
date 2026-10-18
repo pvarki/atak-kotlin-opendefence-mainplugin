@@ -205,7 +205,6 @@ android/view/View.performHapticFeedback
 android/view/View.postDelayed
 android/view/View.setAlpha
 android/view/View.setBackground
-android/view/View.setBackgroundColor
 android/view/View.setClickable
 android/view/View.setContentDescription
 android/view/View.setTranslationY
@@ -524,6 +523,7 @@ com/atakmap/android/maps/RootMapGroup.deepFindItems
 com/atakmap/android/maps/RootMapGroup.deepFindUID
 com/atakmap/android/maps/RootMapGroup.deepForEachItem
 com/atakmap/android/maps/Shape
+com/atakmap/android/maps/Shape.getCenter
 com/atakmap/android/maps/Shape.getPoints
 com/atakmap/android/maps/Shape.getStyle
 com/atakmap/android/menu/MapMenuButtonWidget
@@ -1183,7 +1183,6 @@ kotlin/collections/SetsKt.emptySet
 kotlin/collections/SetsKt.minus
 kotlin/collections/SetsKt.plus
 kotlin/collections/SetsKt.setOf
-kotlin/collections/SetsKt.setOfNotNull
 kotlin/comparisons/ComparisonsKt
 kotlin/comparisons/ComparisonsKt.compareBy
 kotlin/comparisons/ComparisonsKt.compareValues

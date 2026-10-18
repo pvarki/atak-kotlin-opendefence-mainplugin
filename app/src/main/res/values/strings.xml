@@ -376,7 +376,7 @@
     <string name="didnt_open">%1$s didn\'t open</string>
     <string name="try_again">Try again</string>
     <string name="not_available">%1$s is not available</string>
-    <string name="refused">%1$s can\'t take this mark</string>
+    <string name="refused">%1$s can\'t take this item</string>
     <string name="mark_gone">The mark is gone</string>
     <string name="not_enemy">No longer an enemy mark</string>
     <string name="by_you">by you</string>
@@ -544,7 +544,6 @@
     <string name="send_feeds">Feeds</string>
     <string name="send_roles">Roles · only phones online now</string>
     <string name="send_unit_feed">unit feed</string>
-    <string name="send_other_feeds">Other feeds (%1$d)</string>
     <plurals name="send_online">
         <item quantity="one">%1$d online</item>
         <item quantity="other">%1$d online</item>
@@ -564,6 +563,13 @@
     <string name="send_short_two_feeds">on two servers</string>
     <string name="send_short_offline">offline</string>
     <string name="send_short_in_a_feed">already in %1$s</string>
+    <string name="send_short_in_some_feed">already in a feed</string>
+    <string name="send_in_their_feed">Already in %1$s. Everyone in %1$s has it.</string>
+    <string name="send_in_some_feed">Already in a feed. Everyone in it has it.</string>
+    <string name="send_feed">Feed</string>
+    <string name="send_role">Role</string>
+    <string name="send_no_role">Nobody here holds a role you can send to.</string>
+    <string name="send_short_no_role">no roles</string>
     <string name="put_back">Put back</string>
     <string name="card_moved_back">%1$s moved back</string>
     <plurals name="undo_set_title">

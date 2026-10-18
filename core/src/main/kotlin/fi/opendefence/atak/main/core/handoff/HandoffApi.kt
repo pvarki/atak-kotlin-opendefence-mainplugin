@@ -37,7 +37,8 @@ object HandoffApi {
     const val PING_RESULT = "$PING.result"
 
     /** The extras `:app` copies from each message ODMain receives. */
-    val OFFER_KEYS = setOf("v", "provider", "topic", "label", "label_fi", "app", "symbol", "ids", "roles", "ver", "nonce", "key")
+    val OFFER_KEYS =
+        setOf("v", "provider", "topic", "label", "label_fi", "app", "symbol", "ids", "roles", "ver", "nonce", "key", "where", "any")
     val WITHDRAW_KEYS = setOf("v", "provider", "topic", "nonce")
     val RESULT_KEYS = setOf("v", "call", "state", "key")
     val PING_KEYS = setOf("v", "id")
@@ -71,11 +72,23 @@ object HandoffApi {
         val roles = extras["roles"]?.split(',').orEmpty()
         val ver = extras["ver"] ?: return null
         val key = extras["key"] ?: return null
+        val send =
+            when (extras["where"]) {
+                null -> false
+                "send" -> true
+                else -> return null
+            }
+        val anyItem =
+            when (extras["any"]) {
+                null -> false
+                "1" -> true
+                else -> return null
+            }
         if (accepts.size != ids.length || roles.toSet().size != roles.size) return null
         // The offer checks itself; here a refusal is a malformed message.
         return try {
             Echoed(
-                Offer(provider, topic, label, extras["label_fi"], app, symbol, accepts, roles.toSet(), version, ver, key),
+                Offer(provider, topic, label, extras["label_fi"], app, symbol, accepts, roles.toSet(), version, ver, key, send, anyItem),
                 extras["nonce"],
             )
         } catch (e: IllegalArgumentException) {
@@ -102,6 +115,8 @@ object HandoffApi {
             put("ver", offer.appVersion)
             put("nonce", nonce)
             put("key", offer.key)
+            if (offer.send) put("where", "send")
+            if (offer.anyItem) put("any", "1")
         }
     }
 

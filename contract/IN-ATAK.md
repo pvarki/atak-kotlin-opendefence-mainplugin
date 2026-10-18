@@ -1,11 +1,12 @@
 # ODMain in-ATAK API
 
-How a family plugin in the same ATAK works with ODMain: it offers to act on a mark, and ODMain hands it the mark
-when the user taps. Version 1, unreleased. `:core`'s tests are the executable fixtures
-(`core/src/test/kotlin/…/handoff/HandoffApiTest.kt`, `…/handoff/HandoffRegistryTest.kt`).
+How a family plugin in the same ATAK works with ODMain: it offers to act on a mark, as a HAND TO card, or on a map
+item, as a row in Send to…, and ODMain hands it the item when the user taps. Version 1, unreleased. `:core`'s tests are
+the executable fixtures (`core/src/test/kotlin/…/handoff/HandoffApiTest.kt`, `…/handoff/HandoffRegistryTest.kt`,
+`…/handoff/MapMarkTest.kt`).
 
-ODMain shows one entry point and hands over a snapshot of the mark. Everything after that is the provider's: its
-sheet, its Send, its wire format, its audience and its signing. ODMain never parses, stores, relays or sends a
+ODMain shows an entry and hands over the item as the user saw it at the tap. Everything after that is the provider's:
+its sheet, its Send, its wire format, its audience and its signing. ODMain never parses, stores, relays or sends a
 provider's data, and sends no CoT for a hand-off. A provider's rows in ODMain's Inbox are in `in-atak/inbox-v1.md`.
 
 ## Transport
@@ -68,23 +69,29 @@ provider OFFERs; else it PINGs, and OFFERs with the `nonce` of the reply. It nev
 
 One message per topic.
 
-| Extra      | Required | Value                                                                                 |
-| ---------- | -------- | ------------------------------------------------------------------------------------- |
-| `v`        | yes      | the version the provider speaks                                                       |
-| `provider` | yes      | provider                                                                              |
-| `topic`    | yes      | topic                                                                                 |
-| `label`    | yes      | label, e.g. `Drone task`                                                              |
-| `label_fi` | no       | label in Finnish; ODMain shows the one matching its language                          |
-| `app`      | yes      | label of at most 16 characters: the name ODMain shows for the provider                |
-| `symbol`   | yes      | a 20-digit APP-6D code that ODMain and ATAK draw                                      |
-| `ids`      | yes      | the identities it takes, each once: `h` hostile, `u` unknown, `n` neutral, `f` friend |
-| `roles`    | no       | comma-separated ATAK role names, each a label; only these roles see the entry         |
-| `ver`      | yes      | the provider's version                                                                |
-| `nonce`    | yes      | ODMain's `nonce`, from the reply to the provider's own PING                           |
-| `key`      | yes      | token: the provider's own, new at each start; ODMain echoes it in every HANDOFF       |
+| Extra      | Required | Value                                                                                    |
+| ---------- | -------- | ---------------------------------------------------------------------------------------- |
+| `v`        | yes      | the version the provider speaks                                                          |
+| `provider` | yes      | provider                                                                                 |
+| `topic`    | yes      | topic                                                                                    |
+| `label`    | yes      | label, e.g. `Drone task`                                                                 |
+| `label_fi` | no       | label in Finnish; ODMain shows the one matching its language                             |
+| `app`      | yes      | label of at most 16 characters: the name ODMain shows for the provider                   |
+| `symbol`   | yes      | a 20-digit APP-6D code that ODMain and ATAK draw                                         |
+| `ids`      | yes      | the identities it takes, as letters with no separator, e.g. `hunf`                       |
+| `roles`    | no       | comma-separated ATAK role names, each a label; only these roles see the entry            |
+| `ver`      | yes      | the provider's version                                                                   |
+| `nonce`    | yes      | ODMain's `nonce`, from the reply to the provider's own PING                              |
+| `key`      | yes      | token: the provider's own, new at each start; ODMain echoes it in every HANDOFF          |
+| `where`    | no       | `send`: a destination row in Send to…; without it, a HAND TO card                        |
+| `any`      | no       | `1`, only with `where=send`: it takes every item Send to… shows, not only marks of `ids` |
 
-`roles` names each role once, as ATAK spells it, with no space around a comma. It only gates what ODMain shows; it is
-not access control.
+`ids` names each identity once: `h` hostile, `u` unknown, `n` neutral, `f` friend. `roles` names each role once, as
+ATAK spells it, with no space around a comma; it only gates what ODMain shows, and is not access control.
+
+Send to… is ODMain's menu on the radial and on the after-place card. `symbol` and `ids` stay required with
+`where=send`: an ODMain from before `where`, which ignores both new extras, shows the offer as a HAND TO card for marks
+of `ids`.
 
 ## `P.HANDOFF_WITHDRAW`, provider to ODMain
 
@@ -101,20 +108,23 @@ with its own `provider` and `key`.
 | `call`                    | yes      | call, new for every hand-off                                              |
 | `provider`, `topic`       | yes      | from the offer                                                            |
 | `key`                     | yes      | the `key` of the offer                                                    |
-| `uid`                     | yes      | uid of the mark                                                           |
+| `uid`                     | yes      | uid of the item                                                           |
 | `type`                    | yes      | its CoT type, `[a-z](-[A-Za-z0-9]+)*`, e.g. `a-h-G-U-C-I`                 |
 | `sidc`                    | no       | its 20-digit APP-6D code, from `<__milicon>`                              |
 | `name`                    | no       | its name, a label                                                         |
 | `lat`, `lon`              | yes      | WGS 84 decimal degrees with 6 places, `-90`–`90` and `-180`–`180`         |
 | `hae`                     | no       | height above the ellipsoid, metres with 1 place, `-100000`–`100000`       |
 | `ce`                      | no       | circular error, metres with 1 place, `0`–`100000`                         |
-| `time`                    | yes      | when the mark was last updated, epoch milliseconds                        |
+| `time`                    | yes      | when the item was last updated, epoch milliseconds                        |
 | `own`                     | yes      | `1` if it is one of the marks ODMain placed on this device, else `0`      |
 | `owner`, `unit`, `n`, `a` | no       | `o`, `u`, `n` and `a` of its `<__odmain>` detail, validated (`README.md`) |
 
-This is the mark as the user saw it at the tap. Its uid proves nothing about who placed it: any enrolled user can
-reuse a uid (spike S0-3). So `own` is a hint, not proof: ODMain never takes it from the sender's `parent_uid` or
-`owner`, but a reused uid can still change a mark this device placed.
+This is the item as the user saw it at the tap. ODMain hands an item it reads no identity from, such as most
+`b-m-p-…` points, a drawing (`u-d-…`), a range and bearing line (`u-rb-a`) or a route (`b-m-r`), only to a
+`where=send` offer with `any=1`. For an item that is not a point, `lat` and `lon` are its centre and `sidc` is absent.
+Its uid proves nothing about who placed it: any enrolled user can reuse a uid (spike S0-3). So `own` is a hint, not
+proof: ODMain never takes it from the sender's `parent_uid` or `owner`, but a reused uid can still change a mark this
+device placed.
 
 ## `P.HANDOFF.result`, provider to ODMain
 
@@ -123,7 +133,7 @@ reuse a uid (spike S0-3). So `own` is a hint, not proof: ODMain never takes it f
 - `open`: the provider's sheet is up;
 - `cancel`: the user closed it without sending;
 - `sent`: the user sent, and the provider confirmed it on screen;
-- `refused`: the provider will not act on this mark.
+- `refused`: the provider will not act on this item.
 
 ODMain takes each state once per call, only for a call it issued and only with the call's `key`. `cancel`, `sent`
 and `refused` end the call.
@@ -136,19 +146,26 @@ ODMain's version, and `nonce`, this start's. No reply within 500 ms means ODMain
 ODMain answers any PING, so a PING proves nothing about its sender. A reply proves that code in ATAK's process
 answered only when `id` is a fresh token, because any app can forge a reply to an `id` it can guess, such as a fixed
 name. It never proves that ODMain answered. So a provider sends a new token as `id` with every PING, takes only the
-reply to its latest one, and trusts nothing on PING alone: a reply keeps its own radial button away and gives it the
-`nonce` that OFFER and WITHDRAW echo, and the provider acts only on a HANDOFF with its `key`.
+reply to its latest one, and trusts nothing on PING alone: a reply keeps its own radial button away on the items Send
+to… lists and gives it the `nonce` that OFFER and WITHDRAW echo, and the provider acts only on a HANDOFF with its
+`key`.
 
 ## What ODMain does
 
-- It shows an entry only for a point mark with a valid uid that is neither this device's own marker nor a TAK
-  contact, and only for a live offer whose `ids` take the mark's identity and whose `roles`, if any, hold this
-  device's role. Nothing is offered while draw mode or the pen is active.
+- It shows a HAND TO card only for a point mark with a valid uid that is neither this device's own marker nor a TAK
+  contact, and only for a live offer without `where` whose `ids` take the mark's identity.
+- It shows Send to… only on an item with a valid uid that is a point (`a-…`, `b-m-p-…`), a drawing (`u-d-…`), a
+  range and bearing line (`u-rb-a`) or a route (`b-m-r`), and never on this device's own marker, a TAK contact or a
+  machine's track (an `a-…` whose `how` starts `m-`). A live `where=send` offer is a row there for every such item
+  with `any=1`, else only for a point mark whose identity its `ids` take.
+- Either way, only for an offer whose `roles`, if any, hold this device's role. Nothing is offered while draw mode or
+  the pen is active.
 - It never acts on an offer without a tap.
 - It keeps at most 4 providers, 4 topics each and 8 in all. A repeat of an offer it holds is free; it ignores more
   than 10 other OFFERs a minute from one provider for the rest of that minute. The `label`, `label_fi` and `symbol`
   of a provider's topic hold until WITHDRAW: an OFFER that changes them is refused, and any other change updates the
-  offer in place.
+  offer in place. A provider may WITHDRAW and OFFER again at any time, e.g. at sign-out and sign-in: its entry goes
+  and comes back, with no warning.
 - It keeps one call in flight per mark, until `open`, a final state or 3 s. No `open` within 3 s is a miss: ODMain
   sends DISCOVER again and keeps the offer. After 3 misses in a row it drops the provider's offers, and that miss
   sends no DISCOVER; any result clears the count, and any later OFFER brings the offer back, such as the reply to the
@@ -166,14 +183,23 @@ reply to its latest one, and trusts nothing on PING alone: a reply keeps its own
   stop with the `nonce` held. Take a `nonce` only from the reply to its own latest PING, never from a DISCOVER.
 - Act only on a HANDOFF with its own `provider` and `key`, and echo the `key` in every result.
 - Reply `open` within 3 s of a hand-off, or `refused`.
-- Show the snapshot's target block first, in the same layout and words as ODMain's chooser, and act on the snapshot.
-- Make the user choose when the live mark has moved more than 50 m since the tap; block Send while the mark is gone
-  or its identity is no longer taken.
-- Put Send on the right, strong, ignoring taps for its first 500 ms and disabled at the first tap, with Cancel apart
-  from it. A touch outside never closes a sheet that can send. Confirm every send on screen.
+- On a HAND TO sheet, show the snapshot's target block first, in the same layout and words as ODMain's chooser, and
+  act on the snapshot.
+- On a HAND TO sheet, make the user choose when the live mark has moved more than 50 m since the tap; block Send
+  while the mark is gone or its identity is no longer taken.
+- On a HAND TO sheet, put Send on the right, strong, ignoring taps for its first 500 ms and disabled at the first tap,
+  with Cancel apart from it. A touch outside never closes a sheet that can send. Confirm every send on screen.
+- With `where=send`, keep its own selection UI as it is without ODMain, where one tap on a destination sends; ignore
+  taps on it for its first 500 ms, and confirm every send on screen. The three HAND TO sheet rules above do not
+  apply. It may share the live item it finds by `uid` (a point, a drawing, a range and bearing line or a route), not
+  only the snapshot, after checking the live item against its own rule: it replies `refused` when the item is gone,
+  this device's own marker, a TAK contact or a machine's track.
 - On a second hand-off for a mark that already has an open request, open that request, never a blank form.
-- Add no radial button or after-place entry of its own while ODMain answers PING.
-- Follow `FAMILY-LOOK.md`, including the 45 % dim behind a sheet.
+- Add no radial button or after-place entry of its own while ODMain answers PING, on an item that Send to… lists:
+  a `uid` matching the uid grammar, of type `a-…`, `b-m-p-…`, `u-d-…`, `u-rb-a` or `b-m-r`, and never this
+  device's own marker, a TAK contact or a machine's track. On any other item it may keep its own entry. ODMain
+  tells its providers when this list changes.
+- Follow `FAMILY-LOOK.md`, including the 45 % dim behind a sheet; a `where=send` selection UI is exempt.
 - Read only the extras listed here and ignore any other, so that an optional extra added later keeps `v`.
 - Validate every message from ODMain as ODMain validates the provider's: any app on the device can send them.
 - Put no secrets in extras, and never log a token.

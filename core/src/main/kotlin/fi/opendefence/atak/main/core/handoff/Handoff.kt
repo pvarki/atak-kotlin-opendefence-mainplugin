@@ -8,8 +8,8 @@ import fi.opendefence.atak.main.core.symbol.Identity
 import fi.opendefence.atak.main.core.symbol.MilSymbol
 
 /**
- * A family plugin's offer to act on marks under one [topic]: what ODMain shows on the radial, the dock and in WORKS
- * WITH. It only ever adds an entry to ODMain's own UI; nothing happens without the user's tap.
+ * A family plugin's offer to act on marks under one [topic]: what ODMain shows as a HAND TO card or a Send to… row
+ * ([send]), and in WORKS WITH. It only ever adds an entry to ODMain's own UI; nothing happens without the user's tap.
  */
 data class Offer(
     /** The provider's id, e.g. its package name. */
@@ -30,6 +30,10 @@ data class Offer(
     val appVersion: String,
     /** The provider's `key`, a token: every HANDOFF to this offer carries it, and its results must echo it. */
     val key: String,
+    /** A destination row in Send to… (`where=send`), not a HAND TO card. */
+    val send: Boolean = false,
+    /** It takes every item Send to… shows (`any=1`), not only marks of [accepts]. Only with [send]. */
+    val anyItem: Boolean = false,
 ) {
     init {
         require(isProvider(provider)) { "not a provider id" }
@@ -40,6 +44,7 @@ data class Offer(
         require(version in 1..HandoffApi.MAX_VERSION) { "not an API version" }
         require(HandoffApi.isVer(appVersion)) { "not a version" }
         require(HandoffApi.isToken(key)) { "not a key" }
+        require(send || !anyItem) { "any item only in Send to…" }
     }
 
     /** Names the offer among all of them, e.g. for the one used last. */

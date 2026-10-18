@@ -52,6 +52,23 @@ class FeedTagsTest {
     }
 
     @Test
+    fun `someone's item sent to a feed here is in it for Send to, while its label waits for TAK's notice`() {
+        val tags = FeedTags(cap = 1)
+        assertNull(tags.feedOf("odmain-1"))
+        tags.caughtUp("odmain-2", 10)
+        assertEquals(LabelStatus.InFeed(null), tags.feedOf("odmain-2"), "as its label says")
+        tags.sent("odmain-1", "RECON")
+        assertEquals(LabelStatus.InFeed("RECON"), tags.feedOf("odmain-1"))
+        assertEquals(LabelStatus.Local, tags.status("odmain-1"), "the label waits")
+        tags.note(change("RECON", "odmain-1", kind = ContentKind.REMOVED), 20)
+        assertNull(tags.feedOf("odmain-1"), "a later notice has the last word")
+        tags.sent("odmain-1", "OBS")
+        tags.sent("odmain-3", "OBS")
+        assertNull(tags.feedOf("odmain-1"), "over the cap the least recently used send goes")
+        assertEquals(LabelStatus.InFeed("OBS"), tags.feedOf("odmain-3"))
+    }
+
+    @Test
     fun `over the cap the least recently used catch-up goes`() {
         val tags = FeedTags(cap = 2)
         tags.caughtUp("odmain-1", 1)

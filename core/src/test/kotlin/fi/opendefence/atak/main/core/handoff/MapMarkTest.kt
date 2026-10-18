@@ -22,6 +22,7 @@ class MapMarkTest {
         MapMark(
             uid = "odmain-0b7f6c1e-5d2a-4f8e-9a31-2c4d6e8f0a1b",
             type = "a-h-G-U-C-I",
+            how = "h-g-i-g-o",
             sidc = "10061000141211000000",
             title = "171023OCT26-PANSSARI",
             lat = 60.1,
@@ -49,6 +50,114 @@ class MapMarkTest {
         "1.0.0",
         "6b".repeat(16),
     )
+
+    private val drawing = mark.copy(uid = "u-1", type = "u-d-f", sidc = null, title = "Linja", point = false)
+    private val route = drawing.copy(uid = "r-1", type = "b-m-r", title = "Reitti")
+    private val bearing = drawing.copy(uid = "rb-1", type = "u-rb-a", title = "R&B")
+
+    private val element = offer("element", Identity.entries.toSet()).copy(send = true, anyItem = true)
+
+    @Test
+    fun `Send to shows on points, drawings, R&B lines and routes, never on me, a contact or a machine's track`() {
+        listOf(
+            mark,
+            mark.copy(type = "a-f-G-U-C", sidc = null),
+            mark.copy(how = "h-e"),
+            mark.copy(how = null),
+            mark.copy(type = "b-m-p-s-m", sidc = null), // ATAK's own points
+            mark.copy(type = "b-m-p-w", sidc = null, how = "m-g"), // not an a-: no track
+            drawing,
+            drawing.copy(type = "u-d-c-c"),
+            drawing.copy(type = "u-d-r", how = "m-g"),
+            bearing, // ATAK's range and bearing line
+            route,
+        ).forEach { assertTrue(it.sendable(), "$it") }
+        listOf(
+            mark.copy(contact = true), // this device or a TAK contact
+            drawing.copy(contact = true),
+            mark.copy(how = "m-g"), // a machine's track
+            mark.copy(type = "a-n-A-C-F", sidc = null, how = "m-f"),
+            mark.copy(uid = "spaced uid"),
+            route.copy(uid = "W".repeat(70)),
+            route.copy(type = "b-m-r-x"),
+            bearing.copy(contact = true),
+            mark.copy(type = "u-r-b-bullseye", sidc = null, point = false), // a bullseye
+            mark.copy(type = "b-a-o-tbl", sidc = null), // an alert
+            mark.copy(type = "b-i-x-i", sidc = null),
+            mark.copy(type = "t-x-d-d", sidc = null),
+            mark.copy(type = "", sidc = null),
+        ).forEach { assertFalse(it.sendable(), "$it") }
+    }
+
+    @Test
+    fun `Send to rows are the Send to offers that take the item, apart from HAND TO cards`() {
+        val hostiles = offer("hostiles").copy(send = true)
+        val card = offer()
+        listOf(element, hostiles, card).forEach(registry::offer)
+        assertEquals(listOf(element, hostiles), registry.destinationsFor(mark, null))
+        assertEquals(listOf(card), registry.offersFor(mark, null, null))
+        val friend = mark.copy(type = "a-f-G", sidc = null)
+        listOf(drawing, route, bearing, friend, friend.copy(point = false)).forEach {
+            assertEquals(listOf(element), registry.destinationsFor(it, null), "only an offer that takes any item: $it")
+        }
+        listOf(mark.copy(how = "m-g"), mark.copy(contact = true), route.copy(contact = true), mark.copy(uid = "spaced uid"))
+            .forEach { assertEquals(emptyList(), registry.destinationsFor(it, null), "$it") }
+        registry.offer(element.copy(roles = setOf("HQ")))
+        assertEquals(emptyList(), registry.destinationsFor(drawing, "Team Member"))
+        assertEquals(listOf(element.copy(roles = setOf("HQ"))), registry.destinationsFor(drawing, "HQ"))
+    }
+
+    @Test
+    fun `a tap finds the live offer again, a HAND TO card or a Send to row, only while it takes the item`() {
+        val card = offer()
+        listOf(element, card).forEach(registry::offer)
+        assertEquals(element, registry.offerFor(route, null, element.id))
+        assertEquals(card, registry.offerFor(mark, null, card.id))
+        assertNull(registry.offerFor(route, null, card.id), "a card takes only marks of its ids")
+        assertNull(registry.offerFor(route.copy(contact = true), null, element.id))
+        registry.withdraw(Withdraw(element.provider, element.topic), NONCE)
+        assertNull(registry.offerFor(route, null, element.id), "withdrawn, as at sign-out")
+        registry.offer(element)
+        assertEquals(element, registry.offerFor(route, null, element.id), "back at sign-in, with no warning")
+    }
+
+    @Test
+    fun `a Send to row lost to a bad uid is a refusal to count`() {
+        val long = "W".repeat(70)
+        registry.offer(offer("hostiles").copy(send = true))
+        assertTrue(registry.refusesUid(mark.copy(uid = long), null))
+        assertFalse(registry.refusesUid(drawing.copy(uid = long), null), "it takes only marks of ids")
+        registry.offer(element)
+        assertTrue(registry.refusesUid(drawing.copy(uid = long), null))
+        assertFalse(registry.refusesUid(drawing, null), "a valid uid")
+        assertFalse(registry.refusesUid(drawing.copy(uid = long, contact = true), null), "never Send to on a contact")
+    }
+
+    @Test
+    fun `a Send to offer that no longer takes an item says whether the item is why`() {
+        val hostiles = offer("hostiles").copy(send = true)
+        listOf(element, hostiles).forEach(registry::offer)
+        assertFalse(registry.noLongerTakes(drawing, element.id))
+        assertFalse(registry.noLongerTakes(mark.copy(type = "a-f-G", sidc = null), element.id))
+        assertTrue(registry.noLongerTakes(mark.copy(how = "m-g"), element.id), "now a track")
+        assertTrue(registry.noLongerTakes(route.copy(contact = true), element.id))
+        assertTrue(registry.noLongerTakes(route.copy(uid = "spaced uid"), element.id))
+        assertFalse(registry.noLongerTakes(mark, hostiles.id))
+        assertTrue(registry.noLongerTakes(drawing, hostiles.id), "not a mark of its ids")
+        assertTrue(registry.noLongerTakes(mark.copy(how = "m-g"), hostiles.id), "a track gets no Send to")
+    }
+
+    @Test
+    fun `a drawing, an R&B line or a route hands on without a code`() {
+        val coded = drawing.copy(sidc = "10062500001101000000")
+        val shape = assertNotNull(coded.snapshot(own = false))
+        assertEquals("u-d-f", shape.type)
+        assertNull(shape.sidc, "a code is a point's only")
+        assertEquals("Linja", shape.name)
+        assertEquals(60.1, shape.lat)
+        assertEquals("b-m-r", assertNotNull(route.snapshot(own = false)).type)
+        assertEquals("u-rb-a", assertNotNull(bearing.snapshot(own = false)).type)
+    }
 
     @Test
     fun `no offer means no entry, for any mark`() {

@@ -110,11 +110,12 @@ class MainPlugin(
             cards.changed()
         }
         // Where my marks go: the card's usual target and Try again, read again at each tap.
-        val sends = Sends(engine, mine, settings, log)
+        val sends = Sends(engine, mine, settings, tags, log)
         cards.usual = sends::usual
         cards.sendUsual = sends::send
         cards.retry = sends::retry
-        cards.sendTo = SendToSheet(context, engine, mine, sends, handoffs)::open
+        val sendTo = SendToSheet(context, engine, mine, sends, handoffs)
+        cards.sendTo = sendTo::open
         // TAK's feed change notices, from a configured server only: they confirm my sends and tag what arrives.
         notices =
             FeedListener(log).also {
@@ -166,7 +167,7 @@ class MainPlugin(
             ToolbarSlot(tools.map { it.identifier } + ConfigMenu.IDENTIFIER, InboxTool.IDENTIFIER, settings, log) // Enemy first
         dimmer.set(settings.dim())
         summaries.start(settings)
-        startHandoffs(handoffs, mine, cards)
+        startHandoffs(handoffs, mine, cards, sendTo)
         startInbox(settings, handoffs)
         toolbarSlot?.start() // once the Inbox is on the toolbar too
         log.info("started")
@@ -184,13 +185,15 @@ class MainPlugin(
         return Handoffs(context, engine, registry, settings, mine, log, refusals, busy).also { handoffs = it }
     }
 
-    // The radial button, the card after placing, and the bus the family plugins speak on, last. A placed mark is mine.
+    // The radial buttons, the card after placing, and the bus the family plugins speak on, last. A placed mark is mine.
     private fun startHandoffs(
         handoffs: Handoffs,
         mine: Mine,
         cards: CardDock,
+        sendTo: SendToSheet,
     ) {
-        handoffMenu = HandoffMenu(context, handoffs, { uid -> uid in mine }, cards::open).also { it.start() }
+        handoffMenu =
+            HandoffMenu(context, handoffs, { uid -> uid in mine }, cards::open, { uid -> sendTo.open(listOf(uid)) }).also { it.start() }
         engine.onPlaced = { placing ->
             mine.placed(placing)
             cards.placed(placing)

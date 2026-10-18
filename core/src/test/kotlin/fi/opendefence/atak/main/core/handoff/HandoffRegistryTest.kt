@@ -200,6 +200,31 @@ class HandoffRegistryTest {
     }
 
     @Test
+    fun `Send to offers are destination rows, never HAND TO cards`() {
+        val card = offer(provider = "fi.example.a")
+        val row = offer(provider = "fi.example.b").copy(send = true, anyItem = true)
+        val hq = offer(provider = "fi.example.c", roles = setOf("HQ")).copy(send = true)
+        listOf(card, row, hq).forEach(registry::offer)
+        assertEquals(listOf(card), registry.offersFor(Identity.HOSTILE, "HQ", row.id))
+        assertEquals(listOf(row, hq), registry.destinations("HQ"), "in arrival order")
+        assertEquals(listOf(row), registry.destinations("Team Member"))
+        assertEquals(listOf(row), registry.destinations(null))
+    }
+
+    @Test
+    fun `a WITHDRAW then an OFFER, as at sign-out and sign-in, brings the row back as normal`() {
+        val row = offer().copy(send = true, anyItem = true)
+        assertEquals(Verdict.TAKEN, registry.offer(row))
+        assertEquals(Verdict.TAKEN, registry.withdraw(Withdraw(row.provider)))
+        assertEquals(emptyList(), registry.destinations(null))
+        assertEquals(emptyList(), registry.entries())
+        assertEquals(Verdict.TAKEN, registry.offer(row))
+        assertEquals(listOf(row), registry.destinations(null))
+        assertEquals(listOf(Entry(row, Health.READY)), registry.entries(), "no changed-offer state")
+        assertEquals(0, registry.forged)
+    }
+
+    @Test
     fun `one call in flight per mark until open, an end or the timeout`() {
         val a = offer()
         registry.offer(a)

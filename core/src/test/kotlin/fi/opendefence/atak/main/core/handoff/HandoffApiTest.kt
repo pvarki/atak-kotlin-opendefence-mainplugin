@@ -7,6 +7,7 @@ import fi.opendefence.atak.main.core.symbol.parseSidc
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -74,6 +75,43 @@ class HandoffApiTest {
     }
 
     @Test
+    fun `decodes a Send to offer, and encodes it back`() {
+        val anyItem = offerExtras + mapOf("where" to "send", "any" to "1")
+        assertEquals(Echoed(offer.copy(send = true, anyItem = true), NONCE), HandoffApi.decodeOffer(anyItem))
+        assertEquals(anyItem, HandoffApi.encode(offer.copy(send = true, anyItem = true), NONCE))
+        val marks = offerExtras + ("where" to "send")
+        assertEquals(Echoed(offer.copy(send = true), NONCE), HandoffApi.decodeOffer(marks), "only marks of ids")
+        assertEquals(marks, HandoffApi.encode(offer.copy(send = true), NONCE))
+    }
+
+    @Test
+    fun `takes ODMatrix's offer as agreed`() {
+        val matrix =
+            mapOf(
+                "v" to "1",
+                "provider" to "fi.opendefence.atak.matrix",
+                "topic" to "element",
+                "label" to "To Element",
+                "label_fi" to "Elementiin",
+                "app" to "ODMatrix",
+                "symbol" to "10031000000000000000",
+                "ids" to "hunf", // letters, no separator
+                "where" to "send",
+                "any" to "1",
+                "ver" to "1.0.0+261015",
+                "nonce" to NONCE,
+                "key" to KEY,
+            )
+        val (taken, nonce) = assertNotNull(HandoffApi.decodeOffer(matrix))
+        assertEquals(NONCE, nonce)
+        assertTrue(taken.send && taken.anyItem)
+        assertEquals(Identity.entries.toSet(), taken.accepts)
+        assertEquals("Elementiin", taken.labelFi)
+        assertTrue(matrix.size <= HandoffApi.MAX_EXTRAS)
+        assertNull(HandoffApi.decodeOffer(matrix + ("ids" to "h,u,n,f")), "a separator is no identity")
+    }
+
+    @Test
     fun `passes on a missing or wrong nonce for the registry to refuse as forged`() {
         assertEquals(Echoed(offer, null), HandoffApi.decodeOffer(offerExtras - "nonce"))
         assertEquals(Echoed(offer, "x"), HandoffApi.decodeOffer(offerExtras + ("nonce" to "x")))
@@ -136,6 +174,12 @@ class HandoffApiTest {
                 offerExtras + ("key" to KEY.uppercase()),
                 offerExtras + ("key" to KEY.drop(1)),
                 offerExtras + ("key" to "g".repeat(32)),
+                offerExtras + ("where" to ""),
+                offerExtras + ("where" to "Send"),
+                offerExtras + ("where" to "dock"),
+                offerExtras + mapOf("where" to "send", "any" to "0"),
+                offerExtras + mapOf("where" to "send", "any" to "yes"),
+                offerExtras + ("any" to "1"), // any item only in Send to…
             )
         bad.forEach { assertNull(HandoffApi.decodeOffer(it), it.toString()) }
     }

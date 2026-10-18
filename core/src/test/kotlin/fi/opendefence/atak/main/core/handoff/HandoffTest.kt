@@ -72,6 +72,7 @@ class HandoffTest {
                 { offer.copy(appVersion = "1.0-beta") },
                 { offer.copy(key = "") },
                 { offer.copy(key = KEY.uppercase()) },
+                { offer.copy(anyItem = true) }, // any item only in Send to…
             )
         bad.forEachIndexed { i, build -> assertFailsWith<IllegalArgumentException>("case $i") { build() } }
         assertEquals(9, offer.copy(roles = (1..9).map { "Role $it" }.toSet()).roles.size, "62 characters joined fit")

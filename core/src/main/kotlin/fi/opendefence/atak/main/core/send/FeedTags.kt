@@ -15,8 +15,9 @@ data class FeedTag(
 
 /**
  * The feed each item was last seen in, from change notices: it labels Inbox rows and map labels and names who changed
- * my marks. It also keeps what Data Sync fetched in a catch-up, which is in a feed it does not name. At most [cap] uids
- * of each, the least recently used dropped. Memory only. Not thread-safe.
+ * my marks. It also keeps what Data Sync fetched in a catch-up, which is in a feed it does not name, and someone else's
+ * items this phone sent to a feed. At most [cap] uids of each, the least recently used dropped. Memory only. Not
+ * thread-safe.
  */
 class FeedTags(
     private val cap: Int = MAX,
@@ -27,6 +28,9 @@ class FeedTags(
     // When Data Sync's catch-up last fetched each uid, in access order.
     private val caught = LinkedHashMap<String, Long>(INITIAL, LOAD, true)
 
+    // Someone else's items this phone handed to Data Sync for a feed, in access order: TAK's notice may never come.
+    private val sent = LinkedHashMap<String, String>(INITIAL, LOAD, true)
+
     val size: Int get() = tags.size
 
     /** Tags every item [change] names, at [at]. */
@@ -36,6 +40,7 @@ class FeedTags(
     ) {
         for (c in change.changes) {
             tags[c.uid] = FeedTag(change.feed, at, c.creator, c.kind == ContentKind.REMOVED)
+            sent.remove(c.uid) // the notice has the last word
             if (tags.size > cap) tags.remove(tags.keys.first())
         }
     }
@@ -64,6 +69,21 @@ class FeedTags(
             else -> LabelStatus.Local
         }
     }
+
+    /** This phone handed someone else's item [uid] to Data Sync for [feed]: its label waits for TAK's notice. */
+    fun sent(
+        uid: String,
+        feed: String,
+    ) {
+        sent[uid] = feed
+        if (sent.size > cap) sent.remove(sent.keys.first())
+    }
+
+    /**
+     * The feed someone else's item [uid] is in, for Send to…, which sends it to one feed only: as its label says, or as
+     * this phone sent it there. Null while it is LOCAL.
+     */
+    fun feedOf(uid: String): LabelStatus.InFeed? = status(uid) as? LabelStatus.InFeed ?: sent[uid]?.let { LabelStatus.InFeed(it) }
 
     /** The feeds tagged, the most recent first, at most [max]. */
     fun feeds(max: Int): List<String> =

@@ -509,9 +509,6 @@ internal class Look(
             detail?.let { addView(rowDetail(it)) }
         }
 
-    /** A 1 dp line across a sheet, between what it lists and the one row under the thumb. */
-    fun hairline(): View = View(context).apply { setBackgroundColor(HAIRLINE) }
-
     /** The parts of an [itemRow] that change in place: its words, arrow and read dot, never its place in the list. */
     class ItemRow(
         val view: View,

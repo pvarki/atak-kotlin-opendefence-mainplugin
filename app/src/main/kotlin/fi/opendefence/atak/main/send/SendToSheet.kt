@@ -4,13 +4,17 @@ import android.app.Dialog
 import android.content.Context
 import android.view.HapticFeedbackConstants
 import android.view.View
-import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import fi.opendefence.atak.main.R
+import fi.opendefence.atak.main.core.handoff.MapMark
 import fi.opendefence.atak.main.core.handoff.Offer
+import fi.opendefence.atak.main.core.handoff.handoffIdentity
+import fi.opendefence.atak.main.core.handoff.sendable
 import fi.opendefence.atak.main.core.item.titleOf
+import fi.opendefence.atak.main.core.relevance.LabelStatus
+import fi.opendefence.atak.main.core.send.Mute
 import fi.opendefence.atak.main.core.send.MyMark
 import fi.opendefence.atak.main.core.send.SendSheet
 import fi.opendefence.atak.main.core.send.SendState
@@ -23,11 +27,13 @@ import fi.opendefence.atak.main.marker.Look
 import fi.opendefence.atak.main.marker.MarkerEngine
 
 /**
- * Send to… (screens 5 and 6), one sheet: HAND TO, the riskiest rows, at the top, far from the thumb; FEEDS, the admin's
- * for my unit first and the rest folded; ROLES, the mildest, nearest the usual row; then a gap, a hairline and the
- * strong usual row pinned at the bottom, under the thumb. ✕, a pull down, Back and a tap outside cancel and send
- * nothing. One tap sends to one target, closes the sheet and gives a haptic tick; a muted row only says why. Targets are
- * read when it opens, and again at the tap.
+ * Send to… (RS2), one short menu from the radial and from the card after Place: Feed ›, the favourite target, strong,
+ * Role ›, a family plugin's Send to… rows such as To Element ›, then HAND TO. Feed › and Role › open a selector over it,
+ * which dims it: the admin's feeds for my unit first, then the rest A to Z; the roles, with their phones online. One tap
+ * sends to one target, closes the sheets and gives a haptic tick; a muted row only says why. A plugin's row closes the
+ * menu and hands the item on, and the plugin's own picker sends. ✕, a pull down, Back and a tap outside cancel and send
+ * nothing. Targets are read when it opens, and again at the tap. It sends my marks, as one, or anyone's item it shows
+ * on (RS3), which never becomes mine.
  */
 internal class SendToSheet(
     private val context: Context,
@@ -39,48 +45,70 @@ internal class SendToSheet(
     private val look = engine.look
     private val words = SendText(context)
 
-    /** Opens Send to… on my marks [uids]: a mark alone gets HAND TO too. */
+    /** Opens Send to… on [uids]: my marks still on the map, as one, or one item of anyone's that Send to… shows. */
     fun open(uids: List<String>) {
         val marks = uids.mapNotNull { mine[it] }.filter { it.state !is SendState.Removed && engine.find(it.uid) != null }
-        if (marks.isEmpty()) return
-        // Offered before the sheet is up: nothing is offered while an ODMain sheet has the screen.
-        val offers =
-            marks
-                .singleOrNull()
-                ?.takeIf { it.canHandOff }
-                ?.let { m -> engine.find(m.uid)?.let(handoffs::offersFor) }
-                .orEmpty()
-        val sheet = sends.sheet(marks)
-        lateinit var dialog: Dialog
+        // An item no longer one of my live marks, if on the map again, goes as someone else's.
+        val theirs = uids.singleOrNull()?.takeIf { marks.isEmpty() }?.let(::live)
+        if (marks.isEmpty() && theirs == null) return
+        val one = marks.singleOrNull()
+        val uid = one?.uid ?: theirs?.uid
+        // Offered before the sheet is up: nothing is offered while an ODMain sheet has the screen. One item only, and
+        // not my mark on its way out of a feed.
+        val item = uid?.takeIf { one?.canHandOff != false }?.let(engine::find)
+        val handTo = item?.let(handoffs::offersFor).orEmpty()
+        val rows = item?.let(handoffs::destinationsFor).orEmpty()
+        val subject = Subject(marks, theirs, theirs?.let { sends.feedOf(it.uid) })
+        val sheet = if (theirs == null) sends.sheet(marks) else sends.sheet(theirs)
+        lateinit var menu: Dialog
+        val close = { menu.dismiss() }
         val explain = look.caption().apply { setTextColor(AGING) }
-        val send = { row: SheetRow, view: View -> send(dialog, marks, row, view, explain) }
         val list = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        if (offers.isNotEmpty()) handTo(list, marks.single().uid, offers) { dialog.dismiss() }
-        feeds(list, sheet, marks, send, explain)
-        roles(list, sheet, marks, send, explain)
-        marks.firstNotNullOfOrNull { it.feed?.takeIf { _ -> it.state !is SendState.Changed } }?.let {
-            list.addView(look.caption(context.getString(R.string.send_in_a_feed, it.name)), look.rowParams())
-        }
-        val body =
-            LinearLayout(context).apply {
-                orientation = LinearLayout.VERTICAL
-                addView(ScrollView(context).apply { addView(list) }, listParams())
-                addView(explain, look.rowParams()) // pinned too: why a row is muted shows wherever it was tapped
-                usual(this, sheet, marks, send, explain)
+        list.addView(opener(FEED, R.string.send_feed, sheet.feedMute, explain) { feeds(sheet, subject, close) }, look.rowParams())
+        favourite(list, sheet, subject, explain, close)
+        val roles = { selector(R.string.send_roles, sheet.roles, 0, subject, close) }
+        list.addView(opener(ROLE, R.string.send_role, sheet.roleMute, explain, roles), look.rowParams())
+        subject.placed()?.let { list.addView(look.caption(it), look.rowParams()) }
+        if (uid != null) {
+            for (offer in rows) {
+                val row =
+                    look.glyphRow(SHARE, handoffs.label(offer), CHEVRON, {
+                        close()
+                        handoffs.start(uid, offer)
+                    })
+                list.addView(row, look.rowParams())
             }
-        dialog = look.sheet(body, WIDTH_DP, title(marks))
+            if (handTo.isNotEmpty()) handTo(list, uid, handTo, close)
+        }
+        menu = sheet(list, explain, title(marks, theirs))
     }
 
-    // The title, 'Send: Car / small': the mark's title without its stamp, or how many marks.
-    private fun title(marks: List<MyMark>): String {
-        val one = marks.singleOrNull()
+    // The headline, 'Send: Car / small': the item's title without its stamp, or how many marks.
+    private fun title(
+        marks: List<MyMark>,
+        theirs: MapMark?,
+    ): String {
         val text =
-            if (one == null) {
+            if (marks.size > 1) {
                 context.resources.getQuantityString(R.plurals.send_title_many, marks.size, marks.size)
             } else {
-                titleOf(engine.find(one.uid)?.title)
+                titleOf((marks.singleOrNull()?.uid ?: theirs?.uid)?.let(engine::find)?.title)
             }
         return context.getString(R.string.send_title, text)
+    }
+
+    // Feed › or Role ›: a tap opens its selector; muted, it only says why.
+    private fun opener(
+        glyph: String,
+        title: Int,
+        mute: Mute?,
+        explain: TextView,
+        open: () -> Unit,
+    ): View {
+        val detail = mute?.let { words.short(it) } ?: CHEVRON
+        return look.glyphRow(glyph, context.getString(title), detail, {
+            if (mute == null) open() else explain.text = words.reason(mute)
+        }, muted = mute != null)
     }
 
     // A provider plugin's own sheet, through the hand-off seam: it sends nothing under the mark's uid.
@@ -101,160 +129,202 @@ internal class SendToSheet(
         }
     }
 
+    // The feed selector: the admin's feeds for my unit first, then the rest A to Z; with none, how to get one.
     private fun feeds(
-        list: LinearLayout,
         sheet: SendSheet,
-        marks: List<MyMark>,
-        send: (SheetRow, View) -> Unit,
-        explain: TextView,
+        subject: Subject,
+        closeMenu: () -> Unit,
     ) {
-        list.addView(look.heading(context.getString(R.string.send_feeds)), look.rowParams())
-        if (!sheet.dataSync) return list.addView(look.caption(context.getString(R.string.send_no_data_sync)), look.rowParams())
-        if (sheet.feeds.isEmpty() && sheet.otherFeeds.isEmpty() && sheet.usual?.feed == null) {
+        val rows = sheet.feeds + sheet.otherFeeds
+        val units = if (sheet.from != null && sheet.otherFeeds.isNotEmpty()) sheet.feeds.size else 0
+        val none = mutableListOf<View>()
+        if (rows.isEmpty()) {
             val name =
                 sheet.usual
                     ?.target
                     ?.takeIf { it.kind == TargetKind.FEED }
                     ?.name
-            val text = name?.let { context.getString(R.string.send_no_feed_named, it) } ?: context.getString(R.string.send_no_feed)
-            list.addView(look.caption(text), look.rowParams())
-            list.addView(
-                look.chip(context.getString(R.string.send_open_data_sync), { DataSyncFeeds.showFeeds() }, Look.Kind.QUIET),
-                look.rowParams(),
-            )
-            return
+            none +=
+                look.caption(name?.let { context.getString(R.string.send_no_feed_named, it) } ?: context.getString(R.string.send_no_feed))
+            none += look.chip(context.getString(R.string.send_open_data_sync), { DataSyncFeeds.showFeeds() }, Look.Kind.QUIET)
         }
-        val unit = sheet.from != null && sheet.otherFeeds.isNotEmpty()
-        sheet.feeds.forEach { list.addView(row(it, marks, send, explain, unit), look.rowParams()) }
-        if (sheet.otherFeeds.isEmpty()) return
-        lateinit var fold: View
-        fold =
-            look.glyphRow("", context.getString(R.string.send_other_feeds, sheet.otherFeeds.size), CHEVRON, {
-                val at = list.indexOfChild(fold)
-                list.removeView(fold)
-                sheet.otherFeeds.forEachIndexed { i, r -> list.addView(row(r, marks, send, explain, false), at + i, look.rowParams()) }
-            })
-        list.addView(fold, look.rowParams())
+        selector(R.string.send_feeds, rows, units, subject, closeMenu, none)
     }
 
-    private fun roles(
-        list: LinearLayout,
-        sheet: SendSheet,
-        marks: List<MyMark>,
-        send: (SheetRow, View) -> Unit,
-        explain: TextView,
+    // A selector over the menu, which it dims: [rows], the first [units] the admin's feeds for my unit, under [top].
+    private fun selector(
+        title: Int,
+        rows: List<SheetRow>,
+        units: Int,
+        subject: Subject,
+        closeMenu: () -> Unit,
+        top: List<View> = emptyList(),
     ) {
-        if (sheet.roles.isEmpty()) return
-        list.addView(look.heading(context.getString(R.string.send_roles)), look.rowParams())
-        sheet.roles.forEach { list.addView(row(it, marks, send, explain, false), look.rowParams()) }
+        lateinit var selector: Dialog
+        val close = {
+            selector.dismiss()
+            closeMenu()
+        }
+        val explain = look.caption().apply { setTextColor(AGING) }
+        val list = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        top.forEach { list.addView(it, look.rowParams()) }
+        rows.forEachIndexed { i, target -> list.addView(row(target, subject, explain, close, i < units), look.rowParams()) }
+        selector = sheet(list, explain, context.getString(title))
+    }
+
+    // A sheet of rows that scroll over the line that says why a row is muted, pinned under them.
+    private fun sheet(
+        list: LinearLayout,
+        explain: TextView,
+        title: String,
+    ): Dialog {
+        val body =
+            LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(ScrollView(context).apply { addView(list) }, listParams())
+                addView(explain, look.rowParams())
+            }
+        return look.sheet(body, WIDTH_DP, title)
     }
 
     // A feed or role row: a tap sends, or, muted, says why.
     private fun row(
         row: SheetRow,
-        marks: List<MyMark>,
-        send: (SheetRow, View) -> Unit,
+        subject: Subject,
         explain: TextView,
+        close: () -> Unit,
         unit: Boolean,
     ): View {
         val role = row.target.kind == TargetKind.ROLE
         val detail =
             when {
-                row.mute != null && !role -> words.short(row, marks.firstOrNull())
-                role && row.mute == null -> context.resources.getQuantityString(R.plurals.send_online, row.online ?: 0, row.online ?: 0)
-                role -> words.short(row, marks.firstOrNull())
+                row.mute != null -> subject.short(row)
+                role -> context.resources.getQuantityString(R.plurals.send_online, row.online ?: 0, row.online ?: 0)
                 unit -> context.getString(R.string.send_unit_feed)
                 else -> null
             }
         lateinit var view: View
         view =
-            look.glyphRow(if (role) ROLE else FEED, row.label, detail, look.once { tap(row, marks, send, explain, view) }, row.mute != null)
+            look.glyphRow(
+                if (role) ROLE else FEED,
+                row.label,
+                detail,
+                look.once { tap(row, subject, explain, view, close) },
+                row.mute != null,
+            )
         return view
     }
 
-    // The usual row, strong and pinned under a gap and a hairline; muted, a tap explains and offers the alternative.
-    private fun usual(
-        body: LinearLayout,
+    // The favourite (the usual target), strong: one tap sends; muted, a tap says why and offers the admin's alternative.
+    private fun favourite(
+        list: LinearLayout,
         sheet: SendSheet,
-        marks: List<MyMark>,
-        send: (SheetRow, View) -> Unit,
+        subject: Subject,
         explain: TextView,
+        close: () -> Unit,
     ) {
         val row = sheet.usual ?: return
-        body.addView(
-            look.hairline(),
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, look.dp(1)).apply {
-                topMargin =
-                    look.dp(GAP_DP)
-            },
-        )
-        val mark = marks.firstOrNull()
+        val mark = subject.marks.firstOrNull()
         val update = mark?.state is SendState.Changed && row.feed == mark?.feed
         val label = if (update) context.getString(R.string.send_update, row.label) else row.label
-        val caption = listOfNotNull(words.usual(sheet.from, row, mark), row.mute?.let { words.short(row, mark) }).joinToString(" · ")
-        val glyph = if (row.target.kind == TargetKind.ROLE) ROLE_SENT else FEED_SENT
+        val caption =
+            listOfNotNull(
+                words.usual(sheet.from, row, subject.identity),
+                row.mute?.let { subject.short(row) },
+            ).joinToString(" · ")
         val alternative = sheet.alternative?.takeIf { it.mute == null }
         lateinit var view: View
         val tap = {
-            tap(row, marks, send, explain, view)
-            if (row.mute != null && alternative != null) offer(body, alternative, send)
+            tap(row, subject, explain, view, close)
+            if (row.mute != null && alternative != null) offer(list, list.indexOfChild(view) + 1, alternative, subject, explain, close)
         }
-        view = look.glyphRow(glyph, label, null, look.once(tap), muted = row.mute != null, strong = row.mute == null, subtitle = caption)
-        body.addView(view, look.rowParams())
+        view =
+            look.glyphRow(FAVOURITE, label, null, look.once(tap), muted = row.mute != null, strong = row.mute == null, subtitle = caption)
+        list.addView(view, look.rowParams())
     }
 
-    // [Send to RECON], the admin's second target, offered only after the usual one said why it is muted.
+    // [Send to RECON], the admin's second target, offered under the favourite only after it said why it is muted.
     private fun offer(
-        body: LinearLayout,
+        list: LinearLayout,
+        at: Int,
         alternative: SheetRow,
-        send: (SheetRow, View) -> Unit,
+        subject: Subject,
+        explain: TextView,
+        close: () -> Unit,
     ) {
         lateinit var chip: View
         chip =
             look.chip(
                 context.getString(R.string.send_alternative, alternative.label),
-                look.once { send(alternative, chip) },
+                look.once { send(alternative, subject, explain, chip, close) },
                 Look.Kind.STRONG,
             )
-        body.addView(chip, look.rowParams())
+        list.addView(chip, at, look.rowParams())
     }
 
     private fun tap(
         row: SheetRow,
-        marks: List<MyMark>,
-        send: (SheetRow, View) -> Unit,
+        subject: Subject,
         explain: TextView,
         view: View,
+        close: () -> Unit,
     ) {
-        if (row.mute == null) return send(row, view)
-        explain.text = words.reason(row, marks.firstOrNull())
+        if (row.mute == null) return send(row, subject, explain, view, close)
+        explain.text = subject.reason(row)
     }
 
-    // Sends to one target, closing the sheet; a send gives a haptic tick, one that sent nothing says why on the dock.
+    // Sends to one target and closes the sheets; a send gives a haptic tick, one that sent nothing says why.
     private fun send(
-        dialog: Dialog,
-        marks: List<MyMark>,
         row: SheetRow,
-        view: View,
+        subject: Subject,
         explain: TextView,
+        view: View,
+        close: () -> Unit,
     ) {
-        val sent = sends.send(marks.map { it.uid }, row)
-        if (sent == 0) {
+        if (subject.send(row) == 0) {
             explain.text = words.notSent(row)
             return
         }
         view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-        dialog.dismiss()
+        close()
+    }
+
+    // Someone else's item [uid] as the map holds it now, while Send to… shows on it.
+    private fun live(uid: String): MapMark? = engine.find(uid)?.let(handoffs::read)?.takeIf { it.sendable() }
+
+    /** What Send to… sends: my [marks], as one, or someone else's item [theirs], in the feed [tag] says, if any. */
+    private inner class Subject(
+        val marks: List<MyMark>,
+        val theirs: MapMark?,
+        val tag: LabelStatus.InFeed?,
+    ) {
+        /** For the favourite's caption: the kind of mark its last used target is kept for. */
+        val identity = marks.firstOrNull()?.identity ?: theirs?.handoffIdentity()
+
+        /** How many went to [row]'s target; someone else's item is read again first, its feed too. */
+        fun send(row: SheetRow): Int {
+            if (theirs == null) return sends.send(marks.map { it.uid }, row)
+            return live(theirs.uid)?.let { sends.send(it, row) } ?: 0
+        }
+
+        fun reason(row: SheetRow): String = words.reason(row, marks.firstOrNull(), tag)
+
+        fun short(row: SheetRow): String = words.short(row, marks.firstOrNull(), tag)
+
+        /** Why it goes nowhere else, when it is in a feed: one place per item. My mark changed here may go again. */
+        fun placed(): String? {
+            if (tag != null) return words.inAFeed(null, tag)
+            return marks.firstOrNull { it.feed != null && it.state !is SendState.Changed }?.let { words.inAFeed(it, null) }
+        }
     }
 
     private companion object {
         const val WIDTH_DP = 400
-        const val GAP_DP = 24
         const val HAND = "⌖"
+        const val SHARE = "↗"
         const val FEED = "▤"
         const val ROLE = "◎"
-        const val FEED_SENT = "↑"
-        const val ROLE_SENT = "→"
+        const val FAVOURITE = "↑"
         const val CHEVRON = "›"
     }
 }

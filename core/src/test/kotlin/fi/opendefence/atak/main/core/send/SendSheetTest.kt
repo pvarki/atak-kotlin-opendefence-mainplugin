@@ -23,17 +23,28 @@ class SendSheetTest {
         last: Used? = null,
         online: Boolean = true,
         roleCounts: Map<String, Int> = roles,
-    ) = SendSheet.of(marks, feeds, roleCounts, mine, admin, last, online)
+        inAFeed: Boolean = false,
+    ) = SendSheet.of(marks, feeds, roleCounts, mine, admin, last, online, inAFeed)
 
     @Test
-    fun `the unit's usual target is pinned at the bottom, its other feeds first, the rest folded`() {
+    fun `the unit's usual target is the favourite, and the feed selector lists the unit's feeds first, the rest A to Z`() {
         val s = sheet()
         assertEquals(SheetRow(Target(TargetKind.FEED, "OBS"), obs), s.usual)
         assertEquals(UsualFrom.UNIT, s.from)
-        assertEquals(listOf(recon), s.feeds.map { it.feed })
+        assertEquals(listOf(obs, recon), s.feeds.map { it.feed }, "the usual one too, in the admin's order")
         assertEquals(listOf(alpha, plan), s.otherFeeds.map { it.feed }, "A to Z, whatever the case")
         assertNull(s.alternative, "only when the usual one is muted")
         assertTrue(s.dataSync)
+        assertNull(s.feedMute)
+        assertNull(s.roleMute)
+    }
+
+    @Test
+    fun `Feed › is muted without Data Sync, and Role › while nobody holds a role it offers`() {
+        assertEquals(Mute.NO_DATA_SYNC, sheet(feeds = null).feedMute)
+        assertNull(sheet(feeds = emptyList()).feedMute, "loaded, with no feed: its selector says so")
+        assertEquals(Mute.NO_ROLE, sheet(roleCounts = mapOf("Team Member" to 30, "Everyone" to 9)).roleMute)
+        assertNull(sheet(roleCounts = mapOf("Medic" to 0)).roleMute, "held, if by nobody online: its row says so")
     }
 
     @Test
@@ -45,7 +56,7 @@ class SendSheetTest {
         assertEquals(List(3) { Mute.OFFLINE }, sheet(online = false).roles.map { it.mute }, "only phones online now")
         val hq = sheet(mine = listOf(Target(TargetKind.ROLE, "HQ")))
         assertEquals(SheetRow(Target(TargetKind.ROLE, "HQ"), online = 2), hq.usual)
-        assertEquals(listOf("Team Lead", "Medic"), hq.roles.map { it.target.name }, "not twice")
+        assertEquals(listOf("HQ", "Team Lead", "Medic"), hq.roles.map { it.target.name }, "the usual one too")
         assertEquals(listOf(alpha, obs, plan, recon), hq.feeds.map { it.feed }, "no admin feeds: all, A to Z")
     }
 
@@ -69,7 +80,7 @@ class SendSheetTest {
         val s = sheet(feeds = listOf(obs, other), mine = emptyList(), last = last)
         assertEquals(other, s.usual?.feed)
         assertEquals(UsualFrom.LAST_USED, s.from)
-        assertEquals(listOf(obs), s.feeds.map { it.feed })
+        assertEquals(listOf(other, obs), s.feeds.map { it.feed }, "A to Z by the label, which names the host")
         val none = sheet(mine = emptyList())
         assertNull(none.usual)
         assertNull(none.from)
@@ -80,6 +91,7 @@ class SendSheetTest {
         val long = Feed("tak-8443-ssl-" + "L".repeat(40), "L".repeat(40))
         val s = sheet(feeds = listOf(obs, Feed("x-OBS ", "OBS "), Feed("y-recon", "recon"), long))
         assertEquals(2, s.hidden)
+        assertEquals(listOf(obs), s.feeds.map { it.feed })
         assertEquals(listOf(long), s.otherFeeds.map { it.feed })
         assertEquals("L".repeat(31) + "…", s.otherFeeds.single().label)
         assertEquals("PLAN ", sheet(feeds = listOf(Feed("z-PLAN ", "PLAN "))).otherFeeds.single().label, "blanks are not hidden")
@@ -102,7 +114,18 @@ class SendSheetTest {
         assertEquals(Mute.IN_A_FEED, s.usual?.mute)
         assertTrue(s.feeds.all { it.mute == Mute.IN_A_FEED } && s.roles.all { it.mute == Mute.IN_A_FEED })
         assertNull(sheet(marks = listOf(local.copy(state = SendState.Changed(obs)))).usual?.mute, "an update")
-        assertNull(sheet(marks = listOf(inObs, local)).feeds.single().mute, "open while any mark may go")
+        assertTrue(sheet(marks = listOf(inObs, local)).feeds.all { it.mute == null }, "open while any mark may go")
         assertNull(sheet(marks = emptyList()).usual?.mute)
+    }
+
+    @Test
+    fun `someone else's item goes anywhere until it is in a feed, then nowhere`() {
+        val local = sheet(marks = emptyList())
+        assertTrue((local.feeds + local.otherFeeds + local.roles.take(2)).all { it.mute == null } && local.usual?.mute == null)
+        val inFeed = sheet(marks = emptyList(), inAFeed = true)
+        assertTrue((inFeed.feeds + inFeed.otherFeeds + inFeed.roles).all { it.mute == Mute.IN_A_FEED })
+        assertEquals(Mute.IN_A_FEED, inFeed.usual?.mute)
+        assertEquals(Mute.IN_A_FEED, sheet(marks = emptyList(), inAFeed = true, online = false).roles.first().mute, "before offline")
+        assertEquals(Mute.NOT_IN_IT, sheet(marks = emptyList(), inAFeed = true, feeds = listOf(recon)).usual?.mute)
     }
 }

@@ -6,8 +6,12 @@ import com.atakmap.android.cot.CotMapComponent
 import com.atakmap.android.maps.MapView
 import fi.opendefence.atak.main.config.Settings
 import fi.opendefence.atak.main.core.PluginLog
+import fi.opendefence.atak.main.core.handoff.MapMark
+import fi.opendefence.atak.main.core.handoff.handoffIdentity
 import fi.opendefence.atak.main.core.item.isUid
+import fi.opendefence.atak.main.core.relevance.LabelStatus
 import fi.opendefence.atak.main.core.send.Feed
+import fi.opendefence.atak.main.core.send.FeedTags
 import fi.opendefence.atak.main.core.send.LastUsed
 import fi.opendefence.atak.main.core.send.MyMark
 import fi.opendefence.atak.main.core.send.Roles
@@ -17,18 +21,22 @@ import fi.opendefence.atak.main.core.send.SheetRow
 import fi.opendefence.atak.main.core.send.Target
 import fi.opendefence.atak.main.core.send.TargetKind
 import fi.opendefence.atak.main.core.send.Used
+import fi.opendefence.atak.main.core.symbol.Identity
 import fi.opendefence.atak.main.marker.MarkerEngine
 
 /**
- * Where my marks go, decided at the tap (owner decisions 1, 2 and 7): a feed, through Data Sync's own SEND_TO_MISSION as
- * ATAK's contact list sends it, or an ATAK role, to the phones holding it that are online now. Every target is read
- * again when asked, never cached: Data Sync's writable feeds, the role contacts online, and the admin's usual targets.
- * One target per send. On the map's thread; logs carry counts only, never names, feeds or roles.
+ * Where my marks, and anyone's item Send to… shows (RS3), go, decided at the tap (owner decisions 1, 2 and 7): a feed,
+ * through Data Sync's own SEND_TO_MISSION as ATAK's contact list sends it, or an ATAK role, to the phones holding it that
+ * are online now. Every target is read again when asked, never cached: Data Sync's writable feeds, the role contacts
+ * online, and the admin's usual targets. One target per send. On the map's thread; logs carry counts only, never
+ * names, feeds or roles.
  */
 internal class Sends(
     private val engine: MarkerEngine,
     private val mine: Mine,
     private val settings: Settings,
+    /** What TAK's notices and Data Sync's catch-up say of someone else's item: in a feed, it stays there. */
+    private val tags: FeedTags,
     private val log: PluginLog,
 ) {
     private val last: LastUsed
@@ -40,10 +48,22 @@ internal class Sends(
         last = parsed.value
     }
 
-    /** Send to… for [marks], as it stands now: HAND TO is the hand-off seam's own. */
-    fun sheet(marks: List<MyMark>): SendSheet {
+    /** Send to… for [marks], as it stands now: the family plugins' rows are the hand-off seam's own. */
+    fun sheet(marks: List<MyMark>): SendSheet = sheet(marks, lastFor(marks), inAFeed = false)
+
+    /** Send to… for someone else's item [mark], as it stands now: in a feed ([feedOf]), it goes nowhere else. */
+    fun sheet(mark: MapMark): SendSheet = sheet(emptyList(), mark.handoffIdentity()?.let { last[it] }, feedOf(mark.uid) != null)
+
+    /** The feed someone else's item [uid] is in, as [FeedTags.feedOf] says; null while it is LOCAL. */
+    fun feedOf(uid: String): LabelStatus.InFeed? = tags.feedOf(uid)
+
+    private fun sheet(
+        marks: List<MyMark>,
+        last: Used?,
+        inAFeed: Boolean,
+    ): SendSheet {
         val online = roles().mapValues { it.value.size }
-        val sheet = SendSheet.of(marks, feeds(), online, myTargets(), adminFeeds(), lastFor(marks), connected())
+        val sheet = SendSheet.of(marks, feeds(), online, myTargets(), adminFeeds(), last, connected(), inAFeed)
         // One AUDIT line when feeds are hidden by their names (NetText), with their count and never the names.
         if (sheet.hidden != hiddenSaid && sheet.hidden > 0) log.audit("hid ${sheet.hidden} feeds by their names")
         hiddenSaid = sheet.hidden
@@ -74,6 +94,31 @@ internal class Sends(
     }
 
     /**
+     * Sends someone else's item [mark], still on this map and in no feed, to [row]'s target, read again now: a feed
+     * through Data Sync, quiet, or the item as it is now to the role's phones online now. It never becomes mine: a
+     * feed's notice tags it. 1 when it went, else 0.
+     */
+    fun send(
+        mark: MapMark,
+        row: SheetRow,
+    ): Int {
+        val feed = row.feed
+        val role = row.target.name
+        val went =
+            when {
+                row.mute != null || feedOf(mark.uid) != null || engine.find(mark.uid) == null -> false
+                feed != null -> (feed in DataSyncFeeds.writable()).also { if (it) DataSyncFeeds.send(feed, listOf(mark.uid)) }
+                row.target.kind != TargetKind.ROLE || !Roles.isRole(role) || !connected() -> false
+                else -> engine.sendTo(mark.uid, phones(role).take(Roles.MAX_RECIPIENTS), listOf(role))
+            }
+        if (!went) return 0
+        feed?.let { tags.sent(mark.uid, it.name) }
+        mark.handoffIdentity()?.let { used(it, Used(row.target, feed?.contactUid)) }
+        log.info("sent 1 item of someone else's to a ${if (feed != null) "feed" else "role"}")
+        return 1
+    }
+
+    /**
      * Try again on my marks [uids] not confirmed in the first one's feed: the same feed, the same broadcast, as one; a
      * repeat while they are sending does nothing.
      */
@@ -101,7 +146,7 @@ internal class Sends(
         val now = System.currentTimeMillis()
         val sent = (fresh + update).filter { mark -> mine.change { it.sending(mark.uid, feed, now, if (mark in fresh) fresh.size else 1) } }
         val target = Target.of(TargetKind.FEED, feed.name)
-        if (target != null) sent.firstOrNull()?.let { used(it, Used(target, feed.contactUid)) }
+        if (target != null) sent.firstOrNull()?.let { used(it.identity, Used(target, feed.contactUid)) }
         if (sent.isNotEmpty()) log.info("sent ${sent.size} marks to a feed")
         return sent.size
     }
@@ -126,7 +171,7 @@ internal class Sends(
             if (to.isEmpty() || !mine.change { it.sentToRoles(mark.uid, listOf(role), to, now) }) continue
             val roles = mine[mark.uid]?.roles?.roles ?: continue
             if (engine.sendTo(mark.uid, to, roles)) sent++
-            used(mark, Used(Target(TargetKind.ROLE, role)))
+            used(mark.identity, Used(Target(TargetKind.ROLE, role)))
         }
         if (sent > 0) log.info("sent $sent marks to a role")
         return sent
@@ -174,10 +219,10 @@ internal class Sends(
     private fun lastFor(marks: List<MyMark>): Used? = marks.firstOrNull()?.let { last[it.identity] }
 
     private fun used(
-        mark: MyMark,
+        identity: Identity,
         target: Used,
     ) {
-        last.used(mark.identity, target)
+        last.used(identity, target)
         settings.setLastUsed(last.format())
     }
 }

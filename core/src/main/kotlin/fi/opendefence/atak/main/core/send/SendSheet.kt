@@ -22,6 +22,9 @@ enum class Mute {
 
     /** The mark is in a feed already: one place per mark (TAK's strict UID mode). */
     IN_A_FEED,
+
+    /** No known contact holds a role Send to… offers. */
+    NO_ROLE,
 }
 
 /** Where the usual row comes from: the admin's target for my unit, or the target used last for this identity. */
@@ -41,8 +44,8 @@ data class SheetRow(
 )
 
 /**
- * Send to…, top to bottom: FEEDS (the admin's for my unit, the rest folded under 'Other feeds'), ROLES, then the usual
- * row pinned at the bottom with its [alternative]. HAND TO, above them, is the hand-off seam's own.
+ * Send to…'s targets: the usual row with its [alternative], and for its selectors every feed (the admin's for my unit,
+ * then the rest) and every role, the usual one too. The family plugins' rows are the hand-off seam's own.
  */
 data class SendSheet(
     val feeds: List<SheetRow>,
@@ -54,9 +57,15 @@ data class SendSheet(
     val alternative: SheetRow?,
     /** Feeds hidden as the Inbox hides them ([NetText.isFeedName]), lookalikes of the admin's among them; AUDIT-counted. */
     val hidden: Int,
-    /** Whether Data Sync is loaded: without it, FEEDS says so. */
+    /** Whether Data Sync is loaded: without it, Feed › is muted and says so. */
     val dataSync: Boolean,
 ) {
+    /** Why Feed › is muted: Data Sync is not loaded. */
+    val feedMute: Mute? get() = Mute.NO_DATA_SYNC.takeUnless { dataSync }
+
+    /** Why Role › is muted: nobody holds a role it offers. */
+    val roleMute: Mute? get() = Mute.NO_ROLE.takeIf { roles.isEmpty() }
+
     companion object {
         /** The longest feed name shown. */
         const val MAX_LABEL = 32
@@ -65,7 +74,8 @@ data class SendSheet(
          * The sheet for [marks]: [feeds] are Data Sync's writable feed contacts, null when Data Sync is not loaded;
          * [roles] the phones online per role held by a known contact; [mine] the admin's targets for my unit, in order;
          * [adminFeeds] every feed the setup names; [last] the target used last for the marks' identity; [online] whether
-         * a TAK server is connected. A row is open when any of [marks] may go there.
+         * a TAK server is connected. A row is open when any of [marks] may go there. No [marks] is someone else's item,
+         * [inAFeed] when TAK's notices or Data Sync's catch-up put it in one: then, one place per item, it goes nowhere.
          */
         fun of(
             marks: List<MyMark>,
@@ -75,14 +85,14 @@ data class SendSheet(
             adminFeeds: Set<String>,
             last: Used?,
             online: Boolean,
+            inAFeed: Boolean = false,
         ): SendSheet {
             val (hidden, shown) = feeds.orEmpty().partition { !NetText.isFeedName(it.name, adminFeeds) }
-            val context = Context(marks, shown, feeds != null, roles, online)
+            val context = Context(marks, inAFeed, shown, feeds != null, roles, online)
             val usual = mine.firstOrNull()?.let { Used(it) } ?: last
             val usualRow = usual?.let { context.row(it) }
             val adminNames = mine.filter { it.kind == TargetKind.FEED }.map { it.name }
-            val taken = setOfNotNull(usualRow?.feed)
-            val feedRows = shown.filter { it !in taken }.map(context::feedRow)
+            val feedRows = shown.map(context::feedRow)
             val (listed, others) =
                 if (adminNames.isEmpty()) {
                     feedRows.sortedWith(A_TO_Z) to emptyList()
@@ -90,10 +100,7 @@ data class SendSheet(
                     feedRows.filter { it.target.name in adminNames }.sortedBy { adminNames.indexOf(it.target.name) } to
                         feedRows.filter { it.target.name !in adminNames }.sortedWith(A_TO_Z)
                 }
-            val roleRows =
-                Roles.ATAK
-                    .filter { it in roles && !(usual?.target?.kind == TargetKind.ROLE && usual.target.name == it) }
-                    .map { context.row(Used(Target(TargetKind.ROLE, it))) }
+            val roleRows = Roles.ATAK.filter { it in roles }.map { context.row(Used(Target(TargetKind.ROLE, it))) }
             val alternative = mine.getOrNull(1)?.takeIf { usualRow?.mute != null }?.let { context.row(Used(it)) }
             val from = if (mine.isNotEmpty()) UsualFrom.UNIT else UsualFrom.LAST_USED.takeIf { last != null }
             return SendSheet(listed, others, roleRows, usualRow, from, alternative, hidden.size, feeds != null)
@@ -106,6 +113,7 @@ data class SendSheet(
     // What every row is measured against.
     private class Context(
         val marks: List<MyMark>,
+        val inAFeed: Boolean,
         val feeds: List<Feed>,
         val dataSync: Boolean,
         val roles: Map<String, Int>,
@@ -117,7 +125,7 @@ data class SendSheet(
         fun feedRow(feed: Feed): SheetRow {
             val name = if (feed.name.length > MAX_LABEL) feed.name.take(MAX_LABEL - 1) + ELLIPSIS else feed.name
             val label = if (feed.name in clashes) "$name \u00B7 ${feed.host ?: feed.contactUid}" else name
-            val mute = Mute.IN_A_FEED.takeIf { marks.isNotEmpty() && marks.none { it.canSendTo(feed) } }
+            val mute = Mute.IN_A_FEED.takeIf { inAFeed || (marks.isNotEmpty() && marks.none { it.canSendTo(feed) }) }
             return SheetRow(Target(TargetKind.FEED, feed.name), feed, label, mute = mute)
         }
 
@@ -127,7 +135,7 @@ data class SendSheet(
                 val count = roles[target.name] ?: 0
                 val mute =
                     when {
-                        marks.isNotEmpty() && marks.none { it.canSendToRoles } -> Mute.IN_A_FEED
+                        inAFeed || (marks.isNotEmpty() && marks.none { it.canSendToRoles }) -> Mute.IN_A_FEED
                         !online -> Mute.OFFLINE
                         count == 0 -> Mute.NOBODY_ONLINE
                         else -> null

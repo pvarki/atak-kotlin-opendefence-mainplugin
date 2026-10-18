@@ -9,13 +9,15 @@ import fi.opendefence.atak.main.core.symbol.titleCount
 import fi.opendefence.atak.main.core.symbol.withoutCount
 
 /**
- * A map item as ATAK holds it, read raw by `:app`: what decides whether ODMain offers to hand it on, and what its
- * [Snapshot] is made of. Nothing here is trusted: a received mark's values come from the network.
+ * A map item as ATAK holds it, read raw by `:app`: what decides whether ODMain shows Send to… on it or offers to hand
+ * it on, and what its [Snapshot] is made of. Nothing here is trusted: a received item's values come from the network.
  */
 data class MapMark(
     val uid: String,
     /** The CoT type. */
     val type: String,
+    /** ATAK's `how`, e.g. `h-g-i-g-o`, or null when it has none; one starting `m-` is a machine's. */
+    val how: String?,
     /** ATAK's `milsym`: the `<__milicon>` code, in whatever form the sender used. */
     val sidc: String? = null,
     /** Its title on the map. */
@@ -37,6 +39,20 @@ data class MapMark(
 )
 
 /**
+ * Whether Send to… shows on the item: a point (`a-…`, `b-m-p-…`), a drawing (`u-d-…`), a range and bearing line
+ * (`u-rb-a`) or a route (`b-m-r`) with a valid uid, but never this device's own marker, a TAK contact or a machine's
+ * track (an `a-…` whose `how` starts `m-`): the rule of ODMatrix's MapShare.
+ */
+fun MapMark.sendable(): Boolean = isUid(uid) && sendableKind()
+
+// The rule without the uid check: refusesUid counts a bad uid separately.
+private fun MapMark.sendableKind(): Boolean =
+    !contact && (type == "b-m-r" || KINDS.any(type::startsWith)) && !(type.startsWith("a-") && how?.startsWith("m-") == true)
+
+// Points (2525 marks and ATAK's own points), drawings and range and bearing lines; a route is `b-m-r` exactly.
+private val KINDS = listOf("a-", "b-m-p-", "u-d-", "u-rb-a")
+
+/**
  * The mark's identity when ODMain may offer to hand it on: a point with a valid uid that is neither this device nor a
  * contact, and whose type and code agree on who it is. Otherwise null.
  */
@@ -47,25 +63,48 @@ fun HandoffRegistry.refusesUid(
     mark: MapMark,
     role: String?,
 ): Boolean {
-    val identity = mark.identity() ?: return false
-    return !isUid(mark.uid) && offersFor(identity, role, null).isNotEmpty()
+    if (isUid(mark.uid)) return false
+    val identity = mark.identity()
+    return (identity != null && offersFor(identity, role, null).isNotEmpty()) || destinations(role).any { it.takes(mark) }
 }
 
 private fun MapMark.identity(): Identity? = if (!point || contact) null else Identity.fromCotType(type, sidc)
 
+// Whether the offer takes [mark], its uid and this device's role aside: a Send to… offer only an item Send to… shows,
+// and with `any` every such item; an offer otherwise only a point of an identity it takes.
+private fun Offer.takes(mark: MapMark): Boolean =
+    (!send || mark.sendableKind()) && (anyItem || mark.identity()?.let { it in accepts } == true)
+
 /**
- * Whether the live offer [id] would turn [mark] away for the mark's sake: it is no longer one ODMain hands on, or of
- * an identity the offer no longer takes. False when the offer is gone, or takes the mark but not this device's role.
+ * Whether the live offer [id] turns [mark] away because of the mark: a bad uid, an item Send to… does not show (for a
+ * Send to… offer), or an identity the offer does not take. False when the offer is gone, or takes the mark but not
+ * this device's role.
  */
 fun HandoffRegistry.noLongerTakes(
     mark: MapMark,
     id: String,
 ): Boolean {
     val held = offers.firstOrNull { it.id == id } ?: return false
-    return mark.handoffIdentity()?.let { it !in held.accepts } ?: true
+    return !isUid(mark.uid) || !held.takes(mark)
 }
 
-/** The offers for [mark], in the chooser's order; none for a mark ODMain never hands on. */
+/** The Send to… rows for [mark] on a device in ATAK [role], in arrival order; none for an item without Send to…. */
+fun HandoffRegistry.destinationsFor(
+    mark: MapMark,
+    role: String?,
+): List<Offer> = if (isUid(mark.uid)) destinations(role).filter { it.takes(mark) } else emptyList()
+
+/**
+ * The live offer [id], a HAND TO card or a Send to… row, when it takes [mark] on a device in ATAK [role]: what a tap
+ * hands the item to, checked again at the tap. Null when it went or no longer takes the item.
+ */
+fun HandoffRegistry.offerFor(
+    mark: MapMark,
+    role: String?,
+    id: String,
+): Offer? = (offersFor(mark, role, null) + destinationsFor(mark, role)).firstOrNull { it.id == id }
+
+/** The HAND TO offers for [mark], in the chooser's order; none for a mark ODMain never hands on. */
 fun HandoffRegistry.offersFor(
     mark: MapMark,
     role: String?,
@@ -74,8 +113,9 @@ fun HandoffRegistry.offersFor(
 
 /**
  * The mark as the user saw it, to hand on, or null when its uid, type, position or time fail the contract. An optional
- * value that fails is left out, and a title too long for a label goes without its placing stamp. It is this device's
- * [own] only when this device placed it, as its own marks record: its owner and parent are the sender's word.
+ * value that fails is left out, a code is a point's only, and a title too long for a label goes without its placing
+ * stamp. It is this device's [own] only when this device placed it, as its own marks record: its owner and parent are
+ * the sender's word.
  */
 fun MapMark.snapshot(own: Boolean): Snapshot? {
     val observation = OdmainDetail.decodeObservation(detail)
@@ -89,7 +129,7 @@ fun MapMark.snapshot(own: Boolean): Snapshot? {
         Snapshot(
             uid = uid,
             type = type,
-            sidc = sidc?.takeIf { Snapshot.isCode(it) },
+            sidc = sidc?.takeIf { point && Snapshot.isCode(it) },
             name = name,
             lat = lat,
             lon = lon,

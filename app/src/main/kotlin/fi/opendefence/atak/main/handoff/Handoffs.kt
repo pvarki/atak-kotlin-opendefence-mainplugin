@@ -7,6 +7,7 @@ import com.atakmap.android.contact.Contacts
 import com.atakmap.android.maps.MapItem
 import com.atakmap.android.maps.MapView
 import com.atakmap.android.maps.Marker
+import com.atakmap.android.maps.Shape
 import com.atakmap.coremap.maps.coords.GeoPoint
 import fi.opendefence.atak.main.R
 import fi.opendefence.atak.main.api.Refusals
@@ -22,10 +23,13 @@ import fi.opendefence.atak.main.core.handoff.HandoffRegistry
 import fi.opendefence.atak.main.core.handoff.MapMark
 import fi.opendefence.atak.main.core.handoff.Offer
 import fi.opendefence.atak.main.core.handoff.Snapshot
+import fi.opendefence.atak.main.core.handoff.destinationsFor
 import fi.opendefence.atak.main.core.handoff.handoffIdentity
 import fi.opendefence.atak.main.core.handoff.noLongerTakes
+import fi.opendefence.atak.main.core.handoff.offerFor
 import fi.opendefence.atak.main.core.handoff.offersFor
 import fi.opendefence.atak.main.core.handoff.refusesUid
+import fi.opendefence.atak.main.core.handoff.sendable
 import fi.opendefence.atak.main.core.handoff.snapshot
 import fi.opendefence.atak.main.marker.MapDock
 import fi.opendefence.atak.main.marker.MarkerEngine
@@ -74,6 +78,19 @@ internal class Handoffs(
         return registry.offersFor(mark, role, settings.lastHandoff())
     }
 
+    /** The Send to… rows for [item], e.g. To Element: none while busy, and none for an item without Send to…. */
+    fun destinationsFor(item: MapItem): List<Offer> {
+        if (busy()) return emptyList()
+        return read(item)?.let { registry.destinationsFor(it, settings.atakRole()) }.orEmpty()
+    }
+
+    /** Whether Send to… shows on [item] (RS1). One a live offer would take but for its uid is counted. */
+    fun sendable(item: MapItem): Boolean {
+        val mark = read(item) ?: return false
+        if (registry.refusesUid(mark, settings.atakRole())) refusals.note("marks with a bad uid")
+        return mark.sendable()
+    }
+
     /**
      * The user tapped ODMain's entry for the mark [uid], which offered [shown]: one offer opens at once, two or more open
      * the chooser. With none left, [start] says why from what was shown.
@@ -92,9 +109,10 @@ internal class Handoffs(
     }
 
     /**
-     * Hands the mark [uid] to [offer]: looks it up again, checks that the offer still takes it, as the provider offers it
-     * now, and snapshots it. An offer still held that no longer takes the mark's identity means the mark changed. Any
-     * other offer that no longer takes it is not available: gone by a WITHDRAW or a third miss, or not for this role.
+     * Hands the item [uid] to [offer], a HAND TO card or a Send to… row: looks it up again, checks that the offer still
+     * takes it, as the provider offers it now, and snapshots it. An offer still held that no longer takes the item means
+     * the item changed: for a card, no longer an enemy mark; for a row, one the provider cannot take. Any other offer
+     * that no longer takes it is not available: gone by a WITHDRAW or a third miss, or not for this role.
      */
     fun start(
         uid: String,
@@ -102,11 +120,11 @@ internal class Handoffs(
     ) {
         val mark = find(uid)?.let(::read) ?: return card(R.string.mark_gone)
         val live =
-            registry.offersFor(mark, settings.atakRole(), null).firstOrNull { it.id == offer.id }
-                ?: return if (registry.noLongerTakes(mark, offer.id)) {
-                    card(R.string.not_enemy)
-                } else {
-                    card(context.getString(R.string.not_available, label(offer)))
+            registry.offerFor(mark, settings.atakRole(), offer.id)
+                ?: return when {
+                    !registry.noLongerTakes(mark, offer.id) -> card(context.getString(R.string.not_available, label(offer)))
+                    offer.send -> card(context.getString(R.string.refused, label(offer)))
+                    else -> card(R.string.not_enemy)
                 }
         val snapshot = mark.snapshot(uid in mine) ?: return card(R.string.mark_gone)
         send(snapshot, live)
@@ -126,7 +144,8 @@ internal class Handoffs(
             }
 
             CallState.SENT -> {
-                settings.setLastHandoff(call.offerId)
+                // HAND TO's last used first: a Send to… row such as To Element is none of its cards.
+                if (registry.offers.none { it.id == call.offerId && it.send }) settings.setLastHandoff(call.offerId)
                 mine.change { it.handed(call.uid, call.provider) } // its nonce checked; the mark itself never left
                 log.info("hand-off sent by the provider")
             }
@@ -239,13 +258,18 @@ internal class Handoffs(
 
     private fun find(uid: String): MapItem? = MapView.getMapView()?.rootGroup?.deepFindUID(uid)
 
-    /** What ODMain reads of [item] to decide and to snapshot; raw, for `:core` to check. */
-    private fun read(item: MapItem): MapMark? {
+    /**
+     * What ODMain reads of [item] to decide and to snapshot; raw, for `:core` to check. A drawing's, an R&B line's or a
+     * route's spot is its centre.
+     */
+    fun read(item: MapItem): MapMark? {
         val uid = item.uid ?: return null
-        val point = (item as? Marker)?.point
+        val marker = item as? Marker
+        val point = marker?.point ?: (item as? Shape)?.center?.get()
         return MapMark(
             uid = uid,
             type = item.type.orEmpty(),
+            how = item.getMetaString("how", null),
             sidc = item.getMetaString("milsym", null),
             title = item.title,
             lat = point?.latitude ?: Double.NaN,
@@ -254,7 +278,7 @@ internal class Handoffs(
             ce = point?.ce,
             // When its sender last updated it, as ODMain's detail recorded it; else when ATAK last took an update.
             time = item.getMetaString(SEEN, null)?.toLongOrNull() ?: item.getMetaLong(UPDATED, 0L),
-            point = point != null,
+            point = marker != null,
             contact = uid == MapView.getDeviceUid() || Contacts.getInstance().getContactByUuid(uid) != null,
             detail = DETAIL_KEYS.mapNotNull { key -> item.getMetaString("odmain.$key", null)?.let { key to it } }.toMap(),
         )
