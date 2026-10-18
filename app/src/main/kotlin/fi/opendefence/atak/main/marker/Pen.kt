@@ -99,7 +99,6 @@ internal class Pen(
         onDone: (List<GeoPoint>) -> Unit,
     ) {
         stop()
-        engine.dock.clear(MapDock.Slot.HANDOFF) // the map's touches are the pen's now
         val host = look.mapHost() ?: return
         this.closed = closed
         this.onDone = onDone
@@ -115,6 +114,7 @@ internal class Pen(
             registerTool(TOOL, tool)
             startTool(TOOL, Bundle())
         }
+        engine.busyChanged() // the map's touches are the pen's now
     }
 
     fun stop() {
@@ -172,6 +172,7 @@ internal class Pen(
         corners.clear()
         marks.clear()
         onDone = null
+        engine.busyChanged()
     }
 
     /** A stroke's point as the finger drew it, and the ground under it then: the map may move before the finger lifts. */

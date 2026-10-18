@@ -3,6 +3,7 @@ package fi.opendefence.atak.main.core.config
 import fi.opendefence.atak.main.core.orbat.Orbat
 import fi.opendefence.atak.main.core.palette.Palette
 import fi.opendefence.atak.main.core.relevance.STALE_HOURS_DEFAULT
+import fi.opendefence.atak.main.core.send.SendTo
 import fi.opendefence.atak.main.core.symbol.Echelon
 import fi.opendefence.atak.main.core.symbol.Identity
 import fi.opendefence.atak.main.core.symbol.MilSymbol
@@ -180,6 +181,44 @@ class SetupTest {
         assertEquals(48, Setup.parse("$plain\nodmain_settings\nstale_hours|48")?.staleHours)
         assertEquals(720, Setup.parse("$plain\nodmain_settings\nstale_hours|720")?.staleHours)
         assertEquals(1, Setup.parse("$plain\nodmain_settings\nstale_hours|1")?.staleHours)
+    }
+
+    @Test
+    fun `usual targets go out last, only when there are any, and the checksum covers them`() {
+        val targets = SendTo.parse("k-j1|feed|OBS\n*|role|HQ", orbat)!!
+        val sending = setup.copy(sendTo = targets)
+        val text = sending.format()
+        assertTrue(text.endsWith("\nodmain_palette_friendly\nodmain_send_to\nk-j1|feed|OBS\n*|role|HQ"), text)
+        assertEquals(sending, Setup.parse(text))
+        assertEquals(targets, Setup.parse(text)!!.sendTo)
+        assertNotEquals(setup.checksum(), sending.checksum())
+        assertNull(Setup.parse(text.replace("|OBS", "|RECON")), "the checksum no longer matches")
+        val both = sending.copy(staleHours = 168).format()
+        assertTrue(both.endsWith("\nodmain_settings\nstale_hours|168\nodmain_send_to\nk-j1|feed|OBS\n*|role|HQ"), both)
+        assertEquals(168, Setup.parse(both)!!.staleHours)
+        assertEquals(SendTo.NONE, Setup.parse(this.text)!!.sendTo, "a setup from before them has none")
+    }
+
+    @Test
+    fun `usual targets that are not exactly what format writes are refused`() {
+        val plain = setup.canonical()
+        listOf("", "k-j1|feed| OBS", "k-j1|feed|OBS\nk-j1|feed|OBS", "nobody|feed|OBS", "k-j1|role|Everyone").forEach {
+            assertNull(Setup.parse("$plain\nodmain_send_to\n$it"), it)
+        }
+        assertNull(Setup.parse("$plain\nodmain_send_to"), "a key with no targets")
+        assertNull(Setup.parse("$plain\nodmain_send_to\nk|feed|OBS\nodmain_settings\nstale_hours|48"), "out of order")
+        assertNull(Setup.parse("$plain\nodmain_send_to\nk|feed|OBS\nodmain_send_to\nk|feed|RECON"), "a key twice")
+        assertNull(Setup.parse(plain.replace("odmain_palette_neutral\n", "")), "a content key left out")
+        assertNull(Setup.parse("$plain\nodmain_unknown"), "a key ODMain does not know")
+    }
+
+    @Test
+    fun `usual targets need their units, and an ORBAT change drops those of removed units`() {
+        val targets = SendTo.parse("k-j1|feed|OBS\n*|role|HQ", orbat)!!
+        assertFailsWith<IllegalArgumentException> { Setup(Orbat.parse("k|1K|$company|"), emptyMap(), null, sendTo = targets) }
+        val smaller = setup.copy(sendTo = targets).copy(orbat = Orbat.parse("k|1K|$company|"))
+        assertEquals("*|role|HQ", smaller.sendTo.format())
+        assertEquals(targets, setup.copy(sendTo = targets).copy(meta = null).sendTo)
     }
 
     @Test

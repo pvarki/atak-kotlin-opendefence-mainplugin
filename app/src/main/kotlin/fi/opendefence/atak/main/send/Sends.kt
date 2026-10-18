@@ -1,0 +1,181 @@
+package fi.opendefence.atak.main.send
+
+import com.atakmap.android.contact.Contact
+import com.atakmap.android.contact.Contacts
+import com.atakmap.android.cot.CotMapComponent
+import com.atakmap.android.maps.MapView
+import fi.opendefence.atak.main.config.Settings
+import fi.opendefence.atak.main.core.PluginLog
+import fi.opendefence.atak.main.core.item.isUid
+import fi.opendefence.atak.main.core.send.Feed
+import fi.opendefence.atak.main.core.send.LastUsed
+import fi.opendefence.atak.main.core.send.MyMark
+import fi.opendefence.atak.main.core.send.Roles
+import fi.opendefence.atak.main.core.send.SendSheet
+import fi.opendefence.atak.main.core.send.SendState
+import fi.opendefence.atak.main.core.send.SheetRow
+import fi.opendefence.atak.main.core.send.Target
+import fi.opendefence.atak.main.core.send.TargetKind
+import fi.opendefence.atak.main.core.send.Used
+import fi.opendefence.atak.main.marker.MarkerEngine
+
+/**
+ * Where my marks go, decided at the tap (owner decisions 1, 2 and 7): a feed, through Data Sync's own SEND_TO_MISSION as
+ * ATAK's contact list sends it, or an ATAK role, to the phones holding it that are online now. Every target is read
+ * again when asked, never cached: Data Sync's writable feeds, the role contacts online, and the admin's usual targets.
+ * One target per send. On the map's thread; logs carry counts only, never names, feeds or roles.
+ */
+internal class Sends(
+    private val engine: MarkerEngine,
+    private val mine: Mine,
+    private val settings: Settings,
+    private val log: PluginLog,
+) {
+    private val last: LastUsed
+    private var hiddenSaid = 0
+
+    init {
+        val parsed = LastUsed.parse(settings.lastUsed())
+        if (parsed.skipped > 0) log.audit("skipped ${parsed.skipped} malformed lines of the targets used last")
+        last = parsed.value
+    }
+
+    /** Send to… for [marks], as it stands now: HAND TO is the hand-off seam's own. */
+    fun sheet(marks: List<MyMark>): SendSheet {
+        val online = roles().mapValues { it.value.size }
+        val sheet = SendSheet.of(marks, feeds(), online, myTargets(), adminFeeds(), lastFor(marks), connected())
+        // One AUDIT line when lookalikes of the admin's feeds are hidden, with their count and never their names.
+        if (sheet.hidden != hiddenSaid && sheet.hidden > 0) log.audit("hid ${sheet.hidden} feeds named like the admin's")
+        hiddenSaid = sheet.hidden
+        return sheet
+    }
+
+    /** The usual target's row for [mark], for the card's last chip; null without one. */
+    fun usual(mark: MyMark): SheetRow? {
+        val mine = myTargets()
+        val target = mine.firstOrNull() ?: last[mark.identity]?.target ?: return null
+        // Only the usual role's phones are counted: the card asks every second.
+        val online = if (target.kind == TargetKind.ROLE) mapOf(target.name to phones(target.name).size) else emptyMap()
+        return SendSheet.of(listOf(mark), feeds(), online, mine, adminFeeds(), last[mark.identity], connected()).usual
+    }
+
+    /** Sends my marks [uids] to [row]'s target, read again now; how many went, 0 when it no longer takes them. */
+    fun send(
+        uids: List<String>,
+        row: SheetRow,
+    ): Int {
+        val feed = row.feed
+        return when {
+            row.mute != null -> 0
+            feed != null -> toFeed(uids, feed)
+            row.target.kind == TargetKind.ROLE -> toRole(uids, row.target.name)
+            else -> 0
+        }
+    }
+
+    /**
+     * Try again on my marks [uids] not confirmed in the first one's feed: the same feed, the same broadcast, as one; a
+     * repeat while they are sending does nothing.
+     */
+    fun retry(uids: List<String>): Int {
+        val failed = uids.mapNotNull { mine[it] }.filter { it.state is SendState.NotConfirmed }
+        val feed = failed.firstOrNull()?.feed ?: return 0
+        return toFeed(failed.filter { it.feed == feed }.map { it.uid }, feed)
+    }
+
+    /**
+     * Hands my marks [uids] still on this map to Data Sync for [feed], if Data Sync still lists it as writable: those
+     * never in a feed with one SEND_TO_MISSION, a set as one; an ORBAT unit moved here while in [feed] is re-published
+     * there by persist. Each waits for TAK's notice. How many went.
+     */
+    fun toFeed(
+        uids: List<String>,
+        feed: Feed,
+    ): Int {
+        if (feed !in DataSyncFeeds.writable()) return 0
+        val marks = uids.mapNotNull { mine[it] }.filter { engine.find(it.uid) != null }
+        val update = marks.filter { it.state is SendState.Changed && it.feed == feed }
+        val fresh = marks.filter { it !in update && it.canSendTo(feed) }
+        DataSyncFeeds.send(feed, fresh.map { it.uid })
+        update.forEach { engine.republish(it.uid) }
+        val now = System.currentTimeMillis()
+        val sent = (fresh + update).filter { mark -> mine.change { it.sending(mark.uid, feed, now, if (mark in fresh) fresh.size else 1) } }
+        sent.firstOrNull()?.let { used(it, Used(Target(TargetKind.FEED, feed.name), feed.contactUid)) }
+        if (sent.isNotEmpty()) log.info("sent ${sent.size} marks to a feed")
+        return sent.size
+    }
+
+    /**
+     * Sends my marks [uids] to the phones holding [role] that are online now, at most [Roles.MAX_RECIPIENTS] per mark
+     * with those it went to before: each is recorded before it goes, so a later Undo reaches every one. How many went.
+     */
+    fun toRole(
+        uids: List<String>,
+        role: String,
+    ): Int {
+        if (!Roles.isOffered(role) || !connected()) return 0
+        val phones = phones(role)
+        if (phones.isEmpty()) return 0
+        val now = System.currentTimeMillis()
+        var sent = 0
+        for (mark in uids.mapNotNull { mine[it] }.filter { it.canSendToRoles && engine.find(it.uid) != null }) {
+            val before = mark.roles?.uids.orEmpty()
+            val to = phones.filter { it in before } + phones.filter { it !in before }.take(Roles.MAX_RECIPIENTS - before.size)
+            if (to.isEmpty() || !mine.change { it.sentToRoles(mark.uid, listOf(role), to, now) }) continue
+            if (engine.sendTo(mark.uid, to)) sent++
+            used(mark, Used(Target(TargetKind.ROLE, role)))
+        }
+        if (sent > 0) log.info("sent $sent marks to a role")
+        return sent
+    }
+
+    /** Whether a TAK server is connected: role sends reach only phones online now. */
+    fun connected(): Boolean = CotMapComponent.getInstance()?.isServerConnected == true
+
+    /** Data Sync's writable feeds now, or null when Data Sync is not loaded. */
+    fun feeds(): List<Feed>? {
+        val writable = DataSyncFeeds.writable()
+        return if (writable.isEmpty() && !DataSyncFeeds.loaded()) null else writable.toList()
+    }
+
+    /** The phones online now per role Send to… offers that a known contact holds, by contact uid, this phone left out. */
+    fun roles(): Map<String, List<String>> {
+        val contacts = Contacts.getInstance() ?: return emptyMap()
+        return Roles.OFFERED
+            .mapNotNull { role ->
+                contacts.getAllContactsWithRole(role).takeIf { it.isNotEmpty() }?.let { role to online(it) }
+            }.toMap()
+    }
+
+    // The phones holding [role] that are online now.
+    private fun phones(role: String): List<String> = online(Contacts.getInstance()?.getAllContactsWithRole(role).orEmpty())
+
+    // Of the contact uids [uids], those well formed, not this phone, and current: seen lately.
+    private fun online(uids: List<String>): List<String> {
+        val contacts = Contacts.getInstance() ?: return emptyList()
+        val me = MapView.getDeviceUid()
+        return uids.distinct().filter { uid ->
+            uid != me && isUid(uid) && contacts.getContactByUuid(uid)?.updateStatus == Contact.UpdateStatus.CURRENT
+        }
+    }
+
+    // The admin's targets for my unit, in order: my unit's, its nearest parent's, or every unit's.
+    private fun myTargets(): List<Target> = settings.inUse().sendTo.forUnit(settings.orbat(), settings.myUnitId())
+
+    private fun adminFeeds(): Set<String> =
+        settings
+            .inUse()
+            .sendTo.lines
+            .filter { it.target.kind == TargetKind.FEED }
+            .mapTo(HashSet()) { it.target.name }
+
+    private fun lastFor(marks: List<MyMark>): Used? = marks.firstOrNull()?.let { last[it.identity] }
+
+    private fun used(
+        mark: MyMark,
+        target: Used,
+    ) {
+        last.used(mark.identity, target)
+        settings.setLastUsed(last.format())
+    }
+}

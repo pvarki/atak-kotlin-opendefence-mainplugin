@@ -1,0 +1,308 @@
+package fi.opendefence.atak.main.core.send
+
+import fi.opendefence.atak.main.core.handoff.Offer
+import fi.opendefence.atak.main.core.inbox.Point
+import fi.opendefence.atak.main.core.item.isUid
+import fi.opendefence.atak.main.core.symbol.Identity
+
+/**
+ * The marks this phone placed and where each went: what makes a mark mine (it replaces the memory-only placed set).
+ * A single-threaded state machine: `:app` calls it on the map's thread and saves it after a change. It holds at most
+ * [cap] marks, dropping removed ones first, then settled ones, each oldest first.
+ */
+class MyMarks(
+    private val cap: Int = MAX,
+) {
+    private val marks = LinkedHashMap<String, MyMark>()
+
+    /** Marks dropped over the cap since this was made: counted as skipped when read back. */
+    internal var evicted = 0
+        private set
+
+    operator fun get(uid: String): MyMark? = marks[uid]
+
+    operator fun contains(uid: String): Boolean = uid in marks
+
+    /** Every mark held, oldest placed first. */
+    val all: List<MyMark> get() = marks.values.toList()
+
+    /** Takes in a mark read back from the local preference. */
+    internal fun restore(mark: MyMark) = put(mark)
+
+    /** Every mark, the one the cap would drop last first. */
+    internal fun byValue(): List<MyMark> = marks.values.sortedWith(EVICT).asReversed()
+
+    /** The marks placed together with [setId]. */
+    fun set(setId: String): List<MyMark> = marks.values.filter { it.setId == setId }
+
+    /**
+     * The marks placed together with [uid] that are still on the map, oldest placed first: what the card sends as one,
+     * and what its Undo and Edit list. [uid] alone when it was placed alone; none once it is removed or not mine.
+     */
+    fun together(uid: String): List<MyMark> {
+        val mark = marks[uid] ?: return emptyList()
+        return (mark.setId?.let(::set) ?: listOf(mark)).filter { it.state !is SendState.Removed }
+    }
+
+    /**
+     * I placed [uid] at [at]. A new uid is only here. A uid placed again, an ORBAT unit moved, keeps where it went: in a
+     * feed it is changed here only, and [previous] is its spot before, for Move back.
+     */
+    fun place(
+        uid: String,
+        setId: String?,
+        kind: MarkKind,
+        identity: Identity,
+        at: Long,
+        previous: Point? = null,
+    ): MyMark {
+        val old = marks[uid]
+        val feed = old?.feed?.takeIf { old.state !is SendState.Removing }
+        val state = if (feed != null) SendState.Changed(feed) else SendState.Local
+        val roles = old?.roles?.takeIf { feed == null && old.state !is SendState.Removed }
+        val mark = MyMark(uid, setId, kind, identity, at, state, roles, previous)
+        marks.remove(uid) // placed again: newest now
+        put(mark)
+        return mark
+    }
+
+    /**
+     * Send to… handed [uid] to Data Sync for [feed] at [at], in one send of [together] marks, or Edit re-publishes it
+     * there; false when it may not go.
+     */
+    fun sending(
+        uid: String,
+        feed: Feed,
+        at: Long,
+        together: Int = 1,
+    ): Boolean =
+        move(uid) {
+            if (it.canSendTo(feed) || (it.canUpdate && it.feed == feed)) SendState.Sending(feed, at, together > PACKAGE_ITEMS) else null
+        }
+
+    /**
+     * [uid] went to the phones [uids] holding [roles], online at [at]; false when it may not, or when every phone it went
+     * to would pass [Roles.MAX_RECIPIENTS], so a later Undo still reaches each.
+     */
+    fun sentToRoles(
+        uid: String,
+        roles: List<String>,
+        uids: Collection<String>,
+        at: Long,
+    ): Boolean {
+        val mark = marks[uid]?.takeIf { it.canSendToRoles } ?: return false
+        val all = (mark.roles?.uids.orEmpty() + uids)
+        val named = (mark.roles?.roles.orEmpty() + roles).distinct()
+        if (roles.isEmpty() || uids.isEmpty() || all.size > Roles.MAX_RECIPIENTS || !all.all(::isUid) ||
+            !named.all(Roles::isRole)
+        ) {
+            return false
+        }
+        put(mark.copy(roles = RoleSend(named, all, at)))
+        return true
+    }
+
+    /** [uid] was handed to [provider], its result checked; in a feed it stays as it is. False once it is removed. */
+    fun handed(
+        uid: String,
+        provider: String,
+    ): Boolean {
+        val mark = marks[uid]?.takeIf { it.canHandOff && Offer.isProvider(provider) } ?: return false
+        if (mark.state == SendState.Local || mark.state is SendState.Handed) {
+            put(mark.copy(state = SendState.Handed(provider)))
+        }
+        return true
+    }
+
+    /**
+     * A live copy from another device replaced [uid] on this map while it never went to a feed, as when someone else
+     * places the same ORBAT unit, whose uid is the same on every phone: what the map shows is no longer the mark I
+     * placed, so it is no longer mine, and Undo and Edit no longer reach it. A feed never sends an item back to its
+     * sender, so this is never my own send coming back. False for a mark in a feed, where it is the feed owner's
+     * change (FOR YOU), and for one removed.
+     */
+    fun replaced(uid: String): Boolean {
+        if (marks[uid]?.beforeFeed != true) return false
+        marks.remove(uid)
+        return true
+    }
+
+    /**
+     * The timeouts at [now], with a TAK server [online] or not: a send with no notice in [timeoutMs] is not confirmed;
+     * offline it is queued, and connected [MyMark.QUEUED_MS] without a notice it is not confirmed. A clock set back
+     * times out at once. The uids whose state changed.
+     */
+    fun tick(
+        now: Long,
+        online: Boolean,
+    ): List<String> {
+        val changed = mutableListOf<String>()
+        for (mark in marks.values.toList()) {
+            val state =
+                when (val s = mark.state) {
+                    is SendState.Sending -> {
+                        when {
+                            !online -> SendState.Queued(s.feed, s.at)
+                            now - s.at !in 0 until timeoutMs(mark) -> SendState.NotConfirmed(s.feed)
+                            else -> null
+                        }
+                    }
+
+                    is SendState.Queued -> {
+                        when {
+                            !online -> s.copy(connectedAt = null).takeIf { s.connectedAt != null }
+                            s.connectedAt == null -> s.copy(connectedAt = now)
+                            now - s.connectedAt !in 0 until MyMark.QUEUED_MS -> SendState.NotConfirmed(s.feed)
+                            else -> null
+                        }
+                    }
+
+                    else -> {
+                        null
+                    }
+                } ?: continue
+            put(mark.copy(state = state))
+            changed += mark.uid
+        }
+        return changed
+    }
+
+    /**
+     * How long a send of [mark] waits for its notice: longer for a set, or for a send of more than [PACKAGE_ITEMS]
+     * marks, which Data Sync may send as a data package.
+     */
+    fun timeoutMs(mark: MyMark): Long {
+        val batch = (mark.state as? SendState.Sending)?.batch == true
+        return if (batch || (mark.setId != null && set(mark.setId).size > 1)) SET_TIMEOUT_MS else TIMEOUT_MS
+    }
+
+    /**
+     * TAK's change notice says this device added [uid] to the feed [name] on the server [connect] at [at]: confirmed.
+     * A mark sent with ATAK's own Send moves into [contact], the Data Sync contact for that feed, when known. A hint:
+     * it only ever confirms.
+     */
+    fun confirmAdded(
+        uid: String,
+        connect: String,
+        name: String,
+        at: Long,
+        contact: Feed? = null,
+    ): Boolean =
+        move(uid) {
+            // A mark not yet in a feed takes the contact; one in a feed only ever confirms that feed.
+            val feed = it.feed ?: contact?.takeIf { _ -> it.canSendTo(contact) }
+            if (it.state is SendState.Removing || feed == null || !feed.matches(connect, name)) null else SendState.InFeed(feed, at)
+        }
+
+    /** TAK's change notice says [uid] left the feed [name] on [connect]: a removal I asked for is done. */
+    fun confirmRemoved(
+        uid: String,
+        connect: String,
+        name: String,
+    ): Boolean =
+        move(uid) {
+            val s = it.state
+            if (s is SendState.Removing && s.feed.matches(connect, name)) SendState.Removed(RemovedBy.ME, s.feed) else null
+        }
+
+    /** Undo of [uid] in a feed, at [at]: removing until TAK's notice confirms it. */
+    fun removing(
+        uid: String,
+        at: Long,
+    ): Boolean =
+        move(uid) {
+            val feed = it.feed
+            if (feed != null && it.state !is SendState.Removing) SendState.Removing(feed, at) else null
+        }
+
+    /**
+     * [uid] left the map, removed [by] someone. A removal from a feed stays removing until TAK's notice: ODMain never
+     * claims a mark left a feed.
+     */
+    fun removed(
+        uid: String,
+        by: RemovedBy,
+    ): Boolean = move(uid) { if (it.state is SendState.Removing || it.state is SendState.Removed) null else SendState.Removed(by, it.feed) }
+
+    /**
+     * I took [uid] off this map only, as when Data Sync is set never to remove from feeds: removed by me, and no feed
+     * is said to have lost it.
+     */
+    fun removedHere(uid: String): Boolean =
+        move(uid) { if (it.state is SendState.Removing || it.state is SendState.Removed) null else SendState.Removed(RemovedBy.ME) }
+
+    /**
+     * Put back after my Undo: a mark removed from here or from its feed comes back only here; one whose removal was not
+     * confirmed comes back as still in its feed, unconfirmed. Either way its role phones were sent a delete, so it
+     * comes back sent to no role.
+     */
+    fun putBack(uid: String): Boolean {
+        val mark = marks[uid] ?: return false
+        val state =
+            when (val s = mark.state) {
+                is SendState.Removed -> SendState.Local.takeIf { s.by == RemovedBy.ME }
+                is SendState.Removing -> SendState.InFeed(s.feed, null)
+                else -> null
+            } ?: return false
+        put(mark.copy(state = state, roles = null))
+        return true
+    }
+
+    /**
+     * Move back of [uid], an ORBAT unit placed again, to its spot before, which it no longer keeps. A move kept here
+     * only leaves it in its feed again, unconfirmed; any other state stays. False without a spot before.
+     */
+    fun movedBack(uid: String): Boolean {
+        val mark = marks[uid]?.takeIf { it.previous != null } ?: return false
+        val state = (mark.state as? SendState.Changed)?.let { SendState.InFeed(it.feed, null) } ?: mark.state
+        put(mark.copy(state = state, previous = null))
+        return true
+    }
+
+    /** Whether the removal of [mark] asked at its time is overdue at [now], online: then its feed may still have it. */
+    fun removalOverdue(
+        mark: MyMark,
+        now: Long,
+    ): Boolean {
+        val s = mark.state as? SendState.Removing ?: return false
+        return now - s.at !in 0 until timeoutMs(mark)
+    }
+
+    // Sets the state [next] gives, or changes nothing when it gives null.
+    private inline fun move(
+        uid: String,
+        next: (MyMark) -> SendState?,
+    ): Boolean {
+        val mark = marks[uid] ?: return false
+        val state = next(mark) ?: return false
+        put(mark.copy(state = state))
+        return true
+    }
+
+    private fun put(mark: MyMark) {
+        marks[mark.uid] = mark
+        while (marks.size > cap) {
+            marks.remove(marks.values.minWith(EVICT).uid)
+            evicted++
+        }
+    }
+
+    companion object {
+        const val MAX = 500
+        const val TIMEOUT_MS = 30_000L
+        const val SET_TIMEOUT_MS = 60_000L
+
+        /** Data Sync sends more marks than this in one data package. */
+        const val PACKAGE_ITEMS = 5
+
+        private val EVICT = compareBy<MyMark>({ rank(it) }, { it.placedAt })
+
+        // Removed first, then settled, then those still on their way or not sent.
+        private fun rank(mark: MyMark): Int =
+            when (mark.state) {
+                is SendState.Removed -> 0
+                is SendState.InFeed, is SendState.Handed -> 1
+                else -> 2
+            }
+    }
+}

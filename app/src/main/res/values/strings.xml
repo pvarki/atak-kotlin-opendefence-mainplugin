@@ -159,7 +159,7 @@
     <string name="menu_set">Set</string>
     <string name="menu_import">Import…</string>
     <string name="menu_export">Export</string>
-    <string name="menu_hint">Your changes stay in your draft on this device until you publish them. Publish replaces everyone’s ORBAT, favourites and stale time on this TAK server. Export saves the draft as a template file in ATAK’s export folder, for you alone: it does nothing on other phones. Import fills your draft from one.</string>
+    <string name="menu_hint">Your changes stay in your draft on this device until you publish them. Publish replaces everyone’s ORBAT, favourites, stale time and usual targets on this TAK server. Export saves the draft as a template file in ATAK’s export folder, for you alone: it does nothing on other phones. Import fills your draft from one.</string>
     <string name="menu_export_failed">Could not write the template file</string>
     <string name="menu_exported">Saved %1$s</string>
     <string name="menu_no_templates">No template files in ATAK’s export folder.</string>
@@ -168,6 +168,28 @@
     <string name="menu_fill">Fill draft</string>
     <string name="menu_filled">Draft filled from %1$s.</string>
     <string name="menu_stale">Enemy marks go stale after</string>
+    <string name="targets_cell">Usual targets</string>
+    <plurals name="targets_count">
+        <item quantity="one">%1$d line</item>
+        <item quantity="other">%1$d lines</item>
+    </plurals>
+    <string name="targets_none">None · last used</string>
+    <string name="targets_title">Usual targets · published with the setup</string>
+    <string name="targets_hint">A unit’s first line is its usual target, the next one its alternative. A unit without lines takes its nearest parent’s, else Every unit’s.</string>
+    <string name="targets_usual">usual</string>
+    <string name="targets_alternative">alternative</string>
+    <string name="targets_line">%1$s → %2$s</string>
+    <string name="targets_add">Add a line…</string>
+    <string name="targets_full">Full: no more lines than %1$d</string>
+    <string name="targets_every">Every unit</string>
+    <string name="targets_for">For %1$s</string>
+    <string name="targets_other_feed">Another feed by name…</string>
+    <string name="targets_feed_name">Feed name, as Data Sync shows it</string>
+    <string name="targets_bad_name">Not a feed name: 1 to 64 characters, nothing hidden and no |</string>
+    <string name="targets_roles">ATAK roles · phones online then</string>
+    <string name="targets_there">That line is there already</string>
+    <string name="targets_remove">Take out %1$s?</string>
+    <string name="targets_take_out">Take out</string>
     <string name="stale_after">stale after %1$s</string>
     <string name="server_changed">ODMain takes its setup from %1$s. Take it from %2$s instead?</string>
     <string name="server_use">Use %1$s</string>
@@ -304,6 +326,7 @@
         <item quantity="other">%1$d d</item>
     </plurals>
     <string name="age_stale">stale · %1$s</string>
+    <string name="not_sent">NOT SENT</string>
     <!-- Hand-off to a family plugin (contract/IN-ATAK.md). A provider's label goes in as it came, uninflected. -->
     <string name="handoff_language">en</string>
     <string name="opening">Opening %1$s…</string>
@@ -387,5 +410,160 @@
         <item quantity="one">%1$d close enemy</item>
         <item quantity="other">%1$d close enemy</item>
     </plurals>
+    <plurals name="inbox_near_enemy">
+        <item quantity="one">%1$d enemy near you or in your unit\'s area</item>
+        <item quantity="other">%1$d enemy near you or in your unit\'s area</item>
+    </plurals>
     <string name="menu_near">Enemy near me</string>
+    <string name="inbox_from_feeds">From feeds</string>
+    <string name="inbox_caught_up">Caught up from feeds · %1$d  ›</string>
+    <string name="inbox_removed_from">removed from %1$s</string>
+    <string name="inbox_changed">changed</string>
+    <string name="inbox_your_mark">your mark</string>
+    <string name="inbox_mine_changed">Your %1$s changed in %2$s</string>
+    <string name="inbox_mine_here_only">Your %1$s removed here only · %2$s phones keep it</string>
+    <string name="inbox_mine_removed_by_feed">%2$s removed your %1$s</string>
+    <string name="inbox_mine_left">Your %1$s left your map</string>
+    <string name="inbox_mine_left_in">Your %1$s left your map · %2$s may still have it</string>
+    <string name="inbox_remove_roles_too">Remove from %1$s too</string>
+    <plurals name="inbox_new_from_feeds">
+        <item quantity="one">%1$d new from feeds</item>
+        <item quantity="other">%1$d new from feeds</item>
+    </plurals>
+    <string name="inbox_new_in">new in %1$s</string>
+    <string name="inbox_changed_in">changed in %1$s</string>
+    <string name="alerts">Alerts</string>
+    <string name="alerts_title">Alerts · the Inbox always lists all</string>
+    <string name="alerts_close">Enemy close to me</string>
+    <string name="alerts_requests">Requests for me</string>
+    <string name="alerts_near">Enemy near me · in my unit’s area</string>
+    <string name="alerts_my_marks">My marks changed or removed</string>
+    <string name="alerts_buzz">Buzz</string>
+    <string name="alerts_banner">Banner</string>
+    <string name="alerts_list">List only</string>
+    <string name="alerts_close_off">You won’t be warned of an enemy close to you.</string>
+    <string name="alerts_keep_buzz">Keep Buzz</string>
+    <string name="inbox_close_off">Close-enemy alerts are off · Alerts ›</string>
+    <plurals name="inbox_mine_changes">
+        <item quantity="one">%1$d change to your marks</item>
+        <item quantity="other">%1$d changes to your marks</item>
+    </plurals>
+    <!-- The card after Place -->
+    <string name="card_only_here">%1$s · only on this phone</string>
+    <plurals name="card_set">
+        <item quantity="one">%1$s · %2$d item · NOT SENT</item>
+        <item quantity="other">%1$s · %2$d items · NOT SENT</item>
+    </plurals>
+    <string name="card_sending">%1$s · ↑ %2$s · sending…</string>
+    <string name="card_queued">%1$s · ↑ %2$s · waits for connection (Data Sync)</string>
+    <string name="card_confirmed">%1$s · ↑ %2$s ✓ %3$s</string>
+    <string name="card_in_feed">%1$s · ↑ %2$s</string>
+    <string name="card_not_confirmed">%1$s · ! %2$s not confirmed</string>
+    <string name="card_changed">%1$s · moved here only · in %2$s</string>
+    <string name="card_removing">Removing %1$s from %2$s…</string>
+    <string name="card_may_still_have">%2$s may still have %1$s</string>
+    <string name="card_removed">%1$s removed</string>
+    <string name="card_removed_from">Removed %1$s from %2$s ✓</string>
+    <string name="card_removed_by_feed">%2$s removed %1$s</string>
+    <string name="card_left">%1$s left your map</string>
+    <string name="card_left_in">%1$s left your map · %2$s may still have it</string>
+    <string name="card_handed">%1$s · handed on ✓</string>
+    <plurals name="card_roles">
+        <item quantity="one">%1$s · → %2$s · %3$d phone · no receipt</item>
+        <item quantity="other">%1$s · → %2$s · %3$d phones · no receipt</item>
+    </plurals>
+    <string name="card_locked">⊘ %1$s no longer takes your changes. Its owner keeps it.</string>
+    <string name="send_to">Send to…</string>
+    <string name="usual_chip">↑ %1$s</string>
+    <string name="usual_chip_role">→ %1$s</string>
+    <string name="send_not_in_it">Ask your leader to add you to %1$s.</string>
+    <string name="send_no_data_sync">Data Sync is not loaded on this phone.</string>
+    <string name="send_two_feeds">Two servers have a feed called %1$s: pick the right one in Send to….</string>
+    <string name="send_nobody_online">Nobody with %1$s is online. A feed reaches people later.</string>
+    <string name="send_offline">No TAK server is connected: a role reaches only phones online now.</string>
+    <string name="send_in_a_feed">In %1$s. Everyone in %1$s has it. To move it: Undo, Put back, send.</string>
+    <string name="send_not_sent">Not sent: %1$s doesn’t take it now.</string>
+    <string name="send_not_sent_again">Not sent again: the feed doesn’t take it now.</string>
+    <string name="send_title">Send · %1$s</string>
+    <plurals name="send_title_many">
+        <item quantity="one">%1$d mark</item>
+        <item quantity="other">%1$d marks</item>
+    </plurals>
+    <string name="send_where">↑ in %1$s</string>
+    <string name="send_hand_to">Hand to</string>
+    <string name="send_feeds">Feeds</string>
+    <string name="send_roles">Roles · only phones online now</string>
+    <string name="send_unit_feed">unit feed</string>
+    <string name="send_other_feeds">Other feeds (%1$d)</string>
+    <plurals name="send_online">
+        <item quantity="one">%1$d online</item>
+        <item quantity="other">%1$d online</item>
+    </plurals>
+    <string name="send_no_feed">No feed you can send to. Ask your leader to add you to one.</string>
+    <string name="send_no_feed_named">No feed you can send to. Ask your leader to add you to %1$s.</string>
+    <string name="send_open_data_sync">Open Data Sync</string>
+    <string name="send_usual_feed">unit’s usual · kept for later</string>
+    <string name="send_usual_role">unit’s usual · phones online now</string>
+    <string name="send_last_enemy">last used for enemy marks</string>
+    <string name="send_last_friendly">last used for friendly marks</string>
+    <string name="send_last_neutral">last used for neutral marks</string>
+    <string name="send_update">%1$s · update</string>
+    <string name="send_alternative">Send to %1$s</string>
+    <string name="send_short_not_in_it">you’re not in it</string>
+    <string name="send_short_no_data_sync">no Data Sync</string>
+    <string name="send_short_two_feeds">on two servers</string>
+    <string name="send_short_offline">offline</string>
+    <string name="send_short_in_a_feed">already in %1$s</string>
+    <string name="put_back">Put back</string>
+    <string name="card_moved_back">%1$s moved back</string>
+    <plurals name="undo_set_title">
+        <item quantity="one">Undo · %1$s · %2$d item</item>
+        <item quantity="other">Undo · %1$s · %2$d items</item>
+    </plurals>
+    <plurals name="undo_all">
+        <item quantity="one">Undo all %1$d</item>
+        <item quantity="other">Undo all %1$d</item>
+    </plurals>
+    <string name="undo_last">last</string>
+    <string name="undo_title">Undo · %1$s</string>
+    <string name="undo_feed_loses">↑ %1$s · everyone in %1$s loses it</string>
+    <string name="undo_queued">If it was already queued, %1$s may still get it.</string>
+    <string name="undo_data_sync_asks">Data Sync asks once more.</string>
+    <string name="undo_remove_from">Remove from %1$s</string>
+    <plurals name="undo_roles_delete">
+        <item quantity="one">→ %1$s · %2$d phone online gets a delete; a phone offline keeps it until it goes stale</item>
+        <item quantity="other">→ %1$s · %2$d phones online get a delete; phones offline keep it until it goes stale</item>
+    </plurals>
+    <plurals name="undo_remove_phones">
+        <item quantity="one">Remove from %1$d %2$s phone</item>
+        <item quantity="other">Remove from %1$d %2$s phones</item>
+    </plurals>
+    <string name="undo_remove_both">Remove from %1$s and %2$s</string>
+    <string name="undo_feed_gets_old">↑ %1$s gets the old spot too</string>
+    <string name="undo_move_back">Move %1$s back</string>
+    <string name="undo_never_removes">Data Sync on this phone is set never to remove from feeds. %1$s and everyone in it keep %2$s.</string>
+    <string name="undo_ask_owner">Ask %1$s’s owner to remove it.</string>
+    <string name="undo_map_only">Remove from my map only</string>
+    <string name="lock_title">⊘ %1$s no longer takes your changes</string>
+    <string name="lock_owner">Its owner keeps it up to date.</string>
+    <string name="card_removing_off">Removing from feeds is now off on this phone</string>
+    <string name="description">Description</string>
+    <string name="description_seen">Everyone you send it to sees this.</string>
+    <string name="discard_description">Discard the description?</string>
+    <string name="discard_changes">Discard changes?</string>
+    <string name="keep">Keep</string>
+    <string name="discard">Discard</string>
+    <string name="save">Save</string>
+    <string name="edit_not_sent">Edit · not sent</string>
+    <string name="edit_in">Edit · ↑ in %1$s</string>
+    <string name="edit_updates">Save updates %1$s for everyone</string>
+    <string name="edit_resends">Save resends to %1$s phones online now</string>
+    <string name="edit_position">Position · tap to move ›</string>
+    <string name="edit_moved">Position · moved %1$s ›</string>
+    <string name="edit_copy">Edit a copy</string>
+    <string name="card_edit_waits">Edit waits until %1$s has it.</string>
+    <plurals name="edit_set_title">
+        <item quantity="one">Edit · %1$s · %2$d item</item>
+        <item quantity="other">Edit · %1$s · %2$d items</item>
+    </plurals>
 </resources>

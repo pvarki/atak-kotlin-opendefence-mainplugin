@@ -57,9 +57,9 @@ internal class Look(
 
     /**
      * Plain for most buttons, strong for the one that moves on, quiet for text on the sheet itself, destructive for
-     * quiet red text that deletes.
+     * quiet red text that deletes, danger for the one red button that removes something for everyone.
      */
-    enum class Kind { PLAIN, STRONG, QUIET, DESTRUCTIVE }
+    enum class Kind { PLAIN, STRONG, QUIET, DESTRUCTIVE, DANGER }
 
     /** What a line's sample shows besides its stroke: a fighting position's teeth, an arrowhead, a route's ends. */
     enum class Mark { NONE, TEETH, ARROW, ENDS }
@@ -74,14 +74,15 @@ internal class Look(
 
     /**
      * Shows [content] on a rounded dark sheet over the map, [widthDp] wide or the screen less a margin; [onClose] runs
-     * when it closes, however it closes.
+     * when it closes, however it closes. Back or a touch beside it closes it only when [mayCancel] says so; it can ask
+     * first instead.
      */
     fun sheet(
         content: View,
         widthDp: Int,
+        mayCancel: (() -> Boolean)? = null,
         onClose: (() -> Unit)? = null,
     ): Dialog {
-        engine.dock.clear(MapDock.Slot.HANDOFF) // an offer to hand a mark on never waits behind a sheet
         val cover =
             Cover(context).apply {
                 background = rounded(COVERED, 24)
@@ -106,6 +107,10 @@ internal class Look(
                 // sheet the first one opened or shrank.
                 override fun onTouchEvent(event: MotionEvent): Boolean =
                     event.downTime - tappedAt < TAP_GUARD_MS || super.onTouchEvent(event)
+
+                override fun cancel() {
+                    if (mayCancel?.invoke() != false) super.cancel()
+                }
             }
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
         dialog.setContentView(frame)
@@ -120,10 +125,12 @@ internal class Look(
                     open.remove(cover)
                     open.lastOrNull()?.visibility = View.GONE
                     onClose?.invoke()
+                    engine.busyChanged()
                 }
             },
         )
         dialog.show()
+        engine.busyChanged() // the card after Place waits behind a sheet
         tappedAt = SystemClock.uptimeMillis()
         dialog.window?.apply {
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
@@ -165,6 +172,7 @@ internal class Look(
                 when (kind) {
                     Kind.PLAIN -> pressable(SURFACE, 12, selected)
                     Kind.STRONG -> pressable(ACCENT, 12, selected)
+                    Kind.DANGER -> pressable(RED, 12, selected)
                     Kind.QUIET, Kind.DESTRUCTIVE -> pressable(null, 12, selected)
                 }
             if (kind == Kind.DESTRUCTIVE) setTextColor(RED)
@@ -325,6 +333,48 @@ internal class Look(
                 addView(chevron, LinearLayout.LayoutParams(dp(64), dp(48)))
             }
         }
+
+    /**
+     * A list row with a [glyph] where a symbol would be: a [title], a grey [subtitle] under it if given, and a muted
+     * [detail] at the end. One [muted] is drawn faint but keeps its tap, which says why; [strong] fills it with the
+     * accent, as the one row a sheet is for.
+     */
+    fun glyphRow(
+        glyph: String,
+        title: String,
+        detail: String?,
+        onClick: () -> Unit,
+        muted: Boolean = false,
+        strong: Boolean = false,
+        subtitle: String? = null,
+    ): View =
+        LinearLayout(context).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(if (strong) STRONG_ROW_DP else 56)
+            background = pressable(if (strong) ACCENT else SURFACE, 12)
+            setPadding(dp(8), dp(4), dp(8), dp(4))
+            setOnClickListener(click(onClick))
+            if (muted) alpha = DISABLED
+            val mark =
+                TextView(context).apply {
+                    text = glyph
+                    textSize = 20f // sp
+                    gravity = Gravity.CENTER
+                    setTextColor(TEXT)
+                }
+            addView(mark, LinearLayout.LayoutParams(dp(ROW_ICON_DP + 8), ViewGroup.LayoutParams.WRAP_CONTENT))
+            val words =
+                LinearLayout(context).apply {
+                    orientation = LinearLayout.VERTICAL
+                    addView(rowTitle(title, TEXT))
+                    subtitle?.let { addView(caption(it).apply { if (strong) setTextColor(TEXT) }) }
+                }
+            addView(words, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            detail?.let { addView(rowDetail(it)) }
+        }
+
+    /** A 1 dp line across a sheet, between what it lists and the one row under the thumb. */
+    fun hairline(): View = View(context).apply { setBackgroundColor(HAIRLINE) }
 
     /** The parts of an [itemRow] that change in place: its words, arrow and read dot, never its place in the list. */
     class ItemRow(
@@ -607,6 +657,57 @@ internal class Look(
         sheet = sheet(body, ASK_WIDTH_DP)
     }
 
+    /** Asks [question] on its own sheet: [keep] closes it, [drop] closes it and runs [onDrop]. */
+    fun confirm(
+        question: String,
+        keep: String,
+        drop: String,
+        onDrop: () -> Unit,
+    ) {
+        lateinit var sheet: Dialog
+        val body =
+            LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(caption(question).apply { setTextColor(TEXT) })
+                val buttons =
+                    listOf(
+                        chip(keep, { sheet.dismiss() }),
+                        chip(
+                            drop,
+                            once {
+                                sheet.dismiss()
+                                onDrop()
+                            },
+                            Kind.DESTRUCTIVE,
+                        ),
+                    )
+                addView(grid(buttons, 2), rowParams())
+            }
+        sheet = sheet(body, ASK_WIDTH_DP)
+    }
+
+    /**
+     * A full-width one-line row that never changes height, so nothing below it moves: [text] muted while [set] is
+     * false, white and outlined in accent once it is.
+     */
+    fun lineRow(
+        text: String,
+        set: Boolean,
+        onClick: () -> Unit,
+    ): TextView =
+        TextView(context).apply {
+            this.text = text
+            textSize = 16f // sp
+            setTextColor(if (set) TEXT else MUTED)
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            gravity = Gravity.CENTER_VERTICAL
+            height = dp(44) // gloves
+            background = pressable(SURFACE, 12, outlined = set)
+            setPadding(dp(12), 0, dp(12), 0)
+            setOnClickListener(click(onClick))
+        }
+
     /** A text field on a sheet: rounded, no underline. */
     fun field(hint: String): EditText =
         EditText(context).apply {
@@ -728,6 +829,7 @@ internal class Look(
         private const val ICON_BOX_PERCENT = 135 // room for the size mark above the frame
         private const val ROW_ICON_DP = 32
         private const val ITEM_ROW_DP = 72
+        private const val STRONG_ROW_DP = 64
         private const val DOT = "●"
         private const val TAP_GUARD_MS = 600L // a gloved double tap, with room to spare
         private const val DASH_DP = 6

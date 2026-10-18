@@ -66,6 +66,20 @@ class AlertGateTest {
     }
 
     @Test
+    fun `the Alerts sheet's setting decides buzz, banner or nothing, and a merged alert buzzes if any offer asked`() {
+        assertNull(gate.offer(Level.FEED, Delivery.LIST, live, quiet = false), "list only")
+        assertFalse(gate.holding)
+        assertEquals(Alert(BANNER_ONLY, Level.FEED, 1), gate.offer(Level.FEED, Delivery.BANNER, live, quiet = false))
+        gate.offer(Level.MY_MARK, Delivery.BANNER, live + 1_000, quiet = false)
+        gate.offer(Level.NEAR, Delivery.BANNER, live + 2_000, quiet = false)
+        assertEquals(Alert(BANNER_ONLY, Level.NEAR, 2), gate.due(live + 10_000, quiet = false), "the strongest named")
+        gate.offer(Level.FEED, Delivery.BANNER, live + 20_000, quiet = false)
+        gate.offer(Level.MY_MARK, Delivery.BUZZ, live + 21_000, quiet = false)
+        assertEquals(Alert(BUZZ_AND_BANNER, Level.MY_MARK, 1), gate.due(live + 30_000, quiet = false))
+        assertEquals(BANNER_ONLY, gate.offer(Level.CLOSE, Delivery.BUZZ, live + 40_000, quiet = true)?.action, "no buzz")
+    }
+
+    @Test
     fun `nothing held is nothing due`() {
         assertNull(gate.due(live, quiet = false))
         assertNull(AlertGate(start).due(start, quiet = false))

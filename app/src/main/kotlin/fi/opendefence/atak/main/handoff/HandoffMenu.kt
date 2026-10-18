@@ -14,13 +14,16 @@ import gov.tak.api.widgets.IMapMenuButtonWidget
 import gov.tak.platform.commons.graphics.Icon
 
 /**
- * ODMain's one button on ATAK's radial menu, the hand-off glyph, on a mark a live offer takes ([Handoffs.offersFor]).
- * Without an offer the radial is exactly ATAK's. The button only opens: a tap hides the menu and hands the mark, found
- * again by its uid, to [Handoffs].
+ * ODMain's one button on ATAK's radial menu, ODMain's own icon, on a mark of mine ([mine]) and on a mark a live offer
+ * takes ([Handoffs.offersFor]). On anyone else's mark that no offer takes, the radial is exactly ATAK's. The button only
+ * opens: a tap hides the menu and opens the card on a mark of mine ([open]), or hands the mark, found again by its uid,
+ * to [Handoffs].
  */
 internal class HandoffMenu(
     private val context: Context,
     private val handoffs: Handoffs,
+    private val mine: (String) -> Boolean,
+    private val open: (String) -> Unit,
 ) {
     private var image: String? = null
     private var imageSize = 0
@@ -35,6 +38,7 @@ internal class HandoffMenu(
             override fun performAction(opaque: Any?) {
                 val uid = (opaque as? MapItem)?.uid ?: return
                 MapMenuReceiver.getInstance()?.hideMenu()
+                if (mine(uid)) return open(uid)
                 handoffs.tapped(uid, shown?.takeIf { it.first == uid }?.second.orEmpty())
             }
         }
@@ -48,7 +52,8 @@ internal class HandoffMenu(
                 handoffs.radialOpened()
                 val uid = item?.uid ?: return
                 val offers = handoffs.offersFor(item)
-                if (menu == null || offers.isEmpty()) return
+                val my = mine(uid) && !handoffs.busy()
+                if (menu == null || (offers.isEmpty() && !my)) return
                 shown = uid to offers
                 addButton(menu)
             }
@@ -88,13 +93,13 @@ internal class HandoffMenu(
         menu.addChildWidget(button)
     }
 
-    /** The glyph as the radial takes an image, a data URI, at its neighbours' size; drawn once per size. */
+    /** ODMain's icon as the radial takes an image, a data URI, at its neighbours' size; drawn once per size. */
     private fun image(
         width: Int,
         height: Int,
     ): String? {
         if (image == null || imageSize != width) {
-            val glyph = context.getDrawable(R.drawable.ic_handoff) ?: return null
+            val glyph = context.getDrawable(R.drawable.ic_plugin) ?: return null
             image = IconUtilities.encodeBitmap(IconUtilities.getBitmap(glyph, width, height))
             imageSize = width
         }

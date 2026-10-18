@@ -97,6 +97,17 @@ internal class InboxCard(
         fit(item + listOfNotNull(me))
     }
 
+    /** Flies to the item [uid] on the map, with me, without a card: a row of FROM FEEDS or FOR YOU. */
+    fun flyTo(uid: String) {
+        val points =
+            when (val item = MapView.getMapView()?.rootGroup?.deepFindUID(uid)) {
+                is PointMapItem -> listOfNotNull(item.point)
+                is MapShape -> item.points?.toList().orEmpty()
+                else -> return
+            }
+        fit(points + listOfNotNull(watcher.fix()?.let { GeoPoint(it.lat, it.lon) }))
+    }
+
     /** Moves the camera only, to fit [points] clear of the card and the toolbar; a lone point is centred. */
     fun fit(points: List<GeoPoint>) {
         val map = MapView.getMapView() ?: return

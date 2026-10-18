@@ -1,0 +1,122 @@
+package fi.opendefence.atak.main.core.send
+
+import fi.opendefence.atak.main.core.config.ConfigText
+import fi.opendefence.atak.main.core.item.isUid
+
+/**
+ * An XML element as `:app` copies it from ATAK's CotDetail, so `:core` never parses XML: its name, attributes, text and
+ * child elements.
+ */
+data class Element(
+    val name: String,
+    val attributes: Map<String, String> = emptyMap(),
+    val text: String? = null,
+    val children: List<Element> = emptyList(),
+)
+
+/** What happened to an item in a feed. */
+enum class ContentKind(
+    internal val wire: String,
+) {
+    ADDED("ADD_CONTENT"),
+    REMOVED("REMOVE_CONTENT"),
+}
+
+/**
+ * One item's change in a feed: the item's [uid], the device uid that made the change, if given, and the item's CoT
+ * [type] and [callsign] as the server saw them. All of it is the sender's word.
+ */
+data class ContentChange(
+    val kind: ContentKind,
+    val uid: String,
+    val creator: String?,
+    val type: String?,
+    val callsign: String?,
+)
+
+/**
+ * TAK Server's feed change notice, a `t-x-m-c` CoT, as ODMain reads it (owner decision 3): the feed's name, who made the
+ * change, and each item's change. A display hint only: it labels Inbox rows and confirms my own sends, and never alerts,
+ * grants trust or editing, creates, moves or deletes anything. Any group member can probably forge one.
+ */
+data class FeedChange(
+    val feed: String,
+    val author: String?,
+    val changes: List<ContentChange>,
+)
+
+/**
+ * Reads `t-x-m-c` strictly, with an allow-list: `<mission type='CHANGE' tool='public' name=…>` holding one
+ * `<MissionChanges>` of 1 to [MAX_CHANGES] `<MissionChange>` elements, each an `ADD_CONTENT` or `REMOVE_CONTENT` of a
+ * map item's uid. Unknown attributes and elements are ignored and never copied; a known one malformed, missing or given
+ * twice gives null for the whole notice, as does a change of a file, or more than [MAX_CHILDREN] elements on a level it
+ * reads. It never throws. Fixtures are in `contract/feed-change/`.
+ */
+object FeedChanges {
+    /** The CoT type of a feed content change; `:app` returns at once on any other, before it copies anything. */
+    const val TYPE = "t-x-m-c"
+    const val MAX_CHANGES = 50
+
+    /** The most child elements read on any level: a flood is refused before it is walked. */
+    const val MAX_CHILDREN = 64
+    private const val MAX_VALUE = 64
+    private val COT_TYPE = Regex("[A-Za-z0-9._-]{1,64}")
+    private val FIELDS = listOf("type", "contentUid", "creatorUid", "missionName", "details")
+
+    /** The notice in [detail], the event's `<detail>`, or null unless it is exactly a feed content change. */
+    fun parse(detail: Element): FeedChange? {
+        if (detail.children.size > MAX_CHILDREN) return null
+        val mission = detail.children.singleOrNull { it.name == "mission" } ?: return null
+        val a = mission.attributes
+        if (a["type"] != "CHANGE" || a["tool"] != "public" || mission.children.size > MAX_CHILDREN) return null
+        val feed = a["name"]?.takeIf(Feed::isName) ?: return null
+        val author = a["authorUid"]?.let { it.takeIf(::isUid) ?: return null }
+        val list = mission.children.singleOrNull { it.name == "MissionChanges" } ?: return null
+        if (list.children.size > MAX_CHILDREN) return null
+        val changes = list.children.filter { it.name == "MissionChange" }
+        if (changes.size !in 1..MAX_CHANGES || changes.any { it.children.size > MAX_CHILDREN }) return null
+        return FeedChange(feed, author, changes.map { change(it, feed) ?: return null })
+    }
+
+    // One change of a map item in [feed], or null.
+    private fun change(
+        element: Element,
+        feed: String,
+    ): ContentChange? {
+        val known = element.children.filter { it.name in FIELDS }.groupBy { it.name }
+        if (known.values.any { it.size > 1 }) return null
+        val kind = ContentKind.entries.firstOrNull { it.wire == known["type"]?.single()?.text } ?: return null
+        val uid = known["contentUid"]?.single()?.text?.takeIf(::isUid) ?: return null
+        val creator = known["creatorUid"]?.single()?.let { e -> e.text?.takeIf(::isUid) ?: return null }
+        if (known["missionName"]?.single()?.let { it.text == feed } == false) return null
+        val details = known["details"]?.single()?.attributes.orEmpty()
+        val type = details["type"]?.let { it.takeIf(COT_TYPE::matches) ?: return null }
+        val callsign = details["callsign"]?.let { it.takeIf { c -> ConfigText.isText(c, MAX_VALUE) } ?: return null }
+        return ContentChange(kind, uid, creator, type, callsign)
+    }
+}
+
+/**
+ * At most [max] notices a second, read in monotonic milliseconds: the rest are dropped unread, so a flood never costs
+ * more than that. Not thread-safe.
+ */
+class NoticeGate(
+    private val max: Int = MAX,
+) {
+    private var start: Long? = null
+    private var count = 0
+
+    fun allow(now: Long): Boolean {
+        val begun = start
+        if (begun == null || now - begun !in 0 until SECOND_MS) {
+            start = now
+            count = 0
+        }
+        return ++count <= max
+    }
+
+    companion object {
+        const val MAX = 50
+        private const val SECOND_MS = 1_000L
+    }
+}

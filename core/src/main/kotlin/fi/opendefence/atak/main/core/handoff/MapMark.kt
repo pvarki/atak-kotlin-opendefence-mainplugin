@@ -73,12 +73,11 @@ fun HandoffRegistry.offersFor(
 /**
  * The mark as the user saw it, to hand on, or null when its uid, type, position or time fail the contract. An optional
  * value that fails is left out, and a title too long for a label goes without its placing stamp. It is this device's
- * own only when this device [placed] it: its owner and parent are the sender's word.
+ * [own] only when this device placed it, as its own marks record: its owner and parent are the sender's word.
  */
-fun MapMark.snapshot(placed: Placed): Snapshot? {
+fun MapMark.snapshot(own: Boolean): Snapshot? {
     val observation = OdmainDetail.decodeObservation(detail)
     val owner = observation?.owner
-    val own = uid in placed
     val name = title?.let { it.takeIf(ConfigText::isLabel) ?: splitStamp(it).second.takeIf(ConfigText::isLabel) }
     return try {
         Snapshot(

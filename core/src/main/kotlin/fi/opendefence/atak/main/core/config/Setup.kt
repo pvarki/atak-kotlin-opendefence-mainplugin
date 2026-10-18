@@ -4,6 +4,7 @@ import fi.opendefence.atak.main.core.orbat.Orbat
 import fi.opendefence.atak.main.core.palette.Palette
 import fi.opendefence.atak.main.core.relevance.STALE_HOURS
 import fi.opendefence.atak.main.core.relevance.STALE_HOURS_DEFAULT
+import fi.opendefence.atak.main.core.send.SendTo
 import fi.opendefence.atak.main.core.symbol.Identity
 import java.util.Locale
 import java.util.zip.CRC32
@@ -42,9 +43,9 @@ data class SetupMeta(
 }
 
 /**
- * What an admin publishes to every user: the ORBAT, each side's favourites, the [staleHours] and the [meta] line saying
- * which list it is. The ORBAT is never empty; an empty palette means the built-in favourites. Equal setups have the same
- * meta and text.
+ * What an admin publishes to every user: the ORBAT, each side's favourites, the [staleHours], each unit's usual targets
+ * and the [meta] line saying which list it is. The ORBAT is never empty; an empty palette means the built-in favourites.
+ * Equal setups have the same meta and text.
  */
 class Setup(
     val orbat: Orbat,
@@ -52,18 +53,22 @@ class Setup(
     val meta: SetupMeta?,
     /** Hours until someone else's observation is stale, on every phone that uses this setup. */
     val staleHours: Int = STALE_HOURS_DEFAULT,
+    /** Each unit's usual targets for Send to… (owner decision 2); none by default. */
+    val sendTo: SendTo = SendTo.NONE,
 ) {
     init {
         require(staleHours in STALE_HOURS) { "stale hours are 1 to 720" }
+        require(sendTo.fits(orbat)) { "usual targets only for units in the ORBAT" }
     }
 
-    /** This setup with the given fields changed and the rest kept. */
+    /** This setup with the given fields changed and the rest kept; an ORBAT change drops the targets of removed units. */
     fun copy(
         orbat: Orbat = this.orbat,
         palettes: Map<Identity, Palette> = this.palettes,
         meta: SetupMeta? = this.meta,
         staleHours: Int = this.staleHours,
-    ) = Setup(orbat, palettes, meta, staleHours)
+        sendTo: SendTo = this.sendTo.within(orbat),
+    ) = Setup(orbat, palettes, meta, staleHours, sendTo)
 
     fun palette(identity: Identity): Palette = palettes[identity] ?: NO_PALETTE
 
@@ -99,6 +104,7 @@ class Setup(
             put(ORBAT, orbat.format())
             PALETTES.forEach { (identity, key) -> put(key, palette(identity).format()) }
             if (staleHours != STALE_HOURS_DEFAULT) put(SETTINGS, "$STALE_HOURS_KEY|$staleHours")
+            if (!sendTo.isEmpty()) put(SEND_TO, sendTo.format())
         }
 
     companion object {
@@ -128,7 +134,11 @@ class Setup(
         private const val SETTINGS = "odmain_settings"
         private const val STALE_HOURS_KEY = "stale_hours"
         private val HOURS = Regex("[1-9][0-9]{0,2}")
-        private val KEYS = CONTENT_KEYS + SETTINGS
+
+        // Each unit's usual targets' key, last and only when there are any.
+        private const val SEND_TO = "odmain_send_to"
+        private val OPTIONAL_KEYS = listOf(SETTINGS, SEND_TO)
+        private val KEYS = CONTENT_KEYS + OPTIONAL_KEYS
 
         /** The largest setup text: an ORBAT's 128 KiB, the palettes, the settings, the keys and the meta line. */
         internal const val MAX_TEXT = 136 * 1024
@@ -138,8 +148,9 @@ class Setup(
 
         /**
          * What [format] wrote, or null unless it is exactly that: every key once and in order, the settings' key only
-         * with a setting off its default, a well-formed meta line whose checksum matches, if there is one, and no skipped
-         * line in any text. A setup without settings has every default: stale hours [STALE_HOURS_DEFAULT].
+         * with a setting off its default, the usual targets' key only with targets, a well-formed meta line whose
+         * checksum matches, if there is one, and no skipped line in any text. A setup without settings has every
+         * default: stale hours [STALE_HOURS_DEFAULT]; one without usual targets has none.
          */
         fun parse(text: String?): Setup? {
             if (text == null || text.length > MAX_TEXT) return null
@@ -177,7 +188,8 @@ class Setup(
                     identity to palette
                 }
             val staleHours = staleHours(values[SETTINGS]) ?: return null
-            return Setup(orbat, palettes, meta, staleHours)
+            val sendTo = if (SEND_TO in values) SendTo.parse(values[SEND_TO], orbat) ?: return null else SendTo.NONE
+            return Setup(orbat, palettes, meta, staleHours, sendTo)
         }
 
         // The settings' text: none is every default; else the stale hours' one line, in range and off the default.
@@ -188,22 +200,25 @@ class Setup(
         }
 
         // [canonical] text, split into its lines: every key once, in order, each followed by its own lines; the
-        // settings' key may be left out.
+        // optional keys may be left out.
         internal fun fromCanonical(
             lines: List<String>,
             meta: SetupMeta?,
         ): Setup? {
             val texts = LinkedHashMap<String, MutableList<String>>()
             var current: MutableList<String>? = null
+            var next = 0
             for (line in lines) {
                 if ('|' in line) {
                     (current ?: return null).add(line)
                 } else {
-                    if (line != KEYS.getOrNull(texts.size)) return null
+                    val at = KEYS.indexOf(line)
+                    if (at < next || KEYS.subList(next, at).any { it !in OPTIONAL_KEYS }) return null
+                    next = at + 1
                     current = mutableListOf<String>().also { texts[line] = it }
                 }
             }
-            if (texts.size < CONTENT_KEYS.size) return null
+            if (!texts.keys.containsAll(CONTENT_KEYS)) return null
             return content(texts.mapValues { it.value.joinToString("\n") }, meta)
         }
 

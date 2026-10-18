@@ -1,0 +1,155 @@
+package fi.opendefence.atak.main.core.send
+
+import fi.opendefence.atak.main.core.inbox.Point
+import fi.opendefence.atak.main.core.symbol.Identity
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class MyMarksTextTest {
+    private val obs = Feed("tak-8443-ssl-OBS", "OBS")
+    private val t0 = 1_800_000_000_000L
+    private val hq = RoleSend(listOf("HQ", "Team Lead"), setOf("ANDROID-1", "ANDROID-2"), t0)
+
+    private val states =
+        listOf(
+            SendState.Local,
+            SendState.Sending(obs, t0),
+            SendState.Sending(obs, t0, batch = true),
+            SendState.Queued(obs, t0),
+            SendState.Queued(obs, t0, t0 + 1),
+            SendState.InFeed(obs, t0),
+            SendState.InFeed(obs, null),
+            SendState.NotConfirmed(obs),
+            SendState.Changed(obs),
+            SendState.Removing(obs, t0),
+            SendState.Removed(RemovedBy.ME),
+            SendState.Removed(RemovedBy.FEED, obs),
+            SendState.Handed("fi.example.fires"),
+        )
+
+    private fun marks(list: List<MyMark>) = MyMarks().also { m -> list.forEach { m.restore(it) } }
+
+    @Test
+    fun `a record of an earlier send to Team Member reads back, so its Undo still reaches each phone`() {
+        val mark =
+            MyMark("odmain-t", null, MarkKind.POINT, Identity.HOSTILE, t0, roles = RoleSend(listOf("Team Member"), setOf("ANDROID-1"), t0))
+        val back = MyMarksText.parse(MyMarksText.format(marks(listOf(mark))))
+        assertEquals(0, back.skipped)
+        assertEquals(listOf(mark), back.value.all)
+    }
+
+    @Test
+    fun `every state, role send and spot reads back the same`() {
+        val list =
+            states.mapIndexed { i, state ->
+                MyMark("odmain-$i", "set-1".takeIf { i % 2 == 0 }, MarkKind.entries[i % 3], Identity.entries[i % 4], t0 + i, state)
+            } +
+                MyMark("odmain-r", null, MarkKind.ROUTE, Identity.FRIEND, 0, roles = hq, previous = Point(-60.5, 1.0E-5))
+        val text = MyMarksText.format(marks(list))
+        val back = MyMarksText.parse(text)
+        assertEquals(0, back.skipped)
+        assertEquals(list, back.value.all)
+        assertEquals(text, MyMarksText.format(back.value))
+        assertEquals(
+            "odmain-r||r|f|0|L||||||HQ,Team Lead|ANDROID-1,ANDROID-2|$t0|-60.5,1.0E-5",
+            text.lines().last(),
+        )
+    }
+
+    // A line for a mark only here, with the fields at the given indexes changed.
+    private fun line(vararg changes: Pair<Int, String>): String {
+        val fields = mutableListOf("odmain-1", "", "p", "h", "$t0", "L", "", "", "", "", "", "", "", "", "")
+        changes.forEach { (i, value) -> fields[i] = value }
+        return fields.joinToString("|")
+    }
+
+    @Test
+    fun `a line that is not exactly what format writes is skipped and counted`() {
+        val contact = 6 to obs.contactUid
+        val name = 7 to "OBS"
+        val good = line(5 to "S", contact, name, 8 to "$t0")
+        assertEquals(SendState.Sending(obs, t0), MyMarksText.parse(good).value["odmain-1"]!!.state)
+        val phones = 12 to (0..64).joinToString(",") { "ANDROID-$it" }
+        val bad =
+            listOf(
+                good.substringBeforeLast('|'),
+                "$good|",
+                line(0 to "bad uid"),
+                line(1 to "bad set"),
+                line(2 to "z"),
+                line(3 to "x"),
+                line(4 to "-1"),
+                line(4 to "01"),
+                line(5 to "Z"),
+                line(contact, name),
+                line(10 to "m"),
+                line(5 to "K"),
+                line(5 to "S", contact, name),
+                line(5 to "S", contact, name, 8 to "$t0", 9 to "$t0"),
+                line(5 to "S", contact, 8 to "$t0"),
+                line(5 to "S", contact, 7 to "O\u202EBS", 8 to "$t0"),
+                line(5 to "S", contact, name, 8 to "$t0", 10 to "m"),
+                line(5 to "N", contact, name, 10 to "b"),
+                line(5 to "Q", contact, name, 8 to "$t0", 9 to "x"),
+                line(5 to "F", contact, name, 8 to "x"),
+                line(5 to "F", contact, name, 9 to "$t0"),
+                line(5 to "N", contact, name, 8 to "$t0"),
+                line(5 to "C", contact, name, 9 to "$t0"),
+                line(5 to "R", contact, name),
+                line(5 to "R", contact, name, 8 to "$t0", 10 to "m"),
+                line(5 to "X", 10 to "z"),
+                line(5 to "X", contact, 10 to "m"),
+                line(5 to "X", 8 to "$t0", 10 to "m"),
+                line(5 to "H", 10 to "Fires"),
+                line(5 to "H", contact, name, 10 to "fi.example.fires"),
+                line(11 to "Everyone", 12 to "ANDROID-1", 13 to "$t0"),
+                line(11 to "HQ", 12 to "ANDROID-1,ANDROID-1", 13 to "$t0"),
+                line(11 to "HQ", 12 to "ANDROID-1"),
+                line(11 to "HQ", 13 to "$t0"),
+                line(12 to "ANDROID-1", 13 to "$t0"),
+                line(11 to "HQ", phones, 13 to "$t0"),
+                line(14 to "91.0,0.0"),
+                line(14 to "NaN,0.0"),
+                line(14 to "60.0"),
+                line(14 to "0x1p3,0.0"),
+                "x".repeat(9000),
+            )
+        bad.forEach { assertEquals(1, MyMarksText.parse(it).skipped, it) }
+        val fine = listOf(line(5 to "Q", contact, name, 8 to "$t0"), line(5 to "F", contact, name), line(5 to "X", 10 to "o"))
+        fine.forEach { assertEquals(0, MyMarksText.parse(it).skipped, it) }
+        assertEquals(1, MyMarksText.parse("$good\n$good").skipped, "a uid twice")
+        assertEquals(0, MyMarksText.parse("\n$good\n").skipped, "blank lines")
+        assertEquals(0, MyMarksText.parse(null).skipped)
+        assertEquals(1, MyMarksText.parse("x".repeat(MyMarksText.MAX_TEXT + 1)).skipped, "too long: refused whole")
+    }
+
+    @Test
+    fun `over the cap, read back counts what it dropped, and format keeps the most valuable that fit`() {
+        val lines = (0..MyMarks.MAX).joinToString("\n") { "odmain-$it||p|h|$it|L|||||||||" }
+        val parsed = MyMarksText.parse(lines)
+        assertEquals(1, parsed.skipped)
+        assertEquals(MyMarks.MAX, parsed.value.all.size)
+        val phones = (0 until 64).joinToString(",") { "ANDROID-${"x".repeat(50)}-$it" }
+        val big =
+            (0 until 120).map {
+                MyMark(
+                    "odmain-$it",
+                    null,
+                    MarkKind.POINT,
+                    Identity.HOSTILE,
+                    t0 + it,
+                    roles = RoleSend(listOf("HQ"), phones.split(',').toSet(), t0),
+                )
+            } + MyMark("odmain-removed", null, MarkKind.POINT, Identity.HOSTILE, t0 + 999, SendState.Removed(RemovedBy.OTHER))
+        val text = MyMarksText.format(marks(big))
+        assertTrue(text.length <= MyMarksText.MAX_TEXT)
+        val kept =
+            MyMarksText
+                .parse(text)
+                .value.all
+                .map { it.uid }
+        assertTrue("odmain-removed" !in kept, "removed ones go first")
+        assertTrue("odmain-119" in kept && "odmain-0" !in kept, "then the oldest")
+    }
+}

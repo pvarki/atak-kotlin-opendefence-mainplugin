@@ -104,7 +104,7 @@ class MapMarkTest {
 
     @Test
     fun `the snapshot is the mark as seen, with its validated ODMain detail`() {
-        val snapshot = assertNotNull(mark.snapshot(Placed().apply { add(mark.uid) }))
+        val snapshot = assertNotNull(mark.snapshot(own = true))
         assertEquals(mark.uid, snapshot.uid)
         assertEquals("a-h-G-U-C-I", snapshot.type)
         assertEquals("10061000141211000000", snapshot.sidc)
@@ -122,21 +122,10 @@ class MapMarkTest {
     @Test
     fun `it is mine only when this device placed it, whatever its sender says`() {
         // The owner is the sender's word: anyone can send my callsign, so it never makes a mark mine.
-        val claimed = assertNotNull(mark.snapshot(Placed()))
+        val claimed = assertNotNull(mark.snapshot(own = false))
         assertFalse(claimed.own)
         assertEquals("KARHU-2", claimed.owner)
-        val placed = Placed().apply { add(mark.uid) }
-        assertTrue(assertNotNull(mark.copy(detail = emptyMap()).snapshot(placed)).own)
-        assertFalse(assertNotNull(mark.copy(uid = "ANDROID-other").snapshot(placed)).own)
-    }
-
-    @Test
-    fun `this device remembers the marks it placed last`() {
-        val placed = Placed(max = 2)
-        listOf("a", "b", "a", "c").forEach(placed::add)
-        assertTrue("a" in placed, "placed again, so it is among the newest")
-        assertTrue("c" in placed)
-        assertFalse("b" in placed, "the oldest goes")
+        assertTrue(assertNotNull(mark.copy(detail = emptyMap()).snapshot(own = true)).own)
     }
 
     @Test
@@ -149,20 +138,20 @@ class MapMarkTest {
                 ce = Double.NaN,
                 detail = mapOf("v" to "1", "k" to "obs", "o" to "bad|owner"),
             )
-        val snapshot = assertNotNull(odd.snapshot(Placed()))
+        val snapshot = assertNotNull(odd.snapshot(own = false))
         assertNull(snapshot.sidc)
         assertNull(snapshot.name)
         assertNull(snapshot.hae)
         assertNull(snapshot.ce)
         assertNull(snapshot.owner, "a malformed detail gives nothing")
-        assertNull(mark.copy(hae = Double.POSITIVE_INFINITY, ce = -1.0).snapshot(Placed())?.hae)
+        assertNull(mark.copy(hae = Double.POSITIVE_INFINITY, ce = -1.0).snapshot(own = false)?.hae)
     }
 
     @Test
     fun `a title too long for a label goes without its stamp`() {
-        assertEquals("JALKAVÄKIRYHMÄ-PUOLUSTUS", mark.copy(title = "171023OCT26-JALKAVÄKIRYHMÄ-PUOLUSTUS").snapshot(Placed())?.name)
-        assertNull(mark.copy(title = "x".repeat(30)).snapshot(Placed())?.name)
-        assertNull(mark.copy(title = null).snapshot(Placed())?.name)
+        assertEquals("JALKAVÄKIRYHMÄ-PUOLUSTUS", mark.copy(title = "171023OCT26-JALKAVÄKIRYHMÄ-PUOLUSTUS").snapshot(own = false)?.name)
+        assertNull(mark.copy(title = "x".repeat(30)).snapshot(own = false)?.name)
+        assertNull(mark.copy(title = null).snapshot(own = false)?.name)
     }
 
     @Test
@@ -173,6 +162,6 @@ class MapMarkTest {
             mark.copy(lat = Double.NaN),
             mark.copy(lon = 181.0),
             mark.copy(time = -1),
-        ).forEach { assertNull(it.snapshot(Placed()), "$it") }
+        ).forEach { assertNull(it.snapshot(own = false), "$it") }
     }
 }

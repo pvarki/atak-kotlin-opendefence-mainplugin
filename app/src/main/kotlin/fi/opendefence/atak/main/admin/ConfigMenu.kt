@@ -42,8 +42,8 @@ import java.util.Date
 
 /**
  * ODMain in ATAK's menu: how the map looks on this device, and, only for those the TAK server calls admin, the server's
- * setup, which an admin builds here on a private draft (the ORBAT, the favourites and the stale hours) and publishes to
- * every phone through the TAK server. Opening it ends draw mode and the pen, so no tap meant for the menu places a mark.
+ * setup, which an admin builds here on a private draft (the ORBAT, the favourites, the stale hours and each unit's usual
+ * targets) and publishes to every phone through the TAK server. Opening it ends draw mode and the pen, so no tap meant for the menu places a mark.
  */
 internal class ConfigMenu(
     private val context: Context,
@@ -70,6 +70,7 @@ internal class ConfigMenu(
     // One draft and one builder while ODMain runs, so the builder opens where the admin left it.
     private val drafts by lazy { AdminDraft(store, settings::inUse) { toast(context.getString(R.string.builder_not_read)) } }
     private val builder by lazy { UnitBuilder(context, look, settings, drafts, publisher, ::open) }
+    private val targets by lazy { TargetsEditor(context, look, drafts) }
 
     val toolbarItem: ToolbarItem =
         ToolbarItem
@@ -145,7 +146,8 @@ internal class ConfigMenu(
         val ownFavourites = draft.palettes.values.any { it.entries.isNotEmpty() }
         val liveStale = settings.inUse().staleHours
         val pending = orbat.changeCount(settings.inUse().orbat)
-        val favouritesPending = builder.pending() - pending - (if (draft.staleHours != liveStale) 1 else 0)
+        val targetsPending = draft.sendTo != settings.inUse().sendTo
+        val favouritesPending = builder.pending() - pending - (if (draft.staleHours != liveStale) 1 else 0) - (if (targetsPending) 1 else 0)
         val cells =
             listOf(
                 look.cell(
@@ -176,6 +178,22 @@ internal class ConfigMenu(
                 ),
             )
         section.addView(look.grid(cells, 2), look.rowParams())
+        val lines = draft.sendTo.lines.size
+        val targetsValue =
+            when {
+                targetsPending -> context.resources.getQuantityString(R.plurals.builder_pending, 1, 1)
+                lines > 0 -> context.resources.getQuantityString(R.plurals.targets_count, lines, lines)
+                else -> context.getString(R.string.targets_none)
+            }
+        val targetsCell =
+            look.cell(
+                context.getString(R.string.targets_cell),
+                targetsValue,
+                { edit { targets.show() } },
+                selected =
+                    lines > 0 || targetsPending,
+            )
+        section.addView(targetsCell, look.rowParams())
         showStale(section, draft.staleHours, liveStale)
         val publish =
             look.chip(

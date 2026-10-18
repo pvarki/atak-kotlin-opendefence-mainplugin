@@ -72,9 +72,11 @@ class InboxTest : InboxFixture() {
     }
 
     @Test
-    fun `near is listed without an alert, and beyond it is held for the picture only`() {
+    fun `near offers a near alert, and beyond it is held for the picture only`() {
         assertEquals(Change.RAISED, observe(enemy("near", north = 1_500.0)))
-        assertNull(inbox.alert("near", Change.RAISED))
+        assertEquals(Level.NEAR, inbox.alert("near", Change.RAISED))
+        assertNull(inbox.alert("near", Change.SILENT))
+        assertNull(inbox.alert("near", Change.ESCALATED), "only a new one is news")
         assertEquals(Change.SILENT, observe(enemy("far", north = 3_000.0)))
         assertEquals(
             listOf("near"),
@@ -85,6 +87,7 @@ class InboxTest : InboxFixture() {
                 .map { it.key },
         )
         assertEquals(1, inbox.badge())
+        assertNull(inbox.alert("far", Change.RAISED), "outside every band")
         assertTrue(report("far").unread && report("far").band == Band.OUT, "new for the picture")
         assertTrue(inbox.has("far") && !inbox.has("nothing"))
     }
@@ -95,9 +98,11 @@ class InboxTest : InboxFixture() {
         assertEquals(Change.RAISED, observe(enemy(north = 6_000.0, east = 6_000.0)))
         assertEquals(listOf("u1"), keys(Section.AREA))
         assertEquals(1, inbox.badge())
+        assertEquals(Level.NEAR, inbox.alert("u1", Change.RAISED), "in my unit's area")
         inbox = Inbox(areaOnBadge = false)
         observe(enemy(north = 6_000.0, east = 6_000.0))
         assertEquals(0, inbox.badge())
+        assertNull(inbox.alert("u1", Change.RAISED), "off the badge: no alert either")
         assertEquals(1, inbox.unread().size)
     }
 

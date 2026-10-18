@@ -3,9 +3,12 @@ package fi.opendefence.atak.main.inbox
 import android.content.Context
 import android.graphics.Color
 import android.graphics.drawable.Drawable
+import com.atakmap.android.contact.Contacts
 import com.atakmap.android.maps.MapView
 import fi.opendefence.atak.main.R
 import fi.opendefence.atak.main.core.inbox.Display
+import fi.opendefence.atak.main.core.inbox.MineKind
+import fi.opendefence.atak.main.core.inbox.MineNotice
 import fi.opendefence.atak.main.core.inbox.Notice
 import fi.opendefence.atak.main.core.inbox.Report
 import fi.opendefence.atak.main.core.inbox.Row
@@ -13,6 +16,7 @@ import fi.opendefence.atak.main.core.inbox.Section
 import fi.opendefence.atak.main.core.inbox.Sighting
 import fi.opendefence.atak.main.core.inbox.Standing
 import fi.opendefence.atak.main.core.item.RequestState
+import fi.opendefence.atak.main.core.item.splitStamp
 import fi.opendefence.atak.main.core.orbat.Orbat
 import fi.opendefence.atak.main.core.relevance.AgeUnit
 import fi.opendefence.atak.main.core.relevance.Freshness
@@ -111,6 +115,7 @@ internal class InboxText(
         now: Long,
         orbat: Orbat,
         near: String? = null,
+        feed: String? = null,
     ): String {
         val s = r.sighting
         val reporter = orbat.unit(s.reporterUnit)?.let(orbat::label)
@@ -133,6 +138,7 @@ internal class InboxText(
                         near?.let { context.getString(R.string.inbox_near, it) },
                         reporter?.let { context.getString(R.string.inbox_seen_by, it) },
                         s.activity?.let(labels::activity),
+                        feed, // the feed a change notice named, a hint
                     )
                 }
             }
@@ -194,19 +200,20 @@ internal class InboxText(
             Section.OLDER -> context.getString(R.string.inbox_older_plain)
         }
 
-    /** Puts [row]'s words in [item], in place: never its dot or its place in a list. */
+    /** Puts [row]'s words in [item], in place: never its dot or its place in a list. [feed] tags a report's caption. */
     fun fill(
         item: Look.ItemRow,
         row: Row,
         now: Long,
         orbat: Orbat,
         near: String? = null,
+        feed: String? = null,
     ) {
         when (row) {
             is Report -> {
                 item.title.text = title(row.sighting)
                 item.title.setTextColor(if (muted(row)) Look.MUTED else Color.WHITE)
-                item.caption.text = caption(row, now, orbat, near)
+                item.caption.text = caption(row, now, orbat, near, feed)
                 item.caption.setTextColor(if (amber(row)) AGING else Look.MUTED)
                 item.distance.text = distance(row)
                 val arrow = arrow(row, MapView.getMapView()?.mapRotation ?: 0.0)
@@ -221,6 +228,30 @@ internal class InboxText(
         }
     }
 
+    /** What became of my mark, in words: its name after its stamp, the feed, and the roles that keep it. */
+    fun mine(n: MineNotice): String {
+        val name = n.title?.let { splitStamp(it).second }?.takeIf { it.isNotBlank() } ?: context.getString(R.string.inbox_your_mark)
+        val roles = n.roles.joinToString(", ")
+        return when {
+            n.kind == MineKind.CHANGED -> context.getString(R.string.inbox_mine_changed, name, n.feed.orEmpty())
+
+            n.kind == MineKind.REMOVED_HERE_ONLY -> context.getString(R.string.inbox_mine_here_only, name, roles)
+
+            n.feed != null && n.by != null -> context.getString(R.string.inbox_mine_removed_by_feed, name, n.feed)
+
+            // ATAK's own trash and anyone's delete look the same here: say what is known, never who.
+            n.feed != null -> context.getString(R.string.inbox_mine_left_in, name, n.feed)
+
+            else -> context.getString(R.string.inbox_mine_left, name)
+        }
+    }
+
+    /** Who, `by CP-1`, by the callsign ATAK knows for the device [uid]; null when it knows none. */
+    fun by(uid: String?): String? {
+        val name = uid?.let { Contacts.getInstance()?.getContactByUuid(it)?.name }?.takeIf { it.isNotBlank() } ?: return null
+        return context.getString(R.string.by, name.take(MAX_CALLSIGN))
+    }
+
     /** The colour of a section's edge: a close enemy's red. */
     fun outline(section: Section): Int? = Look.RED.takeIf { section == Section.CLOSE }
 
@@ -232,5 +263,6 @@ internal class InboxText(
         const val ICONS = 32
         const val LOAD = 0.75f
         const val MAX_KEY = 40 // a 30-digit code, its kind and size
+        const val MAX_CALLSIGN = 32
     }
 }

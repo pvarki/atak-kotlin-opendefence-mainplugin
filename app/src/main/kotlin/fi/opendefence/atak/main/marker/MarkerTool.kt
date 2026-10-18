@@ -112,7 +112,21 @@ internal abstract class MarkerTool(
     /** Runs as the popup opens, e.g. to ask the server for a newer setup. */
     var opening: (() -> Unit)? = null
 
+    /** Opens the popup on a mark of mine, filled from it, with Save; [copy] opens it as a new mark with its content. */
+    fun edit(
+        editing: Editing,
+        copy: Boolean = false,
+    ) {
+        stop()
+        popup =
+            MarkerPopup(this, editing).also {
+                it.show()
+                if (copy) it.copy()
+            }
+    }
+
     private fun open() {
+        if (popup?.mayReopen() == false) return
         stop()
         opening?.invoke()
         popup = MarkerPopup(this).also { it.show() }

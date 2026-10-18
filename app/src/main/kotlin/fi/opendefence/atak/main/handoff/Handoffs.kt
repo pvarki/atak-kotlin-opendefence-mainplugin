@@ -27,10 +27,9 @@ import fi.opendefence.atak.main.core.handoff.noLongerTakes
 import fi.opendefence.atak.main.core.handoff.offersFor
 import fi.opendefence.atak.main.core.handoff.refusesUid
 import fi.opendefence.atak.main.core.handoff.snapshot
-import fi.opendefence.atak.main.core.symbol.Identity
-import fi.opendefence.atak.main.core.symbol.MilSymbol
 import fi.opendefence.atak.main.marker.MapDock
 import fi.opendefence.atak.main.marker.MarkerEngine
+import fi.opendefence.atak.main.send.Mine
 
 /**
  * Hands a mark to a family plugin (`contract/IN-ATAK.md`): which live offers fit a mark, the snapshot at the tap, the
@@ -43,15 +42,16 @@ internal class Handoffs(
     /** The live offers and the hand-offs in flight. */
     val registry: HandoffRegistry,
     private val settings: Settings,
+    /** My marks: a snapshot is my own only when it is one of them. */
+    private val mine: Mine,
     private val log: PluginLog,
     /** The refusals counted for the AUDIT log. */
     val refusals: Refusals,
     /** Whether draw mode, the pen or an ODMain sheet has the screen: then nothing is offered. */
-    private val busy: () -> Boolean,
+    val busy: () -> Boolean,
 ) {
     private val dock = engine.dock
     private val chooser = HandoffChooser(context, engine)
-    private val chip = HandoffChip(context, engine)
     private val timers = mutableListOf<Runnable>()
     private var stopped = false
 
@@ -87,7 +87,7 @@ internal class Handoffs(
         val offers = registry.offersFor(mark, settings.atakRole(), last)
         if (offers.size < 2) return (offers.firstOrNull() ?: shown.firstOrNull())?.let { start(uid, it) } ?: card(R.string.not_enemy)
         val identity = mark.handoffIdentity() ?: return card(R.string.not_enemy)
-        val snapshot = mark.snapshot(engine.placed) ?: return card(R.string.mark_gone)
+        val snapshot = mark.snapshot(uid in mine) ?: return card(R.string.mark_gone)
         chooser.show(snapshot, identity, offers, last, settings.staleHours(), ::label) { start(uid, it) }
     }
 
@@ -108,30 +108,8 @@ internal class Handoffs(
                 } else {
                     card(context.getString(R.string.not_available, label(offer)))
                 }
-        val snapshot = mark.snapshot(engine.placed) ?: return card(R.string.mark_gone)
+        val snapshot = mark.snapshot(uid in mine) ?: return card(R.string.mark_gone)
         send(snapshot, live)
-    }
-
-    /**
-     * The user placed the mark [uid] as [symbol]: the dock offers to hand it on while a live offer takes it, until the
-     * next placement, an ODMain sheet, draw mode, the ✕ or a minute.
-     */
-    fun placed(
-        uid: String,
-        symbol: MilSymbol,
-    ) {
-        val identity = Identity.fromCotType(symbol.cotType, symbol.sidc)
-        val offers = identity?.let { registry.offersFor(it, settings.atakRole(), settings.lastHandoff()) }.orEmpty()
-        if (stopped || offers.isEmpty()) return dock.clear(MapDock.Slot.HANDOFF)
-        lateinit var view: View
-        val close = { dock.clear(MapDock.Slot.HANDOFF, view) }
-        view =
-            chip.view(offers, ::label, { offer ->
-                close()
-                if (offer == null) tapped(uid, offers) else start(uid, offer)
-            }, close)
-        dock.show(MapDock.Slot.HANDOFF, view)
-        later(CHIP_MS) { close() }
     }
 
     /** A provider reported [state] on a [call] ODMain issued. */
@@ -149,6 +127,7 @@ internal class Handoffs(
 
             CallState.SENT -> {
                 settings.setLastHandoff(call.offerId)
+                mine.change { it.handed(call.uid, call.provider) } // its nonce checked; the mark itself never left
                 log.info("hand-off sent by the provider")
             }
 
@@ -164,11 +143,8 @@ internal class Handoffs(
         }
     }
 
-    /** ATAK opened a radial: the card and the chip go, as on a landscape screen they lie across its lower ring. */
-    fun radialOpened() {
-        clearCard()
-        dock.clear(MapDock.Slot.HANDOFF)
-    }
+    /** ATAK opened a radial: the card goes, as on a landscape screen it lies across its lower ring. */
+    fun radialOpened() = clearCard()
 
     /** Cancels the timers and takes the cards off the dock; a late result changes nothing. */
     fun stop() {
@@ -177,7 +153,6 @@ internal class Handoffs(
         timers.clear()
         labels.clear()
         clearCard()
-        dock.clear(MapDock.Slot.HANDOFF)
     }
 
     // One call per mark until `open`, a final state or the timeout; a second tap meanwhile does nothing.
@@ -288,7 +263,6 @@ internal class Handoffs(
     private companion object {
         const val NOTICE_MS = 4_000L
         const val DIDNT_OPEN_MS = 8_000L
-        const val CHIP_MS = 60_000L
         const val SEEN = "odmain.local.seen"
         const val UPDATED = "lastUpdateTime" // ATAK's own
         val DETAIL_KEYS = listOf("v", "k", "n", "a", "h", "o", "u")

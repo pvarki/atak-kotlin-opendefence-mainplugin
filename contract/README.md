@@ -57,3 +57,15 @@ detail, never in `<__odmain>`.
 | `r`       | `req` | topic, what is asked: `[a-z][a-z0-9-]{0,15}`, e.g. `example`             |
 | `t`       | `req` | uid of the mark it is about, the CoT uid grammar `[A-Za-z0-9._:-]{1,64}` |
 | `s`       | `ans` | new state: `rcv`, `acc`, `rej`, `don` (never `snt`)                      |
+
+## TAK feed change notices (`t-x-m-c`), read only
+
+ODMain reads TAK Server's feed change notice in ATAK's process, only from a configured server, as a display hint: it
+labels Inbox rows with their feed, confirms this device's own feed sends, and names who changed or removed my marks. It
+never alerts by itself: only an item arriving on the map, or a mark of mine leaving it, can alert, and the notice
+decides whether that offers a silent banner (new in a feed, or my mark changed or removed by another device). A forged
+notice can at most turn such an arrival or removal into a banner, or show my own send as confirmed. It never grants
+trust or editing, and never creates, moves or deletes anything. It is read with an allow-list:
+`<mission type='CHANGE' tool='public'>` with a name of 1 to 64 characters and nothing hidden, holding one
+`<MissionChanges>` of 1 to 50 `ADD_CONTENT` or `REMOVE_CONTENT` changes of map item uids. `contract/feed-change/` holds
+the notices a receiver must accept and those it must drop whole (`core/src/test/kotlin/…/send/FeedChangeTest.kt`).

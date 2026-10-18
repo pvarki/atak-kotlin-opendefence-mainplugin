@@ -1,0 +1,148 @@
+# TAK Server feed change notice (t-x-m-c): notices a receiver must drop whole.
+#
+# The format is accept.txt's. XML character references stand for hidden characters, e.g. &#x202E; for a bidi
+# override, so that no file here holds one.
+
+## no mission
+<detail>
+  <other type="CHANGE" tool="public" name="OBS"/>
+</detail>
+
+## two missions
+<detail>
+  <mission type="CHANGE" tool="public" name="OBS"><MissionChanges><MissionChange><contentUid>odmain-1</contentUid><type>ADD_CONTENT</type></MissionChange></MissionChanges></mission>
+  <mission type="CHANGE" tool="public" name="RECON"><MissionChanges><MissionChange><contentUid>odmain-1</contentUid><type>ADD_CONTENT</type></MissionChange></MissionChanges></mission>
+</detail>
+
+## a feed created, not changed
+<detail>
+  <mission type="CREATE" tool="public" name="OBS"><MissionChanges><MissionChange><contentUid>odmain-1</contentUid><type>ADD_CONTENT</type></MissionChange></MissionChanges></mission>
+</detail>
+
+## another tool's mission
+<detail>
+  <mission type="CHANGE" tool="ExCheck" name="OBS"><MissionChanges><MissionChange><contentUid>odmain-1</contentUid><type>ADD_CONTENT</type></MissionChange></MissionChanges></mission>
+</detail>
+
+## no tool
+<detail>
+  <mission type="CHANGE" name="OBS"><MissionChanges><MissionChange><contentUid>odmain-1</contentUid><type>ADD_CONTENT</type></MissionChange></MissionChanges></mission>
+</detail>
+
+## no name
+<detail>
+  <mission type="CHANGE" tool="public"><MissionChanges><MissionChange><contentUid>odmain-1</contentUid><type>ADD_CONTENT</type></MissionChange></MissionChanges></mission>
+</detail>
+
+## a bidi override in the name
+<detail>
+  <mission type="CHANGE" tool="public" name="OBS&#x202E;"><MissionChanges><MissionChange><contentUid>odmain-1</contentUid><type>ADD_CONTENT</type></MissionChange></MissionChanges></mission>
+</detail>
+
+## a zero-width space in the name
+<detail>
+  <mission type="CHANGE" tool="public" name="OB&#x200B;S"><MissionChanges><MissionChange><contentUid>odmain-1</contentUid><type>ADD_CONTENT</type></MissionChange></MissionChanges></mission>
+</detail>
+
+## a control character in the name
+<detail>
+  <mission type="CHANGE" tool="public" name="OBS&#x85;"><MissionChanges><MissionChange><contentUid>odmain-1</contentUid><type>ADD_CONTENT</type></MissionChange></MissionChanges></mission>
+</detail>
+
+## a name of 65 characters
+<detail>
+  <mission type="CHANGE" tool="public" name="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"><MissionChanges><MissionChange><contentUid>odmain-1</contentUid><type>ADD_CONTENT</type></MissionChange></MissionChanges></mission>
+</detail>
+
+## a malformed author
+<detail>
+  <mission type="CHANGE" tool="public" name="OBS" authorUid="ANDROID 1"><MissionChanges><MissionChange><contentUid>odmain-1</contentUid><type>ADD_CONTENT</type></MissionChange></MissionChanges></mission>
+</detail>
+
+## no changes
+<detail>
+  <mission type="CHANGE" tool="public" name="OBS"/>
+</detail>
+
+## an empty list of changes
+<detail>
+  <mission type="CHANGE" tool="public" name="OBS"><MissionChanges/></mission>
+</detail>
+
+## two lists of changes
+<detail>
+  <mission type="CHANGE" tool="public" name="OBS">
+    <MissionChanges><MissionChange><contentUid>odmain-1</contentUid><type>ADD_CONTENT</type></MissionChange></MissionChanges>
+    <MissionChanges><MissionChange><contentUid>odmain-2</contentUid><type>ADD_CONTENT</type></MissionChange></MissionChanges>
+  </mission>
+</detail>
+
+## a keyword change
+<detail>
+  <mission type="CHANGE" tool="public" name="OBS"><MissionChanges><MissionChange><contentUid>odmain-1</contentUid><type>ADD_KEYWORD</type></MissionChange></MissionChanges></mission>
+</detail>
+
+## a change type in lower case
+<detail>
+  <mission type="CHANGE" tool="public" name="OBS"><MissionChanges><MissionChange><contentUid>odmain-1</contentUid><type>add_content</type></MissionChange></MissionChanges></mission>
+</detail>
+
+## no change type
+<detail>
+  <mission type="CHANGE" tool="public" name="OBS"><MissionChanges><MissionChange><contentUid>odmain-1</contentUid></MissionChange></MissionChanges></mission>
+</detail>
+
+## a file, not a map item
+<detail>
+  <mission type="CHANGE" tool="public" name="OBS"><MissionChanges><MissionChange><contentResource><hash>0a1b2c</hash></contentResource><type>ADD_CONTENT</type></MissionChange></MissionChanges></mission>
+</detail>
+
+## a malformed item uid
+<detail>
+  <mission type="CHANGE" tool="public" name="OBS"><MissionChanges><MissionChange><contentUid>odmain 1</contentUid><type>ADD_CONTENT</type></MissionChange></MissionChanges></mission>
+</detail>
+
+## an item uid twice
+<detail>
+  <mission type="CHANGE" tool="public" name="OBS"><MissionChanges><MissionChange><contentUid>odmain-1</contentUid><contentUid>odmain-2</contentUid><type>ADD_CONTENT</type></MissionChange></MissionChanges></mission>
+</detail>
+
+## a malformed creator
+<detail>
+  <mission type="CHANGE" tool="public" name="OBS"><MissionChanges><MissionChange><contentUid>odmain-1</contentUid><creatorUid>ANDROID/1</creatorUid><type>ADD_CONTENT</type></MissionChange></MissionChanges></mission>
+</detail>
+
+## an empty creator
+<detail>
+  <mission type="CHANGE" tool="public" name="OBS"><MissionChanges><MissionChange><contentUid>odmain-1</contentUid><creatorUid></creatorUid><type>ADD_CONTENT</type></MissionChange></MissionChanges></mission>
+</detail>
+
+## another feed's change
+<detail>
+  <mission type="CHANGE" tool="public" name="OBS"><MissionChanges><MissionChange><contentUid>odmain-1</contentUid><missionName>RECON</missionName><type>ADD_CONTENT</type></MissionChange></MissionChanges></mission>
+</detail>
+
+## a callsign of 65 characters
+<detail>
+  <mission type="CHANGE" tool="public" name="OBS"><MissionChanges><MissionChange><contentUid>odmain-1</contentUid><type>ADD_CONTENT</type><details callsign="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"/></MissionChange></MissionChanges></mission>
+</detail>
+
+## a bidi override in the callsign
+<detail>
+  <mission type="CHANGE" tool="public" name="OBS"><MissionChanges><MissionChange><contentUid>odmain-1</contentUid><type>ADD_CONTENT</type><details callsign="T-72&#x202E;"/></MissionChange></MissionChanges></mission>
+</detail>
+
+## a malformed item type
+<detail>
+  <mission type="CHANGE" tool="public" name="OBS"><MissionChanges><MissionChange><contentUid>odmain-1</contentUid><type>ADD_CONTENT</type><details type="a h G"/></MissionChange></MissionChanges></mission>
+</detail>
+
+## details twice
+<detail>
+  <mission type="CHANGE" tool="public" name="OBS"><MissionChanges><MissionChange><contentUid>odmain-1</contentUid><type>ADD_CONTENT</type><details type="a-h-G"/><details type="a-f-G"/></MissionChange></MissionChanges></mission>
+</detail>
+
+## one good change and one bad
+<detail>
+  <mission type="CHANGE" tool="public" name="OBS"><MissionChanges><MissionChange><contentUid>odmain-1</contentUid><type>ADD_CONTENT</type></MissionChange><MissionChange><contentUid>bad uid</contentUid><type>ADD_CONTENT</type></MissionChange></MissionChanges></mission>
+</detail>

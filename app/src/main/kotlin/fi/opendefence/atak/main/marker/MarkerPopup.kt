@@ -26,6 +26,8 @@ import fi.opendefence.atak.main.core.fire.normal
 import fi.opendefence.atak.main.core.fire.supportByFire
 import fi.opendefence.atak.main.core.item.Activity
 import fi.opendefence.atak.main.core.item.MarkUnit
+import fi.opendefence.atak.main.core.item.Remarks
+import fi.opendefence.atak.main.core.item.Speed
 import fi.opendefence.atak.main.core.item.isMarkName
 import fi.opendefence.atak.main.core.item.parseMgrs
 import fi.opendefence.atak.main.core.orbat.OrbatUnit
@@ -47,10 +49,11 @@ import java.util.Locale
  * The marker popup, like symbols.army but simpler: the affiliation slider; the name above the marker; the marker in
  * the middle (tap it for favourites or search), its size mark above it, modifiers left, equipment right, state below;
  * then Cancel, MGRS and Place. Only what fits the symbol is shown. It opens on the type placed last, if there is one.
- * Place goes to draw mode, or straight onto a typed MGRS.
+ * Place goes to draw mode, or straight onto a typed MGRS. [editing] opens it on a mark of mine instead, with Save.
  */
 internal class MarkerPopup(
     private val tool: MarkerTool,
+    private var editing: Editing? = null,
 ) {
     private val context = tool.context
     private val engine = tool.engine
@@ -106,27 +109,90 @@ internal class MarkerPopup(
         }
     private val nameRow = look.fieldRow(nameField, stamp)
 
+    // The description, cleaned; never remembered past this popup, so the next one starts empty.
+    private var remarks = ""
+
+    // Edit: where the mark moves to on Save, and which way it then faces and how fast it goes; whether anything changed.
+    private var moved: GeoPoint? = null
+    private var heading: Int? = null
+    private var speed: Speed? = null
+    private var dirty = false
+    private var spot: Int? = null // a unit's own coloured point
+    private var gone = false
+
+    init {
+        editing?.let(::fill)
+    }
+
+    // The popup as the mark is now: whatever the item does not say keeps the popup's own value.
+    private fun fill(edit: Editing) {
+        val f = edit.fill
+        val orbat = tool.orbat()
+        val unit = orbat.units.firstOrNull { it.markUid == edit.uid }
+        kind = Kind.UNIT
+        symbol = f.symbol ?: symbol.copy(identity = edit.identity)
+        graphicStatus = f.status ?: Status.PRESENT
+        spot = f.colour
+        favourite = Favourite(symbol.type, unit?.let(orbat::label) ?: f.name ?: labels.identity(symbol.identity), edit.uid, unit?.id)
+        equipment = Equipment.entries.firstOrNull { it.type == f.equipmentType && it in Equipment.forSymbol(symbol) }
+        ownType = f.equipmentType.takeIf { equipment == null }
+        activity = f.observation?.activity
+        pickedUnit = f.observation?.unit ?: unit?.id
+        f.observation?.owner?.let { owner = it }
+        heading = f.heading
+        remarks = f.remarks.orEmpty()
+        nameField.setText(f.name.orEmpty())
+    }
+
     fun show() {
         render()
         dialog =
-            look.sheet(content, WIDTH_DP).apply {
+            look.sheet(content, WIDTH_DP, mayCancel = ::mayLeave, onClose = { gone = true }).apply {
                 window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN) // keyboard only for Name
             }
     }
 
     fun dismiss() {
+        gone = true // before draw mode's cancel can bring a hidden popup back
         dialog?.dismiss()
     }
 
+    /**
+     * Whether the popup may close at once: Cancel, Back or a touch beside it asks first with a description set, and
+     * in Edit with any change made; then a toolbar tap asks too. Nothing else asks.
+     */
+    fun mayLeave(): Boolean {
+        val edit = editing
+        val changed = if (edit == null) Remarks.value(remarks) != null else dirty || nameField.text.toString() != edit.fill.name.orEmpty()
+        if (!changed) return true
+        val question = if (edit == null) R.string.discard_description else R.string.discard_changes
+        look.confirm(context.getString(question), context.getString(R.string.keep), context.getString(R.string.discard)) {
+            dismiss()
+        }
+        return false
+    }
+
+    /** Whether a toolbar tap may close it: only Edit with changes made asks. */
+    fun mayReopen(): Boolean = editing == null || mayLeave()
+
+    private fun cancel() {
+        if (mayLeave()) dismiss()
+    }
+
+    private fun describe() = DescriptionSheet(context, look).show(remarks) { text -> set { remarks = text } }
+
     private fun render() {
         rows.removeAllViews()
+        val edit = editing
+        if (edit != null) rows.addView(look.caption(edit.header.uppercase()))
+        if (edit?.shape == true) return renderShape(edit)
         val orbat = tool.orbat()
         owning = MarkUnit.of(orbat, tool.settings.myUnitId(), pickedUnit, own = favourite?.unit?.takeIf { kind.catalogue == null })
         if (tool.identities.size > 1) {
             val options = tool.identities.map { labels.identity(it) to labels.colour(it) }
             rows.addView(look.segmented(options, tool.identities.indexOf(symbol.identity)) { setIdentity(tool.identities[it]) })
         }
-        if (tool.kinds.isNotEmpty()) {
+        if (tool.kinds.isNotEmpty() && edit == null) {
             val options = tool.kinds.map { context.getString(it.label) to Look.LIGHT }
             // Apart from the slider above it: a different question, what kind of mark, not whose.
             rows.addView(
@@ -134,11 +200,12 @@ internal class MarkerPopup(
                 look.rowParams().apply { if (tool.identities.size > 1) topMargin = look.dp(KIND_GAP_DP) },
             )
         }
-        // Above the marker, as on the map: its name, after the stamp every placed mark gets.
-        stamp.text = engine.stamp()
+        // Above the marker, as on the map: its name, after the stamp every placed mark gets; an edited mark keeps its own.
+        stamp.text = edit?.fill?.stamp ?: if (edit == null) engine.stamp() else ""
         nameField.hint = defaultName()
         (nameRow.parent as? ViewGroup)?.removeView(nameRow)
         rows.addView(nameRow, look.rowParams())
+        rows.addView(descriptionRow(context, look, remarks, ::describe), look.rowParams())
         if (tool.showsOwnership) {
             // Without my unit, the cell asks for it, outlined, rather than guess one.
             val unitValue = if (owning.asks) context.getString(R.string.pick_your_unit) else owning.unit?.let(orbat::label) ?: NONE
@@ -181,7 +248,7 @@ internal class MarkerPopup(
         val status = if (kind.catalogue != null) graphicStatus else symbol.status
         val states = Status.entries.map { labels.status(it) to Look.LIGHT }
         rows.addView(look.segmented(states, Status.entries.indexOf(status)) { setStatus(Status.entries[it]) }, look.rowParams())
-        if (kind == Kind.UNIT && !own()) {
+        if (kind == Kind.UNIT && !own() && symbol.isUnit) {
             val doing = Activity.entries.map { labels.activity(it) to Look.LIGHT }
             val chosen = Activity.entries.indexOf(activity)
             rows.addView(
@@ -190,16 +257,112 @@ internal class MarkerPopup(
             )
         }
 
+        edit?.at?.let { rows.addView(position(it), look.rowParams()) }
+
         // MGRS places a point; a line or an area is drawn.
         val point = kind.catalogue == null || graphic.geometry == Geometry.POINT
         val buttons =
             listOfNotNull(
-                look.chip(context.getString(R.string.cancel), ::dismiss),
+                look.chip(context.getString(R.string.cancel), ::cancel),
                 if (point) look.chip(context.getString(if (typedAt == null) R.string.mgrs else R.string.mgrs_set), ::askMgrs) else null,
-                look.chip(context.getString(R.string.place), ::place, Look.Kind.STRONG),
+                if (edit == null) {
+                    look.chip(context.getString(R.string.place), ::place, Look.Kind.STRONG)
+                } else {
+                    look.chip(context.getString(R.string.save), ::save, Look.Kind.STRONG)
+                },
             )
         actions.removeAllViews()
         actions.addView(look.grid(buttons, buttons.size))
+        edit?.caption?.let { actions.addView(look.caption(it).apply { gravity = Gravity.CENTER }, look.rowParams()) }
+    }
+
+    // A line, an area or a route in Edit: its name, description and state; ATAK's own editor changes its shape.
+    private fun renderShape(edit: Editing) {
+        stamp.text = edit.fill.stamp.orEmpty()
+        (nameRow.parent as? ViewGroup)?.removeView(nameRow)
+        rows.addView(nameRow, look.rowParams())
+        rows.addView(descriptionRow(context, look, remarks, ::describe), look.rowParams())
+        val states = Status.entries.map { labels.status(it) to Look.LIGHT }
+        rows.addView(
+            look.segmented(states, Status.entries.indexOf(graphicStatus)) { set { graphicStatus = Status.entries[it] } },
+            look.rowParams(),
+        )
+        val buttons =
+            listOf(
+                look.chip(context.getString(R.string.cancel), ::cancel),
+                look.chip(context.getString(R.string.save), ::save, Look.Kind.STRONG),
+            )
+        actions.removeAllViews()
+        actions.addView(look.grid(buttons, buttons.size))
+        edit.caption?.let { actions.addView(look.caption(it).apply { gravity = Gravity.CENTER }, look.rowParams()) }
+    }
+
+    // Where the mark is: a tap enters draw mode, and the new spot waits for Save; cancelling keeps the old one.
+    private fun position(at: GeoPoint): View {
+        val to = moved
+        val text =
+            if (to == null) {
+                context.getString(R.string.edit_position)
+            } else {
+                context.getString(R.string.edit_moved, context.getString(R.string.metres, at.distanceTo(to).toInt()))
+            }
+        return look.lineRow("$TARGET  $text", to != null, ::move)
+    }
+
+    private fun move() {
+        val window = dialog ?: return
+        window.hide()
+        val back = { if (!gone) window.show() }
+        tool.drawMode.start(symbol.sidc, symbol.isAirborne, speeds = !symbol.isControl, onCancel = back) { at, faces, moving ->
+            set {
+                moved = at
+                typedAt = null
+                heading = faces ?: heading
+                speed = moving
+            }
+            back()
+        }
+    }
+
+    /** Save in Edit: the mark changes in place, its uid and stamp kept; Save says where the change goes. */
+    private fun save() {
+        val edit = editing ?: return
+        val name = nameField.text.toString().trim()
+        if (name.isNotEmpty() && !isMarkName(name)) return toast(R.string.bad_name)
+        val copying: (() -> Unit)? = if (edit.shape) null else ::copy
+        edit.locked()?.let { feed -> return LockSheet.show(context, look, feed, copying) }
+        if (edit.shape) {
+            edit.saveShape(name.ifEmpty { null }, Remarks.value(remarks), graphicStatus)
+            return dismiss()
+        }
+        val at = moved ?: typedAt ?: edit.at ?: return
+        val mark =
+            Mark(
+                symbol,
+                defaultName(),
+                edit.uid,
+                name.ifEmpty { null },
+                equipment?.type ?: ownType,
+                heading,
+                speed,
+                owner,
+                unitId,
+                spot,
+                activity.takeIf { !own() },
+                remarks = Remarks.value(remarks).orEmpty(), // empty clears it
+                stamp = edit.fill.stamp.orEmpty(),
+            )
+        edit.save(mark, at)
+        dismiss()
+    }
+
+    /** Edit a copy: the same popup, now on a new mark only here, at the same spot, with the edits. */
+    fun copy() {
+        val edit = editing ?: return
+        typedAt = moved ?: typedAt ?: edit.at
+        editing = null
+        favourite = favourite?.copy(uid = null, unit = null)
+        render()
     }
 
     private fun setStatus(status: Status) =
@@ -386,6 +549,7 @@ internal class MarkerPopup(
 
     private fun set(change: () -> Unit) {
         change()
+        dirty = true
         render()
     }
 
@@ -397,6 +561,7 @@ internal class MarkerPopup(
 
     /** A friendly unit mark is nearly always an ORBAT unit: the tree first, other types a row away. */
     private fun pickSymbol() {
+        if (editing != null && (symbol.isControl || spot != null)) return // a position or a unit's own point stays what it is
         if (kind.catalogue != null) return chooseGraphic()
         val orbat = tool.orbat()
         if (!tool.picksUnits || orbat.units.isEmpty()) return pickType()
@@ -532,6 +697,7 @@ internal class MarkerPopup(
                 set {
                     typedAt = point
                     typedMgrs = mgrs.orEmpty()
+                    moved = null // the latest of a typed and a drawn spot counts
                 }
             } else {
                 toast(R.string.bad_mgrs)
@@ -575,19 +741,23 @@ internal class MarkerPopup(
                 favourite?.uid ?: engine.newUid(),
                 name.ifEmpty { null },
                 equipment?.type ?: ownType,
+                heading, // an edit's copy keeps where it faced, its own point its colour
+                speed,
                 owner = owner,
                 unit = unitId,
+                colour = spot,
                 activity = activity.takeIf { !own() },
+                remarks = Remarks.value(remarks),
             )
         val placed = { tool.placed(symbol, label(), equipment, ownType, favourite?.unit) }
         val typed = typedAt
         if (typed != null) {
-            engine.send(mark, typed)
+            engine.place(mark, typed)
             placed()
             return
         }
-        tool.drawMode.start(symbol.sidc, symbol.isAirborne, speeds = !symbol.isControl) { at, heading, speed ->
-            engine.send(mark.copy(heading = heading, speed = speed), at)
+        tool.drawMode.start(symbol.sidc, symbol.isAirborne, speeds = !symbol.isControl) { at, faces, moving ->
+            engine.place(mark.copy(heading = faces, speed = moving), at)
             placed()
         }
     }
@@ -595,10 +765,11 @@ internal class MarkerPopup(
     /**
      * A point by a tap or MGRS, a line or an area with the pen; a route as ATAK's own. Then a post's view all round, or
      * a fighting or firing position's firing area, and a fighting position's Y-piste; after a halt or a rest, its
-     * units' fighting positions.
+     * units' fighting positions. Everything one placement puts on the map is one set.
      */
     private fun placeGraphic(name: String?) {
         val item = graphic
+        val setId = engine.newUid()
         val label = defaultName()
         val unit = unitLabel()
         tool.settings.recordGraphic(item)
@@ -608,19 +779,30 @@ internal class MarkerPopup(
         val ink = ink(item)
         if (item.geometry == Geometry.POINT && symbol != null) {
             val spot = if (item.internal) PURPLE else null // a peitepiste: for the unit itself, plainly not a symbol
-            val mark = Mark(symbol, label, engine.newUid(), name, item.type, owner = owner, unit = unitId, colour = spot)
+            val mark =
+                Mark(
+                    symbol,
+                    label,
+                    engine.newUid(),
+                    name,
+                    item.type,
+                    owner = owner,
+                    unit = unitId,
+                    colour = spot,
+                    remarks = Remarks.value(remarks),
+                )
             val put = { at: GeoPoint, heading: Int? ->
                 val send = {
-                    engine.send(mark.copy(heading = heading), at)
+                    engine.place(mark.copy(heading = heading), at, setId)
                     if (sight && item.sees && !engine.showViewshed(mark.uid, at, SIGHT_RADIUS)) toast(R.string.sight_no_data)
                 }
                 if (!fires) {
                     send()
                 } else {
-                    // The position goes out with its firing area, or without one on Skip; Cancel sends nothing.
+                    // The position goes on the map with its firing area, or without one on Skip; Cancel places nothing.
                     tool.fire.start(listOf(at), (heading ?: 0).toDouble()) {
                         send()
-                        it?.let { set -> sendFiringArea(set, name ?: label, colour = ink) }
+                        it?.let { set -> placeFiringArea(set, name ?: label, setId, colour = ink) }
                     }
                 }
             }
@@ -630,7 +812,9 @@ internal class MarkerPopup(
         }
         val area = item.geometry == Geometry.AREA
         tool.pen.start(closed = area) { points ->
-            if (item.navigable) return@start engine.sendRoute(points, name ?: label, engine.newUid(), owner, unitId)
+            if (item.navigable) {
+                return@start engine.placeRoute(points, name ?: label, engine.newUid(), owner, unitId, setId, Remarks.value(remarks))
+            }
             val send = { line: List<GeoPoint> ->
                 val drawn =
                     when {
@@ -640,31 +824,48 @@ internal class MarkerPopup(
                         else -> line
                     }
                 val designation = if (item.prefixed) (name ?: unit?.takeIf { own }).orEmpty() else null
-                engine.sendShape(
-                    MarkShape(drawn, area, symbol, lineStyle(item), label, engine.newUid(), name, owner, unitId, ink, designation),
+                val identity = this.symbol.identity
+                engine.placeShape(
+                    MarkShape(
+                        drawn,
+                        area,
+                        symbol,
+                        lineStyle(item),
+                        label,
+                        engine.newUid(),
+                        name,
+                        owner,
+                        unitId,
+                        ink,
+                        designation,
+                        identity,
+                        Remarks.value(remarks),
+                    ),
+                    setId,
                 )
                 // Our own follow-ups: a fighting position's Y-piste, and a halt's positions for the units under it.
-                if (own && item.hasGatheringPoint) placeGatheringPoint(unit)
-                if (own && item.stationsUnits) stationUnits(unitId?.let { tool.orbat().children(it) }.orEmpty())
+                if (own && item.hasGatheringPoint) placeGatheringPoint(unit, setId)
+                if (own && item.stationsUnits) stationUnits(unitId?.let { tool.orbat().children(it) }.orEmpty(), setId)
             }
             if (!fires) return@start send(points)
-            // A fighting position's symbol shows its firing area's limits, so it goes out once they are set.
+            // A fighting position's symbol shows its firing area's limits, so it goes on the map once they are set.
             tool.fire.start(points, ahead(points)) { set ->
                 send(set?.symbol ?: points)
-                set?.let { sendFiringArea(it, name ?: label, colour = ink) }
+                set?.let { placeFiringArea(it, name ?: label, setId, colour = ink) }
             }
         }
     }
 
-    /** A firing area's outline for everyone, and the ground its position sees in it for this device. */
-    private fun sendFiringArea(
+    /** A firing area's outline, part of its position's [setId], and the ground its position sees in it for this device. */
+    private fun placeFiringArea(
         set: FireEditor.Result,
         name: String,
+        setId: String,
         unit: String? = unitId,
         colour: Int? = null,
     ) {
         val label = "$AREA $name"
-        engine.sendShape(
+        engine.placeShape(
             MarkShape(
                 set.outline,
                 true,
@@ -676,6 +877,7 @@ internal class MarkerPopup(
                 unit = unit,
                 colour = colour,
             ),
+            setId,
         )
         engine.showSeen(set.seen)
     }
@@ -684,18 +886,22 @@ internal class MarkerPopup(
      * After a halt or a rest: a fighting position, with its firing area, for each of [units], one after another, each
      * named for its unit (`AS 1R/1J`). Cancelling the pen ends the round.
      */
-    private fun stationUnits(units: List<OrbatUnit>) {
+    private fun stationUnits(
+        units: List<OrbatUnit>,
+        setId: String,
+    ) {
         val unit = units.firstOrNull() ?: return
         val name = tool.orbat().label(unit)
         val label = "${Graphic.FIGHTING_POSITION.short} $name"
         val style = lineStyle(Graphic.FIGHTING_POSITION)
         tool.pen.start(closed = false, prompt = context.getString(R.string.pen_prompt_unit, name)) { points ->
             tool.fire.start(points, ahead(points)) { set ->
-                engine.sendShape(
+                engine.placeShape(
                     MarkShape(set?.symbol ?: points, false, null, style, label, engine.newUid(), owner = owner, unit = unit.id),
+                    setId,
                 )
-                set?.let { sendFiringArea(it, label, unit.id) }
-                stationUnits(units.drop(1))
+                set?.let { placeFiringArea(it, label, setId, unit.id) }
+                stationUnits(units.drop(1), setId)
             }
         }
     }
@@ -717,11 +923,14 @@ internal class MarkerPopup(
     }
 
     /** Right after a fighting position: its Y-piste, where the unit gathers before moving in. Cancel skips it. */
-    private fun placeGatheringPoint(unit: String?) {
+    private fun placeGatheringPoint(
+        unit: String?,
+        setId: String,
+    ) {
         val symbol = Graphic.GATHERING_POINT.symbol(Identity.FRIEND) ?: return
         val label = listOfNotNull(Graphic.GATHERING_POINT.short, unit).joinToString(" ")
         tool.drawMode.start(symbol.sidc, airborne = false, speeds = false, prompt = R.string.prompt_gathering) { at, heading, _ ->
-            engine.send(Mark(symbol, label, engine.newUid(), heading = heading, owner = owner, unit = unitId), at)
+            engine.place(Mark(symbol, label, engine.newUid(), heading = heading, owner = owner, unit = unitId), at, setId)
         }
     }
 
@@ -780,5 +989,6 @@ internal class MarkerPopup(
         const val NAME_MAX = 24
         const val MAX_PEOPLE = 11 // and "…": six rows
         const val NONE = "—"
+        const val TARGET = "⌖"
     }
 }

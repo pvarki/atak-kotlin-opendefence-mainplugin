@@ -8,6 +8,7 @@ import android.graphics.PointF
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.os.Bundle
 import com.atakmap.android.contact.Contacts
 import com.atakmap.android.cot.CotMapComponent
 import com.atakmap.android.drawing.mapItems.DrawingShape
@@ -15,7 +16,9 @@ import com.atakmap.android.elev.ViewShedReceiver
 import com.atakmap.android.importexport.CotEventFactory
 import com.atakmap.android.ipc.AtakBroadcast
 import com.atakmap.android.maps.DefaultMapGroup
+import com.atakmap.android.maps.MapItem
 import com.atakmap.android.maps.MapView
+import com.atakmap.android.maps.PointMapItem
 import com.atakmap.android.maps.Polyline
 import com.atakmap.android.maps.Shape
 import com.atakmap.android.routes.Route
@@ -34,7 +37,7 @@ import fi.opendefence.atak.main.config.Settings
 import fi.opendefence.atak.main.core.PluginLog
 import fi.opendefence.atak.main.core.fire.Grid
 import fi.opendefence.atak.main.core.fire.Plane
-import fi.opendefence.atak.main.core.handoff.Placed
+import fi.opendefence.atak.main.core.inbox.Point
 import fi.opendefence.atak.main.core.item.Activity
 import fi.opendefence.atak.main.core.item.Observation
 import fi.opendefence.atak.main.core.item.OdmainDetail
@@ -42,7 +45,10 @@ import fi.opendefence.atak.main.core.item.Speed
 import fi.opendefence.atak.main.core.item.placedStamp
 import fi.opendefence.atak.main.core.relevance.STALE_HOURS_DEFAULT
 import fi.opendefence.atak.main.core.relevance.ages
+import fi.opendefence.atak.main.core.send.MarkKind
+import fi.opendefence.atak.main.core.symbol.Identity
 import fi.opendefence.atak.main.core.symbol.MilSymbol
+import fi.opendefence.atak.main.send.Placing
 import gov.tak.api.commons.graphics.Bitmap
 import gov.tak.api.engine.map.IMapRendererEnums
 import gov.tak.api.symbology.ISymbolTable
@@ -78,6 +84,10 @@ internal data class Mark(
     val activity: Activity? = null,
     /** Minutes until receivers count it stale; null: someone else's observation by the admin's stale hours, else a year. */
     val staleMinutes: Int? = null,
+    /** Its description, cleaned: standard CoT remarks; empty clears an edited mark's. */
+    val remarks: String? = null,
+    /** The placing stamp an edited mark keeps; null stamps it now. */
+    val stamp: String? = null,
 )
 
 /** How long our own marks and graphics stay fresh, in minutes: a year, as ATAK gives a point a user places. */
@@ -100,12 +110,17 @@ internal data class MarkShape(
     val colour: Int? = null,
     /** What the graphic itself shows, when not its name: e.g. `1K` where ATAK writes `AO` before it. */
     val designation: String? = null,
+    /** Whose it is: our own side's unless it shows the enemy's. */
+    val identity: Identity = Identity.FRIEND,
+    /** Its description, cleaned: standard CoT remarks. */
+    val remarks: String? = null,
 )
 
 /**
- * The marker engine every marker tool shares: sending a mark (a new uid adds it, the same uid moves it everywhere), the
- * ground under a screen point, ATAK-rendered symbol icons, and the [look] the popups are built from. Marks are
- * standard CoT, with type and direction also as APP-6 modifiers so every TAK client draws them, plus `__odmain`.
+ * The marker engine every marker tool shares: placing a mark on this map only (a new uid adds it, the same uid moves
+ * it), the ground under a screen point, ATAK-rendered symbol icons, and the [look] the popups are built from. Marks are
+ * standard CoT, with type and direction also as APP-6 modifiers so every TAK client draws them, plus `__odmain`. Place
+ * never sends: a mark leaves this phone only through Send to… or ATAK's own Send.
  */
 internal class MarkerEngine(
     private val context: Context,
@@ -119,14 +134,18 @@ internal class MarkerEngine(
 
     private var settings: Settings? = null
 
-    /** Told of each point the user places, after it is sent: its uid and symbol. */
-    var onPlaced: ((String, MilSymbol) -> Unit)? = null
+    /** Told of each mark, line, area and route the user places, once it is on this map. */
+    var onPlaced: ((Placing) -> Unit)? = null
 
-    /** Told of the uid of each mark, line, area and route this device sends, just before it goes. */
+    /** Told of the uid of each mark, line, area and route this device places, just before it goes on the map. */
     var onSent: ((String) -> Unit)? = null
 
-    /** The points this device placed while ODMain runs: the marks a hand-off calls its own. */
-    val placed = Placed()
+    /** Told when draw mode, the pen, the firing-area editor or an ODMain sheet opens or closes. */
+    var onBusy: (() -> Unit)? = null
+
+    fun busyChanged() {
+        onBusy?.invoke()
+    }
 
     /** Starts with the settings that exist once ATAK has started ODMain. */
     fun start(settings: Settings) {
@@ -154,24 +173,31 @@ internal class MarkerEngine(
             .sorted()
     }
 
-    /** Sends [mark] at [at] to this map and the device's TAK groups. */
-    fun send(
+    /**
+     * Puts [mark] at [at] on this map only, as one of [setId]'s items if it is part of a placement of several. Its uid
+     * on the map already, an ORBAT unit placed again, moves it, and its spot before is kept for Move back.
+     */
+    fun place(
         mark: Mark,
         at: GeoPoint,
+        setId: String? = null,
     ) {
-        placed.add(mark.uid)
+        val before = (MapView.getMapView()?.rootGroup?.deepFindUID(mark.uid) as? PointMapItem)?.point
+        val previous = before?.let { Point(it.latitude, it.longitude) }?.takeIf { it.valid }
         onSent?.invoke(mark.uid)
         CotMapComponent.getInternalDispatcher().dispatch(event(mark, at))
-        CotMapComponent.getExternalDispatcher().dispatch(event(mark, at))
-        log.info("mark sent")
-        onPlaced?.invoke(mark.uid, mark.symbol)
+        log.info("mark placed")
+        onPlaced?.invoke(Placing(mark.uid, setId, MarkKind.POINT, mark.symbol.identity, previous, mark.symbol))
     }
 
     /**
-     * Sends a line or an area as ATAK's own drawing shape, so ATAK draws, edits and shares it like its own: an APP-6D
-     * graphic when [shape] has a symbol, else a plain line in its style.
+     * Puts a line or an area on this map only as ATAK's own drawing shape, so ATAK draws, edits and shares it like its
+     * own: an APP-6D graphic when [shape] has a symbol, else a plain line in its style.
      */
-    fun sendShape(shape: MarkShape) {
+    fun placeShape(
+        shape: MarkShape,
+        setId: String? = null,
+    ) {
         // Only an event is wanted: the shape adds a child group to the group it gets, so that is a loose one, not ATAK's.
         val drawing = DrawingShape(MapView.getMapView(), DefaultMapGroup(), shape.uid)
         drawing.setPoints(shape.points.map { GeoPointMetaData.wrap(it) }.toTypedArray())
@@ -187,6 +213,7 @@ internal class MarkerEngine(
             drawing.setMetaString("milsym.modifier.T", shape.designation ?: shape.name ?: shape.label) // shown on the graphic
         }
         drawing.setMetaBoolean("archive", true)
+        shape.remarks?.let { drawing.remarks = it }
         if (shape.symbol == null && !shape.closed) drawing.toggleMetaData("labels_on", true) // a plain line's name along it
         val observation = Observation(owner = shape.owner, unit = shape.unit)
         OdmainDetail.encode(observation).forEach { (k, v) -> drawing.setMetaString("odmain.$k", v) }
@@ -194,32 +221,157 @@ internal class MarkerEngine(
         val event = CotEventFactory.createCotEvent(drawing)
         onSent?.invoke(shape.uid)
         CotMapComponent.getInternalDispatcher().dispatch(event)
-        CotMapComponent.getExternalDispatcher().dispatch(event)
-        log.info("shape sent")
+        log.info("shape placed")
+        onPlaced?.invoke(Placing(shape.uid, setId, MarkKind.SHAPE, shape.identity, null, null))
     }
 
     /**
-     * Sends [points] as a real ATAK route named [name] after the stamp: ATAK draws, edits, shares and navigates it as its
-     * own. On foot, as infantry moves; a user can change that in ATAK.
+     * Puts [points] on this map only as a real ATAK route named [name] after the stamp: ATAK draws, edits, shares and
+     * navigates it as its own. On foot, as infantry moves; a user can change that in ATAK.
      */
-    fun sendRoute(
+    fun placeRoute(
         points: List<GeoPoint>,
         name: String,
         uid: String,
         owner: String?,
         unit: String?,
+        setId: String? = null,
+        remarks: String? = null,
     ) {
         val map = MapView.getMapView()
         val route = Route(map, stamp() + name, FRIENDLY, ROUTE_POINTS, uid)
         points.forEach { route.addPoint(GeoPointMetaData.wrap(it)) }
         route.setRouteMethod(Route.RouteMethod.Walking.name)
         route.setMetaBoolean("archive", true)
+        remarks?.let { route.remarks = it }
         OdmainDetail.encode(Observation(owner = owner, unit = unit)).forEach { (k, v) -> route.setMetaString("odmain.$k", v) }
         onSent?.invoke(uid)
         RouteMapReceiver.getInstance().routeGroup.addItem(route)
-        route.persist(map.mapEventDispatcher, null, javaClass)
-        CotMapComponent.getExternalDispatcher().dispatch(CotEventFactory.createCotEvent(route))
-        log.info("route sent")
+        route.persist(map.mapEventDispatcher, null, javaClass) // no extras: archived, and nothing sent
+        log.info("route placed")
+        onPlaced?.invoke(Placing(uid, setId, MarkKind.ROUTE, Identity.FRIEND, null, null))
+    }
+
+    /** Changes the point [mark] to this, at [at], on this map only: its uid and placing stamp stay. */
+    fun update(
+        mark: Mark,
+        at: GeoPoint,
+    ) {
+        CotMapComponent.getInternalDispatcher().dispatch(event(mark, at))
+        log.info("mark edited")
+    }
+
+    /** Keeps the item [uid] as it is now across a restart: persisted with no extras, so nothing is sent. */
+    fun persist(uid: String) {
+        val map = MapView.getMapView() ?: return
+        find(uid)?.persist(map.mapEventDispatcher, null, MarkerEngine::class.java)
+    }
+
+    /**
+     * Has Data Sync re-publish the item [uid] to the feeds that hold it, with no prompt, once the map holds the change:
+     * it is persisted with no 'from', with Data Sync's silent-publish flag set only around that persist.
+     */
+    fun republish(uid: String) {
+        val map = MapView.getMapView() ?: return
+        val later =
+            object : Runnable {
+                override fun run() {
+                    val item = find(uid) ?: return
+                    item.setMetaBoolean(SILENT_PUBLISH, true)
+                    item.persist(map.mapEventDispatcher, null, MarkerEngine::class.java)
+                    item.removeMetaData(SILENT_PUBLISH)
+                    log.info("mark re-published")
+                }
+            }
+        map.post(later)
+    }
+
+    /**
+     * Sends the item [uid] as it is now to the phones [to] alone, by their contact uids: ATAK's own external dispatch
+     * with `toUIDs`. Never to everyone: no phone, or an item not on the map, sends nothing and is false.
+     */
+    fun sendTo(
+        uid: String,
+        to: List<String>,
+    ): Boolean {
+        if (to.isEmpty()) return false // ATAK reads a dispatch without recipients as a broadcast
+        val event = find(uid)?.let { CotEventFactory.createCotEvent(it) } ?: return false
+        CotMapComponent.getExternalDispatcher().dispatch(event, Bundle().apply { putStringArray(TO_UIDS, to.toTypedArray()) })
+        log.info("mark sent to ${to.size} phones")
+        return true
+    }
+
+    /**
+     * ATAK's own delete form for the item [itemUid] (t-x-d-d, a p-p link to it and `__forcedelete`), sent only to the
+     * phones [to]: those a role send recorded. Never to everyone, and never in answer to anything received.
+     */
+    fun forceDelete(
+        itemUid: String,
+        to: List<String>,
+    ): Boolean {
+        if (to.isEmpty()) return false // ATAK reads a dispatch without recipients as a broadcast
+        val item = find(itemUid)
+        val at = (item as? PointMapItem)?.point
+        val now = CoordinatedTime()
+        val event =
+            CotEvent().apply {
+                this.uid = itemUid
+                type = DELETE
+                how = "h-g-i-g-o"
+                time = now
+                start = now
+                stale = now.addMinutes(1)
+                setPoint(CotPoint(at?.latitude ?: 0.0, at?.longitude ?: 0.0, CotPoint.UNKNOWN, CotPoint.UNKNOWN, CotPoint.UNKNOWN))
+                val link =
+                    CotDetail("link").apply {
+                        setAttribute("uid", itemUid)
+                        setAttribute("relation", "p-p")
+                        setAttribute("type", item?.type ?: ANY_TYPE) // ATAK needs one, and only logs it
+                    }
+                setDetail(
+                    CotDetail("detail").apply {
+                        addChild(link)
+                        addChild(CotDetail("__forcedelete"))
+                    },
+                )
+            }
+        CotMapComponent.getExternalDispatcher().dispatch(event, Bundle().apply { putStringArray(TO_UIDS, to.toTypedArray()) })
+        log.info("delete sent to ${to.size} phones")
+        return true
+    }
+
+    /** The item [uid] on this map, or null. */
+    fun find(uid: String): MapItem? = MapView.getMapView()?.rootGroup?.deepFindUID(uid)
+
+    /**
+     * Takes the item [uid] off this map only, and returns it as CoT to put it back; null when it is not on the map. A
+     * mark in a feed raises Data Sync's own removal prompt as it goes.
+     */
+    fun takeOff(uid: String): CotEvent? {
+        val item = find(uid) ?: return null
+        val event = CotEventFactory.createCotEvent(item)
+        item.removeFromGroup()
+        log.info("mark taken off")
+        return event
+    }
+
+    /** Moves the point [uid] back to [to] on this map only, otherwise as it is; false when it is not a point here. */
+    fun moveBack(
+        uid: String,
+        to: Point,
+    ): Boolean {
+        val item = find(uid) as? PointMapItem ?: return false
+        val event = CotEventFactory.createCotEvent(item) ?: return false
+        event.setPoint(CotPoint(to.lat, to.lon, CotPoint.UNKNOWN, CotPoint.UNKNOWN, CotPoint.UNKNOWN))
+        CotMapComponent.getInternalDispatcher().dispatch(event)
+        log.info("mark moved back")
+        return true
+    }
+
+    /** Puts an item [takeOff] took off back on this map only, under the same uid. */
+    fun putBack(event: CotEvent) {
+        CotMapComponent.getInternalDispatcher().dispatch(event)
+        log.info("mark put back")
     }
 
     /**
@@ -359,13 +511,14 @@ internal class MarkerEngine(
         val activity = mark.activity ?: mark.speed?.let { if (it.moving) Activity.MOVING else Activity.STATIONARY }
         val detail =
             CotDetail("detail").apply {
-                addChild(CotDetail("contact").apply { setAttribute("callsign", stamp() + (mark.name ?: mark.label)) })
+                addChild(CotDetail("contact").apply { setAttribute("callsign", (mark.stamp ?: stamp()) + (mark.name ?: mark.label)) })
                 val colour = mark.colour
                 if (colour == null) {
                     addChild(
                         CotDetail("__milicon").apply {
                             setAttribute("id", mark.symbol.sidc)
-                            mark.type?.let { addChild(modifier("V", it)) } // equipment type
+                            // The equipment type; an edit that drops it says so, or the item keeps the old one.
+                            (mark.type ?: "".takeIf { mark.stamp != null })?.let { addChild(modifier("V", it)) }
                             mark.heading?.let { addChild(modifier("Q", it.toString())) } // direction of movement
                         },
                     )
@@ -377,6 +530,7 @@ internal class MarkerEngine(
                 val observation = Observation(activity = activity, heading = mark.heading, owner = mark.owner, unit = mark.unit)
                 addChild(CotDetail(OdmainDetail.NAME).apply { OdmainDetail.encode(observation).forEach { (k, v) -> setAttribute(k, v) } })
                 addChild(CotDetail("archive")) // ATAK keeps archived items across restarts; marks must survive one
+                mark.remarks?.let { text -> addChild(CotDetail("remarks").apply { setInnerText(text) }) } // escaped as text
                 mark.heading?.let { course ->
                     addChild(
                         CotDetail("track").apply {
@@ -432,6 +586,10 @@ internal class MarkerEngine(
         val SEEN = Color.argb(0x66, 0x30, 0xD1, 0x58) // what ATAK's viewshed shows as seen, in iOS green
         const val KMH_PER_MS = 3.6
         const val ROUTE_POINTS = "CP" // ATAK names a route's turning points CP1, CP2…
+        const val SILENT_PUBLISH = "silentDataSyncPublish" // Data Sync's own meta
+        const val TO_UIDS = "toUIDs" // ATAK's dispatch extra: the contacts it goes to
+        const val DELETE = "t-x-d-d"
+        const val ANY_TYPE = "a-u-G"
     }
 }
 

@@ -7,6 +7,7 @@ import com.atakmap.android.navigation.NavButtonManager
 import fi.opendefence.atak.main.R
 import fi.opendefence.atak.main.config.Settings
 import fi.opendefence.atak.main.core.PluginLog
+import fi.opendefence.atak.main.core.inbox.AlertPrefs
 import fi.opendefence.atak.main.core.inbox.Level
 import fi.opendefence.atak.main.handoff.Handoffs
 import fi.opendefence.atak.main.marker.MarkerEngine
@@ -41,9 +42,16 @@ internal class InboxTool(
             sheet.stop()
             card.fit(points)
         }, { sheet.refresh() })
-    private val sheet: InboxSheet = InboxSheet(context, engine, settings, watcher, text, ::open, ::badge, picture)
+    private val sheet: InboxSheet = InboxSheet(context, engine, settings, watcher, text, ::open, ::badge, picture) { prefs }
     private val bellOff: Drawable? = context.getDrawable(R.drawable.ic_bell_off)
-    private val alerts = InboxAlerts(context, engine, settings, watcher, text, log, busy, ::open, ::show)
+
+    /** How each category and feed alerts: this device's local keys, read strictly once, saved at each change. */
+    val prefs: AlertPrefs =
+        AlertPrefs.parse(settings.alertValues()).let {
+            if (it.skipped > 0) log.audit("skipped ${it.skipped} malformed alert settings in local preferences")
+            it.value
+        }
+    private val alerts = InboxAlerts(context, engine, settings, watcher, text, log, busy, ::open, ::show) { prefs }
 
     // When the first unread close report came, monotonic: how long until the user looked is the S1.4 field test's
     // awareness time.
@@ -87,8 +95,15 @@ internal class InboxTool(
     fun open(key: String) {
         looked()
         watcher.markRead(listOf(key))
-        card.open(key)
+        if (watcher.inbox.find(key) == null) card.flyTo(key) else card.open(key)
     }
+
+    /** Sends a delete to the role phones that keep a mark of mine removed here only; whether it went. */
+    var removeFromRoles: ((String) -> Boolean)?
+        get() = sheet.removeFromRoles
+        set(value) {
+            sheet.removeFromRoles = value
+        }
 
     override fun changed() {
         badge()

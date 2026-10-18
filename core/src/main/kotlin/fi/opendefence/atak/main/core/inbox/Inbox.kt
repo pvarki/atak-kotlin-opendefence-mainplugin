@@ -318,8 +318,9 @@ class Inbox(
     fun unreadClose(): Int = reports.values.count { onBadge(it.report) && it.report.band == Band.CLOSE }
 
     /**
-     * The alert, if any, that [change] to [key] offers the [AlertGate]: a CLOSE report, or an urgent post that needs
-     * me, raised or escalated.
+     * The alert, if any, that [change] to [key] offers the [AlertGate]: a CLOSE report or an urgent post that needs me,
+     * raised or escalated, or a report new near me or in my unit's area as the badge counts it (NEAR). A report that
+     * only came into NEAR, as I walk or widen ENEMY NEAR ME, is not news.
      */
     fun alert(
         key: String,
@@ -328,8 +329,12 @@ class Inbox(
         if (change != Change.RAISED && change != Change.ESCALATED) return null
         val notice = notices[key]?.notice
         if (notice != null) return Level.URGENT.takeIf { notice.unread && notice.post.kind == PostKind.NEEDS && notice.post.urgent }
-        val report = reports[key]?.report ?: return null
-        return Level.CLOSE.takeIf { onBadge(report) && report.band == Band.CLOSE }
+        val report = reports[key]?.report?.takeIf(::onBadge) ?: return null
+        return when (report.band) {
+            Band.CLOSE -> Level.CLOSE
+            Band.NEAR, Band.AREA -> Level.NEAR.takeIf { change == Change.RAISED }
+            else -> null
+        }
     }
 
     private fun onBadge(r: Report): Boolean =

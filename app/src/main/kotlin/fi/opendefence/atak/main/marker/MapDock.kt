@@ -26,7 +26,7 @@ internal class MapDock(
         BANNER(top = true),
         CARD,
         ITEM,
-        HANDOFF,
+        MARK,
         SIGHT,
     }
 

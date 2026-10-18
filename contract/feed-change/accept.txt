@@ -1,0 +1,82 @@
+# TAK Server feed change notice (t-x-m-c): notices a receiver must accept, as a display hint only.
+#
+# One notice per block: a "## name" line, then the event's <detail> element as XML, with no blank line inside it.
+# Blank lines separate blocks. The shape is TAK Server 5.7's (DistributedSubscriptionManager.createMissionMessage
+# and the MissionChange model); the values are made up.
+
+## an add by a phone, every field
+<detail>
+  <mission type="CHANGE" tool="public" name="OBS" guid="0b5a7f8e-2c1d-4e3f-9a8b-7c6d5e4f3a2b" authorUid="ANDROID-0a1b2c3d4e5f">
+    <MissionChanges>
+      <MissionChange>
+        <contentUid>odmain-0a1b2c3d-4e5f-6071-8293-a4b5c6d7e8f9</contentUid>
+        <creatorUid>ANDROID-0a1b2c3d4e5f</creatorUid>
+        <isFederatedChange>false</isFederatedChange>
+        <missionName>OBS</missionName>
+        <timestamp>2026-10-17T12:43:05.123Z</timestamp>
+        <type>ADD_CONTENT</type>
+        <details type="a-h-G-U-C-A" callsign="171242OCT26-T-72" color="-65536">
+          <location lat="60.1699" lon="24.9384"/>
+        </details>
+      </MissionChange>
+    </MissionChanges>
+  </mission>
+</detail>
+
+## a removal, with no details or creator
+<detail>
+  <mission type="CHANGE" tool="public" name="PLAN FRAGO3">
+    <MissionChanges>
+      <MissionChange>
+        <contentUid>odmain-unit-k-j1</contentUid>
+        <type>REMOVE_CONTENT</type>
+      </MissionChange>
+    </MissionChanges>
+  </mission>
+</detail>
+
+## the fewest fields
+<detail>
+  <mission type="CHANGE" tool="public" name="RECON">
+    <MissionChanges>
+      <MissionChange>
+        <type>ADD_CONTENT</type>
+        <contentUid>ANDROID-1.2:3_4</contentUid>
+      </MissionChange>
+    </MissionChanges>
+  </mission>
+</detail>
+
+## the notification's copy of the item and unknown fields, ignored
+<detail>
+  <_flow-tags_ TAK-Server-0123="2026-10-17T12:43:05Z"/>
+  <mission type="CHANGE" tool="public" name="OBS" token="x" extra="y">
+    <MissionChanges>
+      <MissionChange>
+        <contentUid>odmain-1</contentUid>
+        <creatorUid>ANDROID-1</creatorUid>
+        <type>ADD_CONTENT</type>
+        <serverTime>2026-10-17T12:43:05.123Z</serverTime>
+        <content>
+          <event uid="odmain-1" type="a-h-G"><detail><remarks>ignored</remarks></detail></event>
+        </content>
+      </MissionChange>
+    </MissionChanges>
+  </mission>
+</detail>
+
+## two changes in one notice
+<detail>
+  <mission type="CHANGE" tool="public" name="OBS">
+    <MissionChanges>
+      <MissionChange>
+        <contentUid>odmain-1</contentUid>
+        <type>ADD_CONTENT</type>
+      </MissionChange>
+      <MissionChange>
+        <contentUid>odmain-2</contentUid>
+        <type>REMOVE_CONTENT</type>
+      </MissionChange>
+    </MissionChanges>
+  </mission>
+</detail>

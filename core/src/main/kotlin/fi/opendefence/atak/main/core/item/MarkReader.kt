@@ -1,0 +1,92 @@
+package fi.opendefence.atak.main.core.item
+
+import fi.opendefence.atak.main.core.symbol.MilSymbol
+import fi.opendefence.atak.main.core.symbol.Status
+import fi.opendefence.atak.main.core.symbol.parseSidc
+
+/**
+ * What `:app` reads off a map item for Edit, as plain text: its [title], its [remarks] and the metadata [metas] under
+ * the keys [MarkReader.KEYS]. The item may have been changed by a feed's owner since, so all of it is untrusted.
+ */
+data class ItemFacts(
+    val title: String?,
+    val remarks: String?,
+    val metas: Map<String, String>,
+)
+
+/**
+ * The marker popup's state for a mark, read from its item; null where it could not be read, and the popup then keeps
+ * its own value.
+ */
+data class MarkFill(
+    /** A point's symbol, as ODMain draws it. */
+    val symbol: MilSymbol?,
+    /** Its state, from its APP-6D code: a line's or an area's too, whose code [symbol] does not read. */
+    val status: Status?,
+    /** The placing stamp, kept on Save so the name on the map does not change; null when the title has none. */
+    val stamp: String?,
+    /** The name after the stamp. */
+    val name: String?,
+    val remarks: String?,
+    /** The equipment type, APP-6D modifier V. */
+    val equipmentType: String?,
+    /** Degrees true. */
+    val heading: Int?,
+    /** What `__odmain` carried: count, activity, heading, owner and unit. */
+    val observation: Observation?,
+    /** A plain coloured point's colour, as ODMain draws a unit's own point. */
+    val colour: Int?,
+)
+
+/** Reads an item's metadata into the popup's state (Edit fills the same popup from the mark). It never throws. */
+object MarkReader {
+    private const val MILSYM = "milsym"
+    private const val TYPE = "milsym.modifier.V"
+    private const val DIRECTION = "milsym.modifier.Q"
+    private const val ICON = "iconsetpath"
+    private const val ODMAIN = "odmain."
+    private val ODMAIN_KEYS = listOf("v", "k", "n", "a", "h", "o", "u")
+    private val SPOT = Regex("COT_MAPPING_SPOTMAP/b-m-p-s-m/(-?[0-9]{1,10})")
+    private val DEGREES = Regex("[0-9]{1,3}")
+    private val CODE = Regex("[0-9]{20}")
+    private const val STATUS = 6 // the code's status digit
+
+    /** The metadata keys [read] uses: `:app` copies only these. */
+    val KEYS: List<String> = listOf(MILSYM, TYPE, DIRECTION, ICON) + ODMAIN_KEYS.map { ODMAIN + it }
+
+    fun read(facts: ItemFacts): MarkFill {
+        val metas = facts.metas
+        val (stamp, rest) = facts.title?.let(::splitStamp) ?: (null to null)
+        val observation =
+            ODMAIN_KEYS
+                .mapNotNull { key -> metas[ODMAIN + key]?.let { key to it } }
+                .toMap()
+                .takeIf { it.isNotEmpty() }
+                ?.let(OdmainDetail::decodeObservation)
+        val direction = metas[DIRECTION]?.takeIf(DEGREES::matches)?.toInt()?.takeIf { it in 0..MAX_DEGREES }
+        return MarkFill(
+            symbol = metas[MILSYM]?.let(::parseSidc),
+            status = metas[MILSYM]?.takeIf(CODE::matches)?.let { code -> Status.entries.firstOrNull { it.sidc == code[STATUS] } },
+            stamp = stamp,
+            name = rest?.takeIf(::isMarkName),
+            remarks = Remarks.value(facts.remarks),
+            equipmentType = metas[TYPE]?.takeIf(::isMarkName),
+            heading = observation?.heading ?: direction,
+            observation = observation,
+            colour =
+                metas[ICON]
+                    ?.let { SPOT.matchEntire(it) }
+                    ?.groupValues
+                    ?.get(1)
+                    ?.toIntOrNull(),
+        )
+    }
+
+    /** The APP-6D code [sidc], a line's or an area's too, in [status]; null when it is not a 20-digit code. */
+    fun withStatus(
+        sidc: String,
+        status: Status,
+    ): String? = sidc.takeIf(CODE::matches)?.replaceRange(STATUS, STATUS + 1, status.sidc.toString())
+
+    private const val MAX_DEGREES = 359
+}

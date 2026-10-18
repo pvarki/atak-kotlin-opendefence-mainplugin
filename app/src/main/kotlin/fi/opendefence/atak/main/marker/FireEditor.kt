@@ -63,7 +63,6 @@ internal class FireEditor(
         onDone: (Result?) -> Unit,
     ) {
         stop()
-        engine.dock.clear(MapDock.Slot.HANDOFF) // the map's touches are the editor's now
         val host = look.mapHost() ?: return
         val view = Layer(MapView.getMapView(), from, facing, onDone)
         host.addView(view, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
@@ -71,6 +70,7 @@ internal class FireEditor(
         MapView.getMapView().addOnMapMovedListener(view.follow)
         MapView.getMapView().addOnKeyListener(back)
         TextContainer.getInstance().displayPrompt(context.getString(R.string.fire_working))
+        engine.busyChanged() // the map's touches are the editor's now
     }
 
     fun stop() {
@@ -82,6 +82,7 @@ internal class FireEditor(
         }
         (view.parent as? ViewGroup)?.removeView(view)
         TextContainer.getInstance().closePrompt()
+        engine.busyChanged()
     }
 
     private enum class Handle { LEFT, RIGHT, RANGE }

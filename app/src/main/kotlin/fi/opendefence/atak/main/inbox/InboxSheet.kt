@@ -15,6 +15,7 @@ import android.widget.Space
 import com.atakmap.android.maps.MapView
 import fi.opendefence.atak.main.R
 import fi.opendefence.atak.main.config.Settings
+import fi.opendefence.atak.main.core.inbox.AlertPrefs
 import fi.opendefence.atak.main.core.inbox.InboxPrefs
 import fi.opendefence.atak.main.core.inbox.InboxStatus
 import fi.opendefence.atak.main.core.inbox.Notice
@@ -45,9 +46,16 @@ internal class InboxSheet(
     /** No buzz went on or off. */
     private val quietChanged: () -> Unit,
     private val picture: InboxPicture,
+    /** How each category and feed alerts, which the Alerts sheet changes in place. */
+    private val prefs: () -> AlertPrefs,
 ) {
     private val look = engine.look
     private val reader = RowReader(watcher)
+    private val feedRows = FeedRows(context, look, watcher, text, reader)
+    private val alerts = AlertsSheet(context, look, settings, watcher)
+
+    /** Sends a delete to the role phones that keep a mark of mine removed here only; whether it went. */
+    var removeFromRoles: ((String) -> Boolean)? = null
     private val shown = HashMap<String, Shown>()
     private var sheet: Dialog? = null
     private var list: LinearLayout? = null
@@ -99,14 +107,15 @@ internal class InboxSheet(
         // No buzz waits for the buzz itself: its place stays, so Done never moves.
         val chips =
             listOf(
+                look.chip(context.getString(R.string.alerts), ::alerts),
                 look.chip(context.getString(R.string.inbox_no_buzz), ::chooseQuiet),
-                look.chip(context.getString(R.string.done), { sheet?.dismiss() }),
+                look.chip(context.getString(R.string.done), { sheet?.dismiss() }, Look.Kind.STRONG),
             )
         val body =
             LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
                 addView(frame, listParams())
-                addView(look.grid(chips, 2), look.rowParams()) // pinned: Done never scrolls away
+                addView(look.grid(chips, chips.size), look.rowParams()) // pinned: Done never scrolls away
             }
         this.list = list
         this.scroll = scroll
@@ -193,6 +202,13 @@ internal class InboxSheet(
         this.top = top
         header(top)
         list.addView(top)
+        // While close-enemy alerts are List only, the Inbox says so, with the way back.
+        if (prefs().closeOff) {
+            list.addView(
+                look.chip(context.getString(R.string.inbox_close_off), ::alerts, Look.Kind.QUIET),
+                look.rowParams(),
+            )
+        }
         val offline = watcher.connection.offlineFor(SystemClock.elapsedRealtime())
         InboxStatus.lines(at.me, offline != null).forEach { list.addView(status(it, offline ?: 0L), look.rowParams()) }
         val box = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
@@ -202,8 +218,14 @@ internal class InboxSheet(
         picture.fill(box, shownPicture, orbat)
         list.addView(box)
         val live = rows.filterKeys { it != Section.OLDER }
+        // FOR YOU's notices about my marks head its section, before the posts.
+        if (Section.FOR_YOU !in live && watcher.feeds.mine().isNotEmpty()) forYou(list, at.radius, now)
         live.forEach { (section, items) ->
-            list.addView(look.caption(text.heading(section, at.radius, myUnit?.designation).uppercase()), look.rowParams())
+            if (section == Section.FOR_YOU) {
+                forYou(list, at.radius, now)
+            } else {
+                list.addView(look.caption(text.heading(section, at.radius, myUnit?.designation).uppercase()), look.rowParams())
+            }
             items.forEach { list.addView(row(it, section, now, orbat), look.rowParams()) }
         }
         // Never 'nothing new near you' unless a GPS fix was checked: not without one, nor from a set or last position.
@@ -211,8 +233,19 @@ internal class InboxSheet(
             list.addView(look.caption(context.getString(R.string.inbox_empty, text.radius(at.radius))), look.rowParams())
             list.addView(look.caption(context.getString(R.string.inbox_empty_older)), look.rowParams())
         }
+        feedRows.feeds(list, live.values.flatten().mapTo(HashSet()) { it.key }, now, ::tap)
         rows[Section.OLDER]?.let { older -> list.addView(fold(list, older, now, orbat), look.rowParams()) }
         if (myUnit == null) list.addView(look.chip(context.getString(R.string.inbox_set_unit), { setUnit(orbat) }), look.rowParams())
+    }
+
+    // FOR YOU's heading and its notices about my marks.
+    private fun forYou(
+        list: LinearLayout,
+        radius: Int,
+        now: Long,
+    ) {
+        list.addView(look.caption(text.heading(Section.FOR_YOU, radius, null).uppercase()), look.rowParams())
+        feedRows.mine(list, now, ::tap, removeFromRoles)
     }
 
     // 'Older reports (n)', which opens in place.
@@ -245,7 +278,7 @@ internal class InboxSheet(
             }
         val item = look.itemRow(icon, text.outline(section)) { tap(row.key) }
         item.dot.visibility = if (row.unread) View.VISIBLE else View.INVISIBLE
-        text.fill(item, row, now, orbat, near(row.key, section, orbat))
+        text.fill(item, row, now, orbat, near(row.key, section, orbat), feed(row))
         shown[row.key] = Shown(item, row.since, section)
         if (row.unread) reader.track(row.key, item.view)
         return item.view
@@ -263,11 +296,14 @@ internal class InboxSheet(
                 .associateBy { it.key }
         shown.forEach { (key, s) ->
             val row = held[key]
-            if (row == null) s.row.view.alpha = GONE_ALPHA else text.fill(s.row, row, now, orbat, near(key, s.section, orbat))
+            if (row == null) s.row.view.alpha = GONE_ALPHA else text.fill(s.row, row, now, orbat, near(key, s.section, orbat), feed(row))
         }
         top?.let(::header)
         pictureBox?.let { box -> picture.picture(orbat).also { sectors = it?.sectors.orEmpty() }.let { picture.fill(box, it, orbat) } }
     }
+
+    // The feed a change notice last named for a report: a muted tag, a hint.
+    private fun feed(row: Row): String? = (row as? Report)?.let { watcher.tags[it.key] }?.takeIf { !it.removed }?.feed
 
     // The sub-unit a report in my unit's area lies near: 'near 3J'.
     private fun near(
@@ -294,6 +330,9 @@ internal class InboxSheet(
                 StatusLine.OFFLINE -> context.getString(R.string.inbox_offline, text.age(0L, offlineMs))
             },
         ).apply { setTextColor(AGING) }
+
+    // The Alerts sheet over the Inbox; the Inbox reads its settings again when it closes.
+    private fun alerts() = alerts.show(prefs()) { list?.let(::fill) }
 
     // No buzz, while it is on: how long is left, and Buzz on.
     private fun header(top: LinearLayout) {
@@ -359,6 +398,7 @@ internal class InboxSheet(
 
     private companion object {
         const val WIDTH_DP = 400
+        const val CHEVRON = "›"
         const val ICON_DP = 32
         const val AGE_TICK_MS = 30_000L
         const val PILL_GUARD_MS = 400L

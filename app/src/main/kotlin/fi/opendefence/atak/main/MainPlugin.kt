@@ -18,19 +18,26 @@ import fi.opendefence.atak.main.core.PluginLog
 import fi.opendefence.atak.main.core.handoff.Call
 import fi.opendefence.atak.main.core.handoff.CallState
 import fi.opendefence.atak.main.core.handoff.HandoffRegistry
+import fi.opendefence.atak.main.core.send.FeedTags
 import fi.opendefence.atak.main.enemy.EnemyTool
 import fi.opendefence.atak.main.friendly.FriendlyTool
 import fi.opendefence.atak.main.handoff.HandoffMenu
 import fi.opendefence.atak.main.handoff.Handoffs
 import fi.opendefence.atak.main.inbox.InboxTool
 import fi.opendefence.atak.main.inbox.SightingWatcher
-import fi.opendefence.atak.main.marker.Ageing
 import fi.opendefence.atak.main.marker.DrawMode
 import fi.opendefence.atak.main.marker.FireEditor
 import fi.opendefence.atak.main.marker.MapDimmer
 import fi.opendefence.atak.main.marker.MarkerEngine
 import fi.opendefence.atak.main.marker.MarkerTool
 import fi.opendefence.atak.main.marker.Pen
+import fi.opendefence.atak.main.marker.Summaries
+import fi.opendefence.atak.main.send.CardDock
+import fi.opendefence.atak.main.send.FeedListener
+import fi.opendefence.atak.main.send.MarkEdit
+import fi.opendefence.atak.main.send.Mine
+import fi.opendefence.atak.main.send.SendToSheet
+import fi.opendefence.atak.main.send.Sends
 import fi.opendefence.atak.main.server.BoundServer
 import fi.opendefence.atak.main.server.ServerWork
 import fi.opendefence.atak.main.server.TakServerCalls
@@ -57,7 +64,7 @@ class MainPlugin(
     private val pen = Pen(context, engine)
     private val fire = FireEditor(context, engine)
     private val dimmer = MapDimmer()
-    private val ageing = Ageing(context)
+    private val summaries = Summaries(context)
 
     // Whether draw mode, the pen, the firing-area editor or an ODMain sheet has the screen.
     private val busy: () -> Boolean = { drawMode.active || pen.active || fire.active || engine.look.showing }
@@ -66,6 +73,12 @@ class MainPlugin(
     private var toolbarSlot: ToolbarSlot? = null
     private var handoffs: Handoffs? = null
     private var handoffMenu: HandoffMenu? = null
+    private var cards: CardDock? = null
+    private var mine: Mine? = null
+    private var notices: FeedListener? = null
+
+    // What TAK's change notices last said about each item: a display hint, in memory only.
+    private val tags = FeedTags()
     private var bridge: ApiBridge? = null
     private var refusals: Refusals? = null
     private var watcher: SightingWatcher? = null
@@ -79,10 +92,37 @@ class MainPlugin(
         val setups = SetupStore(log)
         val settings = Settings(setups)
         engine.start(settings)
-        val handoffs = handoffs(settings)
+        val mine = Mine(settings, log, tags).also { it.start() }
+        this.mine = mine
+        summaries.notSent = { uid -> mine[uid]?.labelled == true }
+        val handoffs = handoffs(settings, mine)
+        val cards = CardDock(context, engine, mine, settings, log, busy).also { this.cards = it }
+        mine.onChange = {
+            summaries.refresh()
+            cards.changed()
+        }
+        // Where my marks go: the card's usual target and Try again, read again at each tap.
+        val sends = Sends(engine, mine, settings, log)
+        cards.usual = sends::usual
+        cards.sendUsual = sends::send
+        cards.retry = sends::retry
+        cards.sendTo = SendToSheet(context, engine, mine, sends, handoffs)::open
+        // TAK's feed change notices, from a configured server only: they confirm my sends and tag what arrives.
+        notices =
+            FeedListener(log).also {
+                it.onChange = { change, server, at ->
+                    tags.note(change, at)
+                    mine.noticed(change, server, at)
+                    watcher?.noticed(change, at)
+                }
+                it.start()
+            }
         tools =
             listOf(EnemyTool(context, engine, drawMode, pen, fire, settings), FriendlyTool(context, engine, drawMode, pen, fire, settings))
         tools.forEach { ui?.addToolbarItem(it.toolbarItem) }
+        val edits = MarkEdit(context, engine, mine, tools)
+        cards.edit = edits::open
+        cards.copy = edits::copy
         // In ATAK's menu.
         // The setup an admin publishes, from the TAK server, and the admin's tools for it, all through one worker.
         val work = ServerWork(log).also { work = it }
@@ -114,8 +154,8 @@ class MainPlugin(
         toolbarSlot =
             ToolbarSlot(tools.map { it.identifier } + ConfigMenu.IDENTIFIER, InboxTool.IDENTIFIER, settings, log) // Enemy first
         dimmer.set(settings.dim())
-        ageing.start(settings)
-        startHandoffs(handoffs)
+        summaries.start(settings)
+        startHandoffs(handoffs, mine, cards)
         startInbox(settings, handoffs)
         toolbarSlot?.start() // once the Inbox is on the toolbar too
         log.info("started")
@@ -123,17 +163,29 @@ class MainPlugin(
 
     // The family plugins' offers, on a monotonic clock, and ODMain's entries to them (contract/IN-ATAK.md), with a new
     // DISCOVER nonce at each start. Nothing is offered while draw mode, the pen or an ODMain sheet has the screen.
-    private fun handoffs(settings: Settings): Handoffs {
+    private fun handoffs(
+        settings: Settings,
+        mine: Mine,
+    ): Handoffs {
         val registry = HandoffRegistry({ SystemClock.elapsedRealtime() }, { newToken() }, newToken())
         val refusals = Refusals(log)
         this.refusals = refusals
-        return Handoffs(context, engine, registry, settings, log, refusals, busy).also { handoffs = it }
+        return Handoffs(context, engine, registry, settings, mine, log, refusals, busy).also { handoffs = it }
     }
 
-    // The radial button, the chip after placing, and the bus the family plugins speak on, last.
-    private fun startHandoffs(handoffs: Handoffs) {
-        handoffMenu = HandoffMenu(context, handoffs).also { it.start() }
-        engine.onPlaced = handoffs::placed
+    // The radial button, the card after placing, and the bus the family plugins speak on, last. A placed mark is mine.
+    private fun startHandoffs(
+        handoffs: Handoffs,
+        mine: Mine,
+        cards: CardDock,
+    ) {
+        handoffMenu = HandoffMenu(context, handoffs, { uid -> uid in mine }, cards::open).also { it.start() }
+        engine.onPlaced = { placing ->
+            mine.placed(placing)
+            cards.placed(placing)
+        }
+        engine.onBusy = cards::busyChanged
+        cards.start()
         val events =
             object : ApiBridge.Events {
                 override fun result(
@@ -151,15 +203,31 @@ class MainPlugin(
         settings: Settings,
         handoffs: Handoffs,
     ) {
-        val watcher = SightingWatcher(settings, log)
+        val mine = mine
+        val watcher = SightingWatcher(settings, log, tags) { uid -> mine?.contains(uid) == true }
         this.watcher = watcher
+        mine?.onNotice = watcher::noticed
         engine.onSent = watcher::sent
         inbox =
             InboxTool(context, engine, settings, watcher, handoffs, log, busy).also {
                 ui?.addToolbarItem(it.toolbarItem)
+                it.removeFromRoles = { uid -> removeFromRoles(uid) }
                 it.start()
             }
         watcher.start()
+    }
+
+    // FOR YOU's 'Remove from HQ too': ATAK's delete to the phones a role send recorded for my mark, on the user's tap.
+    private fun removeFromRoles(uid: String): Boolean {
+        val phones =
+            mine
+                ?.get(uid)
+                ?.roles
+                ?.uids
+                ?.toList() ?: return false
+        if (!engine.forceDelete(uid, phones)) return false
+        log.audit("the user sent a delete for 1 mark to the phones it went to")
+        return true
     }
 
     override fun onStop() {
@@ -176,6 +244,13 @@ class MainPlugin(
         handoffMenu?.stop()
         handoffMenu = null
         engine.onPlaced = null
+        engine.onBusy = null
+        notices?.stop()
+        notices = null
+        cards?.stop()
+        cards = null
+        mine?.stop()
+        mine = null
         handoffs?.stop()
         handoffs = null
         refusals?.stop()
@@ -197,7 +272,7 @@ class MainPlugin(
         engine.look.dismissAll() // the sheets opened from the popup and the menu, too
         engine.stop()
         dimmer.stop()
-        ageing.stop()
+        summaries.stop()
         toolbarSlot?.stop()
         toolbarSlot = null
         CotDetailManager.getInstance().unregisterHandler(detailHandler)

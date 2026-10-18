@@ -158,7 +158,7 @@
     <string name="menu_set">Asetettu</string>
     <string name="menu_import">Tuo…</string>
     <string name="menu_export">Vie</string>
-    <string name="menu_hint">Muutoksesi pysyvät luonnoksessasi tässä laitteessa, kunnes julkaiset ne. Julkaisu korvaa kaikkien kokoonpanon, suosikit ja vanhenemisajan tällä TAK-palvelimella. Vie tallentaa luonnoksen pohjatiedostoksi ATAKin vientikansioon vain sinulle: muissa puhelimissa se ei tee mitään. Tuo täyttää luonnoksesi pohjatiedostosta.</string>
+    <string name="menu_hint">Muutoksesi pysyvät luonnoksessasi tässä laitteessa, kunnes julkaiset ne. Julkaisu korvaa kaikkien kokoonpanon, suosikit, vanhenemisajan ja tavalliset kohteet tällä TAK-palvelimella. Vie tallentaa luonnoksen pohjatiedostoksi ATAKin vientikansioon vain sinulle: muissa puhelimissa se ei tee mitään. Tuo täyttää luonnoksesi pohjatiedostosta.</string>
     <string name="menu_export_failed">Pohjatiedostoa ei voitu kirjoittaa</string>
     <string name="menu_exported">Tallennettu %1$s</string>
     <string name="menu_no_templates">ATAKin vientikansiossa ei ole pohjatiedostoja.</string>
@@ -167,6 +167,28 @@
     <string name="menu_fill">Täytä luonnos</string>
     <string name="menu_filled">Luonnos täytetty tiedostosta %1$s.</string>
     <string name="menu_stale">Vihollismerkkien vanhenemisaika</string>
+    <string name="targets_cell">Tavalliset kohteet</string>
+    <plurals name="targets_count">
+        <item quantity="one">%1$d rivi</item>
+        <item quantity="other">%1$d riviä</item>
+    </plurals>
+    <string name="targets_none">Ei · viimeksi käytetty</string>
+    <string name="targets_title">Tavalliset kohteet · julkaistaan asetusten mukana</string>
+    <string name="targets_hint">Yksikön ensimmäinen rivi on sen tavallinen kohde, seuraava vaihtoehto. Yksikkö ilman rivejä käyttää lähimmän ylemmän yksikön rivejä, muuten Kaikki yksiköt -rivejä.</string>
+    <string name="targets_usual">tavallinen</string>
+    <string name="targets_alternative">vaihtoehto</string>
+    <string name="targets_line">%1$s → %2$s</string>
+    <string name="targets_add">Lisää rivi…</string>
+    <string name="targets_full">Täynnä: rivejä enintään %1$d</string>
+    <string name="targets_every">Kaikki yksiköt</string>
+    <string name="targets_for">Kenelle: %1$s</string>
+    <string name="targets_other_feed">Muu syöte nimellä…</string>
+    <string name="targets_feed_name">Syötteen nimi kuten Data Sync sen näyttää</string>
+    <string name="targets_bad_name">Ei syötteen nimi: 1–64 merkkiä, ei piilomerkkejä eikä |</string>
+    <string name="targets_roles">ATAK-roolit · silloin verkossa olevat puhelimet</string>
+    <string name="targets_there">Rivi on jo listalla</string>
+    <string name="targets_remove">Poistetaanko %1$s?</string>
+    <string name="targets_take_out">Poista</string>
     <string name="stale_after">vanhenemisaika %1$s</string>
     <string name="server_changed">ODMain hakee asetuksensa palvelimelta %1$s. Haetaanko ne sen sijaan palvelimelta %2$s?</string>
     <string name="server_use">Käytä: %1$s</string>
@@ -302,6 +324,7 @@
         <item quantity="other">%1$d vrk</item>
     </plurals>
     <string name="age_stale">vanha · %1$s</string>
+    <string name="not_sent">EI LÄHETETTY</string>
     <!-- Luovutus perheen liitännäiselle (contract/IN-ATAK.md). Tarjoajan nimi näytetään taivuttamatta. -->
     <string name="handoff_language">fi</string>
     <string name="opening">Avataan: %1$s…</string>
@@ -385,5 +408,160 @@
         <item quantity="one">%1$d vihollinen aivan lähellä</item>
         <item quantity="other">%1$d vihollista aivan lähellä</item>
     </plurals>
+    <plurals name="inbox_near_enemy">
+        <item quantity="one">%1$d vihollinen lähelläsi tai yksikkösi alueella</item>
+        <item quantity="other">%1$d vihollista lähelläsi tai yksikkösi alueella</item>
+    </plurals>
     <string name="menu_near">Vihollinen lähelläni</string>
+    <string name="inbox_from_feeds">Syötteistä</string>
+    <string name="inbox_caught_up">Haettu syötteistä · %1$d  ›</string>
+    <string name="inbox_removed_from">poistettu syötteestä %1$s</string>
+    <string name="inbox_changed">muuttunut</string>
+    <string name="inbox_your_mark">merkkisi</string>
+    <string name="inbox_mine_changed">Merkkisi %1$s muuttui syötteessä %2$s</string>
+    <string name="inbox_mine_here_only">Merkkisi %1$s poistettiin vain täältä · rooli %2$s pitää sen yhä</string>
+    <string name="inbox_mine_removed_by_feed">%2$s poisti merkkisi %1$s</string>
+    <string name="inbox_mine_left">Merkkisi %1$s poistui kartaltasi</string>
+    <string name="inbox_mine_left_in">Merkkisi %1$s poistui kartaltasi · syötteessä %2$s se voi olla yhä</string>
+    <string name="inbox_remove_roles_too">Poista myös: %1$s</string>
+    <plurals name="inbox_new_from_feeds">
+        <item quantity="one">%1$d uusi syötteistä</item>
+        <item quantity="other">%1$d uutta syötteistä</item>
+    </plurals>
+    <string name="inbox_new_in">uusi syötteessä %1$s</string>
+    <string name="inbox_changed_in">muuttui syötteessä %1$s</string>
+    <string name="alerts">Hälytykset</string>
+    <string name="alerts_title">Hälytykset · Saapuneet listaa aina kaiken</string>
+    <string name="alerts_close">Vihollinen aivan lähelläni</string>
+    <string name="alerts_requests">Pyynnöt minulle</string>
+    <string name="alerts_near">Vihollinen lähelläni · yksikköni alueella</string>
+    <string name="alerts_my_marks">Merkkejäni muutettu tai poistettu</string>
+    <string name="alerts_buzz">Värinä</string>
+    <string name="alerts_banner">Ilmoitus</string>
+    <string name="alerts_list">Vain lista</string>
+    <string name="alerts_close_off">Sinua ei varoiteta aivan lähellä olevasta vihollisesta.</string>
+    <string name="alerts_keep_buzz">Pidä värinä</string>
+    <string name="inbox_close_off">Lähivihollisen hälytykset ovat pois · Hälytykset ›</string>
+    <plurals name="inbox_mine_changes">
+        <item quantity="one">%1$d muutos merkkeihisi</item>
+        <item quantity="other">%1$d muutosta merkkeihisi</item>
+    </plurals>
+    <!-- The card after Place -->
+    <string name="card_only_here">%1$s · vain tässä puhelimessa</string>
+    <plurals name="card_set">
+        <item quantity="one">%1$s · %2$d kohde · EI LÄHETETTY</item>
+        <item quantity="other">%1$s · %2$d kohdetta · EI LÄHETETTY</item>
+    </plurals>
+    <string name="card_sending">%1$s · ↑ %2$s · lähetetään…</string>
+    <string name="card_queued">%1$s · ↑ %2$s · odottaa yhteyttä (Data Sync)</string>
+    <string name="card_confirmed">%1$s · ↑ %2$s ✓ %3$s</string>
+    <string name="card_in_feed">%1$s · ↑ %2$s</string>
+    <string name="card_not_confirmed">%1$s · ! %2$s ei vahvistanut</string>
+    <string name="card_changed">%1$s · siirretty vain tässä · syötteessä %2$s</string>
+    <string name="card_removing">Poistetaan %1$s syötteestä %2$s…</string>
+    <string name="card_may_still_have">Syötteessä %2$s voi yhä olla %1$s</string>
+    <string name="card_removed">%1$s poistettu</string>
+    <string name="card_removed_from">%1$s poistettu syötteestä %2$s ✓</string>
+    <string name="card_removed_by_feed">%1$s poistettiin syötteestä %2$s</string>
+    <string name="card_left">%1$s poistui kartaltasi</string>
+    <string name="card_left_in">%1$s poistui kartaltasi · syötteessä %2$s se voi olla yhä</string>
+    <string name="card_handed">%1$s · luovutettu ✓</string>
+    <plurals name="card_roles">
+        <item quantity="one">%1$s · → %2$s · %3$d puhelin · ei kuittausta</item>
+        <item quantity="other">%1$s · → %2$s · %3$d puhelinta · ei kuittausta</item>
+    </plurals>
+    <string name="card_locked">⊘ %1$s ei enää ota muutoksiasi. Sen omistaja pitää sen ajan tasalla.</string>
+    <string name="send_to">Lähetä…</string>
+    <string name="usual_chip">↑ %1$s</string>
+    <string name="usual_chip_role">→ %1$s</string>
+    <string name="send_not_in_it">Pyydä johtajaasi lisäämään sinut syötteeseen %1$s.</string>
+    <string name="send_no_data_sync">Data Sync ei ole ladattuna tässä puhelimessa.</string>
+    <string name="send_two_feeds">Kahdella palvelimella on syöte %1$s: valitse oikea Lähetä…-valikosta.</string>
+    <string name="send_nobody_online">Kukaan roolissa %1$s ei ole nyt verkossa. Syöte tavoittaa myöhemminkin.</string>
+    <string name="send_offline">TAK-palvelimeen ei ole yhteyttä: rooli tavoittaa vain nyt verkossa olevat puhelimet.</string>
+    <string name="send_in_a_feed">Syötteessä %1$s. Kaikilla syötteen %1$s tilaajilla on se. Siirrä näin: Kumoa, Palauta, lähetä.</string>
+    <string name="send_not_sent">Ei lähetetty: %1$s ei nyt ota sitä vastaan.</string>
+    <string name="send_not_sent_again">Ei lähetetty uudelleen: syöte ei nyt ota sitä vastaan.</string>
+    <string name="send_title">Lähetä · %1$s</string>
+    <plurals name="send_title_many">
+        <item quantity="one">%1$d merkki</item>
+        <item quantity="other">%1$d merkkiä</item>
+    </plurals>
+    <string name="send_where">↑ syötteessä %1$s</string>
+    <string name="send_hand_to">Luovuta</string>
+    <string name="send_feeds">Syötteet</string>
+    <string name="send_roles">Roolit · vain nyt verkossa olevat puhelimet</string>
+    <string name="send_unit_feed">yksikön syöte</string>
+    <string name="send_other_feeds">Muut syötteet (%1$d)</string>
+    <plurals name="send_online">
+        <item quantity="one">%1$d verkossa</item>
+        <item quantity="other">%1$d verkossa</item>
+    </plurals>
+    <string name="send_no_feed">Ei syötettä, johon voit lähettää. Pyydä johtajaasi lisäämään sinut johonkin.</string>
+    <string name="send_no_feed_named">Ei syötettä, johon voit lähettää. Pyydä johtajaasi lisäämään sinut syötteeseen %1$s.</string>
+    <string name="send_open_data_sync">Avaa Data Sync</string>
+    <string name="send_usual_feed">yksikön tavallinen · säilyy myöhemmille</string>
+    <string name="send_usual_role">yksikön tavallinen · nyt verkossa olevat puhelimet</string>
+    <string name="send_last_enemy">viimeksi vihollismerkeille</string>
+    <string name="send_last_friendly">viimeksi omille merkeille</string>
+    <string name="send_last_neutral">viimeksi neutraaleille merkeille</string>
+    <string name="send_update">%1$s · päivitys</string>
+    <string name="send_alternative">Lähetä: %1$s</string>
+    <string name="send_short_not_in_it">et ole siinä</string>
+    <string name="send_short_no_data_sync">ei Data Syncia</string>
+    <string name="send_short_two_feeds">kahdella palvelimella</string>
+    <string name="send_short_offline">ei yhteyttä</string>
+    <string name="send_short_in_a_feed">jo syötteessä %1$s</string>
+    <string name="put_back">Palauta</string>
+    <string name="card_moved_back">%1$s siirretty takaisin</string>
+    <plurals name="undo_set_title">
+        <item quantity="one">Kumoa · %1$s · %2$d kohde</item>
+        <item quantity="other">Kumoa · %1$s · %2$d kohdetta</item>
+    </plurals>
+    <plurals name="undo_all">
+        <item quantity="one">Kumoa kaikki %1$d</item>
+        <item quantity="other">Kumoa kaikki %1$d</item>
+    </plurals>
+    <string name="undo_last">viimeisin</string>
+    <string name="undo_title">Kumoa · %1$s</string>
+    <string name="undo_feed_loses">↑ %1$s · poistuu kaikilta syötteen %1$s tilaajilta</string>
+    <string name="undo_queued">Jos se oli jo jonossa, %1$s voi silti saada sen.</string>
+    <string name="undo_data_sync_asks">Data Sync kysyy vielä kerran.</string>
+    <string name="undo_remove_from">Poista syötteestä %1$s</string>
+    <plurals name="undo_roles_delete">
+        <item quantity="one">→ %1$s · %2$d verkossa oleva puhelin saa poiston; verkon ulkopuolella oleva pitää sen, kunnes se vanhenee</item>
+        <item quantity="other">→ %1$s · %2$d verkossa olevaa puhelinta saa poiston; verkon ulkopuolella olevat pitävät sen, kunnes se vanhenee</item>
+    </plurals>
+    <plurals name="undo_remove_phones">
+        <item quantity="one">Poista %1$d puhelimesta (%2$s)</item>
+        <item quantity="other">Poista %1$d puhelimesta (%2$s)</item>
+    </plurals>
+    <string name="undo_remove_both">Poista: %1$s ja %2$s</string>
+    <string name="undo_feed_gets_old">↑ %1$s saa myös vanhan paikan</string>
+    <string name="undo_move_back">Siirrä %1$s takaisin</string>
+    <string name="undo_never_removes">Tämän puhelimen Data Sync ei koskaan poista syötteistä. %1$s ja sen tilaajat pitävät kohteen %2$s.</string>
+    <string name="undo_ask_owner">Pyydä syötteen %1$s omistajaa poistamaan se.</string>
+    <string name="undo_map_only">Poista vain omalta kartaltani</string>
+    <string name="lock_title">⊘ %1$s ei enää ota muutoksiasi</string>
+    <string name="lock_owner">Sen omistaja pitää sen ajan tasalla.</string>
+    <string name="card_removing_off">Syötteistä poistaminen on nyt pois päältä tässä puhelimessa</string>
+    <string name="description">Kuvaus</string>
+    <string name="description_seen">Kaikki, joille lähetät sen, näkevät tämän.</string>
+    <string name="discard_description">Hylätäänkö kuvaus?</string>
+    <string name="discard_changes">Hylätäänkö muutokset?</string>
+    <string name="keep">Säilytä</string>
+    <string name="discard">Hylkää</string>
+    <string name="save">Tallenna</string>
+    <string name="edit_not_sent">Muokkaa · ei lähetetty</string>
+    <string name="edit_in">Muokkaa · ↑ syötteessä %1$s</string>
+    <string name="edit_updates">Tallennus päivittää syötteen %1$s kaikille</string>
+    <string name="edit_resends">Tallennus lähettää uudelleen nyt verkossa oleville puhelimille (%1$s)</string>
+    <string name="edit_position">Sijainti · siirrä napauttamalla ›</string>
+    <string name="edit_moved">Sijainti · siirretty %1$s ›</string>
+    <string name="edit_copy">Muokkaa kopiota</string>
+    <string name="card_edit_waits">Muokkaus odottaa, kunnes %1$s on vastaanottanut sen.</string>
+    <plurals name="edit_set_title">
+        <item quantity="one">Muokkaa · %1$s · %2$d kohde</item>
+        <item quantity="other">Muokkaa · %1$s · %2$d kohdetta</item>
+    </plurals>
 </resources>

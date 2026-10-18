@@ -28,7 +28,10 @@ dependencies {
 }
 
 // The tests read the contract's fixtures, so a change to them runs the tests again.
-tasks.test { inputs.dir(rootProject.file("contract/inbox")) }
+tasks.test {
+    inputs.dir(rootProject.file("contract/inbox"))
+    inputs.dir(rootProject.file("contract/feed-change"))
+}
 
 tasks.jacocoTestCoverageVerification {
     setOnlyIf { true } // no test run means 0% coverage, not a skipped check

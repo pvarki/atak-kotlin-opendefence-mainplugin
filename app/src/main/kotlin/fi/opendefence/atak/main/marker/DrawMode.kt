@@ -45,19 +45,23 @@ internal class DrawMode(
     /** Whether draw mode is on: the map's touches are its own. */
     val active: Boolean get() = overlay != null
 
+    // Told when draw mode ends without a place: Cancel, BACK, or another start.
+    private var onCancel: (() -> Unit)? = null
+
     /**
      * [onPlace] gets the position, and the heading and speed when the user swiped. Without [speeds], a swipe only says
-     * which way the mark faces, e.g. an observation post.
+     * which way the mark faces, e.g. an observation post. [onCancel] hears when it ends with no place.
      */
     fun start(
         sidc: String,
         airborne: Boolean,
         speeds: Boolean = true,
         prompt: Int? = null,
+        onCancel: (() -> Unit)? = null,
         onPlace: (GeoPoint, Int?, Speed?) -> Unit,
     ) {
         stop()
-        engine.dock.clear(MapDock.Slot.HANDOFF) // the map's touches are draw mode's now
+        this.onCancel = onCancel
         val map = MapView.getMapView()
         val host = look.mapHost() ?: return
         val view = Overlay(map, sidc, airborne, speeds, onPlace)
@@ -66,6 +70,7 @@ internal class DrawMode(
         map.addOnKeyListener(back)
         val text = prompt ?: if (speeds) R.string.draw_prompt else R.string.draw_prompt_facing
         TextContainer.getInstance().displayPrompt(context.getString(text))
+        engine.busyChanged() // the map's touches are draw mode's now
     }
 
     fun stop() {
@@ -74,6 +79,8 @@ internal class DrawMode(
         MapView.getMapView()?.removeOnKeyListener(back)
         (view.parent as? ViewGroup)?.removeView(view)
         TextContainer.getInstance().closePrompt()
+        engine.busyChanged()
+        onCancel?.also { onCancel = null }?.invoke()
     }
 
     private inner class Overlay(
@@ -166,6 +173,7 @@ internal class DrawMode(
             val faces = swiping && !speeds
             val to = if (speed?.moving == true || faces) engine.groundAt(onMap(finger)) else null
             val heading = to?.let { bearingDegrees(at.latitude, at.longitude, it.latitude, it.longitude) }
+            onCancel = null
             stop()
             // A swipe off the globe has no heading: the mark is placed, without movement.
             onPlace(at, heading, speed.takeIf { heading != null || it?.moving == false })

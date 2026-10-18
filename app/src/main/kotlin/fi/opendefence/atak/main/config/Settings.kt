@@ -6,6 +6,7 @@ import com.atakmap.android.maps.MapView
 import com.atakmap.android.navigation.views.loadout.LoadoutManager
 import fi.opendefence.atak.main.core.PluginLog
 import fi.opendefence.atak.main.core.config.Setup
+import fi.opendefence.atak.main.core.inbox.AlertPrefs
 import fi.opendefence.atak.main.core.inbox.InboxPrefs
 import fi.opendefence.atak.main.core.item.isMarkName
 import fi.opendefence.atak.main.core.orbat.Orbat
@@ -165,6 +166,31 @@ internal class Settings(
 
     fun setInboxSent(text: String) = prefs.edit().putString(INBOX_SENT, text).apply()
 
+    /** My marks and where each went, as `:core`'s MyMarksText writes them; never sent anywhere. */
+    fun myMarks(): String? = string(MY_MARKS)
+
+    fun setMyMarks(text: String) = prefs.edit().putString(MY_MARKS, text).apply()
+
+    /** How each alert reaches me, by its local key, as `:core`'s AlertPrefs writes them: this device's own choice. */
+    fun alertValues(): Map<String, String?> = AlertPrefs.KEYS.associateWith { string(it) }
+
+    fun setAlertValues(values: Map<String, String>) {
+        val edit = prefs.edit()
+        values.forEach { (key, value) -> edit.putString(key, value) }
+        edit.apply()
+    }
+
+    /** The target used last for each identity, as `:core`'s LastUsed writes it; never sent anywhere. */
+    fun lastUsed(): String? = string(LAST_USED)
+
+    fun setLastUsed(text: String) = prefs.edit().putString(LAST_USED, text).apply()
+
+    /**
+     * Whether Data Sync asks before it removes a mark from a feed: its own preference, only ever read. Its 'never
+     * remove' button turns it off for good; a value of another class reads as asking.
+     */
+    fun dataSyncAsksToRemove(): Boolean = read(true) { prefs.getBoolean(DATA_SYNC_REMOVAL_PROMPT, true) }
+
     /** Whether ODMain has put the Inbox on the toolbar once; after that, the toolbar is the user's. */
     fun inboxPinned(): Boolean = read(false) { prefs.getBoolean(INBOX_PINNED, false) }
 
@@ -213,9 +239,14 @@ internal class Settings(
         const val INBOX_READ = "${LOCAL}inbox_read"
         const val INBOX_SENT = "${LOCAL}inbox_sent"
         const val INBOX_PINNED = "${LOCAL}inbox_pinned"
+        const val MY_MARKS = "${LOCAL}my_marks"
+        const val LAST_USED = "${LOCAL}send_last"
 
         // ATAK's own preference, and the role ATAK reads it as when unset.
         const val ATAK_ROLE = "atakRoleType"
         const val DEFAULT_ROLE = "Team Member"
+
+        // Data Sync's own, in ATAK's preferences: ODMain never writes it.
+        const val DATA_SYNC_REMOVAL_PROMPT = "datasyncDisplayRemovalPrompt"
     }
 }

@@ -109,7 +109,7 @@ with its own `provider` and `key`.
 | `hae`                     | no       | height above the ellipsoid, metres with 1 place, `-100000`–`100000`       |
 | `ce`                      | no       | circular error, metres with 1 place, `0`–`100000`                         |
 | `time`                    | yes      | when the mark was last updated, epoch milliseconds                        |
-| `own`                     | yes      | `1` if ODMain placed it on this device since ODMain started, else `0`     |
+| `own`                     | yes      | `1` if it is one of the marks ODMain placed on this device, else `0`      |
 | `owner`, `unit`, `n`, `a` | no       | `o`, `u`, `n` and `a` of its `<__odmain>` detail, validated (`README.md`) |
 
 This is the mark as the user saw it at the tap. Its uid proves nothing about who placed it: any enrolled user can

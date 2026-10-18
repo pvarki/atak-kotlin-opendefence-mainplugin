@@ -1,7 +1,13 @@
 package fi.opendefence.atak.main.core.inbox
 
-/** What may interrupt, weakest first (owner question 3): an urgent request that needs me, or a CLOSE enemy. */
+/**
+ * What may interrupt, weakest first (owner question 3): something new in a feed, a change to a mark of mine, an enemy
+ * near me or in my unit's area, an urgent request that needs me, or a CLOSE enemy. A merged alert names the strongest.
+ */
 enum class Level {
+    FEED,
+    MY_MARK,
+    NEAR,
     URGENT,
     CLOSE,
 }
@@ -27,9 +33,10 @@ data class Alert(
 
 /**
  * Keeps interruptions rare. At most one per [WINDOW_MS]: offers within a window are held, the strongest winning, and
- * fire as one merged alert ('3 close enemy') once [due] at its end. Nothing for [GRACE_MS] after start-up, while a sync
- * fills the map; then at most one alert for all of it, a banner without a buzz. No buzz turns a buzz into a banner.
- * Times are monotonic milliseconds (elapsedRealtime), so changing the clock changes nothing. Not thread-safe.
+ * fire as one merged alert ('3 close enemy') once [due] at its end; it buzzes when any offer held asked for a buzz.
+ * Nothing for [GRACE_MS] after start-up, while a sync fills the map; then at most one alert for all of it, a banner
+ * without a buzz. No buzz turns a buzz into a banner. Times are monotonic milliseconds (elapsedRealtime), so changing
+ * the clock changes nothing. Not thread-safe.
  */
 class AlertGate(
     /** When ODMain started, elapsedRealtime. */
@@ -39,18 +46,29 @@ class AlertGate(
     private var held: Level? = null
     private var count = 0
     private var fromGrace = false
+    private var buzz = false
 
-    /** Offers an alert of [level] at [now]; [quiet] while No buzz is on. */
+    /** Offers an alert of [level] at [now]; [quiet] while No buzz is on; [banner] when it asks for no buzz. */
     fun offer(
         level: Level,
         now: Long,
         quiet: Boolean,
+        banner: Boolean = false,
     ): Alert {
         held = held?.let { maxOf(it, level) } ?: level
         count++
+        if (!banner) buzz = true
         if (grace(now)) fromGrace = true
         return due(now, quiet) ?: Alert(Action.NONE, level, 0)
     }
+
+    /** Offers an alert of [level] as the Alerts sheet sets it, [delivery]: nothing at all, null, when it is list only. */
+    fun offer(
+        level: Level,
+        delivery: Delivery,
+        now: Long,
+        quiet: Boolean,
+    ): Alert? = if (delivery == Delivery.LIST) null else offer(level, now, quiet, banner = delivery == Delivery.BANNER)
 
     /** The alert held, if its window or the grace is over at [now]: then it fires, and a new window starts. */
     fun due(
@@ -59,11 +77,12 @@ class AlertGate(
     ): Alert? {
         val level = held ?: return null
         if (grace(now) || windowEnd?.let { now < it } == true) return null
-        val alert = Alert(if (quiet || fromGrace) Action.BANNER_ONLY else Action.BUZZ_AND_BANNER, level, count)
+        val alert = Alert(if (quiet || fromGrace || !buzz) Action.BANNER_ONLY else Action.BUZZ_AND_BANNER, level, count)
         windowEnd = now + WINDOW_MS
         held = null
         count = 0
         fromGrace = false
+        buzz = false
         return alert
     }
 

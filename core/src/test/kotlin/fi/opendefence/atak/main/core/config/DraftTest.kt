@@ -3,6 +3,7 @@ package fi.opendefence.atak.main.core.config
 import fi.opendefence.atak.main.core.orbat.Orbat
 import fi.opendefence.atak.main.core.palette.Palette
 import fi.opendefence.atak.main.core.relevance.STALE_HOURS_DEFAULT
+import fi.opendefence.atak.main.core.send.SendTo
 import fi.opendefence.atak.main.core.symbol.Echelon
 import fi.opendefence.atak.main.core.symbol.Identity
 import fi.opendefence.atak.main.core.symbol.MilSymbol
@@ -186,6 +187,16 @@ class DraftTest {
         assertEquals(168, week.toPublish(accepted, null, 300, "OMEGA", "new12345")?.staleHours)
         assertSame(week, week.edit(state("1K").copy(meta = accepted.meta, staleHours = 168)), "a meta is not an edit")
         assertEquals(168, Draft(5, null, accepted.copy(staleHours = 168)).setup.staleHours, "nor is it lost with the meta")
+    }
+
+    @Test
+    fun `usual targets are one change, kept to the publish`() {
+        val targets = SendTo.parse("*|feed|OBS", state("1K").orbat)!!
+        val sending = draft.edit(state("1K").copy(sendTo = targets))
+        assertEquals(1, sending.changes(state("1K")))
+        assertEquals(0, sending.changes(state("1K").copy(sendTo = targets)))
+        assertSameDraft(sending, Draft.parse(sending.format()))
+        assertEquals(targets, sending.toPublish(accepted, null, 300, "OMEGA", "new12345")?.sendTo)
     }
 
     @Test

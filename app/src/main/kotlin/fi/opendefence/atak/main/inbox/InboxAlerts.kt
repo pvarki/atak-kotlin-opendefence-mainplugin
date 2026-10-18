@@ -19,7 +19,11 @@ import fi.opendefence.atak.main.core.PluginLog
 import fi.opendefence.atak.main.core.inbox.Action
 import fi.opendefence.atak.main.core.inbox.Alert
 import fi.opendefence.atak.main.core.inbox.AlertGate
+import fi.opendefence.atak.main.core.inbox.AlertPrefs
 import fi.opendefence.atak.main.core.inbox.Band
+import fi.opendefence.atak.main.core.inbox.Category
+import fi.opendefence.atak.main.core.inbox.Delivery
+import fi.opendefence.atak.main.core.inbox.FeedEdit
 import fi.opendefence.atak.main.core.inbox.Level
 import fi.opendefence.atak.main.core.inbox.Notice
 import fi.opendefence.atak.main.core.inbox.Report
@@ -29,10 +33,12 @@ import fi.opendefence.atak.main.marker.MapDock
 import fi.opendefence.atak.main.marker.MarkerEngine
 
 /**
- * What interrupts (owner question 3): only a close enemy, or a request that needs me, and only through the gate, at
- * most once per 10 s, nothing in the first 20 s. Then the long-short-long vibration, unless No buzz is on, and a silent
- * banner under the toolbar, which waits while a sheet, draw mode, the pen or the firing-area editor has the screen.
- * Never a sound, an Android notification or a screen wake.
+ * What interrupts, as the Alerts sheet sets each category and feed (Buzz, Banner or List only), and only through the
+ * gate, at most once per 10 s, nothing in the first 20 s: a close enemy and a request that needs me buzz by default;
+ * a new enemy near me or in my unit's area, something new in a feed and a change to my marks are banners. A buzz is
+ * the long-short-long vibration, unless No buzz is on, with a silent banner under the toolbar, which waits while a
+ * sheet, draw mode, the pen or the firing-area editor has the screen. Never a sound, an Android notification or a
+ * screen wake.
  */
 internal class InboxAlerts(
     private val context: Context,
@@ -47,12 +53,17 @@ internal class InboxAlerts(
     private val open: (String) -> Unit,
     /** A merged banner was tapped: open the Inbox. */
     private val openInbox: () -> Unit,
+    /** How each category and feed alerts now. */
+    private val prefs: () -> AlertPrefs,
 ) {
     private val look = engine.look
     private val dock = engine.dock
     private val gate = AlertGate(SystemClock.elapsedRealtime())
     private val buzz = Buzz(context)
     private var lastKey: String? = null
+
+    // The feed items offered since the last banner, by feed: '37 new from feeds · RECON 30 · PLAN 7'.
+    private val fromFeeds = LinkedHashMap<String, Int>()
     private var banner: View? = null
     private var shownAt = 0L
 
@@ -65,7 +76,7 @@ internal class InboxAlerts(
                 val now = SystemClock.elapsedRealtime()
                 gate.due(now, quiet())?.let(::act)
                 held?.let { (alert, at) -> if (!busy()) release(alert, at, now) }
-                if (gate.holding || held != null) MapView.getMapView()?.postDelayed(this, CHECK_MS)
+                if (waiting()) MapView.getMapView()?.postDelayed(this, CHECK_MS)
             }
         }
 
@@ -82,8 +93,20 @@ internal class InboxAlerts(
         key: String,
         level: Level,
     ) {
+        val feed = if (level == Level.FEED) watcher.tags[key]?.feed else null
+        val prefs = prefs()
+        val delivery =
+            when (level) {
+                Level.CLOSE -> prefs[Category.CLOSE]
+                Level.URGENT -> prefs[Category.REQUESTS]
+                Level.NEAR -> prefs[Category.NEAR]
+                Level.MY_MARK -> prefs[Category.MY_MARKS]
+                Level.FEED -> feed?.let(prefs::feed) ?: return // a feed item alerts only once a notice named its feed
+            }
+        val alert = gate.offer(level, delivery, SystemClock.elapsedRealtime(), quiet()) ?: return // list only
         lastKey = key
-        act(gate.offer(level, SystemClock.elapsedRealtime(), quiet()))
+        feed?.let { fromFeeds[it] = (fromFeeds[it] ?: 0) + 1 }
+        act(alert)
         schedule()
     }
 
@@ -94,11 +117,13 @@ internal class InboxAlerts(
         held = null
     }
 
+    private fun waiting(): Boolean = gate.holding || held != null
+
     private fun quiet(): Boolean = settings.inboxQuietUntil(System.currentTimeMillis()) != null
 
     private fun schedule() {
         MapView.getMapView()?.removeCallbacks(check)
-        if (gate.holding || held != null) MapView.getMapView()?.postDelayed(check, CHECK_MS)
+        if (waiting()) MapView.getMapView()?.postDelayed(check, CHECK_MS)
     }
 
     private fun act(alert: Alert) {
@@ -126,9 +151,21 @@ internal class InboxAlerts(
     private fun show(alert: Alert) {
         val unread = watcher.inbox.unread()
         val one = lastKey?.takeIf { key -> alert.count == 1 && unread.any { it.key == key } }
-        val close = unread.filterIsInstance<Report>().filter { it.band == Band.CLOSE && it.standing == Standing.LIVE }
+        val live = unread.filterIsInstance<Report>().filter { it.standing == Standing.LIVE }
+        val close = live.filter { it.band == Band.CLOSE }
+        val near = live.filter { it.band == Band.NEAR || it.band == Band.AREA }
+        val feeds = fromFeeds.entries.sortedByDescending { it.value }
+        fromFeeds.clear()
         val view =
             when {
+                alert.level == Level.FEED -> {
+                    feedBanner(alert, feeds)
+                }
+
+                alert.level == Level.MY_MARK -> {
+                    mineBanner(alert)
+                }
+
                 one != null -> {
                     single(one)
                 }
@@ -143,10 +180,24 @@ internal class InboxAlerts(
                     )
                 }
 
+                alert.level == Level.NEAR && near.size == 1 -> {
+                    single(near[0].key)
+                }
+
+                alert.level == Level.NEAR && near.size > 1 -> {
+                    merged(context.resources.getQuantityString(R.plurals.inbox_near_enemy, near.size, near.size))
+                }
+
                 else -> {
                     null
                 }
             } ?: return
+        put(view)
+        log.info("inbox banner shown")
+    }
+
+    // [view] in the banner slot for its time, in place of any other.
+    private fun put(view: View) {
         banner?.let { dock.clear(MapDock.Slot.BANNER, it) }
         banner = view
         shownAt = SystemClock.uptimeMillis()
@@ -155,7 +206,6 @@ internal class InboxAlerts(
             removeCallbacks(hide)
             postDelayed(hide, SHOW_MS)
         }
-        log.info("inbox banner shown")
     }
 
     private fun single(key: String): View? {
@@ -192,7 +242,44 @@ internal class InboxAlerts(
         }
     }
 
-    private fun merged(title: String): View = card(title, "", null, null, openInbox)
+    private fun merged(
+        title: String,
+        line: String = "",
+    ): View = card(title, line, null, null, tap = openInbox)
+
+    // One item new or changed in a feed, or 'n new from feeds · RECON 30 · PLAN 7'.
+    private fun feedBanner(
+        alert: Alert,
+        feeds: List<Map.Entry<String, Int>>,
+    ): View? {
+        val total = feeds.sumOf { it.value }
+        val item = lastKey?.let { key -> watcher.feeds.rows(emptySet()).firstOrNull { it.key == key && it.unread } }
+        if (alert.count > 1 || total > 1 || item == null) {
+            if (total == 0 || (total == 1 && item == null)) return null // the one item was read meanwhile: nothing to say
+            val by = feeds.take(TOP_FEEDS).joinToString(SEPARATOR) { "${it.key} ${it.value}" }
+            return merged(context.resources.getQuantityString(R.plurals.inbox_new_from_feeds, total, total), by)
+        }
+        val feed = watcher.tags[item.key]?.feed.orEmpty()
+        val what = context.getString(if (item.edit == FeedEdit.CHANGED) R.string.inbox_changed_in else R.string.inbox_new_in, feed)
+        val near =
+            watcher.inbox
+                .find(item.key)
+                ?.let { it as? Report }
+                ?.let(text::distance)
+                ?.takeIf { it.isNotEmpty() }
+        val line = listOfNotNull(near, text.age(item.since, System.currentTimeMillis())).joinToString(SEPARATOR)
+        return card(text.title(item.sighting) + SEPARATOR + what, line, null, text.icon(item.sighting, look.dp(ICON_DP))) { open(item.key) }
+    }
+
+    // A change to a mark of mine by someone else, or 'n changes to your marks'.
+    private fun mineBanner(alert: Alert): View? {
+        val notices = watcher.feeds.mine().filter { it.unread }
+        if (notices.isEmpty()) return null
+        val one = notices.firstOrNull { it.uid == lastKey }?.takeIf { alert.count == 1 }
+        if (one == null) return merged(context.resources.getQuantityString(R.plurals.inbox_mine_changes, notices.size, notices.size))
+        val line = listOfNotNull(text.by(one.by), text.age(one.at, System.currentTimeMillis())).joinToString(SEPARATOR)
+        return card(text.mine(one), line, null, null) { open(one.uid) }
+    }
 
     // A map card under the toolbar: the body flies or opens, ✕ hides it and leaves the badge. Taps within half a
     // second of it appearing are not for it.
@@ -201,6 +288,8 @@ internal class InboxAlerts(
         line: String,
         second: String?,
         icon: Drawable?,
+        /** A chip's label before ✕, e.g. Send to…, which does what a tap on the body does. */
+        action: String? = null,
         tap: () -> Unit,
     ): View {
         val guard = { action: () -> Unit ->
@@ -230,6 +319,16 @@ internal class InboxAlerts(
                 )
             }
             addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = look.dp(12) })
+            action?.let { label ->
+                addView(
+                    look.chip(label, {
+                        guard {
+                            hideNow()
+                            tap()
+                        }
+                    }),
+                )
+            }
             addView(close)
             setOnClickListener(
                 object : View.OnClickListener {
@@ -265,7 +364,8 @@ internal class InboxAlerts(
     private companion object {
         const val CHECK_MS = 1_000L
         const val SHOW_MS = 15_000L
-        const val GUARD_MS = 500L
+        const val GUARD_MS = 600L
+        const val TOP_FEEDS = 3
         const val STALE_BANNER_MS = 2 * 60_000L
         const val ICON_DP = 32
         const val TARGET_DP = 44 // gloves
