@@ -358,13 +358,18 @@
         <item quantity="other">%1$d d</item>
     </plurals>
     <string name="not_sent">NOT SENT</string>
-    <!-- A mark's second label line on the map, "12 min ago · Feed RECON". -->
+    <!-- A mark's second label line on the map, "12 min ago · Stale · Local · sent to HQ by OPEMU1"; "by" is R.string.by. -->
     <string name="label_ago">%1$s ago</string>
+    <string name="label_stale">Stale</string>
     <string name="label_sent_to">Sent to %1$s</string>
-    <string name="label_feed">Feed %1$s</string>
+    <string name="label_feed">Feed: %1$s</string>
     <string name="label_in_feed">In a feed</string>
     <string name="label_handed">Handed on</string>
     <string name="label_local">Local</string>
+    <plurals name="label_sent_by">
+        <item quantity="one">sent to %1$s by %2$s</item>
+        <item quantity="other">sent to %1$s by %2$s</item>
+    </plurals>
     <!-- Hand-off to a family plugin (contract/IN-ATAK.md). A provider's label goes in as it came, uninflected. -->
     <string name="handoff_language">en</string>
     <string name="opening">Opening %1$s…</string>

@@ -3,6 +3,7 @@ package fi.opendefence.atak.main.core.inbox
 import fi.opendefence.atak.main.core.inbox.Author.How
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 class AuthorTest {
     private val alfa = "ANDROID-alfa"
@@ -107,5 +108,25 @@ class AuthorTest {
         assertEquals(Author(How.BY, Who(null)), of(point.copy(parentUid = alfa, parentCallsign = "x".repeat(Author.MAX_NAME + 1))))
         val longest = "x".repeat(Author.MAX_NAME)
         assertEquals(Author(How.BY, Who(longest)), of(point.copy(parentUid = alfa, parentCallsign = longest)))
+    }
+
+    @Test
+    fun `a map label names only a plain by, never you or the last publisher`() {
+        assertEquals("ALFA-2", Author(How.BY, Who("ALFA-2"), sentBy = Who("HQ")).byName)
+        assertNull(Author(How.BY, Who(null)).byName, "unknown")
+        assertNull(Author(How.PUBLISHED_BY, Who("HQ")).byName, "Data Sync rewrites it at every publish")
+        assertNull(Author(How.YOU).byName)
+        assertNull(Author(How.NONE).byName)
+    }
+
+    @Test
+    fun `a copy's sender is its parent, named as the author is, whoever owns it`() {
+        assertEquals("HQ", Author.sender(point.copy(owner = "ALFA-2", parentUid = hq, contacts = contacts)))
+        assertEquals("ALFA-2", Author.sender(point.copy(owner = "ALFA-2", parentUid = alfa, contacts = contacts)), "the owner sent it")
+        assertEquals("OPEMU1", Author.sender(point.copy(owner = "ALFA-2", parentUid = "ANDROID-o", parentCallsign = "OPEMU1")))
+        assertNull(Author.sender(point.copy(owner = "ALFA-2", parentUid = "ANDROID-o")), "no name to say, and never the owner's")
+        assertNull(Author.sender(point.copy(mine = true, parentUid = hq, contacts = contacts)), "mine")
+        assertNull(Author.sender(point.copy(parentUid = "bad uid", parentCallsign = "HQ")), "a bad uid counts as none")
+        assertNull(Author.sender(point.copy(parentCallsign = "HQ")))
     }
 }

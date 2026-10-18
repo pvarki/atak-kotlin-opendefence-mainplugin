@@ -356,13 +356,18 @@
         <item quantity="other">%1$d vrk</item>
     </plurals>
     <string name="not_sent">EI LÄHETETTY</string>
-    <!-- Merkin toinen nimirivi kartalla, "12 min sitten · Syöte RECON". -->
+    <!-- Merkin toinen nimirivi kartalla, "12 min sitten · Vanhentunut · Paikallinen · OPEMU1 lähetti roolille HQ". -->
     <string name="label_ago">%1$s sitten</string>
+    <string name="label_stale">Vanhentunut</string>
     <string name="label_sent_to">Lähetetty: %1$s</string>
-    <string name="label_feed">Syöte %1$s</string>
+    <string name="label_feed">Syöte: %1$s</string>
     <string name="label_in_feed">Syötteessä</string>
     <string name="label_handed">Luovutettu</string>
     <string name="label_local">Paikallinen</string>
+    <plurals name="label_sent_by">
+        <item quantity="one">%2$s lähetti roolille %1$s</item>
+        <item quantity="other">%2$s lähetti rooleille %1$s</item>
+    </plurals>
     <!-- Luovutus perheen liitännäiselle (contract/IN-ATAK.md). Tarjoajan nimi näytetään taivuttamatta. -->
     <string name="handoff_language">fi</string>
     <string name="opening">Avataan: %1$s…</string>

@@ -1,6 +1,7 @@
 package fi.opendefence.atak.main.core.item
 
 import fi.opendefence.atak.main.core.config.ConfigText
+import fi.opendefence.atak.main.core.send.Roles
 import fi.opendefence.atak.main.core.symbol.COUNTS
 
 /** Quick SALUTE activity of an observed unit. */
@@ -43,12 +44,20 @@ data class Observation(
  */
 object OdmainDetail {
     const val NAME = "__odmain"
+
+    /**
+     * `r` on `obs`: the ATAK roles a copy was sent to, set only on the copy sent to the phones holding them. The sender's
+     * word, for the receiver's map label and nothing else; never part of the mark, so never sent on, and read apart from
+     * it: a malformed `r` is dropped alone, so a role a later ATAK adds never costs an older receiver the mark.
+     */
+    const val ROLES = "r"
     private const val VERSION = "1"
     private const val OBSERVATION = "obs"
     private const val REQUEST = "req"
     private const val ANSWER = "ans"
     private const val MAX_ATTRIBUTES = 16
     private const val MAX_VALUE_LENGTH = 64
+    private const val SEPARATOR = ","
 
     fun encode(request: Request): Map<String, String> =
         mapOf("v" to VERSION, "k" to REQUEST, "id" to request.id, "r" to request.topic.token, "t" to request.target)
@@ -106,6 +115,15 @@ object OdmainDetail {
         val unit = attributes["u"]?.let { it.takeIf(ConfigText::isId) ?: return null }
         return Observation(count, activity, heading, owner, unit)
     }
+
+    /** [roles], known ATAK roles each once, as [ROLES] carries them: comma-separated, e.g. `HQ,Medic`. */
+    fun encodeRoles(roles: List<String>): String {
+        require(roles.isNotEmpty() && roles.all(Roles::isRole) && roles.distinct() == roles) { "known roles, once each" }
+        return roles.joinToString(SEPARATOR)
+    }
+
+    /** The roles [text] names as [ROLES] carries them, or null unless each is a known ATAK role, once. */
+    fun decodeRoles(text: String): List<String>? = text.split(SEPARATOR).takeIf { it.all(Roles::isRole) && it.distinct() == it }
 
     /** [text] as a number in [range]: digits only, no sign, spaces or leading plus, and at most three of them. */
     internal fun number(

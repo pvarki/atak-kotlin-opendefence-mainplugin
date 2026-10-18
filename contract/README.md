@@ -62,9 +62,21 @@ mark no longer uses.
 | `h`       | no       | heading of movement, degrees true, `0`–`359`                                                         |
 | `o`       | no       | owner: the callsign of who drew and keeps the mark, 1–24 characters, no control or format characters |
 | `u`       | no       | unit: the ORBAT id the mark belongs to, `[A-Za-z0-9._-]{1,32}`                                       |
+| `r`       | no       | roles: the ATAK roles this copy was sent to, comma-separated, each once (see below)                  |
 
 Receivers ignore unknown attributes and reject the whole detail if a known one is malformed, if there are more than
 16 attributes, or if any value is longer than 64 characters.
+
+`r` (unrelated to `req`'s `r`, its topic) is set only on the copy ODMain sends straight to the phones holding an ATAK
+role, and names every role the mark went to, of `HQ`, `Team Lead`, `Forward Observer`, `RTO`, `Sniper`, `Medic` and
+`K9`, exactly so spelt and with no spaces around the commas. It is not part of the mark: a feed copy never has it, and a
+receiver keeps it for that copy's map label alone (`Local · sent to HQ by OPEMU1`), trusts it for nothing else and
+never sends it on. It is the one exception to the malformed-value rule above (the limits still hold): a malformed `r` is
+dropped alone and audited, and the rest of the detail is kept, so a role a later ATAK adds never costs a receiver built
+for an older one the mark. Fixtures
+(`…/item/OdmainDetailTest.kt`): `HQ`, `HQ,Medic` and `HQ,Team Lead,Forward Observer,RTO,Sniper,Medic,K9` are accepted;
+an empty value, `hq`, `HQ,`, `,HQ`, `HQ,HQ`, ` HQ`, `HQ, Medic`, `HQ;Medic`, `Team Member` and `Commander` are
+dropped.
 
 ## `<__odmain>`, kind `req` (request) and `ans` (answer)
 

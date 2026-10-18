@@ -108,7 +108,8 @@ internal class Sends(
 
     /**
      * Sends my marks [uids] to the phones holding [role] that are online now, at most [Roles.MAX_RECIPIENTS] per mark
-     * with those it went to before: each is recorded before it goes, so a later Undo reaches every one. How many went.
+     * with those it went to before: each is recorded before it goes, so a later Undo reaches every one. Each copy names
+     * every role the mark went to. How many went.
      */
     fun toRole(
         uids: List<String>,
@@ -123,7 +124,8 @@ internal class Sends(
             val before = mark.roles?.uids.orEmpty()
             val to = phones.filter { it in before } + phones.filter { it !in before }.take(Roles.MAX_RECIPIENTS - before.size)
             if (to.isEmpty() || !mine.change { it.sentToRoles(mark.uid, listOf(role), to, now) }) continue
-            if (engine.sendTo(mark.uid, to)) sent++
+            val roles = mine[mark.uid]?.roles?.roles ?: continue
+            if (engine.sendTo(mark.uid, to, roles)) sent++
             used(mark, Used(Target(TargetKind.ROLE, role)))
         }
         if (sent > 0) log.info("sent $sent marks to a role")

@@ -2,12 +2,16 @@ package fi.opendefence.atak.main.marker
 
 import android.content.Context
 import android.graphics.Color
+import com.atakmap.android.contact.Contacts
 import com.atakmap.android.drawing.mapItems.DrawingShape
 import com.atakmap.android.maps.MapItem
 import com.atakmap.android.maps.MapView
 import com.atakmap.android.maps.Marker
 import fi.opendefence.atak.main.R
 import fi.opendefence.atak.main.config.Settings
+import fi.opendefence.atak.main.core.inbox.Author
+import fi.opendefence.atak.main.core.inbox.AuthorFacts
+import fi.opendefence.atak.main.core.item.OdmainDetail
 import fi.opendefence.atak.main.core.relevance.Age
 import fi.opendefence.atak.main.core.relevance.AgeUnit
 import fi.opendefence.atak.main.core.relevance.LabelStatus
@@ -21,14 +25,15 @@ import fi.opendefence.atak.main.core.relevance.freshness
 import fi.opendefence.atak.main.core.relevance.lifetimeMs
 
 /**
- * The second label line of each ODMain point and plain area, `12 min ago · Feed RECON`, through `:core`'s one composer,
- * mine and others', on this device only and never sent (owner, 2026-10-18). A plain area's label, e.g. a firing area's,
- * is its centre marker's. An APP-6D area gets none: ATAK hides that label once it draws the graphic, at the first camera
- * move, so the line would vanish while the mark is still not sent. A line or a route has no marker whose label could
- * carry it (ATAK limit). So the card after Place is the only NOT SENT cue a line, a route or an APP-6D area has. ATAK
- * draws a label in one colour and one size, so the whole label takes the line's colour: amber while a mark of mine is
- * NOT SENT, purple for someone else's not known to be in a feed (LOCAL), grey once an observation is stale, when its
- * label also gives way first on a crowded map, else white.
+ * The second label line of each ODMain point and plain area, `<age> ago[ · Stale] · <status>[ · <origin>]`, e.g.
+ * `12 min ago · Local · sent to HQ by OPEMU1`, through `:core`'s one composer, mine and others', on this device only and
+ * never sent (owner, 2026-10-18). Someone else's is by the author the Inbox resolves, or, when its copy names the roles
+ * it was sent to in `__odmain r`, sent to them by the copy's sender. A plain area's label, e.g. a firing area's, is its centre marker's. An APP-6D area gets none:
+ * ATAK hides that label once it draws the graphic, at the first camera move, so the line would vanish while the mark is
+ * still not sent. A line or a route has no marker whose label could carry it (ATAK limit). So the card after Place is
+ * the only NOT SENT cue a line, a route or an APP-6D area has. ATAK draws a label in one colour and one size, so the
+ * whole label takes the line's colour: amber while a mark of mine is NOT SENT or someone else's is not known to be in
+ * a feed (Local), grey once an observation is stale, when its label also gives way first on a crowded map, else white.
  * Enemy marks age visibly (concept §5.1): hostile, unknown and neutral go stale after the lifetime the admin sets, a
  * day by default. ATAK has no supported way to fade the symbol itself, and keeps no summary across a restart, so the
  * lines go on again at start. Checked every half minute, and soon after my marks change, a feed notice comes or Data
@@ -55,6 +60,9 @@ internal class Summaries(
 
     /** What the label of the mark of this uid says after its age: mine from my marks, someone else's from the feeds. */
     var status: (String) -> LabelStatus = { LabelStatus.Local }
+
+    /** Whether the mark of this uid is mine: in my marks, or a uid this device sent. */
+    var mine: (String) -> Boolean = { false }
 
     /** The name ODMain shows for this provider plugin while it offers, for a mark handed to it. */
     var provider: (String) -> String? = { null }
@@ -91,8 +99,30 @@ internal class Summaries(
             val seen = mark.getMetaString(SEEN, null)?.toLongOrNull()
             val since = Summary.since(seen, mark.getMetaLong(UPDATED, 0L).takeIf { it > 0 })
             val state = since?.takeIf { ages(type) }?.let { freshness(it, now, lifetime) }
-            apply(label, Summary.of(status(mark.uid), state, type), since?.let { age(it, now) })
+            val status = status(mark.uid)
+            val roles = mark.getMetaString(ROLES, null)?.let(OdmainDetail::decodeRoles).orEmpty()
+            val facts = facts(mark, status)
+            val line = Summary.of(status, state, type, Author.of(facts).byName, Author.sender(facts), roles)
+            apply(label, line, since?.let { age(it, now) })
         }
+    }
+
+    // What the Inbox's author resolver needs of [item]: every fact the sender's word, its parent's contact name ATAK's.
+    private fun facts(
+        item: MapItem,
+        status: LabelStatus,
+    ): AuthorFacts {
+        val parent = item.getMetaString(PARENT_UID, null)
+        val name = parent?.let { Contacts.getInstance()?.getContactByUuid(it)?.name }
+        return AuthorFacts(
+            point = item is Marker,
+            mine = mine(item.uid),
+            fromFeed = status is LabelStatus.InFeed,
+            owner = item.getMetaString(OWNER, null),
+            parentUid = parent,
+            parentCallsign = item.getMetaString(PARENT_CALLSIGN, null),
+            contacts = if (parent != null && name != null) mapOf(parent to name) else emptyMap(),
+        )
     }
 
     // [line] on [label], [age] old when known.
@@ -101,11 +131,19 @@ internal class Summaries(
         line: SummaryLine,
         age: Age?,
     ) {
-        val text = listOfNotNull(age?.let { ago(it) }, words(line.status)).joinToString(SEP)
+        val stale = context.getString(R.string.label_stale).takeIf { line.stale }
+        val origin =
+            line.by?.let { by ->
+                if (line.sentTo.isEmpty()) {
+                    context.getString(R.string.by, by)
+                } else {
+                    context.resources.getQuantityString(R.plurals.label_sent_by, line.sentTo.size, Summary.roles(line.sentTo), by)
+                }
+            }
+        val text = listOfNotNull(age?.let { ago(it) }, stale, words(line.status), origin).joinToString(SEP)
         val colour =
             when (line.tone) {
                 Tone.AMBER -> AGING
-                Tone.PURPLE -> Look.LOCAL
                 Tone.GREY -> GREY
                 Tone.WHITE -> Color.WHITE
             }
@@ -134,9 +172,9 @@ internal class Summaries(
             LabelStatus.Local -> context.getString(R.string.label_local)
         }
 
-    // `Feed RECON`, or a feed Data Sync's catch-up did not name.
+    // `Feed: RECON`, or a feed Data Sync's catch-up did not name.
     private fun feed(name: String?): String =
-        name?.let { context.getString(R.string.label_feed, Summary.feed(it)) } ?: context.getString(R.string.label_in_feed)
+        name?.let { context.getString(R.string.label_feed, Summary.name(it)) } ?: context.getString(R.string.label_in_feed)
 
     // The points and plain areas ODMain drew, mine and others', each with the marker that draws its label.
     private fun labels(): List<Pair<MapItem, Marker>> =
@@ -155,6 +193,10 @@ internal class Summaries(
         const val KIND = "odmain.k"
         const val OBSERVATION = "obs"
         const val SEEN = "odmain.local.seen"
+        const val ROLES = "odmain.local.roles" // the roles its copy was sent to, as OdmainDetailHandler stored them
+        const val OWNER = "odmain.o"
+        const val PARENT_UID = "parent_uid" // ATAK's author
+        const val PARENT_CALLSIGN = "parent_callsign"
         const val UPDATED = "lastUpdateTime" // ATAK's own: when it took the mark in
         const val MILSYM = "milsym" // an APP-6D graphic's symbol
         const val PERIOD_MS = 30_000L
@@ -164,7 +206,7 @@ internal class Summaries(
     }
 }
 
-/** Amber: NOT SENT, on the card and as a mark's whole map label, and elsewhere what asks for a look. */
+/** Amber: NOT SENT, on the card and as a mark's whole map label, Local as a map label, and what asks for a look. */
 internal val AGING = Color.rgb(0xFF, 0xCC, 0x00)
 
 /** [age] as a mark's label tells it, e.g. `22 min`. */

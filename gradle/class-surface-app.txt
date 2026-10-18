@@ -648,6 +648,7 @@ com/atakmap/coremap/cot/event/CotDetail.childCount
 com/atakmap/coremap/cot/event/CotDetail.getAttribute
 com/atakmap/coremap/cot/event/CotDetail.getChild
 com/atakmap/coremap/cot/event/CotDetail.getElementName
+com/atakmap/coremap/cot/event/CotDetail.getFirstChildByName
 com/atakmap/coremap/cot/event/CotDetail.getInnerText
 com/atakmap/coremap/cot/event/CotDetail.setAttribute
 com/atakmap/coremap/cot/event/CotDetail.setInnerText

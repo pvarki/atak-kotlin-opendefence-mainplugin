@@ -1,5 +1,6 @@
 package fi.opendefence.atak.main.core.item
 
+import fi.opendefence.atak.main.core.send.Roles
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -69,5 +70,26 @@ class OdmainDetailTest {
         assertFailsWith<IllegalArgumentException> { Observation(heading = 360) }
         assertFailsWith<IllegalArgumentException> { Observation(owner = "bell\u0007") }
         assertFailsWith<IllegalArgumentException> { Observation(unit = "no/slash") }
+    }
+
+    @Test
+    fun `r names the roles a copy was sent to, comma-separated, each once`() {
+        assertEquals("HQ", OdmainDetail.encodeRoles(listOf("HQ")))
+        assertEquals("HQ,Team Lead", OdmainDetail.encodeRoles(listOf("HQ", "Team Lead")))
+        assertEquals(listOf("HQ", "Medic"), OdmainDetail.decodeRoles("HQ,Medic"))
+        assertEquals(Roles.ATAK, OdmainDetail.decodeRoles(OdmainDetail.encodeRoles(Roles.ATAK)))
+        assertEquals(full, OdmainDetail.decodeObservation(OdmainDetail.encode(full) + ("r" to "HQ,Forward Observer")), "not the mark's own")
+    }
+
+    @Test
+    fun `r with anything but known roles, each once, is dropped alone, never the mark`() {
+        val bad = listOf("", "hq", "HQ,", ",HQ", "HQ,HQ", " HQ", "HQ, Medic", "HQ;Medic", "Team Member", "Commander", "HQ\u202E")
+        bad.forEach {
+            assertNull(OdmainDetail.decodeRoles(it), it)
+            assertEquals(full, OdmainDetail.decodeObservation(OdmainDetail.encode(full) + ("r" to it)), it)
+        }
+        assertFailsWith<IllegalArgumentException> { OdmainDetail.encodeRoles(emptyList()) }
+        assertFailsWith<IllegalArgumentException> { OdmainDetail.encodeRoles(listOf("HQ", "HQ")) }
+        assertFailsWith<IllegalArgumentException> { OdmainDetail.encodeRoles(listOf("Team Member")) }
     }
 }

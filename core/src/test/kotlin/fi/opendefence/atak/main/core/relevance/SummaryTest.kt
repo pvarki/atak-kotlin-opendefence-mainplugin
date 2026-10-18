@@ -10,38 +10,76 @@ class SummaryTest {
     private val caught = LabelStatus.InFeed(null)
     private val handed = LabelStatus.Handed("fi.example.fires")
     private val ages = listOf(Freshness.FRESH, Freshness.AGING, null)
+    private val hostile = "a-h-G-U-C-I"
 
     @Test
-    fun `NOT SENT wins over the age, the whole label amber at high priority`() {
-        (Freshness.entries + null).forEach {
+    fun `the owner's rows, each with only the parts that apply`() {
+        val line = { status: LabelStatus, f: Freshness, by: String?, sentTo: List<String> ->
+            Summary.of(status, f, hostile, by, by, sentTo)
+        }
+        // 5 min ago · NOT SENT: mine, only on this phone.
+        assertEquals(
+            SummaryLine(LabelStatus.NotSent, Tone.AMBER, Priority.HIGH),
+            line(LabelStatus.NotSent, Freshness.FRESH, null, emptyList()),
+        )
+        // 20 min ago · Sent to HQ: mine, sent to a role.
+        assertEquals(SummaryLine(roles, Tone.WHITE, Priority.HIGH), line(roles, Freshness.FRESH, null, emptyList()))
+        // 1 h ago · Feed: RECON: mine, in a feed.
+        assertEquals(SummaryLine(feed, Tone.WHITE, Priority.HIGH), line(feed, Freshness.FRESH, null, emptyList()))
+        // 12 min ago · Local · sent to HQ by OPEMU1: someone else's, sent to my role, not in a feed.
+        assertEquals(
+            SummaryLine(LabelStatus.Local, Tone.AMBER, Priority.HIGH, by = "OPEMU1", sentTo = listOf("HQ")),
+            line(LabelStatus.Local, Freshness.FRESH, "OPEMU1", listOf("HQ")),
+        )
+        // 3 h ago · Local · by OPEMU1: someone else's, not in a feed, role unknown.
+        assertEquals(
+            SummaryLine(LabelStatus.Local, Tone.AMBER, Priority.HIGH, by = "OPEMU1"),
+            line(LabelStatus.Local, Freshness.AGING, "OPEMU1", emptyList()),
+        )
+        // 40 min ago · Feed: RECON · by ALFA-2: someone else's, in a feed ("added by" comes with the feed history).
+        assertEquals(SummaryLine(feed, Tone.WHITE, Priority.HIGH, by = "ALFA-2"), line(feed, Freshness.FRESH, "ALFA-2", emptyList()))
+        // 2 d ago · Stale · Feed: RECON · by ALFA-2.
+        assertEquals(
+            SummaryLine(feed, Tone.GREY, Priority.LOW, stale = true, by = "ALFA-2"),
+            line(feed, Freshness.STALE, "ALFA-2", emptyList()),
+        )
+    }
+
+    @Test
+    fun `NOT SENT wins the colour over the age, amber at high priority, and still says Stale`() {
+        ages.forEach {
             assertEquals(SummaryLine(LabelStatus.NotSent, Tone.AMBER, Priority.HIGH), Summary.of(LabelStatus.NotSent, it, "a-h-G"))
             assertEquals(SummaryLine(LabelStatus.NotSent, Tone.AMBER, Priority.HIGH), Summary.of(LabelStatus.NotSent, it, "a-f-G"))
         }
+        assertEquals(
+            SummaryLine(LabelStatus.NotSent, Tone.AMBER, Priority.HIGH, stale = true),
+            Summary.of(LabelStatus.NotSent, Freshness.STALE, "a-h-G"),
+        )
     }
 
     @Test
-    fun `someone else's mark not known to be in a feed is purple at high priority until stale`() {
+    fun `someone else's mark not known to be in a feed is amber as NOT SENT, at high priority until stale`() {
         ages.forEach {
-            assertEquals(
-                SummaryLine(LabelStatus.Local, Tone.PURPLE, Priority.HIGH),
-                Summary.of(LabelStatus.Local, it, "a-f-G"),
-            )
+            assertEquals(SummaryLine(LabelStatus.Local, Tone.AMBER, Priority.HIGH), Summary.of(LabelStatus.Local, it, "a-f-G"))
         }
-        assertEquals(SummaryLine(LabelStatus.Local, Tone.GREY, Priority.LOW), Summary.of(LabelStatus.Local, Freshness.STALE, "a-h-G"))
+        assertEquals(
+            SummaryLine(LabelStatus.Local, Tone.GREY, Priority.LOW, stale = true),
+            Summary.of(LabelStatus.Local, Freshness.STALE, "a-h-G"),
+        )
     }
 
     @Test
-    fun `a stale mark is grey and gives way first, whatever it says`() {
+    fun `a stale mark is grey, says Stale and gives way first, whatever it says`() {
         listOf(roles, feed, caught, handed).forEach {
-            assertEquals(SummaryLine(it, Tone.GREY, Priority.LOW), Summary.of(it, Freshness.STALE, "a-h-G-U-C-I"))
+            assertEquals(SummaryLine(it, Tone.GREY, Priority.LOW, stale = true), Summary.of(it, Freshness.STALE, hostile))
         }
     }
 
     @Test
-    fun `everything else is white, no longer amber while ageing, and high only when hostile`() {
+    fun `everything else is white, and high only when hostile`() {
         for (status in listOf(roles, feed, caught, handed)) {
             ages.forEach {
-                assertEquals(SummaryLine(status, Tone.WHITE, Priority.HIGH), Summary.of(status, it, "a-h-G-U-C-I"))
+                assertEquals(SummaryLine(status, Tone.WHITE, Priority.HIGH), Summary.of(status, it, hostile))
                 assertEquals(SummaryLine(status, Tone.WHITE, Priority.HIGH), Summary.of(status, it, "a-s-G"), "suspect")
                 assertEquals(SummaryLine(status, Tone.WHITE, Priority.STANDARD), Summary.of(status, it, "a-u-G"))
                 assertEquals(SummaryLine(status, Tone.WHITE, Priority.STANDARD), Summary.of(status, it, "a-n-G"))
@@ -49,6 +87,59 @@ class SummaryTest {
                 assertEquals(SummaryLine(status, Tone.WHITE, Priority.STANDARD), Summary.of(status, it, "b-m-p-s-m"))
             }
         }
+    }
+
+    @Test
+    fun `only someone else's Local or feed mark names who it is by, and only Local the roles`() {
+        listOf(LabelStatus.NotSent, roles, handed).forEach {
+            val line = Summary.of(it, Freshness.FRESH, hostile, "OPEMU1", "OPEMU1", listOf("HQ"))
+            assertNull(line.by, "$it is mine")
+            assertEquals(emptyList(), line.sentTo)
+        }
+        assertEquals(
+            SummaryLine(caught, Tone.WHITE, Priority.HIGH, by = "ALFA-2"),
+            Summary.of(caught, null, hostile, "ALFA-2", "HQ", listOf("HQ")),
+        )
+        assertEquals(
+            SummaryLine(feed, Tone.WHITE, Priority.HIGH, by = "ALFA-2"),
+            Summary.of(feed, null, hostile, "ALFA-2", "HQ", listOf("HQ")),
+        )
+    }
+
+    @Test
+    fun `sent to a role names who sent the copy, not who owns the mark`() {
+        assertEquals(
+            SummaryLine(LabelStatus.Local, Tone.AMBER, Priority.HIGH, by = "OPEMU1", sentTo = listOf("HQ")),
+            Summary.of(LabelStatus.Local, null, hostile, by = "ALFA-2", sender = "OPEMU1", roles = listOf("HQ")),
+            "OPEMU1 placed ALFA-2's mark and sent it to HQ",
+        )
+        assertEquals(
+            SummaryLine(LabelStatus.Local, Tone.AMBER, Priority.HIGH, by = "ALFA-2"),
+            Summary.of(LabelStatus.Local, null, hostile, by = "ALFA-2", sender = null, roles = listOf("HQ")),
+            "no sender known: by its author",
+        )
+        assertEquals(
+            SummaryLine(LabelStatus.Local, Tone.AMBER, Priority.HIGH, by = "ALFA-2"),
+            Summary.of(LabelStatus.Local, null, hostile, by = "ALFA-2", sender = "OPEMU1"),
+            "no roles known: by its author",
+        )
+    }
+
+    @Test
+    fun `nothing known, no origin`() {
+        assertEquals(
+            SummaryLine(LabelStatus.Local, Tone.AMBER, Priority.HIGH),
+            Summary.of(LabelStatus.Local, null, hostile, null, null, listOf("HQ")),
+        )
+        assertEquals(SummaryLine(feed, Tone.WHITE, Priority.HIGH), Summary.of(feed, null, hostile))
+    }
+
+    @Test
+    fun `who it is by or who sent it is cut at 16 characters too`() {
+        val line = Summary.of(LabelStatus.Local, null, hostile, "ALFA-2", "ABCDEFGHIJKLMNOPQ", listOf("HQ", "Medic"))
+        assertEquals("ABCDEFGHIJKLMNOP…", line.by)
+        assertEquals(listOf("HQ", "Medic"), line.sentTo)
+        assertEquals("ABCDEFGHIJKLMNOP", Summary.of(feed, null, hostile, "ABCDEFGHIJKLMNOP").by)
     }
 
     @Test
@@ -62,16 +153,14 @@ class SummaryTest {
 
     @Test
     fun `a feed name is cut at 16 characters`() {
-        assertEquals("RECON", Summary.feed("RECON"))
-        assertEquals("ABCDEFGHIJKLMNOP", Summary.feed("ABCDEFGHIJKLMNOP"))
-        assertEquals("ABCDEFGHIJKLMNOP…", Summary.feed("ABCDEFGHIJKLMNOPQ"))
+        assertEquals("RECON", Summary.name("RECON"))
+        assertEquals("ABCDEFGHIJKLMNOP", Summary.name("ABCDEFGHIJKLMNOP"))
+        assertEquals("ABCDEFGHIJKLMNOP…", Summary.name("ABCDEFGHIJKLMNOPQ"))
     }
 
     @Test
-    fun `one or two roles are named, more are counted`() {
+    fun `every role is named`() {
         assertEquals("HQ", Summary.roles(listOf("HQ")))
-        assertEquals("HQ, Medic", Summary.roles(listOf("HQ", "Medic")))
-        assertEquals("HQ +2", Summary.roles(listOf("HQ", "Medic", "Sniper")))
-        assertEquals("HQ +3", Summary.roles(listOf("HQ", "Medic", "Sniper", "RTO")))
+        assertEquals("HQ, Medic, Sniper", Summary.roles(listOf("HQ", "Medic", "Sniper")))
     }
 }

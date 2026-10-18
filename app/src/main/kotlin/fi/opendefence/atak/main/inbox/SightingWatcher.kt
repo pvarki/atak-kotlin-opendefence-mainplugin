@@ -168,6 +168,9 @@ internal class SightingWatcher(
         settings.setInboxSent(sent.format())
     }
 
+    /** Whether this device sent [uid], as the saved sent set says: with my marks, what makes a mark mine. */
+    fun sentHere(uid: String): Boolean = uid in sent
+
     /** Marks [keys] read, tapped or long enough on screen, and saves the read set. */
     fun markRead(keys: Collection<String>) {
         val feed = feeds.markRead(keys)

@@ -9,7 +9,9 @@ import gov.tak.api.util.AttributeSet
 
 /**
  * Reads and writes the `__odmain` detail through `:core`'s allow-list. Only re-encoded, validated values reach the
- * item's metadata, under `odmain.` keys; a malformed detail is dropped and audited, never copied.
+ * item's metadata, under `odmain.` keys; a malformed detail is dropped and audited, never copied. The roles a copy says
+ * it was sent to are this copy's, kept for its map label under a local key and never written back out; a malformed `r`
+ * is dropped and audited alone.
  */
 internal class OdmainDetailHandler(
     private val log: PluginLog,
@@ -32,6 +34,7 @@ internal class OdmainDetailHandler(
         detail: CotDetail,
     ): gov.tak.api.cot.detail.ICotDetailHandler.ImportResult {
         KEYS.forEach { item.removeAttribute(PREFIX + it) }
+        item.removeAttribute(ROLES)
         val attributes = detail.attributes.associate { it.name to it.value }
         val observation = OdmainDetail.decodeObservation(attributes)
         if (observation == null) {
@@ -39,6 +42,12 @@ internal class OdmainDetailHandler(
             return gov.tak.api.cot.detail.ICotDetailHandler.ImportResult.IGNORE
         }
         OdmainDetail.encode(observation).forEach { (k, v) -> item.setAttribute(PREFIX + k, v) }
+        attributes[OdmainDetail.ROLES]?.let { text ->
+            when (val roles = OdmainDetail.decodeRoles(text)) {
+                null -> log.audit("dropped a malformed ${OdmainDetail.NAME} r")
+                else -> item.setAttribute(ROLES, OdmainDetail.encodeRoles(roles))
+            }
+        }
         // When it was seen, for its age on the map: this device's own note, never sent on. ATAK's event here may lack
         // its start; its time is when it was sent, which for ODMain is when it was placed or last updated.
         (event.start ?: event.time)?.milliseconds?.let { item.setAttribute(SEEN, it.toString()) }
@@ -74,6 +83,9 @@ internal class OdmainDetailHandler(
 
         /** When the mark was seen, epoch milliseconds, as its event says. */
         const val SEEN = "odmain.local.seen"
+
+        /** The roles this copy says it was sent to (`__odmain r`), for its map label. */
+        const val ROLES = "odmain.local.roles"
         val KEYS = listOf("v", "k", "n", "a", "h", "o", "u")
     }
 }

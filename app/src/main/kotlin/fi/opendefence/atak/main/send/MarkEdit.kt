@@ -110,16 +110,11 @@ internal class MarkEdit(
 
     // Sent only to role phones, never to a feed: the change goes to the phones recorded, once the map holds it.
     private fun resend(uid: String) {
-        val phones =
-            mine[uid]
-                ?.takeIf { it.feed == null }
-                ?.roles
-                ?.uids
-                ?.toList() ?: return
+        val sent = mine[uid]?.takeIf { it.feed == null }?.roles ?: return
         val later =
             object : Runnable {
                 override fun run() {
-                    engine.sendTo(uid, phones)
+                    engine.sendTo(uid, sent.uids.toList(), sent.roles)
                 }
             }
         MapView.getMapView()?.post(later)

@@ -45,6 +45,9 @@ data class Author(
 ) {
     enum class How { YOU, BY, PUBLISHED_BY, NONE }
 
+    /** Who it is by, as a map label names it: a plain [by]'s name, never "you" or its last publisher; null if unknown. */
+    val byName: String? get() = by?.name?.takeIf { how == How.BY }
+
     companion object {
         /** The longest contact name or callsign shown; a longer one is refused. */
         const val MAX_NAME = 64
@@ -58,20 +61,14 @@ data class Author(
         fun of(f: AuthorFacts): Author {
             if (f.mine) return Author(How.YOU)
             val parent = f.parentUid?.takeIf(::isUid)
-
-            fun named(uid: String) =
-                Who(NetText.shown(f.contacts[uid], MAX_NAME) ?: NetText.shown(f.parentCallsign?.takeIf { uid == parent }, MAX_NAME))
             val owner = NetText.shown(f.owner, ConfigText.MAX_LABEL)
-            if (owner != null) {
-                val sender = parent?.let { named(it) }?.takeIf { it.name != null && it.name != owner }
-                return Author(How.BY, Who(owner), sentBy = sender)
-            }
+            if (owner != null) return Author(How.BY, Who(owner), sentBy = sender(f)?.takeIf { it != owner }?.let(::Who))
             val first = f.firstAdder?.takeIf(::isUid)
             val feedPoint = f.point && f.fromFeed
             return when {
                 feedPoint && first != null -> {
                     val latest = f.lastChanger?.takeIf(::isUid) ?: parent
-                    Author(How.BY, named(first), changedBy = latest?.takeIf { it != first }?.let { named(it) })
+                    Author(How.BY, named(f, first), changedBy = latest?.takeIf { it != first }?.let { named(f, it) })
                 }
 
                 parent == null -> {
@@ -79,13 +76,21 @@ data class Author(
                 }
 
                 feedPoint -> {
-                    Author(How.PUBLISHED_BY, named(parent))
+                    Author(How.PUBLISHED_BY, named(f, parent))
                 }
 
                 else -> {
-                    Author(How.BY, named(parent))
+                    Author(How.BY, named(f, parent))
                 }
             }
         }
+
+        /** Who sent this copy: its parent, named as [of] names it; null when it is mine or the name is unknown. */
+        fun sender(f: AuthorFacts): String? = f.parentUid?.takeIf { !f.mine && isUid(it) }?.let { named(f, it).name }
+
+        private fun named(
+            f: AuthorFacts,
+            uid: String,
+        ) = Who(NetText.shown(f.contacts[uid], MAX_NAME) ?: NetText.shown(f.parentCallsign?.takeIf { uid == f.parentUid }, MAX_NAME))
     }
 }

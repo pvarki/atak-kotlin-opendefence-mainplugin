@@ -95,6 +95,7 @@ class MainPlugin(
         val mine = Mine(settings, log, tags).also { it.start() }
         this.mine = mine
         summaries.status = { uid -> mine[uid]?.labelStatus ?: tags.status(uid) }
+        summaries.mine = { uid -> uid in mine || watcher?.sentHere(uid) == true }
         val handoffs = handoffs(settings, mine)
         summaries.provider = { id ->
             handoffs

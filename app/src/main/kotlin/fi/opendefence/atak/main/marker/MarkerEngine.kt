@@ -292,14 +292,17 @@ internal class MarkerEngine(
 
     /**
      * Sends the item [uid] as it is now to the phones [to] alone, by their contact uids: ATAK's own external dispatch
-     * with `toUIDs`. Never to everyone: no phone, or an item not on the map, sends nothing and is false.
+     * with `toUIDs`. Never to everyone: no phone, or an item not on the map, sends nothing and is false. This copy alone
+     * names the [roles] it was sent to, known ATAK roles each once, in `__odmain r`.
      */
     fun sendTo(
         uid: String,
         to: List<String>,
+        roles: List<String>,
     ): Boolean {
         if (to.isEmpty()) return false // ATAK reads a dispatch without recipients as a broadcast
         val event = find(uid)?.let { CotEventFactory.createCotEvent(it) } ?: return false
+        event.detail?.getFirstChildByName(0, OdmainDetail.NAME)?.setAttribute(OdmainDetail.ROLES, OdmainDetail.encodeRoles(roles))
         CotMapComponent.getExternalDispatcher().dispatch(event, Bundle().apply { putStringArray(TO_UIDS, to.toTypedArray()) })
         log.info("mark sent to ${to.size} phones")
         return true
