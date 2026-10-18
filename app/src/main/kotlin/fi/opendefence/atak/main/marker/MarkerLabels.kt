@@ -4,6 +4,8 @@ import android.content.Context
 import android.graphics.Color
 import fi.opendefence.atak.main.R
 import fi.opendefence.atak.main.core.item.Activity
+import fi.opendefence.atak.main.core.palette.Palette
+import fi.opendefence.atak.main.core.palette.PaletteEntry
 import fi.opendefence.atak.main.core.symbol.Echelon
 import fi.opendefence.atak.main.core.symbol.Equipment
 import fi.opendefence.atak.main.core.symbol.Graphic
@@ -89,6 +91,17 @@ internal class MarkerLabels(
                 HqTfDummy.FEINT_DUMMY -> R.string.indicator_dummy_short
             },
         )
+
+    /** A favourite as the user sees it: a built-in one in the user's language. Data keeps its English label. */
+    fun favourite(entry: PaletteEntry): String = Palette.label(entry, context.resources.getBoolean(R.bool.labels_in_finnish))
+
+    /** [favourite] for the picker and the popup: an ORBAT unit, a unit type or a mark being edited shows its own label. */
+    fun favourite(favourite: Favourite): String =
+        if (favourite.unit != null || favourite.type != null || favourite.uid != null) {
+            favourite.label
+        } else {
+            favourite(PaletteEntry(favourite.symbol, favourite.label))
+        }
 
     fun graphic(graphic: Graphic): String =
         context.getString(
@@ -197,6 +210,10 @@ internal class MarkerLabels(
             Equipment.CAR_SUV -> context.getString(R.string.equipment_car_suv)
             Equipment.CAR_MILITARY -> context.getString(R.string.equipment_car_military)
             Equipment.TRUCK -> context.getString(R.string.equipment_truck)
+            Equipment.AMBULANCE -> context.getString(R.string.equipment_ambulance)
+            Equipment.FIRE_ENGINE -> context.getString(R.string.equipment_fire_engine)
+            Equipment.POLICE_CAR -> context.getString(R.string.equipment_police_car)
+            Equipment.VAN_BUS -> context.getString(R.string.equipment_van_bus)
             else -> equipment.type.orEmpty()
         }
 }

@@ -17,6 +17,10 @@ enum class Equipment(
     CAR_SUV(null, SymbolSet.LAND_EQUIPMENT, "160401"),
     CAR_MILITARY(null, SymbolSet.LAND_EQUIPMENT, "140100"),
     TRUCK(null, SymbolSet.LAND_EQUIPMENT, "140800"),
+    AMBULANCE(null, SymbolSet.LAND_EQUIPMENT, "230100"),
+    FIRE_ENGINE(null, SymbolSet.LAND_EQUIPMENT, "230200"),
+    POLICE_CAR(null, SymbolSet.LAND_EQUIPMENT, "170700"),
+    VAN_BUS(null, SymbolSet.LAND_EQUIPMENT, "160300"),
     T72("T-72"),
     T80("T-80"),
     T90("T-90"),
@@ -43,22 +47,38 @@ enum class Equipment(
 
     companion object {
         private val DRONES = listOf(FPV, MAVIC, SHAHED, ORLAN, LANCET, ZALA)
+        private val GENERAL_LIST = listOf(GENERAL, PERSON, CAR_SEDAN, CAR_ESTATE, CAR_SMALL, CAR_SUV, CAR_MILITARY, TRUCK)
 
         // Each list, keyed by the unit and equipment symbols it belongs to. Picking an option that changes the symbol
         // keeps its list.
         private val LISTS: Map<String, List<Equipment>> =
-            listOf(
-                listOf("10000000") to listOf(GENERAL, PERSON, CAR_SEDAN, CAR_ESTATE, CAR_SMALL, CAR_SUV, CAR_MILITARY, TRUCK),
+            lists(
+                listOf("10000000") to GENERAL_LIST,
                 listOf("10120500", "15120200", "15120201", "15120202", "15120203") to listOf(T72, T80, T90),
                 listOf("10121102", "10121105", "15120103") to listOf(BTR, BMP1, BMP2, BMP3),
                 listOf("10130800", "15111400", "15111401", "15111402", "15111403") to listOf(MORTAR_82, MORTAR_120),
                 listOf("10130300") to listOf(D30, S2S1, S2S3, S2S19),
                 listOf("01110300", "10121900") to DRONES,
-            ).flatMap { (keys, options) ->
-                (keys + options.mapNotNull { o -> o.set?.let { it.sidc + o.entity } }).map { it to options }
-            }.toMap()
+            )
 
-        /** The equipment that fits [symbol]; empty when none does, and the button is not shown. */
-        fun forSymbol(symbol: MilSymbol): List<Equipment> = LISTS[symbol.set.sidc + symbol.entity].orEmpty()
+        // A neutral's own lists, before the others: rescuers' and the police's vehicles, and civilian drones only.
+        private val NEUTRAL_LISTS: Map<String, List<Equipment>> =
+            lists(
+                listOf("10000000") to GENERAL_LIST + listOf(AMBULANCE, FIRE_ENGINE, POLICE_CAR, VAN_BUS),
+                listOf("01110300", "10121900") to listOf(FPV, MAVIC),
+            )
+
+        private fun lists(vararg lists: Pair<List<String>, List<Equipment>>): Map<String, List<Equipment>> =
+            lists
+                .flatMap { (keys, options) ->
+                    (keys + options.mapNotNull { o -> o.set?.let { it.sidc + o.entity } }).map { it to options }
+                }.toMap()
+
+        /** The equipment that fits [symbol] in its identity; empty when none does. */
+        fun forSymbol(symbol: MilSymbol): List<Equipment> {
+            val key = symbol.set.sidc + symbol.entity
+            val neutral = NEUTRAL_LISTS[key].takeIf { symbol.identity == Identity.NEUTRAL }
+            return neutral ?: LISTS[key].orEmpty()
+        }
     }
 }

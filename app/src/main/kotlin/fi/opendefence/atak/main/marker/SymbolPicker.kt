@@ -39,6 +39,8 @@ internal class SymbolPicker(
     private val context: Context,
     private val look: Look,
 ) {
+    private val labels = MarkerLabels(context)
+
     fun show(
         favourites: List<Favourite>,
         identity: Identity,
@@ -57,7 +59,7 @@ internal class SymbolPicker(
         table: Boolean,
         onPick: (Favourite) -> Unit,
     ) {
-        val finnish = context.resources.getBoolean(R.bool.unit_types_in_finnish)
+        val finnish = context.resources.getBoolean(R.bool.labels_in_finnish)
         val types = { list: List<UnitType> ->
             list.map { Favourite(it.symbol(echelon), if (finnish) it.finnishLabel else it.label, type = it) }
         }
@@ -101,7 +103,7 @@ internal class SymbolPicker(
             results.removeAllViews()
             val tiles =
                 options.map { option ->
-                    look.tile(option.symbol.sidc, option.label, TILE_DP) {
+                    look.tile(option.symbol.sidc, labels.favourite(option), TILE_DP) {
                         sheet.dismiss()
                         onPick(option)
                     }

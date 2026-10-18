@@ -35,7 +35,7 @@ internal class FavouritesEditor(
         val sides = IDENTITIES.map { labels.identity(it) to labels.colour(it) }
         body.addView(look.segmented(sides, IDENTITIES.indexOf(identity)) { switch(IDENTITIES[it]) })
         palette.entries.forEachIndexed { index, entry ->
-            body.addView(look.row(entry.symbol.sidc, entry.label, false, { actions(palette, index) }, null), look.rowParams())
+            body.addView(look.row(entry.symbol.sidc, labels.favourite(entry), false, { actions(palette, index) }, null), look.rowParams())
         }
         val buttons =
             listOf(
@@ -111,36 +111,26 @@ internal class FavouritesEditor(
         val body =
             LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
-                addView(look.row(entry.symbol.sidc, entry.label, false, {}, null))
+                addView(look.row(entry.symbol.sidc, labels.favourite(entry), false, {}, null))
                 addView(look.grid(cells, 2), look.rowParams())
             }
         menu = look.sheet(body, WIDTH_DP)
     }
 
+    // From the name as shown, a built-in one's in the user's language; the same name back changes nothing.
     private fun rename(
         palette: Palette,
         index: Int,
-    ) = look.ask(context.getString(R.string.orbat_rename), palette.entries[index].label) { text ->
-        val ok = isMarkName(text) // as the favourites are read back
-        if (ok) {
-            save(
-                palette,
-                Palette(
-                    palette.entries.mapIndexed { i, e ->
-                        if (i ==
-                            index
-                        ) {
-                            e.copy(label = text)
-                        } else {
-                            e
-                        }
-                    },
-                ),
-            )
-        } else {
-            toast(R.string.bad_name)
+    ) {
+        val shown = labels.favourite(palette.entries[index])
+        look.ask(context.getString(R.string.orbat_rename), shown) { text ->
+            val ok = isMarkName(text) // as the favourites are read back
+            when {
+                !ok -> toast(R.string.bad_name)
+                text != shown -> save(palette, Palette(palette.entries.mapIndexed { i, e -> if (i == index) e.copy(label = text) else e }))
+            }
+            ok
         }
-        ok
     }
 
     // [next] in place of [shown] in the draft, unless an import or a publish changed the favourites meanwhile: then the

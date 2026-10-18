@@ -179,7 +179,7 @@ internal class TemplateSheets(
     }
 
     private fun typeName(type: UnitType): String =
-        if (context.resources.getBoolean(R.bool.unit_types_in_finnish)) type.finnishLabel else type.label
+        if (context.resources.getBoolean(R.bool.labels_in_finnish)) type.finnishLabel else type.label
 
     private fun name(template: Template): String =
         context.getString(

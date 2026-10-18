@@ -194,7 +194,7 @@ internal class UnitSheet(
     private fun typeName(unit: OrbatUnit): String {
         val plain = unit.symbol.type.copy(sectors = emptySet())
         val type = UnitType.entries.firstOrNull { it.symbol(unit.symbol.echelon).type == plain }
-        val finnish = context.resources.getBoolean(R.bool.unit_types_in_finnish)
+        val finnish = context.resources.getBoolean(R.bool.labels_in_finnish)
         return type?.let { if (finnish) it.finnishLabel else it.label }
             ?: tableSymbol(unit.symbol.sidc)?.fullName?.takeIf { it.isNotBlank() }
             ?: context.getString(R.string.orbat_type)

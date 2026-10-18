@@ -140,6 +140,10 @@
     <string name="equipment_car_suv">Car / SUV</string>
     <string name="equipment_car_military">Car / military</string>
     <string name="equipment_truck">Truck</string>
+    <string name="equipment_ambulance">Ambulance</string>
+    <string name="equipment_fire_engine">Fire engine</string>
+    <string name="equipment_police_car">Police car</string>
+    <string name="equipment_van_bus">Van / bus</string>
     <string name="place">Place</string>
     <string name="ok">OK</string>
     <string name="mgrs">MGRS</string>

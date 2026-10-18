@@ -139,6 +139,10 @@
     <string name="equipment_car_suv">Auto / maasturi</string>
     <string name="equipment_car_military">Auto / sotilas</string>
     <string name="equipment_truck">Kuorma-auto</string>
+    <string name="equipment_ambulance">Ambulanssi</string>
+    <string name="equipment_fire_engine">Paloauto</string>
+    <string name="equipment_police_car">Poliisiauto</string>
+    <string name="equipment_van_bus">Tila-auto / bussi</string>
     <string name="place">Sijoita</string>
     <string name="ok">OK</string>
     <string name="mgrs">MGRS</string>

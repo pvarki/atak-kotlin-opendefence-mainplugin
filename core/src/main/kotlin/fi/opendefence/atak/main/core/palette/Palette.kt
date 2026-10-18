@@ -3,6 +3,7 @@ package fi.opendefence.atak.main.core.palette
 import fi.opendefence.atak.main.core.config.ConfigText
 import fi.opendefence.atak.main.core.symbol.Identity
 import fi.opendefence.atak.main.core.symbol.MilSymbol
+import fi.opendefence.atak.main.core.symbol.SectorModifier
 import fi.opendefence.atak.main.core.symbol.SymbolSet
 import fi.opendefence.atak.main.core.symbol.parseSidc
 
@@ -61,54 +62,116 @@ data class Palette(
                 Identity.FRIEND -> DEFAULT_FRIENDLY
             }
 
-        val DEFAULT_ENEMY: Palette =
-            Palette(
-                listOf(
-                    unit(Identity.HOSTILE, "121100", "Infantry"),
-                    unit(Identity.HOSTILE, "121102", "Mech. infantry"),
-                    unit(Identity.HOSTILE, "120500", "Armour"),
-                    unit(Identity.HOSTILE, "120400", "Anti-armour"),
-                    unit(Identity.HOSTILE, "121300", "Recon"),
-                    unit(Identity.HOSTILE, "130800", "Mortar"),
-                    unit(Identity.HOSTILE, "130300", "Artillery"),
-                    PaletteEntry(MilSymbol(Identity.HOSTILE, SymbolSet.AIR, "110300"), "UAV"),
-                ),
-            )
+        /**
+         * What a favourite is called on screen: in a Finnish UI, a built-in one's Finnish label, found by its set,
+         * entity and English label in any identity, size or state, with any sector modifier the user set beyond the
+         * built-in's own; else its own label. Data keeps the English one.
+         */
+        fun label(
+            entry: PaletteEntry,
+            finnish: Boolean,
+        ): String {
+            val builtIn = BUILT_INS[Named(entry)]?.takeIf { finnish && entry.symbol.sectors.containsAll(it.sectors) }
+            return builtIn?.finnish ?: entry.label
+        }
 
-        val DEFAULT_UNKNOWN: Palette =
-            Palette(
-                listOf(
-                    unit(Identity.UNKNOWN, "000000", "Unknown"),
-                    unit(Identity.UNKNOWN, "121100", "Infantry"),
-                    PaletteEntry(MilSymbol(Identity.UNKNOWN, SymbolSet.LAND_EQUIPMENT, "140100"), "Vehicle"),
-                    PaletteEntry(MilSymbol(Identity.UNKNOWN, SymbolSet.AIR, "110300"), "UAV"),
-                ),
-            )
+        val DEFAULT_ENEMY: Palette = palette(Identity.HOSTILE, INFANTRY, MECH_INFANTRY, ARMOUR, ANTI_ARMOUR, RECON, MORTAR, ARTILLERY, UAV)
 
+        val DEFAULT_UNKNOWN: Palette = palette(Identity.UNKNOWN, UNKNOWN, INFANTRY, VEHICLE, UAV)
+
+        // From civilians to other authorities and, in a crisis management mission, a local army.
         val DEFAULT_NEUTRAL: Palette =
-            Palette(
-                listOf(
-                    PaletteEntry(MilSymbol(Identity.NEUTRAL, SymbolSet.LAND_CIVILIAN, "110300"), "Person"),
-                    PaletteEntry(MilSymbol(Identity.NEUTRAL, SymbolSet.LAND_EQUIPMENT, "160100"), "Car"),
-                    PaletteEntry(MilSymbol(Identity.NEUTRAL, SymbolSet.AIR, "110300"), "UAV"),
-                    unit(Identity.NEUTRAL, "121100", "Infantry"),
-                ),
+            palette(
+                Identity.NEUTRAL,
+                CIVILIAN,
+                CIVILIAN_GROUP,
+                REFUGEES,
+                CAR,
+                POLICE,
+                BORDER_GUARD,
+                FIRE_RESCUE,
+                EMERGENCY_MEDICAL,
+                AID_ORGANISATION,
+                AUTHORITY,
+                INFANTRY,
+                ARMOUR,
             )
 
-        val DEFAULT_FRIENDLY: Palette =
-            Palette(
-                listOf(
-                    unit(Identity.FRIEND, "121100", "Infantry"),
-                    unit(Identity.FRIEND, "121102", "Mech. infantry"),
-                    unit(Identity.FRIEND, "121300", "Recon"),
-                    unit(Identity.FRIEND, "130800", "Mortar"),
-                ),
-            )
+        val DEFAULT_FRIENDLY: Palette = palette(Identity.FRIEND, INFANTRY, MECH_INFANTRY, RECON, MORTAR)
 
-        private fun unit(
+        private fun palette(
             identity: Identity,
-            entity: String,
-            label: String,
-        ) = PaletteEntry(MilSymbol(identity, SymbolSet.LAND_UNIT, entity), label)
+            vararg favourites: BuiltIn,
+        ) = Palette(favourites.map { it.entry(identity) })
     }
 }
+
+/**
+ * A built-in favourite in any identity: its type, its label, which stays English in data, and the Finnish label a
+ * Finnish UI shows for it.
+ */
+private class BuiltIn(
+    val set: SymbolSet,
+    val entity: String,
+    val label: String,
+    val finnish: String,
+    val sectors: Set<SectorModifier> = emptySet(),
+) {
+    fun entry(identity: Identity) = PaletteEntry(MilSymbol(identity, set, entity, sectors = sectors), label)
+}
+
+// A favourite's set, entity and label, whatever its identity, size, indicators, sector modifiers or state: the label
+// tells built-ins of one entity apart, e.g. a civilian group, refugees and an aid organisation.
+private data class Named(
+    val set: SymbolSet,
+    val entity: String,
+    val label: String,
+) {
+    constructor(entry: PaletteEntry) : this(entry.symbol.set, entry.symbol.entity, entry.label)
+}
+
+private val INFANTRY = BuiltIn(SymbolSet.LAND_UNIT, "121100", "Infantry", "Jalkaväki")
+private val MECH_INFANTRY = BuiltIn(SymbolSet.LAND_UNIT, "121102", "Mech. infantry", "Mek. jalkaväki")
+private val ARMOUR = BuiltIn(SymbolSet.LAND_UNIT, "120500", "Armour", "Panssari")
+private val ANTI_ARMOUR = BuiltIn(SymbolSet.LAND_UNIT, "120400", "Anti-armour", "Panssarintorjunta")
+private val RECON = BuiltIn(SymbolSet.LAND_UNIT, "121300", "Recon", "Tiedustelu")
+private val MORTAR = BuiltIn(SymbolSet.LAND_UNIT, "130800", "Mortar", "Kranaatinheitin")
+private val ARTILLERY = BuiltIn(SymbolSet.LAND_UNIT, "130300", "Artillery", "Tykistö")
+private val UAV = BuiltIn(SymbolSet.AIR, "110300", "UAV", "Lennokki")
+private val UNKNOWN = BuiltIn(SymbolSet.LAND_UNIT, "000000", "Unknown", "Tuntematon")
+private val VEHICLE = BuiltIn(SymbolSet.LAND_EQUIPMENT, "140100", "Vehicle", "Ajoneuvo")
+private val CIVILIAN = BuiltIn(SymbolSet.LAND_CIVILIAN, "110300", "Civilian", "Siviili")
+private val CIVILIAN_GROUP = BuiltIn(SymbolSet.LAND_CIVILIAN, "110400", "Civilian group", "Siviiliryhmä")
+private val REFUGEES = BuiltIn(SymbolSet.LAND_CIVILIAN, "110400", "Refugees", "Pakolaiset", setOf(SectorModifier.REFUGEES))
+private val CAR = BuiltIn(SymbolSet.LAND_EQUIPMENT, "160100", "Car", "Siviiliauto")
+private val POLICE = BuiltIn(SymbolSet.LAND_UNIT, "200700", "Police", "Poliisi")
+private val BORDER_GUARD = BuiltIn(SymbolSet.LAND_UNIT, "200200", "Border guard", "Rajavartija")
+private val FIRE_RESCUE = BuiltIn(SymbolSet.LAND_UNIT, "141000", "Fire & rescue", "Pelastus")
+private val EMERGENCY_MEDICAL = BuiltIn(SymbolSet.LAND_CIVILIAN, "111000", "Emergency medical", "Ensihoito")
+private val AID_ORGANISATION =
+    BuiltIn(SymbolSet.LAND_CIVILIAN, "110400", "Aid organisation", "Avustusjärjestö", setOf(SectorModifier.AID_ORGANISATION))
+private val AUTHORITY = BuiltIn(SymbolSet.LAND_CIVILIAN, "110200", "Authority", "Viranomainen")
+
+private val BUILT_INS: Map<Named, BuiltIn> =
+    listOf(
+        INFANTRY,
+        MECH_INFANTRY,
+        ARMOUR,
+        ANTI_ARMOUR,
+        RECON,
+        MORTAR,
+        ARTILLERY,
+        UAV,
+        UNKNOWN,
+        VEHICLE,
+        CIVILIAN,
+        CIVILIAN_GROUP,
+        REFUGEES,
+        CAR,
+        POLICE,
+        BORDER_GUARD,
+        FIRE_RESCUE,
+        EMERGENCY_MEDICAL,
+        AID_ORGANISATION,
+        AUTHORITY,
+    ).associateBy { Named(it.entry(Identity.UNKNOWN)) }

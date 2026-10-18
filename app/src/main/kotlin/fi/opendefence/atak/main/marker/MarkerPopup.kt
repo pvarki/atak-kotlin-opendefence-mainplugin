@@ -548,9 +548,14 @@ internal class MarkerPopup(
             if (catalogue != null) graphic = firstOf(catalogue) else favourite?.unit?.let { pickedUnit = it }
         }
 
-    /** What the mark is called without a name: the equipment when it changed the symbol, the type, or the affiliation. */
-    private fun label(): String =
-        equipment?.takeIf { changed() }?.let(labels::equipment) ?: favourite?.label ?: labels.identity(symbol.identity)
+    /**
+     * What the mark is called without a name: the equipment when it changed the symbol, the type, or the affiliation. A
+     * built-in type shows in the user's language; for [data], the recents, it keeps its English label.
+     */
+    private fun label(data: Boolean = false): String =
+        equipment?.takeIf { changed() }?.let(labels::equipment)
+            ?: favourite?.let { if (data) it.label else labels.favourite(it) }
+            ?: labels.identity(symbol.identity)
 
     /** The symbol picked, or the plain one. */
     private fun base(): MilSymbol = favourite?.symbol ?: MilSymbol(symbol.identity, SymbolSet.LAND_UNIT, "000000")
@@ -759,7 +764,7 @@ internal class MarkerPopup(
                 activity = activity.takeIf { !own() },
                 remarks = Remarks.value(remarks),
             )
-        val placed = { tool.placed(symbol, label(), equipment, ownType, favourite?.unit) }
+        val placed = { tool.placed(symbol, label(data = true), equipment, ownType, favourite?.unit) } // recents in English
         val typed = typedAt
         if (typed != null) {
             engine.place(mark, typed)
