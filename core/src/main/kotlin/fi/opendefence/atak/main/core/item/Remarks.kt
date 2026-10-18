@@ -34,6 +34,15 @@ object Remarks {
             ?.firstOrNull { it.isNotEmpty() }
             .orEmpty()
 
+    /** All of it on one line, its lines with text joined by a space, for a row that cuts it with …; empty for none. */
+    fun oneLine(text: String?): String =
+        value(text)
+            ?.lineSequence()
+            ?.map { it.trim() }
+            ?.filter { it.isNotEmpty() }
+            ?.joinToString(" ")
+            .orEmpty()
+
     // [clean], cut at [limit] characters: it stops before a character that does not fit whole.
     private fun strip(
         text: String,

@@ -68,19 +68,21 @@ internal class SendToSheet(
                 addView(explain, look.rowParams()) // pinned too: why a row is muted shows wherever it was tapped
                 usual(this, sheet, marks, send, explain)
             }
-        dialog = look.sheet(body, WIDTH_DP, title(marks))
+        dialog = look.sheet(body, WIDTH_DP, title(marks), headline = true)
     }
 
-    // The heading: the mark's name, stamp and feed, or how many marks.
+    // The headline, 'Send: Car / small': the mark's title without its stamp, or how many marks.
     private fun title(marks: List<MyMark>): String {
         val one = marks.singleOrNull()
         val text =
             if (one == null) {
                 context.resources.getQuantityString(R.plurals.send_title_many, marks.size, marks.size)
             } else {
-                val (stamp, name) = engine.find(one.uid)?.title?.let(::splitStamp) ?: (null to null)
-                val where = one.feed?.let { context.getString(R.string.send_where, it.name) }
-                listOfNotNull(name?.takeIf { it.isNotBlank() } ?: UNNAMED, stamp?.trimEnd('-'), where).joinToString(" · ")
+                engine
+                    .find(one.uid)
+                    ?.title
+                    ?.let { splitStamp(it).second }
+                    ?.takeIf { it.isNotBlank() } ?: UNNAMED
             }
         return context.getString(R.string.send_title, text)
     }

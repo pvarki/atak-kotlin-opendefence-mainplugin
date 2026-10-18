@@ -55,7 +55,7 @@ internal class Look(
     // The sheets on screen and their covers, the top one last.
     private val sheets = mutableListOf<Dialog>()
     private val open = mutableListOf<View>()
-    private val titles = HashMap<Dialog, TextView>()
+    private val titles = HashMap<Dialog, (String) -> Unit>()
 
     // Views outside a sheet whose taps are guarded as a sheet's are: a pane whose page changes under the finger.
     private val guarded = mutableListOf<View>()
@@ -86,13 +86,15 @@ internal class Look(
      * Shows [content] on a rounded dark sheet over the map, [widthDp] wide or the screen less a margin, under a header:
      * a grabber, [title] and ✕. ✕, Back, a pull down and a touch beside it all cancel it, which closes it only when
      * [mayCancel] says so; it can ask first instead. [onClose] runs when it closes, however it closes. [keyboard] is
-     * the window's soft input state, e.g. hidden until a field is tapped.
+     * the window's soft input state, e.g. hidden until a field is tapped. A [headline] title shows as written, in
+     * white, e.g. Send to…'s; any other as a caption, upper case and muted.
      */
     fun sheet(
         content: View,
         widthDp: Int,
         title: String? = null,
         keyboard: Int = WindowManager.LayoutParams.SOFT_INPUT_STATE_UNSPECIFIED,
+        headline: Boolean = false,
         mayCancel: (() -> Boolean)? = null,
         onClose: (() -> Unit)? = null,
     ): Dialog {
@@ -108,7 +110,10 @@ internal class Look(
                 background = rounded(COVERED, 24)
                 visibility = View.GONE
             }
-        val heading = caption(title?.uppercase().orEmpty()) // never cut, so a question in it reads whole
+        val heading = caption() // never cut, so a question in it reads whole
+        val shown = { text: String -> heading.text = if (headline) text else text.uppercase() }
+        if (headline) heading.setTextColor(TEXT)
+        shown(title.orEmpty())
         val header = header(heading) { dialog.cancel() }
         val card =
             LinearLayout(context).apply {
@@ -153,7 +158,7 @@ internal class Look(
         open.lastOrNull()?.visibility = View.VISIBLE
         open.add(cover)
         sheets.add(dialog)
-        titles[dialog] = heading
+        titles[dialog] = shown
         dialog.setOnDismissListener(
             object : DialogInterface.OnDismissListener {
                 override fun onDismiss(closed: DialogInterface) {
@@ -184,7 +189,7 @@ internal class Look(
         sheet: Dialog,
         title: String,
     ) {
-        titles[sheet]?.text = title.uppercase()
+        titles[sheet]?.invoke(title)
     }
 
     // A sheet's header: a grabber to pull it down by, then [title] and ✕, which [close]s it as Back does.

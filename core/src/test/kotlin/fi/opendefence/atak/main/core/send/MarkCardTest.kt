@@ -137,4 +137,26 @@ class MarkCardTest {
         assertEquals(Shape.GONE, card.shown, "another mark: the card's own is gone")
         assertNull(MarkCard().uid)
     }
+
+    @Test
+    fun `the last line says NOT SENT until TAK confirms it, and a role send its own line`() {
+        val local =
+            listOf(
+                SendState.Local,
+                SendState.Sending(obs, 1),
+                SendState.Queued(obs, 1),
+                SendState.NotConfirmed(obs),
+                SendState.Changed(obs),
+            )
+        local.forEach { assertEquals(CardStatus.NOT_SENT, MarkCard.status(mark(it)), "$it") }
+        val settled =
+            listOf(SendState.InFeed(obs, 1), SendState.InFeed(obs, null), SendState.Removing(obs, 1), SendState.Removed(RemovedBy.ME))
+        settled.forEach { assertEquals(CardStatus.STATE, MarkCard.status(mark(it)), "$it") }
+        assertEquals(CardStatus.STATE, MarkCard.status(mark(SendState.Handed("fi.opendefence.fires"))), "handed on, never sent")
+        val roles = RoleSend(listOf("HQ"), setOf("ANDROID-1", "ANDROID-2"), 1)
+        assertEquals(CardStatus.ROLES, MarkCard.status(mark().copy(roles = roles)))
+        assertEquals(CardStatus.ROLES, MarkCard.status(mark(SendState.Handed("fi.opendefence.fires")).copy(roles = roles)))
+        assertEquals(CardStatus.NOT_SENT, MarkCard.status(mark(SendState.Sending(obs, 1)).copy(roles = roles)), "then sent to a feed")
+        assertEquals(CardStatus.STATE, MarkCard.status(mark(SendState.InFeed(obs, 1)).copy(roles = roles)))
+    }
 }

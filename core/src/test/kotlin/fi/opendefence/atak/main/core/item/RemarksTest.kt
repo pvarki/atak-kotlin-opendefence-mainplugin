@@ -52,4 +52,12 @@ class RemarksTest {
         assertEquals("", Remarks.firstLine(null))
         assertEquals("", Remarks.firstLine("\u202E"))
     }
+
+    @Test
+    fun `the card's row has all of it on one line`() {
+        assertEquals("2 BMP dug in crew outside", Remarks.oneLine("\n  2 BMP dug in \n\n crew outside\n"))
+        assertEquals("one", Remarks.oneLine("one"))
+        assertEquals("", Remarks.oneLine(null))
+        assertEquals("", Remarks.oneLine(" \n\u202E\n "))
+    }
 }

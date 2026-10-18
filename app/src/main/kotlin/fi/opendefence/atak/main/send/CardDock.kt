@@ -8,6 +8,7 @@ import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.atakmap.android.cot.CotMapComponent
@@ -20,6 +21,7 @@ import fi.opendefence.atak.main.R
 import fi.opendefence.atak.main.config.Settings
 import fi.opendefence.atak.main.core.PluginLog
 import fi.opendefence.atak.main.core.inbox.Point
+import fi.opendefence.atak.main.core.item.Remarks
 import fi.opendefence.atak.main.core.item.splitStamp
 import fi.opendefence.atak.main.core.send.Access
 import fi.opendefence.atak.main.core.send.Chip
@@ -38,10 +40,11 @@ import fi.opendefence.atak.main.marker.MapDock
 import fi.opendefence.atak.main.marker.MarkerEngine
 
 /**
- * The card after Place, in the dock's MARK slot, where the hand-off chip was: it follows the mark placed last, says
- * where it stands, and offers Undo · Edit · Send to…, always in that order, with the usual target last. ✕ never
- * discards anything: while a mark of mine is not sent it folds into the pill '↑ 3 not sent ›'. It hides while a sheet,
- * the popup, draw mode or ATAK's radial on another mark is up. `:core`'s MarkCard decides; this draws it and runs it.
+ * The card after Place, in the dock's MARK slot, where the hand-off chip was: it follows the mark placed last, shows its
+ * title and description, then a small amber NOT SENT while it is not sent, or where it stands, and offers Undo · Edit ·
+ * Send to…, always in that order, with the usual target last. ✕ only closes it, and never discards anything. It hides
+ * while a sheet, the popup, draw mode or ATAK's radial on another mark is up. `:core`'s MarkCard decides; this draws it
+ * and runs it.
  */
 internal class CardDock(
     private val context: Context,
@@ -62,8 +65,10 @@ internal class CardDock(
     // Marks undone from this card, as CoT, for Put back: until the card follows another mark, ✕ or Put back lapses.
     private val held = LinkedHashMap<String, CotEvent>()
 
-    // What marks were called when last seen on the map: a mark undone is no longer there to ask.
+    // What marks were called when last seen on the map, and their description on one line: a mark undone is no longer
+    // there to ask. Kept only while the card follows the same mark, as `held` is.
     private val names = HashMap<String, Pair<String, String?>>()
+    private val notes = HashMap<String, String>()
     private var radial: String? = null
 
     // Marks whose removal from a feed was asked while Data Sync still asked: if its 'never remove' turns that off, say so.
@@ -131,13 +136,13 @@ internal class CardDock(
             removeCallbacks(tick)
             removeCallbacks(redraw)
         }
-        held.clear()
+        forget()
         dock.clear(MapDock.Slot.MARK)
     }
 
     /** The user placed a mark: the card follows it, and Put back for the one before is gone. */
     fun placed(placing: Placing) {
-        held.clear()
+        forget()
         card.placed(placing.uid, SystemClock.uptimeMillis())
         render()
     }
@@ -147,7 +152,7 @@ internal class CardDock(
 
     /** ODMain's radial button on a mark of mine: the card opens on it. */
     fun open(uid: String) {
-        held.clear()
+        forget()
         card.placed(uid, SystemClock.uptimeMillis())
         render()
     }
@@ -201,12 +206,15 @@ internal class CardDock(
         val overdue = online() && mine.marks.removalOverdue(mark, System.currentTimeMillis())
         val chips = MarkCard.chips(mark, access, usual, card.putBack && mark.uid in held, overdue && mark.uid in held)
         val onMap = mine.marks.together(mark.uid)
-        val name = name(onMap.firstOrNull()?.uid?.takeIf { onMap.size > 1 } ?: mark.uid)
-        val line = text.line(mark, name.first, onMap.size, access == Access.LOCKED, overdue)
+        val named = onMap.firstOrNull()?.uid?.takeIf { onMap.size > 1 } ?: mark.uid
+        val name = name(named)
+        val title = text.title(name.first, onMap.size)
+        val note = notes[named].orEmpty()
+        val line = text.line(mark, access == Access.LOCKED, overdue)
         val putBack = chips.any { it.chip == Chip.PUT_BACK } || (card.putBack && held.isNotEmpty())
         val row = chips.filter(::offered)
-        val key = listOf(mark, line, live, putBack, row, usual, name.second).joinToString("|")
-        draw(key) { cardView(mark, line, name.second, row, usual, putBack, live) }
+        val key = listOf(mark, title, note, line, live, putBack, row, usual, name.second).joinToString("|")
+        draw(key) { cardView(mark, Wording(title, note, line), name.second, row, usual, putBack, live) }
         if (!live) {
             MapView.getMapView()?.apply {
                 removeCallbacks(redraw)
@@ -235,37 +243,42 @@ internal class CardDock(
         dock.show(MapDock.Slot.MARK, build(), wide = true)
     }
 
-    // Two rows, so that three 44 dp chips and the ✕ fit a phone held upright: the line, Put back and ✕; then the chips.
+    /** What the card says: the mark's [title], its description on one line, [note], if any, and its last [line]. */
+    private class Wording(
+        val title: String,
+        val note: String,
+        val line: CardText.Line,
+    )
+
+    // Two rows, so that three 44 dp chips and the ✕ fit a phone held upright: the symbol, the words, Put back and ✕;
+    // then the chips.
     private fun cardView(
         mark: MyMark,
-        line: CardText.Line,
+        wording: Wording,
         sidc: String?,
         chips: List<ChipState>,
         usual: SheetRow?,
         putBack: Boolean,
         live: Boolean,
     ): View {
+        val column =
+            LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(look.dp(8), 0, look.dp(6), 0)
+                addView(textLine(wording.title, TITLE_SP, TEXT, rows = 2))
+                if (wording.note.isNotEmpty()) addView(textLine(wording.note, SMALL_SP, Look.MUTED, rows = 1))
+                addView(textLine(wording.line.text, SMALL_SP, if (wording.line.amber) AGING else TEXT, rows = 2))
+            }
         val top =
             LinearLayout(context).apply {
                 gravity = Gravity.CENTER_VERTICAL
-                val words =
-                    TextView(context).apply {
-                        text = line.text
-                        textSize = 15f // sp
-                        setTextColor(if (line.amber) AGING else TEXT)
-                        maxLines = 2
-                        ellipsize = TextUtils.TruncateAt.END
-                        sidc
-                            ?.let {
-                                engine.icon(
-                                    it,
-                                    look.dp(ICON_DP),
-                                )
-                            }?.let { setCompoundDrawablesRelativeWithIntrinsicBounds(it, null, null, null) }
-                        compoundDrawablePadding = look.dp(8)
-                        setPadding(look.dp(6), 0, look.dp(6), 0)
-                    }
-                addView(words, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                // At its own size, as ATAK draws it: a wide frame or a size mark above it is never squeezed.
+                sidc?.let { engine.icon(it, look.dp(ICON_DP)) }?.let { icon ->
+                    val image = ImageView(context).apply { setImageDrawable(icon) }
+                    val wrap = ViewGroup.LayoutParams.WRAP_CONTENT
+                    addView(image, LinearLayout.LayoutParams(wrap, wrap).apply { marginStart = look.dp(6) })
+                }
+                addView(column, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
                 if (putBack) addView(chip(ChipState(Chip.PUT_BACK), mark, null, live, strong = false))
                 val cross = look.chip(CROSS, ::close)
                 cross.contentDescription = context.getString(R.string.close)
@@ -284,6 +297,20 @@ internal class CardDock(
                 addView(look.grid(cells, cells.size))
             }
         }
+    }
+
+    // A line of the card's words, [value], cut with an ellipsis after [rows].
+    private fun textLine(
+        value: String,
+        sp: Float,
+        colour: Int,
+        rows: Int,
+    ) = TextView(context).apply {
+        text = value
+        textSize = sp
+        setTextColor(colour)
+        maxLines = rows
+        ellipsize = TextUtils.TruncateAt.END
     }
 
     private fun chip(
@@ -511,8 +538,15 @@ internal class CardDock(
 
     private fun close() {
         card.close()
-        held.clear()
+        forget()
         render()
+    }
+
+    // The card follows another mark, or none: Put back lapses, and what the last one was called goes with it.
+    private fun forget() {
+        held.clear()
+        names.clear()
+        notes.clear()
     }
 
     // The mark's name after its stamp and its symbol, from the map while it is there.
@@ -521,6 +555,7 @@ internal class CardDock(
         if (item != null) {
             val title = item.title?.let { splitStamp(it).second }?.takeIf { it.isNotBlank() } ?: UNNAMED
             names[uid] = title to item.getMetaString(MILSYM, null)
+            notes[uid] = Remarks.oneLine(item.remarks)
         }
         return names[uid] ?: (UNNAMED to null)
     }
@@ -534,6 +569,8 @@ internal class CardDock(
         const val TICK_MS = 1_000L
         const val NOTICE_MS = 4_000L
         const val ICON_DP = 24
+        const val TITLE_SP = 15f
+        const val SMALL_SP = 13f
         const val TARGET_DP = 44 // gloves
         const val FAINT = 0.35f
         const val CROSS = "✕"

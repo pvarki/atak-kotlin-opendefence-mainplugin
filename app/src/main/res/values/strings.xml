@@ -449,28 +449,27 @@
         <item quantity="other">%1$d changes to your marks</item>
     </plurals>
     <!-- The card after Place -->
-    <string name="card_only_here">%1$s · only on this phone</string>
     <plurals name="card_set">
-        <item quantity="one">%1$s · %2$d item · NOT SENT</item>
-        <item quantity="other">%1$s · %2$d items · NOT SENT</item>
+        <item quantity="one">%1$s · %2$d item</item>
+        <item quantity="other">%1$s · %2$d items</item>
     </plurals>
-    <string name="card_sending">%1$s · ↑ %2$s · sending…</string>
-    <string name="card_queued">%1$s · ↑ %2$s · waits for connection (Data Sync)</string>
-    <string name="card_confirmed">%1$s · ↑ %2$s ✓ %3$s</string>
-    <string name="card_in_feed">%1$s · ↑ %2$s</string>
-    <string name="card_not_confirmed">%1$s · ! %2$s not confirmed</string>
-    <string name="card_changed">%1$s · moved here only · in %2$s</string>
-    <string name="card_removing">Removing %1$s from %2$s…</string>
-    <string name="card_may_still_have">%2$s may still have %1$s</string>
-    <string name="card_removed">%1$s removed</string>
-    <string name="card_removed_from">Removed %1$s from %2$s ✓</string>
-    <string name="card_removed_by_feed">%2$s removed %1$s</string>
-    <string name="card_left">%1$s left your map</string>
-    <string name="card_left_in">%1$s left your map · %2$s may still have it</string>
-    <string name="card_handed">%1$s · handed on ✓</string>
+    <string name="card_sending">↑ %1$s · sending…</string>
+    <string name="card_queued">↑ %1$s · waits for connection (Data Sync)</string>
+    <string name="card_not_confirmed">! %1$s not confirmed</string>
+    <string name="card_changed">moved here only · in %1$s</string>
+    <string name="card_confirmed">↑ %1$s ✓ %2$s</string>
+    <string name="card_in_feed">↑ %1$s</string>
+    <string name="card_removing">Removing from %1$s…</string>
+    <string name="card_may_still_have">%1$s may still have it</string>
+    <string name="card_removed">Removed</string>
+    <string name="card_removed_from">Removed from %1$s ✓</string>
+    <string name="card_removed_by_feed">%1$s removed it</string>
+    <string name="card_left">Left your map</string>
+    <string name="card_left_in">Left your map · %1$s may still have it</string>
+    <string name="card_handed">Handed on ✓</string>
     <plurals name="card_roles">
-        <item quantity="one">%1$s · → %2$s · %3$d phone · no receipt</item>
-        <item quantity="other">%1$s · → %2$s · %3$d phones · no receipt</item>
+        <item quantity="one">→ %1$s · %2$d phone · no receipt</item>
+        <item quantity="other">→ %1$s · %2$d phones · no receipt</item>
     </plurals>
     <string name="card_locked">⊘ %1$s no longer takes your changes. Its owner keeps it.</string>
     <string name="send_to">Send to…</string>
@@ -484,12 +483,11 @@
     <string name="send_in_a_feed">In %1$s. Everyone in %1$s has it. To move it: Undo, Put back, send.</string>
     <string name="send_not_sent">Not sent: %1$s doesn’t take it now.</string>
     <string name="send_not_sent_again">Not sent again: the feed doesn’t take it now.</string>
-    <string name="send_title">Send · %1$s</string>
+    <string name="send_title">Send: %1$s</string>
     <plurals name="send_title_many">
         <item quantity="one">%1$d mark</item>
         <item quantity="other">%1$d marks</item>
     </plurals>
-    <string name="send_where">↑ in %1$s</string>
     <string name="send_hand_to">Hand to</string>
     <string name="send_feeds">Feeds</string>
     <string name="send_roles">Roles · only phones online now</string>

@@ -331,6 +331,7 @@ kotlin/sequences/Sequence.iterator
 kotlin/sequences/SequencesKt
 kotlin/sequences/SequencesKt.filter
 kotlin/sequences/SequencesKt.generateSequence
+kotlin/sequences/SequencesKt.joinToString$default
 kotlin/sequences/SequencesKt.map
 kotlin/sequences/SequencesKt.toList
 kotlin/text/CharCategory

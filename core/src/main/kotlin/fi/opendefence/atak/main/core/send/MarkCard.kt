@@ -24,6 +24,20 @@ data class ChipState(
     val muted: Boolean = false,
 )
 
+/** What the card's last line, under the mark's title and description, says. */
+enum class CardStatus {
+    /**
+     * A small amber NOT SENT, then its state's detail, if any: [MyMark.labelled], and not a role send before a feed.
+     */
+    NOT_SENT,
+
+    /** Its role send: the roles and phones it reached, with no receipt. */
+    ROLES,
+
+    /** Its state's own line, e.g. in a feed ✓, handed on, removed: anything else. */
+    STATE,
+}
+
 /** What the card's slot shows. */
 enum class Shape {
     CARD,
@@ -137,6 +151,18 @@ class MarkCard {
         const val GUARD_MS = 600L
         const val SETTLED_MS = 2 * 60_000L
         const val PUT_BACK_MS = 2 * 60_000L
+
+        /**
+         * The card's last line for [mark] (owner, 2026-10-18): NOT SENT, in place of 'only on this phone', while it is
+         * not sent, on its way included, until TAK confirms it, followed by what is under way; a role send before a feed
+         * keeps its own line, which says where it went; every other state its line.
+         */
+        fun status(mark: MyMark): CardStatus =
+            when {
+                mark.roles != null && mark.beforeFeed -> CardStatus.ROLES
+                mark.labelled -> CardStatus.NOT_SENT
+                else -> CardStatus.STATE
+            }
 
         /**
          * The chips for [mark], in the owner's order, Undo · Edit · Send to… · the usual target, with [access] read at

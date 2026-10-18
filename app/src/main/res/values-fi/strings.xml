@@ -447,28 +447,27 @@
         <item quantity="other">%1$d muutosta merkkeihisi</item>
     </plurals>
     <!-- The card after Place -->
-    <string name="card_only_here">%1$s · vain tässä puhelimessa</string>
     <plurals name="card_set">
-        <item quantity="one">%1$s · %2$d kohde · EI LÄHETETTY</item>
-        <item quantity="other">%1$s · %2$d kohdetta · EI LÄHETETTY</item>
+        <item quantity="one">%1$s · %2$d kohde</item>
+        <item quantity="other">%1$s · %2$d kohdetta</item>
     </plurals>
-    <string name="card_sending">%1$s · ↑ %2$s · lähetetään…</string>
-    <string name="card_queued">%1$s · ↑ %2$s · odottaa yhteyttä (Data Sync)</string>
-    <string name="card_confirmed">%1$s · ↑ %2$s ✓ %3$s</string>
-    <string name="card_in_feed">%1$s · ↑ %2$s</string>
-    <string name="card_not_confirmed">%1$s · ! %2$s ei vahvistanut</string>
-    <string name="card_changed">%1$s · siirretty vain tässä · syötteessä %2$s</string>
-    <string name="card_removing">Poistetaan %1$s syötteestä %2$s…</string>
-    <string name="card_may_still_have">Syötteessä %2$s voi yhä olla %1$s</string>
-    <string name="card_removed">%1$s poistettu</string>
-    <string name="card_removed_from">%1$s poistettu syötteestä %2$s ✓</string>
-    <string name="card_removed_by_feed">%1$s poistettiin syötteestä %2$s</string>
-    <string name="card_left">%1$s poistui kartaltasi</string>
-    <string name="card_left_in">%1$s poistui kartaltasi · syötteessä %2$s se voi olla yhä</string>
-    <string name="card_handed">%1$s · luovutettu ✓</string>
+    <string name="card_sending">↑ %1$s · lähetetään…</string>
+    <string name="card_queued">↑ %1$s · odottaa yhteyttä (Data Sync)</string>
+    <string name="card_not_confirmed">! %1$s ei vahvistanut</string>
+    <string name="card_changed">siirretty vain tässä · syötteessä %1$s</string>
+    <string name="card_confirmed">↑ %1$s ✓ %2$s</string>
+    <string name="card_in_feed">↑ %1$s</string>
+    <string name="card_removing">Poistetaan syötteestä %1$s…</string>
+    <string name="card_may_still_have">Syötteessä %1$s se voi olla yhä</string>
+    <string name="card_removed">Poistettu</string>
+    <string name="card_removed_from">Poistettu syötteestä %1$s ✓</string>
+    <string name="card_removed_by_feed">Poistettiin syötteestä %1$s</string>
+    <string name="card_left">Poistui kartaltasi</string>
+    <string name="card_left_in">Poistui kartaltasi · syötteessä %1$s se voi olla yhä</string>
+    <string name="card_handed">Luovutettu ✓</string>
     <plurals name="card_roles">
-        <item quantity="one">%1$s · → %2$s · %3$d puhelin · ei kuittausta</item>
-        <item quantity="other">%1$s · → %2$s · %3$d puhelinta · ei kuittausta</item>
+        <item quantity="one">→ %1$s · %2$d puhelin · ei kuittausta</item>
+        <item quantity="other">→ %1$s · %2$d puhelinta · ei kuittausta</item>
     </plurals>
     <string name="card_locked">⊘ %1$s ei enää ota muutoksiasi. Sen omistaja pitää sen ajan tasalla.</string>
     <string name="send_to">Lähetä…</string>
@@ -482,12 +481,11 @@
     <string name="send_in_a_feed">Syötteessä %1$s. Kaikilla syötteen %1$s tilaajilla on se. Siirrä näin: Kumoa, Palauta, lähetä.</string>
     <string name="send_not_sent">Ei lähetetty: %1$s ei nyt ota sitä vastaan.</string>
     <string name="send_not_sent_again">Ei lähetetty uudelleen: syöte ei nyt ota sitä vastaan.</string>
-    <string name="send_title">Lähetä · %1$s</string>
+    <string name="send_title">Lähetä: %1$s</string>
     <plurals name="send_title_many">
         <item quantity="one">%1$d merkki</item>
         <item quantity="other">%1$d merkkiä</item>
     </plurals>
-    <string name="send_where">↑ syötteessä %1$s</string>
     <string name="send_hand_to">Luovuta</string>
     <string name="send_feeds">Syötteet</string>
     <string name="send_roles">Roolit · vain nyt verkossa olevat puhelimet</string>
