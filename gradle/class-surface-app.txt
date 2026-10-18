@@ -1026,6 +1026,7 @@ java/util/List.size
 java/util/List.subList
 java/util/ListIterator
 java/util/ListIterator.hasPrevious
+java/util/ListIterator.nextIndex
 java/util/ListIterator.previous
 java/util/Locale
 java/util/Locale.ROOT
@@ -1317,6 +1318,7 @@ org/apache/http/params/HttpParams.setBooleanParameter
 org/json/JSONArray
 org/json/JSONArray.<init>
 org/json/JSONArray.length
+org/json/JSONArray.opt
 org/json/JSONArray.optJSONObject
 org/json/JSONArray.optString
 org/json/JSONException

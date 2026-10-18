@@ -143,13 +143,30 @@ repos:
       # Advisory, for review: the one class allowed ATAK's TAK client keeps to its one `execute(request)`, https, no
       # HttpUtil, and reads no request header: ATAK's execute adds the stored server password as a Basic Authorization
       # header to a request whose base is not https, or on any base with `true` (ADMIN-CONFIG.md B8). The deny scan
-      # cannot tell these apart by name.
+      # cannot tell these apart by name. It also sets no header, names no token, password, invitation, contents, CoT
+      # or one-user subscription route, never asks for squashed or start/end history, writes (PUT, POST, DELETE) only
+      # to the profile constants, and builds feed paths only by `+` from the feed constants, no template, slash
+      # character or escape. Its only "/..." path literals are ADMIN-CONFIG.md B3's, after TakHttpClient's
+      # https://host:port/Marti base: isAdmin, the odmain-setup profile, and the feed reads T3-T5 (FEEDS-SEND-TO.md):
+      # GET /Marti/api/missions?passwordProtected=false&defaultRole=true&tool=public,
+      # GET /Marti/api/missions/guid/{uuid}/changes?squashed=false&secago={1..86400} and
+      # GET /Marti/api/missions/guid/{uuid}/subscriptions.
       - id: tak-server-calls-fixed
         name: TakServerCalls keeps to its fixed calls
         language: pygrep
         stages: [pre-commit]
-        entry: '\bexecute\((?!request\))|::execute\b|"http://|HttpUtil|getFirstHeader|getLastHeader|getAllHeaders|\.allHeaders\b|getHeaders|headerIterator|Authorization'
+        entry: '\bexecute\((?!request\))|::execute\b|"http://|HttpUtil|getFirstHeader|getLastHeader|getAllHeaders|\.allHeaders\b|getHeaders|headerIterator|Authorization|setHeader|addHeader|\bBearer\b|\btoken\b|password[=]|invit|/subscription\b|/subscriptions/|/contents|/cot\b|\b(start|end)=|squashed=true|''/''|\\u002[Ff]|\$\{?(FEED|CHANGES|SUBSCRIBERS|READABLE_FEEDS)\b|\bsetURI\b|\.uri\s*=|\bHttpPatch\b|\bHttp(Put|Post|Delete)\((?!client\.getUrl\((UPLOAD|CREATE|PROFILE|"\$FILE/\$id")\)\))|"/(?!(api/util/isAdmin|api/device/profile/tool/\$\{OwnProfile\.TOOL\}|api/device/profile/\$\{OwnProfile\.NAME\}|api/missions\?passwordProtected\=false&defaultRole=true&tool=public|api/missions/guid/|changes\?squashed=false&secago=|subscriptions)")'
         files: 'TakServerCalls\.kt$'
+      # Advisory, for review: a feed read's guid comes only from TAK's feed list (owner decision O2). :core makes a
+      # ListedFeed only in FeedDirectory.of, from FeedFacts; in :app only FeedAnswers makes those, from TAK's answer,
+      # and only TakServerCalls calls it.
+      - id: feed-guids-from-tak
+        name: Feed guids come only from TAK's feed list
+        language: pygrep
+        stages: [pre-commit]
+        entry: '\b(FeedAnswers|FeedFacts|FeedDirectory\.of)\b'
+        files: '^app/src/.*\.kt$'
+        exclude: '^app/src/main/kotlin/fi/opendefence/atak/main/server/(TakServerCalls|FeedAnswers)\.kt$'
       # SDK material in build/ must never leave through artifacts or caches; no pwn-request shapes; images by digest.
       - id: ci-sealed
         name: Workflows keep no artifacts or caches and hand out no secrets

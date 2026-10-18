@@ -45,8 +45,8 @@ enum class MineKind {
 }
 
 /**
- * A FOR YOU row about my mark [uid]: its [title], the feed and the device uid the latest change notice named (hints),
- * and the roles it went to, for 'Remove from HQ too'.
+ * A FOR YOU row about my mark [uid]: its name after its placing stamp, [title], when NetText lets it show; the feed and
+ * the device uid the latest change notice named (hints); and the roles it went to, for 'Remove from HQ too'.
  */
 data class MineNotice(
     val kind: MineKind,

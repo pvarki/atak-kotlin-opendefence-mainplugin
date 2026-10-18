@@ -3,11 +3,13 @@ package fi.opendefence.atak.main.inbox
 import android.content.Context
 import android.graphics.Color
 import android.graphics.drawable.Drawable
+import android.os.SystemClock
 import com.atakmap.android.contact.Contacts
 import com.atakmap.android.maps.MapView
 import fi.opendefence.atak.main.R
 import fi.opendefence.atak.main.core.inbox.Display
-import fi.opendefence.atak.main.core.inbox.MineKind
+import fi.opendefence.atak.main.core.inbox.FeedNames
+import fi.opendefence.atak.main.core.inbox.MineLine
 import fi.opendefence.atak.main.core.inbox.MineNotice
 import fi.opendefence.atak.main.core.inbox.Notice
 import fi.opendefence.atak.main.core.inbox.Report
@@ -15,8 +17,8 @@ import fi.opendefence.atak.main.core.inbox.Row
 import fi.opendefence.atak.main.core.inbox.Section
 import fi.opendefence.atak.main.core.inbox.Sighting
 import fi.opendefence.atak.main.core.inbox.Standing
+import fi.opendefence.atak.main.core.item.NetText
 import fi.opendefence.atak.main.core.item.RequestState
-import fi.opendefence.atak.main.core.item.splitStamp
 import fi.opendefence.atak.main.core.orbat.Orbat
 import fi.opendefence.atak.main.core.relevance.AgeUnit
 import fi.opendefence.atak.main.core.relevance.Freshness
@@ -33,12 +35,15 @@ import java.util.Locale
 import fi.opendefence.atak.main.core.relevance.age as ageOf
 
 /**
- * The Inbox's words and pictures, in the user's language, shared by the sheet, the card and the banner. A report's
- * text is untrusted: `:core`'s Display checks it, and nothing is ever rendered as HTML. Distances are always from me.
+ * The Inbox's words and pictures, in the user's language, shared by the sheet, the card and the banner. Text from the
+ * network (titles, feed names, callsigns) is untrusted: `:core`'s NetText refuses what it must not show, never
+ * changing it (a post's title and line already at the boundary, InboxPost), and nothing is ever rendered as HTML.
+ * Distances are always from me.
  */
 internal class InboxText(
     private val context: Context,
     private val engine: MarkerEngine,
+    private val feeds: FeedNames,
 ) {
     private val labels = MarkerLabels(context)
 
@@ -50,6 +55,12 @@ internal class InboxText(
     private val pictures = LinkedHashMap<String, Drawable.ConstantState?>(ICONS, LOAD, true)
 
     fun title(s: Sighting): String = Display.title(s.title, labels.identity(s.identity ?: Identity.UNKNOWN), s.count)
+
+    /**
+     * The feed [name] as the Inbox shows it, or null when NetText refuses it: hidden or stacked characters, Latin mixed
+     * with Cyrillic or Greek, or a lookalike of the admin's or Data Sync's feeds (`:core`'s FeedNames).
+     */
+    fun feed(name: String?): String? = feeds.shown(name, SystemClock.elapsedRealtime())
 
     /** The mark's own symbol, the symbol table's picture of a line or an area, or else its identity's plain frame. */
     fun icon(
@@ -228,28 +239,40 @@ internal class InboxText(
         }
     }
 
-    /** What became of my mark, in words: its name after its stamp, the feed, and the roles that keep it. */
+    /**
+     * What became of my mark, in words: its name after its stamp, the feed, and the roles that keep it. A name or feed
+     * NetText refuses is left out, and a sentence without a name says 'your mark' alone.
+     */
     fun mine(n: MineNotice): String {
-        val name = n.title?.let { splitStamp(it).second }?.takeIf { it.isNotBlank() } ?: context.getString(R.string.inbox_your_mark)
-        val roles = n.roles.joinToString(", ")
+        val name = n.title
+        val feed = feed(n.feed)
+        val line = MineLine.of(n, feed != null)
+        val (named, unnamed) =
+            when (line) {
+                MineLine.CHANGED_IN -> R.string.inbox_mine_changed to R.string.inbox_mine_changed_unnamed
+                MineLine.CHANGED -> R.string.inbox_mine_changed_plain to R.string.inbox_mine_changed_plain_unnamed
+                MineLine.HERE_ONLY -> R.string.inbox_mine_here_only to R.string.inbox_mine_here_only_unnamed
+                MineLine.REMOVED_BY_FEED -> R.string.inbox_mine_removed_by_feed to R.string.inbox_mine_removed_by_feed_unnamed
+                MineLine.LEFT_IN -> R.string.inbox_mine_left_in to R.string.inbox_mine_left_in_unnamed
+                MineLine.LEFT -> R.string.inbox_mine_left to R.string.inbox_mine_left_unnamed
+            }
+        // After the name: the roles that keep it, or the feed, which only the lines that name one have.
+        val rest = if (line == MineLine.HERE_ONLY) n.roles.joinToString(", ") else feed
         return when {
-            n.kind == MineKind.CHANGED -> context.getString(R.string.inbox_mine_changed, name, n.feed.orEmpty())
-
-            n.kind == MineKind.REMOVED_HERE_ONLY -> context.getString(R.string.inbox_mine_here_only, name, roles)
-
-            n.feed != null && n.by != null -> context.getString(R.string.inbox_mine_removed_by_feed, name, n.feed)
-
-            // ATAK's own trash and anyone's delete look the same here: say what is known, never who.
-            n.feed != null -> context.getString(R.string.inbox_mine_left_in, name, n.feed)
-
-            else -> context.getString(R.string.inbox_mine_left, name)
+            name != null && rest != null -> context.getString(named, name, rest)
+            name != null -> context.getString(named, name)
+            rest != null -> context.getString(unnamed, rest)
+            else -> context.getString(unnamed)
         }
     }
 
-    /** Who, `by CP-1`, by the callsign ATAK knows for the device [uid]; null when it knows none. */
+    /**
+     * Who, `by CP-1`, by the callsign ATAK knows for the device [uid], ellipsised; null when it knows none or NetText
+     * refuses it.
+     */
     fun by(uid: String?): String? {
-        val name = uid?.let { Contacts.getInstance()?.getContactByUuid(it)?.name }?.takeIf { it.isNotBlank() } ?: return null
-        return context.getString(R.string.by, name.take(MAX_CALLSIGN))
+        val name = uid?.let { Contacts.getInstance()?.getContactByUuid(it)?.name }?.let { NetText.shown(it, MAX_NAME) } ?: return null
+        return context.getString(R.string.by, Display.ellipsised(name, MAX_CALLSIGN))
     }
 
     /** The colour of a section's edge: a close enemy's red. */
@@ -263,6 +286,7 @@ internal class InboxText(
         const val ICONS = 32
         const val LOAD = 0.75f
         const val MAX_KEY = 40 // a 30-digit code, its kind and size
-        const val MAX_CALLSIGN = 32
+        const val MAX_CALLSIGN = 32 // shown, ellipsised
+        const val MAX_NAME = 64 // longer is refused
     }
 }

@@ -1,6 +1,7 @@
 package fi.opendefence.atak.main.core.send
 
 import fi.opendefence.atak.main.core.config.ConfigText
+import fi.opendefence.atak.main.core.item.isCotType
 import fi.opendefence.atak.main.core.item.isUid
 
 /**
@@ -60,7 +61,6 @@ object FeedChanges {
     /** The most child elements read on any level: a flood is refused before it is walked. */
     const val MAX_CHILDREN = 64
     private const val MAX_VALUE = 64
-    private val COT_TYPE = Regex("[A-Za-z0-9._-]{1,64}")
     private val FIELDS = listOf("type", "contentUid", "creatorUid", "missionName", "details")
 
     /** The notice in [detail], the event's `<detail>`, or null unless it is exactly a feed content change. */
@@ -90,7 +90,7 @@ object FeedChanges {
         val creator = known["creatorUid"]?.single()?.let { e -> e.text?.takeIf(::isUid) ?: return null }
         if (known["missionName"]?.single()?.let { it.text == feed } == false) return null
         val details = known["details"]?.single()?.attributes.orEmpty()
-        val type = details["type"]?.let { it.takeIf(COT_TYPE::matches) ?: return null }
+        val type = details["type"]?.let { it.takeIf(::isCotType) ?: return null }
         val callsign = details["callsign"]?.let { it.takeIf { c -> ConfigText.isText(c, MAX_VALUE) } ?: return null }
         return ContentChange(kind, uid, creator, type, callsign)
     }

@@ -1,5 +1,6 @@
 package fi.opendefence.atak.main.core.send
 
+import fi.opendefence.atak.main.core.item.NetText
 import java.util.Locale
 
 /** Why a row of Send to… is muted; a tap on it explains, and ODMain never swaps in another target. */
@@ -51,7 +52,7 @@ data class SendSheet(
     val from: UsualFrom?,
     /** The admin's second target for my unit, offered when the usual one is muted. */
     val alternative: SheetRow?,
-    /** Lookalikes of the admin's feeds hidden, counted in AUDIT without their names. */
+    /** Feeds hidden as the Inbox hides them ([NetText.isFeedName]), lookalikes of the admin's among them; AUDIT-counted. */
     val hidden: Int,
     /** Whether Data Sync is loaded: without it, FEEDS says so. */
     val dataSync: Boolean,
@@ -75,8 +76,7 @@ data class SendSheet(
             last: Used?,
             online: Boolean,
         ): SendSheet {
-            val folded = adminFeeds.mapTo(HashSet(), ::fold)
-            val (lookalikes, shown) = feeds.orEmpty().partition { fold(it.name) in folded && it.name !in adminFeeds }
+            val (hidden, shown) = feeds.orEmpty().partition { !NetText.isFeedName(it.name, adminFeeds) }
             val context = Context(marks, shown, feeds != null, roles, online)
             val usual = mine.firstOrNull()?.let { Used(it) } ?: last
             val usualRow = usual?.let { context.row(it) }
@@ -96,11 +96,8 @@ data class SendSheet(
                     .map { context.row(Used(Target(TargetKind.ROLE, it))) }
             val alternative = mine.getOrNull(1)?.takeIf { usualRow?.mute != null }?.let { context.row(Used(it)) }
             val from = if (mine.isNotEmpty()) UsualFrom.UNIT else UsualFrom.LAST_USED.takeIf { last != null }
-            return SendSheet(listed, others, roleRows, usualRow, from, alternative, lookalikes.size, feeds != null)
+            return SendSheet(listed, others, roleRows, usualRow, from, alternative, hidden.size, feeds != null)
         }
-
-        // Case-folded and trimmed, to find lookalike names.
-        private fun fold(name: String) = name.trim().lowercase(Locale.ROOT)
 
         private val A_TO_Z = compareBy<SheetRow>({ it.target.name.lowercase(Locale.ROOT) }, { it.label })
         private const val ELLIPSIS = "\u2026"

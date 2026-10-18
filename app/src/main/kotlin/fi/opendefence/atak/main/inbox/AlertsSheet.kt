@@ -9,7 +9,6 @@ import fi.opendefence.atak.main.config.Settings
 import fi.opendefence.atak.main.core.inbox.AlertPrefs
 import fi.opendefence.atak.main.core.inbox.Category
 import fi.opendefence.atak.main.core.inbox.Delivery
-import fi.opendefence.atak.main.core.send.TargetKind
 import fi.opendefence.atak.main.marker.Look
 import fi.opendefence.atak.main.send.DataSyncFeeds
 
@@ -118,12 +117,7 @@ internal class AlertsSheet(
 
     // The admin's feeds, then Data Sync's writable ones, then those change notices named, at most 20.
     private fun feedRows(): List<String> {
-        val admin =
-            settings
-                .inUse()
-                .sendTo.lines
-                .filter { it.target.kind == TargetKind.FEED }
-                .map { it.target.name }
+        val admin = settings.inUse().sendTo.feeds
         val writable = DataSyncFeeds.writable().map { it.name }.sorted()
         return AlertPrefs.feedRows(admin, writable, watcher.tags.feeds(AlertPrefs.MAX_FEEDS))
     }

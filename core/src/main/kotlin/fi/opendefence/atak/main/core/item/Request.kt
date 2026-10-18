@@ -76,6 +76,10 @@ class SentRequests {
 }
 
 private val UID = Regex("[A-Za-z0-9._:-]{1,64}")
+private val COT_TYPE = Regex("[A-Za-z0-9._-]{1,64}")
 
 /** A CoT uid ODMain accepts: `[A-Za-z0-9._:-]{1,64}`, which fits ODMain's own 43-character `odmain-<UUID>` uids. */
 fun isUid(text: String): Boolean = UID.matches(text)
+
+/** A CoT type ODMain keeps from the network: `[A-Za-z0-9._-]{1,64}`. */
+fun isCotType(text: String): Boolean = COT_TYPE.matches(text)

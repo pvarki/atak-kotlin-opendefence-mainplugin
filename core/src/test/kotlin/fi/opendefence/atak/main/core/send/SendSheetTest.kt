@@ -86,6 +86,16 @@ class SendSheetTest {
     }
 
     @Test
+    fun `Send to… hides the feed names the Inbox refuses`() {
+        val cyrillic = Feed("c-OBS", "\u041E\u0412\u0405") // folds like OBS
+        val mixed = Feed("m-OBS", "\u041E\u0412S") // Cyrillic O and Ve beside a Latin S
+        val separator = Feed("s-PLAN", "PLAN\u2028")
+        val s = sheet(feeds = listOf(obs, cyrillic, mixed, separator), mine = emptyList())
+        assertEquals(listOf(obs), s.feeds.map { it.feed } + s.otherFeeds.map { it.feed })
+        assertEquals(3, s.hidden)
+    }
+
+    @Test
     fun `a mark in a feed mutes the other feeds and roles, and a changed one may go to its feed again`() {
         val inObs = local.copy(state = SendState.InFeed(obs, 1))
         val s = sheet(marks = listOf(inObs))

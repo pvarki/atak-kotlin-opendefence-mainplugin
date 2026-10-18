@@ -27,6 +27,7 @@ class TargetTest {
         assertEquals(UnitTarget("k-j1", hq), sendTo.lines[2])
         assertEquals(UnitTarget(null, Target(TargetKind.FEED, "PLAN FRAGO3")), sendTo.lines[3])
         assertTrue(SendTo.NONE.isEmpty())
+        assertEquals(listOf("OBS", "RECON", "PLAN FRAGO3"), sendTo.feeds, "the feeds, no role")
     }
 
     @Test
@@ -74,10 +75,21 @@ class TargetTest {
     }
 
     @Test
+    fun `the admin picks among feeds that look like no other`() {
+        val fake = "\u041E\u0412\u0405" // Cyrillic, drawn like OBS
+        val writable = listOf("RECON", "OBS", fake, "RECON", " PAD", "\u041EBS")
+        assertEquals(listOf("RECON"), Target.feedChoices(writable, emptySet()), "neither OBS: nothing tells them apart")
+        assertEquals(listOf("OBS", "RECON"), Target.feedChoices(writable, setOf("OBS")), "the setup's own")
+    }
+
+    @Test
     fun `malformed targets are refused`() {
         assertEquals(Target(TargetKind.FEED, "OBS "), Target.of(TargetKind.FEED, "OBS "), "as Data Sync lists it")
         assertFailsWith<IllegalArgumentException> { UnitTarget(null, Target(TargetKind.FEED, "OBS ")) }
         assertNull(Target.of(TargetKind.FEED, " "))
+        assertNull(Target.of(TargetKind.FEED, "\u041EBS"), "Cyrillic beside Latin")
+        assertNull(Target.of(TargetKind.FEED, "OBS\u2028"), "a line separator")
+        assertNull(SendTo.parse("k|feed|\u041EBS", orbat), "nor from a setup")
         assertNull(Target.of(TargetKind.ROLE, "OBS"))
         assertEquals(hq, Target.of(TargetKind.ROLE, "HQ"))
         assertFailsWith<IllegalArgumentException> { Target(TargetKind.ROLE, "Everyone") }

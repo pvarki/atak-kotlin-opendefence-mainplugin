@@ -44,8 +44,8 @@ internal class Sends(
     fun sheet(marks: List<MyMark>): SendSheet {
         val online = roles().mapValues { it.value.size }
         val sheet = SendSheet.of(marks, feeds(), online, myTargets(), adminFeeds(), lastFor(marks), connected())
-        // One AUDIT line when lookalikes of the admin's feeds are hidden, with their count and never their names.
-        if (sheet.hidden != hiddenSaid && sheet.hidden > 0) log.audit("hid ${sheet.hidden} feeds named like the admin's")
+        // One AUDIT line when feeds are hidden by their names (NetText), with their count and never the names.
+        if (sheet.hidden != hiddenSaid && sheet.hidden > 0) log.audit("hid ${sheet.hidden} feeds by their names")
         hiddenSaid = sheet.hidden
         return sheet
     }
@@ -100,7 +100,8 @@ internal class Sends(
         update.forEach { engine.republish(it.uid) }
         val now = System.currentTimeMillis()
         val sent = (fresh + update).filter { mark -> mine.change { it.sending(mark.uid, feed, now, if (mark in fresh) fresh.size else 1) } }
-        sent.firstOrNull()?.let { used(it, Used(Target(TargetKind.FEED, feed.name), feed.contactUid)) }
+        val target = Target.of(TargetKind.FEED, feed.name)
+        if (target != null) sent.firstOrNull()?.let { used(it, Used(target, feed.contactUid)) }
         if (sent.isNotEmpty()) log.info("sent ${sent.size} marks to a feed")
         return sent.size
     }
@@ -165,9 +166,8 @@ internal class Sends(
     private fun adminFeeds(): Set<String> =
         settings
             .inUse()
-            .sendTo.lines
-            .filter { it.target.kind == TargetKind.FEED }
-            .mapTo(HashSet()) { it.target.name }
+            .sendTo.feeds
+            .toSet()
 
     private fun lastFor(marks: List<MyMark>): Used? = marks.firstOrNull()?.let { last[it.identity] }
 

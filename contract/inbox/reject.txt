@@ -128,6 +128,21 @@ id=x
 kind=info
 title=Two\u000Alines
 
+## a line separator in the title
+v=1
+source=fi.opendefence.atak.example
+id=x
+kind=info
+title=Two\u2028lines
+
+## a hidden filler in the line
+v=1
+source=fi.opendefence.atak.example
+id=x
+kind=info
+title=Filler
+line=Look\u3164here
+
 ## a separator in the title
 v=1
 source=fi.opendefence.atak.example

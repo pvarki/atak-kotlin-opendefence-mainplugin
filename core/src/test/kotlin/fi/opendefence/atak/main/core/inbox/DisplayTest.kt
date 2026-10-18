@@ -39,6 +39,17 @@ class DisplayTest {
     }
 
     @Test
+    fun `a name NetText refuses shows the type instead`() {
+        listOf(
+            "T-72${Char(0x2028)}x", // line separator
+            "O" + Char(0x0301).toString().repeat(20), // stacked marks
+            Char(0x00A0).toString().repeat(3), // NBSP only
+            "OBS${Char(0xE000)}", // private use
+            "161605OCT26-${Char(0x00A0)}", // blank after its stamp
+        ).forEach { assertEquals("Infantry", Display.title(it, "Infantry", null), it) }
+    }
+
+    @Test
     fun `the title is ellipsised at 24 characters`() {
         val title = Display.title("A".repeat(24), "Tank", 12)
         assertEquals(24, title.length)

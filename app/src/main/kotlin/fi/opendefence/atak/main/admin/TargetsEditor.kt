@@ -59,7 +59,7 @@ internal class TargetsEditor(
         UnitPicker(context, look).show(orbat, null, context.getString(R.string.targets_every) to { target(null) }) { target(it.id) }
     }
 
-    // A feed Data Sync lists on this phone, another feed by name, or one of ATAK's roles.
+    // A feed Data Sync lists on this phone that no other looks like, another feed by name, or one of ATAK's roles.
     private fun target(unit: String?) {
         lateinit var pick: Dialog
         val body = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
@@ -68,7 +68,8 @@ internal class TargetsEditor(
             pick.dismiss()
             put(UnitTarget(unit, target))
         }
-        DataSyncFeeds.writable().map { it.name }.filter { it.trim() == it }.distinct().sorted().forEach { name ->
+        val known = drafts.draft.setup.sendTo.feeds
+        Target.feedChoices(DataSyncFeeds.writable().map { it.name }, known.toSet()).forEach { name ->
             body.addView(look.glyphRow(FEED, name, null, { chosen(Target(TargetKind.FEED, name)) }), look.rowParams())
         }
         val other =

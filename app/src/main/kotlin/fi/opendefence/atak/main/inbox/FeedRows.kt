@@ -12,7 +12,8 @@ import fi.opendefence.atak.main.marker.Look
 
 /**
  * The Inbox's rows about feeds: FOR YOU's notices about my marks, FROM FEEDS, and the quiet catch-up fold. Words from
- * the network (titles, feed names, callsigns) are plain text, never links. A row is read when tapped or seen.
+ * the network (titles, feed names, callsigns) pass NetText through [InboxText] and are plain text, never links. A row
+ * is read when tapped or seen.
  */
 internal class FeedRows(
     private val context: Context,
@@ -85,7 +86,7 @@ internal class FeedRows(
         val item = look.itemRow(text.icon(feed.sighting, look.dp(ICON_DP)), null) { tap(feed.key) }
         item.dot.visibility = if (feed.unread) View.VISIBLE else View.INVISIBLE
         item.title.text = text.title(feed.sighting)
-        val name = watcher.tags[feed.key]?.feed
+        val name = text.feed(watcher.tags[feed.key]?.feed)
         item.caption.text =
             if (feed.edit == FeedEdit.REMOVED) {
                 name?.let { context.getString(R.string.inbox_removed_from, it) } ?: context.getString(R.string.inbox_removed_now)

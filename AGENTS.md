@@ -50,6 +50,8 @@ from the unreleased harness branch.
 - TAK server calls: `server/TakServerCalls` alone, through its one scan exception (owner decision D1): constant
   paths, the bound ssl server, writes only in Publish. The setup comes only from TAK's `odmain-setup` tool profile,
   never from ATAK's preferences; template files fill an admin's draft only (ADMIN-CONFIG.md in the PM repo).
+- ODMain never reads another plugin's files or databases: not Data Sync's `tools/datasync/` or
+  `Databases/datasync2.sqlite`, nor any other plugin's directory. No scan rule can enforce this, so review does.
 - Fires stay out: a provider plugin owns fire procedures through the hand-off (`contract/IN-ATAK.md`), and the
   `no-fires-terms` hook refuses their terms in `core/`, `app/` and `contract/`.
 

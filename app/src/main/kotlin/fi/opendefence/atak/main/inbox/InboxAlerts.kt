@@ -93,7 +93,7 @@ internal class InboxAlerts(
         key: String,
         level: Level,
     ) {
-        val feed = if (level == Level.FEED) watcher.tags[key]?.feed else null
+        val feed = if (level == Level.FEED) text.feed(watcher.tags[key]?.feed) else null
         val prefs = prefs()
         val delivery =
             when (level) {
@@ -101,7 +101,7 @@ internal class InboxAlerts(
                 Level.URGENT -> prefs[Category.REQUESTS]
                 Level.NEAR -> prefs[Category.NEAR]
                 Level.MY_MARK -> prefs[Category.MY_MARKS]
-                Level.FEED -> feed?.let(prefs::feed) ?: return // a feed item alerts only once a notice named its feed
+                Level.FEED -> feed?.let(prefs::feed) ?: return // only once a notice named its feed, as NetText lets it show
             }
         val alert = gate.offer(level, delivery, SystemClock.elapsedRealtime(), quiet()) ?: return // list only
         lastKey = key
@@ -259,8 +259,11 @@ internal class InboxAlerts(
             val by = feeds.take(TOP_FEEDS).joinToString(SEPARATOR) { "${it.key} ${it.value}" }
             return merged(context.resources.getQuantityString(R.plurals.inbox_new_from_feeds, total, total), by)
         }
-        val feed = watcher.tags[item.key]?.feed.orEmpty()
-        val what = context.getString(if (item.edit == FeedEdit.CHANGED) R.string.inbox_changed_in else R.string.inbox_new_in, feed)
+        val changed = item.edit == FeedEdit.CHANGED
+        val what =
+            text.feed(watcher.tags[item.key]?.feed)?.let {
+                context.getString(if (changed) R.string.inbox_changed_in else R.string.inbox_new_in, it)
+            } ?: context.getString(R.string.inbox_changed).takeIf { changed }
         val near =
             watcher.inbox
                 .find(item.key)
@@ -268,7 +271,8 @@ internal class InboxAlerts(
                 ?.let(text::distance)
                 ?.takeIf { it.isNotEmpty() }
         val line = listOfNotNull(near, text.age(item.since, System.currentTimeMillis())).joinToString(SEPARATOR)
-        return card(text.title(item.sighting) + SEPARATOR + what, line, null, text.icon(item.sighting, look.dp(ICON_DP))) { open(item.key) }
+        val title = listOfNotNull(text.title(item.sighting), what).joinToString(SEPARATOR)
+        return card(title, line, null, text.icon(item.sighting, look.dp(ICON_DP))) { open(item.key) }
     }
 
     // A change to a mark of mine by someone else, or 'n changes to your marks'.

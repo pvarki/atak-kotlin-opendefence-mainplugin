@@ -1,6 +1,7 @@
 package fi.opendefence.atak.main.core.send
 
 import fi.opendefence.atak.main.core.config.ConfigText
+import fi.opendefence.atak.main.core.item.NetText
 import fi.opendefence.atak.main.core.orbat.Orbat
 
 /** What a target is. */
@@ -27,11 +28,25 @@ data class Target(
             name: String,
         ): Target? = if (valid(kind, name)) Target(kind, name) else null
 
-        // A feed's name as Data Sync lists it, or a role Send to… offers.
+        /**
+         * The feeds an admin may pick of [writable], Data Sync's names, sorted: each once, with no blanks around it,
+         * that [NetText.isFeedName] shows beside the setup's [known] feeds, and none that folds like another, which
+         * nothing tells apart.
+         */
+        fun feedChoices(
+            writable: Collection<String>,
+            known: Set<String>,
+        ): List<String> {
+            val names = writable.filter { it.trim() == it && NetText.isFeedName(it, known) }.distinct()
+            val folds = names.groupBy { NetText.fold(it) }
+            return names.filter { folds[NetText.fold(it)]?.size == 1 }.sorted()
+        }
+
+        // A feed's name as the Inbox and Send to… show it, or a role Send to… offers.
         private fun valid(
             kind: TargetKind,
             name: String,
-        ): Boolean = if (kind == TargetKind.FEED) Feed.isName(name) else Roles.isOffered(name)
+        ): Boolean = if (kind == TargetKind.FEED) NetText.isFeedName(name, emptySet()) else Roles.isOffered(name)
     }
 }
 
@@ -62,6 +77,9 @@ data class SendTo(
     }
 
     fun isEmpty(): Boolean = lines.isEmpty()
+
+    /** Every feed a line names, in the admin's order. */
+    val feeds: List<String> get() = lines.filter { it.target.kind == TargetKind.FEED }.map { it.target.name }
 
     /** As text, which [parse] reads back to the same targets. */
     fun format(): String = lines.joinToString("\n") { "${it.unit ?: EVERY}|${it.target.kind.wire}|${it.target.name}" }

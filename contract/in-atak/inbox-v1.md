@@ -31,12 +31,15 @@ keeps no post across a restart.
 | `id`     | yes        | `[A-Za-z0-9._-]{1,32}`, the source's own id for the row                                |
 | `kind`   | yes        | `needs` (needs the user), `info` (for information) or `sent` (a request the user sent) |
 | `state`  | for `sent` | `snt` sent, `rcv` received, `acc` accepted, `rej` rejected or `don` done               |
-| `title`  | yes        | 1–32 characters, no `\|`, control, format or surrogate characters                      |
+| `title`  | yes        | 1–32 characters of text, as below                                                      |
 | `line`   | no         | the same, 1–48 characters                                                              |
 | `sidc`   | no         | a 20-digit APP-6D code that ODMain draws, the row's icon                               |
 | `target` | no         | the CoT uid grammar `[A-Za-z0-9._:-]{1,64}`: a mark to fly to                          |
 | `urgent` | no         | `1` or `0`; `1` on a `needs` post interrupts, as a close enemy does                    |
 | `ttl`    | no         | seconds it lives unless cleared, `1` to `999999999`; more than a day counts as a day   |
+
+Text, in `title` and `line`: no `|`, control, format, surrogate, line or paragraph separator, private-use, unassigned
+or blank-drawing character, at most 2 combining marks in a row and none first, and not blank (ODMain's NetText).
 
 A row is named `source:id`, so two sources never collide. A post with a key ODMain holds replaces that row in place;
 a change of `kind` or `state` makes it unread once.

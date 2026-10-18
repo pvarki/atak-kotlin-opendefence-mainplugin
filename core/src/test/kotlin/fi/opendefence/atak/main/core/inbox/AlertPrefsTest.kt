@@ -78,5 +78,11 @@ class AlertPrefsTest {
             AlertPrefs.feedRows(listOf("OBS"), listOf("RECON", "OBS", "A|B"), listOf("PLAN", "RECON")),
         )
         assertEquals(20, AlertPrefs.feedRows((1..30).map { "F$it" }, emptyList(), emptyList()).size)
+        val mixed = "${Char(0x041E)}${Char(0x0412)}S"
+        assertEquals(
+            listOf("OBS", "PLAN"),
+            AlertPrefs.feedRows(listOf("OBS"), listOf("obs", "PLAN", mixed), listOf("Plan ", "OBS ", mixed)),
+            "lookalikes and mixed scripts are left out",
+        )
     }
 }

@@ -1,5 +1,6 @@
 package fi.opendefence.atak.main.core.inbox
 
+import fi.opendefence.atak.main.core.item.NetText
 import fi.opendefence.atak.main.core.send.Feed
 
 /** How an alert reaches me. The Inbox always lists everything. */
@@ -91,13 +92,16 @@ class AlertPrefs {
 
         /**
          * The feed rows of the Alerts sheet: the admin's feeds, then Data Sync's writable ones, then those seen in change
-         * notices, each once, at most [MAX_FEEDS].
+         * notices, each once, at most [MAX_FEEDS]; a name [NetText.isFeedName] refuses, a lookalike among them, is left out.
          */
         fun feedRows(
             admin: List<String>,
             writable: List<String>,
             seen: List<String>,
-        ): List<String> = (admin + writable + seen).filter(Feed::isName).distinct().take(MAX_FEEDS)
+        ): List<String> {
+            val known = NetText.knownFeeds(admin, writable)
+            return (admin + writable + seen).filter { NetText.isFeedName(it, known) }.distinct().take(MAX_FEEDS)
+        }
 
         /** The settings in [values], by local key; a value that is not exactly what [format] writes is skipped and counted. */
         fun parse(values: Map<String, String?>): Parsed<AlertPrefs> {

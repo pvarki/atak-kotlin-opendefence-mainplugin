@@ -1,7 +1,7 @@
 package fi.opendefence.atak.main.core.inbox
 
-import fi.opendefence.atak.main.core.config.ConfigText
 import fi.opendefence.atak.main.core.fire.normal
+import fi.opendefence.atak.main.core.item.NetText
 import fi.opendefence.atak.main.core.item.splitStamp
 import fi.opendefence.atak.main.core.symbol.titleCount
 import fi.opendefence.atak.main.core.symbol.withCount
@@ -16,10 +16,10 @@ object Display {
     private const val KM = 1_000.0
 
     /**
-     * A row's title: the mark's [name] without its placing stamp when that is a label, else [typeLabel]; then ×[count]
-     * for more than one, or the [count] before it where the name shows it so, as an air mark's does (`3× FPV`);
-     * ellipsised at [MAX_TITLE]. A name with bidi overrides, control characters or 2000 characters is not a label, so
-     * the type shows instead. Never HTML.
+     * A row's title: the mark's [name] without its placing stamp when [NetText] lets it show, else [typeLabel]; then
+     * ×[count] for more than one, or the [count] before it where the name shows it so, as an air mark's does (`3× FPV`);
+     * ellipsised at [MAX_TITLE]. A name with bidi overrides, control characters, a line separator, stacked marks or 2000
+     * characters is refused, so the type shows instead. Never HTML.
      */
     fun title(
         name: String?,
@@ -28,7 +28,7 @@ object Display {
     ): String {
         val rest = name?.let { splitStamp(it).second }
         val before = count?.takeIf { rest != null && titleCount(rest) == it } // shown once, where the name has it
-        val shown = (if (before != null) rest?.let(::withoutCount) else rest)?.takeIf(ConfigText::isLabel) ?: typeLabel
+        val shown = NetText.shown(if (before != null) rest?.let(::withoutCount) else rest, MAX_TITLE) ?: typeLabel
         val text =
             when {
                 before != null -> withCount(shown, before)

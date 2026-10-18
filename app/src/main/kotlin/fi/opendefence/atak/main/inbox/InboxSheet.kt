@@ -302,8 +302,8 @@ internal class InboxSheet(
         pictureBox?.let { box -> picture.picture(orbat).also { sectors = it?.sectors.orEmpty() }.let { picture.fill(box, it, orbat) } }
     }
 
-    // The feed a change notice last named for a report: a muted tag, a hint.
-    private fun feed(row: Row): String? = (row as? Report)?.let { watcher.tags[it.key] }?.takeIf { !it.removed }?.feed
+    // The feed a change notice last named for a report, if NetText lets it show: a muted tag, a hint.
+    private fun feed(row: Row): String? = text.feed((row as? Report)?.let { watcher.tags[it.key] }?.takeIf { !it.removed }?.feed)
 
     // The sub-unit a report in my unit's area lies near: 'near 3J'.
     private fun near(

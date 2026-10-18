@@ -8,9 +8,11 @@ import fi.opendefence.atak.main.R
 import fi.opendefence.atak.main.config.Settings
 import fi.opendefence.atak.main.core.PluginLog
 import fi.opendefence.atak.main.core.inbox.AlertPrefs
+import fi.opendefence.atak.main.core.inbox.FeedNames
 import fi.opendefence.atak.main.core.inbox.Level
 import fi.opendefence.atak.main.handoff.Handoffs
 import fi.opendefence.atak.main.marker.MarkerEngine
+import fi.opendefence.atak.main.send.DataSyncFeeds
 import gov.tak.api.commons.graphics.Bitmap
 import gov.tak.api.ui.ToolbarItem
 import gov.tak.api.ui.ToolbarItemAdapter
@@ -32,7 +34,13 @@ internal class InboxTool(
     busy: () -> Boolean,
 ) : SightingWatcher.Listener,
     NavButtonManager.OnModelListChangedListener {
-    private val text = InboxText(context, engine)
+    // Feed names as NetText lets them show, against the admin's feeds and Data Sync's writable ones.
+    private val text =
+        InboxText(
+            context,
+            engine,
+            FeedNames({ settings.inUse().sendTo.feeds }, { DataSyncFeeds.writable().map { it.name } }, { log.audit(it) }),
+        )
     private val card = InboxCard(context, engine, settings, watcher, text, handoffs)
     private val picture: InboxPicture =
         InboxPicture(context, engine.look, settings, watcher, text, { key ->

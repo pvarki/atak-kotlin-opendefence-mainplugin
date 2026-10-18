@@ -18,7 +18,7 @@ class ForYouTest {
     @Test
     fun `my mark changed by another device in a feed is FOR YOU, with who and where`() {
         assertEquals(
-            MineNotice(MineKind.CHANGED, "odmain-1", title, "OBS", "ANDROID-cp", at = now),
+            MineNotice(MineKind.CHANGED, "odmain-1", "T-72", "OBS", "ANDROID-cp", at = now),
             ForYou.changed(inObs, imported = true, catchUp = false, tag = byCp, me = me, title = title, now = now),
         )
         assertNull(ForYou.changed(null, true, false, byCp, me, title, now), "not my mark")
@@ -31,13 +31,17 @@ class ForYouTest {
         assertNull(ForYou.changed(inObs, true, false, byCp.copy(at = now - ForYou.FRESH_MS - 1), me, title, now), "an old notice")
         assertNull(ForYou.changed(inObs, true, false, byCp.copy(at = now + 1), me, title, now), "a notice from the future")
         assertNull(ForYou.changed(inObs, true, false, byCp, me, "T\u202E72", now)?.title, "no hidden title")
+        assertNull(ForYou.changed(inObs, true, false, byCp, me, "T-72${Char(0x2028)}", now)?.title, "NetText refuses it")
+        assertEquals("T-72", ForYou.changed(inObs, true, false, byCp, me, "T-72", now)?.title, "no stamp")
+        assertNull(ForYou.changed(inObs, true, false, byCp, me, "171242OCT26-${Char(0x00A0)}", now)?.title, "blank after its stamp")
+        assertNull(ForYou.changed(inObs, true, false, byCp, me, "O" + Char(0x0301).toString().repeat(3), now)?.title, "stacked marks")
     }
 
     @Test
     fun `my mark removed by the feed's owner, here only, or by someone else`() {
         val removedByCp = byCp.copy(removed = true)
         assertEquals(
-            Removal(RemovedBy.FEED, MineNotice(MineKind.REMOVED, "odmain-1", title, "OBS", "ANDROID-cp", at = now)),
+            Removal(RemovedBy.FEED, MineNotice(MineKind.REMOVED, "odmain-1", "T-72", "OBS", "ANDROID-cp", at = now)),
             ForYou.removed(inObs, byOdmain = false, tag = removedByCp, me = me, title = title, now = now),
         )
         val toHq = MyMark("odmain-2", null, MarkKind.POINT, Identity.HOSTILE, 0, roles = RoleSend(listOf("HQ"), setOf("ANDROID-1"), 0))
@@ -46,7 +50,7 @@ class ForYouTest {
             ForYou.removed(toHq, false, null, me, null, now),
         )
         assertEquals(
-            Removal(RemovedBy.OTHER, MineNotice(MineKind.REMOVED, "odmain-1", title, "OBS", null, at = now)),
+            Removal(RemovedBy.OTHER, MineNotice(MineKind.REMOVED, "odmain-1", "T-72", "OBS", null, at = now)),
             ForYou.removed(inObs, false, removedByCp.copy(creator = me), me, title, now),
             "a delete nobody can be named for",
         )

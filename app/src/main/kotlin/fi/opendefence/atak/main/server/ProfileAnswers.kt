@@ -1,6 +1,6 @@
 package fi.opendefence.atak.main.server
 
-import fi.opendefence.atak.main.core.config.Capped
+import fi.opendefence.atak.main.core.config.JsonDepth
 import fi.opendefence.atak.main.core.config.ProfileFacts
 import fi.opendefence.atak.main.core.config.ProfileFile
 import org.json.JSONArray
@@ -9,7 +9,8 @@ import org.json.JSONObject
 
 /**
  * TAK's profile API answers, `{"data": …}`, read into plain facts for :core to judge (ADMIN-CONFIG.md B3). The bodies
- * are untrusted and already capped; anything not as expected reads as null.
+ * are untrusted and already capped, and org.json reads one only once JsonDepth found it shallow; anything not as
+ * expected reads as null.
  */
 internal object ProfileAnswers {
     /** A profile: `GET /api/device/profile/{name}`. */
@@ -41,7 +42,7 @@ internal object ProfileAnswers {
 
     private fun root(body: ByteArray?): JSONObject? =
         try {
-            body?.let(Capped::utf8)?.let(::JSONObject)
+            JsonDepth.text(body)?.let(::JSONObject)
         } catch (_: JSONException) {
             null
         }

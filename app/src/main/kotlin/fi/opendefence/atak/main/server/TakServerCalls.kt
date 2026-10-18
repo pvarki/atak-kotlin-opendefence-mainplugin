@@ -3,15 +3,25 @@
 
 package fi.opendefence.atak.main.server
 
+import android.os.SystemClock
 import com.atakmap.android.maps.MapView
 import com.atakmap.comms.http.TakHttpClient
 import fi.opendefence.atak.main.core.PluginLog
+import fi.opendefence.atak.main.core.Tally
 import fi.opendefence.atak.main.core.config.AdminAnswer
 import fi.opendefence.atak.main.core.config.Capped
 import fi.opendefence.atak.main.core.config.Fit
 import fi.opendefence.atak.main.core.config.OwnProfile
 import fi.opendefence.atak.main.core.config.ProfileFacts
 import fi.opendefence.atak.main.core.config.Published
+import fi.opendefence.atak.main.core.item.isUid
+import fi.opendefence.atak.main.core.send.FeedDirectory
+import fi.opendefence.atak.main.core.send.FeedHistory
+import fi.opendefence.atak.main.core.send.FeedRead
+import fi.opendefence.atak.main.core.send.FeedSubscribers
+import fi.opendefence.atak.main.core.send.HistoryPage
+import fi.opendefence.atak.main.core.send.ListedFeed
+import fi.opendefence.atak.main.core.send.ReadOutcome
 import org.apache.http.client.methods.HttpDelete
 import org.apache.http.client.methods.HttpGet
 import org.apache.http.client.methods.HttpPost
@@ -26,19 +36,26 @@ import java.net.URLEncoder
  * ODMain's calls to the TAK server: the only class allowed ATAK's TAK HTTP client (gradle/class-scan-exceptions-app.txt;
  * ADMIN-CONFIG.md B3 and B8). It presents the user's TAK certificate, as TAK's own pages and Data Sync do.
  * - Fixed operations on constant paths, to the bound server only ([BoundServer]), over https. No parameter is a URL, a
- *   path, a host or a name. The base is always [HTTPS] and no request header is ever read: ATAK's execute sets the
- *   stored server password as a Basic header on a request whose base is not https. Only review guards this.
+ *   host or a name; the only path parts a parameter gives are a [ListedFeed]'s canonical UUID and 1 to 86400 seconds.
+ *   The base is always [HTTPS] and no request header is ever read: ATAK's execute sets the stored server password as a
+ *   Basic header on a request whose base is not https. Only review guards this.
  * - Every request: redirects off, the one-argument execute, a deadline for the whole exchange, the answer read up to
  *   a cap and aborted past it, all closed and shut down.
  * - Writes only in [publish], for an admin, to ODMain's own profile after checking it.
- * - Synchronous: on [ServerWork]'s thread only. Nothing it sends or reads is logged; each write is, as an AUDIT line
- *   with its step, the ids and TAK's status.
+ * - Reads feeds, for any user, GET only (owner decision O2, FEEDS-SEND-TO.md T3-T5): the open feed list
+ *   ([readableFeeds]), and for a feed that list gave on the bound server its change history ([feedChanges]) and
+ *   whether this device subscribes to it ([isSubscribed]). :core checks the answers, which FeedAnswers reads.
+ * - Synchronous: on [ServerWork]'s thread only. Nothing it sends or reads is logged, only counts; each write is, as an
+ *   AUDIT line with its step, the ids and TAK's status. A listed feed's read TAK refused, and history rows naming
+ *   another feed, are AUDIT-counted, at most a line a minute each.
  */
 internal class TakServerCalls(
     private val bound: BoundServer,
     private val work: ServerWork,
     private val log: PluginLog,
 ) {
+    private val tally = Tally()
+
     /** What TAK says when asked `GET /api/util/isAdmin` with this user's certificate. */
     fun isAdmin(): AdminAnswer {
         val target = bound.target() ?: return AdminAnswer.UNKNOWN
@@ -75,6 +92,96 @@ internal class TakServerCalls(
         val status: Int,
         val zip: ByteArray?,
     )
+
+    /**
+     * T4: the open public feeds this user's groups reach, checked against the [known] feeds' lookalikes:
+     * `GET /api/missions?passwordProtected=false&defaultRole=true&tool=public`. The only source of a [ListedFeed].
+     */
+    fun readableFeeds(known: Set<String>): FeedRead<FeedDirectory> {
+        val target = bound.target() ?: return FeedRead(ReadOutcome.NO_SERVER)
+        val read =
+            read(target, READABLE_FEEDS, FeedDirectory.MAX_ANSWER) { body ->
+                FeedAnswers.feeds(body)?.let { (facts, total) -> FeedDirectory.of(target.connectString, facts, total, known) }
+            }
+        val counts = read.value?.let { "${it.feeds.size} listed, ${it.refused} refused, ${it.notRead} not read" }
+        log.info("feed list: ${counts ?: "failed, ${read.outcome}"}")
+        return read
+    }
+
+    /** T3: [feed]'s changes over the last [secago] seconds, `GET /api/missions/guid/{uuid}/changes?squashed=false&secago={1..86400}`. */
+    fun feedChanges(
+        feed: ListedFeed,
+        secago: Long,
+    ): FeedRead<HistoryPage> {
+        val target = listedOn(feed) ?: return FeedRead(ReadOutcome.NO_SERVER)
+        val path = FEED + feed.guid + CHANGES + secago.coerceIn(1, FeedHistory.MAX_SECAGO)
+        val read =
+            read(target, path, FeedHistory.MAX_ANSWER) { body ->
+                FeedAnswers.changes(body)?.let { (facts, total) -> FeedHistory.page(feed, facts, total, System.currentTimeMillis()) }
+            }
+        audit(read.outcome, read.value?.foreign ?: 0)
+        return read
+    }
+
+    /**
+     * T5: whether this device subscribes to [feed], `GET /api/missions/guid/{uuid}/subscriptions`. The subscribers' uids
+     * are compared with this device's, then dropped: never kept or logged.
+     */
+    fun isSubscribed(feed: ListedFeed): FeedRead<Boolean> {
+        val target = listedOn(feed) ?: return FeedRead(ReadOutcome.NO_SERVER)
+        val self = MapView.getDeviceUid()?.takeIf(::isUid) ?: return FeedRead(ReadOutcome.FAILED)
+        val read =
+            read(target, FEED + feed.guid + SUBSCRIBERS, FeedSubscribers.MAX_ANSWER) { body ->
+                FeedAnswers.subscribers(body)?.let { (uids, total) -> FeedSubscribers.has(uids, total, self) }
+            }
+        audit(read.outcome, 0)
+        return read
+    }
+
+    // A listed open feed's read TAK refused, and history naming another feed: AUDIT, at most a line a minute of each;
+    // a count held when its burst stopped goes out at the next read.
+    private fun audit(
+        outcome: ReadOutcome,
+        foreign: Int,
+    ) {
+        val now = SystemClock.elapsedRealtime()
+        if (outcome == ReadOutcome.REFUSED) tally.note(REFUSED, now)?.let { audit(REFUSED, it) }
+        if (foreign > 0) tally.note(FOREIGN, now)?.let { audit(FOREIGN, it) }
+        for ((kind, count) in tally.due(now)) audit(kind, count)
+    }
+
+    private fun audit(
+        kind: String,
+        count: Int,
+    ) = log.audit(
+        when (kind) {
+            REFUSED -> "feed reads: TAK refused $count reads of listed open feeds"
+            else -> "feed history: $count reads had rows naming another feed"
+        },
+    )
+
+    // The bound server, when it is the one whose feed list gave [feed].
+    private fun listedOn(feed: ListedFeed): BoundServer.Target? = bound.target()?.takeIf { it.connectString == feed.server }
+
+    // One feed read: GET [path] on [target], the answer up to [cap], and [check]'s value of a 200's body, or MALFORMED.
+    private fun <T> read(
+        target: BoundServer.Target,
+        path: String,
+        cap: Int,
+        check: (ByteArray?) -> T?,
+    ): FeedRead<T> {
+        val client = client(target) ?: return FeedRead(ReadOutcome.NO_ANSWER)
+        return try {
+            val reply = send(client, HttpGet(client.getUrl(path)), cap)
+            val outcome = ReadOutcome.of(reply.status, reply.body)
+            if (outcome != ReadOutcome.OK) return FeedRead(outcome)
+            check(reply.body)?.let { FeedRead(ReadOutcome.OK, it) } ?: FeedRead(ReadOutcome.MALFORMED)
+        } catch (_: IOException) {
+            FeedRead(ReadOutcome.NO_ANSWER)
+        } finally {
+            client.shutdown()
+        }
+    }
 
     /**
      * For an admin, [setup] as the newest file of ODMain's own profile (ADMIN-CONFIG.md B4). A fresh isAdmin first;
@@ -273,5 +380,15 @@ internal class TakServerCalls(
         const val UPLOAD = "$PROFILE/file?filename=${OwnProfile.FILE}"
         const val FILES = "$PROFILE/files"
         const val FILE = "$PROFILE/file"
+
+        // The feed reads (FEEDS-SEND-TO.md T3-T5): only these, by guid, never by name.
+        const val READABLE_FEEDS = "/api/missions?passwordProtected=false&defaultRole=true&tool=public"
+        const val FEED = "/api/missions/guid/"
+        const val CHANGES = "/changes?squashed=false&secago="
+        const val SUBSCRIBERS = "/subscriptions"
+
+        // The kinds of AUDIT line the feed reads count.
+        const val REFUSED = "refused"
+        const val FOREIGN = "foreign"
     }
 }

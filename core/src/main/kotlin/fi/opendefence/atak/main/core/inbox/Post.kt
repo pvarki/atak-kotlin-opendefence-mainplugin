@@ -2,6 +2,7 @@ package fi.opendefence.atak.main.core.inbox
 
 import fi.opendefence.atak.main.core.config.ConfigText
 import fi.opendefence.atak.main.core.handoff.Offer
+import fi.opendefence.atak.main.core.item.NetText
 import fi.opendefence.atak.main.core.item.Request
 import fi.opendefence.atak.main.core.item.RequestState
 import fi.opendefence.atak.main.core.item.isUid
@@ -57,7 +58,7 @@ data class Post(
 ) {
     init {
         require(Offer.isProvider(source) && ConfigText.isId(id)) { "not a source and an id" }
-        require(ConfigText.isText(title, InboxPost.MAX_TITLE) && (line == null || ConfigText.isText(line, InboxPost.MAX_LINE))) {
+        require(NetText.isText(title, InboxPost.MAX_TITLE) && (line == null || NetText.isText(line, InboxPost.MAX_LINE))) {
             "not a title and a line"
         }
         require(kind != PostKind.SENT || state != null) { "a sent request has a state" }
@@ -73,8 +74,8 @@ data class Post(
 /**
  * The Inbox post, contract v1 (`contract/inbox/`), as a plain extras map: the bridge, built with the first provider,
  * copies only [KEYS] with `getStringExtra`, so `:core` never sees an Intent. A missing or malformed field, an over-long
- * value, or a source outside the compiled table drops the whole post with null; any other key is ignored. It never
- * throws.
+ * value, a title or line [NetText] refuses, or a source outside the compiled table drops the whole post with null; any
+ * other key is ignored. It never throws.
  */
 object InboxPost {
     const val VERSION = "1"
@@ -104,8 +105,8 @@ object InboxPost {
         val id = extras["id"]?.takeIf(ConfigText::isId) ?: return null
         val kind = PostKind.entries.firstOrNull { it.wire == extras["kind"] } ?: return null
         val state = extras["state"]?.let { wire -> RequestState.entries.firstOrNull { it.wire == wire } ?: return null }
-        val title = extras["title"]?.takeIf { ConfigText.isText(it, MAX_TITLE) } ?: return null
-        val line = extras["line"]?.let { it.takeIf { ConfigText.isText(it, MAX_LINE) } ?: return null }
+        val title = extras["title"]?.takeIf { NetText.isText(it, MAX_TITLE) } ?: return null
+        val line = extras["line"]?.let { it.takeIf { NetText.isText(it, MAX_LINE) } ?: return null }
         val sidc = extras["sidc"]?.let { it.takeIf { parseSidc(it) != null } ?: return null }
         val target = extras["target"]?.let { it.takeIf(::isUid) ?: return null }
         val urgent =

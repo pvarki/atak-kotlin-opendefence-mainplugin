@@ -1,0 +1,147 @@
+package fi.opendefence.atak.main.core.send
+
+import fi.opendefence.atak.main.core.item.NetText
+import fi.opendefence.atak.main.core.item.isCotType
+import fi.opendefence.atak.main.core.item.isUid
+
+/**
+ * TAK Server's change times, `yyyy-MM-dd'T'HH:mm:ss.SSS'Z'`, which it writes in UTC. Strict: exactly that form in ASCII
+ * digits (never `Character.isDigit`, which takes other scripts' digits), years 2000 to 2099, real dates, no 24:00 and no
+ * leap second. No java.time, which minSdk 21 lacks.
+ */
+object ServerTime {
+    private val FORM = Regex("(20[0-9]{2})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})\\.([0-9]{3})Z")
+    private const val DAYS_TO_1970 = 719_468L // from 0000-03-01, in the count below
+
+    /** The time [text] gives, in epoch milliseconds, or null unless it has exactly TAK's form. */
+    fun parse(text: String?): Long? {
+        val f =
+            text
+                ?.let(FORM::matchEntire)
+                ?.groupValues
+                ?.drop(1)
+                ?.map(String::toInt) ?: return null
+        val (year, month, day) = f
+        // Every fourth year from 2000 to 2099 is a leap year.
+        val days =
+            when (month) {
+                2 -> if (year % 4 == 0) 29 else 28
+                4, 6, 9, 11 -> 30
+                else -> 31
+            }
+        if (month !in 1..12 || day !in 1..days || f[3] > 23 || f[4] > 59 || f[5] > 59) return null
+        // Days since 1970-01-01 by the days-from-civil count: a year starts in March, so a leap day is its last.
+        val y = if (month <= 2) year - 1 else year
+        val epochDay = 365L * y + y / 4 - y / 100 + y / 400 + (153 * ((month + 9) % 12) + 2) / 5 + day - 1 - DAYS_TO_1970
+        return ((epochDay * 24 + f[3]) * 60 + f[4]) * 60_000L + f[5] * 1_000L + f[6]
+    }
+}
+
+/**
+ * One row of a feed's change history as `:app` read it: each field null when it is missing or not a string; of the
+ * details only their `type` and `callsign`; and whether a file changed ([resource]). Nothing else is read: never the
+ * location, title, log entry, file fields or timestamps.
+ */
+data class ChangeFacts(
+    val type: String?,
+    val contentUid: String?,
+    val creatorUid: String?,
+    val missionName: String?,
+    val missionGuid: String?,
+    val serverTime: String?,
+    val detailsType: String? = null,
+    val detailsCallsign: String? = null,
+    val resource: Boolean = false,
+)
+
+/** One item row of a feed's history: the [change], and the server's time of it, epoch milliseconds. */
+data class HistoryRow(
+    val change: ContentChange,
+    val serverTime: Long,
+) {
+    /** Owner rule O4's dedupe key: one change, whatever its details said at each read. */
+    val key: List<Any?> get() = listOf(change.kind, change.uid, change.creator, serverTime)
+}
+
+/**
+ * One read of a feed's history (T3): its item [rows], newest first, and what it left out: [files] changed (no names
+ * read), rows naming another feed ([foreign], for the AUDIT line), every other row [skipped] (other change types,
+ * malformed ids or times, times out of range), and the rows [notRead] past [FeedHistory.MAX_ROWS]. Never logged whole:
+ * [toString] holds counts only.
+ */
+data class HistoryPage(
+    val rows: List<HistoryRow>,
+    val files: Int,
+    val foreign: Int,
+    val skipped: Int,
+    val notRead: Int,
+) {
+    override fun toString(): String = "HistoryPage(${rows.size} rows, $files files, $foreign foreign, $skipped skipped, $notRead not read)"
+}
+
+/**
+ * A feed's change history (T3), checked row by row: ids refuse a whole row, display text only itself. Every value is
+ * the writer's word: the creator uid is whoever made that change, as declared, never the item's author.
+ */
+object FeedHistory {
+    /** The largest answer read: about 2,500 rows. */
+    const val MAX_ANSWER = 1024 * 1024
+
+    /** The rows read of one answer, the newest: TAK sends the newest first. */
+    const val MAX_ROWS = 500
+
+    /** The most seconds back a read asks for: 24 h. TAK reads 0 or less as the whole history. */
+    const val MAX_SECAGO = 86_400L
+    private const val AHEAD_MS = 60 * 60_000L
+    private const val BEHIND_MS = 25 * 60 * 60_000L
+    private const val MAX_TEXT = 64
+
+    /**
+     * The page that [facts], the first rows of [total], give for [feed] at [now], epoch milliseconds. A row is an item
+     * row only when it adds or removes an item by its uid; a file change counts in [HistoryPage.files]. A malformed item
+     * or creator uid or time, another change type, or a time more than an hour ahead of [now] or more than 25 h before
+     * it, skips the row; a row naming another feed's guid or name is [HistoryPage.foreign]. A details type or callsign
+     * that fails its check is left out, and the row stays. A row whose [HistoryRow.key] came before is dropped.
+     */
+    fun page(
+        feed: ListedFeed,
+        facts: List<ChangeFacts>,
+        total: Int,
+        now: Long,
+    ): HistoryPage {
+        val read = facts.take(MAX_ROWS)
+        var files = 0
+        var foreign = 0
+        var skipped = 0
+        val rows = ArrayList<HistoryRow>()
+        for (f in read) {
+            val kind = ContentKind.entries.firstOrNull { it.wire == f.type }
+            val uid = f.contentUid
+            val time = ServerTime.parse(f.serverTime)
+            when {
+                kind == null || uid == null -> {
+                    if (f.resource && uid == null) files++ else skipped++
+                }
+
+                !isUid(uid) || f.creatorUid?.let(::isUid) == false || time == null -> {
+                    skipped++
+                }
+
+                f.missionGuid != feed.guid || f.missionName != feed.name -> {
+                    foreign++
+                }
+
+                time > now + AHEAD_MS || time < now - BEHIND_MS -> {
+                    skipped++
+                }
+
+                else -> {
+                    val type = f.detailsType?.takeIf(::isCotType)
+                    rows.add(HistoryRow(ContentChange(kind, uid, f.creatorUid, type, NetText.shown(f.detailsCallsign, MAX_TEXT)), time))
+                }
+            }
+        }
+        val kept = rows.distinctBy { it.key }.sortedByDescending { it.serverTime }
+        return HistoryPage(kept, files, foreign, skipped, maxOf(0, total - read.size))
+    }
+}

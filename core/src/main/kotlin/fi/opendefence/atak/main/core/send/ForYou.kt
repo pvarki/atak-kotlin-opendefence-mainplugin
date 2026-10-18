@@ -1,8 +1,9 @@
 package fi.opendefence.atak.main.core.send
 
-import fi.opendefence.atak.main.core.config.ConfigText
 import fi.opendefence.atak.main.core.inbox.MineKind
 import fi.opendefence.atak.main.core.inbox.MineNotice
+import fi.opendefence.atak.main.core.item.NetText
+import fi.opendefence.atak.main.core.item.splitStamp
 
 /** How a mark of mine left the map: who MyMarks says removed it, and FOR YOU's row about it, if any. */
 data class Removal(
@@ -80,8 +81,8 @@ object ForYou {
         now: Long,
     ) = now - tag.at in 0..FRESH_MS
 
-    // The mark's title as FOR YOU shows it, or none when it is not one.
-    private fun title(text: String?) = text?.takeIf { ConfigText.isText(it, MAX_TITLE) }
+    // The mark's name after its placing stamp, as FOR YOU shows it, or none when NetText refuses it.
+    private fun title(text: String?) = text?.let { NetText.shown(splitStamp(it).second, MAX_TITLE) }
 
     private const val MAX_TITLE = 64
 }
