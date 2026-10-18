@@ -4,8 +4,10 @@ import android.app.Dialog
 import android.content.Context
 import android.text.Editable
 import android.text.InputFilter
+import android.text.SpannableString
 import android.text.Spanned
 import android.text.TextWatcher
+import android.text.style.ForegroundColorSpan
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
@@ -168,16 +170,23 @@ internal class DescriptionSheet(
     }
 }
 
-/** The popup's Description row: the label, muted, until there is text; then its first line. */
+/**
+ * The popup's Description row: the mark's placing [dtg], muted and fixed, when it has one; then the label, muted, until
+ * there is text, and then its first line.
+ */
 internal fun descriptionRow(
     context: Context,
     look: Look,
+    dtg: String?,
     remarks: String,
     onClick: () -> Unit,
 ): View {
     val first = Remarks.firstLine(remarks)
     val text = if (first.isEmpty()) context.getString(R.string.description) else first
-    return look.lineRow("$PENCIL  $text", first.isNotEmpty(), onClick)
+    val lead = "$PENCIL  "
+    val row = SpannableString(lead + dtg?.let { "$it  " }.orEmpty() + text)
+    dtg?.let { row.setSpan(ForegroundColorSpan(Look.MUTED), lead.length, lead.length + it.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
+    return look.lineRow(row, first.isNotEmpty(), onClick)
 }
 
 private const val PENCIL = "✎"

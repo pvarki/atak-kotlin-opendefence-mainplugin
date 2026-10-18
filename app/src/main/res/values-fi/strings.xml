@@ -589,6 +589,7 @@
     <string name="lock_title">⊘ %1$s ei enää ota muutoksiasi</string>
     <string name="lock_owner">Sen omistaja pitää sen ajan tasalla.</string>
     <string name="card_removing_off">Syötteistä poistaminen on nyt pois päältä tässä puhelimessa</string>
+    <string name="name_hint">Lisää merkille nimi…</string>
     <string name="description">Kuvaus</string>
     <string name="description_seen">Kaikki, joille lähetät sen, näkevät tämän.</string>
     <string name="discard_description">Hylätäänkö kuvaus?</string>

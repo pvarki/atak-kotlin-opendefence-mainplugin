@@ -42,9 +42,10 @@ import fi.opendefence.atak.main.core.inbox.Point
 import fi.opendefence.atak.main.core.item.Activity
 import fi.opendefence.atak.main.core.item.Observation
 import fi.opendefence.atak.main.core.item.OdmainDetail
+import fi.opendefence.atak.main.core.item.Remarks
 import fi.opendefence.atak.main.core.item.Speed
 import fi.opendefence.atak.main.core.item.UnitModifiers
-import fi.opendefence.atak.main.core.item.placedStamp
+import fi.opendefence.atak.main.core.item.dtgOf
 import fi.opendefence.atak.main.core.relevance.STALE_HOURS_DEFAULT
 import fi.opendefence.atak.main.core.relevance.ages
 import fi.opendefence.atak.main.core.send.MarkKind
@@ -64,7 +65,7 @@ import java.util.UUID
 import android.graphics.Bitmap as AndroidBitmap
 import gov.tak.api.commons.graphics.Drawable as TakDrawable
 
-/** A mark the user is making. Its name on the map is the placing stamp and [name], or [label] without one. */
+/** A mark the user is making. Its name on the map is [name], or [label] without one. */
 internal data class Mark(
     val symbol: MilSymbol,
     /** What the favourite, ORBAT unit or equipment calls it. */
@@ -86,10 +87,8 @@ internal data class Mark(
     val activity: Activity? = null,
     /** Minutes until receivers count it stale; null: someone else's observation by the admin's stale hours, else a year. */
     val staleMinutes: Int? = null,
-    /** Its description, cleaned: standard CoT remarks; empty clears an edited mark's. */
-    val remarks: String? = null,
-    /** The placing stamp an edited mark keeps; null stamps it now. */
-    val stamp: String? = null,
+    /** Its CoT remarks: its placing DTG, then its description ([Remarks.sent]); empty clears an edited mark's. */
+    val remarks: String,
 )
 
 /** How long our own marks and graphics stay fresh, in minutes: a year, as ATAK gives a point a user places. */
@@ -114,8 +113,8 @@ internal data class MarkShape(
     val designation: String? = null,
     /** Whose it is: our own side's unless it shows the enemy's. */
     val identity: Identity = Identity.FRIEND,
-    /** Its description, cleaned: standard CoT remarks. */
-    val remarks: String? = null,
+    /** Its CoT remarks: its placing DTG, then its description ([Remarks.sent]). */
+    val remarks: String,
 )
 
 /**
@@ -205,7 +204,7 @@ internal class MarkerEngine(
         val drawing = DrawingShape(MapView.getMapView(), DefaultMapGroup(), shape.uid)
         drawing.setPoints(shape.points.map { GeoPointMetaData.wrap(it) }.toTypedArray())
         drawing.setClosed(shape.closed)
-        drawing.title = stamp() + (shape.name ?: shape.label)
+        drawing.title = shape.name ?: shape.label
         drawing.strokeColor = shape.colour ?: FRIENDLY
         drawing.strokeWeight = STROKE_WEIGHT
         drawing.basicLineStyle = shape.style
@@ -216,7 +215,7 @@ internal class MarkerEngine(
             drawing.setMetaString("milsym.modifier.T", shape.designation ?: shape.name ?: shape.label) // shown on the graphic
         }
         drawing.setMetaBoolean("archive", true)
-        shape.remarks?.let { drawing.remarks = it }
+        drawing.remarks = shape.remarks
         if (shape.symbol == null && !shape.closed) drawing.toggleMetaData("labels_on", true) // a plain line's name along it
         val observation = Observation(owner = shape.owner, unit = shape.unit)
         OdmainDetail.encode(observation).forEach { (k, v) -> drawing.setMetaString("odmain.$k", v) }
@@ -230,8 +229,8 @@ internal class MarkerEngine(
     }
 
     /**
-     * Puts [points] on this map only as a real ATAK route named [name] after the stamp: ATAK draws, edits, shares and
-     * navigates it as its own. On foot, as infantry moves; a user can change that in ATAK.
+     * Puts [points] on this map only as a real ATAK route named [name], with its CoT [remarks]: ATAK draws, edits,
+     * shares and navigates it as its own. On foot, as infantry moves; a user can change that in ATAK.
      */
     fun placeRoute(
         points: List<GeoPoint>,
@@ -239,15 +238,15 @@ internal class MarkerEngine(
         uid: String,
         owner: String?,
         unit: String?,
-        setId: String? = null,
-        remarks: String? = null,
+        setId: String?,
+        remarks: String,
     ) {
         val map = MapView.getMapView()
-        val route = Route(map, stamp() + name, FRIENDLY, ROUTE_POINTS, uid)
+        val route = Route(map, name, FRIENDLY, ROUTE_POINTS, uid)
         points.forEach { route.addPoint(GeoPointMetaData.wrap(it)) }
         route.setRouteMethod(Route.RouteMethod.Walking.name)
         route.setMetaBoolean("archive", true)
-        remarks?.let { route.remarks = it }
+        route.remarks = remarks
         OdmainDetail.encode(Observation(owner = owner, unit = unit)).forEach { (k, v) -> route.setMetaString("odmain.$k", v) }
         ATAKUtilities.setAuthorInformation(route) // this device, as ATAK's own route tool stamps a new route
         onSent?.invoke(uid)
@@ -257,7 +256,7 @@ internal class MarkerEngine(
         onPlaced?.invoke(Placing(uid, setId, MarkKind.ROUTE, Identity.FRIEND, null, null))
     }
 
-    /** Changes the point [mark] to this, at [at], on this map only: its uid, placing stamp and author stay. */
+    /** Changes the point [mark] to this, at [at], on this map only: its uid, placing DTG and author stay. */
     fun update(
         mark: Mark,
         at: GeoPoint,
@@ -519,7 +518,7 @@ internal class MarkerEngine(
         val detail =
             CotDetail("detail").apply {
                 val called = mark.symbol.titled(mark.name ?: mark.label) // an air symbol's count is in its title only
-                addChild(CotDetail("contact").apply { setAttribute("callsign", (mark.stamp ?: stamp()) + called) })
+                addChild(CotDetail("contact").apply { setAttribute("callsign", called) })
                 val colour = mark.colour
                 if (colour == null) {
                     addChild(
@@ -549,7 +548,7 @@ internal class MarkerEngine(
                 addChild(CotDetail(OdmainDetail.NAME).apply { OdmainDetail.encode(observation).forEach { (k, v) -> setAttribute(k, v) } })
                 addChild(CotDetail("archive")) // ATAK keeps archived items across restarts; marks must survive one
                 if (authored) addChild(author(now))
-                mark.remarks?.let { text -> addChild(CotDetail("remarks").apply { setInnerText(text) }) } // escaped as text
+                addChild(CotDetail("remarks").apply { setInnerText(mark.remarks) }) // escaped as text
                 mark.heading?.let { course ->
                     addChild(
                         CotDetail("track").apply {
@@ -573,10 +572,10 @@ internal class MarkerEngine(
         }
     }
 
-    /** The stamp a mark placed now gets: local time, as the user reads the clock. */
-    fun stamp(): String =
+    /** The placing DTG of a mark made now: local time, as the user reads the clock. */
+    fun dtg(): String =
         Calendar.getInstance().run {
-            placedStamp(
+            dtgOf(
                 get(Calendar.YEAR),
                 get(Calendar.MONTH) + 1,
                 get(Calendar.DAY_OF_MONTH),

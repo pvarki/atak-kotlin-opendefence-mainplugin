@@ -827,7 +827,7 @@ internal class Look(
      * false, white and outlined in accent once it is.
      */
     fun lineRow(
-        text: String,
+        text: CharSequence,
         set: Boolean,
         onClick: () -> Unit,
     ): TextView =
@@ -856,15 +856,14 @@ internal class Look(
             setPadding(dp(12), dp(10), dp(12), dp(10))
         }
 
-    /** A rounded field row: an optional fixed [prefix] before [field], e.g. the stamp before a name. */
+    /** A rounded field row; [outlined] in accent where it must show it can be typed in, e.g. a mark's name. */
     fun fieldRow(
         field: EditText,
-        prefix: TextView? = null,
+        outlined: Boolean = false,
     ): LinearLayout =
         LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL
-            background = rounded(SURFACE, 12)
-            prefix?.let { addView(it) }
+            background = rounded(SURFACE, 12).apply { if (outlined) setStroke(dp(2), ACCENT) }
             addView(field, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         }
 
@@ -881,7 +880,7 @@ internal class Look(
             setPadding(dp(12), 0, 0, 0)
         }
 
-    /** Small grey text: a line that explains, never a [heading]; [mono] for codes such as the stamp. */
+    /** Small grey text: a line that explains, never a [heading]; [mono] for codes such as an MGRS. */
     fun caption(
         text: String = "",
         mono: Boolean = false,

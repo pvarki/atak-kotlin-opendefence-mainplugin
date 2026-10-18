@@ -352,6 +352,7 @@ kotlin/text/Regex$Companion
 kotlin/text/Regex$Companion.escape
 kotlin/text/Regex.<init>
 kotlin/text/Regex.Companion
+kotlin/text/Regex.getPattern
 kotlin/text/Regex.matchEntire
 kotlin/text/Regex.matches
 kotlin/text/StringsKt
@@ -367,6 +368,7 @@ kotlin/text/StringsKt.removeSuffix
 kotlin/text/StringsKt.replaceRange
 kotlin/text/StringsKt.split$default
 kotlin/text/StringsKt.startsWith$default
+kotlin/text/StringsKt.substringAfter
 kotlin/text/StringsKt.substringAfterLast$default
 kotlin/text/StringsKt.substringBefore$default
 kotlin/text/StringsKt.substringBeforeLast

@@ -82,14 +82,14 @@ internal class HandoffChooser(
         sheet = look.sheet(ScrollView(context).apply { addView(body) }, WIDTH_DP)
     }
 
-    // The mark as the provider will show it first: its symbol and name; its stamp and who placed it; its age and MGRS.
+    // The mark as the provider will show it first: its symbol and name; who placed it; its age and MGRS.
     // Not tappable, so nothing moves behind the sheet.
     private fun header(
         mark: Snapshot,
         identity: Identity,
         staleHours: Int,
     ): LinearLayout {
-        val (stamp, name) = mark.name?.let(::splitStamp) ?: (null to MarkerLabels(context).identity(identity))
+        val name = mark.name?.let { splitStamp(it).second } ?: MarkerLabels(context).identity(identity)
         val by =
             when {
                 mark.own -> context.getString(R.string.by_you)
@@ -119,7 +119,7 @@ internal class HandoffChooser(
                         setPadding(look.dp(12), 0, 0, 0)
                     },
                 )
-                addView(line(look.caption(stamp?.trimEnd('-').orEmpty(), mono = true), by?.let { look.caption(it) }))
+                by?.let { addView(look.caption(it)) }
                 val ageing = look.caption(seen).apply { if (state != Freshness.FRESH) setTextColor(AGING) }
                 addView(line(ageing, look.caption(mgrs, mono = true)))
             }

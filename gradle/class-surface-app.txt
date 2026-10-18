@@ -1270,6 +1270,7 @@ kotlin/text/Regex$Companion
 kotlin/text/Regex$Companion.escape
 kotlin/text/Regex.<init>
 kotlin/text/Regex.Companion
+kotlin/text/Regex.getPattern
 kotlin/text/Regex.matchEntire
 kotlin/text/Regex.matches
 kotlin/text/StringsKt
@@ -1287,6 +1288,7 @@ kotlin/text/StringsKt.replace$default
 kotlin/text/StringsKt.replaceRange
 kotlin/text/StringsKt.split$default
 kotlin/text/StringsKt.startsWith$default
+kotlin/text/StringsKt.substringAfter
 kotlin/text/StringsKt.substringAfter$default
 kotlin/text/StringsKt.substringAfterLast$default
 kotlin/text/StringsKt.substringBefore$default
@@ -1295,7 +1297,6 @@ kotlin/text/StringsKt.take
 kotlin/text/StringsKt.toIntOrNull
 kotlin/text/StringsKt.toLongOrNull
 kotlin/text/StringsKt.trim
-kotlin/text/StringsKt.trimEnd
 org/apache/http/HttpEntity
 org/apache/http/client/methods/HttpDelete
 org/apache/http/client/methods/HttpDelete.<init>

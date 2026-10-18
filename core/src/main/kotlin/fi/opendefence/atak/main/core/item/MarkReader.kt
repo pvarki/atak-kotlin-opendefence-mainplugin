@@ -25,10 +25,14 @@ data class MarkFill(
     val symbol: MilSymbol?,
     /** Its state, from its APP-6D code: a line's or an area's too, whose code [symbol] does not read. */
     val status: Status?,
-    /** The placing stamp, kept on Save so the name on the map does not change; null when the title has none. */
-    val stamp: String?,
-    /** The name after the stamp, without the count an air symbol's title starts with. */
+    /**
+     * The placing DTG, kept on Save: the remarks' first line, else the stamp an older mark's title starts with; null
+     * when neither has one.
+     */
+    val dtg: String?,
+    /** The name after an older mark's stamp, without the count an air symbol's title starts with. */
     val name: String?,
+    /** The user's description: the remarks after the DTG. */
     val remarks: String?,
     /** The equipment type: APP-6D field V, or H on a land unit, where ATAK draws no V. */
     val equipmentType: String?,
@@ -62,6 +66,7 @@ object MarkReader {
     fun read(facts: ItemFacts): MarkFill {
         val metas = facts.metas
         val (stamp, rest) = facts.title?.let(::splitStamp) ?: (null to null)
+        val (dtg, text) = Remarks.split(facts.remarks)
         val observation =
             ODMAIN_KEYS
                 .mapNotNull { key -> metas[ODMAIN + key]?.let { key to it } }
@@ -75,9 +80,9 @@ object MarkReader {
         return MarkFill(
             symbol = symbol,
             status = metas[MILSYM]?.takeIf(CODE::matches)?.let { code -> Status.entries.firstOrNull { it.sidc == code[STATUS] } },
-            stamp = stamp,
+            dtg = dtg ?: stamp,
             name = rest?.let { symbol?.untitled(it) ?: it }?.takeIf(::isMarkName),
-            remarks = Remarks.value(facts.remarks),
+            remarks = text,
             equipmentType = metas[TYPE]?.takeIf(::isMarkName) ?: metas[INFO]?.takeIf(::isMarkName),
             heading = observation?.heading ?: direction,
             observation = observation,

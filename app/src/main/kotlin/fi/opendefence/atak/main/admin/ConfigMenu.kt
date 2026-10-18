@@ -305,7 +305,7 @@ internal class ConfigMenu(
 
     // The draft as a template file, for the admin alone: a file does nothing on any phone.
     private fun export() {
-        val file = TemplateFiles.export(drafts.draft.setup, engine.stamp().trimEnd('-'))
+        val file = TemplateFiles.export(drafts.draft.setup, engine.dtg())
         toast(if (file == null) context.getString(R.string.menu_export_failed) else context.getString(R.string.menu_exported, file.path))
     }
 

@@ -36,7 +36,7 @@ class MarkReaderTest {
             )
         assertEquals(tank, fill.symbol)
         assertEquals(Status.DESTROYED, fill.status)
-        assertEquals("171242OCT26-", fill.stamp)
+        assertEquals("171242OCT26", fill.dtg, "an older mark's, from its title")
         assertEquals("T-72", fill.name)
         assertEquals("2 BMP dug in", fill.remarks, "cleaned, as anything received")
         assertEquals("T-72", fill.equipmentType)
@@ -60,7 +60,7 @@ class MarkReaderTest {
             )
         assertNull(fill.symbol)
         assertNull(fill.status)
-        assertNull(fill.stamp)
+        assertNull(fill.dtg)
         assertNull(fill.name)
         assertNull(fill.remarks)
         assertNull(fill.equipmentType)
@@ -71,11 +71,22 @@ class MarkReaderTest {
 
     @Test
     fun `a title without a stamp is all name, and a long name keeps its stamp`() {
-        assertNull(read("PANSSARI").stamp)
+        assertNull(read("PANSSARI").dtg)
         assertEquals("PANSSARI", read("PANSSARI").name)
         val long = read("171242OCT26-" + "N".repeat(30))
-        assertEquals("171242OCT26-", long.stamp)
+        assertEquals("171242OCT26", long.dtg)
         assertNull(long.name)
+    }
+
+    @Test
+    fun `the DTG comes from the remarks, and the description is the text after it`() {
+        val fill = read("PANSSARI", "181423OCT26\n2 BMP\ndug in")
+        assertEquals("181423OCT26", fill.dtg)
+        assertEquals("PANSSARI", fill.name)
+        assertEquals("2 BMP\ndug in", fill.remarks)
+        assertEquals("181423OCT26", read("171242OCT26-PANSSARI", "181423OCT26").dtg, "the remarks' before the title's")
+        assertNull(read("PANSSARI", "181423OCT26").remarks)
+        assertEquals("2 BMP", read("PANSSARI", "2 BMP").remarks, "remarks without a DTG are all description")
     }
 
     @Test

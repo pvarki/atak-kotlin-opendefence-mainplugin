@@ -25,17 +25,17 @@ class PlacementTest {
     }
 
     @Test
-    fun `the stamp is DDHHMMMONYY`() {
-        assertEquals("161605OCT26-", placedStamp(2026, 10, 16, 16, 5))
-        assertEquals("010000JAN00-", placedStamp(2000, 1, 1, 0, 0))
-        assertEquals("312359DEC99-", placedStamp(1999, 12, 31, 23, 59))
-        assertFailsWith<IllegalArgumentException> { placedStamp(2026, 13, 1, 0, 0) }
+    fun `the DTG is DDHHMMMONYY`() {
+        assertEquals("161605OCT26", dtgOf(2026, 10, 16, 16, 5))
+        assertEquals("010000JAN00", dtgOf(2000, 1, 1, 0, 0))
+        assertEquals("312359DEC99", dtgOf(1999, 12, 31, 23, 59))
+        assertFailsWith<IllegalArgumentException> { dtgOf(2026, 13, 1, 0, 0) }
     }
 
     @Test
     fun `a title splits into its stamp and its name`() {
-        assertEquals("161605OCT26-" to "PANSSARI", splitStamp("161605OCT26-PANSSARI"))
-        assertEquals("161605OCT26-" to "-2", splitStamp("161605OCT26--2"))
+        assertEquals("161605OCT26" to "PANSSARI", splitStamp("161605OCT26-PANSSARI"))
+        assertEquals("161605OCT26" to "-2", splitStamp("161605OCT26--2"))
         listOf("PANSSARI", "161605OCT26-", "161605XYZ26-PANSSARI", "16160OCT26-PANSSARI", "x161605OCT26-PANSSARI")
             .forEach { assertEquals(null to it, splitStamp(it), it) }
     }

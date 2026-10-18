@@ -47,6 +47,29 @@ class RemarksTest {
     }
 
     @Test
+    fun `the remarks sent start with the DTG, the description on the next line`() {
+        assertEquals("181423OCT26\n2 BMP\ndug in", Remarks.sent("181423OCT26", " 2 BMP\ndug in \n"))
+        assertEquals("181423OCT26", Remarks.sent("181423OCT26", " \n\u200B"), "no description: the DTG alone")
+        assertEquals("181423OCT26", Remarks.sent("181423OCT26", null))
+        assertEquals("2 BMP", Remarks.sent(null, "2 BMP"), "an edited mark whose DTG is not known")
+        assertEquals("2 BMP", Remarks.sent("", "2 BMP"))
+        assertEquals("", Remarks.sent("", null), "nothing: an edit clears them")
+    }
+
+    @Test
+    fun `received remarks split into the DTG and the description after it`() {
+        assertEquals("181423OCT26" to "2 BMP\ndug in", Remarks.split("181423OCT26\n2 BMP\ndug in"))
+        assertEquals("181423OCT26" to null, Remarks.split("181423OCT26"))
+        assertEquals("181423OCT26" to null, Remarks.split(" 181423OCT26 \r\n \n"))
+        val long = "x".repeat(Remarks.MAX)
+        assertEquals("181423OCT26" to long, Remarks.split(Remarks.sent("181423OCT26", long)), "a full description, whole")
+        listOf("2 BMP", "181423OCT26 2 BMP", "181423XYZ26\n2 BMP", "181423OCT2\n2 BMP", "18\u200B1423OCT26\n2 BMP", "\n181423OCT26")
+            .forEach { assertEquals(null to Remarks.value(it), Remarks.split(it), it) }
+        assertEquals(null to null, Remarks.split(null))
+        assertEquals(null to null, Remarks.split(" \n"))
+    }
+
+    @Test
     fun `the row shows the first line with text`() {
         assertEquals("2 BMP dug in", Remarks.firstLine("\n  2 BMP dug in \ncrew outside"))
         assertEquals("", Remarks.firstLine(null))
@@ -59,5 +82,9 @@ class RemarksTest {
         assertEquals("one", Remarks.oneLine("one"))
         assertEquals("", Remarks.oneLine(null))
         assertEquals("", Remarks.oneLine(" \n\u202E\n "))
+        assertEquals("181423OCT26  2 BMP dug in", Remarks.oneLine("181423OCT26\n2 BMP\ndug in"), "the DTG first, as in the popup")
+        assertEquals("181423OCT26", Remarks.oneLine("181423OCT26\n \n"))
+        val long = "x".repeat(Remarks.MAX)
+        assertEquals("181423OCT26  $long", Remarks.oneLine(Remarks.sent("181423OCT26", long)), "a full description, whole")
     }
 }

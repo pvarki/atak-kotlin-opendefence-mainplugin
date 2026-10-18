@@ -7,7 +7,7 @@ import fi.opendefence.atak.main.core.symbol.Status
 
 /**
  * Edit of a mark of mine: the marker popup opens on it, filled from the item ([fill]), with Save in place of Place.
- * A point keeps its uid and placing stamp, and moves only on Save; a line, an area or a route changes its name,
+ * A point keeps its uid and placing DTG, and moves only on Save; a line, an area or a route changes its name,
  * description and state, its shape staying with ATAK's own editor.
  */
 internal class Editing(
@@ -24,8 +24,8 @@ internal class Editing(
     val locked: () -> String?,
     /** Saves a point as [Mark] at [GeoPoint]. */
     val save: (Mark, GeoPoint) -> Unit,
-    /** Saves a line, an area or a route: its name (null keeps it), its description and its state. */
-    val saveShape: (String?, String?, Status) -> Unit,
+    /** Saves a line, an area or a route: its name (null keeps it), its remarks (its DTG, then its description) and state. */
+    val saveShape: (String?, String, Status) -> Unit,
 ) {
     val shape: Boolean get() = at == null
 }

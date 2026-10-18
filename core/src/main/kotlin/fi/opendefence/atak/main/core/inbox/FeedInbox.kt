@@ -19,7 +19,7 @@ enum class FeedEdit {
 /** An item that came through a feed: its latest copy and description, and where its row stands. */
 data class FeedItem(
     val sighting: Sighting,
-    /** Its description, cleaned; shown as plain text. */
+    /** Its description, cleaned, without the DTG its remarks may start with ([Remarks.split]); shown as plain text. */
     val remarks: String?,
     val edit: FeedEdit,
     val unread: Boolean,
@@ -93,7 +93,7 @@ class FeedInbox {
         now: Long,
     ): Change {
         if (!isUid(s.uid) || !s.shape.valid) return Change.IGNORED
-        val text = Remarks.value(remarks)
+        val text = Remarks.split(remarks).second
         val old = items[s.uid]?.takeIf { it.edit != FeedEdit.REMOVED }
         if (old == null && !tagged && !catchUp) {
             pending.remove(s.uid)

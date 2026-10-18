@@ -2,7 +2,8 @@ package fi.opendefence.atak.main.core.item
 
 /**
  * A mark's description, sent as standard CoT `<remarks>`: typed, dictated or pasted here, or received from anyone. It is
- * text only, escaped as text on the wire, never logged, and shown with no links.
+ * text only, escaped as text on the wire, never logged, and shown with no links. The remarks of a mark ODMain places
+ * start with its placing DTG on a line of its own ([sent]); the user writes and edits only the text after it.
  */
 object Remarks {
     /** The most characters a description holds. */
@@ -20,6 +21,25 @@ object Remarks {
     /** What goes on the wire for [text]: [clean], without leading or trailing blanks, or null when nothing is left. */
     fun value(text: String?): String? = text?.let(::clean)?.trim()?.ifEmpty { null }
 
+    /**
+     * A mark's remarks: its placing [dtg] first, then the user's [text] ([value]) on the next line when there is any;
+     * [text] alone when the DTG is not known (null or empty), and empty when neither is.
+     */
+    fun sent(
+        dtg: String?,
+        text: String?,
+    ): String = listOfNotNull(dtg?.ifEmpty { null }, value(text)).joinToString("\n")
+
+    /**
+     * Received [remarks] as what [sent] put together: the placing DTG, when the first line is one and nothing else, and
+     * the user's text after it ([value]). Remarks that do not start with a DTG, ATAK's own or another client's, are all
+     * text.
+     */
+    fun split(remarks: String?): Pair<String?, String?> {
+        val first = remarks.orEmpty().substringBefore('\n').trim()
+        return if (DTG.matches(first)) first to value(remarks.orEmpty().substringAfter('\n', "")) else null to value(remarks)
+    }
+
     /** Whether [clean] cut [text] for length: a paste over the cap, and the counter turns amber. */
     fun cut(text: String): Boolean = strip(text, MAX + 1).length > MAX
 
@@ -34,14 +54,20 @@ object Remarks {
             ?.firstOrNull { it.isNotEmpty() }
             .orEmpty()
 
-    /** All of it on one line, its lines with text joined by a space, for a row that cuts it with …; empty for none. */
-    fun oneLine(text: String?): String =
-        value(text)
-            ?.lineSequence()
-            ?.map { it.trim() }
-            ?.filter { it.isNotEmpty() }
-            ?.joinToString(" ")
-            .orEmpty()
+    /**
+     * [remarks] on one line, for the card that cuts it with …: the placing DTG, if any, then two spaces and the
+     * description's lines with text, joined by a space ([split]); empty for none.
+     */
+    fun oneLine(remarks: String?): String {
+        val (dtg, text) = split(remarks)
+        val words =
+            text
+                ?.lineSequence()
+                ?.map { it.trim() }
+                ?.filter { it.isNotEmpty() }
+                ?.joinToString(" ")
+        return listOfNotNull(dtg, words).joinToString("  ")
+    }
 
     // [clean], cut at [limit] characters: it stops before a character that does not fit whole.
     private fun strip(

@@ -43,10 +43,10 @@ enum class Speed(
 }
 
 /**
- * The stamp every mark ODMain places starts with, `DDHHMMMONYY-`, e.g. `161605OCT26-`: when it was placed, in the
- * military date-time group style. [month] is 1 to 12.
+ * The date-time group of a mark ODMain places, `DDHHMMMONYY`, e.g. `161605OCT26`: when it was placed, in the military
+ * style. Its remarks start with it ([Remarks.sent]). [month] is 1 to 12.
  */
-fun placedStamp(
+fun dtgOf(
     year: Int,
     month: Int,
     day: Int,
@@ -54,15 +54,19 @@ fun placedStamp(
     minute: Int,
 ): String {
     require(month in 1..12 && day in 1..31 && hour in 0..23 && minute in 0..59 && year >= 0) { "not a date and time" }
-    return "%02d%02d%02d%s%02d-".format(Locale.ROOT, day, hour, minute, MONTHS[month - 1], year % 100)
+    return "%02d%02d%02d%s%02d".format(Locale.ROOT, day, hour, minute, MONTHS[month - 1], year % 100)
 }
 
 private val MONTHS = listOf("JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC")
-private val STAMPED = Regex("([0-9]{6}(?:${MONTHS.joinToString("|")})[0-9]{2}-)(.+)")
+
+/** What [dtgOf] writes. */
+internal val DTG = Regex("[0-9]{6}(?:${MONTHS.joinToString("|")})[0-9]{2}")
+private val STAMPED = Regex("(${DTG.pattern})-(.+)")
 
 /**
- * A mark's title as its placing stamp, when it starts with one, and its name after it: `161605OCT26-PANSSARI` is
- * `161605OCT26-` and `PANSSARI`. A title without a stamp, or with nothing after it, is all name.
+ * A mark's title as the placing stamp an older ODMain put before its name, when it starts with one, and its name after
+ * it: `161605OCT26-PANSSARI` is `161605OCT26` and `PANSSARI`. A title without a stamp, or with nothing after it, is all
+ * name. Received titles may still carry one; new marks are named without.
  */
 fun splitStamp(title: String): Pair<String?, String> = STAMPED.matchEntire(title)?.groupValues?.let { it[1] to it[2] } ?: (null to title)
 

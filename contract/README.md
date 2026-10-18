@@ -13,6 +13,10 @@ Every item is an ordinary CoT event that plain ATAK, WinTAK and iTAK draw correc
 - points carry the APP-6D (2525D) code in `<__milicon id='…'/>`; lines and areas in `<__milsym id='…'/>`, with
   `<unitmodifier code='T'>…</unitmodifier>` children for names and designations;
 - ODMain's own fields go in one `<__odmain …/>` detail. A client that does not know it loses nothing it could draw;
+- the name is the user's, or the type's, with no stamp; `<remarks>` starts with the placing date-time group
+  `DDHHMMMONYY` (local time, e.g. `181423OCT26`) on a line of its own, then the user's description, if any, on the
+  next line (`…/item/RemarksTest.kt`). A title that starts with `DDHHMMMONYY-`, as an older ODMain named a mark, is
+  read as that stamp and the name after it;
 - a new item carries ATAK's own author, set once when ODMain creates it and never by an edit, as ATAK's own tools do.
   A point gets `<link relation='p-p'/>` with `uid` this device's uid, `type` its device type (ATAK's `deviceType`),
   `parent_callsign` and `production_time`, which ATAK sends on as `<link>` and `<creator>`; a line, an area or a route

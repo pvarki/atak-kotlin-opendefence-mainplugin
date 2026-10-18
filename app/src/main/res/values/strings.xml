@@ -592,6 +592,7 @@
     <string name="lock_title">⊘ %1$s no longer takes your changes</string>
     <string name="lock_owner">Its owner keeps it up to date.</string>
     <string name="card_removing_off">Removing from feeds is now off on this phone</string>
+    <string name="name_hint">Add a name to marker…</string>
     <string name="description">Description</string>
     <string name="description_seen">Everyone you send it to sees this.</string>
     <string name="discard_description">Discard the description?</string>

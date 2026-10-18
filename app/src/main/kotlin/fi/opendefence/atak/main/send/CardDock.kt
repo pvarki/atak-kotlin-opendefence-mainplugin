@@ -235,15 +235,15 @@ internal class CardDock(
         dock.show(MapDock.Slot.MARK, build(), wide = true)
     }
 
-    /** A mark as the card shows it: its [title], its symbol, and its description on one line, [note]. */
+    /** A mark as the card shows it: its [title], its symbol, and its remarks on one line, [note]: its DTG, then its description. */
     private data class Shown(
         val title: String,
         val sidc: String?,
         val note: String,
     )
 
-    // Two rows, so that three 44 dp chips and the ✕ fit a phone held upright: the symbol, the words (the mark, its
-    // description, if any, and its last [line]), Put back and ✕; then the chips.
+    // Two rows, so that three 44 dp chips and the ✕ fit a phone held upright: the symbol, the words (the mark, its DTG
+    // and description, muted, and its last [line]), Put back and ✕; then the chips.
     private fun cardView(
         mark: MyMark,
         shown: Shown,

@@ -88,20 +88,19 @@ internal class MarkEdit(
         if (!republish(uid)) resend(uid)
     }
 
-    // A line, an area or a route: its name after its stamp, and what its graphic shows when that was its name.
+    // A line, an area or a route: its name, an older one's stamp gone even when the name stays, and what its graphic
+    // shows when that was its name.
     private fun saveShape(
         uid: String,
         name: String?,
-        remarks: String?,
+        remarks: String,
         state: Status,
     ) {
         val item = engine.find(uid) ?: return
-        if (name != null) {
-            val (stamp, old) = item.title?.let(::splitStamp) ?: (null to null)
-            if (old != null && item.getMetaString(DESIGNATION, null) == old) item.setMetaString(DESIGNATION, name)
-            item.title = stamp.orEmpty() + name
-        }
-        item.remarks = remarks.orEmpty()
+        val old = item.title?.let { splitStamp(it).second }
+        if (name != null && old != null && item.getMetaString(DESIGNATION, null) == old) item.setMetaString(DESIGNATION, name)
+        (name ?: old)?.let { item.title = it }
+        item.remarks = remarks
         item.getMetaString(MILSYM, null)?.let { MarkReader.withStatus(it, state) }?.let { item.setMetaString(MILSYM, it) }
         if (!republish(uid)) {
             engine.persist(uid)

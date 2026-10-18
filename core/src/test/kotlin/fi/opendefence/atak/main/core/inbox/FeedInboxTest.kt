@@ -1,5 +1,6 @@
 package fi.opendefence.atak.main.core.inbox
 
+import fi.opendefence.atak.main.core.item.Remarks
 import fi.opendefence.atak.main.core.symbol.Identity
 import fi.opendefence.atak.main.core.symbol.Status
 import kotlin.test.Test
@@ -60,6 +61,21 @@ class FeedInboxTest {
             Triple(base, "other text", "another description"),
         ).forEach { (s, text, why) -> assertTrue(FeedInbox.material(base, "text", s, text), why) }
         assertFalse(FeedInbox.material(base, "text", base.copy(title = "renamed"), " text\n"), "a title, and blanks")
+    }
+
+    @Test
+    fun `the description is the text after the DTG, whole`() {
+        val long = "x".repeat(Remarks.MAX)
+        feeds.seen(copy(), "181423OCT26\n$long", tagged = true, catchUp = false, now = t0)
+        assertEquals(long, feeds.rows(emptySet()).single().remarks)
+        feeds.markRead(listOf("odmain-1"))
+        assertEquals(
+            Change.SILENT,
+            feeds.seen(copy(), "181500OCT26\n$long", tagged = false, catchUp = false, now = t0 + 1),
+            "the DTG alone",
+        )
+        val last = "181423OCT26\n${long.dropLast(1)}y"
+        assertEquals(Change.ESCALATED, feeds.seen(copy(), last, tagged = false, catchUp = false, now = t0 + 2), "its last character")
     }
 
     @Test
