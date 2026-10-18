@@ -51,6 +51,54 @@ class FeedTagsTest {
         assertEquals(LabelStatus.Local, tags.status("odmain-1"), "not after the removal")
     }
 
+    private fun row(
+        uid: String,
+        at: Long,
+        kind: ContentKind = ContentKind.ADDED,
+    ) = HistoryRow(ContentChange(kind, uid, "ANDROID-1", null, null), at)
+
+    @Test
+    fun `my feeds' history puts an item in its feed by its newest row, and never tags an Inbox row`() {
+        val tags = FeedTags()
+        tags.listed("RECON", listOf(row("odmain-1", 20, ContentKind.REMOVED), row("odmain-1", 10), row("odmain-2", 10)), 100)
+        assertEquals(LabelStatus.Local, tags.status("odmain-1"), "removed since")
+        assertEquals(LabelStatus.InFeed("RECON"), tags.status("odmain-2"))
+        assertNull(tags["odmain-2"], "the notices' alone")
+        tags.listed("OBS", listOf(row("odmain-1", 15)), 110)
+        assertEquals(LabelStatus.InFeed("OBS"), tags.status("odmain-1"), "added to another feed")
+        tags.listed("RECON", listOf(row("odmain-1", 30, ContentKind.REMOVED)), 120)
+        assertEquals(LabelStatus.InFeed("OBS"), tags.status("odmain-1"), "a removal from another feed leaves it in its own")
+        tags.listed("OBS", listOf(row("odmain-1", 40, ContentKind.REMOVED)), 130)
+        assertEquals(LabelStatus.Local, tags.status("odmain-1"), "removed from its own")
+        tags.note(change("RECON", "odmain-2", kind = ContentKind.REMOVED), 140)
+        assertEquals(LabelStatus.Local, tags.status("odmain-2"), "a newer notice took it out")
+        tags.listed("OBS", listOf(row("odmain-2", 50)), 150)
+        assertEquals(LabelStatus.InFeed("OBS"), tags.status("odmain-2"))
+        tags.note(change("RECON", "odmain-2", kind = ContentKind.REMOVED), 160)
+        assertEquals(LabelStatus.InFeed("OBS"), tags.status("odmain-2"), "nor a notice of a removal from another feed")
+    }
+
+    @Test
+    fun `notice and history weigh on the phone's clock, whatever the server's says`() {
+        val tags = FeedTags()
+        tags.note(change("RECON", "odmain-1"), 1_000)
+        tags.listed("RECON", listOf(row("odmain-1", 500, ContentKind.REMOVED)), 2_000)
+        assertEquals(LabelStatus.Local, tags.status("odmain-1"), "the server's clock behind")
+        tags.listed("RECON", listOf(row("odmain-2", 9_000)), 3_000)
+        tags.note(change("RECON", "odmain-2", kind = ContentKind.REMOVED), 4_000)
+        assertEquals(LabelStatus.Local, tags.status("odmain-2"), "the server's clock ahead")
+    }
+
+    @Test
+    fun `over the cap the least recently used history goes`() {
+        val tags = FeedTags(cap = 2)
+        tags.listed("RECON", listOf(row("odmain-1", 1), row("odmain-2", 1)), 1)
+        tags.status("odmain-1")
+        tags.listed("RECON", listOf(row("odmain-3", 2)), 2)
+        assertEquals(LabelStatus.Local, tags.status("odmain-2"))
+        assertEquals(LabelStatus.InFeed("RECON"), tags.status("odmain-1"))
+    }
+
     @Test
     fun `someone's item sent to a feed here is in it for Send to, while its label waits for TAK's notice`() {
         val tags = FeedTags(cap = 1)

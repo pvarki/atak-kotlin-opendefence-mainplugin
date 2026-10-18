@@ -36,8 +36,11 @@ class SummaryTest {
             SummaryLine(LabelStatus.Local, Tone.AMBER, Priority.HIGH, by = "OPEMU1"),
             line(LabelStatus.Local, Freshness.AGING, "OPEMU1", emptyList()),
         )
-        // 40 min ago · Feed: RECON · by ALFA-2: someone else's, in a feed ("added by" comes with the feed history).
-        assertEquals(SummaryLine(feed, Tone.WHITE, Priority.HIGH, by = "ALFA-2"), line(feed, Freshness.FRESH, "ALFA-2", emptyList()))
+        // 40 min ago · Feed: RECON · by ALFA-2, added by CP-1: someone else's, in a feed.
+        assertEquals(
+            SummaryLine(feed, Tone.WHITE, Priority.HIGH, by = "ALFA-2", addedBy = "CP-1"),
+            Summary.of(feed, Freshness.FRESH, hostile, "ALFA-2", "ALFA-2", addedBy = "CP-1"),
+        )
         // 2 d ago · Stale · Feed: RECON · by ALFA-2.
         assertEquals(
             SummaryLine(feed, Tone.GREY, Priority.LOW, stale = true, by = "ALFA-2"),
@@ -107,6 +110,44 @@ class SummaryTest {
     }
 
     @Test
+    fun `someone else's feed mark says who added it, unless that is its author or unknown`() {
+        for (status in listOf(feed, caught)) {
+            assertEquals(
+                SummaryLine(status, Tone.WHITE, Priority.HIGH, by = "ALFA-2", addedBy = "CP-1"),
+                Summary.of(status, Freshness.FRESH, hostile, by = "ALFA-2", addedBy = "CP-1"),
+            )
+            assertEquals(
+                SummaryLine(status, Tone.WHITE, Priority.HIGH, by = "ALFA-2"),
+                Summary.of(status, Freshness.FRESH, hostile, by = "ALFA-2", addedBy = "ALFA-2"),
+                "the same person",
+            )
+            assertEquals(
+                SummaryLine(status, Tone.WHITE, Priority.HIGH, addedBy = "CP-1"),
+                Summary.of(status, Freshness.FRESH, hostile, by = null, addedBy = "CP-1"),
+                "its author unknown: no by",
+            )
+            assertEquals(SummaryLine(status, Tone.WHITE, Priority.HIGH, by = "ALFA-2"), Summary.of(status, null, hostile, "ALFA-2"))
+        }
+        // 2 d ago · Stale · Feed: RECON · by ALFA-2, added by CP-1.
+        assertEquals(
+            SummaryLine(feed, Tone.GREY, Priority.LOW, stale = true, by = "ALFA-2", addedBy = "CP-1"),
+            Summary.of(feed, Freshness.STALE, hostile, by = "ALFA-2", addedBy = "CP-1"),
+        )
+    }
+
+    @Test
+    fun `only a feed mark says who added it`() {
+        listOf(LabelStatus.NotSent, roles, handed).forEach {
+            assertNull(Summary.of(it, Freshness.FRESH, hostile, addedBy = "CP-1").addedBy, "$it is mine")
+        }
+        assertEquals(
+            SummaryLine(LabelStatus.Local, Tone.AMBER, Priority.HIGH, by = "ALFA-2"),
+            Summary.of(LabelStatus.Local, null, hostile, by = "ALFA-2", addedBy = "CP-1"),
+            "not known to be in a feed",
+        )
+    }
+
+    @Test
     fun `sent to a role names who sent the copy, not who owns the mark`() {
         assertEquals(
             SummaryLine(LabelStatus.Local, Tone.AMBER, Priority.HIGH, by = "OPEMU1", sentTo = listOf("HQ")),
@@ -135,11 +176,14 @@ class SummaryTest {
     }
 
     @Test
-    fun `who it is by or who sent it is cut at 16 characters too`() {
+    fun `who it is by, who sent it or who added it is cut at 16 characters too`() {
         val line = Summary.of(LabelStatus.Local, null, hostile, "ALFA-2", "ABCDEFGHIJKLMNOPQ", listOf("HQ", "Medic"))
         assertEquals("ABCDEFGHIJKLMNOP…", line.by)
         assertEquals(listOf("HQ", "Medic"), line.sentTo)
         assertEquals("ABCDEFGHIJKLMNOP", Summary.of(feed, null, hostile, "ABCDEFGHIJKLMNOP").by)
+        val added = Summary.of(feed, null, hostile, by = "ABCDEFGHIJKLMNOPQ", addedBy = "ABCDEFGHIJKLMNOPR")
+        assertEquals("ABCDEFGHIJKLMNOP…", added.by)
+        assertEquals("ABCDEFGHIJKLMNOP…", added.addedBy, "two people, told apart by their whole names")
     }
 
     @Test

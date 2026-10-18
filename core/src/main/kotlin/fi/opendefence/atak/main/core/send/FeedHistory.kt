@@ -1,5 +1,6 @@
 package fi.opendefence.atak.main.core.send
 
+import fi.opendefence.atak.main.core.inbox.Point
 import fi.opendefence.atak.main.core.item.NetText
 import fi.opendefence.atak.main.core.item.isCotType
 import fi.opendefence.atak.main.core.item.isUid
@@ -39,8 +40,8 @@ object ServerTime {
 
 /**
  * One row of a feed's change history as `:app` read it: each field null when it is missing or not a string; of the
- * details only their `type` and `callsign`; and whether a file changed ([resource]). Nothing else is read: never the
- * location, title, log entry, file fields or timestamps.
+ * details only their `type`, `callsign` and `location` ([lat], [lon], null unless numbers); and whether a file changed
+ * ([resource]). Nothing else is read: never the title, log entry, file fields or timestamps.
  */
 data class ChangeFacts(
     val type: String?,
@@ -52,15 +53,23 @@ data class ChangeFacts(
     val detailsType: String? = null,
     val detailsCallsign: String? = null,
     val resource: Boolean = false,
+    val lat: Double? = null,
+    val lon: Double? = null,
 )
 
-/** One item row of a feed's history: the [change], and the server's time of it, epoch milliseconds. */
+/**
+ * One item row of a feed's history: the [change], the server's time of it, epoch milliseconds, and [where] the item
+ * was as the server kept it with that change, for "Show where". Memory only: [toString] holds no uid, name or position.
+ */
 data class HistoryRow(
     val change: ContentChange,
     val serverTime: Long,
+    val where: Point? = null,
 ) {
     /** Owner rule O4's dedupe key: one change, whatever its details said at each read. */
     val key: List<Any?> get() = listOf(change.kind, change.uid, change.creator, serverTime)
+
+    override fun toString(): String = "HistoryRow(${change.kind}, $serverTime)"
 }
 
 /**
@@ -99,9 +108,10 @@ object FeedHistory {
     /**
      * The page that [facts], the first rows of [total], give for [feed] at [now], epoch milliseconds. A row is an item
      * row only when it adds or removes an item by its uid; a file change counts in [HistoryPage.files]. A malformed item
-     * or creator uid or time, another change type, or a time more than an hour ahead of [now] or more than 25 h before
-     * it, skips the row; a row naming another feed's guid or name is [HistoryPage.foreign]. A details type or callsign
-     * that fails its check is left out, and the row stays. A row whose [HistoryRow.key] came before is dropped.
+     * or creator uid or time, another change type, a time more than an hour ahead of [now] or more than 25 h before it,
+     * or a removal with no details, which anyone in the feed's groups can write for any uid (R2-local-probe §4), skips
+     * the row; a row naming another feed's guid or name is [HistoryPage.foreign]. A details type, callsign or
+     * location that fails its check is left out, and the row stays. A row whose [HistoryRow.key] came before is dropped.
      */
     fun page(
         feed: ListedFeed,
@@ -135,9 +145,17 @@ object FeedHistory {
                     skipped++
                 }
 
+                // A real removal carries the item's details from TAK's archive; anyone can write one for a uid TAK never kept.
+                kind == ContentKind.REMOVED && f.detailsType == null && f.detailsCallsign == null -> {
+                    skipped++
+                }
+
                 else -> {
                     val type = f.detailsType?.takeIf(::isCotType)
-                    rows.add(HistoryRow(ContentChange(kind, uid, f.creatorUid, type, NetText.shown(f.detailsCallsign, MAX_TEXT)), time))
+                    val where = if (f.lat == null || f.lon == null) null else Point(f.lat, f.lon).takeIf { it.valid }
+                    rows.add(
+                        HistoryRow(ContentChange(kind, uid, f.creatorUid, type, NetText.shown(f.detailsCallsign, MAX_TEXT)), time, where),
+                    )
                 }
             }
         }

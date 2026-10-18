@@ -46,8 +46,8 @@ enum class Priority {
 
 /**
  * A mark's second label line on this phone, `<age> ago[ · Stale] · <status>[ · <origin>]`: whether it says Stale, its
- * status, and someone else's origin, `sent to HQ by OPEMU1` with [sentTo] or else `by ALFA-2`; with the label's colour
- * and its priority.
+ * status, and someone else's origin, `sent to HQ by OPEMU1` with [sentTo], else `by ALFA-2`, and in a feed `by ALFA-2,
+ * added by CP-1` with [addedBy]; with the label's colour and its priority.
  */
 data class SummaryLine(
     val status: LabelStatus,
@@ -58,6 +58,8 @@ data class SummaryLine(
     val by: String? = null,
     /** The roles someone's Local copy was sent to, when its sender is known. */
     val sentTo: List<String> = emptyList(),
+    /** Who first added someone else's feed mark to its feed, when known and not who it is [by]: a name, never a uid. */
+    val addedBy: String? = null,
 )
 
 /**
@@ -66,7 +68,7 @@ data class SummaryLine(
  * mark only here is the bigger risk; grey at low priority once an observation is stale; amber at high priority for
  * someone else's not known to be in a feed (Local), until someone shares it on; else white, at high priority when
  * hostile. Someone else's Local copy names the roles it says it was sent to and who sent it, else, as a feed mark
- * does, who it is by.
+ * does, who it is by; a feed mark also who first added it there, unless that is who it is by.
  */
 object Summary {
     /** Feed and people's names in a label are cut to this many characters, then …. */
@@ -74,7 +76,8 @@ object Summary {
 
     /**
      * The line for a mark of [status] and [cotType], whose age is [freshness] when it ages; someone else's is [by] the
-     * author the Inbox resolves, and its copy came from [sender] and says it was sent to [roles].
+     * author the Inbox resolves, its copy came from [sender] and says it was sent to [roles], and in a feed it was first
+     * added by [addedBy]. Names are compared whole, before they are cut.
      */
     fun of(
         status: LabelStatus,
@@ -83,6 +86,7 @@ object Summary {
         by: String? = null,
         sender: String? = null,
         roles: List<String> = emptyList(),
+        addedBy: String? = null,
     ): SummaryLine {
         val stale = freshness == Freshness.STALE
         val (tone, priority) =
@@ -95,7 +99,8 @@ object Summary {
             }
         val sent = sender?.takeIf { status == LabelStatus.Local && roles.isNotEmpty() }
         val origin = sent ?: by?.takeIf { status == LabelStatus.Local || status is LabelStatus.InFeed }
-        return SummaryLine(status, tone, priority, stale, origin?.let(::name), if (sent != null) roles else emptyList())
+        val added = addedBy?.takeIf { status is LabelStatus.InFeed && it != by }
+        return SummaryLine(status, tone, priority, stale, origin?.let(::name), if (sent != null) roles else emptyList(), added?.let(::name))
     }
 
     /**

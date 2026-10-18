@@ -88,6 +88,9 @@ data class Author(
         /** Who sent this copy: its parent, named as [of] names it; null when it is mine or the name is unknown. */
         fun sender(f: AuthorFacts): String? = f.parentUid?.takeIf { !f.mine && isUid(it) }?.let { named(f, it).name }
 
+        /** Who first added a feed item to its feed: its first adder, named as [of] names it; null when mine or unknown. */
+        fun adder(f: AuthorFacts): String? = f.firstAdder?.takeIf { !f.mine && f.fromFeed && isUid(it) }?.let { named(f, it).name }
+
         private fun named(
             f: AuthorFacts,
             uid: String,

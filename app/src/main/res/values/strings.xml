@@ -370,6 +370,8 @@
         <item quantity="one">sent to %1$s by %2$s</item>
         <item quantity="other">sent to %1$s by %2$s</item>
     </plurals>
+    <string name="label_by_added_by">by %1$s, added by %2$s</string>
+    <string name="label_added_by">added by %1$s</string>
     <!-- Hand-off to a family plugin (contract/IN-ATAK.md). A provider's label goes in as it came, uninflected. -->
     <string name="handoff_language">en</string>
     <string name="opening">Opening %1$s…</string>
@@ -484,6 +486,35 @@
     </plurals>
     <string name="inbox_new_in">new in %1$s</string>
     <string name="inbox_changed_in">changed in %1$s</string>
+    <!-- Timelines: my feeds' last 24 h from TAK Server's history. Feed names and item titles go in as they came. -->
+    <string name="timelines">Timelines</string>
+    <string name="timelines_line">Your feeds\' changes, last 24 h</string>
+    <!-- "Changed 6 min ago · 46 today", or "Changed now · 3 today". -->
+    <plurals name="timelines_feed_line">
+        <item quantity="one">Changed %1$s · %2$d today</item>
+        <item quantity="other">Changed %1$s · %2$d today</item>
+    </plurals>
+    <string name="timelines_others">Other feeds (%1$d)  ⌄</string>
+    <string name="timelines_others_open">Other feeds</string>
+    <string name="timelines_reading">Reading…</string>
+    <string name="timelines_no_list">No feed list from a TAK server yet.</string>
+    <string name="timelines_none_mine">None of this server\'s feeds are yours yet.</string>
+    <string name="timeline_last_24h">Last 24 h</string>
+    <!-- When TAK had more changes than a read takes: "Since 18:42 · as of 21:27". -->
+    <string name="timeline_since">Since %1$s</string>
+    <string name="timeline_since_yesterday">Since yesterday %1$s</string>
+    <string name="timeline_not_available">History not available</string>
+    <string name="timeline_offline">Offline</string>
+    <string name="timeline_as_of">%1$s · as of %2$s</string>
+    <string name="timeline_as_of_yesterday">%1$s · as of yesterday %2$s</string>
+    <string name="timeline_nothing">Nothing in the last 24 h</string>
+    <string name="timeline_yesterday">Yesterday %1$s</string>
+    <string name="timeline_new">New</string>
+    <string name="timeline_changed">Changed</string>
+    <string name="timeline_changed_times">Changed ×%1$d</string>
+    <string name="timeline_removed">Removed</string>
+    <string name="timeline_show_where">Show where</string>
+    <string name="timeline_older">Older changes (%1$d)  ⌄</string>
     <string name="alerts">Alerts</string>
     <string name="alerts_title">Alerts · the Inbox always lists all</string>
     <string name="alerts_close">Enemy close to me</string>

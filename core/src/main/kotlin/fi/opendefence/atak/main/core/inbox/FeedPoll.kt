@@ -11,10 +11,11 @@ import fi.opendefence.atak.main.core.send.ReadOutcome
  * too; `goodAt`, its last read that [isGood]; and `overCap`, set by a read over its cap at more than an hour and cleared
  * by a good one.
  *
- * - **T3**, each of my feeds' history: every [POLL_MS] while connected; on the Inbox opening, those read [INBOX_MS] or
- *   more ago; all of them on a reconnect, an interval of 0. At most [MAX_ROUND] a round ([due]), and only on a list at
+ * - **T3**, each of my feeds' history: every [POLL_MS] while connected, in a round that reads those read [INBOX_MS] or
+ *   more ago, and so on the Inbox opening; all of them on a reconnect, an interval of 0. At most [MAX_ROUND] a round ([due]), and only on a list at
  *   most [LISTED_MS] old ([listFresh]), so a feed TAK closed is not read on an old list for long.
- * - **T4 and T5**, the list and the subscription checks: at most every [LIST_MS] ([listDue], [due]) and on a reconnect.
+ * - **T4**, the list: at most every [LIST_MS] ([listDue]) and on a reconnect. **T5**, the subscription checks: at most
+ *   [MAX_ROUND], right after a good list.
  * - **The window** ([secago]): 24 h for a feed's first read, later back to the last good read plus [OVERLAP_S], whose
  *   duplicates [FeedTimeline] drops. Past its cap, a read asks an hour next, and past it at an hour gives the gap up
  *   (R2-server-ops §5).

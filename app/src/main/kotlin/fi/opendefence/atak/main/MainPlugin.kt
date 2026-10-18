@@ -39,6 +39,7 @@ import fi.opendefence.atak.main.send.Mine
 import fi.opendefence.atak.main.send.SendToSheet
 import fi.opendefence.atak.main.send.Sends
 import fi.opendefence.atak.main.server.BoundServer
+import fi.opendefence.atak.main.server.FeedReader
 import fi.opendefence.atak.main.server.ServerWork
 import fi.opendefence.atak.main.server.TakServerCalls
 import gov.tak.api.plugin.IPlugin
@@ -85,6 +86,7 @@ class MainPlugin(
     private var inbox: InboxTool? = null
     private var work: ServerWork? = null
     private var sync: SetupSync? = null
+    private var reader: FeedReader? = null
 
     override fun onStart() {
         CotDetailManager.getInstance().registerHandler(detailHandler)
@@ -123,6 +125,7 @@ class MainPlugin(
                     tags.note(change, at)
                     mine.noticed(change, server, at)
                     watcher?.noticed(change, at)
+                    reader?.noticed(change.feed, server)
                     summaries.refresh() // the feed names on the map
                 }
                 it.start()
@@ -163,12 +166,21 @@ class MainPlugin(
             }
         sync.start()
         tools.forEach { it.opening = sync::fetchIfStale }
+        // My feeds' history from the same server, in memory: it tells the map labels which items are in a feed, and
+        // who first added them there.
+        val reader =
+            FeedReader(calls, work, settings, tags, log).also {
+                it.onRead = summaries::refresh
+                it.start()
+            }
+        this.reader = reader
+        summaries.adder = reader.mine::firstAdder
         toolbarSlot =
             ToolbarSlot(tools.map { it.identifier } + ConfigMenu.IDENTIFIER, InboxTool.IDENTIFIER, settings, log) // Enemy first
         dimmer.set(settings.dim())
         summaries.start(settings)
         startHandoffs(handoffs, mine, cards, sendTo)
-        startInbox(settings, handoffs)
+        startInbox(settings, handoffs, reader)
         toolbarSlot?.start() // once the Inbox is on the toolbar too
         log.info("started")
     }
@@ -216,6 +228,7 @@ class MainPlugin(
     private fun startInbox(
         settings: Settings,
         handoffs: Handoffs,
+        reader: FeedReader,
     ) {
         val mine = mine
         val watcher = SightingWatcher(settings, log, tags) { uid -> mine?.contains(uid) == true }
@@ -224,9 +237,11 @@ class MainPlugin(
         watcher.onCaughtUp = summaries::refresh
         engine.onSent = watcher::sent
         inbox =
-            InboxTool(context, engine, settings, watcher, handoffs, log, busy).also {
+            InboxTool(context, engine, settings, watcher, handoffs, reader, log, busy).also {
                 ui?.addToolbarItem(it.toolbarItem)
                 it.removeFromRoles = { uid -> removeFromRoles(uid) }
+                it.opened = reader::inboxOpened
+                reader.onRound = it::feedsRead
                 it.start()
             }
         watcher.start()
@@ -282,6 +297,8 @@ class MainPlugin(
         menu = null
         sync?.stop()
         sync = null
+        reader?.stop()
+        reader = null
         work?.stop()
         work = null
         engine.look.dismissAll() // the sheets opened from the popup and the menu, too

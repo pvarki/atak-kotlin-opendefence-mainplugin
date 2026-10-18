@@ -368,6 +368,8 @@
         <item quantity="one">%2$s lähetti roolille %1$s</item>
         <item quantity="other">%2$s lähetti rooleille %1$s</item>
     </plurals>
+    <string name="label_by_added_by">merkitsijä: %1$s, lisääjä: %2$s</string>
+    <string name="label_added_by">lisääjä: %1$s</string>
     <!-- Luovutus perheen liitännäiselle (contract/IN-ATAK.md). Tarjoajan nimi näytetään taivuttamatta. -->
     <string name="handoff_language">fi</string>
     <string name="opening">Avataan: %1$s…</string>
@@ -481,6 +483,35 @@
     </plurals>
     <string name="inbox_new_in">uusi syötteessä %1$s</string>
     <string name="inbox_changed_in">muuttui syötteessä %1$s</string>
+    <!-- Aikajanat: syötteideni viimeiset 24 h TAK-palvelimen historiasta. Syötteiden ja kohteiden nimet sellaisinaan. -->
+    <string name="timelines">Aikajanat</string>
+    <string name="timelines_line">Syötteidesi muutokset, viim. 24 h</string>
+    <!-- "Muuttunut 6 min sitten · tänään 46" tai "Muuttunut nyt · tänään 3". -->
+    <plurals name="timelines_feed_line">
+        <item quantity="one">Muuttunut %1$s · tänään %2$d</item>
+        <item quantity="other">Muuttunut %1$s · tänään %2$d</item>
+    </plurals>
+    <string name="timelines_others">Muut syötteet (%1$d)  ⌄</string>
+    <string name="timelines_others_open">Muut syötteet</string>
+    <string name="timelines_reading">Luetaan…</string>
+    <string name="timelines_no_list">TAK-palvelimelta ei ole vielä syötelistaa.</string>
+    <string name="timelines_none_mine">Tämän palvelimen syötteistä mikään ei ole vielä sinun.</string>
+    <string name="timeline_last_24h">Viim. 24 h</string>
+    <!-- Kun TAKilla oli enemmän muutoksia kuin yksi luku ottaa: "Klo 18:42 alkaen · tilanne klo 21:27". -->
+    <string name="timeline_since">Klo %1$s alkaen</string>
+    <string name="timeline_since_yesterday">Eilen klo %1$s alkaen</string>
+    <string name="timeline_not_available">Historia ei ole saatavilla</string>
+    <string name="timeline_offline">Ei yhteyttä</string>
+    <string name="timeline_as_of">%1$s · tilanne klo %2$s</string>
+    <string name="timeline_as_of_yesterday">%1$s · tilanne eilen klo %2$s</string>
+    <string name="timeline_nothing">Ei mitään viimeisen 24 h aikana</string>
+    <string name="timeline_yesterday">Eilen %1$s</string>
+    <string name="timeline_new">Uusi</string>
+    <string name="timeline_changed">Muuttunut</string>
+    <string name="timeline_changed_times">Muuttunut ×%1$d</string>
+    <string name="timeline_removed">Poistettu</string>
+    <string name="timeline_show_where">Näytä sijainti</string>
+    <string name="timeline_older">Vanhemmat muutokset (%1$d)  ⌄</string>
     <string name="alerts">Hälytykset</string>
     <string name="alerts_title">Hälytykset · Saapuneet listaa aina kaiken</string>
     <string name="alerts_close">Vihollinen aivan lähelläni</string>

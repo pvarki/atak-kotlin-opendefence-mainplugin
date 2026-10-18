@@ -46,6 +46,8 @@ internal class InboxSheet(
     /** No buzz went on or off. */
     private val quietChanged: () -> Unit,
     private val picture: InboxPicture,
+    /** The Timelines row near the top, and the sheets it opens. */
+    private val timelines: TimelineSheets,
     /** How each category and feed alerts, which the Alerts sheet changes in place. */
     private val prefs: () -> AlertPrefs,
 ) {
@@ -61,6 +63,7 @@ internal class InboxSheet(
     private var list: LinearLayout? = null
     private var top: LinearLayout? = null
     private var pictureBox: LinearLayout? = null
+    private var timelinesRow: Look.ItemRow? = null
     private var sectors: Map<String, String?> = emptyMap()
     private var scroll: ScrollView? = null
     private var pill: Button? = null
@@ -177,6 +180,7 @@ internal class InboxSheet(
         list = null
         top = null
         pictureBox = null
+        timelinesRow = null
         scroll = null
         pill = null
     }
@@ -211,6 +215,7 @@ internal class InboxSheet(
         }
         val offline = watcher.connection.offlineFor(SystemClock.elapsedRealtime())
         InboxStatus.lines(at.me, offline != null).forEach { list.addView(status(it, offline ?: 0L), look.rowParams()) }
+        timelinesRow = timelines.row().also { list.addView(it.view, look.rowParams()) }
         val box = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         pictureBox = box
         val shownPicture = picture.picture(orbat)
@@ -298,6 +303,7 @@ internal class InboxSheet(
             if (row == null) s.row.view.alpha = GONE_ALPHA else text.fill(s.row, row, now, orbat, near(key, s.section, orbat), feed(row))
         }
         top?.let(::header)
+        timelinesRow?.let(timelines::dot)
         pictureBox?.let { box -> picture.picture(orbat).also { sectors = it?.sectors.orEmpty() }.let { picture.fill(box, it, orbat) } }
     }
 

@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.drawable.Drawable
 import android.os.SystemClock
 import com.atakmap.android.navigation.NavButtonManager
+import com.atakmap.coremap.maps.coords.GeoPoint
 import fi.opendefence.atak.main.R
 import fi.opendefence.atak.main.config.Settings
 import fi.opendefence.atak.main.core.PluginLog
@@ -13,6 +14,7 @@ import fi.opendefence.atak.main.core.inbox.Level
 import fi.opendefence.atak.main.handoff.Handoffs
 import fi.opendefence.atak.main.marker.MarkerEngine
 import fi.opendefence.atak.main.send.DataSyncFeeds
+import fi.opendefence.atak.main.server.FeedReader
 import gov.tak.api.commons.graphics.Bitmap
 import gov.tak.api.ui.ToolbarItem
 import gov.tak.api.ui.ToolbarItemAdapter
@@ -29,6 +31,7 @@ internal class InboxTool(
     private val settings: Settings,
     private val watcher: SightingWatcher,
     handoffs: Handoffs?,
+    reader: FeedReader,
     private val log: PluginLog,
     /** Whether draw mode, the pen, the firing-area editor or an ODMain sheet has the screen: banners wait. */
     busy: () -> Boolean,
@@ -50,7 +53,12 @@ internal class InboxTool(
             sheet.stop()
             card.fit(points)
         }, { sheet.refresh() })
-    private val sheet: InboxSheet = InboxSheet(context, engine, settings, watcher, text, ::open, ::badge, picture) { prefs }
+    private val timelines =
+        TimelineSheets(context, engine.look, reader, text, { uid, where ->
+            sheet.stop()
+            if (where == null) open(uid) else card.fit(listOf(GeoPoint(where.lat, where.lon)))
+        }, { sheet.refresh() })
+    private val sheet: InboxSheet = InboxSheet(context, engine, settings, watcher, text, ::open, ::badge, picture, timelines) { prefs }
     private val bellOff: Drawable? = context.getDrawable(R.drawable.ic_bell_off)
 
     /** How each category and feed alerts: this device's local keys, read strictly once, saved at each change. */
@@ -87,16 +95,27 @@ internal class InboxTool(
     fun stop() {
         watcher.listener = null
         alerts.stop()
+        timelines.stop()
         sheet.stop()
         card.stop()
         apply(0, null)
         NavButtonManager.getInstance()?.removeModelListChangedListener(this)
     }
 
+    /** Told each time the Inbox opens: my feeds' history is read again when a minute old. */
+    var opened: (() -> Unit)? = null
+
     /** Opens the Inbox. */
     fun show() {
         looked()
+        opened?.invoke()
         sheet.show()
+    }
+
+    /** A round of feed reads ended: the Timelines row and list follow. */
+    fun feedsRead() {
+        timelines.refresh()
+        sheet.refresh()
     }
 
     /** Flies to [key]'s item and shows its card: the item is read. */

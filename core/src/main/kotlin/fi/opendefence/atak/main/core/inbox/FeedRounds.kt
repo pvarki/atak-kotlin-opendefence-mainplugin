@@ -1,0 +1,176 @@
+package fi.opendefence.atak.main.core.inbox
+
+import fi.opendefence.atak.main.core.item.NetText
+import fi.opendefence.atak.main.core.send.FeedDirectory
+import fi.opendefence.atak.main.core.send.FeedRead
+import fi.opendefence.atak.main.core.send.HistoryPage
+import fi.opendefence.atak.main.core.send.ListedFeed
+import fi.opendefence.atak.main.core.send.ReadOutcome
+
+/** The next read of a round, for `:app` to send (FEEDS-SEND-TO.md). */
+sealed class FeedCall {
+    /** T4, the open feed list, checked against the [known] feeds' lookalikes. */
+    class Listing(
+        val known: Set<String>,
+    ) : FeedCall()
+
+    /** T5, whether this device subscribes to [feed]. */
+    class Check(
+        val feed: ListedFeed,
+    ) : FeedCall()
+
+    /** T3, [feed]'s history over the last [secago] seconds. */
+    class History(
+        val feed: ListedFeed,
+        val secago: Long,
+    ) : FeedCall()
+}
+
+/**
+ * When [mine] is read (owner rule O4), one read at a time: [next] names each read for `:app` to send, and [listed],
+ * [checked] and [history] take how it went.
+ *
+ * - **Rounds:** a timed one [FeedPoll.POLL_MS] apart while connected ([tick]), reading the feeds read
+ *   [FeedPoll.INBOX_MS] or more ago, so a read that ended late in one round is in the next, and every feed after a
+ *   reconnect, ATAK's start too; one when the Inbox opens ([opened]) and when a notice names a listed feed ([noticed]). One asked
+ *   for during a round runs after it, unless a read found no server or no answer: then the next timed round retries.
+ * - **A round:** the open feed list (T4) when due; right after a good one, the subscription checks (T5); then the
+ *   histories due (T3). It reads [local], this phone's word on my feeds, once.
+ *
+ * `now` is the phone's monotonic time and `wall` epoch time, both in milliseconds. Map thread only.
+ */
+class FeedRounds(
+    val mine: MyFeeds,
+    private val local: () -> LocalFeeds,
+) {
+    // Whether a server was connected at the last tick, when the last timed round began (null: due) and whether it is
+    // to read every feed; the round under way, and the interval of one asked for during it.
+    private var connected = false
+    private var timedAt: Long? = null
+    private var all = false
+    private var round: Round? = null
+    private var again: Long? = null
+
+    // A round: its interval, this phone's word, whether the list is still to be asked, the checks left, the
+    // histories left (null: not planned yet), and whether a read stopped it.
+    private class Round(
+        val interval: Long,
+        val local: LocalFeeds,
+    ) {
+        var listing = true
+        var checks: List<ListedFeed> = emptyList()
+        var histories: List<ListedFeed>? = null
+        var stopped = false
+    }
+
+    /** The tick at [now], a server [connected] or not: whether a round begins, the timed one or a reconnect's. */
+    fun tick(
+        connected: Boolean,
+        now: Long,
+    ): Boolean {
+        if (connected && !this.connected) {
+            mine.reconnected()
+            timedAt = null
+            all = true
+        }
+        this.connected = connected
+        if (!connected || round != null || timedAt?.let { now - it in 0 until FeedPoll.POLL_MS } == true) return false
+        timedAt = now
+        val interval = if (all) 0 else FeedPoll.INBOX_MS
+        all = false
+        return begin(interval)
+    }
+
+    /** The Inbox opened: whether a round begins, reading my feeds last read [FeedPoll.INBOX_MS] or more ago. */
+    fun opened(): Boolean = begin(FeedPoll.INBOX_MS)
+
+    /** TAK's change notice from [server] at [wall] named the feed [name] ([MyFeeds.noticed]): whether a round begins. */
+    fun noticed(
+        server: String,
+        name: String,
+        wall: Long,
+    ): Boolean = mine.noticed(server, name, wall) && begin(FeedPoll.POLL_MS)
+
+    /** The next read of the round under way at [now] and [wall], or null when none is left. */
+    fun next(
+        now: Long,
+        wall: Long,
+    ): FeedCall? {
+        val r = round ?: return null
+        if (r.stopped) return end(now, wall, false)
+        if (r.listing) {
+            r.listing = false
+            if (mine.listDue(now)) return FeedCall.Listing(NetText.knownFeeds(r.local.setup, r.local.writable.map { it.name }))
+        }
+        r.checks.firstOrNull()?.let {
+            r.checks = r.checks.drop(1)
+            return FeedCall.Check(it)
+        }
+        val histories = r.histories ?: mine.historyDue(r.local, r.interval, now, wall)
+        histories.firstOrNull()?.let {
+            r.histories = histories.drop(1)
+            return FeedCall.History(it, mine.secago(it, now))
+        }
+        return end(now, wall, true)
+    }
+
+    /** The list read at [now] went as [read]: right after a good one, the subscription checks. */
+    fun listed(
+        read: FeedRead<FeedDirectory>,
+        now: Long,
+    ) {
+        mine.listed(read, now)
+        took(read.outcome)
+        val r = round
+        if (r != null && read.value != null) r.checks = mine.checksDue(r.local)
+    }
+
+    /** [feed]'s subscription check at [now] went as [read]. */
+    fun checked(
+        feed: ListedFeed,
+        read: FeedRead<Boolean>,
+        now: Long,
+    ) {
+        mine.checked(feed, read, now)
+        took(read.outcome)
+    }
+
+    /** The history read [call] at [now] went as [read], with this device [self]: the rows it gave. */
+    fun history(
+        call: FeedCall.History,
+        read: FeedRead<HistoryPage>,
+        self: String?,
+        now: Long,
+        wall: Long,
+    ): Int {
+        took(read.outcome)
+        return mine.history(call.feed, read, call.secago, self, now, wall)
+    }
+
+    private fun begin(interval: Long): Boolean {
+        if (!connected) return false
+        if (round != null) {
+            again = minOf(again ?: interval, interval)
+            return false
+        }
+        round = Round(interval, local())
+        return true
+    }
+
+    // The round ends, [finished] or stopped: one asked for during it begins if it finished. Its first read, if any.
+    private fun end(
+        now: Long,
+        wall: Long,
+        finished: Boolean,
+    ): FeedCall? {
+        round = null
+        val interval = again.takeIf { finished }
+        again = null
+        return if (interval != null && begin(interval)) next(now, wall) else null
+    }
+
+    // No server or no answer stops the round.
+    private fun took(outcome: ReadOutcome) {
+        if (outcome.stopsRound) round?.stopped = true
+    }
+}

@@ -28,7 +28,9 @@ import fi.opendefence.atak.main.core.relevance.lifetimeMs
  * The second label line of each ODMain point and plain area, `<age> ago[ · Stale] · <status>[ · <origin>]`, e.g.
  * `12 min ago · Local · sent to HQ by OPEMU1`, through `:core`'s one composer, mine and others', on this device only and
  * never sent (owner, 2026-10-18). Someone else's is by the author the Inbox resolves, or, when its copy names the roles
- * it was sent to in `__odmain r`, sent to them by the copy's sender. A plain area's label, e.g. a firing area's, is its centre marker's. An APP-6D area gets none:
+ * it was sent to in `__odmain r`, sent to them by the copy's sender; in one of my feeds, also added by whoever first
+ * added it there, as the feed's history read it, when that is someone else, e.g. `by ALFA-2, added by CP-1`. A plain
+ * area's label, e.g. a firing area's, is its centre marker's. An APP-6D area gets none:
  * ATAK hides that label once it draws the graphic, at the first camera move, so the line would vanish while the mark is
  * still not sent. A line or a route has no marker whose label could carry it (ATAK limit). So the card after Place is
  * the only NOT SENT cue a line, a route or an APP-6D area has. ATAK draws a label in one colour and one size, so the
@@ -36,8 +38,8 @@ import fi.opendefence.atak.main.core.relevance.lifetimeMs
  * a feed (Local), grey once an observation is stale, when its label also gives way first on a crowded map, else white.
  * Enemy marks age visibly (concept §5.1): hostile, unknown and neutral go stale after the lifetime the admin sets, a
  * day by default. ATAK has no supported way to fade the symbol itself, and keeps no summary across a restart, so the
- * lines go on again at start. Checked every half minute, and soon after my marks change, a feed notice comes or Data
- * Sync catches up.
+ * lines go on again at start. Checked every half minute, and soon after my marks change, a feed notice comes, Data
+ * Sync catches up or my feeds' history is read.
  */
 internal class Summaries(
     private val context: Context,
@@ -66,6 +68,9 @@ internal class Summaries(
 
     /** The name ODMain shows for this provider plugin while it offers, for a mark handed to it. */
     var provider: (String) -> String? = { null }
+
+    /** The device uid that first added the mark of this uid to my feed of this name, as the feed's history read it. */
+    var adder: (feed: String, uid: String) -> String? = { _, _ -> null }
 
     fun start(settings: Settings) {
         stop()
@@ -102,28 +107,39 @@ internal class Summaries(
             val status = status(mark.uid)
             val roles = mark.getMetaString(ROLES, null)?.let(OdmainDetail::decodeRoles).orEmpty()
             val facts = facts(mark, status)
-            val line = Summary.of(status, state, type, Author.of(facts).byName, Author.sender(facts), roles)
+            val line = Summary.of(status, state, type, Author.of(facts).byName, Author.sender(facts), roles, Author.adder(facts))
             apply(label, line, since?.let { age(it, now) })
         }
     }
 
-    // What the Inbox's author resolver needs of [item]: every fact the sender's word, its parent's contact name ATAK's.
+    // What the Inbox's author resolver needs of [item]: every fact the sender's word, the names of its parent and of its
+    // first adder in my feed ATAK's.
     private fun facts(
         item: MapItem,
         status: LabelStatus,
     ): AuthorFacts {
         val parent = item.getMetaString(PARENT_UID, null)
-        val name = parent?.let { Contacts.getInstance()?.getContactByUuid(it)?.name }
+        val mine = mine(item.uid)
+        val first = if (mine) null else (status as? LabelStatus.InFeed)?.feed?.let { adder(it, item.uid) }
         return AuthorFacts(
             point = item is Marker,
-            mine = mine(item.uid),
+            mine = mine,
             fromFeed = status is LabelStatus.InFeed,
             owner = item.getMetaString(OWNER, null),
             parentUid = parent,
             parentCallsign = item.getMetaString(PARENT_CALLSIGN, null),
-            contacts = if (parent != null && name != null) mapOf(parent to name) else emptyMap(),
+            firstAdder = first,
+            contacts = listOfNotNull(parent, first).mapNotNull { uid -> contactName(uid)?.let { uid to it } }.toMap(),
         )
     }
+
+    // ATAK's name for the device [uid]: its contact's, or this device's own callsign.
+    private fun contactName(uid: String): String? =
+        if (uid == MapView.getDeviceUid()) {
+            MapView.getMapView()?.deviceCallsign
+        } else {
+            Contacts.getInstance()?.getContactByUuid(uid)?.name
+        }
 
     // [line] on [label], [age] old when known.
     private fun apply(
@@ -133,11 +149,21 @@ internal class Summaries(
     ) {
         val stale = context.getString(R.string.label_stale).takeIf { line.stale }
         val origin =
-            line.by?.let { by ->
-                if (line.sentTo.isEmpty()) {
-                    context.getString(R.string.by, by)
-                } else {
-                    context.resources.getQuantityString(R.plurals.label_sent_by, line.sentTo.size, Summary.roles(line.sentTo), by)
+            when {
+                line.by == null -> {
+                    line.addedBy?.let { context.getString(R.string.label_added_by, it) }
+                }
+
+                line.sentTo.isNotEmpty() -> {
+                    context.resources.getQuantityString(R.plurals.label_sent_by, line.sentTo.size, Summary.roles(line.sentTo), line.by)
+                }
+
+                line.addedBy != null -> {
+                    context.getString(R.string.label_by_added_by, line.by, line.addedBy)
+                }
+
+                else -> {
+                    context.getString(R.string.by, line.by)
                 }
             }
         val text = listOfNotNull(age?.let { ago(it) }, stale, words(line.status), origin).joinToString(SEP)

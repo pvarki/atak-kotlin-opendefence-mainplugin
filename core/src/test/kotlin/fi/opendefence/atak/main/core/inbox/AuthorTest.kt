@@ -120,6 +120,24 @@ class AuthorTest {
     }
 
     @Test
+    fun `who first added a feed item is named as the author is, never for mine or off a feed`() {
+        val feed = point.copy(fromFeed = true, firstAdder = cp, owner = "ALFA-2", contacts = contacts)
+        assertEquals("CP-1", Author.adder(feed))
+        assertEquals("CP-1", Author.adder(feed.copy(point = false, owner = null, parentUid = alfa)), "a line, by its parent")
+        assertEquals(
+            "ALFA-2",
+            Author.adder(feed.copy(firstAdder = "ANDROID-a", parentUid = "ANDROID-a", parentCallsign = "ALFA-2")),
+            "its parent's callsign, only when it is the parent",
+        )
+        assertNull(Author.adder(feed.copy(firstAdder = "ANDROID-x", parentCallsign = "HQ")), "no contact: unknown, never the uid")
+        assertNull(Author.adder(feed.copy(contacts = mapOf(cp to "CP 1"))), "NetText refuses the name")
+        assertNull(Author.adder(feed.copy(firstAdder = "bad uid")), "a bad uid counts as none")
+        assertNull(Author.adder(feed.copy(firstAdder = null)))
+        assertNull(Author.adder(feed.copy(mine = true)), "mine")
+        assertNull(Author.adder(feed.copy(fromFeed = false)), "not from a feed")
+    }
+
+    @Test
     fun `a copy's sender is its parent, named as the author is, whoever owns it`() {
         assertEquals("HQ", Author.sender(point.copy(owner = "ALFA-2", parentUid = hq, contacts = contacts)))
         assertEquals("ALFA-2", Author.sender(point.copy(owner = "ALFA-2", parentUid = alfa, contacts = contacts)), "the owner sent it")

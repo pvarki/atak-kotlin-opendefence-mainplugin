@@ -14,8 +14,8 @@ import org.json.JSONObject
  * TAK's feed answers (FEEDS-SEND-TO.md T3-T5), `{"type":…,"data":[…]}`, read by allow-list into plain facts for :core
  * to check, as ProfileAnswers reads the profile's. TAK leaves `data` out when its controller failed, so an answer
  * without it is not as expected, never "none". Only the fields named here are read: never a feed's items, files,
- * groups or description, nor a change's location, title or log entry. The bodies are untrusted and capped, and org.json
- * reads one only once JsonDepth found it shallow. Each gives the facts and the length of `data`, or null.
+ * groups or description, nor a change's title or log entry. The bodies are untrusted and capped, and org.json reads one
+ * only once JsonDepth found it shallow. Each gives the facts and the length of `data`, or null.
  */
 internal object FeedAnswers {
     /** T4, `{"type":"Mission","data":[…]}`: the first [FeedDirectory.MAX_READ] feeds. */
@@ -36,6 +36,7 @@ internal object FeedAnswers {
             List(minOf(data.length(), FeedHistory.MAX_ROWS)) { i ->
                 val m = data.optJSONObject(i)
                 val details = m?.optJSONObject("details")
+                val location = details?.optJSONObject("location")
                 ChangeFacts(
                     type = m?.text("type"),
                     contentUid = m?.text("contentUid"),
@@ -46,6 +47,8 @@ internal object FeedAnswers {
                     detailsType = details?.text("type"),
                     detailsCallsign = details?.text("callsign"),
                     resource = m?.opt("contentResource") is JSONObject,
+                    lat = location?.number("lat"),
+                    lon = location?.number("lon"),
                 )
             }
         return facts to data.length()
@@ -74,4 +77,7 @@ internal object FeedAnswers {
 
     // A string field, or null when it is missing, JSON null or not a string.
     private fun JSONObject.text(key: String): String? = opt(key) as? String
+
+    // A number field, or null when it is missing, JSON null or not a number.
+    private fun JSONObject.number(key: String): Double? = (opt(key) as? Number)?.toDouble()
 }

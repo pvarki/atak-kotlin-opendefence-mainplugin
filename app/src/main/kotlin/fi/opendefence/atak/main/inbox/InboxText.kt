@@ -23,6 +23,7 @@ import fi.opendefence.atak.main.core.item.RequestState
 import fi.opendefence.atak.main.core.orbat.Orbat
 import fi.opendefence.atak.main.core.relevance.AgeUnit
 import fi.opendefence.atak.main.core.relevance.Freshness
+import fi.opendefence.atak.main.core.send.ContentChange
 import fi.opendefence.atak.main.core.symbol.Identity
 import fi.opendefence.atak.main.core.symbol.MilSymbol
 import fi.opendefence.atak.main.core.symbol.Status
@@ -76,6 +77,16 @@ internal class InboxText(
         n: Notice,
         size: Int,
     ): Drawable? = n.post.sidc?.let { symbol(it, size) }
+
+    /** A feed change's icon: the plain frame of the identity its CoT [type] gives; none for a drawing or a route. */
+    fun frame(
+        type: String?,
+        size: Int,
+    ): Drawable? = type?.let { Identity.fromCotType(it) }?.let { symbol(MilSymbol(it, SymbolSet.LAND_UNIT, FRAME).sidc, size) }
+
+    /** A feed change's title: the item's callsign as TAK kept it, else its identity in words. */
+    fun title(change: ContentChange): String =
+        change.callsign ?: labels.identity(change.type?.let { Identity.fromCotType(it) } ?: Identity.UNKNOWN)
 
     private fun symbol(
         sidc: String,

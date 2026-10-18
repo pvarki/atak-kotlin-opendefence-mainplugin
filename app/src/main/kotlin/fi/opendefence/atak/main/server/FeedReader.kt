@@ -1,0 +1,148 @@
+package fi.opendefence.atak.main.server
+
+import android.os.SystemClock
+import com.atakmap.android.cot.CotMapComponent
+import com.atakmap.android.maps.MapView
+import fi.opendefence.atak.main.config.Settings
+import fi.opendefence.atak.main.core.PluginLog
+import fi.opendefence.atak.main.core.inbox.FeedCall
+import fi.opendefence.atak.main.core.inbox.FeedRounds
+import fi.opendefence.atak.main.core.inbox.FeedState
+import fi.opendefence.atak.main.core.inbox.LocalFeeds
+import fi.opendefence.atak.main.core.inbox.MyFeeds
+import fi.opendefence.atak.main.core.send.FeedHistory
+import fi.opendefence.atak.main.core.send.FeedRead
+import fi.opendefence.atak.main.core.send.FeedTags
+import fi.opendefence.atak.main.core.send.ListedFeed
+import fi.opendefence.atak.main.core.send.ReadOutcome
+import fi.opendefence.atak.main.send.DataSyncFeeds
+
+/**
+ * Reads my feeds from the bound TAK server (owner rules O3 and O4): [FeedRounds] names each read, which runs on
+ * [ServerWork], one at a time; each next one is asked for on the map's thread. A tick every 15 s tells it whether a
+ * server is connected; the Inbox opening and TAK's change notices ask for a round. No server listener, as in SetupSync:
+ * ATAK hands its listeners a server's stored passwords. Logs counts only.
+ */
+internal class FeedReader(
+    private val calls: TakServerCalls,
+    private val work: ServerWork,
+    settings: Settings,
+    tags: FeedTags,
+    private val log: PluginLog,
+) {
+    // My feeds, with the admin's setup feeds and Data Sync's writable ones, read once a round.
+    private val rounds = FeedRounds(MyFeeds(tags)) { LocalFeeds(settings.inUse().sendTo.feeds, DataSyncFeeds.writable()) }
+
+    /** My feeds and the others listed, with what was read of them: the map's thread only. */
+    val mine: MyFeeds get() = rounds.mine
+
+    /** Whether ATAK has a TAK server connected now. */
+    val connected: Boolean get() = CotMapComponent.getInstance()?.isServerConnected == true
+
+    /** Told on the map's thread after a round whose history gave rows: the map labels follow. */
+    var onRead: (() -> Unit)? = null
+
+    /** Told on the map's thread after every round: the timelines on screen follow. */
+    var onRound: (() -> Unit)? = null
+
+    private var stopped = true
+    private var read = 0
+    private var rows = 0
+    private var failed = 0
+
+    private val tick =
+        object : Runnable {
+            override fun run() {
+                if (rounds.tick(connected, elapsed())) step()
+                MapView.getMapView()?.postDelayed(this, TICK_MS)
+            }
+        }
+
+    fun start() {
+        stopped = false
+        MapView.getMapView()?.postDelayed(tick, START_MS)
+    }
+
+    fun stop() {
+        stopped = true
+        MapView.getMapView()?.removeCallbacks(tick)
+        onRead = null
+        onRound = null
+    }
+
+    /** The Inbox opened: my feeds read a minute ago or more are read now. */
+    fun inboxOpened() {
+        if (!stopped && rounds.opened()) step()
+    }
+
+    /**
+     * A listed feed not mine, read once on the user's tap, the last 24 h: [then] gets it on the map's thread, all read,
+     * kept nowhere, and it tells no map label.
+     */
+    fun readOnce(
+        feed: ListedFeed,
+        then: (FeedState) -> Unit,
+    ) {
+        if (stopped) return
+        work.run({ calls.feedChanges(feed, FeedHistory.MAX_SECAGO) }, FeedRead(ReadOutcome.NO_ANSWER)) { history ->
+            log.info("feed history: a feed not mine read once, ${history.outcome}, ${history.value?.rows?.size ?: 0} rows")
+            if (!stopped) then(FeedState.once(feed, history, System.currentTimeMillis()))
+        }
+    }
+
+    /** TAK's change notice from [server] named [feed]: a listed feed is read early (decision D-A). */
+    fun noticed(
+        feed: String,
+        server: String,
+    ) {
+        if (!stopped && rounds.noticed(server, feed, System.currentTimeMillis())) step()
+    }
+
+    // Sends the round's next read, or ends it.
+    private fun step() {
+        when (val call = rounds.next(elapsed(), System.currentTimeMillis())) {
+            null -> {
+                end()
+            }
+
+            is FeedCall.Listing -> {
+                work.run({ calls.readableFeeds(call.known) }, FeedRead(ReadOutcome.NO_ANSWER)) { list ->
+                    rounds.listed(list, elapsed())
+                    step()
+                }
+            }
+
+            is FeedCall.Check -> {
+                work.run({ calls.isSubscribed(call.feed) }, FeedRead(ReadOutcome.NO_ANSWER)) { check ->
+                    rounds.checked(call.feed, check, elapsed())
+                    step()
+                }
+            }
+
+            is FeedCall.History -> {
+                work.run({ calls.feedChanges(call.feed, call.secago) }, FeedRead(ReadOutcome.NO_ANSWER)) { history ->
+                    read++
+                    if (history.outcome != ReadOutcome.OK) failed++
+                    rows += rounds.history(call, history, MapView.getDeviceUid(), elapsed(), System.currentTimeMillis())
+                    step()
+                }
+            }
+        }
+    }
+
+    private fun end() {
+        if (read > 0) log.info("feed history: ${rounds.mine.feeds.size} of my feeds, $read read, $rows rows, $failed failed")
+        if (rows > 0) onRead?.invoke()
+        onRound?.invoke()
+        read = 0
+        rows = 0
+        failed = 0
+    }
+
+    private fun elapsed() = SystemClock.elapsedRealtime()
+
+    private companion object {
+        const val TICK_MS = 15_000L
+        const val START_MS = 10_000L
+    }
+}

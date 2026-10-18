@@ -1,5 +1,6 @@
 package fi.opendefence.atak.main.core.send
 
+import fi.opendefence.atak.main.core.inbox.Point
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -17,7 +18,9 @@ class FeedHistoryTest {
         time: String,
         detailsType: String? = null,
         callsign: String? = null,
-    ) = ChangeFacts(type, uid, creator, name, guid, "2026-10-18T$time", detailsType, callsign)
+        lat: Double? = null,
+        lon: Double? = null,
+    ) = ChangeFacts(type, uid, creator, name, guid, "2026-10-18T$time", detailsType, callsign, lat = lat, lon = lon)
 
     // The full history the local TAK 5.8 gave, newest first (round2/probe/10-changes-guid-full-A.json), as FeedAnswers
     // reads it: a removal of a uid never in the feed by a made-up writer, the probe's adds and edits, and the creation.
@@ -25,8 +28,26 @@ class FeedHistoryTest {
         listOf(
             row("REMOVE_CONTENT", "odmain-probe-20261018T080841Z-never", "MADE-UP-UID", "08:09:06.212Z"),
             row("REMOVE_CONTENT", "odmain-probe-20261018T080841Z-2", "ODMAINB-probe", "08:09:06.173Z", "a-f-G-U-C", "Probe friend 2"),
-            row("ADD_CONTENT", "odmain-probe-20261018T080841Z-1", "ODMAINB-probe", "08:09:03.131Z", "a-h-G-U-C-I", "Probe enemy 1 moved"),
-            row("ADD_CONTENT", "odmain-probe-20261018T080841Z-1", "ODMAINC-probe", "08:08:51.941Z", "a-h-G-U-C-I", "Probe enemy 1 moved"),
+            row(
+                "ADD_CONTENT",
+                "odmain-probe-20261018T080841Z-1",
+                "ODMAINB-probe",
+                "08:09:03.131Z",
+                "a-h-G-U-C-I",
+                "Probe enemy 1 moved",
+                60.175,
+                24.945,
+            ),
+            row(
+                "ADD_CONTENT",
+                "odmain-probe-20261018T080841Z-1",
+                "ODMAINC-probe",
+                "08:08:51.941Z",
+                "a-h-G-U-C-I",
+                "Probe enemy 1 moved",
+                60.175,
+                24.945,
+            ),
             row("ADD_CONTENT", "odmain-probe-20261018T080841Z-2", "ODMAINB-probe", "08:08:47.897Z", "a-f-G-U-C", "Probe friend 2"),
             row("ADD_CONTENT", "odmain-probe-20261018T080841Z-1", "ODMAINB-probe", "08:08:47.878Z", "a-h-G-U-C-I", "Probe enemy 1"),
             row("CREATE_MISSION", null, "ODMAINADM-probe", "08:08:42.039Z"),
@@ -35,13 +56,16 @@ class FeedHistoryTest {
     private fun page(vararg facts: ChangeFacts) = FeedHistory.page(feed, facts.toList(), facts.size, now)
 
     @Test
-    fun `the probe's history gives its item rows, newest first, the feed's creation skipped`() {
+    fun `the probe's history gives its item rows, newest first, the feed's creation and the made-up removal skipped`() {
         val p = FeedHistory.page(feed, probe, probe.size, now)
-        assertEquals(6, p.rows.size)
-        assertEquals("HistoryPage(6 rows, 0 files, 0 foreign, 1 skipped, 0 not read)", p.toString())
+        assertEquals(5, p.rows.size)
+        assertEquals("HistoryPage(5 rows, 0 files, 0 foreign, 2 skipped, 0 not read)", p.toString())
         val first = p.rows.first()
-        assertEquals(ContentChange(ContentKind.REMOVED, "odmain-probe-20261018T080841Z-never", "MADE-UP-UID", null, null), first.change)
-        assertEquals(ServerTime.parse("2026-10-18T08:09:06.212Z"), first.serverTime)
+        assertEquals(
+            ContentChange(ContentKind.REMOVED, "odmain-probe-20261018T080841Z-2", "ODMAINB-probe", "a-f-G-U-C", "Probe friend 2"),
+            first.change,
+        )
+        assertEquals(ServerTime.parse("2026-10-18T08:09:06.173Z"), first.serverTime)
         val add = p.rows.last().change
         assertEquals(
             ContentChange(ContentKind.ADDED, "odmain-probe-20261018T080841Z-1", "ODMAINB-probe", "a-h-G-U-C-I", "Probe enemy 1"),
@@ -68,6 +92,28 @@ class FeedHistoryTest {
         assertEquals(1, page(ok.copy(missionName = "RECON")).foreign)
         assertEquals(1, page(ok.copy(creatorUid = null)).rows.size, "a change with no writer named")
         assertEquals(1, page(ok.copy(serverTime = "2026-10-17T07:10:00.000Z")).rows.size, "25 h back")
+    }
+
+    @Test
+    fun `a removal TAK gives no details for is skipped, one with either kept`() {
+        assertEquals(1, page(probe[0]).skipped, "a uid never in the feed, by a made-up writer")
+        assertEquals(1, page(probe[1].copy(detailsType = null)).rows.size)
+        assertEquals(1, page(probe[1].copy(detailsCallsign = null)).rows.size)
+        assertEquals(1, page(probe[2].copy(detailsType = null, detailsCallsign = null)).rows.size, "an add stays")
+    }
+
+    @Test
+    fun `a change's location is kept when both its numbers are a WGS 84 position`() {
+        assertEquals(Point(60.175, 24.945), page(probe[2]).rows.single().where)
+        assertEquals("HistoryRow(ADDED, ${ServerTime.parse("2026-10-18T08:09:03.131Z")})", page(probe[2]).rows.single().toString())
+        listOf(
+            probe[2].copy(lat = null),
+            probe[2].copy(lon = null),
+            probe[2].copy(lat = 90.5),
+            probe[2].copy(lon = -180.5),
+            probe[2].copy(lat = Double.NaN),
+            probe[2].copy(lon = Double.POSITIVE_INFINITY),
+        ).forEach { assertNull(page(it).rows.single().where, it.toString()) }
     }
 
     @Test

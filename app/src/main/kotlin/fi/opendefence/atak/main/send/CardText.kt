@@ -92,14 +92,21 @@ internal class CardText(
         vararg args: Any,
     ): String = context.getString(id, *args)
 
-    // The local time of [epochMs], as the card shows a ✓.
-    private fun clock(epochMs: Long): String =
-        Calendar.getInstance().run {
-            timeInMillis = epochMs
-            String.format(Locale.ROOT, "%02d:%02d", get(Calendar.HOUR_OF_DAY), get(Calendar.MINUTE))
-        }
-
     private companion object {
         const val SEP = " · "
     }
 }
+
+/** The phone's local time of [epochMs], `12:09`, as the card shows a ✓ and a timeline its changes. */
+internal fun clock(epochMs: Long): String =
+    Calendar.getInstance().run {
+        timeInMillis = epochMs
+        String.format(Locale.ROOT, "%02d:%02d", get(Calendar.HOUR_OF_DAY), get(Calendar.MINUTE))
+    }
+
+/** How far the phone's clock runs ahead of UTC at [epochMs], in milliseconds, summer time included. */
+internal fun clockOffset(epochMs: Long): Long =
+    Calendar.getInstance().run {
+        timeInMillis = epochMs
+        (get(Calendar.ZONE_OFFSET) + get(Calendar.DST_OFFSET)).toLong()
+    }
