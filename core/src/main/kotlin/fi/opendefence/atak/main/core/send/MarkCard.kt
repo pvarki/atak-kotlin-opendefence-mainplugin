@@ -28,8 +28,10 @@ data class ChipState(
  * The card after Place, in the dock: it follows the mark placed last and says where it stands. A single-threaded state
  * machine on monotonic milliseconds (uptime): `:app` tells it what happens and draws it while [showing], with [chips].
  * It never times out while its mark is on its way or not sent; once the mark is settled it leaves after [SETTLED_MS].
- * ✕ only closes it: a mark not sent keeps its yellow NOT SENT label on the map (owner, 2026-10-18). Its chips ignore
- * taps for [GUARD_MS] after it appears or changes, and after a sheet closes, and are spent at the first tap until then.
+ * ✕ only closes it: a point or a plain area not sent keeps its yellow NOT SENT label on the map (owner, 2026-10-18); a
+ * line, a route or an APP-6D area has no such label, so after ✕ nothing on the map says it is not sent. Its chips
+ * ignore taps for [GUARD_MS] after it appears or changes, and after a sheet closes, and are spent at the first tap
+ * until then.
  */
 class MarkCard {
     /** The mark the card follows. */

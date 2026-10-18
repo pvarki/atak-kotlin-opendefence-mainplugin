@@ -403,6 +403,8 @@ com/atakmap/android/cot/detail/CotDetailManager.registerHandler
 com/atakmap/android/cot/detail/CotDetailManager.unregisterHandler
 com/atakmap/android/drawing/mapItems/DrawingShape
 com/atakmap/android/drawing/mapItems/DrawingShape.<init>
+com/atakmap/android/drawing/mapItems/DrawingShape.getShapeMarker
+com/atakmap/android/drawing/mapItems/DrawingShape.isClosed
 com/atakmap/android/drawing/mapItems/DrawingShape.removeFromGroup
 com/atakmap/android/drawing/mapItems/DrawingShape.setBasicLineStyle
 com/atakmap/android/drawing/mapItems/DrawingShape.setClosed
@@ -495,13 +497,10 @@ com/atakmap/android/maps/Marker$LabelPriority.High
 com/atakmap/android/maps/Marker$LabelPriority.Low
 com/atakmap/android/maps/Marker$LabelPriority.Standard
 com/atakmap/android/maps/Marker.getLabelPriority
-com/atakmap/android/maps/Marker.getMetaLong
 com/atakmap/android/maps/Marker.getMetaString
 com/atakmap/android/maps/Marker.getPoint
 com/atakmap/android/maps/Marker.getSummary
 com/atakmap/android/maps/Marker.getTextColor
-com/atakmap/android/maps/Marker.getType
-com/atakmap/android/maps/Marker.getUID
 com/atakmap/android/maps/Marker.setLabelPriority
 com/atakmap/android/maps/Marker.setSummary
 com/atakmap/android/maps/Marker.setTextColor
