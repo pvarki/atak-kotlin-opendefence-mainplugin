@@ -241,6 +241,7 @@ kotlin/collections/CollectionsKt.flatten
 kotlin/collections/CollectionsKt.getIndices
 kotlin/collections/CollectionsKt.getLastIndex
 kotlin/collections/CollectionsKt.getOrNull
+kotlin/collections/CollectionsKt.intersect
 kotlin/collections/CollectionsKt.joinToString$default
 kotlin/collections/CollectionsKt.last
 kotlin/collections/CollectionsKt.lastOrNull

@@ -108,6 +108,9 @@ class ModifiersTest {
         assertEquals(both, parseSidc("10061006001211000000"), "an HQ task force from elsewhere still reads")
         assertEquals(setOf(TASK_FORCE), both.toggled(HEADQUARTERS).indicators)
         assertEquals(setOf(FEINT_DUMMY), both.toggled(FEINT_DUMMY).indicators)
+        assertEquals(listOf(TASK_FORCE, ARMOURED, TRACKED), tf.toggled(TRACKED).toggled(ARMOURED).modifiers, "the cell's order")
+        assertEquals(listOf(HEADQUARTERS, TASK_FORCE), both.modifiers)
+        assertEquals(emptyList(), unit.modifiers)
     }
 
     @Test
@@ -135,5 +138,84 @@ class ModifiersTest {
         val police = neutral.copy(entity = "200700").offeredOnly()
         assertTrue(police.indicators.isEmpty() && police.sectors.isEmpty())
         assertEquals(enemy, enemy.offeredOnly())
+    }
+
+    @Test
+    fun `a type picked keeps the size, indicators and sector modifiers set, where offered`() {
+        val enemy =
+            MilSymbol(Identity.HOSTILE, SymbolSet.LAND_UNIT, "000000", Echelon.PLATOON, Status.ANTICIPATED, setOf(HEADQUARTERS))
+                .copy(sectors = setOf(ARMOURED, TRACKED))
+        val armour = MilSymbol(Identity.UNKNOWN, SymbolSet.LAND_UNIT, "120500")
+        assertEquals(
+            MilSymbol(Identity.HOSTILE, SymbolSet.LAND_UNIT, "120500", Echelon.PLATOON, Status.ANTICIPATED, setOf(HEADQUARTERS))
+                .copy(sectors = setOf(ARMOURED, TRACKED)),
+            enemy.retyped(armour),
+        )
+        val unknown = enemy.copy(identity = Identity.UNKNOWN, indicators = emptySet())
+        val vehicle = unknown.retyped(MilSymbol(Identity.UNKNOWN, SymbolSet.LAND_EQUIPMENT, "140100"))
+        assertEquals(MilSymbol(Identity.UNKNOWN, SymbolSet.LAND_EQUIPMENT, "140100", status = Status.ANTICIPATED), vehicle)
+        val three = vehicle.copy(count = 3)
+        assertEquals(3, three.retyped(MilSymbol(Identity.UNKNOWN, SymbolSet.AIR, "110300")).count, "a count stays on a count")
+        assertEquals(null, three.retyped(armour).count)
+        assertEquals(Echelon.NONE, three.retyped(armour).echelon)
+    }
+
+    @Test
+    fun `a type's own sector modifiers win, and the ones the type before brought go`() {
+        val refugees = MilSymbol(Identity.NEUTRAL, SymbolSet.LAND_CIVILIAN, "110400", Echelon.SECTION, sectors = setOf(REFUGEES))
+        val group = MilSymbol(Identity.NEUTRAL, SymbolSet.LAND_CIVILIAN, "110400")
+        assertEquals(group.copy(echelon = Echelon.SECTION), refugees.retyped(group, given = setOf(REFUGEES)))
+        val led = refugees.toggled(LEADER)
+        assertEquals(setOf(LEADER), led.retyped(group, given = setOf(REFUGEES)).sectors, "what the user set stays")
+        val aid = group.copy(sectors = setOf(AID_ORGANISATION))
+        assertEquals(setOf(AID_ORGANISATION, LEADER), led.retyped(aid).sectors, "the type's own takes its sector")
+    }
+
+    @Test
+    fun `a new identity keeps the sector modifiers the type brought`() {
+        val refugees = MilSymbol(Identity.NEUTRAL, SymbolSet.LAND_CIVILIAN, "110400", sectors = setOf(REFUGEES)).toggled(LEADER)
+        val given = setOf(REFUGEES)
+        val unknown = refugees.reidentified(Identity.UNKNOWN, given)
+        assertEquals(MilSymbol(Identity.UNKNOWN, SymbolSet.LAND_CIVILIAN, "110400", sectors = given), unknown, "the leader set here goes")
+        assertEquals(refugees.copy(sectors = given), unknown.reidentified(Identity.NEUTRAL, given), "still refugees")
+        val sniperHq = MilSymbol(Identity.HOSTILE, SymbolSet.LAND_UNIT, "121100", indicators = setOf(HEADQUARTERS), sectors = setOf(SNIPER))
+        val unknownSniper = sniperHq.reidentified(Identity.UNKNOWN, setOf(SNIPER))
+        assertEquals(
+            MilSymbol(Identity.UNKNOWN, SymbolSet.LAND_UNIT, "121100", sectors = setOf(SNIPER)),
+            unknownSniper,
+            "the HQ still goes",
+        )
+        assertEquals(sniperHq.copy(identity = Identity.UNKNOWN).offeredOnly(), sniperHq.reidentified(Identity.UNKNOWN))
+    }
+
+    @Test
+    fun `recents keep the type's own sector modifiers, not the ones set here`() {
+        val uav = MilSymbol(Identity.HOSTILE, SymbolSet.AIR, "110300", count = 12).toggled(RECONNAISSANCE)
+        assertEquals(MilSymbol(Identity.HOSTILE, SymbolSet.AIR, "110300"), uav.remembered(emptySet()))
+        val refugees =
+            MilSymbol(Identity.NEUTRAL, SymbolSet.LAND_CIVILIAN, "110400", Echelon.SECTION, sectors = setOf(REFUGEES)).toggled(LEADER)
+        assertEquals(refugees.copy(sectors = setOf(REFUGEES)), refugees.remembered(setOf(REFUGEES)), "its size stays")
+        val hq = MilSymbol(Identity.HOSTILE, SymbolSet.LAND_UNIT, "120500", indicators = setOf(HEADQUARTERS)).toggled(TRACKED)
+        assertEquals(setOf(HEADQUARTERS), hq.remembered(emptySet()).indicators)
+    }
+
+    @Test
+    fun `a favourite names a symbol with every sector modifier it brings`() {
+        val group = MilSymbol(Identity.NEUTRAL, SymbolSet.LAND_CIVILIAN, "110400")
+        val refugees = group.toggled(REFUGEES)
+        val aid = group.toggled(AID_ORGANISATION)
+        assertTrue(refugees.toggled(LEADER).isOf(refugees))
+        assertTrue(refugees.isOf(group))
+        assertTrue(!group.isOf(refugees), "refugees toggled off")
+        assertTrue(!refugees.toggled(AID_ORGANISATION).isOf(refugees), "an aid organisation in their place")
+        assertTrue(refugees.toggled(AID_ORGANISATION).isOf(aid))
+        assertTrue(!group.isOf(MilSymbol(Identity.NEUTRAL, SymbolSet.LAND_CIVILIAN, "110300")), "another entity")
+    }
+
+    @Test
+    fun `an ORBAT unit comes with its own size and modifiers`() {
+        val mine = MilSymbol(Identity.FRIEND, SymbolSet.LAND_UNIT, "121100", Echelon.SQUAD, indicators = setOf(TASK_FORCE))
+        val platoon = MilSymbol(Identity.FRIEND, SymbolSet.LAND_UNIT, "121100", Echelon.PLATOON, indicators = setOf(HEADQUARTERS))
+        assertEquals(platoon, mine.retyped(platoon))
     }
 }

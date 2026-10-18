@@ -237,4 +237,12 @@ class MilSymbolTest {
         assertNull(Identity.fromCotType("a-f-G-U-C-I", infantry.sidc), "type and code disagree")
         assertNull(Identity.fromCotType("b-m-p-s-m", "10092500001603000000"))
     }
+
+    @Test
+    fun `a typed count is digits only, 1 to 999`() {
+        assertEquals(1, countOf("1"))
+        assertEquals(12, countOf("012"))
+        assertEquals(999, countOf("999"))
+        listOf("", "0", "000", "1000", "-1", "+3", " 3", "3 ", "1e2", "٣", "x").forEach { assertNull(countOf(it), it) }
+    }
 }

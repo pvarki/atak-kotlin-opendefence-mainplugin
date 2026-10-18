@@ -348,6 +348,7 @@ android/widget/TextView
 android/widget/TextView$OnEditorActionListener
 android/widget/TextView.<init>
 android/widget/TextView.getText
+android/widget/TextView.onSizeChanged
 android/widget/TextView.setAlpha
 android/widget/TextView.setBackground
 android/widget/TextView.setEllipsize
@@ -1132,6 +1133,7 @@ kotlin/collections/CollectionsKt.getIndices
 kotlin/collections/CollectionsKt.getLastIndex
 kotlin/collections/CollectionsKt.getOrNull
 kotlin/collections/CollectionsKt.indexOf
+kotlin/collections/CollectionsKt.intersect
 kotlin/collections/CollectionsKt.joinToString$default
 kotlin/collections/CollectionsKt.last
 kotlin/collections/CollectionsKt.lastOrNull

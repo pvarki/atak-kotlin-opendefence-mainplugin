@@ -12,6 +12,8 @@ import fi.opendefence.atak.main.core.symbol.Graphic
 import fi.opendefence.atak.main.core.symbol.GraphicGroup
 import fi.opendefence.atak.main.core.symbol.HqTfDummy
 import fi.opendefence.atak.main.core.symbol.Identity
+import fi.opendefence.atak.main.core.symbol.Modifier
+import fi.opendefence.atak.main.core.symbol.SectorModifier
 import fi.opendefence.atak.main.core.symbol.Status
 
 /** What the popup calls things, in the user's language, and the colours it shows them in. */
@@ -73,24 +75,35 @@ internal class MarkerLabels(
             },
         )
 
-    fun indicator(indicator: HqTfDummy): String =
-        context.getString(
-            when (indicator) {
-                HqTfDummy.HEADQUARTERS -> R.string.indicator_hq
-                HqTfDummy.TASK_FORCE -> R.string.indicator_task_force
-                HqTfDummy.FEINT_DUMMY -> R.string.indicator_dummy
-            },
-        )
+    /** A modifier as the Modifiers sheet names it, e.g. Headquarters or Tracked. */
+    fun modifier(modifier: Modifier): String = context.getString(names(modifier).first)
 
     /** The short form a modifiers cell shows, e.g. HQ. */
-    fun indicatorShort(indicator: HqTfDummy): String =
-        context.getString(
-            when (indicator) {
-                HqTfDummy.HEADQUARTERS -> R.string.indicator_hq_short
-                HqTfDummy.TASK_FORCE -> R.string.indicator_task_force_short
-                HqTfDummy.FEINT_DUMMY -> R.string.indicator_dummy_short
-            },
-        )
+    fun modifierShort(modifier: Modifier): String = context.getString(names(modifier).second)
+
+    // A modifier's full and short names: a land unit's and a vehicle's Tracked are one word.
+    private fun names(modifier: Modifier): Pair<Int, Int> =
+        when (modifier) {
+            HqTfDummy.HEADQUARTERS -> R.string.indicator_hq to R.string.indicator_hq_short
+            HqTfDummy.TASK_FORCE -> R.string.indicator_task_force to R.string.indicator_task_force_short
+            HqTfDummy.FEINT_DUMMY -> R.string.indicator_dummy to R.string.indicator_dummy_short
+            SectorModifier.ARMOURED, SectorModifier.ARMOURED_VEHICLE -> R.string.modifier_armoured to R.string.modifier_armoured_short
+            SectorModifier.WHEELED, SectorModifier.WHEELED_VEHICLE -> R.string.modifier_wheeled to R.string.modifier_wheeled_short
+            SectorModifier.TRACKED, SectorModifier.TRACKED_VEHICLE -> R.string.modifier_tracked to R.string.modifier_tracked_short
+            SectorModifier.AIRBORNE -> R.string.modifier_airborne to R.string.modifier_airborne_short
+            SectorModifier.SNIPER -> R.string.modifier_sniper to R.string.modifier_sniper_short
+            SectorModifier.SKI -> R.string.modifier_ski to R.string.modifier_ski_short
+            SectorModifier.RIOT_CONTROL -> R.string.modifier_riot to R.string.modifier_riot_short
+            SectorModifier.DOG -> R.string.modifier_dog to R.string.modifier_dog_short
+            SectorModifier.REFUGEES -> R.string.modifier_refugees to R.string.modifier_refugees_short
+            SectorModifier.AID_ORGANISATION -> R.string.modifier_aid to R.string.modifier_aid_short
+            SectorModifier.LEADER -> R.string.modifier_leader to R.string.modifier_leader_short
+            SectorModifier.RECONNAISSANCE -> R.string.modifier_recon to R.string.modifier_recon_short
+            SectorModifier.ATTACK -> R.string.modifier_attack to R.string.modifier_attack_short
+        }
+
+    /** A count as the size pill shows it, e.g. ×3, where an echelon's mark would be; empty for none. */
+    fun count(count: Int?): String = count?.let { "$TIMES$it" }.orEmpty()
 
     /** A favourite as the user sees it: a built-in one in the user's language. Data keeps its English label. */
     fun favourite(entry: PaletteEntry): String = Palette.label(entry, context.resources.getBoolean(R.bool.labels_in_finnish))
@@ -216,4 +229,8 @@ internal class MarkerLabels(
             Equipment.VAN_BUS -> context.getString(R.string.equipment_van_bus)
             else -> equipment.type.orEmpty()
         }
+
+    private companion object {
+        const val TIMES = "×"
+    }
 }

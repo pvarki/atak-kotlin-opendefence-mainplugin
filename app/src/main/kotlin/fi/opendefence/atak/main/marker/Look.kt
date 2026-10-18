@@ -19,6 +19,7 @@ import android.text.SpannableString
 import android.text.Spanned
 import android.text.TextUtils
 import android.text.style.ForegroundColorSpan
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.VelocityTracker
@@ -40,6 +41,7 @@ import com.atakmap.android.maps.MapView
 import com.atakmap.android.maps.Shape
 import fi.opendefence.atak.main.R
 import fi.opendefence.atak.main.core.sheet.swipeDismisses
+import fi.opendefence.atak.main.core.sheet.wordFitSize
 import kotlin.math.abs
 
 /**
@@ -308,8 +310,8 @@ internal class Look(
     fun cancel(onClick: () -> Unit): Button = chip(context.getString(R.string.cancel), onClick, Kind.CANCEL)
 
     /**
-     * A setting in a popup, like an iOS cell: a small grey [caption] over its [value]. [selected] outlines it, when the
-     * value is set.
+     * A setting in a popup, like an iOS cell: a small grey [caption] over its [value], in up to [lines] lines.
+     * [selected] outlines it, when the value is set.
      */
     fun cell(
         caption: String,
@@ -318,6 +320,7 @@ internal class Look(
         selected: Boolean = false,
         tint: Int = TEXT,
         dot: Boolean = false, // an unread dot after the caption, the same as on rows
+        lines: Int = 1,
     ): View =
         LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -344,15 +347,17 @@ internal class Look(
                 },
             )
             addView(
-                TextView(context).apply {
+                // On more lines than one, a word too wide for the cell gets smaller rather than break, e.g. "Ambulance".
+                (if (lines > 1) WordFitText(context) else TextView(context)).apply {
                     text = value
                     textSize = 16f // sp
                     typeface = MEDIUM
                     setTextColor(tint)
                     gravity = Gravity.CENTER
-                    maxLines = 1
+                    maxLines = lines
                     ellipsize = TextUtils.TruncateAt.END
                 },
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT),
             )
         }
 
@@ -388,7 +393,8 @@ internal class Look(
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             background = pressable(SURFACE, if (hero) 20 else 14, outlined = selected)
-            if (hero) setPadding(dp(8), dp(12), dp(8), dp(12)) else setPadding(dp(6), dp(8), dp(6), dp(8))
+            // Narrow sides on a small tile: room for a long Finnish word, e.g. "Panssarintorjunta".
+            if (hero) setPadding(dp(8), dp(12), dp(8), dp(12)) else setPadding(dp(3), dp(8), dp(3), dp(8))
             setOnClickListener(click(onClick))
             // One box height for every symbol, size mark or not, so tiles in a row line up.
             val image =
@@ -398,8 +404,9 @@ internal class Look(
                 }
             addView(image, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(iconDp * ICON_BOX_PERCENT / 100)))
             if (label.isNotEmpty()) {
+                // A label gets smaller rather than break a word, e.g. "Avustusjärjestö".
                 val text =
-                    TextView(context).apply {
+                    WordFitText(context).apply {
                         text = label
                         gravity = Gravity.CENTER
                         textSize = if (hero) 15f else 12f // sp
@@ -686,7 +693,8 @@ internal class Look(
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             background = pressable(SURFACE, if (hero) 20 else 14, outlined = selected)
-            if (hero) setPadding(dp(8), dp(12), dp(8), dp(12)) else setPadding(dp(6), dp(8), dp(6), dp(8))
+            // Narrow sides on a small tile: room for a long Finnish word, e.g. "Panssarintorjunta".
+            if (hero) setPadding(dp(8), dp(12), dp(8), dp(12)) else setPadding(dp(3), dp(8), dp(3), dp(8))
             setOnClickListener(click(onClick))
             addView(
                 StrokeSample(context).apply {
@@ -756,18 +764,20 @@ internal class Look(
     }
 
     /**
-     * Asks for one line of text on its own sheet, starting from [initial]; OK hands it to [accept], which keeps the
-     * sheet open by returning false.
+     * Asks for one line of text, or digits on a number pad if [digits], on its own sheet, starting from [initial]; OK
+     * hands it to [accept], which keeps the sheet open by returning false.
      */
     fun ask(
         hint: String,
         initial: String,
+        digits: Boolean = false,
         accept: (String) -> Boolean,
     ) {
         val input =
             field(hint).apply {
                 setText(initial)
-                inputType = EditorInfo.TYPE_CLASS_TEXT or EditorInfo.TYPE_TEXT_FLAG_CAP_CHARACTERS
+                inputType =
+                    if (digits) EditorInfo.TYPE_CLASS_NUMBER else EditorInfo.TYPE_CLASS_TEXT or EditorInfo.TYPE_TEXT_FLAG_CAP_CHARACTERS
             }
         lateinit var sheet: Dialog
         val buttons =
@@ -1154,6 +1164,58 @@ private class Cover(
     ) {
         val exact = MeasureSpec.getMode(widthSpec) == MeasureSpec.EXACTLY && MeasureSpec.getMode(heightSpec) == MeasureSpec.EXACTLY
         if (exact) super.onMeasure(widthSpec, heightSpec) else setMeasuredDimension(0, 0)
+    }
+}
+
+/**
+ * Text that never breaks inside a word: once laid out, when its widest word is wider than it is, it gets smaller, down to
+ * [SMALLEST] of the size set, until that word fits; a word wider still breaks as in any text. Its width must not follow
+ * its text, e.g. match its parent's, and it has no padding.
+ */
+private class WordFitText(
+    context: Context,
+) : TextView(context) {
+    private var size = textSize // the size set, in pixels; textSize is what fits
+    private val probe = Paint(Paint.ANTI_ALIAS_FLAG) // measures at the size set, whatever size fits now
+
+    // After the layout pass that gave the width: a new size asks for another.
+    private val refit =
+        object : Runnable {
+            override fun run() = fit()
+        }
+
+    override fun setTextSize(
+        unit: Int,
+        size: Float,
+    ) {
+        super.setTextSize(unit, size)
+        this.size = textSize
+    }
+
+    override fun onSizeChanged(
+        w: Int,
+        h: Int,
+        oldw: Int,
+        oldh: Int,
+    ) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        if (w != oldw) post(refit)
+    }
+
+    private fun fit() {
+        if (width == 0) return
+        probe.typeface = typeface
+        probe.textSize = size
+        val widest = text.split(' ').maxOf { probe.measureText(it) }
+        val fit = wordFitSize(size, size * SMALLEST, widest, width - SLACK_PX)
+        if (fit == textSize) return
+        minHeight = height // as tall as at the size set, so tiles in a row keep one height
+        super.setTextSize(TypedValue.COMPLEX_UNIT_PX, fit)
+    }
+
+    private companion object {
+        const val SMALLEST = 0.75f // 9 sp of a tile's 12 sp, 12 sp of a cell's 16 sp
+        const val SLACK_PX = 2f // what measuring a word and breaking a line may differ by
     }
 }
 

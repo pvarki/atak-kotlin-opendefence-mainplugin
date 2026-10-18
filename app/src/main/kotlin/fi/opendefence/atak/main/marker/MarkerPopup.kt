@@ -33,17 +33,18 @@ import fi.opendefence.atak.main.core.item.parseMgrs
 import fi.opendefence.atak.main.core.orbat.OrbatUnit
 import fi.opendefence.atak.main.core.relevance.bearingDegrees
 import fi.opendefence.atak.main.core.symbol.Catalogue
-import fi.opendefence.atak.main.core.symbol.Echelon
 import fi.opendefence.atak.main.core.symbol.Equipment
 import fi.opendefence.atak.main.core.symbol.Geometry
 import fi.opendefence.atak.main.core.symbol.Graphic
-import fi.opendefence.atak.main.core.symbol.HqTfDummy
 import fi.opendefence.atak.main.core.symbol.Identity
 import fi.opendefence.atak.main.core.symbol.LineStyle
 import fi.opendefence.atak.main.core.symbol.MilSymbol
+import fi.opendefence.atak.main.core.symbol.Modifier
+import fi.opendefence.atak.main.core.symbol.SectorModifier
 import fi.opendefence.atak.main.core.symbol.Sizing
 import fi.opendefence.atak.main.core.symbol.Status
 import fi.opendefence.atak.main.core.symbol.SymbolSet
+import fi.opendefence.atak.main.core.symbol.countOf
 import java.util.Locale
 
 /**
@@ -211,7 +212,8 @@ internal class MarkerPopup(
         }
         // Above the marker, as on the map: its name, after the stamp every placed mark gets; an edited mark keeps its own.
         stamp.text = edit?.fill?.stamp ?: if (edit == null) engine.stamp() else ""
-        nameField.hint = defaultName()
+        // An air mark's count leads its title; a position takes none.
+        nameField.hint = if (kind.catalogue == null) symbol.titled(defaultName()) else defaultName()
         (nameRow.parent as? ViewGroup)?.removeView(nameRow)
         rows.addView(nameRow, look.rowParams())
         rows.addView(descriptionRow(context, look, remarks, ::describe), look.rowParams())
@@ -226,15 +228,15 @@ internal class MarkerPopup(
             rows.addView(look.grid(cells, cells.size))
         }
 
-        // The size mark sits right above the symbol, as APP-6 draws it.
-        val mark = labels.size(symbol.echelon)
+        // The size mark sits right above the symbol, as APP-6 draws it: an echelon, or how many on equipment and air.
+        val mark = if (symbol.set.sizing == Sizing.COUNT) labels.count(symbol.count) else labels.size(symbol.echelon)
         val size =
             look.pill(mark.ifEmpty { context.getString(R.string.size) }, ::chooseSize, muted = mark.isEmpty()).apply {
                 // Hidden but kept where the layout must not jump; a position never has one, so no gap.
                 visibility =
                     if (kind.catalogue != null) {
                         View.GONE
-                    } else if (symbol.set.sizing == Sizing.ECHELON) {
+                    } else if (symbol.set.sizing != Sizing.NONE) {
                         View.VISIBLE
                     } else {
                         View.INVISIBLE
@@ -257,7 +259,7 @@ internal class MarkerPopup(
         val status = if (kind.catalogue != null) graphicStatus else symbol.status
         val states = Status.entries.map { labels.status(it) to Look.LIGHT }
         rows.addView(look.segmented(states, Status.entries.indexOf(status)) { setStatus(Status.entries[it]) }, look.rowParams())
-        if (kind == Kind.UNIT && !own() && symbol.isUnit) {
+        if (kind == Kind.UNIT && !own() && !symbol.isControl) { // units, people, vehicles and drones
             val doing = Activity.entries.map { labels.activity(it) to Look.LIGHT }
             val chosen = Activity.entries.indexOf(activity)
             rows.addView(
@@ -381,17 +383,25 @@ internal class MarkerPopup(
 
     /** Modifiers, the symbol and its equipment. */
     private fun renderUnit(middle: LinearLayout) {
-        val indicators = symbol.indicators.joinToString(" · ", transform = labels::indicatorShort)
+        val set = symbol.modifiers.joinToString(" · ", transform = labels::modifierShort)
         val modifiers =
             look.cell(
                 context.getString(R.string.modifiers),
-                indicators.ifEmpty { NONE },
+                set.ifEmpty { NONE },
                 ::chooseModifiers,
-                selected = indicators.isNotEmpty(),
+                selected = set.isNotEmpty(),
+                lines = MODIFIER_LINES, // one for each slot
             )
-        modifiers.visibility = if (symbol.set.indicators.isNotEmpty()) View.VISIBLE else View.INVISIBLE
+        modifiers.visibility = if (symbol.offered.isNotEmpty()) View.VISIBLE else View.INVISIBLE
         val kitValue = equipment?.let(labels::equipment) ?: ownType
-        val kit = look.cell(context.getString(R.string.equipment), kitValue ?: NONE, ::chooseEquipment, selected = kitValue != null)
+        val kit =
+            look.cell(
+                context.getString(R.string.equipment),
+                kitValue ?: NONE,
+                ::chooseEquipment,
+                selected = kitValue != null,
+                lines = EQUIPMENT_LINES, // "Tila-auto / bussi" whole
+            )
         kit.visibility = if (symbol.isControl) View.INVISIBLE else View.VISIBLE
         middle.addView(modifiers, look.cellParams(1f))
         middle.addView(look.tile(symbol.sidc, "${label()} ›", ICON_DP, hero = true, onClick = ::pickSymbol), look.cellParams(1.3f))
@@ -557,6 +567,9 @@ internal class MarkerPopup(
             ?: favourite?.let { if (data) it.label else labels.favourite(it) }
             ?: labels.identity(symbol.identity)
 
+    /** The sector modifiers the picked type brought, which are part of what it is, e.g. refugees. */
+    private fun given(): Set<SectorModifier> = favourite?.symbol?.sectors.orEmpty()
+
     /** The symbol picked, or the plain one. */
     private fun base(): MilSymbol = favourite?.symbol ?: MilSymbol(symbol.identity, SymbolSet.LAND_UNIT, "000000")
 
@@ -570,7 +583,14 @@ internal class MarkerPopup(
 
     private fun setIdentity(identity: Identity) =
         set {
-            symbol = symbol.copy(identity = identity)
+            symbol = symbol.reidentified(identity, given()) // no enemy's HQ left hidden on an unknown
+            // Equipment the new identity's list lacks, a Shahed on a neutral, stays as a type written in; one that made
+            // the symbol what it is stays as it is.
+            val kit = equipment
+            if (kit != null && kit !in Equipment.forSymbol(symbol) && !changed()) {
+                ownType = kit.type
+                equipment = null
+            }
             kind.catalogue?.let { if (!graphic.placeableBy(identity)) graphic = firstOf(it, identity) }
         }
 
@@ -589,12 +609,11 @@ internal class MarkerPopup(
 
     private fun take(picked: Favourite) =
         set {
+            val given = given() // what the type picked before brought
             favourite = picked
             picked.unit?.let { pickedUnit = it } // an ORBAT unit is its own unit
-            val chosen = picked.symbol.copy(identity = symbol.identity, status = symbol.status)
-            // A type keeps the size and indicators already set; an ORBAT unit brings its own.
-            val keep = chosen.isUnit && symbol.isUnit && chosen.echelon == Echelon.NONE
-            symbol = if (keep) chosen.copy(echelon = symbol.echelon, indicators = symbol.indicators) else chosen
+            // A type keeps the size and modifiers already set, where offered for it; an ORBAT unit brings its own.
+            symbol = symbol.retyped(picked.symbol, given)
             equipment = null
             ownType = null
         }
@@ -644,8 +663,35 @@ internal class MarkerPopup(
             ok
         }
 
+    /** An echelon on units and civilians, how many on equipment and air. */
+    private fun chooseSize() = if (symbol.set.sizing == Sizing.COUNT) chooseCount() else chooseEchelon()
+
+    /** How many, in the order the sheet shows: none, 1 to 9 at one tap, and "…" to write up to 999 in. */
+    private fun chooseCount() =
+        choose(COUNT_COLUMNS, R.string.size) { done ->
+            val quick =
+                (listOf(null) + (1..QUICK_COUNTS)).map { n ->
+                    val kind = if (n == symbol.count) Look.Kind.STRONG else Look.Kind.PLAIN
+                    look.chip(n?.toString() ?: NONE, { done { symbol = symbol.copy(count = n) } }, kind)
+                }
+            val typed = if ((symbol.count ?: 0) > QUICK_COUNTS) Look.Kind.STRONG else Look.Kind.PLAIN
+            quick +
+                look.chip("…", {
+                    done {}
+                    askCount()
+                }, typed)
+        }
+
+    private fun askCount() =
+        look.ask(context.getString(R.string.count_own), symbol.count?.toString().orEmpty(), digits = true) { text ->
+            val count = countOf(text)
+            val ok = text.isEmpty() || count != null
+            if (ok) set { symbol = symbol.copy(count = count) } else toast(R.string.bad_count)
+            ok
+        }
+
     /** The symbol drawn at each size, smallest first, named under it, so one dot reads Patrol and two Squad. */
-    private fun chooseSize() =
+    private fun chooseEchelon() =
         choose(SIZE_COLUMNS, R.string.size) { done ->
             labels.sizes.map { echelon ->
                 val sized = symbol.copy(echelon = echelon)
@@ -682,26 +728,50 @@ internal class MarkerPopup(
         }
     }
 
-    /** Toggles, applied at once; OK closes. */
+    /**
+     * What is offered for the symbol's identity and set, the indicators, sector 1's and sector 2's each in rows of their
+     * own: a toggle, applied at once, that replaces the one set in its rows; OK closes.
+     */
     private fun chooseModifiers() {
         val body = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         lateinit var sheet: Dialog
 
         fun fill() {
             body.removeAllViews()
-            val toggles =
-                HqTfDummy.entries.filter { it in symbol.set.indicators }.map { indicator ->
-                    val on = indicator in symbol.indicators
-                    look.chip(labels.indicator(indicator), {
-                        set { symbol = symbol.toggled(indicator) }
-                        fill()
-                    }, if (on) Look.Kind.STRONG else Look.Kind.PLAIN)
-                }
-            body.addView(look.grid(toggles + look.chip(context.getString(R.string.ok), { sheet.dismiss() }, Look.Kind.QUIET), 1))
+            symbol.offered.groupBy { (it as? SectorModifier)?.sector }.values.forEach { slot ->
+                val toggles =
+                    slot.map { modifier ->
+                        look.chip(labels.modifier(modifier), {
+                            toggle(modifier)
+                            fill()
+                        }, if (modifier in symbol.modifiers) Look.Kind.STRONG else Look.Kind.PLAIN)
+                    }
+                body.addView(look.grid(toggles, MODIFIER_COLUMNS), look.rowParams())
+            }
+            body.addView(look.chip(context.getString(R.string.ok), { sheet.dismiss() }, Look.Kind.QUIET), look.rowParams())
         }
         fill()
         sheet = look.sheet(body, CHOICE_WIDTH_DP, context.getString(R.string.modifiers))
     }
+
+    /**
+     * [modifier] toggled. Where that drops a sector modifier the picked type brought, the type no longer names the mark:
+     * the favourite that does takes its place, the one that brings the most, e.g. Aid organisation for refugees turned
+     * aid organisation, or else ATAK's own name for it.
+     */
+    private fun toggle(modifier: Modifier) =
+        set {
+            symbol = symbol.toggled(modifier)
+            val picked = favourite
+            if (editing == null && picked != null && picked.unit == null && !symbol.isOf(picked.symbol)) {
+                val type = symbol.type.copy(sectors = symbol.sectors intersect picked.symbol.sectors)
+                favourite = tool
+                    .favourites(symbol.identity)
+                    .filter { symbol.isOf(it.symbol) }
+                    .maxByOrNull { it.symbol.sectors.size }
+                    ?: Favourite(type, tableSymbol(type.sidc)?.fullName?.takeIf(::isMarkName) ?: labels.identity(symbol.identity))
+            }
+        }
 
     private fun askMgrs() =
         look.ask(context.getString(R.string.mgrs), typedMgrs) { text ->
@@ -764,7 +834,8 @@ internal class MarkerPopup(
                 activity = activity.takeIf { !own() },
                 remarks = Remarks.value(remarks),
             )
-        val placed = { tool.placed(symbol, label(data = true), equipment, ownType, favourite?.unit) } // recents in English
+        // Recents keep the type and its size, in English, and none of what was set for this sighting alone.
+        val placed = { tool.placed(symbol.remembered(given()), label(data = true), equipment, ownType, favourite?.unit) }
         val typed = typedAt
         if (typed != null) {
             engine.place(mark, typed)
@@ -1006,6 +1077,11 @@ internal class MarkerPopup(
         const val ICON_DP = 64
         const val SIZE_ICON_DP = 40
         const val SIZE_COLUMNS = 3 // nine sizes, three by three
+        const val QUICK_COUNTS = 9
+        const val COUNT_COLUMNS = 4 // none, 1 to 9 and "…": three rows
+        const val MODIFIER_COLUMNS = 2
+        const val MODIFIER_LINES = 3
+        const val EQUIPMENT_LINES = 2
         const val NAME_MAX = 24
         const val MAX_PEOPLE = 11 // and "…": six rows
         const val NONE = "—"

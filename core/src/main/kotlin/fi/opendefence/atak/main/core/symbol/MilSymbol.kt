@@ -173,10 +173,59 @@ data class MilSymbol(
     /** The modifiers the Modifiers sheet offers for this identity and symbol, in its order; empty for none. */
     val offered: List<Modifier> get() = offers(identity, set, entity)
 
+    /** The modifiers set: the indicators, then sector 1's and sector 2's. */
+    val modifiers: List<Modifier>
+        get() = HqTfDummy.entries.filter { it in indicators } + Sector.entries.mapNotNull { s -> sectors.firstOrNull { it.sector == s } }
+
     /** This symbol with only the modifiers [offered] for it, after its identity or its type changed. */
     fun offeredOnly(): MilSymbol {
         val offers = offered
         return copy(indicators = indicators.filter { it in offers }.toSet(), sectors = sectors.filter { it in offers }.toSet())
+    }
+
+    /**
+     * This symbol as [identity]. The sector modifiers its type brought, [given], are part of what it is and stay, so
+     * refugees slid to unknown and back are still refugees; of the rest, only what is [offered] for the new identity,
+     * so no enemy's HQ is left hidden on an unknown.
+     */
+    fun reidentified(
+        identity: Identity,
+        given: Set<SectorModifier> = emptySet(),
+    ): MilSymbol {
+        val offeredOnly = copy(identity = identity).offeredOnly()
+        return offeredOnly.copy(sectors = offeredOnly.sectors + (sectors intersect given))
+    }
+
+    /**
+     * What this device's recents keep of this symbol, placed as a type that brought [given]: its size and indicators,
+     * and of its sector modifiers only the type's own. The ones set here describe one sighting, as the count does, and
+     * would make the same favourite a second tile.
+     */
+    fun remembered(given: Set<SectorModifier>): MilSymbol = copy(sectors = sectors intersect given, count = null)
+
+    /** Whether a favourite of [type] still names this symbol: the same set and entity, with every sector modifier it brings. */
+    fun isOf(type: MilSymbol): Boolean = set == type.set && entity == type.entity && sectors.containsAll(type.sectors)
+
+    /**
+     * [picked] from the favourites or the ORBAT, in this symbol's identity and state. An ORBAT unit, which has its own
+     * size, comes as it is. A type keeps what was set here where it takes it: the size, the indicators, and the sector
+     * modifiers beyond [given], the ones the type picked before brought, in a sector the new type leaves free; of
+     * those, only what is [offered] for it.
+     */
+    fun retyped(
+        picked: MilSymbol,
+        given: Set<SectorModifier> = emptySet(),
+    ): MilSymbol {
+        val chosen = picked.copy(identity = identity, status = status)
+        if (chosen.echelon != Echelon.NONE) return chosen
+        val offers = chosen.offered
+        val taken = chosen.sectors.map { it.sector }
+        return chosen.copy(
+            echelon = if (chosen.set.sizing == Sizing.ECHELON) echelon else Echelon.NONE,
+            count = count.takeIf { chosen.set.sizing == Sizing.COUNT },
+            indicators = chosen.indicators.ifEmpty { indicators.filter { it in offers }.toSet() },
+            sectors = chosen.sectors + (sectors - given).filter { it in offers && it.sector !in taken },
+        )
     }
 
     /**
@@ -238,6 +287,9 @@ data class MilSymbol(
 
 /** The counts a mark may give: 1 to 999. */
 val COUNTS: IntRange = 1..999
+
+/** A count as typed, digits only, in [COUNTS]; anything else is null. */
+fun countOf(text: String): Int? = text.takeIf { it.length in 1..3 && it.all { c -> c in '0'..'9' } }?.toInt()?.takeIf { it in COUNTS }
 
 private const val TIMES = "× "
 
