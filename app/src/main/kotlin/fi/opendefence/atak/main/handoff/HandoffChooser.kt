@@ -21,7 +21,6 @@ import fi.opendefence.atak.main.core.item.splitStamp
 import fi.opendefence.atak.main.core.relevance.AgeUnit
 import fi.opendefence.atak.main.core.relevance.Freshness
 import fi.opendefence.atak.main.core.relevance.age
-import fi.opendefence.atak.main.core.relevance.ages
 import fi.opendefence.atak.main.core.relevance.freshness
 import fi.opendefence.atak.main.core.relevance.lifetimeMs
 import fi.opendefence.atak.main.core.symbol.Identity
@@ -99,7 +98,7 @@ internal class HandoffChooser(
         val now = System.currentTimeMillis()
         val age = age(mark.time, now)
         val told = told(context, age)
-        val state = if (ages(mark.type)) freshness(mark.time, now, lifetimeMs(staleHours)) else Freshness.FRESH
+        val state = freshness(mark.type, mark.time, now, lifetimeMs(staleHours)) ?: Freshness.FRESH
         val seen =
             when {
                 state == Freshness.STALE -> context.getString(R.string.may_have_moved, told)

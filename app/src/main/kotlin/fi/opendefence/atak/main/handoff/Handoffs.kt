@@ -32,6 +32,7 @@ import fi.opendefence.atak.main.core.handoff.offersFor
 import fi.opendefence.atak.main.core.handoff.refusesUid
 import fi.opendefence.atak.main.core.handoff.sendable
 import fi.opendefence.atak.main.core.handoff.snapshot
+import fi.opendefence.atak.main.core.relevance.Summary
 import fi.opendefence.atak.main.marker.MapDock
 import fi.opendefence.atak.main.marker.MarkerEngine
 import fi.opendefence.atak.main.send.Mine
@@ -285,8 +286,9 @@ internal class Handoffs(
             lon = point?.longitude ?: Double.NaN,
             hae = point?.takeIf { it.altitudeReference == GeoPoint.AltitudeReference.HAE }?.altitude,
             ce = point?.ce,
-            // When its sender last updated it, as ODMain's detail recorded it; else when ATAK last took an update.
-            time = item.getMetaString(SEEN, null)?.toLongOrNull() ?: item.getMetaLong(UPDATED, 0L),
+            // When it was seen, as its map label counts it: ODMain's detail's placing time, else when it was sent, never
+            // after ATAK took it in; else when ATAK last took an update.
+            time = Summary.since(item.getMetaString(SEEN, null)?.toLongOrNull(), item.getMetaLong(UPDATED, 0L).takeIf { it > 0 }) ?: 0L,
             point = marker != null,
             contact = uid == MapView.getDeviceUid() || Contacts.getInstance().getContactByUuid(uid) != null,
             detail = DETAIL_KEYS.mapNotNull { key -> item.getMetaString("odmain.$key", null)?.let { key to it } }.toMap(),

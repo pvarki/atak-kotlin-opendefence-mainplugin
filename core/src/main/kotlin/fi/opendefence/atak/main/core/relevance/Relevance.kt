@@ -37,6 +37,16 @@ fun staleAge(hours: Int): Age =
 fun lifetimeMs(hours: Int): Long = hours * HOUR_MS
 
 /**
+ * The CoT `stale` of a mark of CoT [type] observed at [observedAt], epoch milliseconds: after the admin's [hours] if it
+ * [ages], else after a year, as ATAK gives a point a user places.
+ */
+fun staleAt(
+    observedAt: Long,
+    type: String,
+    hours: Int,
+): Long = observedAt + if (ages(type)) lifetimeMs(hours) else YEAR_DAYS * DAY_HOURS * HOUR_MS
+
+/**
  * Fresh for the first half of its lifetime, aging for the second, stale after. Times are epoch milliseconds. An
  * observation time in the future (clock skew between devices) counts as fresh.
  */
@@ -53,6 +63,17 @@ fun freshness(
         else -> Freshness.STALE
     }
 }
+
+/**
+ * How old a mark of CoT [cotType] seen at [since] looks at [now], as its map label tells it: null when it never
+ * [ages], or when its time is not known. The one Stale rule: whatever else tells a mark stale asks this.
+ */
+fun freshness(
+    cotType: String,
+    since: Long?,
+    now: Long,
+    lifetime: Long,
+): Freshness? = since?.takeIf { ages(cotType) }?.let { freshness(it, now, lifetime) }
 
 /**
  * Whether a CoT type is someone else's, the marks that age on the map: hostile, unknown and neutral, and the other
@@ -97,6 +118,7 @@ private const val HOUR_MS = 60 * MINUTE_MS
 private const val HOUR_MINUTES = 60L
 private const val DAY_MINUTES = 24 * HOUR_MINUTES
 private const val DAY_HOURS = 24
+private const val YEAR_DAYS = 365
 
 private const val EARTH_RADIUS_M = 6_371_008.8 // mean radius
 

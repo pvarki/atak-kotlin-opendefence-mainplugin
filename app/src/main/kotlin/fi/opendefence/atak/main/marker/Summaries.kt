@@ -21,7 +21,6 @@ import fi.opendefence.atak.main.core.relevance.Summary
 import fi.opendefence.atak.main.core.relevance.SummaryLine
 import fi.opendefence.atak.main.core.relevance.Tone
 import fi.opendefence.atak.main.core.relevance.age
-import fi.opendefence.atak.main.core.relevance.ages
 import fi.opendefence.atak.main.core.relevance.freshness
 import fi.opendefence.atak.main.core.relevance.lifetimeMs
 
@@ -104,7 +103,7 @@ internal class Summaries(
             val type = mark.type.orEmpty()
             val seen = mark.getMetaString(SEEN, null)?.toLongOrNull()
             val since = Summary.since(seen, mark.getMetaLong(UPDATED, 0L).takeIf { it > 0 })
-            val state = since?.takeIf { ages(type) }?.let { freshness(it, now, lifetime) }
+            val state = freshness(type, since, now, lifetime)
             val status = status(mark.uid)
             val roles = mark.getMetaString(ROLES, null)?.let(OdmainDetail::decodeRoles).orEmpty()
             val first = (status as? LabelStatus.InFeed)?.feed?.takeUnless { mine(mark.uid) }?.let { adder(it, mark.uid) }

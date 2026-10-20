@@ -253,8 +253,8 @@ internal class InboxAlerts(
         line: String = "",
     ): View = card(title, line, null, null, openInbox)
 
-    // Of the unread items offered, by source: one item new or changed in a feed or directly, or 'n new · RECON 30 ·
-    // Direct 7'; nothing when all were read meanwhile.
+    // Of the unread items offered, by source: one item new or changed in a feed or directly, with how old its
+    // observation is, or 'n new · RECON 30 · Direct 7'; nothing when all were read meanwhile.
     private fun feedBanner(feeds: List<Pair<String, List<String>>>): View? {
         val keys = feeds.flatMap { it.second }
         if (keys.size > 1) {
@@ -276,7 +276,7 @@ internal class InboxAlerts(
                 ?.let { it as? Report }
                 ?.let { text.distance(it.distance, it.bearing) }
                 ?.takeIf { it.isNotEmpty() }
-        val line = listOfNotNull(near, text.age(item.since, System.currentTimeMillis())).joinToString(SEPARATOR)
+        val line = listOfNotNull(near, text.age(item.sighting.time, System.currentTimeMillis())).joinToString(SEPARATOR)
         val title = listOfNotNull(text.title(item.sighting), what).joinToString(SEPARATOR)
         return card(title, line, null, text.icon(item.sighting, look.dp(ICON_DP))) { open(item.key) }
     }

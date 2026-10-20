@@ -118,16 +118,18 @@ with its own `provider` and `key`.
 | `lat`, `lon`              | yes      | WGS 84 decimal degrees with 6 places, `-90`–`90` and `-180`–`180`         |
 | `hae`                     | no       | height above the ellipsoid, metres with 1 place, `-100000`–`100000`       |
 | `ce`                      | no       | circular error, metres with 1 place, `0`–`100000`                         |
-| `time`                    | yes      | when the item was last updated, epoch milliseconds                        |
+| `time`                    | yes      | when the item was observed, epoch milliseconds (below)                    |
 | `own`                     | yes      | `1` if it is one of the marks ODMain placed on this device, else `0`      |
 | `owner`, `unit`, `n`, `a` | no       | `o`, `u`, `n` and `a` of its `<__odmain>` detail, validated (`README.md`) |
 
-This is the item as the user saw it at the tap. ODMain hands an item it reads no identity from, such as most
-`b-m-p-…` points, a drawing (`u-d-…`), a range and bearing line (`u-rb-a`) or a route (`b-m-r`), only to a
-`where=send` offer with `any=1`. For an item that is not a point, `lat` and `lon` are the centre of its bounds as ATAK
-holds them, and `sidc`, `hae` and `ce` are absent. Its uid proves nothing about who placed it: any enrolled user can
-reuse a uid (spike S0-3). So `own` is a hint, not proof: ODMain never takes it from the sender's `parent_uid` or
-`owner`, but a reused uid can still change a mark this device placed.
+This is the item as the user saw it at the tap. Its `time` is when the item was observed, never later than when ATAK
+took it in: the placing time of its `__odmain t` (`README.md`), else, for an item with `__odmain`, when its copy was
+sent; for any other item, when ATAK took it in. ODMain hands an item it reads no identity from, such as most `b-m-p-…`
+points, a drawing (`u-d-…`), a range and bearing line (`u-rb-a`) or a route (`b-m-r`), only to a `where=send` offer with
+`any=1`. For an item that is not a point, `lat` and `lon` are the centre of its bounds as ATAK holds them, and `sidc`,
+`hae` and `ce` are absent. Its uid proves nothing about who placed it: any enrolled user can reuse a uid (spike S0-3).
+So `own` is a hint, not proof: ODMain never takes it from the sender's `parent_uid` or `owner`, but a reused uid can
+still change a mark this device placed.
 
 ## `P.HANDOFF.result`, provider to ODMain
 

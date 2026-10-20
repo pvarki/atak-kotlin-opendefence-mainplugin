@@ -680,8 +680,8 @@
     <string name="undo_data_sync_asks">Data Sync kysyy vielä kerran.</string>
     <string name="undo_remove_from">Poista syötteestä %1$s</string>
     <plurals name="undo_roles_delete">
-        <item quantity="one">→ %1$s · %2$d verkossa oleva puhelin saa poiston; verkon ulkopuolella oleva pitää sen, kunnes se vanhenee</item>
-        <item quantity="other">→ %1$s · %2$d verkossa olevaa puhelinta saa poiston; verkon ulkopuolella olevat pitävät sen, kunnes se vanhenee</item>
+        <item quantity="one">→ %1$s · %2$d verkossa oleva puhelin saa poiston; nyt verkon ulkopuolella olevat pitävät sen</item>
+        <item quantity="other">→ %1$s · %2$d verkossa olevaa puhelinta saa poiston; nyt verkon ulkopuolella olevat pitävät sen</item>
     </plurals>
     <plurals name="undo_remove_phones">
         <item quantity="one">Poista %1$d puhelimesta (%2$s)</item>

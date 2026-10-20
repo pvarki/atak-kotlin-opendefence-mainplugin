@@ -84,6 +84,23 @@ class RelevanceTest {
     }
 
     @Test
+    fun `a mark's label ages only someone else's mark of a known time`() {
+        assertEquals(Freshness.STALE, freshness("a-h-G", 0, life, life))
+        assertEquals(Freshness.AGING, freshness("a-u-G", 0, life - 1, life))
+        assertEquals(null, freshness("a-f-G", 0, life, life), "never ages")
+        assertEquals(null, freshness("a-h-G", null, life, life), "no time")
+    }
+
+    @Test
+    fun `a mark's CoT stale counts from its observation, a year for a mark that never ages`() {
+        val placed = 1_792_490_400_000L
+        assertEquals(placed + 6 * 3_600_000L, staleAt(placed, "a-h-G-U-C-I", 6))
+        assertEquals(placed + 720 * 3_600_000L, staleAt(placed, "a-u-G", 720))
+        assertEquals(placed + 365 * 24 * 3_600_000L, staleAt(placed, "a-f-G-U-C-I", 6))
+        assertEquals(placed + 365 * 24 * 3_600_000L, staleAt(placed, "b-m-p-s-m", 6))
+    }
+
+    @Test
     fun `age is in the largest whole unit and never negative`() {
         val minute = 60_000L
         assertEquals(Age(0, AgeUnit.MINUTES), age(1_000, 59_999 + 1_000))

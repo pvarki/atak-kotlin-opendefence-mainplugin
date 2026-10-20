@@ -352,7 +352,7 @@ internal class InboxSheet(
 
                 is Unread.Received -> {
                     if (u.removed) return text.removed(u.row.item?.goneAt, now)
-                    text.source(u.row) to u.since
+                    text.source(u.row) to text.observed(u.row)
                 }
 
                 is Unread.ForYou -> {

@@ -1,5 +1,8 @@
 package fi.opendefence.atak.main.core.item
 
+import fi.opendefence.atak.main.core.relevance.Freshness
+import fi.opendefence.atak.main.core.relevance.freshness
+import fi.opendefence.atak.main.core.relevance.lifetimeMs
 import fi.opendefence.atak.main.core.send.Roles
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -91,5 +94,82 @@ class OdmainDetailTest {
         assertFailsWith<IllegalArgumentException> { OdmainDetail.encodeRoles(emptyList()) }
         assertFailsWith<IllegalArgumentException> { OdmainDetail.encodeRoles(listOf("HQ", "HQ")) }
         assertFailsWith<IllegalArgumentException> { OdmainDetail.encodeRoles(listOf("Team Member")) }
+    }
+
+    // A copy's CoT time, 2026-10-20T10:00:00Z, and the placing times its `t` may give.
+    private val time = 1_792_490_400_000L
+
+    @Test
+    fun `t carries the placing time in whole epoch seconds`() {
+        assertEquals("1792490400", OdmainDetail.encodePlaced(time))
+        assertEquals("1792490400", OdmainDetail.encodePlaced(time + 999))
+        assertEquals(time - 1_200_000, OdmainDetail.decodePlaced("1792489200", time), "20 min before the send")
+        assertEquals(full, OdmainDetail.decodeObservation(OdmainDetail.encode(full) + ("t" to "1792489200")), "not the mark's own")
+        assertFailsWith<IllegalArgumentException> { OdmainDetail.encodePlaced(-1) }
+    }
+
+    @Test
+    fun `t is valid from 30 days before the CoT time to 60 s after it`() {
+        listOf("1792490400", "1789898400", "1792490460", "01792490400").forEach {
+            assertEquals(it.toLong() * 1000, OdmainDetail.decodePlaced(it, time), it)
+        }
+    }
+
+    @Test
+    fun `t with anything else is dropped alone, never the mark`() {
+        val bad =
+            listOf(
+                "",
+                "1789898399", // 30 days and 1 s before
+                "1792490461", // 61 s after
+                "1792490400000", // milliseconds
+                "-1792490400",
+                "+1792490400",
+                " 1792490400",
+                "1792490400 ",
+                "1792490400.0",
+                "1.79249e9",
+                "0x6AD73BA0",
+                "١٧٩٢٤٩٠٤٠٠", // non-ASCII digits
+                "2026-10-20T10:00:00Z",
+                "9".repeat(64),
+            )
+        bad.forEach {
+            assertNull(OdmainDetail.decodePlaced(it, time), it)
+            assertEquals(full, OdmainDetail.decodeObservation(OdmainDetail.encode(full) + ("t" to it)), it)
+        }
+    }
+
+    @Test
+    fun `t near the ends of time is dropped, never thrown`() {
+        assertNull(OdmainDetail.decodePlaced("1", Long.MIN_VALUE))
+        assertNull(OdmainDetail.decodePlaced("999999999999", Long.MAX_VALUE))
+        assertNull(OdmainDetail.carried("1", Long.MIN_VALUE))
+    }
+
+    @Test
+    fun `a copy carries the kept t, never later than its CoT time`() {
+        assertEquals(time - 1_200_000, OdmainDetail.carried("1792489200", time))
+        assertEquals(time, OdmainDetail.carried("1792490999", time), "a clock that ran ahead")
+        listOf("", "abc", "-1", "1792490400000").forEach { assertNull(OdmainDetail.carried(it, time), it) }
+    }
+
+    @Test
+    fun `a t kept past 30 days goes out a minute inside the window, so it still reads stale`() {
+        val day = 86_400_000L
+        val carried = OdmainDetail.carried("1789812000", time) // 31 days before
+        assertEquals(time - 30 * day + 60_000, carried)
+        val sent = OdmainDetail.encodePlaced(carried!!)
+        assertEquals(carried, OdmainDetail.decodePlaced(sent, time + 59_000), "a relay stamped its CoT time 59 s later")
+        assertEquals(Freshness.STALE, freshness(carried, time, lifetimeMs(168)), "the admin's longest choice")
+    }
+
+    @Test
+    fun `a copy is seen at its t, never after its CoT time, else at its start or time`() {
+        assertEquals(time - 1_200_000, OdmainDetail.seen(time - 1_200_000, time, time))
+        assertEquals(time, OdmainDetail.seen(time + 60_000, time, time), "a sender's clock ahead never makes it newer")
+        assertEquals(time - 5, OdmainDetail.seen(null, time - 5, time))
+        assertEquals(time, OdmainDetail.seen(null, null, time))
+        assertNull(OdmainDetail.seen(null, null, null))
     }
 }

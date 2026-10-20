@@ -332,7 +332,7 @@ internal class InboxText(
             if (removed) {
                 removed(r, r.item?.goneAt, now)
             } else {
-                listOfNotNull(author(r.author, row = true), r.unit?.let(orbat::unit)?.let(orbat::label), source(r), age(r.since, now))
+                listOfNotNull(author(r.author, row = true), r.unit?.let(orbat::unit)?.let(orbat::label), source(r), age(observed(r), now))
                     .joinToString(SEPARATOR)
             }
         if (removed) place(item, null, null) else place(item, r.distance, r.bearing)
@@ -340,6 +340,9 @@ internal class InboxText(
         item.view.alpha = if (muted) GONE else 1f
         item.title.setTextColor(if (muted) Look.MUTED else Color.WHITE)
     }
+
+    /** When [r]'s item was observed, for its age: its copy's time, else its history's newest change. */
+    fun observed(r: ReceivedRow): Long = r.item?.sighting?.time ?: r.since
 
     /** A removed row of [r]'s source, gone at [goneAt]: 'removed from RECON', else how long ago, as [removed] says. */
     fun removed(
@@ -350,7 +353,7 @@ internal class InboxText(
 
     /**
      * Puts Received's [r] in its card's [item], in place, as its row's [fill] does, but for the caption: where it came
-     * from, what became of it and when, and how long ago; 'not on your map' for what only my feeds' history holds.
+     * from, what became of it and when, and how old it is; 'not on your map' for what only my feeds' history holds.
      */
     fun card(
         item: Look.ItemRow,
@@ -371,7 +374,7 @@ internal class InboxText(
             listOfNotNull(
                 source(r),
                 context.getString(edit, clock(at)),
-                age(at, now).takeUnless { removed },
+                age(observed(r), now).takeUnless { removed },
                 context.getString(R.string.inbox_card_not_on_map).takeUnless { removed || r.item != null || onMap(r.key) },
             ).joinToString(SEPARATOR)
     }

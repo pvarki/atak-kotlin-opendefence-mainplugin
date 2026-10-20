@@ -34,6 +34,7 @@ import com.atakmap.coremap.maps.time.CoordinatedTime
 import com.atakmap.map.elevation.ElevationManager
 import com.atakmap.map.elevation.ElevationSource
 import com.atakmap.math.PointD
+import fi.opendefence.atak.main.OdmainDetailHandler
 import fi.opendefence.atak.main.R
 import fi.opendefence.atak.main.config.Settings
 import fi.opendefence.atak.main.core.PluginLog
@@ -49,7 +50,7 @@ import fi.opendefence.atak.main.core.item.Speed
 import fi.opendefence.atak.main.core.item.UnitModifiers
 import fi.opendefence.atak.main.core.item.dtgOf
 import fi.opendefence.atak.main.core.relevance.STALE_HOURS_DEFAULT
-import fi.opendefence.atak.main.core.relevance.ages
+import fi.opendefence.atak.main.core.relevance.staleAt
 import fi.opendefence.atak.main.core.send.MarkKind
 import fi.opendefence.atak.main.core.symbol.Identity
 import fi.opendefence.atak.main.core.symbol.MilSymbol
@@ -87,16 +88,11 @@ internal data class Mark(
     val colour: Int? = null,
     /** What it is doing (quick SALUTE), when the user said; otherwise a swipe's speed says moving or stationary. */
     val activity: Activity? = null,
-    /** Minutes until receivers count it stale; null: someone else's observation by the admin's stale hours, else a year. */
-    val staleMinutes: Int? = null,
     /** Its CoT remarks: its placing DTG, then its description ([Remarks.sent]); empty clears an edited mark's. */
     val remarks: String,
+    /** When it was placed, epoch milliseconds, the instant of its DTG; null for an edit, which keeps the mark's own. */
+    val placed: Long? = null,
 )
-
-/** How long our own marks and graphics stay fresh, in minutes: a year, as ATAK gives a point a user places. */
-internal const val OWN_STALE_MINUTES = 365 * 24 * 60
-
-private const val MINUTES_PER_HOUR = 60
 
 /** A line or an area on its way to the map. [style] is ATAK's basic line style; [symbol] null draws a plain line. */
 internal data class MarkShape(
@@ -117,6 +113,8 @@ internal data class MarkShape(
     val identity: Identity = Identity.FRIEND,
     /** Its CoT remarks: its placing DTG, then its description ([Remarks.sent]). */
     val remarks: String,
+    /** When it was placed, epoch milliseconds, the instant of its DTG. */
+    val placed: Long,
 )
 
 /**
@@ -224,6 +222,7 @@ internal class MarkerEngine(
         if (shape.symbol == null && !shape.closed) drawing.toggleMetaData("labels_on", true) // a plain line's name along it
         val observation = Observation(owner = shape.owner, unit = shape.unit)
         OdmainDetail.encode(observation).forEach { (k, v) -> drawing.setMetaString("odmain.$k", v) }
+        drawing.setMetaString(OdmainDetailHandler.PLACED, OdmainDetail.encodePlaced(shape.placed))
         ATAKUtilities.setAuthorInformation(drawing) // this device, as ATAK's own drawing tools stamp a new shape
         // ponytail: ATAK draws the APP-6D graphic on its next camera move, here and on receivers; until then the outline.
         val event = CotEventFactory.createCotEvent(drawing)
@@ -245,6 +244,7 @@ internal class MarkerEngine(
         unit: String?,
         setId: String?,
         remarks: String,
+        placed: Long,
     ) {
         val map = MapView.getMapView()
         val route = Route(map, name, FRIENDLY, ROUTE_POINTS, uid)
@@ -253,6 +253,7 @@ internal class MarkerEngine(
         route.setMetaBoolean("archive", true)
         route.remarks = remarks
         OdmainDetail.encode(Observation(owner = owner, unit = unit)).forEach { (k, v) -> route.setMetaString("odmain.$k", v) }
+        route.setMetaString(OdmainDetailHandler.PLACED, OdmainDetail.encodePlaced(placed))
         ATAKUtilities.setAuthorInformation(route) // this device, as ATAK's own route tool stamps a new route
         onSent?.invoke(uid)
         RouteMapReceiver.getInstance().routeGroup.addItem(route)
@@ -261,7 +262,7 @@ internal class MarkerEngine(
         onPlaced?.invoke(Placing(uid, setId, MarkKind.ROUTE, Identity.FRIEND, null, null))
     }
 
-    /** Changes the point [mark] to this, at [at], on this map only: its uid, placing DTG and author stay. */
+    /** Changes the point [mark] to this, at [at], on this map only: its uid, placing time and DTG, and author stay. */
     fun update(
         mark: Mark,
         at: GeoPoint,
@@ -298,7 +299,8 @@ internal class MarkerEngine(
     /**
      * Sends the item [uid] as it is now to the phones [to] alone, by their contact uids: ATAK's own external dispatch
      * with `toUIDs`. Never to everyone: no phone, or an item not on the map, sends nothing and is false. This copy alone
-     * names the [roles] it was sent to, known ATAK roles each once, in `__odmain r`.
+     * names the [roles] it was sent to, known ATAK roles each once, in `__odmain r`. An ODMain mark's CoT stale counts
+     * from when it was seen, as placing counts it, with the admin's stale hours now: never ATAK's year from the send.
      */
     fun sendTo(
         uid: String,
@@ -306,8 +308,11 @@ internal class MarkerEngine(
         roles: List<String>,
     ): Boolean {
         if (to.isEmpty()) return false // ATAK reads a dispatch without recipients as a broadcast
-        val event = find(uid)?.let { CotEventFactory.createCotEvent(it) } ?: return false
+        val item = find(uid) ?: return false
+        val event = CotEventFactory.createCotEvent(item) ?: return false
         event.detail?.getFirstChildByName(0, OdmainDetail.NAME)?.setAttribute(OdmainDetail.ROLES, OdmainDetail.encodeRoles(roles))
+        val seen = item.getMetaString(OdmainDetailHandler.SEEN, null)?.toLongOrNull()
+        seen?.let { event.stale = CoordinatedTime(staleAt(it, event.type, staleHours())) }
         CotMapComponent.getExternalDispatcher().dispatch(event, Bundle().apply { putStringArray(TO_UIDS, to.toTypedArray()) })
         log.info("mark sent to ${to.size} phones")
         return true
@@ -516,13 +521,17 @@ internal class MarkerEngine(
         return BitmapDrawable(context.resources, bitmap)
     }
 
-    // [mark] as CoT; [authored] adds this device as its author.
+    // [mark] as CoT; [authored] adds this device as its author. An edit keeps the mark's placing time: none on a mark
+    // placed before ODMain set one.
     private fun event(
         mark: Mark,
         at: GeoPoint,
         authored: Boolean = false,
     ): CotEvent {
         val now = CoordinatedTime()
+        val placed =
+            mark.placed
+                ?: find(mark.uid)?.getMetaString(OdmainDetailHandler.PLACED, null)?.let { OdmainDetail.carried(it, now.milliseconds) }
         val activity = mark.activity ?: mark.speed?.let { if (it.moving) Activity.MOVING else Activity.STATIONARY }
         val detail =
             CotDetail("detail").apply {
@@ -554,7 +563,12 @@ internal class MarkerEngine(
                         owner = mark.owner,
                         unit = mark.unit,
                     )
-                addChild(CotDetail(OdmainDetail.NAME).apply { OdmainDetail.encode(observation).forEach { (k, v) -> setAttribute(k, v) } })
+                addChild(
+                    CotDetail(OdmainDetail.NAME).apply {
+                        OdmainDetail.encode(observation).forEach { (k, v) -> setAttribute(k, v) }
+                        placed?.let { setAttribute(OdmainDetail.PLACED, OdmainDetail.encodePlaced(it)) }
+                    },
+                )
                 addChild(CotDetail("archive")) // ATAK keeps archived items across restarts; marks must survive one
                 if (authored) addChild(author(now))
                 addChild(CotDetail("remarks").apply { setInnerText(mark.remarks) }) // escaped as text
@@ -573,17 +587,17 @@ internal class MarkerEngine(
             how = "h-g-i-g-o"
             time = now
             start = now
-            stale =
-                now.addMinutes(mark.staleMinutes ?: if (ages(mark.symbol.cotType)) staleHours() * MINUTES_PER_HOUR else OWN_STALE_MINUTES)
+            stale = CoordinatedTime(staleAt(placed ?: now.milliseconds, mark.symbol.cotType, staleHours()))
             val hae = at.altitude.takeIf { it.isFinite() } ?: CotPoint.UNKNOWN
             setPoint(CotPoint(at.latitude, at.longitude, hae, CotPoint.UNKNOWN, CotPoint.UNKNOWN))
             setDetail(detail)
         }
     }
 
-    /** The placing DTG of a mark made now: local time, as the user reads the clock. */
-    fun dtg(): String =
+    /** The placing DTG of a mark made [at], epoch milliseconds, by default now: local time, as the user reads the clock. */
+    fun dtg(at: Long = System.currentTimeMillis()): String =
         Calendar.getInstance().run {
+            timeInMillis = at
             dtgOf(
                 get(Calendar.YEAR),
                 get(Calendar.MONTH) + 1,

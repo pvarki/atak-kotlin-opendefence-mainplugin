@@ -63,6 +63,7 @@ mark no longer uses.
 | `o`       | no       | owner: the callsign of who drew and keeps the mark, 1–24 characters, no control or format characters |
 | `u`       | no       | unit: the ORBAT id the mark belongs to, `[A-Za-z0-9._-]{1,32}`                                       |
 | `r`       | no       | roles: the ATAK roles this copy was sent to, comma-separated, each once (see below)                  |
+| `t`       | no       | placed: when the mark was placed, epoch seconds, ASCII digits (see below)                            |
 
 Receivers ignore unknown attributes and reject the whole detail if a known one is malformed, if there are more than
 16 attributes, or if any value is longer than 64 characters.
@@ -71,12 +72,34 @@ Receivers ignore unknown attributes and reject the whole detail if a known one i
 role, and names every role the mark went to, of `HQ`, `Team Lead`, `Forward Observer`, `RTO`, `Sniper`, `Medic` and
 `K9`, exactly so spelt and with no spaces around the commas. It is not part of the mark: a feed copy never has it, and a
 receiver keeps it for that copy's map label alone (`Local · sent to HQ by OPEMU1`), trusts it for nothing else and
-never sends it on. It is the one exception to the malformed-value rule above (the limits still hold): a malformed `r` is
-dropped alone and audited, and the rest of the detail is kept, so a role a later ATAK adds never costs a receiver built
-for an older one the mark. Fixtures
+never sends it on. It is one of two exceptions to the malformed-value rule above (the limits still hold): a malformed
+`r` is dropped alone and audited, and the rest of the detail is kept, so a role a later ATAK adds never costs a receiver
+built for an older one the mark. Fixtures
 (`…/item/OdmainDetailTest.kt`): `HQ`, `HQ,Medic` and `HQ,Team Lead,Forward Observer,RTO,Sniper,Medic,K9` are accepted;
 an empty value, `hq`, `HQ,`, `,HQ`, `HQ,HQ`, ` HQ`, `HQ, Medic`, `HQ;Medic`, `Team Member` and `Commander` are
 dropped.
+
+`t` is when the mark was placed, the moment its popup opened, when its DTG is taken: ODMain sets it on every mark it
+places, an edit never changes it, and every copy ODMain makes carries it on, someone else's mark too, to a role, to a
+feed or again after an edit. A receiver counts the mark's age from it, never later than the copy's CoT `time`, so its
+map label, its Stale, the Inbox, its card and the hand-off `time` (`IN-ATAK.md`) tell how old the observation is, not
+when this copy was sent. It is the sender's word, as CoT `start` is, and grants nothing else. It is valid as ASCII
+digits within 30 days before the copy's CoT `time` to 60 s after it; within the limits above, anything else is dropped
+alone and audited, without content, and the mark's age counts from its CoT `start`, else its `time`, as without `t`. A
+sender never lets `t` fall out of that window: once the mark is older, its copies carry 30 days less a minute before
+their CoT `time`, which stays valid through a relay that stamps a later CoT `time`, as TAK Server does, and reads stale
+under any stale hours (under 720 h, the most a setup may set, a minute after the send). Additive, so `v` stays `1`; a
+receiver built before it ignores it. Fixtures for a CoT `time` of 2026-10-20T10:00:00Z: `1792490400`, `1789898400` (30
+days before), `1792490460` (60 s after) and `01792490400` are accepted; an empty value, `1789898399`, `1792490461`,
+`1792490400000` (milliseconds), `-1792490400`, `+1792490400`, ` 1792490400`, `1792490400.0`, `1.79249e9`, `0x6AD73BA0`,
+non-ASCII digits and an ISO date are dropped. A mark placed at `1789812000` (31 days before) is sent as `1789898460`.
+
+A copy ODMain sends to a role carries a CoT `stale` counted, as placing counts it, from its observation time (`t`, else
+when its copy was sent): plus the sender's stale hours at the send for a hostile, unknown or neutral mark, else a year
+(`…/relevance/RelevanceTest.kt`). TAK Server relays it even when that is past. A feed copy is made by Data Sync, which
+gives it ATAK's default `stale`, a year after Data Sync sends it. ATAK expires neither: every ODMain mark carries
+`<archive/>`, and ATAK keeps an archived mark on its map past its `stale`. Receivers count Stale themselves, from `t`
+and their own stale hours.
 
 ## `<__odmain>`, kind `req` (request) and `ans` (answer)
 

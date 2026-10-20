@@ -16,6 +16,7 @@ import com.atakmap.android.maps.Shape
 import com.atakmap.coremap.conversions.CoordinateFormat
 import com.atakmap.coremap.conversions.CoordinateFormatUtilities
 import com.atakmap.coremap.maps.coords.GeoPoint
+import com.atakmap.coremap.maps.time.CoordinatedTime
 import fi.opendefence.atak.main.R
 import fi.opendefence.atak.main.core.fire.Plane
 import fi.opendefence.atak.main.core.fire.Xy
@@ -114,9 +115,10 @@ internal class MarkerPopup(
     // The description, cleaned, without the DTG before it; never remembered past this popup, so the next one starts empty.
     private var remarks = ""
 
-    // The placing DTG the remarks start with, taken as the popup opens, when the user has just seen what they mark, so
-    // the row shows what is sent; Edit keeps the mark's own, or none.
-    private var dtg: String? = engine.dtg()
+    // The placing time, taken as the popup opens, when the user has just seen what they mark: the DTG the remarks start
+    // with, so the row shows what is sent, and `__odmain t`. Edit keeps the mark's own DTG, or none, and its own time.
+    private var placedAt = CoordinatedTime.currentTimeMillis()
+    private var dtg: String? = engine.dtg(placedAt)
 
     // Edit: where the mark moves to on Save, and which way it then faces and how fast it goes; whether anything changed.
     private var moved: GeoPoint? = null
@@ -355,7 +357,8 @@ internal class MarkerPopup(
     fun copy() {
         val edit = editing ?: return
         typedAt = moved ?: typedAt ?: edit.at
-        dtg = engine.dtg()
+        placedAt = CoordinatedTime.currentTimeMillis()
+        dtg = engine.dtg(placedAt)
         editing = null
         favourite = favourite?.copy(uid = null, unit = null)
         render()
@@ -884,6 +887,7 @@ internal class MarkerPopup(
                 colour = spot,
                 activity = activity.takeIf { !own() },
                 remarks = sent(),
+                placed = placedAt,
             )
         // Recents keep the type and its size, in English, and none of what was set for this sighting alone.
         val placed = { tool.placed(symbol.remembered(given()), label(data = true), equipment, ownType, favourite?.unit) }
@@ -927,6 +931,7 @@ internal class MarkerPopup(
                     unit = unitId,
                     colour = spot,
                     remarks = sent(),
+                    placed = placedAt,
                 )
             val put = { at: GeoPoint, heading: Int? ->
                 val send = {
@@ -950,7 +955,7 @@ internal class MarkerPopup(
         val area = item.geometry == Geometry.AREA
         tool.pen.start(closed = area) { points ->
             if (item.navigable) {
-                return@start engine.placeRoute(points, name ?: label, engine.newUid(), owner, unitId, setId, sent())
+                return@start engine.placeRoute(points, name ?: label, engine.newUid(), owner, unitId, setId, sent(), placedAt)
             }
             val send = { line: List<GeoPoint> ->
                 val drawn =
@@ -977,6 +982,7 @@ internal class MarkerPopup(
                         designation,
                         identity,
                         sent(),
+                        placedAt,
                     ),
                     setId,
                 )
@@ -1014,6 +1020,7 @@ internal class MarkerPopup(
                 unit = unit,
                 colour = colour,
                 remarks = sent(null),
+                placed = placedAt,
             ),
             setId,
         )
@@ -1045,6 +1052,7 @@ internal class MarkerPopup(
                         owner = owner,
                         unit = unit.id,
                         remarks = sent(null),
+                        placed = placedAt,
                     ),
                     setId,
                 )
@@ -1079,7 +1087,16 @@ internal class MarkerPopup(
         val label = listOfNotNull(Graphic.GATHERING_POINT.short, unit).joinToString(" ")
         tool.drawMode.start(symbol.sidc, airborne = false, speeds = false, prompt = R.string.prompt_gathering) { at, heading, _ ->
             engine.place(
-                Mark(symbol, label, engine.newUid(), heading = heading, owner = owner, unit = unitId, remarks = sent(null)),
+                Mark(
+                    symbol,
+                    label,
+                    engine.newUid(),
+                    heading = heading,
+                    owner = owner,
+                    unit = unitId,
+                    remarks = sent(null),
+                    placed = placedAt,
+                ),
                 at,
                 setId,
             )

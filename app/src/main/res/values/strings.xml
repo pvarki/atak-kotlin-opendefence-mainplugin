@@ -701,8 +701,8 @@
     <string name="undo_data_sync_asks">Data Sync asks once more.</string>
     <string name="undo_remove_from">Remove from %1$s</string>
     <plurals name="undo_roles_delete">
-        <item quantity="one">→ %1$s · %2$d phone online gets a delete; a phone offline keeps it until it goes stale</item>
-        <item quantity="other">→ %1$s · %2$d phones online get a delete; phones offline keep it until it goes stale</item>
+        <item quantity="one">→ %1$s · %2$d phone online gets a delete; phones offline now will keep it</item>
+        <item quantity="other">→ %1$s · %2$d phones online get a delete; phones offline now will keep it</item>
     </plurals>
     <plurals name="undo_remove_phones">
         <item quantity="one">Remove from %1$d %2$s phone</item>

@@ -51,6 +51,13 @@ object OdmainDetail {
      * it: a malformed `r` is dropped alone, so a role a later ATAK adds never costs an older receiver the mark.
      */
     const val ROLES = "r"
+
+    /**
+     * `t` on `obs`: when the mark was placed, epoch seconds. ODMain sets it as it places a mark, an edit keeps it and
+     * every copy carries it on ([carried]), so a receiver ages the mark from it. The sender's word, as CoT `start` is;
+     * read apart from the mark like [ROLES], so one outside [decodePlaced]'s window is dropped alone.
+     */
+    const val PLACED = "t"
     private const val VERSION = "1"
     private const val OBSERVATION = "obs"
     private const val REQUEST = "req"
@@ -58,6 +65,13 @@ object OdmainDetail {
     private const val MAX_ATTRIBUTES = 16
     private const val MAX_VALUE_LENGTH = 64
     private const val SEPARATOR = ","
+    private const val SECOND_MS = 1_000L
+    private const val MAX_SECONDS_DIGITS = 12
+    private const val PLACED_BEFORE_MS = 30 * 24 * 60 * 60 * SECOND_MS
+    private const val PLACED_AFTER_MS = 60 * SECOND_MS
+
+    // What a relay may add to a copy's CoT time, as TAK Server stamps its own as it relays (seen: 6 s).
+    private const val RELAY_MS = 60 * SECOND_MS
 
     fun encode(request: Request): Map<String, String> =
         mapOf("v" to VERSION, "k" to REQUEST, "id" to request.id, "r" to request.topic.token, "t" to request.target)
@@ -124,6 +138,46 @@ object OdmainDetail {
 
     /** The roles [text] names as [ROLES] carries them, or null unless each is a known ATAK role, once. */
     fun decodeRoles(text: String): List<String>? = text.split(SEPARATOR).takeIf { it.all(Roles::isRole) && it.distinct() == it }
+
+    /** [epochMs], a placing time, as [PLACED] carries it: whole seconds. */
+    fun encodePlaced(epochMs: Long): String {
+        require(epochMs >= 0) { "a time since 1970" }
+        return (epochMs / SECOND_MS).toString()
+    }
+
+    /**
+     * The placing time, epoch milliseconds, that [text] gives on a copy whose CoT `time` is [timeMs]: null unless it is
+     * ASCII digits within 30 days before [timeMs] to 60 s after it.
+     */
+    fun decodePlaced(
+        text: String,
+        timeMs: Long,
+    ): Long? = seconds(text)?.takeIf { it in timeMs - PLACED_BEFORE_MS..timeMs + PLACED_AFTER_MS }
+
+    /**
+     * The placing time, epoch milliseconds, that a copy whose CoT `time` is [timeMs] carries for a mark whose kept
+     * [PLACED] is [text]: never later than [timeMs], and an older one than [decodePlaced] takes brought up to a minute
+     * inside its window, so a mark kept past 30 days still reads old on a receiver, never fresh, even through a relay
+     * that stamps a later CoT `time`. Null unless [text] is ASCII digits.
+     */
+    fun carried(
+        text: String,
+        timeMs: Long,
+    ): Long? = seconds(text)?.let { minOf(maxOf(it, timeMs - PLACED_BEFORE_MS + RELAY_MS), timeMs) }?.takeIf { it >= 0 }
+
+    // [text], epoch seconds, in milliseconds: null unless it is ASCII digits, at most [MAX_SECONDS_DIGITS] of them.
+    private fun seconds(text: String): Long? =
+        text.takeIf { it.length in 1..MAX_SECONDS_DIGITS && it.all { c -> c in '0'..'9' } }?.toLong()?.times(SECOND_MS)
+
+    /**
+     * When a copy's mark was seen, epoch milliseconds, for its age and Stale: at its valid [placed] time, never after
+     * its CoT [time]; else at its CoT [start], else its [time], which ATAK stamps as it sends the copy.
+     */
+    fun seen(
+        placed: Long?,
+        start: Long?,
+        time: Long?,
+    ): Long? = placed?.let { minOf(it, time ?: it) } ?: start ?: time
 
     /** [text] as a number in [range]: digits only, no sign, spaces or leading plus, and at most three of them. */
     internal fun number(

@@ -709,6 +709,7 @@ com/atakmap/coremap/maps/time/CoordinatedTime
 com/atakmap/coremap/maps/time/CoordinatedTime.<init>
 com/atakmap/coremap/maps/time/CoordinatedTime.addMinutes
 com/atakmap/coremap/maps/time/CoordinatedTime.currentTimeMillis
+com/atakmap/coremap/maps/time/CoordinatedTime.getMilliseconds
 com/atakmap/coremap/maps/time/CoordinatedTime.toString
 com/atakmap/map/AtakMapView
 com/atakmap/map/AtakMapView$OnMapMovedListener
