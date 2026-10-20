@@ -10,6 +10,7 @@ import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.Space
 import android.widget.Toast
 import com.atakmap.android.maps.MapView
 import com.atakmap.android.maps.Shape
@@ -48,12 +49,10 @@ import fi.opendefence.atak.main.core.symbol.countOf
 import java.util.Locale
 
 /**
- * The marker popup, like symbols.army but simpler: the affiliation and kind sliders; the name, large, and the
- * description above the marker; the marker (tap it for favourites or search) between compact cells for what is set
- * less often: whose it is, its size and state, its modifiers and equipment; then Cancel, MGRS and a larger Place. The
- * state, and what someone else's unit is doing, wait behind one pill. Only what fits the symbol is shown. It opens on
- * the type placed last, if there is one. Place goes to draw mode, or straight onto a typed MGRS. [editing] opens it on
- * a mark of mine instead, with Save.
+ * The marker popup, like symbols.army but simpler: the affiliation slider; the name above the marker; the marker in
+ * the middle (tap it for favourites or search), its size mark above it, modifiers left, equipment right, state below;
+ * then Cancel, MGRS and Place. Only what fits the symbol is shown. It opens on the type placed last, if there is one.
+ * Place goes to draw mode, or straight onto a typed MGRS. [editing] opens it on a mark of mine instead, with Save.
  */
 internal class MarkerPopup(
     private val tool: MarkerTool,
@@ -64,17 +63,19 @@ internal class MarkerPopup(
     private val look = engine.look
     private val labels = MarkerLabels(context)
 
-    // On a short screen, a phone on its side, the rows scroll; Cancel, MGRS and Place stay below them.
+    // The rows about what the mark is, then those about the symbol: one column upright, and side by side in the popup's
+    // wide form, on a phone on its side. Where they still do not fit, they scroll; Cancel, MGRS and Place stay below
+    // them, or, wide, in the header.
     private val rows = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-    private val actions = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-    private val content =
+    private val side = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+    private val columns =
         LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            // As tall as the rows, less what the screen lacks.
-            val fit = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-            addView(ScrollView(context).apply { addView(rows) }, fit)
-            addView(actions)
+            addView(rows)
+            addView(side)
         }
+    private val actions = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+    private val top = LinearLayout(context).apply { isBaselineAligned = false }
+    private val content = look.pinned(columns, actions)
     private var dialog: Dialog? = null
 
     // Friendly marks come in kinds; a tool without kinds places units.
@@ -106,7 +107,7 @@ internal class MarkerPopup(
 
     // Kept across renders, so typing is not lost when something else changes. Left empty, the mark takes its type's name.
     private val nameField =
-        look.field(context.getString(R.string.name_hint), large = true).apply {
+        look.field(context.getString(R.string.name_hint)).apply {
             filters = arrayOf(InputFilter.LengthFilter(NAME_MAX))
             imeOptions = EditorInfo.IME_ACTION_DONE
         }
@@ -161,6 +162,9 @@ internal class MarkerPopup(
                 WIDTH_DP,
                 title(),
                 WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN, // keyboard only for Name
+                wideDp = WIDE_DP,
+                top = top,
+                onTurn = ::render,
                 mayCancel = ::mayLeave,
                 onClose = { gone = true },
             )
@@ -204,8 +208,10 @@ internal class MarkerPopup(
     private fun render() {
         dialog?.let { look.retitle(it, title()) }
         rows.removeAllViews()
+        side.removeAllViews()
+        val wide = look.wide(WIDTH_DP, WIDE_DP)
         val edit = editing
-        if (edit?.shape == true) return renderShape(edit)
+        if (edit?.shape == true) return renderShape(edit, wide)
         val orbat = tool.orbat()
         owning = MarkUnit.of(orbat, tool.settings.myUnitId(), pickedUnit, own = favourite?.unit?.takeIf { kind.catalogue == null })
         if (tool.identities.size > 1) {
@@ -224,75 +230,113 @@ internal class MarkerPopup(
         (nameRow.parent as? ViewGroup)?.removeView(nameRow)
         rows.addView(nameRow, look.rowParams())
         rows.addView(descriptionRow(context, look, dtg, remarks, ::describe), look.rowParams())
-
-        // Beside the marker, row by row: whose it is, on Friendly; then what the kind of mark has.
-        val left = mutableListOf<View>()
-        val right = mutableListOf<View>()
         if (tool.showsOwnership) {
             // Without my unit, the cell asks for it, outlined, rather than guess one.
             val unitValue = if (owning.asks) context.getString(R.string.pick_your_unit) else owning.unit?.let(orbat::label) ?: NONE
-            left +=
-                look.cell(
-                    context.getString(R.string.owning_unit),
-                    unitValue,
-                    ::chooseUnit,
-                    selected = owning.asks,
-                    lines = UNIT_LINES,
-                    compact = true,
+            val cells =
+                listOf(
+                    look.cell(context.getString(R.string.owning_unit), unitValue, ::chooseUnit, selected = owning.asks),
+                    look.cell(context.getString(R.string.owner), owner ?: NONE, ::chooseOwner),
                 )
-            right += look.cell(context.getString(R.string.owner), owner ?: NONE, ::chooseOwner, lines = UNIT_LINES, compact = true)
+            rows.addView(look.grid(cells, cells.size))
         }
-        val tile = if (kind.catalogue != null) renderPosition(left, right) else renderUnit(left, right)
-        rows.addView(look.beside(left, tile, right), look.rowParams())
 
-        edit?.at?.let { rows.addView(position(it), look.rowParams()) }
+        // The size mark sits right above the symbol, as APP-6 draws it: an echelon, or how many on equipment and air.
+        val mark = if (symbol.set.sizing == Sizing.COUNT) labels.count(symbol.count) else labels.size(symbol.echelon)
+        val size =
+            look.pill(mark.ifEmpty { context.getString(R.string.size) }, ::chooseSize, muted = mark.isEmpty()).apply {
+                // Hidden but kept where the layout must not jump; a position never has one, so no gap.
+                visibility =
+                    if (kind.catalogue != null) {
+                        View.GONE
+                    } else if (symbol.set.sizing != Sizing.NONE) {
+                        View.VISIBLE
+                    } else {
+                        View.INVISIBLE
+                    }
+            }
+        side.addView(size, look.rowParams(wrap = true).apply { gravity = Gravity.CENTER_HORIZONTAL })
+
+        val middle =
+            LinearLayout(context).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                isBaselineAligned = false // tiles and buttons line up by their boxes, not their text
+            }
+        if (kind.catalogue != null) {
+            renderPosition(middle)
+        } else {
+            renderUnit(middle)
+        }
+        side.addView(middle, look.rowParams())
+
+        val status = if (kind.catalogue != null) graphicStatus else symbol.status
+        val states = Status.entries.map { labels.status(it) to Look.LIGHT }
+        side.addView(look.segmented(states, Status.entries.indexOf(status)) { setStatus(Status.entries[it]) }, look.rowParams())
+        // Wide, what the mark is doing and where it is go left, under its description, so the columns end about level.
+        val lower = if (wide) rows else side
+        if (kind == Kind.UNIT && !own() && !symbol.isControl) { // units, people, vehicles and drones
+            val doing = Activity.entries.map { labels.activity(it) to Look.LIGHT }
+            val chosen = Activity.entries.indexOf(activity)
+            lower.addView(
+                look.segmented(doing, chosen, toggles = true) { i -> set { activity = Activity.entries[i].takeIf { it != activity } } },
+                look.rowParams(),
+            )
+        }
+
+        edit?.at?.let { lower.addView(position(it), look.rowParams()) }
 
         // MGRS places a point; a line or an area is drawn.
         val point = kind.catalogue == null || graphic.geometry == Geometry.POINT
-        val mgrs = if (point) look.chip(context.getString(if (typedAt == null) R.string.mgrs else R.string.mgrs_set), ::askMgrs) else null
-        val strong =
-            if (edit == null) {
-                look.chip(context.getString(R.string.place), ::place, Look.Kind.STRONG, large = true)
-            } else {
-                look.chip(context.getString(R.string.save), ::save, Look.Kind.STRONG, large = true)
-            }
-        buttons(listOfNotNull(look.cancel(::cancel), mgrs), strong, edit?.caption)
+        val buttons =
+            listOfNotNull(
+                look.cancel(::cancel),
+                if (point) look.chip(context.getString(if (typedAt == null) R.string.mgrs else R.string.mgrs_set), ::askMgrs) else null,
+                if (edit == null) {
+                    look.chip(context.getString(R.string.place), ::place, Look.Kind.STRONG)
+                } else {
+                    look.chip(context.getString(R.string.save), ::save, Look.Kind.STRONG)
+                },
+            )
+        arrange(buttons, edit?.caption, wide)
     }
 
-    // A line, an area or a route in Edit: its name, description and state; ATAK's own editor changes its shape. Its state
-    // takes the place a point's MGRS has.
-    private fun renderShape(edit: Editing) {
+    // [buttons] below the rows, with Edit's [caption] under them; or, [wide], in the header, and the caption atop the
+    // right-hand column, under them still.
+    private fun arrange(
+        buttons: List<View>,
+        caption: String?,
+        wide: Boolean,
+    ) {
+        actions.removeAllViews()
+        top.removeAllViews()
+        if (wide) buttons.forEach { top.addView(it, look.cellParams(1f)) } else actions.addView(look.grid(buttons, buttons.size))
+        top.visibility = if (wide) View.VISIBLE else View.GONE
+        caption?.let {
+            val line = look.caption(it).apply { gravity = Gravity.CENTER }
+            if (wide) side.addView(line, 0, look.rowParams()) else actions.addView(line, look.rowParams())
+        }
+        look.columns(columns, wide)
+    }
+
+    // A line, an area or a route in Edit: its name, description and state; ATAK's own editor changes its shape.
+    private fun renderShape(
+        edit: Editing,
+        wide: Boolean,
+    ) {
         (nameRow.parent as? ViewGroup)?.removeView(nameRow)
         rows.addView(nameRow, look.rowParams())
         rows.addView(descriptionRow(context, look, dtg, remarks, ::describe), look.rowParams())
-        buttons(
-            listOf(look.cancel(::cancel), statusPill()),
-            look.chip(context.getString(R.string.save), ::save, Look.Kind.STRONG, large = true),
-            edit.caption,
-            SHAPE_SAVE_WEIGHT,
+        val states = Status.entries.map { labels.status(it) to Look.LIGHT }
+        side.addView(
+            look.segmented(states, Status.entries.indexOf(graphicStatus)) { set { graphicStatus = Status.entries[it] } },
+            look.rowParams(),
         )
-    }
-
-    /**
-     * Cancel and MGRS, or a shape's state, then Place or Save, [strong], taller and the widest, [weight] to their 1;
-     * Edit's [caption] under them.
-     */
-    private fun buttons(
-        others: List<View>,
-        strong: View,
-        caption: String?,
-        weight: Float = STRONG_WEIGHT,
-    ) {
-        val row =
-            LinearLayout(context).apply {
-                gravity = Gravity.CENTER_VERTICAL
-                isBaselineAligned = false
-                others.forEach { addView(it, look.cellParams(1f)) }
-                addView(strong, look.cellParams(weight))
-            }
-        actions.removeAllViews()
-        actions.addView(row, look.rowParams())
-        caption?.let { actions.addView(look.caption(it).apply { gravity = Gravity.CENTER }, look.rowParams()) }
+        val buttons =
+            listOf(
+                look.cancel(::cancel),
+                look.chip(context.getString(R.string.save), ::save, Look.Kind.STRONG),
+            )
+        arrange(buttons, edit.caption, wide)
     }
 
     // Where the mark is: a tap enters draw mode, and the new spot waits for Save; cancelling keeps the old one.
@@ -304,7 +348,7 @@ internal class MarkerPopup(
             } else {
                 context.getString(R.string.edit_moved, context.getString(R.string.metres, at.distanceTo(to).toInt()))
             }
-        return look.lineRow("$TARGET  $text", to != null, ::move, compact = true)
+        return look.lineRow("$TARGET  $text", to != null, ::move)
     }
 
     private fun move() {
@@ -364,70 +408,13 @@ internal class MarkerPopup(
         render()
     }
 
-    /** Whether the state is the item's own, a position's, a line's or an area's, rather than its symbol's. */
-    private fun graphical(): Boolean = kind.catalogue != null || editing?.shape == true
-
-    private var status: Status
-        get() = if (graphical()) graphicStatus else symbol.status
-        set(value) {
-            if (graphical()) graphicStatus = value else symbol = symbol.copy(status = value)
+    private fun setStatus(status: Status) =
+        set {
+            if (kind.catalogue != null) graphicStatus = status else symbol = symbol.copy(status = status)
         }
 
-    /** Whether the popup asks what the unit is doing: someone else's units, people, vehicles and drones. */
-    private fun acts(): Boolean = kind == Kind.UNIT && editing?.shape != true && !own() && !symbol.isControl
-
-    /**
-     * The state, and what the unit is doing where that is asked, behind one pill: "Present ›", or "Present" over
-     * "Moving ›".
-     */
-    private fun statusPill(): View {
-        val doing = activity?.takeIf { acts() }?.let(labels::activity)
-        return look.pill(listOfNotNull(labels.status(status), doing).joinToString("\n") + " ›", ::chooseStatus)
-    }
-
-    /**
-     * The state, and what the unit is doing where that is asked, on a sheet over the popup: a tap on either sets it and
-     * closes the sheet; a tap on the activity set clears it.
-     */
-    private fun chooseStatus() {
-        lateinit var sheet: Dialog
-        val done = { change: () -> Unit ->
-            sheet.dismiss()
-            set(change)
-        }
-        val body = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        val states = Status.entries.map { labels.status(it) to Look.LIGHT }
-        body.addView(
-            // Toggles only to hear a tap on the state set, which closes the sheet; a state is never cleared.
-            look.segmented(states, Status.entries.indexOf(status), toggles = true) { i ->
-                val picked = Status.entries[i]
-                if (picked == status) sheet.dismiss() else done { status = picked }
-            },
-        )
-        if (acts()) {
-            val doing = Activity.entries.map { labels.activity(it) to Look.LIGHT }
-            body.addView(
-                look.segmented(doing, Activity.entries.indexOf(activity), toggles = true) { i ->
-                    done { activity = Activity.entries[i].takeIf { it != activity } }
-                },
-                look.rowParams(),
-            )
-        }
-        sheet = look.sheet(body, WIDTH_DP, context.getString(R.string.status)) // the popup's, so knobs keep their width
-    }
-
-    /** Its size and state, then its modifiers and equipment, into [left] and [right]; the symbol's tile. */
-    private fun renderUnit(
-        left: MutableList<View>,
-        right: MutableList<View>,
-    ): View {
-        // The size mark, as APP-6 draws it: an echelon, or how many on equipment and air; hidden, but kept, without one.
-        val mark = if (symbol.set.sizing == Sizing.COUNT) labels.count(symbol.count) else labels.size(symbol.echelon)
-        left +=
-            look.pill(mark.ifEmpty { context.getString(R.string.size) }, ::chooseSize, muted = mark.isEmpty(), mark = true).apply {
-                visibility = if (symbol.set.sizing != Sizing.NONE) View.VISIBLE else View.INVISIBLE
-            }
-        right += statusPill()
+    /** Modifiers, the symbol and its equipment. */
+    private fun renderUnit(middle: LinearLayout) {
         val set = symbol.modifiers.joinToString(" · ", transform = labels::modifierShort)
         val modifiers =
             look.cell(
@@ -436,7 +423,6 @@ internal class MarkerPopup(
                 ::chooseModifiers,
                 selected = set.isNotEmpty(),
                 lines = MODIFIER_LINES, // up to five short words: the indicators, then a sector modifier in each sector
-                compact = true,
             )
         modifiers.visibility = if (symbol.offered.isNotEmpty()) View.VISIBLE else View.INVISIBLE
         val kitValue = equipment?.let(labels::equipment) ?: ownType
@@ -447,26 +433,19 @@ internal class MarkerPopup(
                 ::chooseEquipment,
                 selected = kitValue != null,
                 lines = EQUIPMENT_LINES, // "Tila-auto / bussi" whole
-                compact = true,
             )
         kit.visibility = if (symbol.isControl) View.INVISIBLE else View.VISIBLE
-        left += modifiers
-        right += kit
-        return look.tile(symbol.sidc, "${label()} ›", ICON_DP, hero = true, onClick = ::pickSymbol)
+        middle.addView(modifiers, look.cellParams(1f))
+        middle.addView(look.tile(symbol.sidc, "${label()} ›", ICON_DP, hero = true, onClick = ::pickSymbol), look.cellParams(1.3f))
+        middle.addView(kit, look.cellParams(1f))
     }
 
-    /**
-     * A post's view all round, a fighting or firing position's firing area, or a patrol line's colour, and its state,
-     * into [left] and [right]; the item's tile.
-     */
-    private fun renderPosition(
-        left: MutableList<View>,
-        right: MutableList<View>,
-    ): View {
+    /** A post's view all round, a fighting or firing position's firing area, or a patrol line's colour; and the item. */
+    private fun renderPosition(middle: LinearLayout) {
         val fires = graphic.firingArea
         val view =
             if (graphic.coloured && own()) {
-                look.cell(context.getString(R.string.colour), SWATCH, ::chooseColour, tint = colour, compact = true)
+                look.cell(context.getString(R.string.colour), SWATCH, ::chooseColour, tint = colour)
             } else {
                 look.cell(
                     context.getString(if (fires) R.string.firing_area else R.string.sight),
@@ -479,13 +458,12 @@ internal class MarkerPopup(
                     },
                     { set { sight = !sight } },
                     selected = sight,
-                    compact = true,
                 )
             }
         view.visibility = if (graphic.sees || fires || (graphic.coloured && own())) View.VISIBLE else View.INVISIBLE
-        left += view
-        right += statusPill()
-        return graphicTile(graphic, hero = true, onClick = ::pickSymbol)
+        middle.addView(view, look.cellParams(1f))
+        middle.addView(graphicTile(graphic, hero = true, onClick = ::pickSymbol), look.cellParams(1.3f))
+        middle.addView(Space(context), look.cellParams(1f)) // a plain View would take every pixel offered
     }
 
     /**
@@ -802,10 +780,11 @@ internal class MarkerPopup(
                     }
                 body.addView(look.grid(toggles, MODIFIER_COLUMNS), look.rowParams())
             }
-            body.addView(look.chip(context.getString(R.string.ok), { sheet.dismiss() }, Look.Kind.QUIET), look.rowParams())
         }
         fill()
-        sheet = look.sheet(body, CHOICE_WIDTH_DP, context.getString(R.string.modifiers))
+        // On a phone on its side the toggles scroll; OK stays on screen.
+        val ok = look.chip(context.getString(R.string.ok), { sheet.dismiss() }, Look.Kind.QUIET).apply { layoutParams = look.rowParams() }
+        sheet = look.sheet(look.pinned(body, ok), CHOICE_WIDTH_DP, context.getString(R.string.modifiers))
     }
 
     /**
@@ -1156,10 +1135,9 @@ internal class MarkerPopup(
         const val GRAPHIC_COLUMNS = 3
         const val TILE_DP = 40
         const val WIDTH_DP = 400
+        const val WIDE_DP = 800 // on its side: two columns, each as wide as the popup upright
         const val CHOICE_WIDTH_DP = 360
-        const val ICON_DP = 52
-        const val STRONG_WEIGHT = 2f // Place as wide as Cancel and MGRS
-        const val SHAPE_SAVE_WEIGHT = 1.25f // still the widest, and "Anticipated ›" fits whole beside it
+        const val ICON_DP = 64
         const val SIZE_ICON_DP = 40
         const val SIZE_COLUMNS = 3 // nine sizes, three by three
         const val QUICK_COUNTS = 9
@@ -1167,7 +1145,6 @@ internal class MarkerPopup(
         const val MODIFIER_COLUMNS = 2
         const val MODIFIER_LINES = 3
         const val EQUIPMENT_LINES = 2
-        const val UNIT_LINES = 2 // "Valitse yksikkösi", or a long callsign, whole
         const val NAME_MAX = 24
         const val MAX_PEOPLE = 11 // and "…": six rows
         const val NONE = "—"

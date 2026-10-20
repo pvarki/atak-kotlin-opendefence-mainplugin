@@ -118,7 +118,6 @@
     <string name="search_symbols">Hae merkkiä</string>
     <string name="search_unit_types">Hae, esim. pion, tied</string>
     <string name="other_type">Muu tyyppi tai haku…</string>
-    <string name="status">Tila</string>
     <string name="status_anticipated">Ennakoitu</string>
     <string name="status_present">Todettu</string>
     <string name="status_destroyed">Tuhottu</string>

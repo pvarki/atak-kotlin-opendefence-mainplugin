@@ -24,6 +24,8 @@ What ODMain does today, then what is in progress and planned. Nothing is release
 - **After placing:** a card with Undo, Edit and Send to…. A mark you have not sent says NOT SENT in yellow.
 - **Map labels:** a second line under each mark with its age, Stale, where it went (NOT SENT, Sent to a role, Local
   or Feed) and who made it.
+- **Landscape:** the Enemy and Friendly popup keeps every control at full size, in two columns, with Cancel, MGRS and
+  Place in its header.
 
 ## Sharing
 
@@ -68,7 +70,6 @@ What ODMain does today, then what is in progress and planned. Nothing is release
 
 ## In progress
 
-- A shorter Enemy and Friendly popup: status and activity behind one button, and smaller secondary controls.
 - Inbox fixes.
 - CASEVAC requests as Inbox arrivals.
 

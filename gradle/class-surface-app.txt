@@ -41,8 +41,12 @@ android/content/SharedPreferences.getString
 android/content/SharedPreferences.getStringSet
 android/content/res/ColorStateList
 android/content/res/ColorStateList.valueOf
+android/content/res/Configuration
+android/content/res/Configuration.screenWidthDp
+android/content/res/Configuration.smallestScreenWidthDp
 android/content/res/Resources
 android/content/res/Resources.getBoolean
+android/content/res/Resources.getConfiguration
 android/content/res/Resources.getDisplayMetrics
 android/content/res/Resources.getQuantityString
 android/graphics/Bitmap
@@ -186,18 +190,16 @@ android/view/VelocityTracker.recycle
 android/view/View
 android/view/View$MeasureSpec
 android/view/View$MeasureSpec.getMode
+android/view/View$MeasureSpec.getSize
 android/view/View$OnClickListener
 android/view/View$OnKeyListener
 android/view/View.<init>
 android/view/View.animate
 android/view/View.canScrollVertically
 android/view/View.getHeight
+android/view/View.getLayoutParams
 android/view/View.getLeft
 android/view/View.getLocalVisibleRect
-android/view/View.getMeasuredHeight
-android/view/View.getMinimumHeight
-android/view/View.getPaddingLeft
-android/view/View.getPaddingRight
 android/view/View.getParent
 android/view/View.getRootView
 android/view/View.getTop
@@ -213,8 +215,7 @@ android/view/View.setAlpha
 android/view/View.setBackground
 android/view/View.setClickable
 android/view/View.setContentDescription
-android/view/View.setMinimumHeight
-android/view/View.setPadding
+android/view/View.setLayoutParams
 android/view/View.setTranslationY
 android/view/View.setVisibility
 android/view/ViewConfiguration
@@ -224,10 +225,13 @@ android/view/ViewConfiguration.getScaledTouchSlop
 android/view/ViewGroup
 android/view/ViewGroup$LayoutParams
 android/view/ViewGroup$LayoutParams.<init>
+android/view/ViewGroup$MarginLayoutParams
+android/view/ViewGroup$MarginLayoutParams.bottomMargin
+android/view/ViewGroup$MarginLayoutParams.topMargin
+android/view/ViewGroup$MarginLayoutParams.width
 android/view/ViewGroup.addView
 android/view/ViewGroup.getChildAt
 android/view/ViewGroup.getChildCount
-android/view/ViewGroup.getMeasuredHeight
 android/view/ViewGroup.getScrollX
 android/view/ViewGroup.getScrollY
 android/view/ViewGroup.getWidth
@@ -258,6 +262,7 @@ android/widget/Button.setContentDescription
 android/widget/Button.setElevation
 android/widget/Button.setEllipsize
 android/widget/Button.setGravity
+android/widget/Button.setLayoutParams
 android/widget/Button.setMaxLines
 android/widget/Button.setMinHeight
 android/widget/Button.setMinWidth
@@ -285,7 +290,6 @@ android/widget/EditText.setHorizontallyScrolling
 android/widget/EditText.setImeOptions
 android/widget/EditText.setInputType
 android/widget/EditText.setMaxLines
-android/widget/EditText.setMinHeight
 android/widget/EditText.setMinLines
 android/widget/EditText.setOnEditorActionListener
 android/widget/EditText.setPadding
@@ -295,7 +299,6 @@ android/widget/EditText.setSingleLine
 android/widget/EditText.setText
 android/widget/EditText.setTextColor
 android/widget/EditText.setTextSize
-android/widget/EditText.setTypeface
 android/widget/FrameLayout
 android/widget/FrameLayout$LayoutParams
 android/widget/FrameLayout$LayoutParams.<init>
@@ -306,7 +309,9 @@ android/widget/FrameLayout.<init>
 android/widget/FrameLayout.addView
 android/widget/FrameLayout.getContext
 android/widget/FrameLayout.getParent
+android/widget/FrameLayout.onConfigurationChanged
 android/widget/FrameLayout.onDraw
+android/widget/FrameLayout.onMeasure
 android/widget/FrameLayout.onSizeChanged
 android/widget/FrameLayout.performClick
 android/widget/FrameLayout.setBackgroundColor
@@ -323,6 +328,7 @@ android/widget/ImageView.setScaleType
 android/widget/LinearLayout
 android/widget/LinearLayout$LayoutParams
 android/widget/LinearLayout$LayoutParams.<init>
+android/widget/LinearLayout$LayoutParams.bottomMargin
 android/widget/LinearLayout$LayoutParams.gravity
 android/widget/LinearLayout$LayoutParams.setMarginEnd
 android/widget/LinearLayout$LayoutParams.setMarginStart
@@ -336,7 +342,6 @@ android/widget/LinearLayout.getContext
 android/widget/LinearLayout.getParent
 android/widget/LinearLayout.indexOfChild
 android/widget/LinearLayout.onConfigurationChanged
-android/widget/LinearLayout.onMeasure
 android/widget/LinearLayout.onWindowFocusChanged
 android/widget/LinearLayout.removeAllViews
 android/widget/LinearLayout.removeView
@@ -348,6 +353,7 @@ android/widget/LinearLayout.setMinimumHeight
 android/widget/LinearLayout.setOnClickListener
 android/widget/LinearLayout.setOrientation
 android/widget/LinearLayout.setPadding
+android/widget/LinearLayout.setVisibility
 android/widget/RelativeLayout
 android/widget/ScrollView
 android/widget/ScrollView.<init>
@@ -356,6 +362,7 @@ android/widget/ScrollView.getHeight
 android/widget/ScrollView.post
 android/widget/ScrollView.scrollTo
 android/widget/ScrollView.setMinimumHeight
+android/widget/ScrollView.setScrollbarFadingEnabled
 android/widget/ScrollView.smoothScrollTo
 android/widget/Space
 android/widget/Space.<init>
@@ -495,6 +502,7 @@ com/atakmap/android/maps/MapView.getMapView
 com/atakmap/android/maps/MapView.getMaxActionBarHeight
 com/atakmap/android/maps/MapView.getParent
 com/atakmap/android/maps/MapView.getRenderer3
+com/atakmap/android/maps/MapView.getResources
 com/atakmap/android/maps/MapView.getRootGroup
 com/atakmap/android/maps/MapView.getSelfMarker
 com/atakmap/android/maps/MapView.getWidth
