@@ -40,7 +40,7 @@ data class Offer(
         require(isProvider(provider)) { "not a provider id" }
         require(ConfigText.isLabel(label) && (labelFi == null || ConfigText.isLabel(labelFi))) { "not a label" }
         require(ConfigText.isLabel(app) && app.length <= MAX_APP) { "not an app name" }
-        require(NetText.fold(app) !in OWN_NAMES) { "ODMain's own name" }
+        require(NetText.reserved(app) !in OWN_NAMES) { "ODMain's own name" }
         require(accepts.isNotEmpty()) { "takes no marks" }
         require(roles.all(::isRole) && roles.joinToString(",").length <= HandoffApi.MAX_VALUE) { "not ATAK roles" }
         require(version in 1..HandoffApi.MAX_VERSION) { "not an API version" }
@@ -63,8 +63,8 @@ data class Offer(
         private const val MAX_PROVIDER = 48
         private val PROVIDER = Regex("[a-z][a-z0-9_]*(\\.[a-z0-9_]+){2,}")
 
-        // ODMain's own names, as lookalikes compare: an app named like them could pose as ODMain's own rows.
-        private val OWN_NAMES = setOf("ODMain", "OpenDefence Main").mapTo(HashSet(), NetText::fold)
+        // ODMain's own names, as reserved names compare: an app named like them could pose as ODMain's own rows.
+        private val OWN_NAMES = setOf("ODMain", "OpenDefence Main").mapTo(HashSet(), NetText::reserved)
 
         fun isProvider(text: String): Boolean = text.length <= MAX_PROVIDER && PROVIDER.matches(text)
 

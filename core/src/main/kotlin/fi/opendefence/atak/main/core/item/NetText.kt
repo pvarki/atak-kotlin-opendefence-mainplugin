@@ -2,6 +2,7 @@ package fi.opendefence.atak.main.core.item
 
 import fi.opendefence.atak.main.core.config.ConfigText
 import fi.opendefence.atak.main.core.send.Feed
+import java.text.Normalizer
 import java.util.Locale
 
 /**
@@ -47,8 +48,8 @@ object NetText {
     /**
      * Whether the feed name [name] may be shown, in the Inbox and in Send to…: [isText], which holds [Feed.isName]; no
      * letters from two of the Latin, Cyrillic and Greek scripts; none of ODMain's own source words, Direct and Local in
-     * English or Finnish, as they [fold], so a feed item never reads as one that came straight here; and no lookalike
-     * of a [known] feed, a name that [fold]s like one but is not exactly it.
+     * English or Finnish, as [reserved] reads them, so a feed item never reads as one that came straight here; and no
+     * lookalike of a [known] feed, a name that [fold]s like one but is not exactly it.
      */
     fun isFeedName(
         name: String,
@@ -56,7 +57,7 @@ object NetText {
     ): Boolean {
         if (!isText(name, Feed.MAX_NAME) || mixesScripts(name)) return false
         val folded = fold(name)
-        if (folded in SOURCE_WORDS) return false
+        if (reserved(name) in SOURCE_WORDS) return false
         if (name in known) return true
         return known.none { fold(it) == folded }
     }
@@ -84,6 +85,25 @@ object NetText {
             if (!c.isWhitespace() && !isHidden(c)) key.append(latin(c))
         }
         return key.toString().lowercase(Locale.ROOT)
+    }
+
+    /**
+     * A name as ODMain's reserved-name checks compare it, whole, never shown: stricter than [fold], which it starts
+     * from. Then compatibility-decomposed (NFKD); a dotted or dotless i, an l and a 1 taken as i, and a 0 as o; and
+     * every character but an ASCII letter or digit dropped, combining marks and letters drawn as punctuation with them,
+     * as every reserved name is ASCII. `Direct.`, `D i r e c t`, `Dírect`, `DİRECT` and `DlRECT` all read `direct`;
+     * `Directorate` does not.
+     */
+    fun reserved(name: String): String {
+        val key = StringBuilder(name.length)
+        for (c in Normalizer.normalize(fold(name), Normalizer.Form.NFKD)) {
+            when (val letter = latin(c).lowercaseChar()) {
+                DOTLESS_I, 'l', '1' -> key.append('i')
+                '0' -> key.append('o')
+                in 'a'..'z', in '0'..'9' -> key.append(letter)
+            }
+        }
+        return key.toString()
     }
 
     /**
@@ -181,6 +201,7 @@ object NetText {
     private enum class Script { LATIN, CYRILLIC, GREEK }
 
     private const val FULLWIDTH = 0xFEE0
+    private const val DOTLESS_I = '\u0131'
 
     // Cyrillic and Greek letters drawn like a Latin one, each beside the Latin letter it reads as, by code point.
     private val LIKE_LATIN: Map<Char, Char> =
@@ -255,6 +276,6 @@ object NetText {
             '\u03F3' to 'j',
         )
 
-    // ODMain's own source words, as names fold: after LIKE_LATIN, which the fold reads.
-    private val SOURCE_WORDS = setOf("Direct", "Suoraan", "Local", "Paikallinen").mapTo(HashSet(), ::fold)
+    // ODMain's own source words, as [reserved] reads them: after LIKE_LATIN, which it reads.
+    private val SOURCE_WORDS = setOf("Direct", "Suoraan", "Local", "Paikallinen").mapTo(HashSet(), ::reserved)
 }

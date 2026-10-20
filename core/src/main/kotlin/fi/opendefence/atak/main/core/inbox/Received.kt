@@ -170,6 +170,13 @@ object Received {
         return lines
     }
 
+    /**
+     * When the marks of a line's [rows], each as Received last held it, were all removed: the last removal, the line
+     * then read and greyed as a removed row is; null while any is not.
+     */
+    fun removedAt(rows: List<ReceivedRow>): Long? =
+        rows.takeIf { it.isNotEmpty() && it.all { r -> r.edit == FeedEdit.REMOVED } }?.maxOf { it.item?.goneAt ?: it.since }
+
     /** The unit chips over [rows]: each reporting unit, by its newest row, then [OTHERS] when a row has no known unit. */
     fun units(rows: List<ReceivedRow>): List<String> {
         val units = rows.mapNotNull { it.unit }.distinct()

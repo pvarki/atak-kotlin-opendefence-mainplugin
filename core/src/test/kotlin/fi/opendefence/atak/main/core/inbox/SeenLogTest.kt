@@ -42,7 +42,7 @@ class SeenLogTest {
         assertEquals("ENEMY PLATOON NEAR THE \u2026", long?.title)
         assertEquals(SeenLog.MAX_LABEL, long?.title?.length)
         assertNull(log.seen("u2", t0, title = "ENEMY PLATOON NEAR THE BRIDGE\u202E")?.title, "refused past the cut")
-        assertNull(log.seen("u3", t0, title = "A".repeat(SeenLog.MAX_TAKEN + 1))?.title, "over the longest taken")
+        assertNull(log.seen("u3", t0, title = "A".repeat(Display.MAX_TAKEN + 1))?.title, "over the longest taken")
     }
 
     @Test

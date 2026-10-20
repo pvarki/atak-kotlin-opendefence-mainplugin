@@ -12,14 +12,18 @@ import kotlin.math.roundToLong
 /** How the Inbox shows a report's untrusted text and its numbers. `:app` adds the words, in the user's language. */
 object Display {
     const val MAX_TITLE = 24
+
+    /** The longest name [label] checks whole, before it is cut to [MAX_TITLE]. */
+    const val MAX_TAKEN = 64
     private const val ELLIPSIS = "…"
     private const val KM = 1_000.0
 
     /**
-     * A row's title: the mark's [name] without its placing stamp when [NetText] lets it show, else [typeLabel]; then
-     * ×[count] for more than one, or the [count] before it where the name shows it so, as an air mark's does (`3× FPV`);
-     * ellipsised at [MAX_TITLE]. A name with bidi overrides, control characters, a line separator, stacked marks or 2000
-     * characters is refused, so the type shows instead. Never HTML.
+     * A row's title: the mark's [name] without its placing stamp as [label] shows it, else [typeLabel]; then ×[count]
+     * for more than one, or the [count] before it, as an air mark's (`3× FPV`), where the name shows it so or the two
+     * do not fit [MAX_TITLE] together, so a long name's cut never takes the count; ellipsised at [MAX_TITLE]. A name
+     * with bidi overrides, control characters, a line separator, stacked marks or over [MAX_TAKEN] characters is
+     * refused, so the type shows instead. Never HTML.
      */
     fun title(
         name: String?,
@@ -28,15 +32,22 @@ object Display {
     ): String {
         val rest = name?.let { splitStamp(it).second }
         val before = count?.takeIf { rest != null && titleCount(rest) == it } // shown once, where the name has it
-        val shown = NetText.shown(if (before != null) rest?.let(::withoutCount) else rest, MAX_TITLE) ?: typeLabel
+        val shown = label(if (before != null) rest?.let(::withoutCount) else rest) ?: typeLabel
         val text =
             when {
                 before != null -> withCount(shown, before)
-                count != null && count > 1 -> "$shown ×$count"
+                count != null && count > 1 -> "$shown ×$count".takeIf { it.length <= MAX_TITLE } ?: withCount(shown, count)
                 else -> shown
             }
         return ellipsised(text, MAX_TITLE)
     }
+
+    /**
+     * A name as a title keeps it, the Inbox's rows and card and the seen log alike, so they never differ: when [NetText]
+     * lets it show in [MAX_TAKEN] characters, cut to [MAX_TITLE] with an ellipsis; else null.
+     */
+    fun label(name: String?): String? =
+        name?.let { NetText.shown(it, MAX_TAKEN) }?.let { NetText.shown(ellipsised(it, MAX_TITLE), MAX_TITLE) }
 
     /** [text] cut to [max] characters with an ellipsis, never through a character outside the Basic Multilingual Plane. */
     fun ellipsised(

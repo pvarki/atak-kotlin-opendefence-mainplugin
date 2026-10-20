@@ -25,6 +25,7 @@ java/lang/Character.isHighSurrogate
 java/lang/Character.isISOControl
 java/lang/Character.isLetterOrDigit
 java/lang/Character.isLowSurrogate
+java/lang/Character.toLowerCase
 java/lang/Character.valueOf
 java/lang/Comparable
 java/lang/Comparable.compareTo
@@ -110,6 +111,10 @@ java/nio/charset/CharsetDecoder.onMalformedInput
 java/nio/charset/CharsetDecoder.onUnmappableCharacter
 java/nio/charset/CodingErrorAction
 java/nio/charset/CodingErrorAction.REPORT
+java/text/Normalizer
+java/text/Normalizer$Form
+java/text/Normalizer$Form.NFKD
+java/text/Normalizer.normalize
 java/util/ArrayList
 java/util/ArrayList.<init>
 java/util/ArrayList.add

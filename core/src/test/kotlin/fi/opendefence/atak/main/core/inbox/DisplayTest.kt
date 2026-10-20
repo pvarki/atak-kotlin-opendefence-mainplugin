@@ -4,6 +4,7 @@ import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
 
 class DisplayTest {
     private val fi = Locale.forLanguageTag("fi-FI")
@@ -20,7 +21,8 @@ class DisplayTest {
         assertEquals("3× Lancet", Display.title("171242OCT26-3× Lancet", "UAV", 3))
         assertEquals("T-72 ×3", Display.title("171242OCT26-T-72", "Tank", 3))
         assertEquals("3× " + "N".repeat(20) + "…", Display.title("171242OCT26-3× " + "N".repeat(24), "UAV", 3))
-        assertEquals("3× UAV", Display.title("171242OCT26-3× " + "N".repeat(25), "UAV", 3))
+        assertEquals("3× " + "N".repeat(20) + "…", Display.title("171242OCT26-3× " + "N".repeat(25), "UAV", 3))
+        assertEquals("3× UAV", Display.title("171242OCT26-3× " + "N".repeat(65), "UAV", 3))
         assertEquals("2× Lancet ×3", Display.title("171242OCT26-2× Lancet", "UAV", 3), "another count is the name's")
     }
 
@@ -53,8 +55,24 @@ class DisplayTest {
     fun `the title is ellipsised at 24 characters`() {
         val title = Display.title("A".repeat(24), "Tank", 12)
         assertEquals(24, title.length)
-        assertEquals("A".repeat(23) + "…", title)
+        assertEquals("12× " + "A".repeat(19) + "…", title, "the count first, where it would not fit after")
+        assertEquals("A".repeat(20) + " ×3", Display.title("A".repeat(20), "Tank", 3), "after, where it fits")
         assertEquals("A".repeat(24), Display.title("A".repeat(24), "Tank", null))
+    }
+
+    @Test
+    fun `a title NetText lets show in 64 characters is cut to 24, as the seen log keeps it`() {
+        val name = "171242OCT26-ENEMY PLATOON NEAR THE BRIDGE"
+        assertEquals("ENEMY PLATOON NEAR THE …", Display.title(name, "Enemy", null))
+        assertEquals("ENEMY PLATOON NEAR THE …", Display.label("ENEMY PLATOON NEAR THE BRIDGE"))
+        assertEquals("4× T-72 COLUMN EAST OF …", Display.title("171242OCT26-T-72 COLUMN EAST OF RIVER", "Tank", 4), "the count first")
+        val log = SeenLog()
+        val entry = log.arrived(SeenKind.NEW, "u1", "a-h-G", name, null, unread = true, now = 1_000L)
+        assertEquals(Display.title(name, "Enemy", null), entry?.title, "the row and the seen log alike")
+        assertEquals("A".repeat(23) + "…", Display.title("A".repeat(Display.MAX_TAKEN), "Tank", null))
+        assertEquals("Tank", Display.title("A".repeat(Display.MAX_TAKEN + 1), "Tank", null), "over the longest taken")
+        assertEquals("Enemy", Display.title("ENEMY PLATOON NEAR THE BRIDGE\u202E", "Enemy", null), "refused past the cut")
+        assertNull(Display.label(null))
     }
 
     @Test

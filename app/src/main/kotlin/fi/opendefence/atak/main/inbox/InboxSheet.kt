@@ -274,7 +274,7 @@ internal class InboxSheet(
     // The NEW strip, its number the badge's: what that counts, unread close enemies first, outlined in red, then the
     // newest of any kind, at most [UnreadOrder.TILES] tiles, the catch-up fold's last and '+n' for the rest. None while
     // nothing is unread. A tile with nothing to show is muted and does nothing, as its row is. A number that falls to 0
-    // while the sheet is open goes, its tiles staying: never 'New · 0' or '+0'.
+    // while the sheet is open goes, its tiles staying: never 'New · 0'; '+n', the last tile, goes with nothing behind it.
     private fun strip(
         list: LinearLayout,
         arrived: List<ReceivedRow>,
@@ -306,26 +306,26 @@ internal class InboxSheet(
         }
         if (strip.more > 0) {
             val skip = strip.tiles.mapTo(HashSet()) { it.key }
-            views.add(look.tile("", moreWords(strip.more), TILE_DP) { more(skip) }.also { moreTile = it })
+            views.add(look.tile("", context.getString(R.string.inbox_new_more, strip.more), TILE_DP) { more(skip) }.also { moreTile = it })
         }
         list.addView(look.grid(views, UnreadOrder.TILES), look.rowParams())
     }
 
-    // The strip's number and '+n' as the badge counts now, with [arrived] Received's rows; its tiles stay.
+    // The strip's number and '+n' as the badge counts now, with [arrived] Received's rows; its tiles stay, and '+n', the
+    // last, hides in place while it counts none, so no other tile moves.
     private fun recount(arrived: List<ReceivedRow>) {
         val built = strip ?: return
         val strip = UnreadOrder.recount(built, UnreadOrder.badged(watcher.inbox, watcher.feeds, arrived), watcher.feeds.foldUnseen)
         newHeading?.text = newWords(strip.count)
-        moreTile?.let { look.relabel(it, moreWords(strip.more)) }
+        moreTile?.let {
+            look.relabel(it, context.getString(R.string.inbox_new_more, strip.more))
+            it.visibility = if (strip.more > 0) View.VISIBLE else View.INVISIBLE
+        }
     }
 
     // The strip's heading: 'New · n', the badge's number, or 'New' once the badge counts none.
     private fun newWords(count: Int): String =
         if (count > 0) context.getString(R.string.inbox_new, count) else context.getString(R.string.inbox_new_none)
-
-    // The last tile's words: '+n', what the badge counts that no tile shows, or '+' once that is none.
-    private fun moreWords(count: Int): String =
-        if (count > 0) context.getString(R.string.inbox_new_more, count) else context.getString(R.string.inbox_new_more_none)
 
     // A tile's words: how far a report in a band is, else where the item came from, Received's word for it first; then
     // how old it is. Gone from the map, only how long ago, as its row says.

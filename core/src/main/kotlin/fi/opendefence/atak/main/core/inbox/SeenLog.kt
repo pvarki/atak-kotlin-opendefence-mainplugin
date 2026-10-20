@@ -107,9 +107,9 @@ class SeenLog(
 
     /**
      * A mark another phone sent reached this map directly at [now]: [kind] as the Inbox read it, its [cotType], its
-     * [title] after its placing stamp when [NetText] lets it show in [MAX_TAKEN] characters, cut to [MAX_LABEL] as the
-     * author is, its [author] when NetText lets it show in [MAX_LABEL], and [unread] unless it is a removal. The entry
-     * it made or merged into, or null for a malformed uid.
+     * [title] after its placing stamp as a row's title keeps it ([Display.label]), its [author] when [NetText] lets it
+     * show in [MAX_LABEL], and [unread] unless it is a removal. The entry it made or merged into, or null for a
+     * malformed uid.
      */
     fun arrived(
         kind: SeenKind,
@@ -132,9 +132,7 @@ class SeenLog(
                 kind,
                 uid,
                 cotType?.takeIf(::isCotType) ?: old?.cotType,
-                title
-                    ?.let { NetText.shown(splitStamp(it).second, MAX_TAKEN) }
-                    ?.let { NetText.shown(Display.ellipsised(it, MAX_LABEL), MAX_LABEL) } ?: old?.title,
+                title?.let { Display.label(splitStamp(it).second) } ?: old?.title,
                 NetText.shown(author, MAX_LABEL) ?: old?.author,
                 read = (old?.read ?: true) && (!unread || kind == SeenKind.REMOVED),
                 count = minOf((old?.count ?: 0) + 1, MAX_COUNT),
@@ -216,9 +214,6 @@ class SeenLog(
 
         /** The longest title or author kept, as a row's title shows it. */
         const val MAX_LABEL = Display.MAX_TITLE
-
-        /** The longest title NetText checks whole, before it is cut to [MAX_LABEL]. */
-        const val MAX_TAKEN = 64
         const val MERGE_MS = 10 * 60_000L
         const val MAX_GAPS = 64
 

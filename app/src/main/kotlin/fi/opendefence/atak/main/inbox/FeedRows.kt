@@ -1,6 +1,7 @@
 package fi.opendefence.atak.main.inbox
 
 import android.content.Context
+import android.graphics.Color
 import android.view.View
 import android.widget.LinearLayout
 import fi.opendefence.atak.main.R
@@ -169,7 +170,8 @@ internal class FeedRows(
 
     /**
      * One line of Received in [parent]: a row, or a burst ([Received.lines]), which a tap opens in place into its rows.
-     * A close enemy's row ([close]) is outlined in red.
+     * A close enemy's row ([close]) is outlined in red. A burst whose marks were all removed greys and reads as a
+     * removed row does.
      */
     fun line(
         parent: LinearLayout,
@@ -195,15 +197,24 @@ internal class FeedRows(
                 .orEmpty()
         item.title.text = context.resources.getQuantityString(R.plurals.received_burst, rows.size, sender, rows.size)
         val span = listOf(clock(rows.last().since), clock(first.since)).distinct().joinToString("–")
+        var held = rows // each row as Received last held it: one that left keeps that
         light {
+            held = held.map { latest?.get(it.key) ?: it }
             val fresh = rows.count(::dot)
             item.dot.visibility = if (fresh > 0) View.VISIBLE else View.INVISIBLE
+            val gone = Received.removedAt(held)
             item.caption.text =
-                listOfNotNull(
-                    text.source(first),
-                    span,
-                    context.resources.getQuantityString(R.plurals.inbox_new_received, fresh, fresh).takeIf { fresh > 0 },
-                ).joinToString(SEPARATOR)
+                if (gone != null) {
+                    text.removed(first, gone, System.currentTimeMillis())
+                } else {
+                    listOfNotNull(
+                        text.source(first),
+                        span,
+                        context.resources.getQuantityString(R.plurals.inbox_new_received, fresh, fresh).takeIf { fresh > 0 },
+                    ).joinToString(SEPARATOR)
+                }
+            item.view.alpha = if (gone != null) GONE else 1f
+            item.title.setTextColor(if (gone != null) Look.MUTED else Color.WHITE)
         }
         return item.view
     }

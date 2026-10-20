@@ -423,7 +423,6 @@
     <string name="inbox_new_none">New</string>
     <string name="inbox_new_caught_up">Caught up\n%1$d</string>
     <string name="inbox_new_more" translatable="false">+%1$d</string>
-    <string name="inbox_new_more_none" translatable="false">+</string>
     <plurals name="inbox_pill_new">
         <item quantity="one">%1$d new · show</item>
         <item quantity="other">%1$d new · show</item>
@@ -494,8 +493,8 @@
     <!-- A feed item whose feed name is refused: from a feed, name not shown. -->
     <string name="inbox_feed">Feed</string>
     <string name="inbox_published_by">published by %1$s</string>
-    <!-- Who wrote it, or changed my mark, in an Inbox or All received row's caption only: short in Finnish, so the
-         source and age fit. -->
+    <!-- Who wrote it, in an Inbox or All received row's caption, so the source and age fit; and who changed, added or
+         removed an item, anywhere: the name alone in Finnish, never 'merkitsijä:', which names who placed it. -->
     <string name="inbox_row_by">by %1$s</string>
     <string name="inbox_row_published_by">published by %1$s</string>
     <string name="inbox_caught_up">Caught up from feeds · %1$d  ›</string>

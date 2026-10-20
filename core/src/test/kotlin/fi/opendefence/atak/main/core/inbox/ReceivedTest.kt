@@ -300,6 +300,54 @@ class ReceivedTest {
     }
 
     @Test
+    fun `a burst whose marks are all removed reads as removed, at the last removal`() {
+        val four = (0 until 4).map { item("a$it", since = t0 - it * minute) }
+        val burst = Received.lines(rows(four), emptySet()).single()
+        assertNull(Received.removedAt(burst), "live")
+        val gone = burst.mapIndexed { i, r -> r.copy(edit = FeedEdit.REMOVED, item = r.item?.copy(goneAt = t0 + i * minute)) }
+        assertNull(Received.removedAt(gone.take(3) + burst.last()), "one still there")
+        assertEquals(t0 + 3 * minute, Received.removedAt(gone))
+        val history = rows(history = listOf(state(recon, listOf(change("h1", t0))))).single()
+        assertEquals(
+            t0 + minute,
+            Received.removedAt(listOf(history.copy(edit = FeedEdit.REMOVED, since = t0 + minute))),
+            "history's own time",
+        )
+        assertNull(Received.removedAt(emptyList()))
+    }
+
+    @Test
+    fun `a freehand line u-d-f-m lists from its lines' points`() {
+        // ATAK 5.6 sends a freehand line as `u-d-f-m`, its event point at 0,0 and each line nested as a `u-d-f` event.
+        // The values are copied by hand from one captured on emulator-5590 (follow-up slice B), as `:core` reads no CoT.
+        // That `:app`'s reader takes these points from ATAK's map item, never the event's 0,0, is checked on the
+        // emulator only.
+        assertTrue(Incoming.isMark("u-d-f-m", "h-e"))
+        val omega = Point(59.7820172, 24.6863168)
+        val line = listOf(Point(59.699592, 24.6014846), Point(59.6811875, 24.7474165))
+        val freehand =
+            Sighting(
+                "d7a8d0da-b306-444e-9386-c9ed47a2439f",
+                null,
+                cotType = "u-d-f-m",
+                points = line,
+                observedAt = t0,
+                receivedAt = t0,
+                title = "Freehand 1",
+            )
+        assertTrue(freehand.shape.valid)
+        val feeds = FeedInbox()
+        feeds.seen(freehand, null, tagged = false, catchUp = false, now = t0)
+        feeds.tick(t0 + FeedInbox.PENDING_MS, { true }, { false })
+        val row = Received.rows(feeds.rows(emptySet()), emptyList(), tags, omega, { false }, names::get, { false }, me).single()
+        assertTrue(row.direct)
+        assertEquals(ReceivedKind.OTHER, row.kind)
+        val metres = row.distance!!
+        assertTrue(metres in 9_000.0..12_000.0, "about 10 km from OMEGA, not 6,600 km to 0,0: $metres")
+        assertTrue(row.bearing!! in 170..200, "south of OMEGA: ${row.bearing}")
+    }
+
+    @Test
     fun `the Inbox leaves out what its bands list, after a close enemy kept its source's rows apart`() {
         val rows = rows((0 until 5).map { item("a$it", since = t0 - it * minute) })
         val keys = { close: Set<String>, listed: Set<String> ->

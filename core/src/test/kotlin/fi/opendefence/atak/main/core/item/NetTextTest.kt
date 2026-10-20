@@ -197,6 +197,61 @@ class NetTextTest {
     }
 
     @Test
+    fun `a source word with punctuation, accents, spacing or a swapped i, l, 1 or 0 is refused, a longer name is not`() {
+        listOf(
+            "Direct.",
+            "${c(0x00B7)}Direct${c(0x00B7)}", // middle dots
+            "${c(0xA78F)}Direct${c(0xA78F)}", // a Latin letter drawn as a middle dot
+            "${c(0x1427)}Direct${c(0x1427)}", // a syllabics letter drawn as a middle dot
+            "Direct${c(0x02BC)}", // a letter drawn as an apostrophe
+            "Direct${c(0x02D0)}", // a letter drawn as a colon
+            "DlRECT", // a lowercase l for a capital I
+            "PAlKALLINEN",
+            "L0CAL", // a zero for an O
+            "Loca1", // a one for an l
+            "D${c(0x00ED)}rect", // an i with an acute, composed
+            "Di${acute}rect", // and decomposed
+            "D${c(0x0130)}RECT", // a dotted capital I
+            "D${c(0x0131)}rect", // a dotless i
+            "D i r e c t",
+            "Suo-raan",
+            "L_O_C_A_L",
+            "P${c(0x00E4)}ikallinen", // an a with a diaeresis
+        ).forEach {
+            assertFalse(NetText.isFeedName(it, emptySet()), "source word: ${codes(it)}")
+            assertFalse(NetText.isFeedName(it, setOf(it)), "even when known: ${codes(it)}")
+        }
+        listOf("Directorate", "Local ops", "Suoraan 2", "Paikallinen ryhmä").forEach { assertTrue(NetText.isFeedName(it, emptySet()), it) }
+    }
+
+    @Test
+    fun `the reserved fold reads case, accents, i, lookalikes, spacing and punctuation alike, and compares whole`() {
+        listOf(
+            "Direct",
+            "Direct.",
+            "${c(0x00B7)}Direct${c(0x00B7)}",
+            "D${c(0x00ED)}rect",
+            "D${c(0x0130)}RECT",
+            "D${c(0x0131)}rect",
+            "D i r e c t",
+            "D${c(0x0456)}rect", // a Cyrillic i
+            c(0xFF24, 0xFF29, 0xFF32, 0xFF25, 0xFF23, 0xFF34), // fullwidth
+            "Direct${c(0x200B)}", // a zero-width space
+            "${c(0xA78F)}Direct${c(0x02BC)}", // letters drawn as punctuation
+            "DlRECT",
+            "D1RECT",
+        ).forEach { assertEquals("direct", NetText.reserved(it), codes(it).toString()) }
+        assertEquals("directorate", NetText.reserved("Directorate"))
+        assertEquals("iocaiops", NetText.reserved("Local ops"), "an l reads as i")
+        assertEquals(NetText.reserved("Local"), NetText.reserved("L0CA1"), "a 0 as o, a 1 as i")
+        assertEquals("odmain", NetText.reserved("${c(0x00D3)}D Main"))
+        assertEquals("opendefencemain", NetText.reserved("Open D${c(0x00E9)}fence-Main"))
+        assertEquals("", NetText.reserved("${c(0x00B7)}.$acute"))
+        assertEquals("recon", NetText.fold("RECON"), "the display fold keeps its own rules")
+        assertEquals("d${c(0x00ED)}rect.", NetText.fold("D${c(0x00ED)}rect."), "and keeps accents and punctuation")
+    }
+
+    @Test
     fun `a name drawn like a known feed in another script is a lookalike`() {
         val known = setOf("OBS", "ABC", "RECON", "KILO", "NATO")
         listOf(

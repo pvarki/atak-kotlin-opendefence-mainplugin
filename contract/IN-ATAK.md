@@ -88,8 +88,9 @@ One message per topic.
 
 `ids` names each identity once: `h` hostile, `u` unknown, `n` neutral, `f` friend. `roles` names each role once, as
 ATAK spells it, with no space around a comma; it only gates what ODMain shows, and is not access control. `app` is
-never ODMain's own name: ODMain drops an offer whose `app` reads as `ODMain` or `OpenDefence Main`, in any case or
-spacing, or with lookalike letters.
+never ODMain's own name: ODMain drops an offer whose `app` reads as `ODMain` or `OpenDefence Main`, in any case,
+spacing or punctuation, with accents, letters drawn as punctuation, a dotted or dotless i, an l or a 1 for an I, a 0
+for an O, or lookalike letters, compared whole (`ODMain Maps` is allowed).
 
 Send to… is ODMain's menu on the radial and on the after-place card. A `where=send` row shows `app` beside the label,
 e.g. `To Element · ODMatrix`. `symbol` and `ids` stay required with `where=send`: an ODMain from before `where`, which

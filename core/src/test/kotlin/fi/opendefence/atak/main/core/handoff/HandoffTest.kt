@@ -75,6 +75,14 @@ class HandoffTest {
                 { offer.copy(app = "od main") },
                 { offer.copy(app = "\u041EDMain") }, // a Cyrillic O
                 { offer.copy(app = "OpenDefence Main") },
+                { offer.copy(app = "\u00D3DMain") }, // an O with an acute
+                { offer.copy(app = "OD\u00B7Main") },
+                { offer.copy(app = "O D M A I N") },
+                { offer.copy(app = "OpenD\u00E9fenceMain") },
+                { offer.copy(app = "ODMain\u02BC") }, // a letter drawn as an apostrophe
+                { offer.copy(app = "\uA78FODMain\uA78F") }, // a Latin letter drawn as a middle dot
+                { offer.copy(app = "OD\u02D0Main") }, // a letter drawn as a colon
+                { offer.copy(app = "ODMAlN") }, // a lowercase l for a capital I
                 { offer.copy(accepts = emptySet()) },
                 { offer.copy(roles = setOf("HQ,Medic")) },
                 { offer.copy(roles = setOf(" HQ")) },
@@ -89,6 +97,7 @@ class HandoffTest {
             )
         bad.forEachIndexed { i, build -> assertFailsWith<IllegalArgumentException>("case $i") { build() } }
         assertEquals(9, offer.copy(roles = (1..9).map { "Role $it" }.toSet()).roles.size, "62 characters joined fit")
+        assertEquals("ODMain Maps", offer.copy(app = "ODMain Maps").app, "ODMain's names compare whole")
     }
 
     @Test

@@ -330,7 +330,7 @@ internal class InboxText(
         item.title.text = r.item?.let { title(it.sighting) } ?: r.change?.let { title(it.change) }.orEmpty()
         item.caption.text =
             if (removed) {
-                cut(r)?.let { context.getString(R.string.inbox_removed_from, it) } ?: removed(r.item?.goneAt, now)
+                removed(r, r.item?.goneAt, now)
             } else {
                 listOfNotNull(author(r.author, row = true), r.unit?.let(orbat::unit)?.let(orbat::label), source(r), age(r.since, now))
                     .joinToString(SEPARATOR)
@@ -340,6 +340,13 @@ internal class InboxText(
         item.view.alpha = if (muted) GONE else 1f
         item.title.setTextColor(if (muted) Look.MUTED else Color.WHITE)
     }
+
+    /** A removed row of [r]'s source, gone at [goneAt]: 'removed from RECON', else how long ago, as [removed] says. */
+    fun removed(
+        r: ReceivedRow,
+        goneAt: Long?,
+        now: Long,
+    ): String = cut(r)?.let { context.getString(R.string.inbox_removed_from, it) } ?: removed(goneAt, now)
 
     /**
      * Puts Received's [r] in its card's [item], in place, as its row's [fill] does, but for the caption: where it came
@@ -404,7 +411,7 @@ internal class InboxText(
         now: Long,
     ) {
         item.title.text = mine(n)
-        item.caption.text = listOfNotNull(by(n.by, row = true), age(n.at, now)).joinToString(SEPARATOR)
+        item.caption.text = listOfNotNull(by(n.by), age(n.at, now)).joinToString(SEPARATOR)
     }
 
     /**
@@ -436,15 +443,13 @@ internal class InboxText(
 
     /**
      * Who, `by CP-1`, by the callsign ATAK knows for the device [uid], ellipsised; null when it knows none or NetText
-     * refuses it. As a [row]'s caption it takes the row's own words, as [author] does.
+     * refuses it. It names who changed, added or removed an item, never who placed it, so it takes a row's words: the
+     * name alone in Finnish, never 'merkitsijä:'.
      */
-    fun by(
-        uid: String?,
-        row: Boolean = false,
-    ): String? {
+    fun by(uid: String?): String? {
         val name =
             uid?.let { Contacts.getInstance()?.getContactByUuid(it)?.name }?.let { NetText.shown(it, Author.MAX_NAME) } ?: return null
-        return context.getString(if (row) R.string.inbox_row_by else R.string.by, Display.ellipsised(name, MAX_CALLSIGN))
+        return context.getString(R.string.inbox_row_by, Display.ellipsised(name, MAX_CALLSIGN))
     }
 
     /**
