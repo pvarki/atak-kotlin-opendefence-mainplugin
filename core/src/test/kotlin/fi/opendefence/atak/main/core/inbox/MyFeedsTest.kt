@@ -35,7 +35,7 @@ class MyFeedsTest {
 
     private fun guid(name: String) = "00000000-0000-0000-0000-%012d".format(name.hashCode().toLong() and 0xFFFFFFFF)
 
-    private fun page(vararg rows: HistoryRow) = FeedRead(ReadOutcome.OK, HistoryPage(rows.toList(), 0, 0, 0, 0))
+    private fun page(vararg rows: HistoryRow) = FeedRead(ReadOutcome.OK, HistoryPage(rows.toList(), emptyList(), 0, 0, 0))
 
     private fun row(
         uid: String,
@@ -43,6 +43,15 @@ class MyFeedsTest {
     ) = HistoryRow(ContentChange(ContentKind.ADDED, uid, "ANDROID-b", "a-h-G", null), at)
 
     private fun MyFeeds.names() = feeds.map { it.feed.name }
+
+    // The items my feeds' history holds unread, by uid.
+    private fun MyFeeds.unread() =
+        feeds.flatMapTo(HashSet()) { s ->
+            s.timeline
+                ?.unread
+                .orEmpty()
+                .map { it.change.uid }
+        }
 
     // My feeds whose history is due, found anew.
     private fun MyFeeds.due(
@@ -93,6 +102,30 @@ class MyFeedsTest {
         feeds.history(feeds.others.single(), page(row("odmain-1", wall - minute)), FeedHistory.MAX_SECAGO, "ANDROID-me", now, wall)
         assertNull(feeds.firstAdder("PATROL", "odmain-1"), "read on a tap, not mine")
         assertNull(feeds.firstAdder("OBS", "odmain-1"), "not listed")
+    }
+
+    @Test
+    fun `the feeds the first list after a start finds mine give what changed since ODMain last ran unread`() {
+        val feeds = MyFeeds(tags, lastRan = wall - 10 * minute)
+        feeds.listed(list("RECON", "PATROL"), now)
+        val (recon, patrol) = feeds.checksDue(none)
+        feeds.checked(recon, FeedRead(ReadOutcome.OK, true), now)
+        feeds.checked(patrol, FeedRead(ReadOutcome.OK, false), now)
+        assertEquals(listOf(recon), feeds.due())
+        feeds.history(recon, FeedRead(ReadOutcome.NO_ANSWER), FeedHistory.MAX_SECAGO, null, now, wall)
+        val rows = page(row("odmain-old", wall - 20 * minute), row("odmain-new", wall - 5 * minute))
+        feeds.history(recon, rows, FeedHistory.MAX_SECAGO, null, now + minute, wall + minute)
+        assertEquals(setOf("odmain-new"), feeds.unread(), "changed while ATAK was off; the first good read counts")
+        feeds.checked(patrol, FeedRead(ReadOutcome.OK, true), now + 2 * minute)
+        assertTrue(patrol in feeds.due(at = now + 3 * minute))
+        feeds.history(patrol, page(row("odmain-p", wall + minute)), FeedHistory.MAX_SECAGO, null, now + 3 * minute, wall + 3 * minute)
+        assertEquals(setOf("odmain-new"), feeds.unread(), "found mine later: its first read floods nothing")
+        val unknown = MyFeeds(FeedTags())
+        unknown.listed(list("RECON"), now)
+        unknown.checked(recon, FeedRead(ReadOutcome.OK, true), now)
+        unknown.due()
+        unknown.history(recon, rows, FeedHistory.MAX_SECAGO, null, now, wall)
+        assertEquals(emptySet(), unknown.unread(), "no seen log: when ODMain last ran is not known")
     }
 
     @Test
@@ -278,8 +311,10 @@ class MyFeedsTest {
                 ?.unread
                 ?.size,
         )
+        assertEquals(setOf("odmain-2"), feeds.unread(), "by uid")
         assertEquals(TimelineLine.LAST_24_H, feeds.feeds.single().line(true))
         feeds.read(recon)
+        assertEquals(emptySet(), feeds.unread())
         assertEquals(
             emptySet(),
             feeds.feeds
@@ -313,6 +348,30 @@ class MyFeedsTest {
         assertEquals(TimelineLine.SINCE, feeds.feeds.single().line(true), "an hour read after its cap, past a stretch unread")
         feeds.read(feeds.others.single())
         assertEquals(listOf("RECON"), feeds.names(), "a feed not mine has nothing to read")
+    }
+
+    @Test
+    fun `an item's changes are read in every feed by its uid, and an Undo brings those rows back`() {
+        val feeds = MyFeeds(tags)
+        val local = LocalFeeds(listOf("RECON", "PATROL"), emptyList())
+        feeds.listed(list("RECON", "PATROL"), now)
+        val due = feeds.historyDue(local, FeedPoll.POLL_MS, now, wall)
+        val recon = due.single { it.name == "RECON" }
+        val patrol = due.single { it.name == "PATROL" }
+        feeds.history(recon, page(), FeedHistory.MAX_SECAGO, null, now, wall)
+        feeds.history(patrol, page(), FeedHistory.MAX_SECAGO, null, now, wall)
+        val a = row("odmain-1", wall + 1)
+        val b = row("odmain-2", wall + 2)
+        feeds.history(recon, page(a, b), 61, null, now + 2 * minute, wall + 2 * minute)
+        feeds.history(patrol, page(row("odmain-1", wall + 3)), 61, null, now + 2 * minute, wall + 2 * minute)
+        assertEquals(setOf("odmain-1", "odmain-2"), feeds.unread())
+        val read = feeds.markRead(setOf("odmain-1"))
+        assertEquals(setOf(a, row("odmain-1", wall + 3)), read.toSet())
+        assertEquals(setOf("odmain-2"), feeds.unread())
+        assertEquals(emptyList(), feeds.markRead(setOf("odmain-1")), "already read")
+        feeds.markUnread(read)
+        assertEquals(setOf("odmain-1", "odmain-2"), feeds.unread())
+        assertEquals(2, feeds.feeds.sumOf { s -> s.timeline?.unread?.count { it.change.uid == "odmain-1" } ?: 0 })
     }
 
     @Test

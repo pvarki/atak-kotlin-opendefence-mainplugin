@@ -14,6 +14,7 @@ class DwellTest {
         assertEquals(emptySet(), dwell.seen(setOf("a", "b"), 1_499))
         assertEquals(setOf("a", "b"), dwell.seen(setOf("a", "b"), 1_500))
         assertEquals(emptySet(), dwell.seen(setOf("a", "b"), 5_000), "each key once")
+        assertEquals(setOf("a", "b"), dwell.read)
     }
 
     @Test
@@ -29,6 +30,7 @@ class DwellTest {
         dwell.seen(setOf("a"), 0)
         dwell.seen(setOf("a"), 2_000)
         dwell.clear()
+        assertTrue(dwell.read.isEmpty())
         assertTrue(dwell.seen(setOf("a"), 2_100).isEmpty())
         assertFalse(dwell.seen(setOf("a"), 3_600).isEmpty())
     }

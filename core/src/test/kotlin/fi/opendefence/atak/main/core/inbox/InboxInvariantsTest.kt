@@ -21,10 +21,9 @@ class InboxInvariantsTest {
     @Test
     fun `the invariants hold over seeded random sequences`() {
         val runs = (1..SEEDS).map { Run(Random(it), "seed $it").apply { go() } }
-        // The sequences reach what the invariants guard: alerts, the row cap and the badge's cap.
+        // The sequences reach what the invariants guard: alerts and the row cap.
         assertTrue(runs.all { it.fired.isNotEmpty() })
         assertTrue(runs.count { it.inbox.dropped > 0 } > SEEDS / 2)
-        assertTrue(runs.any { it.maxBadge == Inbox.MAX_BADGE })
     }
 
     private class Run(
@@ -42,7 +41,6 @@ class InboxInvariantsTest {
         val inbox = Inbox(ReadSet(), countsArea)
         val gate = AlertGate(start)
         val fired = mutableListOf<Long>()
-        var maxBadge = 0
 
         fun at() = Situation(me, area, now, radius)
 
@@ -68,7 +66,7 @@ class InboxInvariantsTest {
                                 .values
                                 .flatten()
                                 .map { it.key }
-                                .filter { random.nextInt(16) == 0 }, // few, so the badge still reaches its cap
+                                .filter { random.nextInt(16) == 0 }, // few, so many stay unread
                         )
                     }
 
@@ -86,7 +84,6 @@ class InboxInvariantsTest {
                 }
                 gate.due(elapsed, quiet)?.let(::fired)
                 check("$name, step $step")
-                maxBadge = maxOf(maxBadge, inbox.badge())
             }
         }
 
@@ -188,8 +185,8 @@ class InboxInvariantsTest {
                 }
             val needs = notices.count { it.post.kind == PostKind.NEEDS }
             assertEquals(
-                minOf(Inbox.MAX_BADGE, counted + needs),
-                inbox.badge(),
+                counted + needs,
+                inbox.badged().size,
                 "$where: the badge is the unread reports plus what needs me",
             )
             assertFalse(reports.any { it.unread && (it.standing != Standing.LIVE || it.sighting.status == Status.DESTROYED) }, where)

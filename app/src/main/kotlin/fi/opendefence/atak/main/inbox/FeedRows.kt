@@ -1,19 +1,21 @@
 package fi.opendefence.atak.main.inbox
 
 import android.content.Context
-import android.graphics.Color
 import android.view.View
 import android.widget.LinearLayout
 import fi.opendefence.atak.main.R
-import fi.opendefence.atak.main.core.inbox.FeedEdit
-import fi.opendefence.atak.main.core.inbox.FeedItem
-import fi.opendefence.atak.main.core.inbox.MineKind
+import fi.opendefence.atak.main.core.inbox.Received
+import fi.opendefence.atak.main.core.inbox.ReceivedRow
+import fi.opendefence.atak.main.core.orbat.Orbat
 import fi.opendefence.atak.main.marker.Look
+import fi.opendefence.atak.main.send.clock
 
 /**
- * The Inbox's rows about feeds: FOR YOU's notices about my marks, FROM FEEDS, and the quiet catch-up fold. Words from
+ * The rows of what others sent: FOR YOU's notices about my marks, and Received's lines, through a feed or directly, or
+ * from my feeds' history, one row or a burst; in the Inbox, its newest lines and the quiet catch-up fold. Words from
  * the network (titles, feed names, callsigns) pass NetText through [InboxText] and are plain text, never links. A row
- * is read when tapped or seen.
+ * is read when tapped or seen; a burst only once it is opened and its rows are. Ages and distances change in place, and
+ * a Received line's dot goes as soon as its item is read anywhere else.
  */
 internal class FeedRows(
     private val context: Context,
@@ -21,10 +23,83 @@ internal class FeedRows(
     private val watcher: SightingWatcher,
     private val text: InboxText,
     private val reader: RowReader,
+    /** The Received rows a sheet took the dots off since it was filled, read or not: see [dot]. */
+    private val off: Set<String> = emptySet(),
 ) {
+    // How each Received line built since [clear] shows what is unread: [relight] runs them again.
+    private val lit = ArrayList<() -> Unit>()
+
+    // Received's rows by key, as the last [relight] found them; null before one, when a line shows its rows as built.
+    private var latest: Map<String, ReceivedRow>? = null
+
+    // The rows built since [clear], Received's and FOR YOU's, each by its key: [refresh] puts their words in again.
+    private val arrived = ArrayList<Pair<String, Look.ItemRow>>()
+    private val notes = ArrayList<Pair<String, Look.ItemRow>>()
+
+    /** Received's heading in the Inbox, once [received] put it there. */
+    var start: View? = null
+        private set
+
+    /** Opens the catch-up fold in place, while the Inbox holds it shut: its first row now, if any. */
+    var openFold: (() -> View?)? = null
+        private set
+
+    /** Forgets the lines built: the list is filled again. */
+    fun clear() {
+        lit.clear()
+        arrived.clear()
+        notes.clear()
+        start = null
+        openFold = null
+        latest = null
+    }
+
+    /**
+     * Shows again, in place, what [dot] says of the lines built, with Received's [rows] as they are now: their dots and a
+     * burst's 'n new'. A row read anywhere else loses its dot, and this sheet stops reading it.
+     */
+    fun relight(rows: List<ReceivedRow>) {
+        latest = rows.associateBy { it.key }
+        relight()
+    }
+
+    /** Shows again, in place, what [dot] says of the lines built, with Received's rows as the last [relight] found them. */
+    fun relight() = lit.forEach { it() }
+
+    /**
+     * Whether [r]'s line shows a dot now, as its row stood at the last [relight]: unread, or read here by looking, which
+     * keeps its dot until the sheet closes; never one [off], or one gone from Received.
+     */
+    fun dot(r: ReceivedRow): Boolean {
+        val now = latest?.let { it[r.key] ?: return false } ?: r
+        return now.key !in off && (now.unread || now.key in reader.looked)
+    }
+
+    /**
+     * The words of the rows built, ages and distances too, and the dots ([relight]), again in place, from Received's
+     * [rows] and FOR YOU's notices as they are now: a row whose item left the Inbox greys. Never a row's place.
+     */
+    fun refresh(
+        rows: List<ReceivedRow>,
+        now: Long,
+        orbat: Orbat,
+    ) {
+        val held = rows.associateBy { it.key }
+        for ((key, item) in arrived) {
+            val r = held[key]
+            if (r == null) item.view.alpha = GONE else text.fill(item, r, now, orbat)
+        }
+        val notices = watcher.feeds.mine().associateBy { it.uid }
+        for ((uid, item) in notes) {
+            val n = notices[uid]
+            if (n == null) item.view.alpha = GONE else text.fill(item, n, now)
+        }
+        relight(rows)
+    }
+
     /**
      * FOR YOU's rows about my marks, newest first: changed or removed in a feed by someone else, or removed here only
-     * with the role phones still holding it, which offers [removeFromRoles] once.
+     * with the role phones still holding it, which offers Remove from HQ too ([InboxText.removeChip]).
      */
     fun mine(
         list: LinearLayout,
@@ -35,78 +110,140 @@ internal class FeedRows(
         for (notice in watcher.feeds.mine()) {
             val item = look.itemRow(null, null) { tap(notice.uid) }
             item.dot.visibility = if (notice.unread) View.VISIBLE else View.INVISIBLE
-            item.title.text = text.mine(notice)
-            item.caption.text = listOfNotNull(text.by(notice.by), text.age(notice.at, now)).joinToString(SEPARATOR)
+            text.fill(item, notice, now)
+            notes.add(notice.uid to item)
             list.addView(item.view, look.rowParams())
             if (notice.unread) reader.track(notice.uid, item.view)
-            val roles = notice.roles.joinToString(", ")
-            if (notice.kind == MineKind.REMOVED_HERE_ONLY && removeFromRoles != null && roles.isNotEmpty()) {
-                lateinit var chip: View
-                chip =
-                    look.chip(
-                        context.getString(R.string.inbox_remove_roles_too, roles),
-                        look.once {
-                            if (removeFromRoles(notice.uid)) chip.alpha = DONE
-                        },
-                        Look.Kind.DESTRUCTIVE,
-                    )
-                list.addView(chip, look.rowParams())
-            }
+            text.removeChip(notice, removeFromRoles)?.let { list.addView(it, look.rowParams()) }
         }
     }
 
-    /** FROM FEEDS, newest first, without the enemy marks a band [listed]; then 'Caught up from feeds · n', folded. */
-    fun feeds(
+    /**
+     * Received in the Inbox (owner rule O5), from [rows], all of it newest first: the newest [SHOWN] lines, without the
+     * enemy marks a band [listed], a [close] one still keeping its source's rows out of a burst as in All received, or
+     * the catch-ups; 'All received · n ›', which opens [all]; then 'Caught up from feeds · n', folded, its dot on while it
+     * holds catch-ups not seen: opening it, or [openFold], takes its unit off the badge. With none, since when nothing
+     * has arrived, never an all clear (design §3.6).
+     */
+    fun received(
         list: LinearLayout,
+        rows: List<ReceivedRow>,
         listed: Set<String>,
+        close: Set<String>,
         now: Long,
+        orbat: Orbat,
         tap: (String) -> Unit,
+        all: () -> Unit,
     ) {
-        val rows = watcher.feeds.rows(listed)
-        val caught = watcher.feeds.caughtUp()
-        if (rows.isEmpty() && caught.isEmpty()) return
-        list.addView(look.heading(context.getString(R.string.inbox_from_feeds)), look.rowParams())
-        rows.forEach { list.addView(row(it, now, tap), look.rowParams()) }
+        val heading = look.heading(context.getString(R.string.inbox_received))
+        start = heading
+        list.addView(heading, look.rowParams())
+        if (rows.isEmpty()) {
+            list.addView(look.caption(context.getString(R.string.received_nothing, clock(watcher.since))), look.rowParams())
+            return
+        }
+        val lines = Received.lines(rows.filter { it.item?.caughtUp != true }, close, listed)
+        lines.take(SHOWN).forEach { list.addView(line(list, it, now, orbat, emptySet(), tap), look.rowParams()) }
+        list.addView(look.chip(context.getString(R.string.received_all, rows.size), all, Look.Kind.STRONG), look.rowParams())
+        val caught = rows.filter { it.item?.caughtUp == true }
         if (caught.isEmpty()) return
+        val label = context.getString(R.string.inbox_caught_up, caught.size)
         lateinit var fold: View
-        fold =
-            look.chip(context.getString(R.string.inbox_caught_up, caught.size), {
-                val at = list.indexOfChild(fold)
-                list.removeView(fold)
-                caught.forEachIndexed { i, item -> list.addView(row(item, now, tap), at + i, look.rowParams()) }
-            }, Look.Kind.QUIET)
+        val open: () -> View? = {
+            watcher.foldOpened()
+            openFold = null
+            val at = list.indexOfChild(fold)
+            list.removeView(fold)
+            // The catch-ups as they are now, so what leaves the badge is what shows.
+            val time = System.currentTimeMillis()
+            watcher
+                .received(orbat)
+                .filter { it.item?.caughtUp == true }
+                .forEachIndexed { i, r -> list.addView(row(r, time, orbat, false, tap).view, at + i, look.rowParams()) }
+            list.getChildAt(at)
+        }
+        fold = look.chip(if (watcher.feeds.foldUnseen) look.dotted(label) else label, { open() }, Look.Kind.QUIET)
+        openFold = open
         list.addView(fold, look.rowParams())
     }
 
-    private fun row(
-        feed: FeedItem,
+    /**
+     * One line of Received in [parent]: a row, or a burst ([Received.lines]), which a tap opens in place into its rows.
+     * A close enemy's row ([close]) is outlined in red.
+     */
+    fun line(
+        parent: LinearLayout,
+        rows: List<ReceivedRow>,
         now: Long,
+        orbat: Orbat,
+        close: Set<String>,
         tap: (String) -> Unit,
     ): View {
-        val item = look.itemRow(text.icon(feed.sighting, look.dp(ICON_DP)), null) { tap(feed.key) }
-        item.dot.visibility = if (feed.unread) View.VISIBLE else View.INVISIBLE
-        item.title.text = text.title(feed.sighting)
-        val name = text.feed(watcher.tags[feed.key]?.feed)
-        item.caption.text =
-            if (feed.edit == FeedEdit.REMOVED) {
-                name?.let { context.getString(R.string.inbox_removed_from, it) } ?: context.getString(R.string.inbox_removed_now)
-            } else {
-                listOfNotNull(
-                    name,
-                    context.getString(R.string.inbox_changed).takeIf { feed.edit == FeedEdit.CHANGED },
-                    text.age(feed.since, now),
-                ).joinToString(SEPARATOR)
+        val first = rows.first()
+        if (rows.size == 1) return row(first, now, orbat, first.key in close, tap).view
+        lateinit var item: Look.ItemRow
+        item =
+            look.itemRow(text.icon(first, look.dp(ICON_DP)), null) {
+                val at = parent.indexOfChild(item.view)
+                parent.removeView(item.view)
+                val time = System.currentTimeMillis() // opened later than built
+                rows.forEachIndexed { i, r -> parent.addView(row(r, time, orbat, false, tap).view, at + i, look.rowParams()) }
             }
-        if (feed.edit == FeedEdit.REMOVED) item.view.alpha = GONE
-        item.title.setTextColor(if (feed.edit == FeedEdit.REMOVED) Look.MUTED else Color.WHITE)
-        if (feed.unread) reader.track(feed.key, item.view)
+        val sender =
+            first.author.by
+                ?.name
+                .orEmpty()
+        item.title.text = context.resources.getQuantityString(R.plurals.received_burst, rows.size, sender, rows.size)
+        val span = listOf(clock(rows.last().since), clock(first.since)).distinct().joinToString("–")
+        light {
+            val fresh = rows.count(::dot)
+            item.dot.visibility = if (fresh > 0) View.VISIBLE else View.INVISIBLE
+            item.caption.text =
+                listOfNotNull(
+                    text.source(first),
+                    span,
+                    context.resources.getQuantityString(R.plurals.inbox_new_received, fresh, fresh).takeIf { fresh > 0 },
+                ).joinToString(SEPARATOR)
+        }
         return item.view
+    }
+
+    // One row, its words from [InboxText.fill]; a tap opens its card. An item neither on the map nor given a place by its
+    // history is muted and does nothing.
+    private fun row(
+        r: ReceivedRow,
+        now: Long,
+        orbat: Orbat,
+        outline: Boolean,
+        tap: (String) -> Unit,
+    ): Look.ItemRow {
+        val item = look.itemRow(text.icon(r, look.dp(ICON_DP)), Look.RED.takeIf { outline }) { tap(r.key) }
+        text.fill(item, r, now, orbat)
+        if (!text.shows(r)) item.view.isClickable = false
+        arrived.add(r.key to item)
+        light {
+            val on = dot(r)
+            item.dot.visibility = if (on) View.VISIBLE else View.INVISIBLE
+            // One [off] stays tracked, its look counting on, so the dot an Undo brings back is not read again.
+            if (on) {
+                reader.track(r.key, item.view)
+            } else if (r.key !in off) {
+                reader.untrack(r.key)
+            }
+        }
+        return item
+    }
+
+    // Shows a line's unread state now, and again at each [relight].
+    private fun light(show: () -> Unit) {
+        show()
+        lit.add(show)
     }
 
     private companion object {
         const val ICON_DP = 32
+        const val SHOWN = 5 // Received's newest lines in the Inbox
         const val SEPARATOR = " · "
         const val GONE = 0.5f
-        const val DONE = 0.35f
     }
 }

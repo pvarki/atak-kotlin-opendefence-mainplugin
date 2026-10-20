@@ -10,6 +10,9 @@ class Dwell(
     private val since = HashMap<String, Long>()
     private val done = HashSet<String>()
 
+    /** The keys read since [clear], each as [seen] returned it. */
+    val read: Set<String> get() = done
+
     /** The keys [visible] at [now]; returns those that have now been visible for [threshold], each once. */
     fun seen(
         visible: Set<String>,

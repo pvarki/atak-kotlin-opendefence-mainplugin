@@ -42,14 +42,14 @@ class FeedChangeTest {
     @Test
     fun `accepts every accept fixture`() {
         val accepted = fixtures("accept.txt")
-        assertTrue(accepted.size >= 5)
+        assertTrue(accepted.size >= 8)
         accepted.forEach { (name, detail) -> assertNotNull(FeedChanges.parse(detail), name) }
     }
 
     @Test
     fun `drops every reject fixture`() {
         val rejected = fixtures("reject.txt")
-        assertTrue(rejected.size >= 28)
+        assertTrue(rejected.size >= 33)
         rejected.forEach { (name, detail) -> assertNull(FeedChanges.parse(detail), name) }
     }
 
@@ -72,6 +72,17 @@ class FeedChangeTest {
         )
         val two = FeedChanges.parse(fixtures("accept.txt").getValue("two changes in one notice"))
         assertEquals(listOf(ContentKind.ADDED, ContentKind.REMOVED), two?.changes?.map { it.kind })
+    }
+
+    @Test
+    fun `a file change is skipped and never read, and the notice's item changes stay`() {
+        val accepted = fixtures("accept.txt")
+        val added = FeedChanges.parse(accepted.getValue("a file added, skipped and never read"))
+        assertEquals(FeedChange("OBS", "ANDROID-1", emptyList()), added)
+        val removed = FeedChanges.parse(accepted.getValue("a file removed, with only its hash left"))
+        assertEquals(FeedChange("OBS", null, emptyList()), removed)
+        val both = FeedChanges.parse(accepted.getValue("a file and a map item in one notice"))
+        assertEquals(FeedChange("OBS", null, listOf(ContentChange(ContentKind.ADDED, "odmain-1", null, null, null))), both)
     }
 
     @Test

@@ -40,13 +40,13 @@ class InboxPostsTest : InboxFixture() {
         send(post("a"))
         send(post("b", PostKind.INFO))
         send(post("c", PostKind.SENT, RequestState.SENT))
-        assertEquals(1, inbox.badge())
+        assertEquals(1, inbox.badged().size)
         assertTrue(inbox.markRead(listOf("$source:a", "$source:b")))
         assertFalse((inbox.rows()[Section.FOR_YOU].orEmpty()).any { it.unread })
-        assertEquals(1, inbox.badge(), "read, it still needs me")
+        assertEquals(1, inbox.badged().size, "read, it still needs me")
         assertEquals(Change.REMOVED, inbox.clear(source, "a"))
         assertEquals(Change.IGNORED, inbox.clear(source, "a"))
-        assertEquals(0, inbox.badge())
+        assertEquals(0, inbox.badged().size)
     }
 
     @Test
@@ -79,7 +79,7 @@ class InboxPostsTest : InboxFixture() {
     fun `two sources never collide`() {
         send(post("same"))
         send(post("same", from = "fi.opendefence.atak.other"))
-        assertEquals(2, inbox.badge())
+        assertEquals(2, inbox.badged().size)
     }
 
     @Test

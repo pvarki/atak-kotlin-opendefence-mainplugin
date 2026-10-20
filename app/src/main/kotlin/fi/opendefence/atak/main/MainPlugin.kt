@@ -24,6 +24,7 @@ import fi.opendefence.atak.main.friendly.FriendlyTool
 import fi.opendefence.atak.main.handoff.HandoffMenu
 import fi.opendefence.atak.main.handoff.Handoffs
 import fi.opendefence.atak.main.inbox.InboxTool
+import fi.opendefence.atak.main.inbox.SeenStore
 import fi.opendefence.atak.main.inbox.SightingWatcher
 import fi.opendefence.atak.main.marker.DrawMode
 import fi.opendefence.atak.main.marker.FireEditor
@@ -166,10 +167,13 @@ class MainPlugin(
             }
         sync.start()
         tools.forEach { it.opening = sync::fetchIfStale }
+        // What came directly in the last 24 h, read back from ATAK's private files: the Inbox's rows come back, and what
+        // my feeds changed since ODMain last ran arrives unread.
+        val seen = SeenStore(log)
         // My feeds' history from the same server, in memory: it tells the map labels which items are in a feed, and
         // who first added them there.
         val reader =
-            FeedReader(calls, work, settings, tags, log).also {
+            FeedReader(calls, work, settings, tags, seen.seen.savedAt, log).also {
                 it.onRead = summaries::refresh
                 it.start()
             }
@@ -180,7 +184,7 @@ class MainPlugin(
         dimmer.set(settings.dim())
         summaries.start(settings)
         startHandoffs(handoffs, mine, cards, sendTo)
-        startInbox(settings, handoffs, reader)
+        startInbox(settings, handoffs, reader, seen)
         toolbarSlot?.start() // once the Inbox is on the toolbar too
         log.info("started")
     }
@@ -229,9 +233,10 @@ class MainPlugin(
         settings: Settings,
         handoffs: Handoffs,
         reader: FeedReader,
+        seen: SeenStore,
     ) {
         val mine = mine
-        val watcher = SightingWatcher(settings, log, tags) { uid -> mine?.contains(uid) == true }
+        val watcher = SightingWatcher(settings, log, tags, reader.mine, seen) { uid -> mine?.contains(uid) == true }
         this.watcher = watcher
         mine?.onNotice = watcher::noticed
         watcher.onCaughtUp = summaries::refresh

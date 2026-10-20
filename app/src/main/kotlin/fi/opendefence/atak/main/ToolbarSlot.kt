@@ -12,8 +12,9 @@ import fi.opendefence.atak.main.core.PluginLog
  * Keeps ODMain's tools on ATAK's toolbar. ATAK resolves the toolbar when it starts, before plugins load, drops buttons
  * it cannot find yet and never looks again; so once ATAK knows all [identifiers], the toolbar is read back from its
  * saved form. The first time ever, the first tool goes in the slot left of the menu if it is free, else in the first
- * free slot, and the [inbox] once in the first free slot from 1; never over another button, so a full toolbar stays as it
- * is. After that, the toolbar is the user's (or the admin's loadout).
+ * free slot; the [inbox] goes in the first free slot from 1, tried again at each start until it is on the toolbar once.
+ * Never over another button, so a full toolbar stays as it is. After that, the toolbar is the user's (or the admin's
+ * loadout): a button the user takes off stays off.
  */
 internal class ToolbarSlot(
     private val identifiers: List<String>,
@@ -41,23 +42,23 @@ internal class ToolbarSlot(
         done = true
         settings.loadout(loadout.uid)?.let { LoadoutItemModel.fromStringSet(it) }?.let(loadout::copy)
         if (!settings.pinned()) {
-            if (pin(loadout, buttons.getModelByReference(identifiers.first()), 0 until SLOTS)) log.info("tool put on the toolbar")
+            if (pin(loadout, buttons.getModelByReference(identifiers.first()), 0 until SLOTS)) log.info("tool on the toolbar")
             settings.setPinned() // once, even with no slot free: after that the toolbar is the user's
         }
-        if (!settings.inboxPinned()) {
-            if (pin(loadout, buttons.getModelByReference(inbox), 1 until SLOTS)) log.info("inbox put on the toolbar")
-            settings.setInboxPinned()
+        if (!settings.inboxPinned() && pin(loadout, buttons.getModelByReference(inbox), 1 until SLOTS)) {
+            log.info("inbox on the toolbar")
+            settings.setInboxPinned() // only once it is there: a full toolbar is tried again at the next start
         }
         loadouts.notifyLoadoutChanged(loadout)
     }
 
-    // [model] in the first free one of [slots], never over another button; whether it went in.
+    // [model] in the first free one of [slots], never over another button; whether it is on the toolbar now.
     private fun pin(
         loadout: LoadoutItemModel,
         model: NavButtonModel,
         slots: IntRange,
     ): Boolean {
-        if (loadout.containsButton(model)) return false
+        if (loadout.containsButton(model)) return true
         val free = slots.firstOrNull { loadout.getButton(slot(it)) == null } ?: return false
         loadout.setButton(free, model)
         loadout.persist()

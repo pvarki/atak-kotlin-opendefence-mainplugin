@@ -417,6 +417,12 @@
     <string name="inbox_no_fix">No position fix: every report, newest first, no distances.</string>
     <string name="inbox_no_gps">No GPS: distances are from the last known or a set position.</string>
     <string name="inbox_offline">Offline %1$s: new reports can\'t reach you.</string>
+    <!-- The NEW strip on top of the Inbox: its number is the badge's; a tile reads "400 m" or "RECON" over its age. -->
+    <string name="inbox_new">New · %1$d</string>
+    <string name="inbox_new_none">New</string>
+    <string name="inbox_new_caught_up">Caught up\n%1$d</string>
+    <string name="inbox_new_more" translatable="false">+%1$d</string>
+    <string name="inbox_new_more_none" translatable="false">+</string>
     <plurals name="inbox_pill_new">
         <item quantity="one">%1$d new · show</item>
         <item quantity="other">%1$d new · show</item>
@@ -435,6 +441,23 @@
     <string name="inbox_buzz_on">Buzz on</string>
     <string name="inbox_back">‹ Back</string>
     <string name="inbox_next">Next · %1$d</string>
+    <!-- The Inbox card: "RECON · new 12:09 · 4 min", then "by ALFA-2 · 2J · sent by OPEMU1 · added by CP-1". -->
+    <string name="inbox_card_new">new %1$s</string>
+    <string name="inbox_card_changed">changed %1$s</string>
+    <string name="inbox_card_removed">removed %1$s</string>
+    <string name="inbox_card_not_on_map">not on your map</string>
+    <!-- In place of a description with characters the Inbox does not show. -->
+    <string name="inbox_card_description_hidden">Description not shown here</string>
+    <string name="inbox_sent_by">sent by %1$s</string>
+    <string name="inbox_added_by">added by %1$s</string>
+    <string name="inbox_changed_by">last changed by %1$s</string>
+    <!-- Opens the feed's timeline at the item: "RECON history · 3 changes  ›". -->
+    <plurals name="inbox_card_history">
+        <item quantity="one">%1$s history · %2$d change  ›</item>
+        <item quantity="other">%1$s history · %2$d changes  ›</item>
+    </plurals>
+    <!-- Opens Data Sync's own timeline at a feed item; shown only where Data Sync is loaded. -->
+    <string name="inbox_card_data_sync">Data Sync  ›</string>
     <string name="inbox_name">Inbox</string>
     <!-- The leader's picture, named by the sub-units' size. -->
     <string name="inbox_picture_unit">Reported per unit</string>
@@ -464,6 +487,16 @@
     </plurals>
     <string name="menu_near">Enemy near me</string>
     <string name="inbox_from_feeds">From feeds</string>
+    <!-- What others sent: a row reads "by BRAVO-1 · 2nd Plt · Direct · 9 min". -->
+    <string name="inbox_received">Received</string>
+    <string name="inbox_direct">Direct</string>
+    <!-- A feed item whose feed name is refused: from a feed, name not shown. -->
+    <string name="inbox_feed">Feed</string>
+    <string name="inbox_published_by">published by %1$s</string>
+    <!-- Who wrote it, or changed my mark, in an Inbox or All received row's caption only: short in Finnish, so the
+         source and age fit. -->
+    <string name="inbox_row_by">by %1$s</string>
+    <string name="inbox_row_published_by">published by %1$s</string>
     <string name="inbox_caught_up">Caught up from feeds · %1$d  ›</string>
     <string name="inbox_removed_from">removed from %1$s</string>
     <string name="inbox_changed">changed</string>
@@ -480,15 +513,49 @@
     <string name="inbox_mine_left_unnamed">Your mark left your map</string>
     <string name="inbox_mine_left_in_unnamed">Your mark left your map · %1$s may still have it</string>
     <string name="inbox_remove_roles_too">Remove from %1$s too</string>
-    <plurals name="inbox_new_from_feeds">
-        <item quantity="one">%1$d new from feeds</item>
-        <item quantity="other">%1$d new from feeds</item>
+    <plurals name="inbox_new_received">
+        <item quantity="one">%1$d new</item>
+        <item quantity="other">%1$d new</item>
     </plurals>
     <string name="inbox_new_in">new in %1$s</string>
     <string name="inbox_changed_in">changed in %1$s</string>
-    <!-- Timelines: my feeds' last 24 h from TAK Server's history. Feed names and item titles go in as they came. -->
+    <!-- Received's last row in the Inbox, and the All received sheet it opens (owner rule O5). -->
+    <string name="received_all">All received · %1$d  ›</string>
+    <string name="received_title">All received</string>
+    <string name="received_kind_all">All</string>
+    <string name="received_kind_enemy">Enemy</string>
+    <string name="received_kind_friendly">Friendly</string>
+    <string name="received_kind_other">Other</string>
+    <!-- The unit chip of the marks no unit known here reported. -->
+    <string name="received_others">Others</string>
+    <string name="received_more_units" translatable="false">+%1$d</string>
+    <string name="received_today">Today</string>
+    <string name="received_yesterday">Yesterday</string>
+    <!-- Received with nothing in it, which never reads as all clear: since when this phone has been watching. -->
+    <string name="received_nothing">Nothing has arrived since %1$s.</string>
+    <string name="received_none">Nothing received matches these choices.</string>
+    <plurals name="received_more">
+        <item quantity="one">Show %1$d more  ⌄</item>
+        <item quantity="other">Show %1$d more  ⌄</item>
+    </plurals>
+    <string name="received_mark" translatable="false">✓ %1$d</string>
+    <plurals name="received_mark_read">
+        <item quantity="one">Mark %1$d read</item>
+        <item quantity="other">Mark %1$d read</item>
+    </plurals>
+    <plurals name="received_marked">
+        <item quantity="one">Marked %1$d read · Undo</item>
+        <item quantity="other">Marked %1$d read · Undo</item>
+    </plurals>
+    <!-- A burst: "ALFA-2 · 7 marks", over "RECON · 12:02–12:09 · 5 new". -->
+    <plurals name="received_burst">
+        <item quantity="one">%1$s · %2$d mark</item>
+        <item quantity="other">%1$s · %2$d marks</item>
+    </plurals>
+    <!-- Timelines: my feeds' last 24 h from TAK Server's history, and Direct's from this phone's seen log. Feed names
+         and item titles go in as they came. -->
     <string name="timelines">Timelines</string>
-    <string name="timelines_line">Your feeds\' changes, last 24 h</string>
+    <string name="timelines_line">Your feeds and Direct, last 24 h</string>
     <!-- "Changed 6 min ago · 46 today", or "Changed now · 3 today". -->
     <plurals name="timelines_feed_line">
         <item quantity="one">Changed %1$s · %2$d today</item>
@@ -515,12 +582,28 @@
     <string name="timeline_removed">Removed</string>
     <string name="timeline_show_where">Show where</string>
     <string name="timeline_older">Older changes (%1$d)  ⌄</string>
+    <string name="timeline_direct">Direct · seen by this phone</string>
+    <!-- ODMain did not run then: "ATAK off 09:50–12:15". -->
+    <string name="timeline_atak_off">ATAK off %1$s–%2$s</string>
+    <!-- No TAK server was connected then: "Offline 11:20–11:41". -->
+    <string name="timeline_offline_gap">Offline %1$s–%2$s\nChanges then are not here</string>
+    <!-- This phone began to watch then, at its first start or 24 h ago at most: "Nothing seen before 09:14". -->
+    <string name="timeline_before">Nothing seen before %1$s</string>
+    <string name="timeline_before_yesterday">Nothing seen before yesterday %1$s</string>
+    <!-- An hour's files' changes in a feed, counted, never named: "2 files changed · 09:31". -->
+    <plurals name="timeline_files">
+        <item quantity="one">%1$d file changed</item>
+        <item quantity="other">%1$d files changed</item>
+    </plurals>
+    <!-- Opens Data Sync's own timeline of the feed; shown only where Data Sync is loaded. -->
+    <string name="timeline_data_sync">Full history in Data Sync  ›</string>
     <string name="alerts">Alerts</string>
     <string name="alerts_title">Alerts · the Inbox always lists all</string>
     <string name="alerts_close">Enemy close to me</string>
     <string name="alerts_requests">Requests for me</string>
     <string name="alerts_near">Enemy near me · in my unit’s area</string>
     <string name="alerts_my_marks">My marks changed or removed</string>
+    <string name="alerts_direct_line">not in a feed</string>
     <string name="alerts_buzz">Buzz</string>
     <string name="alerts_banner">Banner</string>
     <string name="alerts_list">List only</string>

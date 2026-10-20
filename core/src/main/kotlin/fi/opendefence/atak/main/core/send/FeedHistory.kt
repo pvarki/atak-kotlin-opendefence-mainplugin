@@ -73,19 +73,20 @@ data class HistoryRow(
 }
 
 /**
- * One read of a feed's history (T3): its item [rows], newest first, and what it left out: [files] changed (no names
- * read), rows naming another feed ([foreign], for the AUDIT line), every other row [skipped] (other change types,
- * malformed ids or times, times out of range), and the rows [notRead] past [FeedHistory.MAX_ROWS]. Never logged whole:
- * [toString] holds counts only.
+ * One read of a feed's history (T3): its item [rows], newest first; the server times of its [files]' changes, newest
+ * first, nothing of a file read; and what it left out: rows naming another feed ([foreign], for the AUDIT line), every
+ * other row [skipped] (other change types, malformed ids or times, times out of range), and the rows [notRead] past
+ * [FeedHistory.MAX_ROWS]. Never logged whole: [toString] holds counts only.
  */
 data class HistoryPage(
     val rows: List<HistoryRow>,
-    val files: Int,
+    val files: List<Long>,
     val foreign: Int,
     val skipped: Int,
     val notRead: Int,
 ) {
-    override fun toString(): String = "HistoryPage(${rows.size} rows, $files files, $foreign foreign, $skipped skipped, $notRead not read)"
+    override fun toString(): String =
+        "HistoryPage(${rows.size} rows, ${files.size} files, $foreign foreign, $skipped skipped, $notRead not read)"
 }
 
 /**
@@ -106,12 +107,13 @@ object FeedHistory {
     private const val MAX_TEXT = 64
 
     /**
-     * The page that [facts], the first rows of [total], give for [feed] at [now], epoch milliseconds. A row is an item
-     * row only when it adds or removes an item by its uid; a file change counts in [HistoryPage.files]. A malformed item
-     * or creator uid or time, another change type, a time more than an hour ahead of [now] or more than 25 h before it,
-     * or a removal with no details, which anyone in the feed's groups can write for any uid (R2-local-probe §4), skips
-     * the row; a row naming another feed's guid or name is [HistoryPage.foreign]. A details type, callsign or
-     * location that fails its check is left out, and the row stays. A row whose [HistoryRow.key] came before is dropped.
+     * The page that [facts], the first rows of [total], give for [feed] at [now], epoch milliseconds. A row adds or
+     * removes an item by its uid, or a file, with no uid, whose time goes in [HistoryPage.files]. A malformed item or
+     * creator uid or time, another change type, a row naming both an item and a file, a time more than an hour ahead
+     * of [now] or more than 25 h before it, or a removal with no details, which anyone in the feed's groups can write
+     * for any uid (R2-local-probe §4), skips the row; a row naming another feed's guid or name is
+     * [HistoryPage.foreign]. A details type, callsign or location that fails its check is left out, and the row stays.
+     * A row whose [HistoryRow.key] came before is dropped.
      */
     fun page(
         feed: ListedFeed,
@@ -120,7 +122,7 @@ object FeedHistory {
         now: Long,
     ): HistoryPage {
         val read = facts.take(MAX_ROWS)
-        var files = 0
+        val files = ArrayList<Long>()
         var foreign = 0
         var skipped = 0
         val rows = ArrayList<HistoryRow>()
@@ -128,12 +130,9 @@ object FeedHistory {
             val kind = ContentKind.entries.firstOrNull { it.wire == f.type }
             val uid = f.contentUid
             val time = ServerTime.parse(f.serverTime)
+            val itemOrFile = if (uid == null) f.resource else isUid(uid) && !f.resource
             when {
-                kind == null || uid == null -> {
-                    if (f.resource && uid == null) files++ else skipped++
-                }
-
-                !isUid(uid) || f.creatorUid?.let(::isUid) == false || time == null -> {
+                kind == null || time == null || !itemOrFile || f.creatorUid?.let(::isUid) == false -> {
                     skipped++
                 }
 
@@ -143,6 +142,10 @@ object FeedHistory {
 
                 time > now + AHEAD_MS || time < now - BEHIND_MS -> {
                     skipped++
+                }
+
+                uid == null -> {
+                    files.add(time)
                 }
 
                 // A real removal carries the item's details from TAK's archive; anyone can write one for a uid TAK never kept.
@@ -160,6 +163,6 @@ object FeedHistory {
             }
         }
         val kept = rows.distinctBy { it.key }.sortedByDescending { it.serverTime }
-        return HistoryPage(kept, files, foreign, skipped, maxOf(0, total - read.size))
+        return HistoryPage(kept, files.sortedDescending(), foreign, skipped, maxOf(0, total - read.size))
     }
 }

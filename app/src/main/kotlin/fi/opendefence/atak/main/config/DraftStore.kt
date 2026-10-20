@@ -1,11 +1,8 @@
 package fi.opendefence.atak.main.config
 
-import com.atakmap.android.maps.MapView
 import fi.opendefence.atak.main.core.PluginLog
 import fi.opendefence.atak.main.core.config.Draft
 import java.io.File
-import java.io.FileInputStream
-import java.io.FileOutputStream
 import java.io.IOException
 
 /**
@@ -16,8 +13,7 @@ import java.io.IOException
 internal class DraftStore(
     private val log: PluginLog,
 ) {
-    private val folder = File(MapView.getMapView().context.filesDir, FOLDER)
-    private val file = File(folder, NAME)
+    private val file = privateFile(NAME)
     private var kept = false // a draft that could not be read stays, and nothing is saved over it
 
     /**
@@ -28,10 +24,9 @@ internal class DraftStore(
      */
     fun load(lost: () -> Unit): Draft? {
         if (!file.isFile) return null
-        val size = file.length()
         val text =
             try {
-                if (size > MAX_BYTES) null else FileInputStream(file).use { readExactly(it, size.toInt()) }
+                readCapped(file, MAX_BYTES)
             } catch (_: IOException) {
                 kept = true
                 log.audit("admin draft could not be read; it is kept, and changes are not saved")
@@ -40,7 +35,7 @@ internal class DraftStore(
             }
         val draft = Draft.parse(text)
         if (draft == null) {
-            val target = File(folder, "$NAME$BAD-${System.currentTimeMillis()}")
+            val target = File(file.parentFile, "$NAME$BAD-${System.currentTimeMillis()}")
             val aside = !target.exists() && file.renameTo(target)
             if (aside) {
                 log.audit("admin draft unreadable; put aside, a fresh one starts")
@@ -60,42 +55,11 @@ internal class DraftStore(
     fun save(draft: Draft): Boolean {
         if (kept) return false
         val bytes = draft.format().toByteArray(Charsets.UTF_8)
-        if (bytes.size > MAX_BYTES) return false // it could not be read back
-        val temp = File(folder, NAME + TEMP)
-        val saved =
-            try {
-                folder.mkdirs()
-                FileOutputStream(temp).use { out ->
-                    out.write(bytes)
-                    out.fd.sync()
-                }
-                temp.renameTo(file)
-            } catch (_: IOException) {
-                false
-            }
-        if (!saved) temp.delete()
-        return saved
-    }
-
-    // The [size] bytes the file had, as text; null if it has more by now, so it can never be read past its cap.
-    private fun readExactly(
-        input: FileInputStream,
-        size: Int,
-    ): String? {
-        val bytes = ByteArray(size + 1)
-        var total = 0
-        while (total < bytes.size) {
-            val read = input.read(bytes, total, bytes.size - total)
-            if (read < 0) break
-            total += read
-        }
-        return if (total > size) null else String(bytes, 0, total, Charsets.UTF_8)
+        return bytes.size <= MAX_BYTES && writeWhole(file, bytes) // a larger one could not be read back
     }
 
     private companion object {
-        const val FOLDER = "odmain"
         const val NAME = "draft.txt"
-        const val TEMP = ".tmp"
         const val BAD = ".bad"
 
         // Room for any draft of 500-unit lists, its 30 undo steps included, in Finnish letters: about 2.3 MiB.

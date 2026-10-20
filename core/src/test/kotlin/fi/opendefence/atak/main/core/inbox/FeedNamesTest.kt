@@ -31,6 +31,7 @@ class FeedNamesTest {
         assertNull(names.shown(" OBS", 0), "a lookalike of Data Sync's feed")
         assertNull(names.shown(mixed, 0), "mixed scripts")
         assertNull(names.shown("A${Char(0x2028)}B", 0))
+        assertNull(names.shown("Direct", 0), "ODMain's own source word")
         assertEquals(emptyList(), audits.filter { "RECON" in it || "OBS" in it }, "never the name")
     }
 

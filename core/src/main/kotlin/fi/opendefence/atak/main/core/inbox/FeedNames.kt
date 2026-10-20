@@ -5,9 +5,9 @@ import fi.opendefence.atak.main.core.item.NetText
 /**
  * Feed names as the Inbox shows them, by [NetText.isFeedName] against the admin's feeds, [admin], and Data Sync's
  * writable ones, [writable]. Those are re-read at most every [KNOWN_MS]: a display filter, which never decides write
- * access, and Data Sync's list walks every contact. A refused name is not shown: its items still list, without a feed
- * name, and raise no feed alert. Each refused name is AUDIT-counted once through [audit], without the name, up to
- * [MAX_REFUSED]. Map thread only.
+ * access, and Data Sync's list walks every contact. A refused name is not shown: its items still list, from a feed
+ * with no name, and raise no feed alert. Each refused name is AUDIT-counted once through [audit], without the name,
+ * up to [MAX_REFUSED]. Map thread only.
  */
 class FeedNames(
     private val admin: () -> Collection<String>,

@@ -7,6 +7,7 @@ import com.atakmap.android.drawing.mapItems.DrawingShape
 import com.atakmap.android.maps.MapItem
 import com.atakmap.android.maps.MapView
 import com.atakmap.android.maps.Marker
+import com.atakmap.android.maps.PointMapItem
 import fi.opendefence.atak.main.R
 import fi.opendefence.atak.main.config.Settings
 import fi.opendefence.atak.main.core.inbox.Author
@@ -106,40 +107,12 @@ internal class Summaries(
             val state = since?.takeIf { ages(type) }?.let { freshness(it, now, lifetime) }
             val status = status(mark.uid)
             val roles = mark.getMetaString(ROLES, null)?.let(OdmainDetail::decodeRoles).orEmpty()
-            val facts = facts(mark, status)
+            val first = (status as? LabelStatus.InFeed)?.feed?.takeUnless { mine(mark.uid) }?.let { adder(it, mark.uid) }
+            val facts = authorFacts(mark, mine(mark.uid), status is LabelStatus.InFeed, first)
             val line = Summary.of(status, state, type, Author.of(facts).byName, Author.sender(facts), roles, Author.adder(facts))
             apply(label, line, since?.let { age(it, now) })
         }
     }
-
-    // What the Inbox's author resolver needs of [item]: every fact the sender's word, the names of its parent and of its
-    // first adder in my feed ATAK's.
-    private fun facts(
-        item: MapItem,
-        status: LabelStatus,
-    ): AuthorFacts {
-        val parent = item.getMetaString(PARENT_UID, null)
-        val mine = mine(item.uid)
-        val first = if (mine) null else (status as? LabelStatus.InFeed)?.feed?.let { adder(it, item.uid) }
-        return AuthorFacts(
-            point = item is Marker,
-            mine = mine,
-            fromFeed = status is LabelStatus.InFeed,
-            owner = item.getMetaString(OWNER, null),
-            parentUid = parent,
-            parentCallsign = item.getMetaString(PARENT_CALLSIGN, null),
-            firstAdder = first,
-            contacts = listOfNotNull(parent, first).mapNotNull { uid -> contactName(uid)?.let { uid to it } }.toMap(),
-        )
-    }
-
-    // ATAK's name for the device [uid]: its contact's, or this device's own callsign.
-    private fun contactName(uid: String): String? =
-        if (uid == MapView.getDeviceUid()) {
-            MapView.getMapView()?.deviceCallsign
-        } else {
-            Contacts.getInstance()?.getContactByUuid(uid)?.name
-        }
 
     // [line] on [label], [age] old when known.
     private fun apply(
@@ -220,9 +193,6 @@ internal class Summaries(
         const val OBSERVATION = "obs"
         const val SEEN = "odmain.local.seen"
         const val ROLES = "odmain.local.roles" // the roles its copy was sent to, as OdmainDetailHandler stored them
-        const val OWNER = "odmain.o"
-        const val PARENT_UID = "parent_uid" // ATAK's author
-        const val PARENT_CALLSIGN = "parent_callsign"
         const val UPDATED = "lastUpdateTime" // ATAK's own: when it took the mark in
         const val MILSYM = "milsym" // an APP-6D graphic's symbol
         const val PERIOD_MS = 30_000L
@@ -231,6 +201,42 @@ internal class Summaries(
         val GREY = Color.rgb(0x8E, 0x8E, 0x93)
     }
 }
+
+/**
+ * What the Inbox's author resolver needs of [item], [mine] or not, [fromFeed] or not, with the [firstAdder] of it to
+ * its feed when known: every fact the sender's word, the contact names ATAK's. One reading for the map labels and the
+ * Inbox's rows, so the two name the same author.
+ */
+internal fun authorFacts(
+    item: MapItem,
+    mine: Boolean,
+    fromFeed: Boolean,
+    firstAdder: String? = null,
+): AuthorFacts {
+    val parent = item.getMetaString(PARENT_UID, null)
+    return AuthorFacts(
+        point = item is PointMapItem,
+        mine = mine,
+        fromFeed = fromFeed,
+        owner = item.getMetaString(OWNER, null),
+        parentUid = parent,
+        parentCallsign = item.getMetaString(PARENT_CALLSIGN, null),
+        firstAdder = firstAdder,
+        contacts = listOfNotNull(parent, firstAdder).mapNotNull { uid -> contactName(uid)?.let { uid to it } }.toMap(),
+    )
+}
+
+// ATAK's name for the device [uid]: its contact's, or this device's own callsign.
+private fun contactName(uid: String): String? =
+    if (uid == MapView.getDeviceUid()) {
+        MapView.getMapView()?.deviceCallsign
+    } else {
+        Contacts.getInstance()?.getContactByUuid(uid)?.name
+    }
+
+private const val OWNER = "odmain.o"
+private const val PARENT_UID = "parent_uid" // ATAK's author
+private const val PARENT_CALLSIGN = "parent_callsign"
 
 /** Amber: NOT SENT, on the card and as a mark's whole map label, Local as a map label, and what asks for a look. */
 internal val AGING = Color.rgb(0xFF, 0xCC, 0x00)

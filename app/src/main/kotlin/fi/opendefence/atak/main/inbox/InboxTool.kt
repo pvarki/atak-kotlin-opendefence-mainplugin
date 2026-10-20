@@ -4,13 +4,16 @@ import android.content.Context
 import android.graphics.drawable.Drawable
 import android.os.SystemClock
 import com.atakmap.android.navigation.NavButtonManager
-import com.atakmap.coremap.maps.coords.GeoPoint
 import fi.opendefence.atak.main.R
 import fi.opendefence.atak.main.config.Settings
 import fi.opendefence.atak.main.core.PluginLog
 import fi.opendefence.atak.main.core.inbox.AlertPrefs
+import fi.opendefence.atak.main.core.inbox.BadgeCount
+import fi.opendefence.atak.main.core.inbox.BadgeImage
 import fi.opendefence.atak.main.core.inbox.FeedNames
+import fi.opendefence.atak.main.core.inbox.FeedState
 import fi.opendefence.atak.main.core.inbox.Level
+import fi.opendefence.atak.main.core.inbox.ReceivedRow
 import fi.opendefence.atak.main.handoff.Handoffs
 import fi.opendefence.atak.main.marker.MarkerEngine
 import fi.opendefence.atak.main.send.DataSyncFeeds
@@ -21,8 +24,9 @@ import gov.tak.api.ui.ToolbarItemAdapter
 import gov.tak.platform.marshal.MarshalManager
 
 /**
- * The Inbox on ATAK's toolbar: a tray, with ATAK's own red badge counting what is unread and a crossed bell while No
- * buzz is on. A tap opens the sheet, again and again the same one; a row opens the card. It reads the map only,
+ * The Inbox on ATAK's toolbar: a tray, with ATAK's own red badge counting what is unread, and in its corner a red ◆
+ * while an unread enemy is close, a crossed bell while No buzz is on, red for both ([BadgeCount]). A tap opens the
+ * sheet, again and again the same one; a row or a tile opens the card, for an item of any kind. It reads the map only,
  * through [SightingWatcher], and sends nothing.
  */
 internal class InboxTool(
@@ -44,7 +48,7 @@ internal class InboxTool(
             engine,
             FeedNames({ settings.inUse().sendTo.feeds }, { DataSyncFeeds.writable().map { it.name } }, { log.audit(it) }),
         )
-    private val card = InboxCard(context, engine, settings, watcher, text, handoffs)
+    private val card = InboxCard(context, engine, settings, watcher, text, handoffs, ::dataSync) { guid, uid -> timelines.open(guid, uid) }
     private val picture: InboxPicture =
         InboxPicture(context, engine.look, settings, watcher, text, { key ->
             sheet.stop()
@@ -54,12 +58,22 @@ internal class InboxTool(
             card.fit(points)
         }, { sheet.refresh() })
     private val timelines =
-        TimelineSheets(context, engine.look, reader, text, { uid, where ->
+        TimelineSheets(context, engine.look, reader, watcher, text, ::dataSync, { uid, state ->
             sheet.stop()
-            if (where == null) open(uid) else card.fit(listOf(GeoPoint(where.lat, where.lon)))
-        }, { sheet.refresh() })
-    private val sheet: InboxSheet = InboxSheet(context, engine, settings, watcher, text, ::open, ::badge, picture, timelines) { prefs }
-    private val bellOff: Drawable? = context.getDrawable(R.drawable.ic_bell_off)
+            open(uid, state)
+        }) {
+            sheet.refresh()
+            badge()
+        }
+    private val received = ReceivedSheet(context, engine.look, settings, watcher, text, ::tapped)
+    private val sheet: InboxSheet =
+        InboxSheet(context, engine, settings, watcher, text, ::tapped, ::badge, picture, timelines, received) { prefs }
+    private val images: Map<BadgeImage, Drawable?> =
+        mapOf(
+            BadgeImage.CLOSE to context.getDrawable(R.drawable.ic_badge_close),
+            BadgeImage.QUIET to context.getDrawable(R.drawable.ic_bell_off),
+            BadgeImage.QUIET_CLOSE to context.getDrawable(R.drawable.ic_bell_off_close),
+        )
 
     /** How each category and feed alerts: this device's local keys, read strictly once, saved at each change. */
     val prefs: AlertPrefs =
@@ -67,7 +81,7 @@ internal class InboxTool(
             if (it.skipped > 0) log.audit("skipped ${it.skipped} malformed alert settings in local preferences")
             it.value
         }
-    private val alerts = InboxAlerts(context, engine, settings, watcher, text, log, busy, ::open, ::show) { prefs }
+    private val alerts = InboxAlerts(context, engine, settings, watcher, text, log, busy, { open(it) }, ::show) { prefs }
 
     // When the first unread close report came, monotonic: how long until the user looked is the S1.4 field test's
     // awareness time.
@@ -96,6 +110,7 @@ internal class InboxTool(
         watcher.listener = null
         alerts.stop()
         timelines.stop()
+        received.stop()
         sheet.stop()
         card.stop()
         apply(0, null)
@@ -112,17 +127,46 @@ internal class InboxTool(
         sheet.show()
     }
 
-    /** A round of feed reads ended: the Timelines row and list follow. */
+    /** A round of feed reads ended: the Timelines row and list, the badge and the card follow. */
     fun feedsRead() {
         timelines.refresh()
         sheet.refresh()
+        val received = watcher.received(settings.orbat())
+        badge(received)
+        card.changed(received)
     }
 
-    /** Flies to [key]'s item and shows its card: the item is read. */
-    fun open(key: String) {
+    /**
+     * Shows [key]'s card, of any kind, and flies to its item: the item is read. [from] is the timeline its row was
+     * tapped on, which knows an item that no list or feed of mine does.
+     */
+    fun open(
+        key: String,
+        from: FeedState? = null,
+    ) {
         looked()
         watcher.markRead(listOf(key))
-        if (watcher.inbox.find(key) == null) card.flyTo(key) else card.open(key)
+        card.open(key, from)
+    }
+
+    // Data Sync's own timeline (design D6): ODMain's sheets and card close, then it opens at [feed] on the TAK [server]
+    // if Data Sync lets this user write it, else at every feed, and at the item [item], if any.
+    private fun dataSync(
+        feed: String,
+        server: String?,
+        item: String?,
+    ) {
+        timelines.stop()
+        received.stop()
+        sheet.stop()
+        card.stop()
+        DataSyncFeeds.showTimeline(feed, server, item)
+    }
+
+    // A row or a tile was tapped on a sheet: the Inbox closes, then [uid]'s card.
+    private fun tapped(uid: String) {
+        sheet.stop()
+        open(uid)
     }
 
     /** Sends a delete to the role phones that keep a mark of mine removed here only; whether it went. */
@@ -130,12 +174,15 @@ internal class InboxTool(
         get() = sheet.removeFromRoles
         set(value) {
             sheet.removeFromRoles = value
+            card.removeFromRoles = value
         }
 
     override fun changed() {
-        badge()
-        sheet.changed()
-        card.changed()
+        val rows = watcher.received(settings.orbat())
+        badge(rows)
+        sheet.changed(rows)
+        received.changed(rows)
+        card.changed(rows)
         if (watcher.inbox.unreadClose() == 0) firstClose = null
     }
 
@@ -156,10 +203,13 @@ internal class InboxTool(
         firstClose = null
     }
 
-    /** The badge as the Inbox stands: its unread count, and the crossed bell while No buzz is on. */
-    fun badge() {
+    /** The badge as the Inbox stands: its unread count, and its picture. */
+    fun badge() = badge(watcher.received(settings.orbat()))
+
+    // The badge, with [received] Received's rows now.
+    private fun badge(received: List<ReceivedRow>) {
         val quiet = settings.inboxQuietUntil(System.currentTimeMillis()) != null
-        apply(watcher.inbox.badge(), if (quiet) bellOff else null)
+        apply(BadgeCount.count(watcher.inbox, watcher.feeds, received), images[BadgeCount.image(watcher.inbox, quiet)])
     }
 
     private fun apply(

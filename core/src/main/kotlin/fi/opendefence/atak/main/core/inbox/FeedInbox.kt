@@ -16,7 +16,7 @@ enum class FeedEdit {
     REMOVED,
 }
 
-/** An item that came through a feed: its latest copy and description, and where its row stands. */
+/** An item someone else sent, through a feed or directly: its latest copy and description, and where its row stands. */
 data class FeedItem(
     val sighting: Sighting,
     /** Its description, cleaned, without the DTG its remarks may start with ([Remarks.split]); shown as plain text. */
@@ -28,11 +28,18 @@ data class FeedItem(
     /** It arrived in a catch-up after offline time: folded into one quiet line. */
     val caughtUp: Boolean,
     val goneAt: Long? = null,
+    /** No notice or map label named its feed when its copy's wait ended: it came directly, until one names it. */
+    val direct: Boolean = false,
+    /** What its copy says of who wrote it, for [author]. */
+    internal val facts: AuthorFacts? = null,
     /** The copy at its last material change, which the next copy is measured against, so slow drift still counts. */
     internal val baseline: Sighting = sighting,
     internal val baseRemarks: String? = remarks,
 ) {
     val key: String get() = sighting.uid
+
+    /** Who wrote it ([Author.of]), as its copy says; not known without [facts]. */
+    val author: Author get() = facts?.let { Author.of(it.copy(fromFeed = !direct)) } ?: Author(Author.How.NONE)
 }
 
 /** What someone else did to a mark of mine, for FOR YOU. */
@@ -70,20 +77,48 @@ data class MineNotice(
 }
 
 /**
- * What arrived through feeds, beside the Inbox's enemy bands: rows under FROM FEEDS, the catch-up fold, and FOR YOU's
- * notices about my marks. An item counts once a change notice tagged it, or it came in a catch-up; a copy that arrives
- * before its notice waits [PENDING_MS] for it. Enemy marks the Inbox lists in a band are left out of FROM FEEDS. A
- * single-threaded state machine on the map's thread; it never sends anything.
+ * What others sent that reached this map, beside the Inbox's enemy bands: the rows under Received, the catch-up fold,
+ * and FOR YOU's notices about my marks. `:app` hands in only marks someone placed ([Incoming]).
+ *
+ * - **Source.** A copy waits [PENDING_MS] for a change notice naming its feed: with one, it is a row of that feed; with
+ *   none, it is in the feed its map label names, or else it came directly. A later notice, a catch-up or the label
+ *   moves a direct row to its feed. A Data Sync catch-up folds quietly. At most [MAX_PENDING] copies wait; one more
+ *   drops the oldest, counted, [overflowed].
+ * - **A notice needs a real copy.** An item a notice names becomes a row only when its copy is on this map, or comes
+ *   within [PENDING_MS]; a notice whose copy never comes is dropped and counted, [orphans]. A removal is only ever the
+ *   map's own.
+ * - **Seen log.** What came directly goes into [seen], read as its row is, until it turns out to be in a feed. After a
+ *   start, a row comes back from it once its mark's copy is found on the map ([restored]).
+ *
+ * Enemy marks the Inbox lists in a band are left out of the rows. A single-threaded state machine on the map's thread;
+ * it never sends anything.
  */
-class FeedInbox {
+class FeedInbox(
+    /** What came directly, kept for the Direct timeline: as read back at start. */
+    val seen: SeenLog = SeenLog(),
+) {
     private val items = LinkedHashMap<String, FeedItem>()
     private val pending = LinkedHashMap<String, Pair<FeedItem, Long>>()
+    private val awaited = LinkedHashMap<String, Long>() // the uids a notice named before their copy came, and when
     private val mine = LinkedHashMap<String, MineNotice>()
+    private var unseen = false // a catch-up came since the fold was last opened
+
+    /** The notices that named an item whose copy never came within [PENDING_MS]: dropped, for the AUDIT count. */
+    var orphans: Int = 0
+        private set
+
+    /** The copies that stopped waiting for their notice over [MAX_PENDING]: dropped, for the AUDIT count. */
+    var overflowed: Int = 0
+        private set
+
+    /** Whether the catch-up fold holds items not seen yet: one unit on the badge until it is opened. */
+    val foldUnseen: Boolean get() = unseen && items.values.any { it.caughtUp }
 
     /**
-     * A copy [s] of an item from the server at [now], with its [remarks]: [tagged] when a change notice named its feed,
-     * [catchUp] when Data Sync fetched it after offline time. New is unread, unless caught up; a material edit is unread
-     * again; anything else is silent.
+     * A copy [s] of a mark someone else sent, at [now], with its [remarks] and [facts] of who wrote it: [tagged] when a
+     * change notice named its feed just now, [catchUp] when Data Sync fetched it after offline time. A new one waits
+     * for its notice, unless one came within [PENDING_MS] before it; new is unread, unless caught up; a material edit
+     * is unread again; anything else is silent. A notice or a catch-up moves a direct row to its feed.
      */
     fun seen(
         s: Sighting,
@@ -91,33 +126,80 @@ class FeedInbox {
         tagged: Boolean,
         catchUp: Boolean,
         now: Long,
+        facts: AuthorFacts? = null,
     ): Change {
         if (!isUid(s.uid) || !s.shape.valid) return Change.IGNORED
         val text = Remarks.split(remarks).second
+        val noticedAt = awaited.remove(s.uid)
+        val noticed = tagged || (noticedAt != null && now - noticedAt in 0 until PENDING_MS)
+        if (noticedAt != null && !noticed) orphans++ // its copy came too late
         val old = items[s.uid]?.takeIf { it.edit != FeedEdit.REMOVED }
-        if (old == null && !tagged && !catchUp) {
-            pending.remove(s.uid)
-            pending[s.uid] = FeedItem(s, text, FeedEdit.ADDED, true, now, false) to now
-            while (pending.size > MAX_PENDING) pending.remove(pending.keys.first())
+        val waited = pending.remove(s.uid)
+        if (old == null && !noticed && !catchUp) {
+            val item = FeedItem(s, text, FeedEdit.ADDED, true, now, false, facts = facts ?: waited?.first?.facts)
+            pending[s.uid] = item to (waited?.second ?: now)
+            while (pending.size > MAX_PENDING) {
+                pending.remove(pending.keys.first())
+                overflowed++
+            }
             return Change.IGNORED
         }
-        if (old == null) return add(FeedItem(s, text, FeedEdit.ADDED, !catchUp, now, catchUp))
+        if (old == null) return add(FeedItem(s, text, FeedEdit.ADDED, !catchUp, now, catchUp, facts = facts))
+        val direct = old.direct && !noticed && !catchUp
+        if (old.direct && !direct) seen.forget(s.uid)
         if (!material(old.baseline, old.baseRemarks, s, text)) {
-            items[s.uid] = old.copy(sighting = s, remarks = text)
+            items[s.uid] = old.copy(sighting = s, remarks = text, direct = direct, facts = facts ?: old.facts)
             return Change.SILENT
         }
-        items[s.uid] = FeedItem(s, text, FeedEdit.CHANGED, !catchUp, now, old.caughtUp && catchUp)
+        val caughtUp = old.caughtUp && catchUp
+        val changed = FeedItem(s, text, FeedEdit.CHANGED, !catchUp, now, caughtUp, direct = direct, facts = facts ?: old.facts)
+        items[s.uid] = changed
+        if (caughtUp) unseen = true
+        if (direct) record(SeenKind.CHANGED, changed, now)
         return if (catchUp) Change.SILENT else Change.ESCALATED
     }
 
-    /** A change notice named the feed of [uid] at [now]: a copy waiting for it becomes a row. */
+    /**
+     * A change notice named the feed of [uid] at [now]: a copy waiting for it becomes a row, a row that came directly
+     * moves to its feed, and an item not here waits [PENDING_MS] for its copy.
+     */
     fun tagged(
         uid: String,
         now: Long,
     ): Change {
-        val (item, at) = pending.remove(uid) ?: return Change.IGNORED
-        if (now - at !in 0 until PENDING_MS) return Change.IGNORED
-        return add(item.copy(since = now))
+        pending.remove(uid)?.let { return add(it.first.copy(since = now)) }
+        val held = items[uid]?.takeIf { it.edit != FeedEdit.REMOVED }
+        if (held == null) {
+            awaited.remove(uid)
+            awaited[uid] = now
+            if (awaited.size > MAX_AWAITED) {
+                awaited.remove(awaited.keys.first())
+                orphans++
+            }
+            return Change.IGNORED
+        }
+        if (!held.direct) return Change.IGNORED
+        items[uid] = held.copy(direct = false)
+        seen.forget(uid)
+        return Change.SILENT
+    }
+
+    /**
+     * After a start, [s], the copy on the map of a mark the [seen] log says came directly, with its [remarks] and [facts]
+     * of who wrote it: its row comes back as the log's newest entry of it left it, new or changed, read or not, at its
+     * time. Quiet, since it came before ODMain started; not when a row or a waiting copy holds it, or that entry is its
+     * removal.
+     */
+    fun restored(
+        s: Sighting,
+        remarks: String?,
+        facts: AuthorFacts? = null,
+    ): Change {
+        if (s.uid in items || s.uid in pending || !s.shape.valid) return Change.IGNORED
+        val last = seen.entries.lastOrNull { it.uid == s.uid }?.takeIf { it.kind != SeenKind.REMOVED } ?: return Change.IGNORED
+        val edit = if (last.kind == SeenKind.NEW) FeedEdit.ADDED else FeedEdit.CHANGED
+        add(FeedItem(s, Remarks.split(remarks).second, edit, !last.read, last.at, false, direct = true, facts = facts))
+        return Change.SILENT
     }
 
     /** [uid] left the map at [now]: its row is greyed, off the unread, for [KEEP_GONE_MS]. */
@@ -127,7 +209,9 @@ class FeedInbox {
     ): Change {
         pending.remove(uid)
         val item = items[uid]?.takeIf { it.edit != FeedEdit.REMOVED } ?: return Change.IGNORED
-        items[uid] = item.copy(edit = FeedEdit.REMOVED, unread = false, goneAt = now)
+        val gone = item.copy(edit = FeedEdit.REMOVED, unread = false, goneAt = now)
+        items[uid] = gone
+        if (item.direct) record(SeenKind.REMOVED, gone, now)
         return Change.REMOVED
     }
 
@@ -139,16 +223,41 @@ class FeedInbox {
         return Change.RAISED
     }
 
-    /** The tick at [now]: removed rows go after [KEEP_GONE_MS], copies stop waiting, FOR YOU lapses after a day. */
-    fun tick(now: Long) {
+    /**
+     * The tick at [now]: a copy whose wait for its notice is over is a row, while [isMark] says its uid is still a mark
+     * on the map, not a device whose first position came before its contact: of its feed when [inFeed] says its map
+     * label names one, else direct; a direct row [inFeed] now names moves to its feed; a notice whose copy never came is
+     * dropped and counted; removed rows go after [KEEP_GONE_MS]; FOR YOU and the seen log keep a day. The rows it made.
+     */
+    fun tick(
+        now: Long,
+        isMark: (String) -> Boolean,
+        inFeed: (String) -> Boolean,
+    ): Map<String, Change> {
         items.values.removeAll { it.goneAt != null && now - it.goneAt !in 0 until KEEP_GONE_MS }
-        pending.values.removeAll { now - it.second !in 0 until PENDING_MS }
+        for (item in items.values.filter { it.direct && inFeed(it.key) }) {
+            items[item.key] = item.copy(direct = false)
+            seen.forget(item.key)
+        }
+        val made = LinkedHashMap<String, Change>()
+        for ((uid, waited) in pending.filterValues { now - it.second !in 0 until PENDING_MS }) {
+            pending.remove(uid)
+            if (!isMark(uid)) continue
+            val item = waited.first.copy(direct = !inFeed(uid))
+            made[uid] = add(item)
+            if (item.direct) record(SeenKind.NEW, item, item.since)
+        }
+        val awaiting = awaited.size
+        awaited.values.removeAll { now - it !in 0 until PENDING_MS }
+        orphans += awaiting - awaited.size
         mine.values.removeAll { now - it.at !in 0 until MINE_MS }
+        seen.tick(now)
+        return made
     }
 
-    /** Marks [keys] read, rows and notices alike; whether anything changed. */
+    /** Marks [keys] read, rows, notices and the seen log alike; whether anything changed. */
     fun markRead(keys: Collection<String>): Boolean {
-        var changed = false
+        var changed = seen.markRead(keys.toSet())
         for (key in keys) {
             val item = items[key]
             if (item != null && item.unread) {
@@ -164,7 +273,19 @@ class FeedInbox {
         return changed
     }
 
-    /** FROM FEEDS, newest first: every row not caught up, except the enemy marks the Inbox [listed] in a band. */
+    /** Undoes a [markRead] of RECEIVED's rows [keys]: those still live are unread again, in the seen log too. */
+    fun markUnread(keys: Collection<String>) {
+        for (key in keys) {
+            val item = items[key]?.takeIf { it.edit != FeedEdit.REMOVED && !it.unread } ?: continue
+            items[key] = item.copy(unread = true)
+            if (item.direct) seen.markUnread(key)
+        }
+    }
+
+    /** The catch-up fold was opened: its unit leaves the badge. Whether it was there. */
+    fun foldOpened(): Boolean = foldUnseen.also { unseen = false }
+
+    /** Received, newest first: every row not caught up, except the enemy marks the Inbox [listed] in a band. */
     fun rows(listed: Set<String>): List<FeedItem> =
         items.values.filter { !it.caughtUp && it.key !in listed }.sortedByDescending { it.since }
 
@@ -174,7 +295,13 @@ class FeedInbox {
     /** FOR YOU's notices about my marks, newest first. */
     fun mine(): List<MineNotice> = mine.values.sortedByDescending { it.at }
 
-    /** Whether [change] to [key] offers the gate a feed alert: new or materially changed, live and unread. */
+    /** The row of [key], live, removed or caught up; null when none. */
+    operator fun get(key: String): FeedItem? = items[key]
+
+    /**
+     * Whether [change] to [key] offers the gate a feed alert: new or materially changed, live and unread, from a feed or,
+     * once its wait is over, directly.
+     */
     fun alert(
         key: String,
         change: Change,
@@ -184,13 +311,25 @@ class FeedInbox {
         items.remove(item.key)
         items[item.key] = item
         while (items.size > MAX_ROWS) items.remove(items.values.minWith(EVICT).key)
+        if (item.caughtUp) unseen = true
         return if (item.caughtUp) Change.SILENT else Change.RAISED
+    }
+
+    // [item], which came directly, in the seen log at [at]: [kind], read as its row is; a longer author's name kept cut.
+    private fun record(
+        kind: SeenKind,
+        item: FeedItem,
+        at: Long,
+    ) {
+        val author = item.author.byName?.let { Display.ellipsised(it, SeenLog.MAX_LABEL) }
+        seen.arrived(kind, item.key, item.sighting.cotType, item.sighting.title, author, item.unread, at)
     }
 
     companion object {
         const val MAX_ROWS = 200
         const val MAX_MINE = 50
         const val MAX_PENDING = 64
+        const val MAX_AWAITED = 2_000
         const val PENDING_MS = 30_000L
         const val KEEP_GONE_MS = 10 * 60_000L
         const val MINE_MS = 24 * 60 * 60_000L

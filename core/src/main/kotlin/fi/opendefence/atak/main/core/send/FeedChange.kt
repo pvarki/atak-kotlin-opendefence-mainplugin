@@ -49,9 +49,10 @@ data class FeedChange(
 /**
  * Reads `t-x-m-c` strictly, with an allow-list: `<mission type='CHANGE' tool='public' name=…>` holding one
  * `<MissionChanges>` of 1 to [MAX_CHANGES] `<MissionChange>` elements, each an `ADD_CONTENT` or `REMOVE_CONTENT` of a
- * map item's uid. Unknown attributes and elements are ignored and never copied; a known one malformed, missing or given
- * twice gives null for the whole notice, as does a change of a file, or more than [MAX_CHILDREN] elements on a level it
- * reads. It never throws. Fixtures are in `contract/feed-change/`.
+ * map item's uid or of a file, which is skipped and never read (design D7). Unknown attributes and elements are ignored
+ * and never copied; a known one malformed, missing or given twice gives null for the whole notice, as does a change
+ * naming both a file and an item, or more than [MAX_CHILDREN] elements on a level it reads. It never throws. Fixtures
+ * are in `contract/feed-change/`.
  */
 object FeedChanges {
     /** The CoT type of a feed content change; `:app` returns at once on any other, before it copies anything. */
@@ -61,7 +62,9 @@ object FeedChanges {
     /** The most child elements read on any level: a flood is refused before it is walked. */
     const val MAX_CHILDREN = 64
     private const val MAX_VALUE = 64
-    private val FIELDS = listOf("type", "contentUid", "creatorUid", "missionName", "details")
+    private const val UID = "contentUid"
+    private const val FILE = "contentResource"
+    private val FIELDS = listOf("type", UID, "creatorUid", "missionName", "details", FILE)
 
     /** The notice in [detail], the event's `<detail>`, or null unless it is exactly a feed content change. */
     fun parse(detail: Element): FeedChange? {
@@ -75,24 +78,42 @@ object FeedChanges {
         if (list.children.size > MAX_CHILDREN) return null
         val changes = list.children.filter { it.name == "MissionChange" }
         if (changes.size !in 1..MAX_CHANGES || changes.any { it.children.size > MAX_CHILDREN }) return null
-        return FeedChange(feed, author, changes.map { change(it, feed) ?: return null })
+        val items = ArrayList<ContentChange>()
+        for (change in changes) {
+            val known = change.children.filter { it.name in FIELDS }.groupBy { it.name }
+            if (known.values.any { it.size > 1 }) return null
+            val kind = kind(known, feed) ?: return null
+            // A file's change, checked as an item's is, is skipped, never read.
+            when {
+                FILE !in known -> items.add(item(kind, known) ?: return null)
+                UID in known -> return null // a file and an item in one change
+            }
+        }
+        return FeedChange(feed, author, items)
     }
 
-    // One change of a map item in [feed], or null.
-    private fun change(
-        element: Element,
+    // The kind of a change in [feed], of its [known] fields, each given once, when its type, creator and feed check
+    // out; else null.
+    private fun kind(
+        known: Map<String, List<Element>>,
         feed: String,
-    ): ContentChange? {
-        val known = element.children.filter { it.name in FIELDS }.groupBy { it.name }
-        if (known.values.any { it.size > 1 }) return null
-        val kind = ContentKind.entries.firstOrNull { it.wire == known["type"]?.single()?.text } ?: return null
-        val uid = known["contentUid"]?.single()?.text?.takeIf(::isUid) ?: return null
-        val creator = known["creatorUid"]?.single()?.let { e -> e.text?.takeIf(::isUid) ?: return null }
+    ): ContentKind? {
+        val creator = known["creatorUid"]?.single()
+        if (creator != null && creator.text?.let(::isUid) != true) return null
         if (known["missionName"]?.single()?.let { it.text == feed } == false) return null
+        return ContentKind.entries.firstOrNull { it.wire == known["type"]?.single()?.text }
+    }
+
+    // The [kind] change of a map item, of its [known] fields, or null.
+    private fun item(
+        kind: ContentKind,
+        known: Map<String, List<Element>>,
+    ): ContentChange? {
+        val uid = known[UID]?.single()?.text?.takeIf(::isUid) ?: return null
         val details = known["details"]?.single()?.attributes.orEmpty()
         val type = details["type"]?.let { it.takeIf(::isCotType) ?: return null }
         val callsign = details["callsign"]?.let { it.takeIf { c -> ConfigText.isText(c, MAX_VALUE) } ?: return null }
-        return ContentChange(kind, uid, creator, type, callsign)
+        return ContentChange(kind, uid, known["creatorUid"]?.single()?.text, type, callsign)
     }
 }
 

@@ -13,9 +13,10 @@ import fi.opendefence.atak.main.marker.Look
 import fi.opendefence.atak.main.send.DataSyncFeeds
 
 /**
- * The Alerts sheet (screen 15): Buzz, Banner or List only per category and per feed, as family segmented controls. A
- * change applies at once and is saved in this device's local keys; Done and Back only close. Turning close-enemy alerts
- * down to List only asks once. The Inbox always lists everything, whatever is set here.
+ * The Alerts sheet (screen 15): Buzz, Banner or List only per category and per feed, as family segmented controls, and
+ * Direct, for what is in no feed, below the feeds. A change applies at once and is saved in this device's local keys;
+ * Done and Back only close. Turning close-enemy alerts down to List only asks once. The Inbox always lists everything,
+ * whatever is set here.
  */
 internal class AlertsSheet(
     private val context: Context,
@@ -29,20 +30,12 @@ internal class AlertsSheet(
         closed: () -> Unit,
     ) {
         val body = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        for (category in Category.entries) {
-            body.addView(look.heading(label(category)), look.rowParams())
-            val row = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-            category(row, prefs, category)
-            body.addView(row, look.rowParams())
-        }
+        for (category in Category.entries - Category.DIRECT) section(body, label(category)) { category(it, prefs, category) }
         val feeds = feedRows()
         if (feeds.isNotEmpty()) body.addView(look.heading(context.getString(R.string.inbox_from_feeds)), look.rowParams())
-        for (name in feeds) {
-            body.addView(look.heading(name), look.rowParams())
-            val row = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-            feed(row, prefs, name)
-            body.addView(row, look.rowParams())
-        }
+        for (name in feeds) section(body, name) { feed(it, prefs, name) }
+        section(body, label(Category.DIRECT)) { category(it, prefs, Category.DIRECT) }
+        body.addView(look.caption(context.getString(R.string.alerts_direct_line)), look.rowParams())
         lateinit var sheet: Dialog
         val done = look.chip(context.getString(R.string.done), { sheet.dismiss() }, Look.Kind.STRONG)
         val column =
@@ -52,6 +45,18 @@ internal class AlertsSheet(
                 addView(done, look.rowParams()) // pinned: Done never scrolls away
             }
         sheet = look.sheet(column, WIDTH_DP, context.getString(R.string.alerts_title), onClose = closed)
+    }
+
+    // [title] over a row of its own in [body], which [fill] fills.
+    private fun section(
+        body: LinearLayout,
+        title: String,
+        fill: (LinearLayout) -> Unit,
+    ) {
+        body.addView(look.heading(title), look.rowParams())
+        val row = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        fill(row)
+        body.addView(row, look.rowParams())
     }
 
     // One category's control in [row], redrawn there on each tap; close enemy down to List only asks first.
@@ -112,6 +117,7 @@ internal class AlertsSheet(
                 Category.REQUESTS -> R.string.alerts_requests
                 Category.NEAR -> R.string.alerts_near
                 Category.MY_MARKS -> R.string.alerts_my_marks
+                Category.DIRECT -> R.string.inbox_direct
             },
         )
 

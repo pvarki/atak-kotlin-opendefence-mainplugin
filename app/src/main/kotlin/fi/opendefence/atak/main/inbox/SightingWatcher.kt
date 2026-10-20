@@ -1,6 +1,7 @@
 package fi.opendefence.atak.main.inbox
 
 import android.os.SystemClock
+import com.atakmap.android.contact.Contacts
 import com.atakmap.android.cot.CotMapComponent
 import com.atakmap.android.maps.MapEvent
 import com.atakmap.android.maps.MapEventDispatcher
@@ -15,16 +16,23 @@ import fi.opendefence.atak.main.core.inbox.Band
 import fi.opendefence.atak.main.core.inbox.Change
 import fi.opendefence.atak.main.core.inbox.Connection
 import fi.opendefence.atak.main.core.inbox.FeedInbox
+import fi.opendefence.atak.main.core.inbox.FeedState
 import fi.opendefence.atak.main.core.inbox.Fix
 import fi.opendefence.atak.main.core.inbox.Friendly
+import fi.opendefence.atak.main.core.inbox.GapKind
 import fi.opendefence.atak.main.core.inbox.Ground
 import fi.opendefence.atak.main.core.inbox.Inbox
+import fi.opendefence.atak.main.core.inbox.Incoming
 import fi.opendefence.atak.main.core.inbox.Level
 import fi.opendefence.atak.main.core.inbox.MineNotice
+import fi.opendefence.atak.main.core.inbox.MyFeeds
+import fi.opendefence.atak.main.core.inbox.NotMarks
 import fi.opendefence.atak.main.core.inbox.Origin
 import fi.opendefence.atak.main.core.inbox.OwnSends
 import fi.opendefence.atak.main.core.inbox.Point
 import fi.opendefence.atak.main.core.inbox.ReadSet
+import fi.opendefence.atak.main.core.inbox.Received
+import fi.opendefence.atak.main.core.inbox.ReceivedRow
 import fi.opendefence.atak.main.core.inbox.SentSet
 import fi.opendefence.atak.main.core.inbox.Shape
 import fi.opendefence.atak.main.core.inbox.Sighting
@@ -33,19 +41,29 @@ import fi.opendefence.atak.main.core.inbox.Standing
 import fi.opendefence.atak.main.core.item.ImportFrom
 import fi.opendefence.atak.main.core.item.Observation
 import fi.opendefence.atak.main.core.item.OdmainDetail
+import fi.opendefence.atak.main.core.orbat.Orbat
+import fi.opendefence.atak.main.core.relevance.LabelStatus
 import fi.opendefence.atak.main.core.relevance.lifetimeMs
 import fi.opendefence.atak.main.core.send.ContentKind
 import fi.opendefence.atak.main.core.send.FeedChange
 import fi.opendefence.atak.main.core.send.FeedTags
+import fi.opendefence.atak.main.core.send.HistoryRow
 import fi.opendefence.atak.main.core.symbol.Identity
+import fi.opendefence.atak.main.marker.authorFacts
 import com.atakmap.android.maps.Shape as MapShape
 
 /**
  * Feeds the Inbox from ATAK's map. Map events make an update immediate; one tick every [TICK_MS] is the source of
  * truth: it reads the map again, my position, my unit's ground, ageing and the connection. ATAK's import event tells a
  * copy from the network apart from a change made on this device, so a mark I sent and then edit here never reads as
- * someone else's report. Everything runs on the map's thread, and an event from another thread is handed there. It
- * only reads: nothing is sent, and the log carries counts, never uids, names or positions.
+ * someone else's report. A mark someone else placed ([Incoming]) that came from the network is Received: through its
+ * feed, or directly ([FeedInbox]), as is what only my feeds' history holds of one ([Received]); a device's position
+ * never is, and once ATAK's contacts name the device, its next positions stop on the event thread. What came directly
+ * survives a restart in the seen log ([SeenStore]), with the spans no TAK server was connected: a row comes back,
+ * quietly, as ATAK puts its mark back, so a copy from the network after that counts as any other; else once a read of
+ * the map finds its mark or a copy of it comes.
+ * Everything runs on the map's thread, and an event from another thread is handed there. It only reads: nothing is
+ * sent, and the log carries counts, never uids, names or positions.
  */
 internal class SightingWatcher(
     private val settings: Settings,
@@ -55,6 +73,10 @@ internal class SightingWatcher(
      * what Data Sync's catch-up fetched, for the map labels.
      */
     val tags: FeedTags,
+    /** My feeds' history: what it holds of others' marks is Received too, read as Received's rows are. */
+    val history: MyFeeds,
+    /** What came directly, kept across restarts: it is written at the tick and at stop. */
+    private val store: SeenStore,
     /** Whether a uid is one of my marks: never a row from a feed. */
     private val mine: (String) -> Boolean,
 ) {
@@ -78,8 +100,15 @@ internal class SightingWatcher(
     /** The Inbox itself; only this watcher and the views on the map's thread touch it. */
     val inbox: Inbox
 
-    /** What arrived through feeds, beside the bands: FROM FEEDS, the catch-up fold and FOR YOU's notices. */
-    val feeds = FeedInbox()
+    /** What others sent, beside the bands: Received, through a feed or directly, the catch-up fold and FOR YOU's notices. */
+    val feeds = FeedInbox(store.seen)
+
+    // The marks the seen log read back says came directly: each live one's row comes back as ATAK puts its saved mark
+    // back, before a copy from the network can change it; else once a read of the map finds it, or a copy comes.
+    private val restoring = store.seen.entries.mapTo(HashSet()) { it.uid }
+
+    // The same uids for the event thread, which lets ATAK's put-back of each through: a copy, never changed.
+    private val logged: Set<String> = HashSet(restoring)
 
     /** Whether a TAK server is connected, as of the last tick. */
     val connection = Connection()
@@ -90,17 +119,22 @@ internal class SightingWatcher(
 
     var listener: Listener? = null
 
+    /** When this watcher began, epoch milliseconds: what came before it is not Received's, but for my feeds' history. */
+    val since = System.currentTimeMillis()
+
     /** Data Sync's catch-up fetched an item: its map label now says it is in a feed. */
     var onCaughtUp: (() -> Unit)? = null
 
     // The uids the Inbox holds, for the event thread: a copy, replaced whole.
     @Volatile private var known: Set<String> = emptySet()
 
-    // The uids a change notice tagged lately, for the event thread: a copy, replaced whole, at most [TAGGED].
-    @Volatile private var tagged: Set<String> = emptySet()
+    // The devices found among the uids that came, for the event thread.
+    private val notMarks = NotMarks()
     private var stopped = true
     private var refused = 0
     private var dropped = 0
+    private var orphans = 0
+    private var overflowed = 0
 
     init {
         val readText = settings.inboxRead()
@@ -124,14 +158,18 @@ internal class SightingWatcher(
                 val removed = event.type == MapEvent.ITEM_REMOVED
                 val from = event.extras?.getString(ImportFrom.KEY)
                 val catchUp = event.type == MapEvent.ITEM_IMPORTED && ImportFrom.isCatchUp(from, uid)
-                // A flood of friendly positions stops here, before anything is copied: only enemy candidates, items held,
-                // and what came through a feed (tagged by a notice, or fetched by Data Sync after offline time) go on.
-                val feed = catchUp || uid in tagged
-                if (uid !in known && (removed || !(feed || Sighting.isCandidate(item.type.orEmpty())))) return
                 val imported = event.type == MapEvent.ITEM_IMPORTED && ImportFrom.isNetwork(from, uid)
+                val restored = event.type == MapEvent.ITEM_IMPORTED && ImportFrom.isRestore(from, uid)
+                // A flood of positions stops here, before anything is copied: only enemy candidates, items held, ATAK's
+                // put-back of a mark the seen log holds, what Data Sync fetched after offline time, and marks from the
+                // network not found to be a device's go on.
+                val type = item.type.orEmpty()
+                val mark = imported && uid !in notMarks && Incoming.isMark(type, item.getMetaString(HOW, null))
+                val back = restored && uid in logged
+                if (uid !in known && !back && (removed || !(catchUp || mark || Sighting.isCandidate(type)))) return
                 MapView.getMapView()?.post(
                     object : Runnable {
-                        override fun run() = if (removed) gone(uid) else seen(item, imported, catchUp)
+                        override fun run() = if (removed) gone(uid) else seen(item, imported, catchUp, restored)
                     },
                 )
             }
@@ -145,12 +183,12 @@ internal class SightingWatcher(
             }
         }
 
-    /** Builds the Inbox from the map once, then listens. */
+    /** Listens, then builds the Inbox from the map once: nothing ATAK puts back meanwhile falls between the two. */
     fun start() {
         stopped = false
+        val dispatcher = MapView.getMapView()?.mapEventDispatcher
+        EVENTS.forEach { dispatcher?.addMapEventListener(it, events) }
         update(fromMap = true)
-        val dispatcher = MapView.getMapView()?.mapEventDispatcher ?: return
-        EVENTS.forEach { dispatcher.addMapEventListener(it, events) }
         MapView.getMapView()?.postDelayed(tick, TICK_MS)
     }
 
@@ -160,6 +198,9 @@ internal class SightingWatcher(
         val dispatcher = MapView.getMapView()?.mapEventDispatcher
         EVENTS.forEach { dispatcher?.removeMapEventListener(it, events) }
         saveRead()
+        val now = System.currentTimeMillis()
+        connection.offlineFor(SystemClock.elapsedRealtime())?.let { feeds.seen.gap(now - it, now, GapKind.OFFLINE) }
+        store.stop()
     }
 
     /** This device placed the mark [uid]: its echo on the map is mine, and never an alert. */
@@ -171,37 +212,101 @@ internal class SightingWatcher(
     /** Whether this device sent [uid], as the saved sent set says: with my marks, what makes a mark mine. */
     fun sentHere(uid: String): Boolean = uid in sent
 
-    /** Marks [keys] read, tapped or long enough on screen, and saves the read set. */
+    /** Marks [keys] read, tapped or long enough on screen, wherever they are listed, and saves the read set. */
     fun markRead(keys: Collection<String>) {
         val feed = feeds.markRead(keys)
-        if (!inbox.markRead(keys) && !feed) return
+        val told = history.markRead(keys.toSet()).isNotEmpty()
+        if (!inbox.markRead(keys) && !feed && !told) return
         saveRead()
         listener?.changed()
     }
 
     /**
-     * TAK's change notice [change] at [now], a display hint: an item that arrived waiting for it becomes a row under
-     * FROM FEEDS; one already on my map before its notice, as when a feed is copied or caught up, folds quietly; one not
-     * here yet is let through when it comes.
+     * Received (owner rule O5), newest first: what others sent, through a feed or directly, and what only my feeds'
+     * history holds of others' marks; measured from my fix, its units those [orbat] has.
+     */
+    fun received(orbat: Orbat): List<ReceivedRow> =
+        Received.rows(
+            feeds.rows(emptySet()) + feeds.caughtUp(),
+            history.feeds,
+            tags,
+            fix()?.point,
+            { orbat.unit(it) != null },
+            ::contact,
+            ::mineOrSent,
+            MapView.getDeviceUid(),
+        )
+
+    /**
+     * The row of [uid] as my feeds' history, as it stands now, and the timeline [from] which its card opened, a feed not
+     * mine, hold it, for its card when no list has it ([Received.find]); null when none holds it.
+     */
+    fun held(
+        uid: String,
+        from: FeedState?,
+    ): ReceivedRow? {
+        val feeds = (history.feeds + listOfNotNull(from)).distinctBy { it.feed.guid }
+        return Received.find(uid, feeds, fix()?.point, ::contact, ::mineOrSent)
+    }
+
+    // ATAK's contact name for the device [uid], raw: the resolver and `:app` pass it through NetText.
+    private fun contact(uid: String): String? = Contacts.getInstance()?.getContactByUuid(uid)?.name
+
+    // Whether [uid] is one of my marks, or this device sent it.
+    private fun mineOrSent(uid: String): Boolean = mine(uid) || sentHere(uid)
+
+    /**
+     * Received's rows [keys] read at once, by its [✓ n] ([Received.toMark]): what came and my feeds' history of it.
+     * What it read, for [unreadReceived]: the keys still unread, and my feeds' history rows.
+     */
+    fun readReceived(keys: Set<String>): Pair<Set<String>, List<HistoryRow>> {
+        val read = keys.filterTo(HashSet()) { feeds[it]?.unread == true }
+        feeds.markRead(read)
+        val rows = history.markRead(keys)
+        rows.mapTo(read) { it.change.uid }
+        if (read.isNotEmpty()) listener?.changed()
+        return read to rows
+    }
+
+    /** Undoes [readReceived] of [keys], which read my feeds' history [rows]. */
+    fun unreadReceived(
+        keys: Set<String>,
+        rows: List<HistoryRow>,
+    ) {
+        feeds.markUnread(keys)
+        history.markUnread(rows)
+        listener?.changed()
+    }
+
+    /** The catch-up fold was opened: its unit leaves the badge. */
+    fun foldOpened() {
+        if (feeds.foldOpened()) listener?.changed()
+    }
+
+    /**
+     * TAK's change notice [change] at [now], a display hint: a mark that arrived waiting for it becomes a row of its feed,
+     * and one that came directly moves to its feed; one already on my map before its notice, as when a feed is copied or
+     * caught up, folds quietly; one not here yet is awaited 30 s. An item on my map that is not a mark is not the
+     * Inbox's.
      */
     fun noticed(
         change: FeedChange,
         now: Long,
     ) {
         if (stopped) return
-        val added = change.changes.filter { it.kind == ContentKind.ADDED && !mine(it.uid) }.map { it.uid }
+        val added = change.changes.filter { it.kind == ContentKind.ADDED && !mine(it.uid) && !sentHere(it.uid) }.map { it.uid }
         val changes = LinkedHashMap<String, Change>()
         for (uid in added) {
-            var result = feeds.tagged(uid, now)
             val item = MapView.getMapView()?.rootGroup?.deepFindUID(uid)
+            if (item != null && !isMark(item)) continue
+            var result = feeds.tagged(uid, now)
             if (result == Change.IGNORED && item != null) {
                 // Taken in just now, it is live; on the map since before, it was copied or caught up: quiet.
                 val fresh = now - item.getMetaLong(UPDATED, 0L) in 0 until FeedInbox.PENDING_MS
-                result = read(item, now, mine = false)?.let { feeds.seen(it, item.remarks, true, !fresh, now) } ?: result
+                result = read(item, now, mine = false)?.let { feeds.seen(it, item.remarks, true, !fresh, now, facts(item)) } ?: result
             }
             changes[uid] = result
         }
-        tagged = (tagged.toList().takeLast(TAGGED - added.size.coerceAtMost(TAGGED)) + added).toSet()
         if (after(changes, feed = true)) listener?.changed()
     }
 
@@ -236,39 +341,75 @@ internal class SightingWatcher(
         return Fix(point.latitude, point.longitude, SystemClock.elapsedRealtime(), noGps = self.getMetaString(HOW, null) == NO_GPS)
     }
 
-    // A copy from an event: [imported] when ATAK took it in from the network, [catchUp] when Data Sync fetched it.
+    // A copy from an event: [imported] when ATAK took it in from the network, [catchUp] when Data Sync fetched it,
+    // [restored] when ATAK put back what it saved: a mark the seen log brings back is read now, as ATAK saved it.
     private fun seen(
         item: MapItem,
         imported: Boolean,
         catchUp: Boolean,
+        restored: Boolean,
     ) {
         val uid = item.uid ?: return
         if (stopped) return
         val now = System.currentTimeMillis()
+        if (restored && uid in restoring) after(mapOf(uid to restore(item, now)), feed = true)
         if (catchUp) {
             tags.caughtUp(uid, now) // in a feed, for its map label
             onCaughtUp?.invoke()
         }
-        if (imported && !mine(uid)) fromFeed(item, catchUp, now)
+        if (imported && !mine(uid) && !sentHere(uid)) fromFeed(item, catchUp, now)
+        if (!inbox.has(uid) && !Sighting.isCandidate(item.type.orEmpty())) return // not for the bands
         val origin = own.origin(uid, SystemClock.elapsedRealtime(), imported, inbox.has(uid))
         if (origin == Origin.LOCAL) return
         val s = read(item, now, origin == Origin.MINE) ?: return
         if (after(mapOf(uid to inbox.observe(s, situation(now))), caughtUp = catchUp)) listener?.changed()
     }
 
-    // A copy from the network of an item that may have come through a feed: a row once a notice tags it, quiet when
-    // caught up after offline time.
+    // A copy from the network of a mark someone else placed: a row of its feed once a notice names it, or one that came
+    // directly after its wait; quiet when caught up after offline time.
     private fun fromFeed(
         item: MapItem,
         catchUp: Boolean,
         now: Long,
     ) {
         val uid = item.uid ?: return
-        val tag = tags[uid]?.takeIf { !it.removed }
-        if (tag == null && !catchUp && !Sighting.isCandidate(item.type.orEmpty())) return
+        if (!isMark(item)) return
         val s = read(item, now, mine = false) ?: return
-        if (after(mapOf(uid to feeds.seen(s, item.remarks, tag != null, catchUp, now)), feed = true)) listener?.changed()
+        // A mark the seen log brings back: its row first, so the copy measures against it.
+        if (uid in restoring) after(mapOf(uid to restore(item, now)), feed = true)
+        if (after(mapOf(uid to feeds.seen(s, item.remarks, false, catchUp, now, facts(item))), feed = true)) listener?.changed()
     }
+
+    // The feeds' tick at [now]: the copies whose wait is over are rows, if still marks on the map: of the feed their
+    // map label names, else direct.
+    private fun feedTick(now: Long) {
+        val map = MapView.getMapView()?.rootGroup
+        val stillMark = { uid: String -> map?.deepFindUID(uid)?.let(::isMark) == true }
+        after(feeds.tick(now, stillMark) { tags.status(it) is LabelStatus.InFeed }, feed = true)
+    }
+
+    // [item], a mark that came directly before ODMain last stopped: its row back as the seen log left it, quiet.
+    private fun restore(
+        item: MapItem,
+        now: Long,
+    ): Change {
+        restoring.remove(item.uid)
+        if (!isMark(item)) return Change.IGNORED
+        val s = read(item, now, mine = false) ?: return Change.IGNORED
+        return feeds.restored(s, item.remarks, facts(item))
+    }
+
+    // Whether [item] is a mark someone placed ([Incoming]), not a device's position: ATAK's contacts tell, and a device
+    // found goes into [notMarks], so its next positions stop on the event thread.
+    private fun isMark(item: MapItem): Boolean {
+        if (!Incoming.isMark(item.type.orEmpty(), item.getMetaString(HOW, null))) return false
+        if (Contacts.getInstance()?.getContactByUuid(item.uid) == null) return true
+        notMarks.add(item.uid)
+        return false
+    }
+
+    // Who wrote [item], as the map labels read it; whether it came through a feed is the row's to say.
+    private fun facts(item: MapItem) = authorFacts(item, mine = false, fromFeed = false)
 
     // An item gone from its group may be on its way to another one; it counts as removed only if it is gone from the map.
     private fun gone(uid: String) {
@@ -280,12 +421,14 @@ internal class SightingWatcher(
 
     // The tick, and the build from the map at start: my position, my unit's ground, the connection, and every report
     // measured and aged again. Reports come in by their events; the build reads each once, and the tick only notes what
-    // left the map without an event, so a flood held over the row cap cannot come back on every tick.
+    // left the map without an event, so a flood held over the row cap cannot come back on every tick. Each finds the
+    // marks the seen log brings back, and saves the log when due.
     private fun update(fromMap: Boolean) {
         val now = System.currentTimeMillis()
         val candidates = mutableListOf<MapItem>()
         val onMap = HashSet<String>()
         val friendlies = mutableListOf<Friendly>()
+        val back = mutableListOf<MapItem>()
         MapView.getMapView()?.rootGroup?.deepForEachItem(
             object : MapGroup.MapItemsCallback {
                 override fun onItemFunction(item: MapItem): Boolean {
@@ -294,6 +437,7 @@ internal class SightingWatcher(
                         onMap.add(item.uid)
                         if (fromMap) candidates.add(item)
                     }
+                    if (item.uid in restoring) back.add(item)
                     friendly(item, type)?.let(friendlies::add)
                     return false
                 }
@@ -301,7 +445,9 @@ internal class SightingWatcher(
         )
         ground = Ground.of(friendlies, settings.orbat(), settings.myUnitId())
         val server = CotMapComponent.getInstance()?.isServerConnected == true
-        connection.update(CotMapComponent.hasServer(), server, SystemClock.elapsedRealtime())
+        connection.update(CotMapComponent.hasServer(), server, SystemClock.elapsedRealtime())?.let {
+            feeds.seen.gap(now - it, now, GapKind.OFFLINE)
+        }
         val at = situation(now)
         val changes = LinkedHashMap<String, Change>()
         for (item in candidates) {
@@ -310,14 +456,16 @@ internal class SightingWatcher(
         }
         inbox.reports().filter { it.standing == Standing.LIVE && it.key !in onMap }.forEach { changes[it.key] = inbox.remove(it.key, now) }
         changes.putAll(inbox.tick(at))
-        feeds.tick(now)
+        after(back.associate { it.uid to restore(it, now) }, feed = true)
+        feedTick(now)
+        store.save(now)
         saveRead()
         audit()
         after(changes)
         listener?.changed()
     }
 
-    // Alerts and counts for [changes], to the Inbox's rows or, [feed], to FROM FEEDS; whether any changed something.
+    // Alerts and counts for [changes], to the Inbox's rows or, [feed], to Received; whether any changed something.
     // What Data Sync [caughtUp] after offline time alerts only for a close enemy.
     private fun after(
         changes: Map<String, Change>,
@@ -409,15 +557,18 @@ internal class SightingWatcher(
     private fun audit() {
         if (inbox.refused > refused) log.audit("inbox refused ${inbox.refused - refused} marks with a bad uid or geometry")
         if (inbox.dropped > dropped) log.audit("inbox dropped ${inbox.dropped - dropped} rows over its cap")
+        if (feeds.orphans > orphans) log.audit("inbox dropped ${feeds.orphans - orphans} feed notices with no mark here in 30 s")
+        if (feeds.overflowed > overflowed) log.audit("inbox dropped ${feeds.overflowed - overflowed} arrivals over the wait cap")
         refused = inbox.refused
         dropped = inbox.dropped
+        orphans = feeds.orphans
+        overflowed = feeds.overflowed
     }
 
     private companion object {
         const val TICK_MS = 15_000L
         val EVENTS = listOf(MapEvent.ITEM_ADDED, MapEvent.ITEM_REFRESH, MapEvent.ITEM_IMPORTED, MapEvent.ITEM_REMOVED)
 
-        const val TAGGED = 2_000
         const val MILSYM = "milsym"
         const val ODMAIN = "odmain."
         const val SEEN = "odmain.local.seen"

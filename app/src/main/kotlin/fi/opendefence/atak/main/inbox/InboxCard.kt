@@ -1,14 +1,18 @@
 package fi.opendefence.atak.main.inbox
 
 import android.content.Context
+import android.graphics.Color
 import android.os.SystemClock
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
-import android.widget.Space
+import android.widget.ScrollView
 import com.atakmap.android.maps.MapView
 import com.atakmap.android.maps.PointMapItem
 import com.atakmap.android.util.ATAKUtilities
@@ -16,22 +20,41 @@ import com.atakmap.coremap.maps.coords.GeoPoint
 import com.atakmap.map.CameraController
 import fi.opendefence.atak.main.R
 import fi.opendefence.atak.main.config.Settings
+import fi.opendefence.atak.main.core.inbox.CardDescription
+import fi.opendefence.atak.main.core.inbox.FeedState
+import fi.opendefence.atak.main.core.inbox.ItemCard
+import fi.opendefence.atak.main.core.inbox.MineKind
+import fi.opendefence.atak.main.core.inbox.MineNotice
 import fi.opendefence.atak.main.core.inbox.Notice
+import fi.opendefence.atak.main.core.inbox.Point
+import fi.opendefence.atak.main.core.inbox.ReceivedRow
 import fi.opendefence.atak.main.core.inbox.Report
-import fi.opendefence.atak.main.core.inbox.Row
 import fi.opendefence.atak.main.core.inbox.Standing
+import fi.opendefence.atak.main.core.inbox.Unread
+import fi.opendefence.atak.main.core.inbox.UnreadOrder
+import fi.opendefence.atak.main.core.orbat.Orbat
+import fi.opendefence.atak.main.core.relevance.LabelStatus
 import fi.opendefence.atak.main.handoff.Handoffs
 import fi.opendefence.atak.main.marker.Look
 import fi.opendefence.atak.main.marker.MapDock
 import fi.opendefence.atak.main.marker.MarkerEngine
+import fi.opendefence.atak.main.send.DataSyncFeeds
 import com.atakmap.android.maps.Shape as MapShape
 
 /**
- * The card at the bottom of the map after a row or banner tap: the map fits me and the item, and the card offers
- * ‹ Back to the view I had and Next to the next unread item, in fixed places; a chip that does not apply leaves its gap.
+ * The card at the bottom of the map after a row, tile, timeline change or banner tap, for an item of any kind
+ * (FEEDS-SEND-TO screen 14): its row's words, a Received item's source, what became of it and when; who wrote it, and
+ * who sent it, first added it to its feed and changed it last; its description, the DTG muted, [ItemCard.LINES] lines
+ * until a tap shows all, plain text with no links; and the feed history this phone holds of it, which opens that
+ * timeline at it. What is under its row's words scrolls when the card would not fit the map. The map fits me and the
+ * item, one only my feeds' history holds by where that history last put it, and Show where pans back there; one gone
+ * leaves the map where it is. ‹ Back goes to the view I had before the first jump, Next to the next unread item of any
+ * kind ([UnreadOrder]), in fixed places; a chip that does not apply leaves its gap. Below them, a feed item still in
+ * its feed offers Data Sync's timeline at it, where Data Sync is loaded, never on developer ATAK.
  * It stays until ✕, Back, Next or another fly, never closing on a pan, a map tap or a timeout, and ignores taps for its
- * first half second after it appears or changes. A family plugin's action on the mark gets the row below. ODMain never
- * opens ATAK's radial menu, and the camera only moves: draw mode and the pen stay armed.
+ * first half second after it appears or changes. A family plugin's action on the mark gets the row below, and FOR YOU's
+ * mark removed here only offers Remove from HQ too. ODMain never opens ATAK's radial menu, and the camera only moves:
+ * draw mode and the pen stay armed. Words from the network pass NetText.
  */
 internal class InboxCard(
     private val context: Context,
@@ -40,72 +63,120 @@ internal class InboxCard(
     private val watcher: SightingWatcher,
     private val text: InboxText,
     private val handoffs: Handoffs?,
+    /** Data Sync's timeline of [feed] on the TAK [server] if known, at the item [item], once ODMain's sheets and this card close. */
+    private val dataSync: (feed: String, server: String?, item: String?) -> Unit,
+    /** The history row was tapped: my feed [guid]'s timeline, at the item [uid]. */
+    private val history: (guid: String, uid: String) -> Unit,
 ) {
     private val look = engine.look
     private val dock = engine.dock
     private var key: String? = null
+    private var from: FeedState? = null // the timeline the card was opened from
     private var view: Parts? = null
     private var shownAt = 0L
+    private var whole = false // the description shown whole
 
     // Where the camera was before the first jump, its centre and resolution in metres per pixel, so Back after several
     // Nexts still goes home.
     private var home: Pair<GeoPoint, Double>? = null
 
+    /** Sends a delete to the role phones that keep a mark of mine removed here only; whether it went. */
+    var removeFromRoles: ((String) -> Boolean)? = null
+
     private class Parts(
         val card: View,
         val row: Look.ItemRow,
+        val more: LinearLayout,
         val next: Button,
+        val where: Button,
+        val dataSync: View,
         val actions: LinearLayout,
-    )
-
-    /** Flies to [key]'s item, keeping the view from before the first jump, and shows its card. */
-    fun open(key: String) {
-        val map = MapView.getMapView() ?: return
-        val row = find(key) ?: return
-        if (home == null) home = map.centerPoint.get() to map.mapResolution
-        this.key = key
-        fly(row)
-        render(row)
+    ) {
+        var extras: Extras? = null // what [more] shows
+        var place: Point? = null // where Show where pans
+        var feed: String? = null // the feed Data Sync's timeline opens at
     }
 
-    /** Updates the card in place: its age, distance and Next; never a tap guard for that. */
-    fun changed() {
+    // What the card shows under its row's words, built again only when it changes: the description; the feed history
+    // it offers; and FOR YOU's notice, for Remove from HQ too.
+    private data class Extras(
+        val description: CardDescription?,
+        val history: Offer?,
+        val notice: MineNotice?,
+    )
+
+    // My feed [guid], named [name], whose timeline holds [changes] changes of the item.
+    private data class Offer(
+        val guid: String,
+        val name: String,
+        val changes: Int,
+    )
+
+    /**
+     * Shows [key]'s card and flies to its item, keeping the view from before the first jump: what the Inbox holds of it,
+     * else what my feeds' history, or the timeline it was opened [from], holds. Nothing for a key none of them holds.
+     */
+    fun open(
+        key: String,
+        from: FeedState? = null,
+    ) {
+        val map = MapView.getMapView() ?: return
+        val received = watcher.received(settings.orbat())
+        val entry = find(key, from, received) ?: return
+        if (home == null) home = map.centerPoint.get() to map.mapResolution
+        if (key != this.key) whole = false
+        this.key = key
+        this.from = from
+        fly(entry)
+        render(entry, received)
+    }
+
+    /** Updates the card in place, with [received] Received's rows now: its age, distance and Next; never a tap guard. */
+    fun changed(received: List<ReceivedRow>) {
         val key = key ?: return
         val parts = view ?: return
-        val row = find(key) ?: return stop()
-        put(parts, row)
+        val entry = find(key, from, received) ?: return stop()
+        put(parts, entry, received)
     }
 
     fun stop() {
         view?.let { dock.clear(MapDock.Slot.ITEM, it.card) }
         view = null
         key = null
+        from = null
         home = null
     }
 
-    // Any row held, also one listed only in a sector's list: beyond every band, it still flies.
-    private fun find(key: String): Row? = watcher.inbox.find(key)
+    // What the Inbox holds of [key], read or not; else the row my feeds' history, or the timeline [from], gives it.
+    private fun find(
+        key: String,
+        from: FeedState?,
+        received: List<ReceivedRow>,
+    ): Unread? = UnreadOrder.find(key, watcher.inbox, watcher.feeds, received) ?: watcher.held(key, from)?.let { Unread.Received(it) }
 
-    // The map fits me and the item, a line or an area by all its points; a lone point is centred.
-    private fun fly(row: Row) {
-        val me = watcher.fix()?.let { GeoPoint(it.lat, it.lon) }
-        val item =
-            when (row) {
-                is Report -> row.sighting.points.map { GeoPoint(it.lat, it.lon) }
-                is Notice -> target(row)
-            }
-        fit(item + listOfNotNull(me))
-    }
+    // The map fits me and the item, a line or an area by all its points; one only my feeds' history holds, the place it
+    // last gave. A lone point is centred. One gone leaves the map where it is.
+    private fun fly(entry: Unread) {
+        if (entry.removed) return
+        val there =
+            when (entry) {
+                is Unread.Listed -> {
+                    (entry.row as? Report)?.sighting?.points?.map(::geo) ?: points((entry.row as? Notice)?.post?.target)
+                }
 
-    /** Flies to the item [uid] on the map, with me, without a card: a row of FROM FEEDS or FOR YOU. */
-    fun flyTo(uid: String) {
-        val points =
-            when (val item = MapView.getMapView()?.rootGroup?.deepFindUID(uid)) {
-                is PointMapItem -> listOfNotNull(item.point)
-                is MapShape -> item.points?.toList().orEmpty()
-                else -> return
+                is Unread.Received -> {
+                    entry.row.item
+                        ?.sighting
+                        ?.points
+                        ?.map(::geo)
+                        ?: points(entry.key).ifEmpty { listOfNotNull(entry.row.where?.let(::geo)) }
+                }
+
+                is Unread.ForYou -> {
+                    points(entry.key)
+                }
             }
-        fit(points + listOfNotNull(watcher.fix()?.let { GeoPoint(it.lat, it.lon) }))
+        if (there.isNotEmpty()) fit(there + listOfNotNull(watcher.fix()?.let { GeoPoint(it.lat, it.lon) }))
     }
 
     /** Moves the camera only, to fit [points] clear of the card and the toolbar; a lone point is centred. */
@@ -119,21 +190,25 @@ internal class InboxCard(
         ATAKUtilities.scaleToFit(map, valid.toTypedArray(), width, height)
     }
 
-    // A post's mark, if it names one that is on the map.
-    private fun target(n: Notice): List<GeoPoint> {
-        val uid = n.post.target ?: return emptyList()
-        return when (val item = MapView.getMapView()?.rootGroup?.deepFindUID(uid)) {
+    // The points of the item [uid] on the map; none when it is not there.
+    private fun points(uid: String?): List<GeoPoint> =
+        when (val item = uid?.let { MapView.getMapView()?.rootGroup?.deepFindUID(it) }) {
             is PointMapItem -> listOfNotNull(item.point)
             is MapShape -> item.points?.toList().orEmpty()
             else -> emptyList()
         }
-    }
 
-    private fun render(row: Row) {
+    private fun geo(p: Point) = GeoPoint(p.lat, p.lon)
+
+    private fun render(
+        entry: Unread,
+        received: List<ReceivedRow>,
+    ) {
         view?.let { dock.clear(MapDock.Slot.ITEM, it.card) }
-        val item = look.itemRow(icon(row), null) {}
+        val item = look.itemRow(text.icon(entry, look.dp(ICON_DP)), null) {}
         item.view.isClickable = false
         item.view.background = null
+        item.caption.maxLines = CAPTION_LINES
         val close = look.cross(guard(::stop), Look.Kind.PLAIN)
         val top =
             LinearLayout(context).apply {
@@ -141,9 +216,18 @@ internal class InboxCard(
                 addView(item.view, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
                 addView(close)
             }
+        val more = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        // As tall as what it holds, less what the map lacks: the row's words and the chips stay.
+        val fit = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         val next = look.chip("", guard(::next))
         val back = look.chip(context.getString(R.string.inbox_back), guard(::back))
-        val chips = look.grid(listOf(back, FrameLayout(context).apply { addView(next) }, Space(context)), CHIPS)
+        val where = look.chip(context.getString(R.string.timeline_show_where), guard(::showWhere)).apply { visibility = View.INVISIBLE }
+        val chips =
+            look.grid(
+                listOf(back, FrameLayout(context).apply { addView(next) }, FrameLayout(context).apply { addView(where) }),
+                CHIPS,
+            )
+        val dataSync = look.chip(context.getString(R.string.inbox_card_data_sync), guard(::openDataSync)).apply { visibility = View.GONE }
         val actions = LinearLayout(context)
         val card =
             LinearLayout(context).apply {
@@ -152,19 +236,21 @@ internal class InboxCard(
                 val pad = look.dp(8)
                 setPadding(pad, pad, pad, pad)
                 addView(top)
+                addView(ScrollView(context).apply { addView(more) }, fit)
                 addView(chips)
+                addView(dataSync, look.rowParams())
                 addView(actions)
             }
-        val parts = Parts(card, item, next, actions)
+        val parts = Parts(card, item, more, next, where, dataSync, actions)
         view = parts
-        put(parts, row)
+        put(parts, entry, received)
         shownAt = SystemClock.uptimeMillis()
         dock.show(MapDock.Slot.ITEM, card, wide = true)
         // After the sheet's dismissal has gone through: a family plugin offers nothing while an ODMain sheet is up.
         MapView.getMapView()?.post(
             object : Runnable {
                 override fun run() {
-                    if (view === parts) offer(parts, row)
+                    if (view === parts) offer(parts, entry)
                 }
             },
         )
@@ -172,54 +258,184 @@ internal class InboxCard(
 
     private fun put(
         parts: Parts,
-        row: Row,
+        entry: Unread,
+        received: List<ReceivedRow>,
     ) {
-        text.fill(parts.row, row, System.currentTimeMillis(), settings.orbat())
-        // A removed report offers Back only.
-        val left = if (row is Report && row.standing == Standing.REMOVED) 0 else others()
-        parts.next.text = context.getString(R.string.inbox_next, left)
-        val shown = if (left > 0) View.VISIBLE else View.INVISIBLE
-        if (parts.next.visibility != shown) {
-            parts.next.visibility = shown
+        val now = System.currentTimeMillis()
+        val orbat = settings.orbat()
+        val row = (entry as? Unread.Received)?.row
+        if (row != null) text.card(parts.row, row, now, orbat) else text.fill(parts.row, entry, now, orbat)
+        // Who wrote it, muted, on the caption's next line.
+        by(entry, received, orbat)?.let { by ->
+            val status = parts.row.caption.text
+            parts.row.caption.text =
+                SpannableString("$status\n$by").apply {
+                    setSpan(ForegroundColorSpan(Look.MUTED), status.length + 1, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                }
+        }
+        val extras = extras(entry)
+        if (extras != parts.extras) {
+            parts.extras = extras
+            more(parts.more, extras)
             shownAt = SystemClock.uptimeMillis()
         }
+        parts.place = row?.takeUnless { entry.removed }?.let(text::where)
+        show(parts.where, parts.place != null)
+        // Not for an item gone from its feed, nor for FOR YOU's mark removed. Received's row may name the feed a notice
+        // took its item out of: the chip asks whether it is in that feed now.
+        val gone = entry.removed || (entry is Unread.ForYou && entry.notice.kind != MineKind.CHANGED)
+        val inFeed = if (entry is Unread.Received) (watcher.tags.status(entry.key) as? LabelStatus.InFeed)?.feed else feed(entry)
+        parts.feed = inFeed?.takeIf { !gone && DataSyncFeeds.loaded() }
+        val dataSync = if (parts.feed != null) View.VISIBLE else View.GONE
+        if (parts.dataSync.visibility != dataSync) {
+            parts.dataSync.visibility = dataSync
+            shownAt = SystemClock.uptimeMillis()
+        }
+        // A removed item offers Back only.
+        val left = if (entry.removed) 0 else unread(received).count { it.key != key }
+        parts.next.text = context.getString(R.string.inbox_next, left)
+        show(parts.next, left > 0)
     }
 
-    private fun icon(row: Row) =
-        when (row) {
-            is Report -> text.icon(row.sighting, look.dp(ICON_DP))
-            is Notice -> text.icon(row, look.dp(ICON_DP))
+    // [chip] shown, or its place kept; a change restarts the tap guard.
+    private fun show(
+        chip: View,
+        shown: Boolean,
+    ) {
+        val visibility = if (shown) View.VISIBLE else View.INVISIBLE
+        if (chip.visibility == visibility) return
+        chip.visibility = visibility
+        shownAt = SystemClock.uptimeMillis()
+    }
+
+    // Who wrote [entry] ([InboxText.byLine]): a row of Received's author and unit; for a band's report, its row of
+    // Received's author, the report naming its unit; none for a post, nor for FOR YOU, whose caption names who did it.
+    private fun by(
+        entry: Unread,
+        received: List<ReceivedRow>,
+        orbat: Orbat,
+    ): String? =
+        when (entry) {
+            is Unread.Received -> {
+                text.byLine(
+                    entry.row.author,
+                    entry.row.unit
+                        ?.let(orbat::unit)
+                        ?.let(orbat::label),
+                )
+            }
+
+            is Unread.Listed -> {
+                received.firstOrNull { it.key == entry.key }?.let { text.byLine(it.author, null) }
+            }
+
+            is Unread.ForYou -> {
+                null
+            }
         }
 
-    private fun others(): Int = watcher.inbox.unread().count { it.key != key }
+    // What [entry]'s card shows under its row: the description its map item carries; the feed history of it this phone
+    // holds, the feed its row names first; and FOR YOU's notice. A post has neither description nor history.
+    private fun extras(entry: Unread): Extras {
+        val post = (entry as? Unread.Listed)?.row is Notice
+        val item =
+            MapView
+                .getMapView()
+                ?.rootGroup
+                ?.deepFindUID(entry.key)
+                .takeUnless { post }
+        val history =
+            ItemCard.history(entry.key, watcher.history.feeds, feed(entry))?.takeUnless { post }?.let { (state, n) ->
+                Offer(state.feed.guid, state.feed.name, n)
+            }
+        val notice = (entry as? Unread.ForYou)?.notice
+        return Extras(item?.let { ItemCard.description(it.remarks, it.title) }, history, notice)
+    }
+
+    // The feed [entry] is in, as its row, its tag or FOR YOU's notice names it; none for a post.
+    private fun feed(entry: Unread): String? =
+        when (entry) {
+            is Unread.Received -> entry.row.feed
+            is Unread.Listed -> watcher.tags[entry.key]?.takeIf { !it.removed && entry.row !is Notice }?.feed
+            is Unread.ForYou -> entry.notice.feed
+        }
+
+    // Data Sync's timeline at the card's item, in its feed, on the server of the timeline the card was opened from.
+    private fun openDataSync() {
+        val key = key ?: return
+        val feed = view?.feed ?: return
+        dataSync(feed, from?.feed?.takeIf { it.name == feed }?.server, key)
+    }
+
+    // [extras] in [box], in place of what it showed.
+    private fun more(
+        box: LinearLayout,
+        extras: Extras,
+    ) {
+        box.removeAllViews()
+        extras.description?.let { description(box, it) }
+        extras.history?.let { (guid, name, n) ->
+            val words = context.resources.getQuantityString(R.plurals.inbox_card_history, n, name, n)
+            val glyph = context.getDrawable(R.drawable.ic_timeline)
+            val chip = look.chip(words, guard { key?.let { history(guid, it) } }, Look.Kind.QUIET, glyph = glyph)
+            box.addView(chip, look.rowParams())
+        }
+        extras.notice?.let { text.removeChip(it, removeFromRoles, ::guard) }?.let { box.addView(it, look.rowParams()) }
+    }
+
+    // The DTG, muted, then the text, plain, [ItemCard.LINES] lines with an ellipsis until a tap shows all, and again;
+    // text NetText refuses, a muted line that says it is not shown.
+    private fun description(
+        box: LinearLayout,
+        d: CardDescription,
+    ) {
+        d.dtg?.let { box.addView(look.caption(it), look.rowParams()) }
+        if (d.refused) box.addView(look.caption(context.getString(R.string.inbox_card_description_hidden)), look.rowParams())
+        val words = d.text ?: return
+        val shown =
+            look.line(DESCRIPTION_SP, Color.WHITE, text = words, rows = if (whole) Int.MAX_VALUE else ItemCard.LINES).apply {
+                val pad = look.dp(SIDE_PAD_DP)
+                setPadding(pad, 0, pad, 0)
+            }
+        val toggle =
+            guard {
+                whole = !whole
+                shown.maxLines = if (whole) Int.MAX_VALUE else ItemCard.LINES
+            }
+        shown.setOnClickListener(
+            object : View.OnClickListener {
+                override fun onClick(v: View) = toggle()
+            },
+        )
+        box.addView(shown, look.rowParams().apply { if (d.dtg != null) topMargin = 0 })
+    }
+
+    // Show where: the place my feeds' history last gave an item the map does not have, centred; nothing is placed.
+    private fun showWhere() {
+        view?.place?.let { fit(listOf(geo(it))) }
+    }
+
+    // Every unread item of any kind, close enemies first, then the newest: what Next steps through.
+    private fun unread(received: List<ReceivedRow>): List<Unread> = UnreadOrder.unread(watcher.inbox, watcher.feeds, received)
 
     // A family plugin's action on a live enemy mark, as its offer names it; two or more open the chooser.
     private fun offer(
         parts: Parts,
-        row: Row,
+        entry: Unread,
     ) {
         val handoffs = handoffs ?: return
-        val uid = (row as? Report)?.takeIf { it.standing == Standing.LIVE }?.key ?: return
+        val uid = ((entry as? Unread.Listed)?.row as? Report)?.takeIf { it.standing == Standing.LIVE }?.key ?: return
         val item = MapView.getMapView()?.rootGroup?.deepFindUID(uid) ?: return
         val offers = handoffs.offersFor(item)
         if (offers.isEmpty()) return
         val label = if (offers.size == 1) handoffs.label(offers[0]) else context.getString(R.string.handoff_request)
-        val glyph = context.getDrawable(R.drawable.ic_handoff)
-        val chip =
-            look.chip(label, guard { handoffs.tapped(uid, offers) }).apply {
-                setCompoundDrawablesRelativeWithIntrinsicBounds(glyph, null, null, null)
-                compoundDrawablePadding = look.dp(8)
-            }
+        val chip = look.chip(label, guard { handoffs.tapped(uid, offers) }, glyph = context.getDrawable(R.drawable.ic_handoff))
         parts.actions.addView(chip, look.rowParams())
         shownAt = SystemClock.uptimeMillis()
     }
 
     private fun next() {
-        val next =
-            watcher.inbox
-                .unread()
-                .firstOrNull { it.key != key }
-                ?.key ?: return
+        val next = unread(watcher.received(settings.orbat())).firstOrNull { it.key != key }?.key ?: return
         watcher.markRead(listOf(next))
         open(next)
     }
@@ -248,5 +464,8 @@ internal class InboxCard(
         const val SIDE_DP = 96
         const val CARD_ROOM_DP = 560 // the card and the toolbar, kept clear above and below the fit
         const val CHIPS = 3
+        const val CAPTION_LINES = 4 // what became of it and when, then who wrote it, each in up to two lines
+        const val DESCRIPTION_SP = 15f
+        const val SIDE_PAD_DP = 12 // a caption's, so the text lines up with its DTG
     }
 }

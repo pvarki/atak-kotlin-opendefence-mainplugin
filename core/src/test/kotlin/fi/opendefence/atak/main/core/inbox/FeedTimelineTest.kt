@@ -25,8 +25,9 @@ class FeedTimelineTest {
 
     private fun page(
         vararg rows: HistoryRow,
+        files: List<Long> = emptyList(),
         notRead: Int = 0,
-    ) = HistoryPage(rows.toList(), 0, 0, 0, notRead)
+    ) = HistoryPage(rows.toList(), files, 0, 0, notRead)
 
     @Test
     fun `a feed's first read arrives read, and later rows unread unless already seen, removed or mine`() {
@@ -135,5 +136,39 @@ class FeedTimelineTest {
         assertEquals(FeedHistory.MAX_ROWS, full500.rows.size)
         assertEquals(t + 1, full500.from, "the oldest row kept")
         assertFalse(full500.whole)
+    }
+
+    @Test
+    fun `files' changes join the timeline by time, a read again adding none, and never unread`() {
+        val first = FeedTimeline.of(null, page(row("u1", t - 3), files = listOf(t - 1, t - 2, t - 2)), full, emptySet(), null, null, t)
+        assertEquals(listOf(t - 1, t - 2, t - 2), first.files)
+        assertEquals(emptySet(), first.unread)
+        val again = FeedTimeline.of(first, page(files = listOf(t + 1, t - 1, t - 2)), 60, emptySet(), null, null, t + 2)
+        assertEquals(listOf(t + 1, t - 1, t - 2, t - 2), again.files, "the overlap once, the same time twice kept")
+        assertEquals(emptySet(), again.unread)
+        val later = FeedTimeline.of(again, page(), full, emptySet(), null, null, t + day)
+        assertEquals(listOf(t + 1), later.files, "older than 24 h go")
+        val cut = FeedTimeline.of(null, page(row("u1", t - 1), files = listOf(t - 5), notRead = 3), full, emptySet(), null, null, t)
+        assertEquals(t - 5, cut.from, "back to the page's oldest, a file's")
+        assertEquals(listOf(t - 5), cut.files)
+        val many = FeedTimeline.of(null, page(files = List(FeedHistory.MAX_ROWS + 1) { t - it }), full, emptySet(), null, null, t)
+        assertEquals(FeedHistory.MAX_ROWS, many.files.size)
+        assertEquals(t, many.files.first())
+        assertEquals(t - FeedHistory.MAX_ROWS + 1, many.from, "back to the oldest file kept")
+        assertFalse(many.whole)
+    }
+
+    @Test
+    fun `over either cap, rows and files both go back only to the newer of the two oldest kept`() {
+        val rows = (0 until FeedHistory.MAX_ROWS).map { row("u$it", t - 2 * it) }
+        val first = FeedTimeline.of(null, page(*rows.toTypedArray(), files = listOf(t - 999)), full, emptySet(), null, null, t)
+        assertTrue(first.whole, "each within its cap")
+        val files = List(FeedHistory.MAX_ROWS) { t + 10 - it }
+        val over = FeedTimeline.of(first, page(files = files), 60, emptySet(), null, null, t + 11)
+        val oldestFile = t + 10 - FeedHistory.MAX_ROWS + 1
+        assertEquals(oldestFile, over.from, "the files' cut is the newer")
+        assertTrue(over.rows.all { it.serverTime >= oldestFile } && over.rows.isNotEmpty())
+        assertEquals(files, over.files, "the file at t - 999 went with the cut")
+        assertFalse(over.whole)
     }
 }

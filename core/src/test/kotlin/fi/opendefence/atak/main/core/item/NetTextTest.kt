@@ -178,6 +178,25 @@ class NetTextTest {
     }
 
     @Test
+    fun `a feed named like one of ODMain's own source words is refused, in any case or lookalike`() {
+        listOf(
+            "Direct",
+            "DIRECT",
+            "direct",
+            "Suoraan",
+            "LOCAL",
+            "Paikallinen",
+            "Pai kallinen",
+            c(0xFF24, 0xFF49, 0xFF52, 0xFF45, 0xFF43, 0xFF54), // Direct in fullwidth
+            c(0xFF4C, 0xFF4F, 0xFF43, 0xFF41, 0xFF4C), // local in fullwidth
+        ).forEach {
+            assertFalse(NetText.isFeedName(it, emptySet()), "source word: ${codes(it)}")
+            assertFalse(NetText.isFeedName(it, setOf(it)), "even when known: ${codes(it)}")
+        }
+        listOf("Directions", "Local 2", "RECON").forEach { assertTrue(NetText.isFeedName(it, emptySet()), it) }
+    }
+
+    @Test
     fun `a name drawn like a known feed in another script is a lookalike`() {
         val known = setOf("OBS", "ABC", "RECON", "KILO", "NATO")
         listOf(

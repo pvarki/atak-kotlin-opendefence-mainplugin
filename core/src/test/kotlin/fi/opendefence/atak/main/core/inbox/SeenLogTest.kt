@@ -36,11 +36,28 @@ class SeenLogTest {
     }
 
     @Test
+    fun `a longer title is cut to 24 with an ellipsis, but a refused one is never cut into shape`() {
+        val log = SeenLog()
+        val long = log.seen("u1", t0, title = "171242OCT26-ENEMY PLATOON NEAR THE BRIDGE", author = null)
+        assertEquals("ENEMY PLATOON NEAR THE \u2026", long?.title)
+        assertEquals(SeenLog.MAX_LABEL, long?.title?.length)
+        assertNull(log.seen("u2", t0, title = "ENEMY PLATOON NEAR THE BRIDGE\u202E")?.title, "refused past the cut")
+        assertNull(log.seen("u3", t0, title = "A".repeat(SeenLog.MAX_TAKEN + 1))?.title, "over the longest taken")
+    }
+
+    @Test
     fun `a removal is always read, and an arrival is read when the Inbox says so`() {
         val log = SeenLog()
         assertTrue(log.seen("u1", t0, SeenKind.REMOVED)!!.read)
         assertTrue(log.seen("u2", t0, unread = false)!!.read)
         assertFailsWith<IllegalArgumentException> { SeenEntry(t0, SeenKind.REMOVED, "u1", read = false) }
+        log.seen("u3", t0)
+        log.seen("u3", t0, SeenKind.CHANGED)
+        log.seen("u4", t0)
+        log.seen("u3", t0, SeenKind.REMOVED)
+        assertEquals(listOf("u4"), log.entries.filter { !it.read }.map { it.uid }, "a removal reads its mark's entries")
+        log.forget("u3")
+        assertEquals(listOf("u1", "u2", "u4"), log.entries.map { it.uid }, "a mark found in a feed is forgotten")
     }
 
     @Test
@@ -78,6 +95,38 @@ class SeenLogTest {
         assertEquals(2, log.entries.size)
         log.tick(t0 + SeenLog.DAY_MS + 1)
         assertEquals(listOf("u2"), log.entries.map { it.uid })
+    }
+
+    @Test
+    fun `a gap is kept when a minute or longer, at most 64, until it ended over 24 h ago`() {
+        val log = SeenLog(t0)
+        assertEquals(t0, log.since)
+        assertEquals(0L, SeenLog().since)
+        log.gap(t0, t0 + minute - 1, GapKind.ATAK_OFF)
+        log.gap(-minute, t0, GapKind.OFFLINE)
+        assertEquals(emptyList(), log.gaps, "a reload, or a link lost for a tick, is none")
+        repeat(SeenLog.MAX_GAPS + 1) { log.gap(t0 + 2 * it * minute, t0 + (2 * it + 1) * minute, GapKind.OFFLINE) }
+        assertEquals(SeenLog.MAX_GAPS, log.gaps.size)
+        assertEquals(SeenGap(t0 + 2 * minute, t0 + 3 * minute, GapKind.OFFLINE), log.gaps.first(), "the oldest out first")
+        log.tick(t0 + 3 * minute + SeenLog.DAY_MS)
+        assertEquals(SeenLog.MAX_GAPS, log.gaps.size, "ended 24 h ago: kept")
+        log.tick(t0 + 3 * minute + SeenLog.DAY_MS + 1)
+        assertEquals(t0 + 4 * minute, log.gaps.first().from)
+        assertFailsWith<IllegalArgumentException> { SeenGap(t0, t0, GapKind.OFFLINE) }
+    }
+
+    @Test
+    fun `an Undo makes a uid's newest entry unread again, never a removal`() {
+        val log = SeenLog()
+        log.seen("u1", t0)
+        log.seen("u1", t0 + minute, SeenKind.CHANGED)
+        log.seen("u2", t0)
+        log.seen("u2", t0 + 1, SeenKind.REMOVED, unread = false)
+        log.markRead(setOf("u1", "u2"))
+        log.markUnread("u1")
+        log.markUnread("u2")
+        log.markUnread("u3")
+        assertEquals(listOf(true, false, true, true), log.entries.map { it.read })
     }
 
     @Test

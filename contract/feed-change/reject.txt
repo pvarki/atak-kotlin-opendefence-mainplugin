@@ -92,9 +92,34 @@
   <mission type="CHANGE" tool="public" name="OBS"><MissionChanges><MissionChange><contentUid>odmain-1</contentUid></MissionChange></MissionChanges></mission>
 </detail>
 
-## a file, not a map item
+## a file and an item uid in one change
 <detail>
-  <mission type="CHANGE" tool="public" name="OBS"><MissionChanges><MissionChange><contentResource><hash>0a1b2c</hash></contentResource><type>ADD_CONTENT</type></MissionChange></MissionChanges></mission>
+  <mission type="CHANGE" tool="public" name="OBS"><MissionChanges><MissionChange><contentResource><hash>0a1b2c</hash></contentResource><contentUid>odmain-1</contentUid><type>ADD_CONTENT</type></MissionChange></MissionChanges></mission>
+</detail>
+
+## a file twice in one change
+<detail>
+  <mission type="CHANGE" tool="public" name="OBS"><MissionChanges><MissionChange><contentResource><hash>0a1b2c</hash></contentResource><contentResource><hash>3d4e5f</hash></contentResource><type>ADD_CONTENT</type></MissionChange></MissionChanges></mission>
+</detail>
+
+## a file with no change type
+<detail>
+  <mission type="CHANGE" tool="public" name="OBS"><MissionChanges><MissionChange><contentResource><hash>0a1b2c</hash></contentResource></MissionChange></MissionChanges></mission>
+</detail>
+
+## a file of another feed
+<detail>
+  <mission type="CHANGE" tool="public" name="OBS"><MissionChanges><MissionChange><contentResource><hash>0a1b2c</hash></contentResource><missionName>RECON</missionName><type>ADD_CONTENT</type></MissionChange></MissionChanges></mission>
+</detail>
+
+## a file with a malformed creator
+<detail>
+  <mission type="CHANGE" tool="public" name="OBS"><MissionChanges><MissionChange><contentResource><hash>0a1b2c</hash></contentResource><creatorUid>ANDROID 1</creatorUid><type>ADD_CONTENT</type></MissionChange></MissionChanges></mission>
+</detail>
+
+## a good file and a bad change
+<detail>
+  <mission type="CHANGE" tool="public" name="OBS"><MissionChanges><MissionChange><contentResource><hash>0a1b2c</hash></contentResource><type>ADD_CONTENT</type></MissionChange><MissionChange><contentUid>bad uid</contentUid><type>ADD_CONTENT</type></MissionChange></MissionChanges></mission>
 </detail>
 
 ## a malformed item uid

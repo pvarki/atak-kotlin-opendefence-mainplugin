@@ -80,3 +80,49 @@
     </MissionChanges>
   </mission>
 </detail>
+
+## a file added, skipped and never read
+<detail>
+  <mission type="CHANGE" tool="public" name="OBS" authorUid="ANDROID-1">
+    <MissionChanges>
+      <MissionChange>
+        <creatorUid>ANDROID-1</creatorUid>
+        <missionName>OBS</missionName>
+        <type>ADD_CONTENT</type>
+        <contentResource>
+          <filename>route-plan.kmz</filename>
+          <hash>0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f9</hash>
+          <submitter>alfa2</submitter>
+        </contentResource>
+      </MissionChange>
+    </MissionChanges>
+  </mission>
+</detail>
+
+## a file removed, with only its hash left
+<detail>
+  <mission type="CHANGE" tool="public" name="OBS">
+    <MissionChanges>
+      <MissionChange>
+        <type>REMOVE_CONTENT</type>
+        <contentResource><hash>0a1b2c</hash></contentResource>
+      </MissionChange>
+    </MissionChanges>
+  </mission>
+</detail>
+
+## a file and a map item in one notice
+<detail>
+  <mission type="CHANGE" tool="public" name="OBS">
+    <MissionChanges>
+      <MissionChange>
+        <contentResource><hash>0a1b2c</hash></contentResource>
+        <type>ADD_CONTENT</type>
+      </MissionChange>
+      <MissionChange>
+        <contentUid>odmain-1</contentUid>
+        <type>ADD_CONTENT</type>
+      </MissionChange>
+    </MissionChanges>
+  </mission>
+</detail>

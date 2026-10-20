@@ -11,7 +11,8 @@ import fi.opendefence.atak.main.core.inbox.Dwell
 
 /**
  * Reads the rows of one sheet by looking: an unread row at least half on screen for 1.5 s, while its sheet has focus
- * and the screen is on, is read. A row scrolled away, a pocket open or a dark screen starts its count again.
+ * and the screen is on, is read. A row scrolled away, a pocket open or a dark screen starts its count again. What it
+ * read is [looked]: those rows keep their dots until the sheet closes.
  */
 internal class RowReader(
     private val watcher: SightingWatcher,
@@ -32,12 +33,23 @@ internal class RowReader(
             }
         }
 
+    /** The rows tracked since [clear], each unread when it was built or shown so since, by key. */
+    val tracked: Map<String, View> get() = rows
+
+    /** The keys this reader read since [clear]. */
+    val looked: Set<String> get() = dwell.read
+
     /** [view] shows the unread row [key]. */
     fun track(
         key: String,
         view: View,
     ) {
         rows[key] = view
+    }
+
+    /** Stops reading the row [key]: its dot went, read elsewhere. */
+    fun untrack(key: String) {
+        rows.remove(key)
     }
 
     /** Forgets the rows and their counts: the list is filled again. */

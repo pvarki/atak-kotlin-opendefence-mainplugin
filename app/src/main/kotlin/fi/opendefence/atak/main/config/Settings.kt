@@ -191,10 +191,10 @@ internal class Settings(
      */
     fun dataSyncAsksToRemove(): Boolean = read(true) { prefs.getBoolean(DATA_SYNC_REMOVAL_PROMPT, true) }
 
-    /** Whether ODMain has put the Inbox on the toolbar once; after that, the toolbar is the user's. */
-    fun inboxPinned(): Boolean = read(false) { prefs.getBoolean(INBOX_PINNED, false) }
+    /** Whether the Inbox was on the toolbar once, put by ODMain or the user; after that, the toolbar is the user's. */
+    fun inboxPinned(): Boolean = read(false) { prefs.getBoolean(INBOX_ON_TOOLBAR, false) }
 
-    fun setInboxPinned() = prefs.edit().putBoolean(INBOX_PINNED, true).apply()
+    fun setInboxPinned() = prefs.edit().putBoolean(INBOX_ON_TOOLBAR, true).apply()
 
     /** ATAK's own saved form of a toolbar loadout, or null. */
     fun loadout(uid: String): Set<String>? = read(null) { prefs.getStringSet(LoadoutManager.LOADOUT_PREFIX + uid, null) }
@@ -238,7 +238,7 @@ internal class Settings(
         const val INBOX_QUIET_LAST = "${LOCAL}inbox_quiet_last"
         const val INBOX_READ = "${LOCAL}inbox_read"
         const val INBOX_SENT = "${LOCAL}inbox_sent"
-        const val INBOX_PINNED = "${LOCAL}inbox_pinned"
+        const val INBOX_ON_TOOLBAR = "${LOCAL}inbox_on_toolbar" // not inbox_pinned: earlier builds set that on a full toolbar too
         const val MY_MARKS = "${LOCAL}my_marks"
         const val LAST_USED = "${LOCAL}send_last"
 

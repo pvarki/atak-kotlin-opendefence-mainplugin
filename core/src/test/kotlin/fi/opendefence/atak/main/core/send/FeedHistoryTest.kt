@@ -77,8 +77,12 @@ class FeedHistoryTest {
     @Test
     fun `rows are left out by reason, and counted`() {
         val ok = probe[2]
-        assertEquals(1, page(ok.copy(type = null, contentUid = null, resource = true)).files, "a file, its name unread")
+        assertEquals(listOf(ServerTime.parse("2026-10-18T08:09:03.131Z")), page(ok.copy(contentUid = null, resource = true)).files)
         listOf(
+            ok.copy(type = null, contentUid = null, resource = true),
+            ok.copy(resource = true),
+            ok.copy(contentUid = null, resource = true, creatorUid = "CN=odmainb, O=TAK"),
+            ok.copy(contentUid = null, resource = true, serverTime = "2026-10-18T09:10:00.001Z"),
             ok.copy(type = "CREATE_MISSION_FEED"),
             ok.copy(type = "add_content"),
             ok.copy(contentUid = null),
@@ -90,6 +94,7 @@ class FeedHistoryTest {
         ).forEach { assertEquals(1, page(it).skipped, it.toString()) }
         assertEquals(1, page(ok.copy(missionGuid = "5ecc37dc-c31b-46a3-a631-4653ed3b63b0")).foreign)
         assertEquals(1, page(ok.copy(missionName = "RECON")).foreign)
+        assertEquals(1, page(ok.copy(contentUid = null, resource = true, missionName = "RECON")).foreign, "another feed's file")
         assertEquals(1, page(ok.copy(creatorUid = null)).rows.size, "a change with no writer named")
         assertEquals(1, page(ok.copy(serverTime = "2026-10-17T07:10:00.000Z")).rows.size, "25 h back")
     }

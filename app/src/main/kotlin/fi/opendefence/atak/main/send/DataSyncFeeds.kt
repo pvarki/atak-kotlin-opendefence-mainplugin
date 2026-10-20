@@ -5,12 +5,14 @@ import com.atakmap.android.contact.Contacts
 import com.atakmap.android.contact.IpConnector
 import com.atakmap.android.ipc.AtakBroadcast
 import fi.opendefence.atak.main.core.send.Feed
+import fi.opendefence.atak.main.core.send.TimelineLink
 
 /**
  * The feeds Data Sync lets this user write, as it lists them among ATAK's contacts: one contact per subscribed feed
  * whose role can write, with an IP connector whose send intent is exactly Data Sync's SEND_TO_MISSION. Read in-process
  * and never cached (owner decision 5); names and uids are checked by `:core`'s Feed, and a contact that fails is left out.
- * Only Data Sync's own documented intents go out, with the extras its receiver reads (research, Data Sync 3.7.4).
+ * Only Data Sync's own documented intents go out, with the extras its receiver reads (research, Data Sync 3.7.4);
+ * SHOW_TIMELINE's are those of Data Sync's own calls to it (design D6).
  */
 internal object DataSyncFeeds {
     /** Data Sync's own action on each of its feed contacts, as ATAK's contact list sends it. */
@@ -18,6 +20,12 @@ internal object DataSyncFeeds {
 
     // Data Sync's own feed list, a screen only.
     private const val SHOW_MISSIONS = "com.atakmap.android.datasync.SHOW_MISSIONS"
+
+    // Data Sync's own timeline, a screen only: never with showAvailableUIDs, which starts downloads.
+    private const val SHOW_TIMELINE = "com.atakmap.android.datasync.timeline.SHOW_TIMELINE"
+    private const val MISSION = "mission"
+    private const val ITEM = "item"
+    private const val SCROLL_TOP = "scrollTop"
 
     // The uid of Data Sync's own group of feed contacts: whether Data Sync is loaded, only to say so.
     private const val GROUP = "DataSyncMissionsList"
@@ -39,7 +47,7 @@ internal object DataSyncFeeds {
             }
     }
 
-    /** Whether Data Sync is loaded on this phone: its group of feed contacts is there. A hint for the words only. */
+    /** Whether Data Sync is loaded on this phone: its group of feed contacts is there. Whether its words and controls show. */
     fun loaded(): Boolean = Contacts.getInstance()?.getContactByUuid(GROUP) != null
 
     /**
@@ -59,4 +67,20 @@ internal object DataSyncFeeds {
 
     /** Opens Data Sync's own list of feeds, where the user subscribes. */
     fun showFeeds() = AtakBroadcast.getInstance().sendBroadcast(Intent(SHOW_MISSIONS))
+
+    /**
+     * Opens Data Sync's own timeline, full screen and in English ([TimelineLink]): of [feed] on the TAK [server], when
+     * known, if Data Sync lets this user write it, else of every feed; at the item [item], else at the top. Data Sync
+     * opens its timeline by default from then on.
+     */
+    fun showTimeline(
+        feed: String,
+        server: String?,
+        item: String?,
+    ) {
+        val link = TimelineLink.of(feed, server, writable(), item)
+        val intent = Intent(SHOW_TIMELINE).putExtra(MISSION, link.mission)
+        if (link.item != null) intent.putExtra(ITEM, link.item) else intent.putExtra(SCROLL_TOP, true)
+        AtakBroadcast.getInstance().sendBroadcast(intent)
+    }
 }

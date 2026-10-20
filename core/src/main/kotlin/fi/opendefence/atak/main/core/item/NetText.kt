@@ -46,16 +46,18 @@ object NetText {
 
     /**
      * Whether the feed name [name] may be shown, in the Inbox and in Send to…: [isText], which holds [Feed.isName]; no
-     * letters from two of the Latin, Cyrillic and Greek scripts; and no lookalike of a [known] feed, a name that [fold]s
-     * like one but is not exactly it.
+     * letters from two of the Latin, Cyrillic and Greek scripts; none of ODMain's own source words, Direct and Local in
+     * English or Finnish, as they [fold], so a feed item never reads as one that came straight here; and no lookalike
+     * of a [known] feed, a name that [fold]s like one but is not exactly it.
      */
     fun isFeedName(
         name: String,
         known: Set<String>,
     ): Boolean {
         if (!isText(name, Feed.MAX_NAME) || mixesScripts(name)) return false
-        if (name in known) return true
         val folded = fold(name)
+        if (folded in SOURCE_WORDS) return false
+        if (name in known) return true
         return known.none { fold(it) == folded }
     }
 
@@ -252,4 +254,7 @@ object NetText {
             '\u03F2' to 'c',
             '\u03F3' to 'j',
         )
+
+    // ODMain's own source words, as names fold: after LIKE_LATIN, which the fold reads.
+    private val SOURCE_WORDS = setOf("Direct", "Suoraan", "Local", "Paikallinen").mapTo(HashSet(), ::fold)
 }

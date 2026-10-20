@@ -144,6 +144,7 @@ java/util/Iterator.hasNext
 java/util/Iterator.next
 java/util/LinkedHashMap
 java/util/LinkedHashMap.<init>
+java/util/LinkedHashMap.clear
 java/util/LinkedHashMap.entrySet
 java/util/LinkedHashMap.get
 java/util/LinkedHashMap.keySet
@@ -153,6 +154,11 @@ java/util/LinkedHashMap.size
 java/util/LinkedHashMap.values
 java/util/LinkedHashSet
 java/util/LinkedHashSet.<init>
+java/util/LinkedHashSet.add
+java/util/LinkedHashSet.contains
+java/util/LinkedHashSet.isEmpty
+java/util/LinkedHashSet.remove
+java/util/LinkedHashSet.size
 java/util/List
 java/util/List.add
 java/util/List.contains
@@ -192,6 +198,7 @@ java/util/Set.contains
 java/util/Set.containsAll
 java/util/Set.isEmpty
 java/util/Set.iterator
+java/util/Set.remove
 java/util/Set.retainAll
 java/util/Set.size
 java/util/logging/Level
@@ -252,16 +259,19 @@ kotlin/collections/CollectionsKt.listOfNotNull
 kotlin/collections/CollectionsKt.maxOrNull
 kotlin/collections/CollectionsKt.maxOrThrow
 kotlin/collections/CollectionsKt.maxWithOrNull
+kotlin/collections/CollectionsKt.minOrNull
 kotlin/collections/CollectionsKt.minWithOrThrow
 kotlin/collections/CollectionsKt.minus
 kotlin/collections/CollectionsKt.mutableListOf
 kotlin/collections/CollectionsKt.plus
 kotlin/collections/CollectionsKt.removeAll
+kotlin/collections/CollectionsKt.retainAll
 kotlin/collections/CollectionsKt.reversed
 kotlin/collections/CollectionsKt.single
 kotlin/collections/CollectionsKt.singleOrNull
 kotlin/collections/CollectionsKt.sortWith
 kotlin/collections/CollectionsKt.sorted
+kotlin/collections/CollectionsKt.sortedDescending
 kotlin/collections/CollectionsKt.sortedWith
 kotlin/collections/CollectionsKt.sumOfDouble
 kotlin/collections/CollectionsKt.take
@@ -304,6 +314,7 @@ kotlin/jvm/functions/Function1
 kotlin/jvm/functions/Function1.invoke
 kotlin/jvm/internal/Intrinsics
 kotlin/jvm/internal/Intrinsics.areEqual
+kotlin/jvm/internal/Intrinsics.checkNotNull
 kotlin/jvm/internal/Intrinsics.checkNotNullExpressionValue
 kotlin/jvm/internal/Intrinsics.checkNotNullParameter
 kotlin/jvm/internal/Lambda

@@ -415,6 +415,9 @@
     <string name="inbox_no_fix">Ei sijaintia: kaikki ilmoitukset uusin ensin, ilman etäisyyksiä.</string>
     <string name="inbox_no_gps">Ei GPS-sijaintia: etäisyydet viimeisestä tunnetusta tai asetetusta sijainnista.</string>
     <string name="inbox_offline">Ei yhteyttä %1$s: uudet ilmoitukset eivät tavoita sinua.</string>
+    <string name="inbox_new">Uudet · %1$d</string>
+    <string name="inbox_new_none">Uudet</string>
+    <string name="inbox_new_caught_up">Haettu\n%1$d</string>
     <plurals name="inbox_pill_new">
         <item quantity="one">%1$d uusi · näytä</item>
         <item quantity="other">%1$d uutta · näytä</item>
@@ -433,6 +436,19 @@
     <string name="inbox_buzz_on">Värinä päälle</string>
     <string name="inbox_back">‹ Takaisin</string>
     <string name="inbox_next">Seuraava · %1$d</string>
+    <string name="inbox_card_new">uusi %1$s</string>
+    <string name="inbox_card_changed">muuttunut %1$s</string>
+    <string name="inbox_card_removed">poistettu %1$s</string>
+    <string name="inbox_card_not_on_map">ei kartallasi</string>
+    <string name="inbox_card_description_hidden">Kuvausta ei näytetä tässä</string>
+    <string name="inbox_sent_by">lähettäjä: %1$s</string>
+    <string name="inbox_added_by">lisääjä: %1$s</string>
+    <string name="inbox_changed_by">viimeksi muuttanut: %1$s</string>
+    <plurals name="inbox_card_history">
+        <item quantity="one">%1$s: historia · %2$d muutos  ›</item>
+        <item quantity="other">%1$s: historia · %2$d muutosta  ›</item>
+    </plurals>
+    <string name="inbox_card_data_sync">Data Sync  ›</string>
     <string name="inbox_name">Saapuneet</string>
     <string name="inbox_picture_unit">Ilmoitettu yksiköittäin</string>
     <string name="inbox_picture_crew">Ilmoitettu miehistöittäin</string>
@@ -461,6 +477,12 @@
     </plurals>
     <string name="menu_near">Vihollinen lähelläni</string>
     <string name="inbox_from_feeds">Syötteistä</string>
+    <string name="inbox_received">Vastaanotetut</string>
+    <string name="inbox_direct">Suoraan</string>
+    <string name="inbox_feed">Syöte</string>
+    <string name="inbox_published_by">julkaisija: %1$s</string>
+    <string name="inbox_row_by">%1$s</string>
+    <string name="inbox_row_published_by">julk. %1$s</string>
     <string name="inbox_caught_up">Haettu syötteistä · %1$d  ›</string>
     <string name="inbox_removed_from">poistettu syötteestä %1$s</string>
     <string name="inbox_changed">muuttunut</string>
@@ -477,15 +499,43 @@
     <string name="inbox_mine_left_unnamed">Merkkisi poistui kartaltasi</string>
     <string name="inbox_mine_left_in_unnamed">Merkkisi poistui kartaltasi · syötteessä %1$s se voi olla yhä</string>
     <string name="inbox_remove_roles_too">Poista myös: %1$s</string>
-    <plurals name="inbox_new_from_feeds">
-        <item quantity="one">%1$d uusi syötteistä</item>
-        <item quantity="other">%1$d uutta syötteistä</item>
+    <plurals name="inbox_new_received">
+        <item quantity="one">%1$d uusi</item>
+        <item quantity="other">%1$d uutta</item>
     </plurals>
     <string name="inbox_new_in">uusi syötteessä %1$s</string>
     <string name="inbox_changed_in">muuttui syötteessä %1$s</string>
-    <!-- Aikajanat: syötteideni viimeiset 24 h TAK-palvelimen historiasta. Syötteiden ja kohteiden nimet sellaisinaan. -->
+    <string name="received_all">Kaikki vastaanotetut · %1$d  ›</string>
+    <string name="received_title">Kaikki vastaanotetut</string>
+    <string name="received_kind_all">Kaikki</string>
+    <string name="received_kind_enemy">Vihollinen</string>
+    <string name="received_kind_friendly">Oma</string>
+    <string name="received_kind_other">Muut</string>
+    <string name="received_others">Muut</string>
+    <string name="received_today">Tänään</string>
+    <string name="received_yesterday">Eilen</string>
+    <string name="received_nothing">Mitään ei ole tullut klo %1$s jälkeen.</string>
+    <string name="received_none">Ei vastaanotettuja näillä valinnoilla.</string>
+    <plurals name="received_more">
+        <item quantity="one">Näytä %1$d lisää  ⌄</item>
+        <item quantity="other">Näytä %1$d lisää  ⌄</item>
+    </plurals>
+    <plurals name="received_mark_read">
+        <item quantity="one">Merkitse %1$d luetuksi</item>
+        <item quantity="other">Merkitse %1$d luetuksi</item>
+    </plurals>
+    <plurals name="received_marked">
+        <item quantity="one">%1$d merkitty luetuksi · Kumoa</item>
+        <item quantity="other">%1$d merkitty luetuksi · Kumoa</item>
+    </plurals>
+    <plurals name="received_burst">
+        <item quantity="one">%1$s · %2$d merkki</item>
+        <item quantity="other">%1$s · %2$d merkkiä</item>
+    </plurals>
+    <!-- Aikajanat: syötteideni viimeiset 24 h TAK-palvelimen historiasta ja Suoraan tämän puhelimen lokista.
+         Syötteiden ja kohteiden nimet sellaisinaan. -->
     <string name="timelines">Aikajanat</string>
-    <string name="timelines_line">Syötteidesi muutokset, viim. 24 h</string>
+    <string name="timelines_line">Syötteesi ja suoraan tulleet, viim. 24 h</string>
     <!-- "Muuttunut 6 min sitten · tänään 46" tai "Muuttunut nyt · tänään 3". -->
     <plurals name="timelines_feed_line">
         <item quantity="one">Muuttunut %1$s · tänään %2$d</item>
@@ -512,12 +562,26 @@
     <string name="timeline_removed">Poistettu</string>
     <string name="timeline_show_where">Näytä sijainti</string>
     <string name="timeline_older">Vanhemmat muutokset (%1$d)  ⌄</string>
+    <string name="timeline_direct">Suoraan · tällä puhelimella nähdyt</string>
+    <!-- ODMain ei ollut käynnissä: "ATAK kiinni 09.50–12.15". -->
+    <string name="timeline_atak_off">ATAK kiinni %1$s–%2$s</string>
+    <!-- TAK-palvelinyhteyttä ei ollut: "Ei yhteyttä 11.20–11.41". -->
+    <string name="timeline_offline_gap">Ei yhteyttä %1$s–%2$s\nSilloiset muutokset puuttuvat</string>
+    <!-- Puhelin alkoi seurata silloin, ensi käynnistyksessä tai enintään 24 h sitten: "Ei mitään ennen klo 09.14". -->
+    <string name="timeline_before">Ei mitään ennen klo %1$s</string>
+    <string name="timeline_before_yesterday">Ei mitään ennen eilen klo %1$s</string>
+    <plurals name="timeline_files">
+        <item quantity="one">%1$d tiedosto muuttui</item>
+        <item quantity="other">%1$d tiedostoa muuttui</item>
+    </plurals>
+    <string name="timeline_data_sync">Koko historia Data Syncissä  ›</string>
     <string name="alerts">Hälytykset</string>
     <string name="alerts_title">Hälytykset · Saapuneet listaa aina kaiken</string>
     <string name="alerts_close">Vihollinen aivan lähelläni</string>
     <string name="alerts_requests">Pyynnöt minulle</string>
     <string name="alerts_near">Vihollinen lähelläni · yksikköni alueella</string>
     <string name="alerts_my_marks">Merkkejäni muutettu tai poistettu</string>
+    <string name="alerts_direct_line">ei syötteessä</string>
     <string name="alerts_buzz">Värinä</string>
     <string name="alerts_banner">Ilmoitus</string>
     <string name="alerts_list">Vain lista</string>

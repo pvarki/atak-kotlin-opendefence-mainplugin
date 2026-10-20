@@ -10,13 +10,14 @@ class AlertPrefsTest {
     fun `defaults are on for everything, close enemy and requests buzzing`() {
         val prefs = AlertPrefs()
         assertEquals(
-            listOf(Delivery.BUZZ, Delivery.BUZZ, Delivery.BANNER, Delivery.BANNER),
+            listOf(Delivery.BUZZ, Delivery.BUZZ, Delivery.BANNER, Delivery.BANNER, Delivery.BANNER),
             Category.entries.map { prefs[it] },
         )
         assertEquals(Delivery.BANNER, prefs.feed("PLAN FRAGO3"), "a feed seen for the first time")
         assertFalse(prefs.closeOff)
         assertEquals(Level.CLOSE, Category.CLOSE.level)
         assertEquals(Level.URGENT, Category.REQUESTS.level)
+        assertEquals(Level.FEED, Category.DIRECT.level, "Direct alerts as a feed does")
     }
 
     @Test
@@ -24,6 +25,7 @@ class AlertPrefsTest {
         val prefs = AlertPrefs()
         prefs[Category.CLOSE] = Delivery.LIST
         prefs[Category.MY_MARKS] = Delivery.BUZZ
+        prefs[Category.DIRECT] = Delivery.LIST
         prefs.setFeed("PLAN FRAGO3", Delivery.LIST)
         prefs.setFeed("RECON", Delivery.BUZZ)
         prefs.setFeed("A|B", Delivery.LIST)
@@ -31,6 +33,7 @@ class AlertPrefsTest {
         val values = prefs.format()
         assertEquals(AlertPrefs.KEYS.toSet(), values.keys)
         assertEquals("list", values["odmain_local_alert_close"])
+        assertEquals("list", values["odmain_local_alert_direct"])
         assertEquals("PLAN FRAGO3|list\nRECON|buzz", values["odmain_local_alert_feeds"])
         val back = AlertPrefs.parse(values)
         assertEquals(0, back.skipped)

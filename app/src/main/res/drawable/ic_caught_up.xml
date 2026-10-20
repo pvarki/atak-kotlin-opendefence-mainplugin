@@ -1,0 +1,13 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="32dp"
+    android:height="32dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- A dashed arrow down, ⇣: what came in while this phone was offline. -->
+    <path
+        android:pathData="M12,3L12,5.5M12,8.5L12,11M12,14L12,19M7,14L12,19L17,14"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeColor="#FFFFFFFF" />
+</vector>

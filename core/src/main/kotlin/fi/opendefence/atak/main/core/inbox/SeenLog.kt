@@ -43,6 +43,28 @@ data class SeenEntry(
     override fun toString(): String = "SeenEntry(kind=$kind, count=$count, read=$read)"
 }
 
+/** Why nothing that came directly reached the [SeenLog] for a while. */
+enum class GapKind(
+    internal val wire: String,
+) {
+    /** ODMain did not run. */
+    ATAK_OFF("A"),
+
+    /** No TAK server was connected. */
+    OFFLINE("O"),
+}
+
+/** A span, [from] to [to] epoch milliseconds, in which nothing that came directly reached the [SeenLog], for [kind]. */
+data class SeenGap(
+    val from: Long,
+    val to: Long,
+    val kind: GapKind,
+) {
+    init {
+        require(from in 0 until to) { "a span" }
+    }
+}
+
 /**
  * The seen log (owner decision D-B): what TAK Server cannot give and a restart must not lose. Those are the marks others
  * sent that reached this phone directly, not through a feed, for the last 24 h, with their read state, title and
@@ -53,16 +75,28 @@ data class SeenEntry(
  * - **Merge.** A change of a uid within [MERGE_MS] of its latest entry, of the same kind, merges into it: 'changed ×n',
  *   at the new stamp, unread when either is.
  * - **Caps.** [MAX_ENTRIES], the oldest out first; older than 24 h out at [tick].
- * - **Read state.** The log owns RECEIVED's Direct rows' read state, and [ReadSet] the bands'. `:app` marks both in its
- *   one mark-read path (SightingWatcher.markRead), and gives [arrived] the Inbox's own unread for the mark, so the two
- *   agree.
+ * - **Gaps.** It says what it cannot hold: [since], when this phone began to watch, and the [gaps] of at least
+ *   [MIN_GAP_MS] when ODMain did not run or no TAK server was connected, at most [MAX_GAPS]; a gap that ended over
+ *   24 h ago goes at [tick]. So its timeline never reads as all clear.
+ * - **Read state.** The log owns RECEIVED's Direct rows' read state, and [ReadSet] the bands'. [FeedInbox] records its
+ *   Direct rows here with their own unread, and marks both in one call, so the two agree. A removal reads the mark.
  */
-class SeenLog {
+class SeenLog(
+    since: Long = 0L,
+) {
     private val list: MutableList<SeenEntry> = ArrayList() // oldest first
+    private val spans: MutableList<SeenGap> = ArrayList() // oldest first
     private var last = 0L
 
     /** Every entry, oldest first. */
     val entries: List<SeenEntry> get() = list
+
+    /** The spans in which nothing that came reached it ([gap]), oldest first. */
+    val gaps: List<SeenGap> get() = spans
+
+    /** From when this phone has watched what came directly, epoch milliseconds: nothing before it is here. */
+    var since: Long = since
+        private set
 
     /**
      * When the log read back at the start was written, epoch milliseconds, or null: about when this phone last ran
@@ -73,8 +107,9 @@ class SeenLog {
 
     /**
      * A mark another phone sent reached this map directly at [now]: [kind] as the Inbox read it, its [cotType], its
-     * [title] after its placing stamp and its [author] when [NetText] lets each show in [MAX_LABEL] characters, and
-     * [unread] unless it is a removal. The entry it made or merged into, or null for a malformed uid.
+     * [title] after its placing stamp when [NetText] lets it show in [MAX_TAKEN] characters, cut to [MAX_LABEL] as the
+     * author is, its [author] when NetText lets it show in [MAX_LABEL], and [unread] unless it is a removal. The entry
+     * it made or merged into, or null for a malformed uid.
      */
     fun arrived(
         kind: SeenKind,
@@ -86,6 +121,7 @@ class SeenLog {
         now: Long,
     ): SeenEntry? {
         if (!isUid(uid)) return null
+        if (kind == SeenKind.REMOVED) markRead(setOf(uid))
         last = maxOf(now, last)
         val i = list.indexOfLast { it.uid == uid }
         val old = list.getOrNull(i)?.takeIf { it.kind == kind && last - it.at < MERGE_MS }
@@ -96,7 +132,9 @@ class SeenLog {
                 kind,
                 uid,
                 cotType?.takeIf(::isCotType) ?: old?.cotType,
-                title?.let { NetText.shown(splitStamp(it).second, MAX_LABEL) } ?: old?.title,
+                title
+                    ?.let { NetText.shown(splitStamp(it).second, MAX_TAKEN) }
+                    ?.let { NetText.shown(Display.ellipsised(it, MAX_LABEL), MAX_LABEL) } ?: old?.title,
                 NetText.shown(author, MAX_LABEL) ?: old?.author,
                 read = (old?.read ?: true) && (!unread || kind == SeenKind.REMOVED),
                 count = minOf((old?.count ?: 0) + 1, MAX_COUNT),
@@ -119,21 +157,57 @@ class SeenLog {
         return changed
     }
 
-    /** Drops the entries older than 24 h at [now]. */
-    fun tick(now: Long) {
-        list.removeAll { it.at < now - DAY_MS }
+    /** Undoes a [markRead] of [uid]: its newest entry is unread again, unless it is a removal. */
+    fun markUnread(uid: String) {
+        val i = list.indexOfLast { it.uid == uid }
+        if (i >= 0 && list[i].kind != SeenKind.REMOVED) list[i] = list[i].copy(read = false)
     }
 
-    /** Takes [read] into an empty log, from text written at [savedAt]: the newest [MAX_ENTRIES]; how many it dropped. */
+    /** Drops every entry of [uid]: it turned out to be in a feed, whose history the server keeps. */
+    fun forget(uid: String) {
+        list.removeAll { it.uid == uid }
+    }
+
+    /** Nothing that came directly reached it from [from] to [to], for [kind]: kept when [MIN_GAP_MS] or longer. */
+    fun gap(
+        from: Long,
+        to: Long,
+        kind: GapKind,
+    ) {
+        if (from < 0 || to - from < MIN_GAP_MS) return
+        spans.add(SeenGap(from, to, kind))
+        if (spans.size > MAX_GAPS) spans.removeAt(0)
+    }
+
+    /** Drops the entries older than 24 h at [now], and the gaps that ended before. */
+    fun tick(now: Long) {
+        list.removeAll { it.at < now - DAY_MS }
+        spans.removeAll { it.to < now - DAY_MS }
+    }
+
+    /**
+     * Takes [read] and [gaps] into an empty log at the start, [now], from text written at [savedAt] by a log watching
+     * [since]: the newest [MAX_ENTRIES] and [MAX_GAPS], and ODMain off from [savedAt] to now. Text written over 24 h ago
+     * watches from now. How many it dropped.
+     */
     internal fun restore(
         read: List<SeenEntry>,
+        gaps: List<SeenGap>,
         savedAt: Long,
+        since: Long,
+        now: Long,
     ): Int {
         val kept = read.sortedBy { it.at }.takeLast(MAX_ENTRIES)
         list += kept
         last = kept.lastOrNull()?.at ?: 0L
+        val held = gaps.sortedBy { it.to }.takeLast(MAX_GAPS)
+        spans += held
         this.savedAt = savedAt
-        return read.size - kept.size
+        if (savedAt >= now - DAY_MS) {
+            this.since = since.coerceIn(now - DAY_MS, savedAt)
+            gap(savedAt, now, GapKind.ATAK_OFF)
+        }
+        return read.size - kept.size + gaps.size - held.size
     }
 
     companion object {
@@ -142,7 +216,14 @@ class SeenLog {
 
         /** The longest title or author kept, as a row's title shows it. */
         const val MAX_LABEL = Display.MAX_TITLE
+
+        /** The longest title NetText checks whole, before it is cut to [MAX_LABEL]. */
+        const val MAX_TAKEN = 64
         const val MERGE_MS = 10 * 60_000L
+        const val MAX_GAPS = 64
+
+        /** The shortest gap kept: a plugin reload, or a link lost for a tick, is none. */
+        const val MIN_GAP_MS = 60_000L
         const val DAY_MS = 24 * 60 * 60_000L
     }
 }

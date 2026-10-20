@@ -40,12 +40,15 @@ object InboxStatus {
 class Connection {
     private var since: Long? = null
 
+    /** The check at [now]; how long it was offline, when this check ends that, else null. */
     fun update(
         configured: Boolean,
         connected: Boolean,
         now: Long,
-    ) {
+    ): Long? {
+        val was = offlineFor(now)
         since = if (configured && !connected) since ?: now else null
+        return was.takeIf { since == null }
     }
 
     /** How long it has been offline at [now], or null while connected. */

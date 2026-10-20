@@ -35,7 +35,7 @@ class AuthorTest {
         assertEquals(Author(How.BY, Who("ALFA-2")), of(point.copy(owner = "ALFA-2", parentUid = alfa, contacts = contacts)))
         assertEquals(Author(How.BY, Who("ALFA-2")), of(point.copy(owner = "ALFA-2", parentUid = "ANDROID-x")), "no name to say")
         assertEquals(
-            Author(How.BY, Who("ALFA-2")),
+            Author(How.BY, Who("ALFA-2"), addedBy = Who("HQ")),
             of(point.copy(owner = "ALFA-2", fromFeed = true, firstAdder = hq, parentUid = alfa, contacts = contacts)),
             "an owner holds through feeds",
         )
@@ -53,7 +53,11 @@ class AuthorTest {
     fun `a line, an area or a route is by its parent, a feed or not`() {
         val shape = AuthorFacts(point = false, parentUid = alfa, parentCallsign = "OLD-NAME", contacts = contacts)
         assertEquals(Author(How.BY, Who("ALFA-2")), of(shape), "the live contact name over parent_callsign")
-        assertEquals(Author(How.BY, Who("ALFA-2")), of(shape.copy(fromFeed = true, firstAdder = hq)), "Data Sync leaves it")
+        assertEquals(
+            Author(How.BY, Who("ALFA-2"), addedBy = Who("HQ")),
+            of(shape.copy(fromFeed = true, firstAdder = hq)),
+            "Data Sync leaves it",
+        )
         assertEquals(Author(How.BY, Who("OLD-NAME")), of(shape.copy(contacts = emptyMap())), "no contact: its callsign")
         assertEquals(Author(How.BY, Who(null)), of(shape.copy(parentCallsign = null, contacts = emptyMap())), "unknown")
     }
@@ -89,6 +93,19 @@ class AuthorTest {
             of(feed.copy(parentUid = "ANDROID-b", parentCallsign = "BRAVO-1")),
             "never another device's callsign",
         )
+    }
+
+    @Test
+    fun `the card names who first added it to its feed, unless it is by them or they sent it`() {
+        val feed = AuthorFacts(point = false, fromFeed = true, firstAdder = cp, parentUid = alfa, contacts = contacts)
+        assertEquals(Author(How.BY, Who("ALFA-2"), addedBy = Who("CP-1")), of(feed))
+        assertEquals(Author(How.NONE, addedBy = Who("CP-1")), of(feed.copy(parentUid = null)), "no author, but its adder")
+        assertEquals(Author(How.BY, Who("ALFA-2")), of(feed.copy(firstAdder = alfa)), "its author added it")
+        assertEquals(Author(How.BY, Who("ALFA-2")), of(feed.copy(fromFeed = false)), "not from a feed")
+        assertEquals(Author(How.YOU), of(feed.copy(mine = true)))
+        assertEquals(Author(How.BY, Who("ALFA-2")), of(feed.copy(firstAdder = "ANDROID-stranger")), "an adder with no name")
+        val owned = point.copy(owner = "ALFA-2", fromFeed = true, firstAdder = hq, parentUid = hq, contacts = contacts)
+        assertEquals(Author(How.BY, Who("ALFA-2"), sentBy = Who("HQ")), of(owned), "HQ sent and added it: named once")
     }
 
     @Test

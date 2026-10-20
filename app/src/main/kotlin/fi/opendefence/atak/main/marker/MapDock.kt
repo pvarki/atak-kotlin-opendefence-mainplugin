@@ -165,7 +165,10 @@ internal class MapDock(
                             ViewGroup.LayoutParams.WRAP_CONTENT,
                             ViewGroup.LayoutParams.WRAP_CONTENT,
                             Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL,
-                        ).apply { bottomMargin = look.dp(MARGIN_DP) }
+                        ).apply {
+                            bottomMargin = look.dp(MARGIN_DP)
+                            topMargin = look.dp(TOOLBAR_DP) // a card taller than the map stays under ATAK's toolbar
+                        }
                 addView(column, bottom)
                 val top =
                     FrameLayout

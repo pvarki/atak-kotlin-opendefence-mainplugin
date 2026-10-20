@@ -74,7 +74,7 @@ class InboxTickTest : InboxFixture() {
         assertEquals(Band.NEAR, report().band)
         assertFalse(report().unread)
         assertEquals(since, report().since)
-        assertEquals(0, inbox.badge())
+        assertEquals(0, inbox.badged().size)
     }
 
     @Test
@@ -114,11 +114,11 @@ class InboxTickTest : InboxFixture() {
         now += 12 * hour
         tick()
         assertEquals(Freshness.AGING, report().freshness)
-        assertEquals(1, inbox.badge())
+        assertEquals(1, inbox.badged().size)
         now += 12 * hour
         tick()
         assertEquals(listOf("u1"), keys(Section.OLDER))
-        assertEquals(0, inbox.badge())
+        assertEquals(0, inbox.badged().size)
         assertTrue(inbox.unread().isEmpty())
     }
 
@@ -142,7 +142,7 @@ class InboxTickTest : InboxFixture() {
         assertEquals(Change.IGNORED, inbox.remove("u1", now))
         assertEquals(Change.IGNORED, inbox.remove("nothing", now))
         assertEquals(Standing.REMOVED, report().standing)
-        assertEquals(0, inbox.badge())
+        assertEquals(0, inbox.badged().size)
         assertEquals(listOf("u1"), keys(Section.CLOSE))
         now += Inbox.KEEP_GONE_MS - 1
         tick()
@@ -207,6 +207,6 @@ class InboxTickTest : InboxFixture() {
         assertEquals(Change.IGNORED, observe(enemy("stale", north = 1_000.0, time = now - 25 * hour)))
         assertFalse(inbox.has("stale"))
         assertEquals(Inbox.MAX_ROWS, inbox.reports().size)
-        assertEquals(Inbox.MAX_BADGE, inbox.badge(), "the badge caps at 99")
+        assertEquals(Inbox.MAX_ROWS, inbox.badged().size, "every unread report still counts")
     }
 }

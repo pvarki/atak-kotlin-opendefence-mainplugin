@@ -471,7 +471,7 @@ internal class MarkerPopup(
         }
         return when {
             item.internal -> {
-                look.tile("", label, size, hero, selected, look.dot(PURPLE), onClick)
+                look.tile("", label, size, hero, selected, look.dot(PURPLE), onClick = onClick)
             }
 
             symbol == null -> {
@@ -483,8 +483,8 @@ internal class MarkerPopup(
             }
 
             else -> {
-                engine.preview(symbol.sidc, look.dp(size))?.let { look.tile(symbol.sidc, label, size, hero, selected, it, onClick) }
-                    ?: stroke()
+                val preview = engine.preview(symbol.sidc, look.dp(size))
+                preview?.let { look.tile(symbol.sidc, label, size, hero, selected, it, onClick = onClick) } ?: stroke()
             }
         }
     }

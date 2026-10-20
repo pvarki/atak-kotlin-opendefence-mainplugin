@@ -41,6 +41,31 @@ class FeedTest {
     }
 
     @Test
+    fun `Data Sync's timeline opens at the one writable feed that matches, else at every feed`() {
+        val server = "tak.example.org:8089:ssl"
+        val other = Feed("other.example.org-8443-ssl-OBS", "OBS")
+        assertEquals(obs.contactUid, TimelineLink.of("OBS", server, listOf(obs, other), null).mission)
+        assertEquals(TimelineLink.ALL, TimelineLink.of("RECON", server, listOf(obs), null).mission, "a feed this user only reads")
+        assertEquals(TimelineLink.ALL, TimelineLink.of("OBS", "third.example.org:8089:ssl", listOf(obs), null).mission)
+        assertEquals(TimelineLink.ALL, TimelineLink.of("OBS", null, listOf(obs, other), null).mission, "two feeds share the name")
+        assertEquals(obs.contactUid, TimelineLink.of("OBS", null, listOf(obs), null).mission, "no server known")
+        assertEquals(TimelineLink.ALL, TimelineLink.of("OBS", server, emptyList(), null).mission, "Data Sync lists none")
+        val opaque = Feed("opaque", "OBS")
+        assertEquals("opaque", TimelineLink.of("OBS", server, listOf(opaque), null).mission, "no host: it matches alone")
+        assertEquals(TimelineLink.ALL, TimelineLink.of("OBS", server, listOf(opaque, obs), null).mission, "no host and a host")
+    }
+
+    @Test
+    fun `the timeline scrolls only to an item named by a uid, and the link is never logged`() {
+        assertEquals("odmain-1", TimelineLink.of("OBS", null, listOf(obs), "odmain-1").item)
+        listOf("odmain 1", "", "odmain-1‮", "x".repeat(65), "a/b").forEach {
+            assertNull(TimelineLink.of("OBS", null, listOf(obs), it).item, it)
+        }
+        assertNull(TimelineLink.of("OBS", null, listOf(obs), null).item)
+        assertEquals("TimelineLink(item=true)", TimelineLink.of("OBS", null, listOf(obs), "odmain-1").toString())
+    }
+
+    @Test
     fun `only ATAK's own roles count, all but Team Member`() {
         assertTrue(Roles.isRole("HQ"))
         assertFalse(Roles.isRole("hq"))

@@ -25,4 +25,14 @@ class ImportFromTest {
         assertFalse(ImportFrom.isCatchUp("u-1", "u-1"))
         assertFalse(ImportFrom.isCatchUp(null, "u-1"))
     }
+
+    @Test
+    fun `only ATAK's own put back is a restore, never a copy from the network, nor a peer's mark with uid StateSaver`() {
+        assertTrue(ImportFrom.isRestore("StateSaver", "u-1"))
+        assertFalse(ImportFrom.isNetwork("StateSaver", "u-1"), "a restore never arrives")
+        assertFalse(ImportFrom.isRestore("u-1", "u-1"), "a move sent after the restart: from the network")
+        assertTrue(ImportFrom.isNetwork("u-1", "u-1"))
+        assertFalse(ImportFrom.isRestore("StateSaver", "StateSaver"))
+        listOf("internal", "MissionPackage", "DataSync", null).forEach { assertFalse(ImportFrom.isRestore(it, "u-1"), "$it") }
+    }
 }

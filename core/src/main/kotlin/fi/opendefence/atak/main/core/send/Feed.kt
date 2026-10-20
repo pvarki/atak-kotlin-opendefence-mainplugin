@@ -1,6 +1,7 @@
 package fi.opendefence.atak.main.core.send
 
 import fi.opendefence.atak.main.core.config.ConfigText
+import fi.opendefence.atak.main.core.item.isUid
 
 /**
  * A feed as Data Sync lists it among ATAK's contacts: the [contactUid] a send names, and the feed's [name]. Data Sync's
@@ -48,5 +49,37 @@ data class Feed(
             contactUid: String?,
             name: String?,
         ): Feed? = if (contactUid != null && name != null && isName(name) && isContactUid(contactUid)) Feed(contactUid, name) else null
+    }
+}
+
+/**
+ * Data Sync's own timeline as ODMain opens it with SHOW_TIMELINE (design D6): the [mission] it shows, a feed contact
+ * uid Data Sync itself lists, or [ALL] for every feed, never a name from a notice; and the [item] it scrolls to, if
+ * any. Never logged: [toString] holds neither.
+ */
+class TimelineLink private constructor(
+    val mission: String,
+    val item: String?,
+) {
+    override fun toString(): String = "TimelineLink(item=${item != null})"
+
+    companion object {
+        /** Data Sync's word for every feed. */
+        const val ALL = "*"
+
+        /**
+         * The link to [feed] on the TAK [server] (ATAK's `host:port:proto`), when known, at the item [item]: the one
+         * [writable] feed that matches, else [ALL], as for a feed this user only reads or a name two feeds share; the
+         * item only when it is a uid.
+         */
+        fun of(
+            feed: String,
+            server: String?,
+            writable: Collection<Feed>,
+            item: String?,
+        ): TimelineLink {
+            val contact = writable.singleOrNull { if (server == null) it.name == feed else it.matches(server, feed) }
+            return TimelineLink(contact?.contactUid ?: ALL, item?.takeIf(::isUid))
+        }
     }
 }

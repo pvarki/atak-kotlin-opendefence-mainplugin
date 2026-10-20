@@ -6,6 +6,7 @@ import fi.opendefence.atak.main.core.send.FeedHistory
 import fi.opendefence.atak.main.core.send.FeedRead
 import fi.opendefence.atak.main.core.send.FeedTags
 import fi.opendefence.atak.main.core.send.HistoryPage
+import fi.opendefence.atak.main.core.send.HistoryRow
 import fi.opendefence.atak.main.core.send.ListedFeed
 import fi.opendefence.atak.main.core.send.ReadOutcome
 
@@ -71,11 +72,14 @@ class LocalFeeds(
  *   no longer has.
  *
  * A notice never enters a timeline. What history shows in a feed tells the map labels, through [tags]. `now` is the
- * phone's monotonic time and `wall` epoch time, both in milliseconds. Memory only, so a feed's first read after a start
- * arrives read until the seen log is kept ([FeedTimeline.of]'s `since`). Map thread only.
+ * phone's monotonic time and `wall` epoch time, both in milliseconds. Memory only: a feed's first read arrives read, but
+ * in the feeds the first list after a start finds mine, what changed since ODMain [lastRan] arrives unread
+ * ([FeedTimeline.of]'s `since`). Map thread only.
  */
 class MyFeeds(
     private val tags: FeedTags,
+    /** When ODMain last ran here, epoch milliseconds, as the seen log read back at start says ([SeenLog.savedAt]). */
+    private val lastRan: Long? = null,
 ) {
     private var directory: FeedDirectory? = null
     private var mine: List<ListedFeed> = emptyList()
@@ -94,6 +98,9 @@ class MyFeeds(
     private val subscribed = HashSet<String>()
     private val noticed = HashMap<String, Long>()
     private val early = HashSet<String>()
+
+    // By guid: the feeds the first list after the start found mine, while still mine, until each has its first timeline.
+    private var started: MutableSet<String>? = null
 
     /** My feeds, as [historyDue] last found them, each with what was read of it. */
     val feeds: List<FeedState> get() = mine.map { states[it.guid] ?: FeedState(it) }
@@ -123,6 +130,31 @@ class MyFeeds(
     fun read(feed: ListedFeed) {
         val state = states[feed.guid] ?: return
         states[feed.guid] = state.copy(timeline = state.timeline?.copy(unread = emptySet()))
+    }
+
+    /** Marks every change of the items [uids] read, in each of my feeds: the rows it read, for [markUnread]. */
+    fun markRead(uids: Set<String>): List<HistoryRow> {
+        val read = ArrayList<HistoryRow>()
+        for (guid in states.keys.toList()) {
+            val state = states[guid] ?: continue
+            val timeline = state.timeline ?: continue
+            val (now, left) = timeline.unread.partition { it.change.uid in uids }
+            if (now.isEmpty()) continue
+            read += now
+            states[guid] = state.copy(timeline = timeline.copy(unread = left.toSet()))
+        }
+        return read
+    }
+
+    /** Undoes a [markRead]: [rows] unread again, by their [HistoryRow.key], in each feed that still holds them. */
+    fun markUnread(rows: Collection<HistoryRow>) {
+        val keys = rows.mapTo(HashSet()) { it.key }
+        for (guid in states.keys.toList()) {
+            val state = states[guid] ?: continue
+            val timeline = state.timeline ?: continue
+            val back = timeline.rows.filter { it.key in keys }
+            if (back.isNotEmpty()) states[guid] = state.copy(timeline = timeline.copy(unread = timeline.unread + back))
+        }
     }
 
     /** Connected again: the list is due. */
@@ -211,6 +243,7 @@ class MyFeeds(
         val named = list.feeds.filter { it.guid in noticed }.sortedByDescending { noticed[it.guid] }
         mine = (list.mine(subscribed, local.setup, local.writable, emptySet()) + named).distinct().take(FeedPoll.MAX_ROUND)
         val guids = mine.mapTo(HashSet()) { it.guid }
+        started = started?.apply { retainAll(guids) } ?: HashSet(guids)
         for (keys in listOf(states.keys, lastAt.keys, goodAt.keys, overCap, early)) keys.retainAll(guids)
         if (!FeedPoll.listFresh(goodListAt, now)) return emptyList()
         val first = FeedPoll.due(mine.filter { it.guid in early }, lastAt, FeedPoll.INBOX_MS, now)
@@ -226,7 +259,8 @@ class MyFeeds(
     /**
      * [feed]'s history read of [secago] seconds at [now] went as [read]: a page joins its timeline, with this device
      * ([self]) and the items a notice named never unread, and tells the map labels; a failure is kept beside the last
-     * timeline. A read over its cap ends the timeline, since the next read cannot reach back to it. The rows the page
+     * timeline. A read over its cap ends the timeline, since the next read cannot reach back to it. The first page of a
+     * feed the first list after the start found mine gives what changed since ODMain [lastRan] unread. The rows the page
      * gave.
      */
     fun history(
@@ -254,7 +288,8 @@ class MyFeeds(
             return 0
         }
         val named = page.rows.mapNotNullTo(HashSet()) { r -> r.change.uid.takeIf { tags[it] != null } }
-        states[guid] = FeedState(feed, FeedTimeline.of(old, page, secago, named, self, null, wall))
+        val since = lastRan.takeIf { started?.remove(guid) == true }
+        states[guid] = FeedState(feed, FeedTimeline.of(old, page, secago, named, self, since, wall))
         tags.listed(feed.name, page.rows, wall)
         return page.rows.size
     }

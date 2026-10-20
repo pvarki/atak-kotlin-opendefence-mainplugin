@@ -61,7 +61,7 @@ class InboxTest : InboxFixture() {
     fun `a close enemy is raised, unread, on the badge and alerts`() {
         assertEquals(Change.RAISED, observe(enemy()))
         assertEquals(listOf("u1"), keys(Section.CLOSE))
-        assertEquals(1, inbox.badge())
+        assertEquals(1, inbox.badged().size)
         assertEquals(Level.CLOSE, inbox.alert("u1", Change.RAISED))
         assertEquals(1, inbox.unreadClose())
         val r = report()
@@ -86,7 +86,7 @@ class InboxTest : InboxFixture() {
                 .flatten()
                 .map { it.key },
         )
-        assertEquals(1, inbox.badge())
+        assertEquals(1, inbox.badged().size)
         assertNull(inbox.alert("far", Change.RAISED), "outside every band")
         assertTrue(report("far").unread && report("far").band == Band.OUT, "new for the picture")
         assertTrue(inbox.has("far") && !inbox.has("nothing"))
@@ -97,11 +97,11 @@ class InboxTest : InboxFixture() {
         area = UnitArea(listOf(square(5_000.0, 5_000.0, 2_000.0)), emptyList())
         assertEquals(Change.RAISED, observe(enemy(north = 6_000.0, east = 6_000.0)))
         assertEquals(listOf("u1"), keys(Section.AREA))
-        assertEquals(1, inbox.badge())
+        assertEquals(1, inbox.badged().size)
         assertEquals(Level.NEAR, inbox.alert("u1", Change.RAISED), "in my unit's area")
         inbox = Inbox(areaOnBadge = false)
         observe(enemy(north = 6_000.0, east = 6_000.0))
-        assertEquals(0, inbox.badge())
+        assertEquals(0, inbox.badged().size)
         assertNull(inbox.alert("u1", Change.RAISED), "off the badge: no alert either")
         assertEquals(1, inbox.unread().size)
     }
@@ -192,7 +192,7 @@ class InboxTest : InboxFixture() {
         assertEquals(Change.SILENT, observe(enemy("stale", north = 1_000.0, time = now - 25 * hour)))
         assertEquals(listOf("stale"), keys(Section.OLDER))
         assertFalse(report("stale").unread)
-        assertEquals(1, inbox.badge())
+        assertEquals(1, inbox.badged().size)
         assertEquals(Change.RESEEN, observe(enemy("stale", north = 1_000.0)), "a fresh copy brings it back")
     }
 
@@ -202,7 +202,7 @@ class InboxTest : InboxFixture() {
             inbox = Inbox()
             observe(enemy())
             assertEquals(Change.TURNED, observe(enemy(identity = identity)))
-            assertEquals(0, inbox.badge())
+            assertEquals(0, inbox.badged().size)
             assertEquals(Standing.TURNED, report().standing)
             assertEquals(now, report().goneAt)
             assertEquals(listOf("u1"), keys(Section.CLOSE))
@@ -224,7 +224,7 @@ class InboxTest : InboxFixture() {
         observe(enemy("e"))
         assertEquals(Change.SILENT, observe(enemy("e", status = Status.DESTROYED, count = 5, time = now + 9 * minute)))
         assertFalse(report("e").unread)
-        assertEquals(0, inbox.badge())
+        assertEquals(0, inbox.badged().size)
         assertNull(inbox.alert("e", Change.ESCALATED))
     }
 
@@ -280,7 +280,7 @@ class InboxTest : InboxFixture() {
         assertEquals(listOf("far", "close"), keys(Section.NO_FIX))
         assertNull(report("far").distance)
         assertEquals(Band.CLOSE, report("close").band)
-        assertEquals(2, inbox.badge())
+        assertEquals(2, inbox.badged().size)
     }
 
     @Test

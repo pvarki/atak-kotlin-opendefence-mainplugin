@@ -30,14 +30,17 @@ class StatusTest {
     @Test
     fun `offline counts from the first check that finds no server connected`() {
         val connection = Connection()
-        connection.update(configured = true, connected = true, now = 0)
+        assertNull(connection.update(configured = true, connected = true, now = 0))
         assertNull(connection.offlineFor(1_000))
-        connection.update(configured = true, connected = false, now = 5_000)
-        connection.update(configured = true, connected = false, now = 20_000)
+        assertNull(connection.update(configured = true, connected = false, now = 5_000))
+        assertNull(connection.update(configured = true, connected = false, now = 20_000))
         assertEquals(715_000, connection.offlineFor(720_000))
         assertEquals(0, connection.offlineFor(0), "never negative")
-        connection.update(configured = false, connected = false, now = 30_000)
+        assertEquals(25_000, connection.update(configured = false, connected = false, now = 30_000), "how long it was offline")
         assertNull(connection.offlineFor(40_000), "no server set up is never offline")
+        connection.update(configured = true, connected = false, now = 50_000)
+        assertEquals(70_000, connection.update(configured = true, connected = true, now = 120_000), "back")
+        assertNull(connection.update(configured = true, connected = true, now = 135_000))
     }
 
     @Test

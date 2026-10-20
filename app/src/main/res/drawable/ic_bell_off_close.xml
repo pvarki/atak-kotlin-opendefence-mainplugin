@@ -1,0 +1,28 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="16dp"
+    android:height="16dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- A red crossed bell on the Inbox button: No buzz is on, and an unread enemy is close. Filled, so it reads apart
+         from the white one; the slash keeps a dark edge over it. -->
+    <path
+        android:pathData="M12,2.5a9.5,9.5 0,1 1,0 19a9.5,9.5 0,1 1,0 -19Z"
+        android:fillColor="#FF1C1C1E" />
+    <path
+        android:pathData="M12,5.5C9.8,5.5 8.2,7.2 8.2,9.4L8.2,12.6L6.8,14.8L17.2,14.8L15.8,12.6L15.8,9.4C15.8,7.2 14.2,5.5 12,5.5ZM10.4,16.6C10.6,17.5 11.2,18 12,18C12.8,18 13.4,17.5 13.6,16.6"
+        android:fillColor="#FFFF453A"
+        android:strokeWidth="1.6"
+        android:strokeLineJoin="round"
+        android:strokeLineCap="round"
+        android:strokeColor="#FFFF453A" />
+    <path
+        android:pathData="M6,5L18,19"
+        android:strokeWidth="3.6"
+        android:strokeLineCap="round"
+        android:strokeColor="#FF1C1C1E" />
+    <path
+        android:pathData="M6,5L18,19"
+        android:strokeWidth="1.8"
+        android:strokeLineCap="round"
+        android:strokeColor="#FFFF453A" />
+</vector>

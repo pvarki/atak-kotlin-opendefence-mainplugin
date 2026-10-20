@@ -34,14 +34,15 @@ data class Who(
 
 /**
  * Who wrote an item, as the Inbox's rows and card say it: [how], and [by] after "by" or "published by". The card adds
- * [sentBy] when the owner is not who sent it, and [changedBy] when a feed point's latest change is not its first
- * adder's.
+ * [sentBy] when the owner is not who sent it, [changedBy] when a feed point's latest change is not its first adder's,
+ * and [addedBy] when someone else first added it to its feed.
  */
 data class Author(
     val how: How,
     val by: Who? = null,
     val sentBy: Who? = null,
     val changedBy: Who? = null,
+    val addedBy: Who? = null,
 ) {
     enum class How { YOU, BY, PUBLISHED_BY, NONE }
 
@@ -56,9 +57,17 @@ data class Author(
          * The author by the first rule that holds (FEEDS-SEND-TO.md screen 14): mine is "you"; then the owner; then a line, an area
          * or a route, or a point not from a feed, by its parent; a feed point by its first adder, else "published by"
          * its parent, whom Data Sync rewrites at every publish; else no "by". A device is named by its contact, else by
-         * `parent_callsign` when it is the parent, else "unknown". A uid [isUid] refuses counts as none.
+         * `parent_callsign` when it is the parent, else "unknown". A uid [isUid] refuses counts as none. Then who first
+         * added it to its feed ([adder]), unless that is who it is by or who sent it, names compared whole.
          */
         fun of(f: AuthorFacts): Author {
+            val author = resolve(f)
+            val adder = adder(f)?.takeIf { it != author.by?.name && it != author.sentBy?.name } ?: return author
+            return author.copy(addedBy = Who(adder))
+        }
+
+        // [of]'s author, by the first rule that holds.
+        private fun resolve(f: AuthorFacts): Author {
             if (f.mine) return Author(How.YOU)
             val parent = f.parentUid?.takeIf(::isUid)
             val owner = NetText.shown(f.owner, ConfigText.MAX_LABEL)

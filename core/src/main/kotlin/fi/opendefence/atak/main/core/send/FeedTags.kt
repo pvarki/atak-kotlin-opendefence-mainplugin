@@ -17,8 +17,8 @@ data class FeedTag(
 /**
  * The feed each item was last seen in, from change notices: it labels Inbox rows and map labels and names who changed
  * my marks. It also keeps what Data Sync fetched in a catch-up, which is in a feed it does not name, someone else's
- * items this phone sent to a feed, and what my feeds' server history last said of each item, for the map labels only.
- * At most [cap] uids of each, the least recently used dropped. Memory only. Not thread-safe.
+ * items this phone sent to a feed, and what my feeds' server history last said of each item, for the map labels and
+ * the feed an Inbox row names. At most [cap] uids of each, the least recently used dropped. Memory only. Not thread-safe.
  */
 class FeedTags(
     private val cap: Int = MAX,
@@ -62,8 +62,8 @@ class FeedTags(
 
     /**
      * My feed [feed]'s history, read at [at], gave [rows], newest first: each item's newest row says whether it was in
-     * [feed] then, for its map label. The server's times only order the rows. Never an Inbox row: [get] is the notices'
-     * alone.
+     * [feed] then, for its map label. The server's times only order the rows. It never makes an Inbox row: [get] is the
+     * notices' alone.
      */
     fun listed(
         feed: String,
@@ -98,6 +98,9 @@ class FeedTags(
             else -> LabelStatus.Local
         }
     }
+
+    /** The feed an Inbox row of someone else's item [uid] names: as its label says, else the one a notice took it out of. */
+    fun rowFeed(uid: String): String? = (status(uid) as? LabelStatus.InFeed)?.feed ?: tags[uid]?.feed
 
     /** This phone handed someone else's item [uid] to Data Sync for [feed]: its label waits for TAK's notice. */
     fun sent(

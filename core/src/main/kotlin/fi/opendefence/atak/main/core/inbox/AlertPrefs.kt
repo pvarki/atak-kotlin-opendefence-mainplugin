@@ -31,6 +31,9 @@ enum class Category(
 
     /** My marks changed or removed by someone else. */
     MY_MARKS("my_marks", Delivery.BANNER, Level.MY_MARK),
+
+    /** What came directly, in no feed, once its wait for a notice is over; the sheet lists it below the feeds. */
+    DIRECT("direct", Delivery.BANNER, Level.FEED),
 }
 
 /**

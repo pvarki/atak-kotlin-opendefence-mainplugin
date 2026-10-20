@@ -34,6 +34,8 @@ class FeedTagsTest {
         assertEquals(LabelStatus.InFeed("RECON"), tags.status("odmain-1"))
         tags.note(change("RECON", "odmain-1", kind = ContentKind.REMOVED), 20)
         assertEquals(LabelStatus.Local, tags.status("odmain-1"), "left the feed")
+        assertEquals("RECON", tags.rowFeed("odmain-1"), "the feed it left, for a row gone from the map")
+        assertNull(tags.rowFeed("odmain-2"))
     }
 
     @Test
@@ -64,6 +66,7 @@ class FeedTagsTest {
         assertEquals(LabelStatus.Local, tags.status("odmain-1"), "removed since")
         assertEquals(LabelStatus.InFeed("RECON"), tags.status("odmain-2"))
         assertNull(tags["odmain-2"], "the notices' alone")
+        assertEquals("RECON", tags.rowFeed("odmain-2"), "as its label says")
         tags.listed("OBS", listOf(row("odmain-1", 15)), 110)
         assertEquals(LabelStatus.InFeed("OBS"), tags.status("odmain-1"), "added to another feed")
         tags.listed("RECON", listOf(row("odmain-1", 30, ContentKind.REMOVED)), 120)

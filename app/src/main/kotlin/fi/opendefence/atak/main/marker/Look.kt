@@ -274,13 +274,17 @@ internal class Look(
     /** Closes every sheet on screen, whoever opened it: when ODMain stops, none may outlive it. */
     fun dismissAll() = sheets.toList().forEach { it.dismiss() }
 
-    /** A flat button; [selected] outlines it, e.g. modifiers that are set. One not [enabled] is greyed out. */
+    /**
+     * A flat button; [selected] outlines it, e.g. modifiers that are set. One not [enabled] is greyed out. A [glyph] goes before
+     * its words.
+     */
     fun chip(
-        label: String,
+        label: CharSequence,
         onClick: () -> Unit,
         kind: Kind = Kind.PLAIN,
         selected: Boolean = false,
         enabled: Boolean = true,
+        glyph: Drawable? = null,
     ): Button =
         Button(context).apply {
             text = label
@@ -306,6 +310,10 @@ internal class Look(
                 }
             if (kind == Kind.DESTRUCTIVE) setTextColor(RED)
             setPadding(dp(12), 0, dp(12), 0)
+            glyph?.let {
+                setCompoundDrawablesRelativeWithIntrinsicBounds(it, null, null, null)
+                compoundDrawablePadding = dp(8)
+            }
             if (enabled) setOnClickListener(click(onClick)) else alpha = DISABLED
         }
 
@@ -334,14 +342,7 @@ internal class Look(
             setOnClickListener(click(onClick))
             addView(
                 TextView(context).apply {
-                    text =
-                        if (dot) {
-                            SpannableString("$caption $DOT").apply {
-                                setSpan(ForegroundColorSpan(ACCENT), length - 1, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                            }
-                        } else {
-                            caption
-                        }
+                    text = if (dot) dotted(caption) else caption
                     textSize = 13f // sp
                     setTextColor(MUTED)
                     gravity = Gravity.CENTER
@@ -363,6 +364,12 @@ internal class Look(
             )
         }
 
+    /** [text] with an unread dot after it, the same as on rows. */
+    fun dotted(text: String): CharSequence =
+        SpannableString("$text $DOT").apply {
+            setSpan(ForegroundColorSpan(ACCENT), length - 1, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+
     /** A small round-ended button for one short value, e.g. the size mark above the symbol. [muted] greys a placeholder. */
     fun pill(
         text: String,
@@ -379,8 +386,9 @@ internal class Look(
         }
 
     /**
-     * A symbol to tap, on a card: its icon, [iconDp] large, with [label] under it if there is one. [hero] is the one
-     * symbol a popup is about: a larger card and a white label.
+     * A symbol to tap, on a card: its icon, [iconDp] large, with [label] under it if there is one; an empty [sidc] and
+     * no [icon] leave the icon's place blank. [hero] is the one symbol a popup is about: a larger card and a white
+     * label. [outline] draws its edge in that colour, e.g. a close enemy's red.
      */
     fun tile(
         sidc: String,
@@ -389,19 +397,20 @@ internal class Look(
         hero: Boolean = false,
         selected: Boolean = false,
         icon: Drawable? = null,
+        outline: Int? = null,
         onClick: () -> Unit,
     ): View =
         LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            background = pressable(SURFACE, if (hero) 20 else 14, outlined = selected)
+            background = pressable(SURFACE, if (hero) 20 else 14, outlined = selected, stroke = outline)
             // Narrow sides on a small tile: room for a long Finnish word, e.g. "Panssarintorjunta".
             if (hero) setPadding(dp(8), dp(12), dp(8), dp(12)) else setPadding(dp(3), dp(8), dp(3), dp(8))
             setOnClickListener(click(onClick))
             // One box height for every symbol, size mark or not, so tiles in a row line up.
             val image =
                 ImageView(context).apply {
-                    setImageDrawable(icon ?: engine.icon(sidc, dp(iconDp)))
+                    setImageDrawable(icon ?: sidc.takeIf { it.isNotEmpty() }?.let { engine.icon(it, dp(iconDp)) })
                     scaleType = ImageView.ScaleType.CENTER_INSIDE
                 }
             addView(image, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(iconDp * ICON_BOX_PERCENT / 100)))
@@ -419,6 +428,14 @@ internal class Look(
                 addView(text, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             }
         }
+
+    /** A new [label] under a [tile]'s icon, in place, e.g. an age that changed. */
+    fun relabel(
+        tile: View,
+        label: String,
+    ) {
+        ((tile as? ViewGroup)?.getChildAt(1) as? TextView)?.text = label
+    }
 
     /**
      * A list row: a symbol and a [title], a grey [subtitle] under it if given, and a muted [detail] at the end, e.g.

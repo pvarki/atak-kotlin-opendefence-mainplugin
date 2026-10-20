@@ -239,7 +239,6 @@ android/view/Window.setLayout
 android/view/Window.setSoftInputMode
 android/widget/Button
 android/widget/Button.<init>
-android/widget/Button.getVisibility
 android/widget/Button.setAllCaps
 android/widget/Button.setAlpha
 android/widget/Button.setBackground
@@ -320,6 +319,7 @@ android/widget/LinearLayout$LayoutParams.setMargins
 android/widget/LinearLayout$LayoutParams.topMargin
 android/widget/LinearLayout.<init>
 android/widget/LinearLayout.addView
+android/widget/LinearLayout.getChildAt
 android/widget/LinearLayout.getChildCount
 android/widget/LinearLayout.getContext
 android/widget/LinearLayout.getParent
@@ -340,7 +340,11 @@ android/widget/RelativeLayout
 android/widget/ScrollView
 android/widget/ScrollView.<init>
 android/widget/ScrollView.addView
+android/widget/ScrollView.getHeight
+android/widget/ScrollView.post
 android/widget/ScrollView.scrollTo
+android/widget/ScrollView.setMinimumHeight
+android/widget/ScrollView.smoothScrollTo
 android/widget/Space
 android/widget/Space.<init>
 android/widget/TextView
@@ -883,6 +887,7 @@ java/lang/Integer.hashCode
 java/lang/Integer.intValue
 java/lang/Integer.parseInt
 java/lang/Integer.valueOf
+java/lang/InterruptedException
 java/lang/Iterable
 java/lang/Iterable.iterator
 java/lang/LinkageError
@@ -943,6 +948,8 @@ java/lang/System
 java/lang/System.currentTimeMillis
 java/lang/Thread
 java/lang/Thread.<init>
+java/lang/Thread.currentThread
+java/lang/Thread.interrupt
 java/lang/Thread.start
 java/lang/Throwable
 java/lang/UnsupportedOperationException
@@ -965,10 +972,13 @@ java/nio/charset/CodingErrorAction
 java/nio/charset/CodingErrorAction.REPORT
 java/text/DateFormat
 java/text/DateFormat.format
+java/text/DateFormat.getDateInstance
 java/text/DateFormat.getDateTimeInstance
 java/util/ArrayList
 java/util/ArrayList.<init>
 java/util/ArrayList.add
+java/util/ArrayList.clear
+java/util/ArrayList.iterator
 java/util/Arrays
 java/util/Arrays.copyOf
 java/util/Calendar
@@ -1002,7 +1012,9 @@ java/util/HashSet.add
 java/util/HashSet.addAll
 java/util/HashSet.clear
 java/util/HashSet.contains
+java/util/HashSet.isEmpty
 java/util/HashSet.remove
+java/util/HashSet.removeAll
 java/util/HashSet.size
 java/util/Iterator
 java/util/Iterator.hasNext
@@ -1021,6 +1033,11 @@ java/util/LinkedHashMap.size
 java/util/LinkedHashMap.values
 java/util/LinkedHashSet
 java/util/LinkedHashSet.<init>
+java/util/LinkedHashSet.add
+java/util/LinkedHashSet.contains
+java/util/LinkedHashSet.isEmpty
+java/util/LinkedHashSet.remove
+java/util/LinkedHashSet.size
 java/util/List
 java/util/List.add
 java/util/List.clear
@@ -1063,12 +1080,14 @@ java/util/Set.contains
 java/util/Set.containsAll
 java/util/Set.isEmpty
 java/util/Set.iterator
+java/util/Set.remove
 java/util/Set.retainAll
 java/util/Set.size
 java/util/UUID
 java/util/UUID.randomUUID
 java/util/UUID.toString
 java/util/concurrent/ExecutorService
+java/util/concurrent/ExecutorService.awaitTermination
 java/util/concurrent/ExecutorService.execute
 java/util/concurrent/ExecutorService.shutdown
 java/util/concurrent/Executors
@@ -1153,6 +1172,7 @@ kotlin/collections/CollectionsKt.listOfNotNull
 kotlin/collections/CollectionsKt.maxOrNull
 kotlin/collections/CollectionsKt.maxOrThrow
 kotlin/collections/CollectionsKt.maxWithOrNull
+kotlin/collections/CollectionsKt.minOrNull
 kotlin/collections/CollectionsKt.minWithOrThrow
 kotlin/collections/CollectionsKt.minus
 kotlin/collections/CollectionsKt.mutableListOf
@@ -1165,6 +1185,7 @@ kotlin/collections/CollectionsKt.single
 kotlin/collections/CollectionsKt.singleOrNull
 kotlin/collections/CollectionsKt.sortWith
 kotlin/collections/CollectionsKt.sorted
+kotlin/collections/CollectionsKt.sortedDescending
 kotlin/collections/CollectionsKt.sortedWith
 kotlin/collections/CollectionsKt.sumOfDouble
 kotlin/collections/CollectionsKt.take

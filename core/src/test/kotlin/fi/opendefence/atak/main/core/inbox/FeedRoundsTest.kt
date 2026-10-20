@@ -81,7 +81,7 @@ class FeedRoundsTest {
                 is FeedCall.History -> {
                     val name = call.feed.name
                     asked += "history $name ${call.secago}"
-                    val page = FeedRead(ReadOutcome.OK, HistoryPage(listOf(tak.row), 0, 0, 0, 0))
+                    val page = FeedRead(ReadOutcome.OK, HistoryPage(listOf(tak.row), emptyList(), 0, 0, 0))
                     history(call, tak.fails["history $name"]?.let { FeedRead<HistoryPage>(it) } ?: page, "ANDROID-me", at, wall)
                 }
             }

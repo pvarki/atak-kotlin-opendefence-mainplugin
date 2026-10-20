@@ -28,10 +28,12 @@ internal class FeedReader(
     private val work: ServerWork,
     settings: Settings,
     tags: FeedTags,
+    /** When ODMain last ran here, epoch milliseconds, if known: what my feeds changed since then arrives unread. */
+    lastRan: Long?,
     private val log: PluginLog,
 ) {
     // My feeds, with the admin's setup feeds and Data Sync's writable ones, read once a round.
-    private val rounds = FeedRounds(MyFeeds(tags)) { LocalFeeds(settings.inUse().sendTo.feeds, DataSyncFeeds.writable()) }
+    private val rounds = FeedRounds(MyFeeds(tags, lastRan)) { LocalFeeds(settings.inUse().sendTo.feeds, DataSyncFeeds.writable()) }
 
     /** My feeds and the others listed, with what was read of them: the map's thread only. */
     val mine: MyFeeds get() = rounds.mine

@@ -104,5 +104,16 @@ decides whether that offers a silent banner (new in a feed, or my mark changed o
 notice can at most turn such an arrival or removal into a banner, or show my own send as confirmed. It never grants
 trust or editing, and never creates, moves or deletes anything. It is read with an allow-list:
 `<mission type='CHANGE' tool='public'>` with a name of 1 to 64 characters and nothing hidden, holding one
-`<MissionChanges>` of 1 to 50 `ADD_CONTENT` or `REMOVE_CONTENT` changes of map item uids. `contract/feed-change/` holds
-the notices a receiver must accept and those it must drop whole (`core/src/test/kotlin/…/send/FeedChangeTest.kt`).
+`<MissionChanges>` of 1 to 50 `ADD_CONTENT` or `REMOVE_CONTENT` changes of map item uids or of files. A file's change
+(`<contentResource>`, no `<contentUid>`) is skipped and never read: no file name, hash or submitter. The notice keeps
+its map item changes. `contract/feed-change/` holds the notices a receiver must accept and those it must drop whole
+(`core/src/test/kotlin/…/send/FeedChangeTest.kt`).
+
+## Data Sync's timeline (`SHOW_TIMELINE`), sent only
+
+Where Data Sync is loaded, a feed's timeline and a feed item's card offer Data Sync's own full timeline. ODMain sends
+`com.atakmap.android.datasync.timeline.SHOW_TIMELINE` on `AtakBroadcast`, in ATAK's process, with `mission`, the feed
+contact uid Data Sync itself lists for a writable feed, or `*` for every feed, and either `item`, a uid of the CoT uid
+grammar, or `scrollTop` true. It never sends `showAvailableUIDs`, which starts downloads, and never takes `mission` from
+a notice (`core/src/test/kotlin/…/send/FeedTest.kt`). Data Sync documents the action, not these extras: if they
+change, its timeline opens unscrolled.

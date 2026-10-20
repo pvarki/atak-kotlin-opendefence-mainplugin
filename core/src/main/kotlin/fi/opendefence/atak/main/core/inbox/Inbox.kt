@@ -302,6 +302,13 @@ class Inbox(
     /** Every report held, of any band or state, newest first: what the picture counts. */
     fun reports(): List<Report> = reports.values.sortedWith(HELD).map { it.report }
 
+    /** The keys of the rows listed outside Older: FROM FEEDS leaves these marks out, so each is listed once. */
+    fun listed(): Set<String> =
+        reports.values
+            .filter { section(it.report).let { s -> s != null && s != Section.OLDER } }
+            .mapTo(HashSet()) { it.report.key }
+            .apply { addAll(notices.keys) } // FOR YOU or SENT, never Older
+
     /** The unread rows outside Older, in the order the sheet lists them: what Next steps through. */
     fun unread(): List<Row> =
         rows()
@@ -310,9 +317,10 @@ class Inbox(
             .flatten()
             .filter { it.unread }
 
-    /** What ATAK's badge on the Inbox shows, at most [MAX_BADGE]: unread reports, and every post that needs me. */
-    fun badge(): Int =
-        minOf(MAX_BADGE, reports.values.count { onBadge(it.report) } + notices.values.count { it.notice.post.kind == PostKind.NEEDS })
+    /** What the Inbox's toolbar badge counts of these rows ([BadgeCount]): unread reports, and posts that need me. */
+    fun badged(): List<String> =
+        reports.values.filter { onBadge(it.report) }.map { it.report.key } +
+            notices.values.filter { it.notice.post.kind == PostKind.NEEDS }.map { it.notice.key }
 
     /** How many unread CLOSE reports there are: the start-up banner shows only if some are. */
     fun unreadClose(): Int = reports.values.count { onBadge(it.report) && it.report.band == Band.CLOSE }
@@ -371,7 +379,6 @@ class Inbox(
 
         /** A move longer than this shows as 'moved N m'; shorter is jitter. */
         const val MOVED_M = 100.0
-        const val MAX_BADGE = 99
         const val MAX_ROWS = 200
 
         /** How long a removed or turned row stays. */

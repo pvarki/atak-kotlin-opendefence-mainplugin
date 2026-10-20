@@ -3,6 +3,7 @@ package fi.opendefence.atak.main.inbox
 import android.app.Dialog
 import android.content.Context
 import android.content.res.ColorStateList
+import android.graphics.drawable.Drawable
 import android.os.SystemClock
 import android.view.Gravity
 import android.view.View
@@ -12,17 +13,23 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Space
+import android.widget.TextView
 import com.atakmap.android.maps.MapView
 import fi.opendefence.atak.main.R
 import fi.opendefence.atak.main.config.Settings
 import fi.opendefence.atak.main.core.inbox.AlertPrefs
+import fi.opendefence.atak.main.core.inbox.Display
 import fi.opendefence.atak.main.core.inbox.InboxPrefs
 import fi.opendefence.atak.main.core.inbox.InboxStatus
 import fi.opendefence.atak.main.core.inbox.Notice
+import fi.opendefence.atak.main.core.inbox.ReceivedRow
 import fi.opendefence.atak.main.core.inbox.Report
 import fi.opendefence.atak.main.core.inbox.Row
 import fi.opendefence.atak.main.core.inbox.Section
 import fi.opendefence.atak.main.core.inbox.StatusLine
+import fi.opendefence.atak.main.core.inbox.Strip
+import fi.opendefence.atak.main.core.inbox.Unread
+import fi.opendefence.atak.main.core.inbox.UnreadOrder
 import fi.opendefence.atak.main.core.orbat.Orbat
 import fi.opendefence.atak.main.marker.AGING
 import fi.opendefence.atak.main.marker.Look
@@ -30,10 +37,11 @@ import fi.opendefence.atak.main.marker.MarkerEngine
 import fi.opendefence.atak.main.marker.UnitPicker
 
 /**
- * The Inbox: one dark sheet of lists, CLOSE first, each newest first, then the folded older reports; the status lines
- * whenever they are true, so an empty list never reads as all clear. Rows never move under a finger: what arrives
- * while it is open waits behind a pill, and only ages and distances change in place. A row is read when tapped, or
- * after 1.5 s on screen while the sheet has focus and the screen is on; its dot stays until the sheet closes.
+ * The Inbox: one dark sheet of lists, the NEW strip on top, then CLOSE first, each newest first, then the folded older
+ * reports; the status lines whenever they are true, so an empty list never reads as all clear. Rows and tiles never
+ * move under a finger: what arrives while it is open, of every kind, waits behind a pill, and only ages and distances
+ * change in place. A row is read when tapped, or after 1.5 s on screen while the sheet has focus and the screen is on;
+ * its dot stays until the sheet closes. A row of Received read anywhere else loses its dot at once.
  */
 internal class InboxSheet(
     private val context: Context,
@@ -41,13 +49,15 @@ internal class InboxSheet(
     private val settings: Settings,
     private val watcher: SightingWatcher,
     private val text: InboxText,
-    /** A row was tapped, and the sheet has closed: fly to its item. */
+    /** A row or a tile was tapped, and the sheet has closed: its item's card. */
     private val open: (String) -> Unit,
     /** No buzz went on or off. */
     private val quietChanged: () -> Unit,
     private val picture: InboxPicture,
     /** The Timelines row near the top, and the sheets it opens. */
     private val timelines: TimelineSheets,
+    /** All received, which Received's last row opens. */
+    private val received: ReceivedSheet,
     /** How each category and feed alerts, which the Alerts sheet changes in place. */
     private val prefs: () -> AlertPrefs,
 ) {
@@ -59,6 +69,15 @@ internal class InboxSheet(
     /** Sends a delete to the role phones that keep a mark of mine removed here only; whether it went. */
     var removeFromRoles: ((String) -> Boolean)? = null
     private val shown = HashMap<String, Shown>()
+
+    // Each item of every kind the list held when filled, with its last material change: the pill counts what is new.
+    private var filled: Map<String, Long> = emptyMap()
+
+    // The NEW strip as filled, its heading, its tiles with what each showed, and '+n': words change in place.
+    private var strip: Strip? = null
+    private var newHeading: TextView? = null
+    private val tiles = ArrayList<Pair<Unread, View>>()
+    private var moreTile: View? = null
     private var sheet: Dialog? = null
     private var list: LinearLayout? = null
     private var top: LinearLayout? = null
@@ -69,10 +88,9 @@ internal class InboxSheet(
     private var pill: Button? = null
     private var guardUntil = 0L
 
-    // A row on the sheet, and its last material change when it was put there.
+    // A row of the Inbox's own on the sheet, and its section.
     private class Shown(
         val row: Look.ItemRow,
-        val since: Long,
         val section: Section,
     )
 
@@ -145,19 +163,21 @@ internal class InboxSheet(
         if (sheet != null) update()
     }
 
-    /** The Inbox changed: what is new waits behind the pill. */
-    fun changed() {
+    /**
+     * The Inbox changed, with [received] Received's rows now: what is unread and new since the list was filled, of every
+     * kind, waits behind the pill; a row of Received read anywhere else loses its dot.
+     */
+    fun changed(received: List<ReceivedRow>) {
         val pill = pill ?: return
-        val fresh =
-            watcher.inbox
-                .rows()
-                .filterKeys { it != Section.OLDER }
-                .flatMap { (section, rows) -> rows.filter { it.unread && isNew(it) }.map { section } }
+        feedRows.relight(received)
+        recount(received)
+        timelinesRow?.let(timelines::dot)
+        val fresh = UnreadOrder.fresh(UnreadOrder.unread(watcher.inbox, watcher.feeds, received), filled)
         if (fresh.isEmpty()) {
             pill.visibility = View.GONE
             return
         }
-        val close = fresh.count { it == Section.CLOSE }
+        val close = fresh.count { it.close }
         pill.text =
             if (close > 0) {
                 context.resources.getQuantityString(R.plurals.inbox_pill_close, close, close)
@@ -168,14 +188,18 @@ internal class InboxSheet(
         pill.visibility = View.VISIBLE
     }
 
-    private fun isNew(row: Row): Boolean = shown[row.key]?.let { row.since > it.since } ?: true
-
     // A dismissed sheet's state goes, unless a new sheet has replaced it meanwhile: dismissing is posted.
     private fun closed(dialog: Dialog) {
         if (sheet !== dialog) return
         reader.stop()
         MapView.getMapView()?.removeCallbacks(ager)
         shown.clear()
+        feedRows.clear()
+        strip = null
+        newHeading = null
+        tiles.clear()
+        moreTile = null
+        filled = emptyMap()
         sheet = null
         list = null
         top = null
@@ -197,10 +221,13 @@ internal class InboxSheet(
         list.removeAllViews()
         shown.clear()
         reader.clear()
+        feedRows.clear()
         val now = System.currentTimeMillis()
         val at = watcher.situation(now)
         val rows = watcher.inbox.rows()
         val orbat = settings.orbat()
+        val arrived = watcher.received(orbat)
+        filled = UnreadOrder.filled(watcher.inbox, watcher.feeds, arrived)
         val myUnit = orbat.unit(settings.myUnitId())
         val top = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         this.top = top
@@ -215,6 +242,7 @@ internal class InboxSheet(
         }
         val offline = watcher.connection.offlineFor(SystemClock.elapsedRealtime())
         InboxStatus.lines(at.me, offline != null).forEach { list.addView(status(it, offline ?: 0L), look.rowParams()) }
+        strip(list, arrived, now)
         timelinesRow = timelines.row().also { list.addView(it.view, look.rowParams()) }
         val box = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         pictureBox = box
@@ -237,9 +265,135 @@ internal class InboxSheet(
         if (live.isEmpty() && InboxStatus.checked(at.me)) {
             list.addView(look.caption(context.getString(R.string.inbox_empty, text.radius(at.radius))), look.rowParams())
         }
-        feedRows.feeds(list, live.values.flatten().mapTo(HashSet()) { it.key }, now, ::tap)
+        val close = rows[Section.CLOSE].orEmpty().mapTo(HashSet()) { it.key }
+        feedRows.received(list, arrived, watcher.inbox.listed(), close, now, orbat, ::tap, received::show)
         rows[Section.OLDER]?.let { older -> list.addView(fold(list, older, now, orbat), look.rowParams()) }
         if (myUnit == null) list.addView(look.chip(context.getString(R.string.inbox_set_unit), { setUnit(orbat) }), look.rowParams())
+    }
+
+    // The NEW strip, its number the badge's: what that counts, unread close enemies first, outlined in red, then the
+    // newest of any kind, at most [UnreadOrder.TILES] tiles, the catch-up fold's last and '+n' for the rest. None while
+    // nothing is unread. A tile with nothing to show is muted and does nothing, as its row is. A number that falls to 0
+    // while the sheet is open goes, its tiles staying: never 'New · 0' or '+0'.
+    private fun strip(
+        list: LinearLayout,
+        arrived: List<ReceivedRow>,
+        now: Long,
+    ) {
+        tiles.clear()
+        moreTile = null
+        val strip = UnreadOrder.strip(UnreadOrder.badged(watcher.inbox, watcher.feeds, arrived), watcher.feeds.foldUnseen)
+        this.strip = strip.takeIf { it.count > 0 }
+        newHeading = null
+        if (strip.count == 0) return
+        newHeading = look.heading(newWords(strip.count)).also { list.addView(it, look.rowParams()) }
+        val views = ArrayList<View>()
+        for (u in strip.tiles) {
+            val r = (u as? Unread.Received)?.row
+            val tile =
+                look.tile("", label(u, arrived, now), TILE_DP, icon = icon(u), outline = Look.RED.takeIf { u.close }) { tap(u.key) }
+            if (r != null && !text.shows(r)) {
+                tile.alpha = GONE_ALPHA
+                tile.isClickable = false
+            }
+            tiles.add(u to tile)
+            views.add(tile)
+        }
+        if (strip.fold) {
+            val caught = arrived.count { it.item?.caughtUp == true }
+            val icon = context.getDrawable(R.drawable.ic_caught_up)
+            views.add(look.tile("", context.getString(R.string.inbox_new_caught_up, caught), TILE_DP, icon = icon) { openFold() })
+        }
+        if (strip.more > 0) {
+            val skip = strip.tiles.mapTo(HashSet()) { it.key }
+            views.add(look.tile("", moreWords(strip.more), TILE_DP) { more(skip) }.also { moreTile = it })
+        }
+        list.addView(look.grid(views, UnreadOrder.TILES), look.rowParams())
+    }
+
+    // The strip's number and '+n' as the badge counts now, with [arrived] Received's rows; its tiles stay.
+    private fun recount(arrived: List<ReceivedRow>) {
+        val built = strip ?: return
+        val strip = UnreadOrder.recount(built, UnreadOrder.badged(watcher.inbox, watcher.feeds, arrived), watcher.feeds.foldUnseen)
+        newHeading?.text = newWords(strip.count)
+        moreTile?.let { look.relabel(it, moreWords(strip.more)) }
+    }
+
+    // The strip's heading: 'New · n', the badge's number, or 'New' once the badge counts none.
+    private fun newWords(count: Int): String =
+        if (count > 0) context.getString(R.string.inbox_new, count) else context.getString(R.string.inbox_new_none)
+
+    // The last tile's words: '+n', what the badge counts that no tile shows, or '+' once that is none.
+    private fun moreWords(count: Int): String =
+        if (count > 0) context.getString(R.string.inbox_new_more, count) else context.getString(R.string.inbox_new_more_none)
+
+    // A tile's words: how far a report in a band is, else where the item came from, Received's word for it first; then
+    // how old it is. Gone from the map, only how long ago, as its row says.
+    private fun label(
+        u: Unread,
+        arrived: List<ReceivedRow>,
+        now: Long,
+    ): String {
+        val (from, time) =
+            when (u) {
+                is Unread.Listed -> {
+                    when (val row = u.row) {
+                        is Report -> {
+                            if (u.removed) return text.removed(row.goneAt, now)
+                            val source = arrived.firstOrNull { it.key == row.key }?.let(text::source) ?: feed(row)
+                            (text.distance(row.distance, row.bearing).ifEmpty { null } ?: source) to row.time
+                        }
+
+                        is Notice -> {
+                            context.getString(R.string.inbox_for_you) to row.since
+                        }
+                    }
+                }
+
+                is Unread.Received -> {
+                    if (u.removed) return text.removed(u.row.item?.goneAt, now)
+                    text.source(u.row) to u.since
+                }
+
+                is Unread.ForYou -> {
+                    context.getString(R.string.inbox_for_you) to u.since
+                }
+            }
+        return listOfNotNull(from?.let { Display.ellipsised(it, MAX_TILE) }, text.age(time, now)).joinToString("\n")
+    }
+
+    // A tile's picture: the item's symbol; for what is for me without one, the in-tray.
+    private fun icon(u: Unread): Drawable? =
+        text.icon(u, look.dp(TILE_DP)) ?: context.getDrawable(R.drawable.ic_inbox).takeUnless { u is Unread.Received }
+
+    // '+n': the list scrolls to the first unread row the strip does not show, else to Received; nothing is read.
+    private fun more(skip: Set<String>) {
+        val list = list ?: return
+        if (SystemClock.uptimeMillis() < guardUntil) return
+        val unread = UnreadOrder.unread(watcher.inbox, watcher.feeds, watcher.received(settings.orbat())).mapTo(HashSet()) { it.key }
+        val first =
+            reader.tracked
+                .filterKeys { it in unread && it !in skip }
+                .values
+                .filter { it.parent === list }
+                .minByOrNull(list::indexOfChild)
+        (first ?: feedRows.start)?.let(::scrollTo)
+    }
+
+    // The catch-up fold's tile: the fold opens in place, its unit off the badge, and the list scrolls to it.
+    private fun openFold() {
+        if (SystemClock.uptimeMillis() < guardUntil) return
+        feedRows.openFold?.invoke()?.let(::scrollTo)
+    }
+
+    // The list scrolled to [view], one of its rows, once laid out.
+    private fun scrollTo(view: View) {
+        val scroll = scroll ?: return
+        scroll.post(
+            object : Runnable {
+                override fun run() = scroll.smoothScrollTo(0, maxOf(0, view.top - look.dp(SCROLL_GAP_DP)))
+            },
+        )
     }
 
     // FOR YOU's heading and its notices about my marks.
@@ -283,12 +437,13 @@ internal class InboxSheet(
         val item = look.itemRow(icon, text.outline(section)) { tap(row.key) }
         item.dot.visibility = if (row.unread) View.VISIBLE else View.INVISIBLE
         text.fill(item, row, now, orbat, near(row.key, section, orbat), feed(row))
-        shown[row.key] = Shown(item, row.since, section)
+        shown[row.key] = Shown(item, section)
         if (row.unread) reader.track(row.key, item.view)
         return item.view
     }
 
-    // Ages and distances, at most every half minute; a row gone from the Inbox greys out where it is.
+    // Ages and distances, at most every half minute, of rows and tiles alike; one gone from the Inbox greys out where it
+    // is.
     private fun update() {
         val now = System.currentTimeMillis()
         val orbat = settings.orbat()
@@ -302,6 +457,14 @@ internal class InboxSheet(
             val row = held[key]
             if (row == null) s.row.view.alpha = GONE_ALPHA else text.fill(s.row, row, now, orbat, near(key, s.section, orbat), feed(row))
         }
+        val arrived = watcher.received(orbat)
+        feedRows.refresh(arrived, now, orbat)
+        for ((u, tile) in tiles) {
+            val current = UnreadOrder.find(u.key, watcher.inbox, watcher.feeds, arrived)
+            current?.let { look.relabel(tile, label(it, arrived, now)) }
+            if (current == null || current.removed) tile.alpha = GONE_ALPHA
+        }
+        recount(arrived)
         top?.let(::header)
         timelinesRow?.let(timelines::dot)
         pictureBox?.let { box -> picture.picture(orbat).also { sectors = it?.sectors.orEmpty() }.let { picture.fill(box, it, orbat) } }
@@ -402,6 +565,9 @@ internal class InboxSheet(
     private companion object {
         const val WIDTH_DP = 400
         const val ICON_DP = 32
+        const val TILE_DP = 32
+        const val MAX_TILE = 10 // a feed's name on a tile, ellipsised
+        const val SCROLL_GAP_DP = 8
         const val AGE_TICK_MS = 30_000L
         const val PILL_GUARD_MS = 400L
         const val GONE_ALPHA = 0.5f
