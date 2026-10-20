@@ -15,6 +15,7 @@ import fi.opendefence.atak.main.config.Settings
 import fi.opendefence.atak.main.config.SetupStore
 import fi.opendefence.atak.main.config.SetupSync
 import fi.opendefence.atak.main.core.PluginLog
+import fi.opendefence.atak.main.core.Timings.Via
 import fi.opendefence.atak.main.core.handoff.Call
 import fi.opendefence.atak.main.core.handoff.CallState
 import fi.opendefence.atak.main.core.handoff.HandoffRegistry
@@ -115,7 +116,7 @@ class MainPlugin(
         // Where my marks go: the card's usual target and Try again, read again at each tap.
         val sends = Sends(engine, mine, settings, tags, log)
         cards.usual = sends::usual
-        cards.sendUsual = sends::send
+        cards.sendUsual = { uids, row -> sends.send(uids, row, Via.FAVOURITE) }
         cards.retry = sends::retry
         val sendTo = SendToSheet(context, engine, mine, sends, handoffs)
         cards.sendTo = sendTo::open
@@ -213,6 +214,7 @@ class MainPlugin(
         engine.onPlaced = { placing ->
             mine.placed(placing)
             cards.placed(placing)
+            if (placing.previous == null) engine.timings.placed(placing.uid) // new, not an ORBAT unit placed again
         }
         engine.onBusy = cards::busyChanged
         cards.start()
@@ -236,7 +238,7 @@ class MainPlugin(
         seen: SeenStore,
     ) {
         val mine = mine
-        val watcher = SightingWatcher(settings, log, tags, reader.mine, seen) { uid -> mine?.contains(uid) == true }
+        val watcher = SightingWatcher(settings, log, engine.timings, tags, reader.mine, seen) { uid -> mine?.contains(uid) == true }
         this.watcher = watcher
         mine?.onNotice = watcher::noticed
         watcher.onCaughtUp = summaries::refresh

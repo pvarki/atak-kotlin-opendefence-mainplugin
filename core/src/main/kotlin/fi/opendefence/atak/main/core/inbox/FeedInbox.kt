@@ -298,6 +298,9 @@ class FeedInbox(
     /** The row of [key], live, removed or caught up; null when none. */
     operator fun get(key: String): FeedItem? = items[key]
 
+    /** Whether it holds [uid]: a row, live, removed or caught up, or a copy waiting for its notice. */
+    operator fun contains(uid: String): Boolean = uid in items || uid in pending
+
     /**
      * Whether [change] to [key] offers the gate a feed alert: new or materially changed, live and unread, from a feed or,
      * once its wait is over, directly.

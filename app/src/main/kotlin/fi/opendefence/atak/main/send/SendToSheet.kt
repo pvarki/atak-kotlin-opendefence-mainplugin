@@ -8,6 +8,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import fi.opendefence.atak.main.R
+import fi.opendefence.atak.main.core.Timings.Via
 import fi.opendefence.atak.main.core.handoff.MapMark
 import fi.opendefence.atak.main.core.handoff.Offer
 import fi.opendefence.atak.main.core.handoff.handoffIdentity
@@ -58,8 +59,8 @@ internal class SendToSheet(
         val item = uid?.takeIf { one?.canHandOff != false }?.let(engine::find)
         val handTo = item?.let(handoffs::offersFor).orEmpty()
         val rows = item?.let(handoffs::destinationsFor).orEmpty()
-        val subject = Subject(marks, theirs, theirs?.let { sends.feedOf(it.uid) })
         val sheet = if (theirs == null) sends.sheet(marks) else sends.sheet(theirs)
+        val subject = Subject(marks, theirs, theirs?.let { sends.feedOf(it.uid) }, sheet.usual)
         lateinit var menu: Dialog
         val close = { menu.dismiss() }
         val explain = look.caption().apply { setTextColor(AGING) }
@@ -292,18 +293,23 @@ internal class SendToSheet(
     // Someone else's item [uid] as the map holds it now, while Send to… shows on it.
     private fun live(uid: String): MapMark? = engine.find(uid)?.let(handoffs::read)?.takeIf { it.sendable() }
 
-    /** What Send to… sends: my [marks], as one, or someone else's item [theirs], in the feed [tag] says, if any. */
+    /**
+     * What Send to… sends: my [marks], as one, or someone else's item [theirs], in the feed [tag] says, if any; [usual]
+     * is the favourite's row.
+     */
     private inner class Subject(
         val marks: List<MyMark>,
         val theirs: MapMark?,
         val tag: LabelStatus.InFeed?,
+        val usual: SheetRow?,
     ) {
         /** For the favourite's caption: the kind of mark its last used target is kept for. */
         val identity = marks.firstOrNull()?.identity ?: theirs?.handoffIdentity()
 
         /** How many went to [row]'s target; someone else's item is read again first, its feed too. */
         fun send(row: SheetRow): Int {
-            if (theirs == null) return sends.send(marks.map { it.uid }, row)
+            // The favourite row itself, not an equal row picked under Role › or Feed ›.
+            if (theirs == null) return sends.send(marks.map { it.uid }, row, Via.FAVOURITE.takeIf { row === usual })
             return live(theirs.uid)?.let { sends.send(it, row) } ?: 0
         }
 

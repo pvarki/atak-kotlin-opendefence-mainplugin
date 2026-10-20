@@ -38,6 +38,7 @@ java/lang/Double.parseDouble
 java/lang/Double.valueOf
 java/lang/Enum
 java/lang/Enum.<init>
+java/lang/Enum.name
 java/lang/Enum.valueOf
 java/lang/IllegalArgumentException
 java/lang/IllegalArgumentException.<init>
@@ -122,6 +123,7 @@ java/util/Arrays
 java/util/Arrays.copyOf
 java/util/Collection
 java/util/Collection.add
+java/util/Collection.contains
 java/util/Collection.isEmpty
 java/util/Collection.iterator
 java/util/Collection.size

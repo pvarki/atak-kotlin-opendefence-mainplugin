@@ -15,6 +15,7 @@ import fi.opendefence.atak.main.api.broadcast
 import fi.opendefence.atak.main.api.discover
 import fi.opendefence.atak.main.config.Settings
 import fi.opendefence.atak.main.core.PluginLog
+import fi.opendefence.atak.main.core.Timings
 import fi.opendefence.atak.main.core.handoff.Call
 import fi.opendefence.atak.main.core.handoff.CallState
 import fi.opendefence.atak.main.core.handoff.Entry
@@ -148,6 +149,7 @@ internal class Handoffs(
                 if (!call.send) settings.setLastHandoff(call.offerId)
                 mine.change { it.handed(call) } // its key checked; the mark itself never left
                 log.info(if (call.send) "item shared by the provider" else "hand-off sent by the provider")
+                engine.timings.sent(listOf(call.uid), Timings.Via.PROVIDER)
             }
 
             CallState.CANCEL -> {

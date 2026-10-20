@@ -999,7 +999,7 @@ internal class Look(
 
     /**
      * [then] on a tap; on a sheet or a [guard]ed view, not within [TAP_GUARD_MS] of the last tap there or of a sheet
-     * opening.
+     * opening. Every ODMain control's tap passes here, and the field timings count those that act.
      */
     private fun click(then: () -> Unit) =
         object : View.OnClickListener {
@@ -1009,6 +1009,7 @@ internal class Look(
                     if (now - tappedAt < TAP_GUARD_MS) return
                     tappedAt = now
                 }
+                engine.timings.tap()
                 then()
             }
         }

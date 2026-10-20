@@ -6,6 +6,7 @@ import com.atakmap.android.cot.CotMapComponent
 import com.atakmap.android.maps.MapView
 import fi.opendefence.atak.main.config.Settings
 import fi.opendefence.atak.main.core.PluginLog
+import fi.opendefence.atak.main.core.Timings.Via
 import fi.opendefence.atak.main.core.handoff.MapMark
 import fi.opendefence.atak.main.core.handoff.handoffIdentity
 import fi.opendefence.atak.main.core.item.isUid
@@ -79,16 +80,20 @@ internal class Sends(
         return SendSheet.of(listOf(mark), feeds(), online, mine, adminFeeds(), last[mark.identity], connected()).usual
     }
 
-    /** Sends my marks [uids] to [row]'s target, read again now; how many went, 0 when it no longer takes them. */
+    /**
+     * Sends my marks [uids] to [row]'s target, read again now, [via] the favourite or else the row's kind; how many went,
+     * 0 when it no longer takes them.
+     */
     fun send(
         uids: List<String>,
         row: SheetRow,
+        via: Via? = null,
     ): Int {
         val feed = row.feed
         return when {
             row.mute != null -> 0
-            feed != null -> toFeed(uids, feed)
-            row.target.kind == TargetKind.ROLE -> toRole(uids, row.target.name)
+            feed != null -> toFeed(uids, feed, via ?: Via.FEED)
+            row.target.kind == TargetKind.ROLE -> toRole(uids, row.target.name, via ?: Via.ROLE)
             else -> 0
         }
     }
@@ -131,11 +136,12 @@ internal class Sends(
     /**
      * Hands my marks [uids] still on this map to Data Sync for [feed], if Data Sync still lists it as writable: those
      * never in a feed with one SEND_TO_MISSION, a set as one; an ORBAT unit moved here while in [feed] is re-published
-     * there by persist. Each waits for TAK's notice. How many went.
+     * there by persist. Each waits for TAK's notice. How many went; the field timings hear those that went [via].
      */
     fun toFeed(
         uids: List<String>,
         feed: Feed,
+        via: Via? = null,
     ): Int {
         if (feed !in DataSyncFeeds.writable()) return 0
         val marks = uids.mapNotNull { mine[it] }.filter { engine.find(it.uid) != null }
@@ -148,33 +154,36 @@ internal class Sends(
         val target = Target.of(TargetKind.FEED, feed.name)
         if (target != null) sent.firstOrNull()?.let { used(it.identity, Used(target, feed.contactUid)) }
         if (sent.isNotEmpty()) log.info("sent ${sent.size} marks to a feed")
+        via?.let { engine.timings.sent(sent.map(MyMark::uid), it) }
         return sent.size
     }
 
     /**
      * Sends my marks [uids] to the phones holding [role] that are online now, at most [Roles.MAX_RECIPIENTS] per mark
      * with those it went to before: each is recorded before it goes, so a later Undo reaches every one. Each copy names
-     * every role the mark went to. How many went.
+     * every role the mark went to. How many went; the field timings hear those that went [via].
      */
     fun toRole(
         uids: List<String>,
         role: String,
+        via: Via,
     ): Int {
         if (!Roles.isRole(role) || !connected()) return 0
         val phones = phones(role)
         if (phones.isEmpty()) return 0
         val now = System.currentTimeMillis()
-        var sent = 0
+        val sent = mutableListOf<String>()
         for (mark in uids.mapNotNull { mine[it] }.filter { it.canSendToRoles && engine.find(it.uid) != null }) {
             val before = mark.roles?.uids.orEmpty()
             val to = phones.filter { it in before } + phones.filter { it !in before }.take(Roles.MAX_RECIPIENTS - before.size)
             if (to.isEmpty() || !mine.change { it.sentToRoles(mark.uid, listOf(role), to, now) }) continue
             val roles = mine[mark.uid]?.roles?.roles ?: continue
-            if (engine.sendTo(mark.uid, to, roles)) sent++
+            if (engine.sendTo(mark.uid, to, roles)) sent += mark.uid
             used(mark.identity, Used(Target(TargetKind.ROLE, role)))
         }
-        if (sent > 0) log.info("sent $sent marks to a role")
-        return sent
+        if (sent.isNotEmpty()) log.info("sent ${sent.size} marks to a role")
+        engine.timings.sent(sent, via)
+        return sent.size
     }
 
     /** Whether a TAK server is connected: role sends reach only phones online now. */

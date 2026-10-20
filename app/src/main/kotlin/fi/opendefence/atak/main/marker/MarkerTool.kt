@@ -3,6 +3,7 @@ package fi.opendefence.atak.main.marker
 import android.content.Context
 import android.graphics.drawable.Drawable
 import fi.opendefence.atak.main.config.Settings
+import fi.opendefence.atak.main.core.Timings
 import fi.opendefence.atak.main.core.orbat.Orbat
 import fi.opendefence.atak.main.core.palette.PaletteEntry
 import fi.opendefence.atak.main.core.palette.Recent
@@ -115,11 +116,15 @@ internal abstract class MarkerTool(
     /** Runs as the popup opens, e.g. to ask the server for a newer setup. */
     var opening: (() -> Unit)? = null
 
-    /** Opens the popup on a mark of mine, filled from it, with Save; [copy] opens it as a new mark with its content. */
+    /**
+     * Opens the popup on a mark of mine, filled from it, with Save; [copy] opens it as a new mark with its content. The
+     * field timings' round goes on only if it placed its mark: what the Edit places is never timed.
+     */
     fun edit(
         editing: Editing,
         copy: Boolean = false,
     ) {
+        engine.timings.edit()
         stop()
         popup =
             MarkerPopup(this, editing).also {
@@ -130,6 +135,8 @@ internal abstract class MarkerTool(
 
     private fun open() {
         if (popup?.mayReopen() == false) return
+        // The toolbar tap: a round of the side the tool marks.
+        engine.timings.start(if (Identity.FRIEND in identities) Timings.Kind.FRIENDLY else Timings.Kind.ENEMY)
         stop()
         opening?.invoke()
         popup = MarkerPopup(this).also { it.show() }

@@ -49,8 +49,11 @@ internal class OdmainDetailHandler(
             }
         }
         // When it was seen, for its age on the map: this device's own note, never sent on. ATAK's event here may lack
-        // its start; its time is when it was sent, which for ODMain is when it was placed or last updated.
+        // its start; its time is when it was sent. ATAK stamps both as it makes the copy it sends, so for ODMain's marks
+        // they are the send, not the placing.
         (event.start ?: event.time)?.milliseconds?.let { item.setAttribute(SEEN, it.toString()) }
+        // The CoT time alone, for the field timings' network leg.
+        event.time?.milliseconds?.let { item.setAttribute(SENT, it.toString()) }
         // ATAK redraws a point symbol only when "milsym" or "modifierVersion" changes, not when an update changes its
         // modifiers (count, direction). Bumping the version makes every ODMain device redraw it. An int, as ATAK keeps it.
         item.setAttribute(MODIFIER_VERSION, modifierVersion(item) + 1)
@@ -83,6 +86,9 @@ internal class OdmainDetailHandler(
 
         /** When the mark was seen, epoch milliseconds, as its event says. */
         const val SEEN = "odmain.local.seen"
+
+        /** This copy's CoT time, epoch milliseconds. */
+        const val SENT = "odmain.local.sent"
 
         /** The roles this copy says it was sent to (`__odmain r`), for its map label. */
         const val ROLES = "odmain.local.roles"

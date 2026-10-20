@@ -9,6 +9,7 @@ import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.os.SystemClock
 import com.atakmap.android.contact.Contacts
 import com.atakmap.android.cot.CotMapComponent
 import com.atakmap.android.drawing.mapItems.DrawingShape
@@ -36,6 +37,7 @@ import com.atakmap.math.PointD
 import fi.opendefence.atak.main.R
 import fi.opendefence.atak.main.config.Settings
 import fi.opendefence.atak.main.core.PluginLog
+import fi.opendefence.atak.main.core.Timings
 import fi.opendefence.atak.main.core.fire.Grid
 import fi.opendefence.atak.main.core.fire.Plane
 import fi.opendefence.atak.main.core.inbox.Point
@@ -132,6 +134,9 @@ internal class MarkerEngine(
 
     /** The chips and cards at the bottom of the map. */
     val dock = MapDock(context, look)
+
+    /** The field test's timings, on the monotonic clock: counts and milliseconds only. */
+    val timings = Timings({ SystemClock.elapsedRealtime() }, log::info)
 
     private var settings: Settings? = null
 
@@ -358,6 +363,7 @@ internal class MarkerEngine(
         val item = find(uid) ?: return null
         val event = CotEventFactory.createCotEvent(item)
         item.removeFromGroup()
+        timings.undone(uid)
         log.info("mark taken off")
         return event
     }

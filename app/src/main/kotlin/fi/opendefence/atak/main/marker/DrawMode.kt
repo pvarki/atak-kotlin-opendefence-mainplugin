@@ -175,6 +175,7 @@ internal class DrawMode(
             val heading = to?.let { bearingDegrees(at.latitude, at.longitude, it.latitude, it.longitude) }
             onCancel = null
             stop()
+            engine.timings.tap() // the map tap that places
             // A swipe off the globe has no heading: the mark is placed, without movement.
             onPlace(at, heading, speed.takeIf { heading != null || it?.moving == false })
         }

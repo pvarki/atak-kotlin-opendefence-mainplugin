@@ -708,6 +708,7 @@ com/atakmap/coremap/maps/coords/GeoPointMetaData.wrap
 com/atakmap/coremap/maps/time/CoordinatedTime
 com/atakmap/coremap/maps/time/CoordinatedTime.<init>
 com/atakmap/coremap/maps/time/CoordinatedTime.addMinutes
+com/atakmap/coremap/maps/time/CoordinatedTime.currentTimeMillis
 com/atakmap/coremap/maps/time/CoordinatedTime.toString
 com/atakmap/map/AtakMapView
 com/atakmap/map/AtakMapView$OnMapMovedListener
@@ -885,6 +886,7 @@ java/lang/Double.parseDouble
 java/lang/Double.valueOf
 java/lang/Enum
 java/lang/Enum.<init>
+java/lang/Enum.name
 java/lang/Enum.valueOf
 java/lang/Exception
 java/lang/Exception.<init>
@@ -1003,6 +1005,7 @@ java/util/Calendar.getInstance
 java/util/Calendar.setTimeInMillis
 java/util/Collection
 java/util/Collection.add
+java/util/Collection.contains
 java/util/Collection.isEmpty
 java/util/Collection.iterator
 java/util/Collection.size

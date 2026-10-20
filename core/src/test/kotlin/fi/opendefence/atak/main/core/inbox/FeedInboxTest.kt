@@ -326,6 +326,31 @@ class FeedInboxTest {
     }
 
     @Test
+    fun `it holds every mark a copy came of, waiting, a row, removed or back from the seen log, until it lets go`() {
+        assertFalse("odmain-1" in feeds, "a first copy")
+        feeds.seen(copy(lat = 91.0), null, tagged = false, catchUp = false, now = t0)
+        assertFalse("odmain-1" in feeds, "a copy it refuses")
+        feeds.seen(copy(), null, tagged = false, catchUp = false, now = t0)
+        assertTrue("odmain-1" in feeds, "waiting for its notice")
+        tick(t0 + FeedInbox.PENDING_MS)
+        assertTrue("odmain-1" in feeds, "a direct row")
+        feeds.removed("odmain-1", t0 + FeedInbox.PENDING_MS)
+        assertTrue("odmain-1" in feeds, "greyed")
+        tick(t0 + FeedInbox.PENDING_MS + FeedInbox.KEEP_GONE_MS)
+        assertFalse("odmain-1" in feeds, "gone")
+        feeds.tagged("odmain-2", t0)
+        assertFalse("odmain-2" in feeds, "a notice alone is no copy")
+        feeds.seen(copy("odmain-3"), null, tagged = false, catchUp = false, now = t0)
+        tick(t0 + FeedInbox.PENDING_MS, marks = false)
+        assertFalse("odmain-3" in feeds, "a device's position, let go")
+        val log = SeenLog()
+        log.arrived(SeenKind.NEW, "odmain-4", "a-f-G", null, null, unread = true, now = t0)
+        val back = FeedInbox(log)
+        back.restored(copy("odmain-4"), null)
+        assertTrue("odmain-4" in back, "back from the seen log")
+    }
+
+    @Test
     fun `caps keep removed and read rows least, and the newest notices`() {
         repeat(FeedInbox.MAX_ROWS) { feeds.seen(copy("odmain-$it"), null, tagged = true, catchUp = false, now = t0 + it) }
         feeds.markRead(listOf("odmain-5"))

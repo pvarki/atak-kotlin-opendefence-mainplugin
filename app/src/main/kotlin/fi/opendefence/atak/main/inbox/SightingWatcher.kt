@@ -10,8 +10,10 @@ import com.atakmap.android.maps.MapItem
 import com.atakmap.android.maps.MapView
 import com.atakmap.android.maps.PointMapItem
 import com.atakmap.android.maps.Polyline
+import com.atakmap.coremap.maps.time.CoordinatedTime
 import fi.opendefence.atak.main.config.Settings
 import fi.opendefence.atak.main.core.PluginLog
+import fi.opendefence.atak.main.core.Timings
 import fi.opendefence.atak.main.core.inbox.Band
 import fi.opendefence.atak.main.core.inbox.Change
 import fi.opendefence.atak.main.core.inbox.Connection
@@ -68,6 +70,8 @@ import com.atakmap.android.maps.Shape as MapShape
 internal class SightingWatcher(
     private val settings: Settings,
     private val log: PluginLog,
+    /** The field timings: told of the first copy of each ODMain mark someone else sent. */
+    private val timings: Timings,
     /**
      * What TAK's change notices last said about each item: which feed it came through, a display hint. The watcher adds
      * what Data Sync's catch-up fetched, for the map labels.
@@ -366,7 +370,8 @@ internal class SightingWatcher(
     }
 
     // A copy from the network of a mark someone else placed: a row of its feed once a notice names it, or one that came
-    // directly after its wait; quiet when caught up after offline time.
+    // directly after its wait; quiet when caught up after offline time. The first live copy of an ODMain mark, one with
+    // its CoT time, is timed by the coordinated clock its sender stamped that time with.
     private fun fromFeed(
         item: MapItem,
         catchUp: Boolean,
@@ -377,7 +382,12 @@ internal class SightingWatcher(
         val s = read(item, now, mine = false) ?: return
         // A mark the seen log brings back: its row first, so the copy measures against it.
         if (uid in restoring) after(mapOf(uid to restore(item, now)), feed = true)
-        if (after(mapOf(uid to feeds.seen(s, item.remarks, false, catchUp, now, facts(item))), feed = true)) listener?.changed()
+        val first = !catchUp && uid !in feeds
+        val at = CoordinatedTime.currentTimeMillis()
+        val change = feeds.seen(s, item.remarks, false, catchUp, now, facts(item))
+        // Timed only once the feeds hold it, so a copy they refuse is never a first copy again.
+        if (first && uid in feeds) item.getMetaString(SENT, null)?.toLongOrNull()?.let { timings.arrived(s.identity, it, at) }
+        if (after(mapOf(uid to change), feed = true)) listener?.changed()
     }
 
     // The feeds' tick at [now]: the copies whose wait is over are rows, if still marks on the map: of the feed their
@@ -461,6 +471,7 @@ internal class SightingWatcher(
         store.save(now)
         saveRead()
         audit()
+        timings.due()
         after(changes)
         listener?.changed()
     }
@@ -572,6 +583,7 @@ internal class SightingWatcher(
         const val MILSYM = "milsym"
         const val ODMAIN = "odmain."
         const val SEEN = "odmain.local.seen"
+        const val SENT = "odmain.local.sent" // its CoT time, as OdmainDetailHandler stored it
         const val UPDATED = "lastUpdateTime" // ATAK's own
         const val HOW = "how"
         const val NO_GPS = "h-e" // ATAK's self marker, placed by hand or kept since GPS was lost
