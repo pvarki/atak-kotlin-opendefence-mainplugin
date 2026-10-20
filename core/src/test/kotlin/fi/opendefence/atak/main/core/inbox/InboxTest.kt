@@ -63,6 +63,7 @@ class InboxTest : InboxFixture() {
         assertEquals(listOf("u1"), keys(Section.CLOSE))
         assertEquals(1, inbox.badged().size)
         assertEquals(Level.CLOSE, inbox.alert("u1", Change.RAISED))
+        assertEquals(Level.CLOSE, inbox.alert("u1", Change.RAISED, caughtUp = true), "close, even caught up after offline time")
         assertEquals(1, inbox.unreadClose())
         val r = report()
         assertTrue(r.unread && r.band == Band.CLOSE && r.standing == Standing.LIVE && r.freshness == Freshness.FRESH)
@@ -75,6 +76,7 @@ class InboxTest : InboxFixture() {
     fun `near offers a near alert, and beyond it is held for the picture only`() {
         assertEquals(Change.RAISED, observe(enemy("near", north = 1_500.0)))
         assertEquals(Level.NEAR, inbox.alert("near", Change.RAISED))
+        assertNull(inbox.alert("near", Change.RAISED, caughtUp = true), "caught up after offline time: close only")
         assertNull(inbox.alert("near", Change.SILENT))
         assertNull(inbox.alert("near", Change.ESCALATED), "only a new one is news")
         assertEquals(Change.SILENT, observe(enemy("far", north = 3_000.0)))
@@ -115,14 +117,18 @@ class InboxTest : InboxFixture() {
     }
 
     @Test
-    fun `a move is silent unless it changes band, and says how far`() {
+    fun `a move over 50 m is unread again, from its last change, and says how far`() {
         observe(enemy(north = 1_200.0))
         inbox.markRead(listOf("u1"))
-        assertEquals(Change.SILENT, observe(enemy(north = 1_500.0)))
+        assertEquals(Change.SILENT, observe(enemy(north = 1_240.0)), "40 m")
         assertFalse(report().unread)
-        assertNear(300.0, report().moved, 3.0)
-        assertEquals(Change.SILENT, observe(enemy(north = 1_250.0)))
-        assertNull(report().moved, "50 m is jitter")
+        assertNull(report().moved, "under 50 m is jitter")
+        assertEquals(Change.RESEEN, observe(enemy(north = 1_270.0)), "70 m, at the same time")
+        assertTrue(report().unread)
+        assertNear(70.0, report().moved, 3.0)
+        inbox.markRead(listOf("u1"))
+        assertEquals(Change.SILENT, observe(enemy(north = 1_310.0)))
+        assertEquals(Change.RESEEN, observe(enemy(north = 1_330.0)), "slow drift counts")
     }
 
     @Test
@@ -135,7 +141,8 @@ class InboxTest : InboxFixture() {
                 enemy(identity = Identity.UNKNOWN, north = 1_000.0, activity = Activity.FIRING) to Change.ESCALATED,
                 enemy(identity = Identity.UNKNOWN, north = 1_000.0, count = 3) to Change.ESCALATED,
                 enemy(identity = Identity.UNKNOWN, north = 1_000.0, echelon = Echelon.PLATOON) to Change.ESCALATED,
-                enemy(identity = Identity.UNKNOWN, north = 1_000.0, time = now + 2 * minute) to Change.RESEEN,
+                enemy(identity = Identity.UNKNOWN, north = 1_100.0) to Change.RESEEN, // moved 100 m
+                enemy(identity = Identity.UNKNOWN, north = 1_000.0).copy(sidc = "10061000001211000000") to Change.RESEEN,
             )
         for ((change, expected) in changes) {
             now = start
@@ -160,18 +167,20 @@ class InboxTest : InboxFixture() {
     }
 
     @Test
-    fun `what is no material change stays read`() {
-        observe(enemy(north = 1_000.0, count = 3, activity = Activity.FIRING, echelon = Echelon.PLATOON))
+    fun `what is no material change stays read, whatever its time`() {
+        observe(enemy(north = 1_000.0, count = 3, activity = Activity.FIRING))
         inbox.markRead(listOf("u1"))
+        now += 10 * minute
         listOf(
-            enemy(north = 1_000.0, count = 2, activity = Activity.FIRING, echelon = Echelon.PLATOON),
-            enemy(north = 1_000.0, count = 2, activity = Activity.MOVING, echelon = Echelon.PLATOON),
-            enemy(north = 1_000.0, count = 2, activity = Activity.MOVING, echelon = Echelon.SECTION),
-            enemy(north = 1_000.0, count = 2, activity = Activity.MOVING, echelon = Echelon.SECTION, time = now + minute),
-            enemy(north = 2_300.0, count = 2, activity = Activity.MOVING, echelon = Echelon.SECTION, time = now + minute),
+            enemy(north = 1_000.0, count = 3, activity = Activity.FIRING),
+            enemy(north = 1_000.0, count = 3, activity = Activity.MOVING),
+            enemy(north = 1_040.0, count = 3, activity = Activity.MOVING).copy(title = "renamed"),
         ).forEach { assertEquals(Change.SILENT, observe(it), "$it") }
         assertFalse(report().unread)
-        assertEquals(Band.NEAR, report().band, "inside near's margin")
+        assertEquals(Change.RESEEN, observe(enemy(north = 1_040.0, count = 2)), "fewer")
+        inbox.markRead(listOf("u1"))
+        assertEquals(Change.RESEEN, observe(enemy(north = 2_300.0, count = 2)), "moved, inside near's margin")
+        assertEquals(Band.NEAR, report().band)
     }
 
     @Test
@@ -193,7 +202,20 @@ class InboxTest : InboxFixture() {
         assertEquals(listOf("stale"), keys(Section.OLDER))
         assertFalse(report("stale").unread)
         assertEquals(1, inbox.badged().size)
-        assertEquals(Change.RESEEN, observe(enemy("stale", north = 1_000.0)), "a fresh copy brings it back")
+        assertEquals(Change.RESEEN, observe(enemy("stale", north = 1_000.0)), "a fresh copy of what was never read")
+        assertTrue(report("stale").unread)
+        assertTrue("stale" in inbox.badged())
+    }
+
+    @Test
+    fun `a read report gone stale stays read when a fresh copy comes`() {
+        observe(enemy(north = 1_000.0))
+        inbox.markRead(listOf("u1"))
+        now += 25 * hour
+        inbox.tick(at())
+        assertEquals(Freshness.STALE, report().freshness)
+        assertEquals(Change.SILENT, observe(enemy(north = 1_000.0)))
+        assertFalse(report().unread)
     }
 
     @Test
@@ -236,7 +258,25 @@ class InboxTest : InboxFixture() {
         assertEquals(Change.SILENT, observe(enemy(north = 100.0, mine = true)))
         assertFalse(report().unread)
         now += 3 * minute
-        assertEquals(Change.RESEEN, observe(enemy(north = 100.0)), "someone else's again")
+        assertEquals(Change.SILENT, observe(enemy(north = 100.0)), "someone else's copy of what I hold")
+        assertEquals(Change.RESEEN, observe(enemy(north = 200.0)), "someone else's move")
+    }
+
+    @Test
+    fun `a report back on the map is as it was, quietly, unless it changed materially from its baseline`() {
+        observe(enemy())
+        inbox.markRead(listOf("u1"))
+        inbox.remove("u1", now)
+        assertEquals(Change.SILENT, observe(enemy()), "the same, back")
+        assertFalse(report().unread)
+        inbox.remove("u1", now)
+        assertEquals(Change.RAISED, observe(enemy(north = 720.0)), "300 m away")
+        assertTrue(report().unread)
+        inbox.remove("u1", now)
+        assertEquals(Change.SILENT, observe(enemy(north = 753.0)), "unread, back 33 m away")
+        assertEquals(listOf("u1"), inbox.badged())
+        inbox.remove("u1", now)
+        assertEquals(Change.RAISED, observe(enemy(north = 786.0)), "66 m from its baseline")
     }
 
     @Test
@@ -254,7 +294,7 @@ class InboxTest : InboxFixture() {
     }
 
     @Test
-    fun `the read set survives a restart, and a newer report is new again`() {
+    fun `the read set survives a restart, and only a material change is new again`() {
         val read = ReadSet()
         inbox = Inbox(read)
         observe(enemy())
@@ -264,9 +304,13 @@ class InboxTest : InboxFixture() {
         inbox = Inbox(ReadSet.parse(read.format()).value)
         assertEquals(Change.SILENT, observe(enemy()))
         assertEquals(Change.RAISED, observe(enemy("other", north = 1_000.0)))
-        inbox = Inbox(ReadSet.parse(read.format()).value)
+        val again = ReadSet.parse(read.format()).value
+        inbox = Inbox(again)
         now += 2 * minute
-        assertEquals(Change.RAISED, observe(enemy()))
+        assertEquals(Change.SILENT, observe(enemy()), "a later copy")
+        assertEquals(Change.RESEEN, observe(enemy(north = 300.0)))
+        inbox = Inbox(ReadSet.parse(again.format()).value)
+        assertEquals(Change.RAISED, observe(enemy(north = 300.0)), "unread again after a restart too")
     }
 
     @Test

@@ -9,8 +9,9 @@ data class Parsed<T>(
 )
 
 /**
- * The marks the user has read, each with the minute of the report read, so that a report at least two minutes newer
- * reads as new again. Kept in a local preference as [format] writes it; never sent anywhere.
+ * The marks the user has read since they last changed materially ([FeedInbox.material]), each with the minute of the
+ * report read, the newest kept: read stays read across a restart, whatever a copy's time. Kept in a local preference
+ * as [format] writes it; never sent anywhere.
  */
 class ReadSet(
     cap: Int = MAX,
@@ -19,25 +20,21 @@ class ReadSet(
 
     val size: Int get() = minutes.size
 
-    /** Whether the report of [uid] observed at [observedAt], epoch milliseconds, has been read. */
-    fun contains(
-        uid: String,
-        observedAt: Long,
-    ): Boolean {
-        val read = minutes[uid] ?: return false
-        return minute(observedAt) - read < RESEEN_MINUTES
-    }
+    /** Whether the report of [uid] has been read since it last changed materially. */
+    operator fun contains(uid: String): Boolean = minutes[uid] != null
 
     fun add(
         uid: String,
         observedAt: Long,
     ) = minutes.put(uid, minute(observedAt))
 
+    /** The report of [uid] changed materially: unread again. */
+    fun forget(uid: String) = minutes.remove(uid)
+
     fun format(): String = minutes.format()
 
     companion object {
         const val MAX = 300
-        private const val RESEEN_MINUTES = 2
 
         fun parse(text: String?): Parsed<ReadSet> = ReadSet().let { Parsed(it, it.minutes.read(text)) }
     }
@@ -87,6 +84,10 @@ private class Minutes(
     val size: Int get() = byUid.size
 
     operator fun get(uid: String): Long? = byUid[uid]
+
+    fun remove(uid: String) {
+        byUid.remove(uid)
+    }
 
     /** Keeps the later minute for a uid; a bad uid or a negative minute changes nothing. */
     fun put(

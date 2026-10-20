@@ -13,6 +13,7 @@ import kotlin.test.assertTrue
 class FeedInboxTest {
     private val feeds = FeedInbox()
     private val t0 = 1_800_000_000_000L
+    private val day = 24 * 60 * 60_000L
 
     private fun copy(
         uid: String = "odmain-1",
@@ -34,10 +35,12 @@ class FeedInboxTest {
         assertEquals(Change.RAISED, feeds.seen(copy(), "2 BMP", tagged = true, catchUp = false, now = t0))
         assertEquals(listOf("odmain-1"), feeds.rows(emptySet()).map { it.key })
         assertEquals(FeedEdit.ADDED, feeds.rows(emptySet()).single().edit)
-        assertEquals(Level.FEED, feeds.alert("odmain-1", Change.RAISED))
+        assertEquals(Level.FEED, feeds.alert("odmain-1", Change.RAISED, t0, day))
         assertEquals(Change.IGNORED, feeds.seen(copy("odmain-2"), null, tagged = false, catchUp = false, now = t0))
         assertEquals(1, feeds.rows(emptySet()).size, "not from a feed, as far as known")
+        assertEquals(Change.IGNORED, feeds.seen(copy("odmain-2"), null, tagged = false, catchUp = false, now = t0 + 10_000), "sent again")
         assertEquals(Change.RAISED, feeds.tagged("odmain-2", t0 + FeedInbox.PENDING_MS - 1))
+        assertNull(feeds.alert("odmain-2", Change.RAISED, t0 + FeedInbox.PENDING_MS - 1, day, bandAlert = t0), "it waited from t0")
         assertEquals(listOf("odmain-2", "odmain-1"), feeds.rows(emptySet()).map { it.key }, "newest first")
         assertEquals(Change.IGNORED, feeds.tagged("odmain-2", t0), "no longer waiting")
         feeds.seen(copy("odmain-3"), null, tagged = false, catchUp = false, now = t0)
@@ -50,7 +53,7 @@ class FeedInboxTest {
     }
 
     @Test
-    fun `only a material edit brings a row back unread`() {
+    fun `only a material edit brings a row back unread, whatever its time`() {
         feeds.seen(copy(), "text", tagged = true, catchUp = false, now = t0)
         feeds.markRead(listOf("odmain-1"))
         assertEquals(Change.SILENT, feeds.seen(copy(lat = 60.0003), "text", tagged = false, catchUp = false, now = t0 + 1), "33 m")
@@ -60,14 +63,41 @@ class FeedInboxTest {
         assertEquals(FeedEdit.CHANGED, row.edit)
         assertTrue(row.unread)
         assertEquals(t0 + 2, row.since)
+        feeds.markRead(listOf("odmain-1"))
+        assertEquals(
+            Change.SILENT,
+            feeds.seen(copy(lat = 60.0006), "other text", tagged = false, catchUp = false, now = t0 + 3),
+            "a description",
+        )
+        val counted = copy(lat = 60.0006).copy(count = 2)
+        assertEquals(Change.ESCALATED, feeds.seen(counted, "other text", tagged = false, catchUp = false, now = t0 + 4))
         val base = copy(lat = 60.0006)
         listOf(
-            Triple(copy(lat = 60.0006, cotType = "a-f-G-U"), "text", "another type"),
-            Triple(copy(lat = 60.0006, identity = Identity.HOSTILE), "text", "another identity"),
-            Triple(copy(lat = 60.0006, status = Status.DESTROYED), "text", "another state"),
-            Triple(base, "other text", "another description"),
-        ).forEach { (s, text, why) -> assertTrue(FeedInbox.material(base, "text", s, text), why) }
-        assertFalse(FeedInbox.material(base, "text", base.copy(title = "renamed"), " text\n"), "a title, and blanks")
+            copy(lat = 60.0006, cotType = "a-f-G-U") to "another type",
+            base.copy(sidc = "10031000001211000000") to "another code",
+            copy(lat = 60.0006, identity = Identity.HOSTILE) to "another identity",
+            copy(lat = 60.0006, status = Status.DESTROYED) to "another state",
+            base.copy(count = 3) to "another count",
+            base.copy(count = 3, observedAt = t0 - day) to "another count, an older time",
+        ).forEach { (s, why) -> assertTrue(FeedInbox.material(base, s), why) }
+        assertFalse(
+            FeedInbox.material(base, base.copy(title = "renamed", observedAt = t0 + day, receivedAt = t0 + day)),
+            "a name and a time",
+        )
+    }
+
+    @Test
+    fun `an observation already stale when it comes lists unread, and never alerts`() {
+        val hostile = copy(identity = Identity.HOSTILE, cotType = "a-h-G")
+        assertEquals(Change.RAISED, feeds.seen(hostile, null, tagged = true, catchUp = false, now = t0 + day))
+        assertTrue(feeds.rows(emptySet()).single().unread)
+        assertNull(feeds.alert("odmain-1", Change.RAISED, t0 + day, day), "stale: listed only")
+        assertEquals(Level.FEED, feeds.alert("odmain-1", Change.RAISED, t0 + day - 1, day), "ageing still alerts")
+        val moved = copy(lat = 61.0, identity = Identity.HOSTILE, cotType = "a-h-G")
+        assertEquals(Change.ESCALATED, feeds.seen(moved, null, tagged = false, catchUp = false, now = t0 + day + 1))
+        assertNull(feeds.alert("odmain-1", Change.ESCALATED, t0 + day + 1, day), "nor when it changes")
+        feeds.seen(copy("odmain-3"), null, tagged = true, catchUp = false, now = t0 + day)
+        assertEquals(Level.FEED, feeds.alert("odmain-3", Change.RAISED, t0 + day, day), "a friendly mark never ages")
     }
 
     @Test
@@ -82,7 +112,8 @@ class FeedInboxTest {
             "the DTG alone",
         )
         val last = "181423OCT26\n${long.dropLast(1)}y"
-        assertEquals(Change.ESCALATED, feeds.seen(copy(), last, tagged = false, catchUp = false, now = t0 + 2), "its last character")
+        assertEquals(Change.SILENT, feeds.seen(copy(), last, tagged = false, catchUp = false, now = t0 + 2), "a new description stays read")
+        assertEquals("${long.dropLast(1)}y", feeds.rows(emptySet()).single().remarks, "and shows")
     }
 
     @Test
@@ -92,7 +123,7 @@ class FeedInboxTest {
         assertEquals(emptyList(), feeds.rows(emptySet()))
         assertEquals(listOf("odmain-1"), feeds.caughtUp().map { it.key })
         assertFalse(feeds.caughtUp().single().unread)
-        assertNull(feeds.alert("odmain-1", Change.SILENT))
+        assertNull(feeds.alert("odmain-1", Change.SILENT, t0, day))
         assertTrue(feeds.foldUnseen, "the fold holds it unseen")
         assertTrue(feeds.foldOpened())
         assertFalse(feeds.foldOpened(), "seen")
@@ -117,7 +148,7 @@ class FeedInboxTest {
         val gone = feeds.rows(emptySet()).first { it.key == "odmain-1" }
         assertEquals(FeedEdit.REMOVED, gone.edit)
         assertFalse(gone.unread)
-        assertNull(feeds.alert("odmain-1", Change.RAISED))
+        assertNull(feeds.alert("odmain-1", Change.RAISED, t0, day))
         tick(t0 + FeedInbox.KEEP_GONE_MS)
         assertEquals(1, feeds.rows(setOf("odmain-2")).size)
         tick(t0 + 1 + FeedInbox.KEEP_GONE_MS)
@@ -125,6 +156,42 @@ class FeedInboxTest {
         assertEquals(Change.IGNORED, feeds.seen(copy(), null, tagged = false, catchUp = false, now = t0), "back, untagged")
         assertEquals(Change.IGNORED, feeds.removed("odmain-1", t0), "a waiting copy goes")
         assertEquals(Change.IGNORED, feeds.tagged("odmain-1", t0))
+    }
+
+    @Test
+    fun `back after its removal, a row is new again only when it changed materially`() {
+        listOf("odmain-1", "odmain-2").forEach { feeds.seen(copy(it), null, tagged = true, catchUp = false, now = t0) }
+        feeds.markRead(listOf("odmain-2"))
+        listOf("odmain-1", "odmain-2").forEach { feeds.removed(it, t0 + 1) }
+        assertEquals(Change.SILENT, feeds.seen(copy(), null, tagged = false, catchUp = false, now = t0 + 2), "unchanged: no alert")
+        assertEquals(Change.SILENT, feeds.seen(copy("odmain-2", lat = 60.0003), null, tagged = false, catchUp = false, now = t0 + 2))
+        val back = feeds.rows(emptySet())
+        assertEquals(listOf("odmain-1", "odmain-2"), back.map { it.key }.sorted())
+        assertTrue(back.all { it.edit == FeedEdit.ADDED && it.since == t0 && it.goneAt == null }, "as it was")
+        assertEquals(listOf(true, false), back.sortedBy { it.key }.map { it.unread }, "read or not")
+        feeds.removed("odmain-2", t0 + 3)
+        val moved = copy("odmain-2", lat = 60.0006)
+        assertEquals(Change.ESCALATED, feeds.seen(moved, null, tagged = false, catchUp = false, now = t0 + 4), "66 m from its baseline")
+        assertEquals(FeedEdit.CHANGED to true, feeds["odmain-2"]?.let { it.edit to it.unread })
+        assertEquals(Level.FEED, feeds.alert("odmain-2", Change.ESCALATED, t0 + 4, day))
+        feeds.removed("odmain-1", t0 + 5)
+        assertTrue(feeds.markRead(listOf("odmain-1")), "its card, opened while it was gone")
+        feeds.seen(copy(), null, tagged = false, catchUp = false, now = t0 + 6)
+        assertFalse(feeds["odmain-1"]?.unread ?: true, "read stays read")
+    }
+
+    @Test
+    fun `a direct row back unchanged after its removal is in the seen log again, as it was`() {
+        feeds.seen(copy(), null, tagged = false, catchUp = false, now = t0)
+        tick(t0 + FeedInbox.PENDING_MS)
+        feeds.removed("odmain-1", t0 + FeedInbox.PENDING_MS + 1)
+        assertEquals(Change.SILENT, feeds.seen(copy(), null, tagged = false, catchUp = false, now = t0 + FeedInbox.PENDING_MS + 2))
+        assertTrue(feeds["odmain-1"]?.let { it.direct && it.unread } == true)
+        val log = feeds.seen.entries
+        assertEquals(listOf(SeenKind.NEW, SeenKind.REMOVED, SeenKind.NEW), log.map { it.kind })
+        assertFalse(log.last().read, "unread as its row")
+        val restart = FeedInbox(feeds.seen)
+        assertEquals(Change.SILENT, restart.restored(copy(), null), "a restart brings it back quietly")
     }
 
     @Test
@@ -138,14 +205,20 @@ class FeedInboxTest {
         assertTrue(row.direct && row.unread)
         assertEquals(t0 + 10_000, row.since, "when its last copy came")
         assertEquals(Author(Author.How.BY, Who("BRAVO-1")), row.author)
-        assertEquals(Level.FEED, feeds.alert("odmain-1", Change.RAISED), "after its wait, as Direct is set")
+        assertEquals(Level.FEED, feeds.alert("odmain-1", Change.RAISED, t0, day), "after its wait, as Direct is set")
+        val end = t0 + FeedInbox.PENDING_MS
+        assertNull(feeds.alert("odmain-1", Change.RAISED, end, day, bandAlert = t0), "a band alerted for its first copy")
+        val added = t0 - FeedInbox.IMPORT_LAG_MS
+        assertNull(feeds.alert("odmain-1", Change.RAISED, end, day, bandAlert = added), "as ATAK added it, before importing it")
+        assertEquals(Level.FEED, feeds.alert("odmain-1", Change.RAISED, end, day, bandAlert = added - 1), "for an earlier change")
+        assertEquals(Level.FEED, feeds.alert("odmain-1", Change.RAISED, end, day, bandAlert = end + 1), "the clock went back")
         assertEquals(row, feeds["odmain-1"])
         assertNull(feeds["odmain-2"])
         assertEquals(Change.SILENT, feeds.tagged("odmain-1", t0 + 40_000))
         val moved = feeds.rows(emptySet()).single()
         assertFalse(moved.direct)
         assertEquals(Author(Author.How.PUBLISHED_BY, Who("BRAVO-1")), moved.author, "a feed point by who published it")
-        assertEquals(Level.FEED, feeds.alert("odmain-1", Change.ESCALATED))
+        assertEquals(Level.FEED, feeds.alert("odmain-1", Change.ESCALATED, t0, day))
         assertEquals(Change.IGNORED, feeds.tagged("odmain-1", t0 + 41_000), "already in its feed")
         assertEquals(Author(Author.How.NONE), FeedItem(copy(), null, FeedEdit.ADDED, true, t0, false).author, "nothing known")
     }
@@ -195,7 +268,7 @@ class FeedInboxTest {
         assertTrue(rows.all { it.direct })
         assertEquals("BMP", rows.last().remarks)
         assertEquals(Author(Author.How.BY, Who("BRAVO-1")), rows.last().author)
-        assertNull(back.alert("odmain-1", Change.SILENT), "it came before ODMain started")
+        assertNull(back.alert("odmain-1", Change.SILENT, t0, day), "it came before ODMain started")
         assertEquals(5, log.entries.size, "the log is not written to")
         back.markRead(listOf("odmain-1"))
         assertTrue(log.entries.all { it.read }, "row and log read alike")

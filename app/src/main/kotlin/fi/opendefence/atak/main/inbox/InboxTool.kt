@@ -14,6 +14,7 @@ import fi.opendefence.atak.main.core.inbox.FeedNames
 import fi.opendefence.atak.main.core.inbox.FeedState
 import fi.opendefence.atak.main.core.inbox.Level
 import fi.opendefence.atak.main.core.inbox.ReceivedRow
+import fi.opendefence.atak.main.core.relevance.lifetimeMs
 import fi.opendefence.atak.main.handoff.Handoffs
 import fi.opendefence.atak.main.marker.MarkerEngine
 import fi.opendefence.atak.main.send.DataSyncFeeds
@@ -47,7 +48,7 @@ internal class InboxTool(
             context,
             engine,
             FeedNames({ settings.inUse().sendTo.feeds }, { DataSyncFeeds.writable().map { it.name } }, { log.audit(it) }),
-        )
+        ) { lifetimeMs(settings.staleHours()) }
     private val card = InboxCard(context, engine, settings, watcher, text, handoffs, ::dataSync) { guid, uid -> timelines.open(guid, uid) }
     private val picture: InboxPicture =
         InboxPicture(context, engine.look, settings, watcher, text, { key ->

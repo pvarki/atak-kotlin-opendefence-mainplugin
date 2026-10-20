@@ -32,6 +32,17 @@ class InboxTickTest : InboxFixture() {
     }
 
     @Test
+    fun `a walk-in keeps the copy its next move is measured from`() {
+        observe(enemy(north = 1_500.0))
+        inbox.markRead(listOf("u1"))
+        assertEquals(Change.SILENT, observe(enemy(north = 1_540.0)), "40 m")
+        walk(1_100.0)
+        assertEquals(mapOf("u1" to Change.ESCALATED), tick())
+        inbox.markRead(listOf("u1"))
+        assertEquals(Change.RESEEN, observe(enemy(north = 1_560.0)), "60 m from its last change")
+    }
+
+    @Test
     fun `jitter at the edge never alerts twice`() {
         observe(enemy(north = 480.0))
         val escalations =

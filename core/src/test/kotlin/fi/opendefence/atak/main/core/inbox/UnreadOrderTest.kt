@@ -115,7 +115,7 @@ class UnreadOrderTest : InboxFixture() {
         val later = received + arrived("odmain-3", 0) + arrived("odmain-2", 0) // read when filled: Undo brings it back
         now += minute
         observe(enemy("bmp-2"))
-        observe(enemy("near", north = 1_400.0, time = now)) // seen again, over RESEEN_MS after its first sighting
+        observe(enemy("near", north = 1_400.0, time = now)) // moved 100 m since its first sighting
         val fresh = UnreadOrder.fresh(UnreadOrder.unread(inbox, feeds, later), filled)
         assertEquals(listOf("bmp-2", "near", "odmain-3"), keys(fresh))
         assertEquals(1, fresh.count { it.close })

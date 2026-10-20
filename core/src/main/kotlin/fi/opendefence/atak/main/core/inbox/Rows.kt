@@ -18,7 +18,7 @@ enum class Change {
     /** Into a closer band, unknown turned hostile, now firing, or grown: unread again, on top. */
     ESCALATED,
 
-    /** Seen again at least two minutes later: unread again, on top. */
+    /** Changed materially ([FeedInbox.material]), whatever its time, or fresh after held back stale unread: unread again, on top. */
     RESEEN,
 
     /** Now friendly, neutral or without an identity: amber and off the badge, gone after ten minutes. */
@@ -90,7 +90,7 @@ data class Report(
     val distance: Double?,
     /** Degrees true from me to its nearest point; null without a fix, or on or inside it ('Here'). */
     val bearing: Int?,
-    /** Metres it has moved since it was first reported here, when more than [Inbox.MOVED_M]. */
+    /** Metres it has moved since it was first reported here, when more than [FeedInbox.MOVED_M]. */
     val moved: Double?,
     /** When it was removed or turned, epoch milliseconds. */
     val goneAt: Long?,

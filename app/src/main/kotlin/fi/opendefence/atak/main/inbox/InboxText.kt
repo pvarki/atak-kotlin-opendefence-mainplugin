@@ -31,6 +31,7 @@ import fi.opendefence.atak.main.core.item.RequestState
 import fi.opendefence.atak.main.core.orbat.Orbat
 import fi.opendefence.atak.main.core.relevance.AgeUnit
 import fi.opendefence.atak.main.core.relevance.Freshness
+import fi.opendefence.atak.main.core.relevance.freshness
 import fi.opendefence.atak.main.core.send.ContentChange
 import fi.opendefence.atak.main.core.symbol.Identity
 import fi.opendefence.atak.main.core.symbol.MilSymbol
@@ -56,6 +57,8 @@ internal class InboxText(
     private val context: Context,
     private val engine: MarkerEngine,
     private val feeds: FeedNames,
+    /** How long an observation lives now, from the admin's stale hours. */
+    private val lifetime: () -> Long,
 ) {
     private val labels = MarkerLabels(context)
 
@@ -318,7 +321,8 @@ internal class InboxText(
     /**
      * Puts Received's [r] in [item], in place: its title, who wrote it, the unit that reported it in [orbat], its source
      * and age, and the arrow and distance to it unless it was removed; muted when removed or when it has nothing to
-     * show ([shows]). Never its dot or its place in a list.
+     * show ([shows]), its title also when its observation is stale, as its map label says. Never its dot or its place in
+     * a list.
      */
     fun fill(
         item: Look.ItemRow,
@@ -338,8 +342,14 @@ internal class InboxText(
         if (removed) place(item, null, null) else place(item, r.distance, r.bearing)
         val muted = removed || !shows(r)
         item.view.alpha = if (muted) GONE else 1f
-        item.title.setTextColor(if (muted) Look.MUTED else Color.WHITE)
+        item.title.setTextColor(if (muted || stale(r, now)) Look.MUTED else Color.WHITE)
     }
+
+    /** Whether [r]'s observation is stale at [now], as its map label says: its row's title and its tile are muted. */
+    fun stale(
+        r: ReceivedRow,
+        now: Long,
+    ): Boolean = r.item?.sighting?.let { freshness(it.cotType, it.time, now, lifetime()) } == Freshness.STALE
 
     /** When [r]'s item was observed, for its age: its copy's time, else its history's newest change. */
     fun observed(r: ReceivedRow): Long = r.item?.sighting?.time ?: r.since

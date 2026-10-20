@@ -10,16 +10,16 @@ class LedgerTest {
     private val now = 29_000_000 * minute
 
     @Test
-    fun `a read report stays read until one two minutes newer`() {
+    fun `a read report stays read whatever its time, until it changes materially`() {
         val read = ReadSet()
-        assertFalse(read.contains("u1", now))
+        assertFalse("u1" in read)
         read.add("u1", now)
-        assertTrue(read.contains("u1", now))
-        assertTrue(read.contains("u1", now + minute), "a minute newer")
-        assertTrue(read.contains("u1", now - 60 * minute), "older")
-        assertFalse(read.contains("u1", now + 2 * minute), "seen again")
+        assertTrue("u1" in read)
         read.add("u1", now - 30 * minute)
-        assertTrue(read.contains("u1", now), "an older read never undoes a newer one")
+        assertEquals("u1|29000000", read.format(), "an older read never undoes a newer one")
+        read.forget("u1")
+        assertFalse("u1" in read, "changed materially")
+        assertEquals("", read.format())
     }
 
     @Test
@@ -65,7 +65,7 @@ class LedgerTest {
         val parsed = ReadSet.parse(text)
         assertEquals(ReadSet.MAX, parsed.value.size)
         assertEquals(5, parsed.skipped)
-        assertTrue(parsed.value.contains("u6", 6 * minute) && !parsed.value.contains("u5", 5 * minute))
+        assertTrue("u6" in parsed.value && "u5" !in parsed.value)
         val sent = SentSet()
         (1..SentSet.MAX + 1).forEach { sent.add("s$it", it * minute) }
         assertEquals(SentSet.MAX, sent.size)
@@ -83,9 +83,9 @@ class LedgerTest {
         val parsed = ReadSet.parse(text)
         assertEquals(ReadSet.MAX, parsed.value.size)
         assertEquals(3_000 - ReadSet.MAX, parsed.skipped)
-        assertTrue(parsed.value.contains(uids.last(), 9 * minute))
-        assertTrue(parsed.value.contains(uids[2_700], 9 * minute))
-        assertFalse(parsed.value.contains(uids[2_699], 8 * minute), "an older minute dropped")
+        assertTrue(uids.last() in parsed.value)
+        assertTrue(uids[2_700] in parsed.value)
+        assertFalse(uids[2_699] in parsed.value, "an older minute dropped")
     }
 
     @Test
@@ -100,7 +100,7 @@ class LedgerTest {
         assertTrue(text.length <= 16 * 1024, "${text.length}")
         val back = ReadSet.parse(text).value
         assertTrue(back.size < ReadSet.MAX)
-        assertTrue(back.contains("u" + "%063d".format(ReadSet.MAX), now + ReadSet.MAX * minute), "the newest kept")
+        assertTrue("u" + "%063d".format(ReadSet.MAX) in back, "the newest kept")
     }
 
     @Test

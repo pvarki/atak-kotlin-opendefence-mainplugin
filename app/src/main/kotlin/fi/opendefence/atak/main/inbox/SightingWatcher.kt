@@ -346,7 +346,8 @@ internal class SightingWatcher(
     }
 
     // A copy from an event: [imported] when ATAK took it in from the network, [catchUp] when Data Sync fetched it,
-    // [restored] when ATAK put back what it saved: a mark the seen log brings back is read now, as ATAK saved it.
+    // [restored] when ATAK put back what it saved: a mark the seen log brings back is read now, as ATAK saved it. The
+    // bands take it first, so Received never alerts for a change a band alerted for.
     private fun seen(
         item: MapItem,
         imported: Boolean,
@@ -361,7 +362,18 @@ internal class SightingWatcher(
             tags.caughtUp(uid, now) // in a feed, for its map label
             onCaughtUp?.invoke()
         }
+        band(uid, item, imported, catchUp, now)
         if (imported && !mine(uid) && !sentHere(uid)) fromFeed(item, catchUp, now)
+    }
+
+    // A copy for the bands, as [seen] took it: an enemy candidate, or a report they hold.
+    private fun band(
+        uid: String,
+        item: MapItem,
+        imported: Boolean,
+        catchUp: Boolean,
+        now: Long,
+    ) {
         if (!inbox.has(uid) && !Sighting.isCandidate(item.type.orEmpty())) return // not for the bands
         val origin = own.origin(uid, SystemClock.elapsedRealtime(), imported, inbox.has(uid))
         if (origin == Origin.LOCAL) return
@@ -466,18 +478,19 @@ internal class SightingWatcher(
         }
         inbox.reports().filter { it.standing == Standing.LIVE && it.key !in onMap }.forEach { changes[it.key] = inbox.remove(it.key, now) }
         changes.putAll(inbox.tick(at))
+        after(changes) // the bands first, as for a copy
         after(back.associate { it.uid to restore(it, now) }, feed = true)
         feedTick(now)
         store.save(now)
         saveRead()
         audit()
         timings.due()
-        after(changes)
         listener?.changed()
     }
 
     // Alerts and counts for [changes], to the Inbox's rows or, [feed], to Received; whether any changed something.
-    // What Data Sync [caughtUp] after offline time alerts only for a close enemy.
+    // What Data Sync [caughtUp] after offline time alerts only for a close enemy; an observation of Received's that is
+    // already stale, or a change a band alerted for, never. The log counts the bands' alerts only.
     private fun after(
         changes: Map<String, Change>,
         feed: Boolean = false,
@@ -486,12 +499,13 @@ internal class SightingWatcher(
         if (changes.values.all { it == Change.IGNORED }) return false
         known = inbox.reports().mapTo(HashSet()) { it.key } + (feeds.rows(emptySet()) + feeds.caughtUp()).map { it.key }
         val raised = HashMap<Band, Int>()
+        val now = System.currentTimeMillis()
+        val lifetime = lifetimeMs(settings.staleHours())
         for ((key, change) in changes) {
-            val level = if (feed) feeds.alert(key, change) else inbox.alert(key, change)?.takeIf { !caughtUp || it == Level.CLOSE }
+            val level =
+                if (feed) feeds.alert(key, change, now, lifetime, inbox.alerted(key)) else inbox.alert(key, change, caughtUp)
             level?.let { listener?.raised(key, it) }
-            if (change == Change.RAISED || change == Change.ESCALATED) {
-                inbox.reports().firstOrNull { it.key == key }?.let { raised[it.band] = (raised[it.band] ?: 0) + 1 }
-            }
+            if (!feed && level != null) inbox.reports().firstOrNull { it.key == key }?.let { raised[it.band] = (raised[it.band] ?: 0) + 1 }
         }
         if (raised.isNotEmpty()) log.info("inbox raised ${raised.entries.joinToString { "${it.value} ${it.key.name.lowercase()}" }}")
         return true

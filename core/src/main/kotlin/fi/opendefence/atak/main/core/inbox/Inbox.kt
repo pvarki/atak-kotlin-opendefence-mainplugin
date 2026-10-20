@@ -24,6 +24,7 @@ class Inbox(
     private val windows = HashMap<String, Window>()
     private var seq = 0L
     private var fixed = false
+    private var measured = 0L // when the last copy or tick was measured, which an [alert] that follows is about
 
     /** Reports refused for a bad uid or geometry, for the AUDIT count. */
     var refused: Int = 0
@@ -33,13 +34,16 @@ class Inbox(
     var dropped: Int = 0
         private set
 
-    // A report, where it was first seen here, when it last changed materially, to order rows of one moment, and the
-    // closest band this copy was read in, if it was.
+    // A report, where it was first seen here, when it last changed materially, to order rows of one moment, the
+    // closest band this copy was read in, if it was, the copy it last changed at or my own, which the next copy is
+    // measured against ([FeedInbox.material]), and when its band last raised an alert ([alerted]).
     private data class Held(
         val report: Report,
         val origin: Point,
         val seq: Long,
         val readIn: Band? = null,
+        val baseline: Sighting = report.sighting,
+        val alerted: Long? = null,
     )
 
     private data class Posted(
@@ -61,6 +65,7 @@ class Inbox(
         at: Situation,
     ): Change {
         fixed = at.me?.point?.valid == true
+        measured = at.now
         if (!isUid(s.uid) || !s.shape.valid) {
             refused++
             return Change.IGNORED
@@ -75,7 +80,10 @@ class Inbox(
         if (s.status == Status.ANTICIPATED) return if (reports.remove(s.uid) != null) Change.SILENT else Change.IGNORED
         if (live != null && s.sameAs(live.report.sighting)) return Change.IGNORED
         if (s.mine) return mine(s, held, live, at)
-        return if (live == null) add(s, at) else update(live, s, at)
+        if (live != null) return update(live, s, at)
+        val back = held?.takeIf { !FeedInbox.material(it.baseline, s) }
+        if (held != null && back == null) read.forget(s.uid) // back on the map, changed
+        return add(s, at, back)
     }
 
     // My own copy of a report someone else made: read, as I have it in hand; a mark only I reported never shows.
@@ -88,23 +96,25 @@ class Inbox(
         if (held == null) return Change.IGNORED
         read.add(s.uid, s.time)
         val report = measure(s, at, live?.report?.band, held.origin).copy(unread = false, since = held.report.since)
-        put(held.copy(report = report, readIn = closest(held.readIn, report.band)))
+        put(held.copy(report = report, readIn = closest(held.readIn, report.band), baseline = s))
         return Change.SILENT
     }
 
+    // A new report, or one [back] on the map unchanged: read or not as it was, quiet, from its origin and baseline.
     private fun add(
         s: Sighting,
         at: Situation,
+        back: Held? = null,
     ): Change {
-        val origin = s.points[0]
+        val origin = back?.origin ?: s.points[0]
         val report = measure(s, at, null, origin)
         // Stale on arrival goes only to Older; destroyed is read.
-        val seen = read.contains(s.uid, s.time)
+        val seen = s.uid in read
         val unread = report.freshness != Freshness.STALE && s.status != Status.DESTROYED && !seen
-        put(Held(report.copy(unread = unread), origin, ++seq, report.band.takeIf { seen }))
+        put(Held(report.copy(unread = unread), origin, ++seq, report.band.takeIf { seen }, back?.baseline ?: s))
         trim()
         if (s.uid !in reports) return Change.IGNORED
-        return if (unread && report.band != Band.OUT) Change.RAISED else Change.SILENT
+        return if (unread && report.band != Band.OUT && back == null) Change.RAISED else Change.SILENT
     }
 
     // A flood (a reconnect sync, a buggy client, a captured device) never holds more than [MAX_ROWS]: removed and
@@ -143,6 +153,7 @@ class Inbox(
      */
     fun tick(at: Situation): Map<String, Change> {
         fixed = at.me?.point?.valid == true
+        measured = at.now
         notices.values.removeAll { at.now >= it.notice.expiresAt || it.notice.expiresAt - at.now > InboxPost.TTL_MAX_MS }
         val changes = LinkedHashMap<String, Change>()
         for (held in reports.values.toList()) {
@@ -160,7 +171,7 @@ class Inbox(
                 }
 
                 !stale && !destroyed && report.band.closerThan(old.band) && news(report.band, held.readIn) -> {
-                    put(Held(report.copy(unread = true, since = at.now), held.origin, ++seq))
+                    put(held.copy(report = report.copy(unread = true, since = at.now), seq = ++seq, readIn = null))
                     changes[old.key] = Change.ESCALATED
                 }
 
@@ -172,6 +183,8 @@ class Inbox(
         return changes
     }
 
+    // A copy of a live report: unread again, on top, when it grew, changed materially ([FeedInbox.material]), or comes
+    // fresh after it was held back stale, never read. A re-send, or a new name or description, stays read, whatever its time.
     private fun update(
         live: Held,
         s: Sighting,
@@ -190,12 +203,13 @@ class Inbox(
                 (was.activity != Activity.FIRING && s.activity == Activity.FIRING) ||
                 (s.count ?: 1) > (was.count ?: 1) ||
                 (s.echelon?.ordinal ?: 0) > (was.echelon?.ordinal ?: 0)
-        val reseen = s.time - old.time >= RESEEN_MS
-        if (!grew && !reseen) {
+        val back = old.freshness == Freshness.STALE && s.uid !in read
+        if (!grew && !back && !FeedInbox.material(live.baseline, s)) {
             put(live.copy(report = report))
             return Change.SILENT
         }
-        put(Held(report.copy(unread = true, since = if (grew) at.now else s.time), live.origin, ++seq))
+        read.forget(s.uid) // unread again after a restart too
+        put(Held(report.copy(unread = true, since = at.now), live.origin, ++seq, alerted = live.alerted))
         return when {
             report.band == Band.OUT -> Change.SILENT
             grew -> Change.ESCALATED
@@ -215,7 +229,7 @@ class Inbox(
         val shape = s.shape
         val dMe = me?.let { gap(Shape(listOf(it)), shape) }
         val band = Band.band(dMe, at.area?.outside(shape), at.radius, previous)
-        val moved = distanceMeters(origin.lat, origin.lon, s.points[0].lat, s.points[0].lon).takeIf { it > MOVED_M }
+        val moved = distanceMeters(origin.lat, origin.lon, s.points[0].lat, s.points[0].lon).takeIf { it > FeedInbox.MOVED_M }
         val freshness = freshness(s.time, at.now, at.lifetime)
         return Report(s, false, s.time, s.time, band, freshness, Standing.LIVE, dMe, me?.let { bearing(it, shape) }, moved, null)
     }
@@ -328,22 +342,30 @@ class Inbox(
     /**
      * The alert, if any, that [change] to [key] offers the [AlertGate]: a CLOSE report or an urgent post that needs me,
      * raised or escalated, or a report new near me or in my unit's area as the badge counts it (NEAR). A report that
-     * only came into NEAR, as I walk or widen ENEMY NEAR ME, is not news.
+     * only came into NEAR, as I walk or widen ENEMY NEAR ME, is not news, nor one Data Sync [caughtUp] after offline
+     * time unless CLOSE. A report's alert is noted at the time [change] was measured, for [alerted].
      */
     fun alert(
         key: String,
         change: Change,
+        caughtUp: Boolean = false,
     ): Level? {
         if (change != Change.RAISED && change != Change.ESCALATED) return null
         val notice = notices[key]?.notice
         if (notice != null) return Level.URGENT.takeIf { notice.unread && notice.post.kind == PostKind.NEEDS && notice.post.urgent }
-        val report = reports[key]?.report?.takeIf(::onBadge) ?: return null
-        return when (report.band) {
+        val held = reports[key]?.takeIf { onBadge(it.report) } ?: return null
+        return when (held.report.band) {
             Band.CLOSE -> Level.CLOSE
-            Band.NEAR, Band.AREA -> Level.NEAR.takeIf { change == Change.RAISED }
+            Band.NEAR, Band.AREA -> Level.NEAR.takeIf { change == Change.RAISED && !caughtUp }
             else -> null
-        }
+        }?.also { put(held.copy(alerted = measured)) }
     }
+
+    /**
+     * When a band last raised an alert for [key]'s report, epoch milliseconds; null if none did. Received holds back its
+     * own alert for a change this falls within ([FeedInbox.alert]): one alert per change.
+     */
+    fun alerted(key: String): Long? = reports[key]?.alerted
 
     private fun onBadge(r: Report): Boolean =
         r.unread &&
@@ -374,11 +396,6 @@ class Inbox(
     )
 
     companion object {
-        /** A report seen again this much later is new again. */
-        const val RESEEN_MS = 2 * 60_000L
-
-        /** A move longer than this shows as 'moved N m'; shorter is jitter. */
-        const val MOVED_M = 100.0
         const val MAX_ROWS = 200
 
         /** How long a removed or turned row stays. */

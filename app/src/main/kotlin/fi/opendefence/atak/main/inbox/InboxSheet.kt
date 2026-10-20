@@ -273,8 +273,9 @@ internal class InboxSheet(
 
     // The NEW strip, its number the badge's: what that counts, unread close enemies first, outlined in red, then the
     // newest of any kind, at most [UnreadOrder.TILES] tiles, the catch-up fold's last and '+n' for the rest. None while
-    // nothing is unread. A tile with nothing to show is muted and does nothing, as its row is. A number that falls to 0
-    // while the sheet is open goes, its tiles staying: never 'New · 0'; '+n', the last tile, goes with nothing behind it.
+    // nothing is unread. A tile with nothing to show is muted and does nothing, as its row is; one whose observation is
+    // stale is muted and opens, as its row is. A number that falls to 0 while the sheet is open goes, its tiles staying:
+    // never 'New · 0'; '+n', the last tile, goes with nothing behind it.
     private fun strip(
         list: LinearLayout,
         arrived: List<ReceivedRow>,
@@ -296,6 +297,7 @@ internal class InboxSheet(
                 tile.alpha = GONE_ALPHA
                 tile.isClickable = false
             }
+            if (r != null && text.stale(r, now)) tile.alpha = GONE_ALPHA
             tiles.add(u to tile)
             views.add(tile)
         }
@@ -442,8 +444,8 @@ internal class InboxSheet(
         return item.view
     }
 
-    // Ages and distances, at most every half minute, of rows and tiles alike; one gone from the Inbox greys out where it
-    // is.
+    // Ages and distances, at most every half minute, of rows and tiles alike; one gone from the Inbox, or a tile turned
+    // stale, greys out where it is, and a tile back and fresh lights again.
     private fun update() {
         val now = System.currentTimeMillis()
         val orbat = settings.orbat()
@@ -462,7 +464,8 @@ internal class InboxSheet(
         for ((u, tile) in tiles) {
             val current = UnreadOrder.find(u.key, watcher.inbox, watcher.feeds, arrived)
             current?.let { look.relabel(tile, label(it, arrived, now)) }
-            if (current == null || current.removed) tile.alpha = GONE_ALPHA
+            val muted = current == null || current.removed || (current is Unread.Received && text.stale(current.row, now))
+            if (tile.isClickable) tile.alpha = if (muted) GONE_ALPHA else 1f // one with nothing to show stays muted
         }
         recount(arrived)
         top?.let(::header)

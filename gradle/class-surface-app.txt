@@ -205,6 +205,7 @@ android/view/View.getTranslationY
 android/view/View.getVisibility
 android/view/View.getWidth
 android/view/View.hasWindowFocus
+android/view/View.isClickable
 android/view/View.onMeasure
 android/view/View.performHapticFeedback
 android/view/View.postDelayed
