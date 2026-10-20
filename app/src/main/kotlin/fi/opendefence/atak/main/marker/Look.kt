@@ -276,7 +276,7 @@ internal class Look(
 
     /**
      * A flat button; [selected] outlines it, e.g. modifiers that are set. One not [enabled] is greyed out. A [glyph] goes before
-     * its words.
+     * its words. [large] is the one a popup is about, e.g. Place: taller, in larger words.
      */
     fun chip(
         label: CharSequence,
@@ -285,17 +285,18 @@ internal class Look(
         selected: Boolean = false,
         enabled: Boolean = true,
         glyph: Drawable? = null,
+        large: Boolean = false,
     ): Button =
         Button(context).apply {
             text = label
             isAllCaps = false
-            textSize = 15f // sp
+            textSize = if (large) 17f else 15f // sp
             typeface = MEDIUM
             gravity = Gravity.CENTER
             maxLines = 2
             ellipsize = TextUtils.TruncateAt.END
-            minHeight = dp(TARGET_DP)
-            minimumHeight = dp(TARGET_DP)
+            minHeight = dp(if (large) LARGE_DP else TARGET_DP)
+            minimumHeight = dp(if (large) LARGE_DP else TARGET_DP)
             minWidth = 0
             minimumWidth = 0
             stateListAnimator = null // flat, no Material shadow
@@ -322,7 +323,8 @@ internal class Look(
 
     /**
      * A setting in a popup, like an iOS cell: a small grey [caption], as written, over its [value], in up to [lines]
-     * lines. [selected] outlines it, when the value is set.
+     * lines. [selected] outlines it, when the value is set. A [compact] cell is for a setting used less: as tall as a
+     * finger needs and no taller while its value fits one line, in smaller words.
      */
     fun cell(
         caption: String,
@@ -332,18 +334,19 @@ internal class Look(
         tint: Int = TEXT,
         dot: Boolean = false, // an unread dot after the caption, the same as on rows
         lines: Int = 1,
+        compact: Boolean = false,
     ): View =
         LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            minimumHeight = dp(64)
+            minimumHeight = dp(if (compact) TARGET_DP else 64)
             background = pressable(SURFACE, 14, outlined = selected)
-            setPadding(dp(10), dp(8), dp(10), dp(8))
+            if (compact) setPadding(dp(6), dp(2), dp(6), dp(2)) else setPadding(dp(10), dp(8), dp(10), dp(8))
             setOnClickListener(click(onClick))
             addView(
                 TextView(context).apply {
                     text = if (dot) dotted(caption) else caption
-                    textSize = 13f // sp
+                    textSize = if (compact) 12f else 13f // sp
                     setTextColor(MUTED)
                     gravity = Gravity.CENTER
                     maxLines = 1
@@ -353,7 +356,7 @@ internal class Look(
                 // On more lines than one, a word too wide for the cell gets smaller rather than break, e.g. "Ambulance".
                 (if (lines > 1) WordFitText(context) else TextView(context)).apply {
                     text = value
-                    textSize = 16f // sp
+                    textSize = if (compact) 15f else 16f // sp
                     typeface = MEDIUM
                     setTextColor(tint)
                     gravity = Gravity.CENTER
@@ -370,19 +373,41 @@ internal class Look(
             setSpan(ForegroundColorSpan(ACCENT), length - 1, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
 
-    /** A small round-ended button for one short value, e.g. the size mark above the symbol. [muted] greys a placeholder. */
+    /**
+     * A round-ended button for a short value on up to two lines, as tall as a finger needs, e.g. the size mark beside the
+     * symbol or its state. A line too wide gets smaller rather than break, as a tile's label does. [muted] greys a
+     * placeholder; a [mark], dots and bars, is drawn larger than words.
+     */
     fun pill(
         text: String,
         onClick: () -> Unit,
         muted: Boolean = false,
-    ): Button =
-        chip(text, onClick).apply {
-            textSize = if (muted) 13f else 18f // sp
-            if (muted) setTextColor(MUTED)
-            minHeight = dp(34)
-            minimumHeight = dp(34)
-            background = pressable(SURFACE, 17)
-            setPadding(dp(18), 0, dp(18), 0)
+        mark: Boolean = false,
+    ): View =
+        LinearLayout(context).apply {
+            gravity = Gravity.CENTER
+            minimumHeight = dp(TARGET_DP)
+            background = pressable(SURFACE, TARGET_DP / 2)
+            setPadding(dp(8), 0, dp(8), 0)
+            setOnClickListener(click(onClick))
+            addView(
+                WordFitText(context).apply {
+                    whole = true
+                    this.text = text
+                    textSize =
+                        when {
+                            muted -> 13f
+                            mark -> 18f
+                            else -> 15f
+                        } // sp
+                    typeface = MEDIUM
+                    setTextColor(if (muted) MUTED else TEXT)
+                    gravity = Gravity.CENTER
+                    maxLines = 2
+                    ellipsize = TextUtils.TruncateAt.END
+                },
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT),
+            )
         }
 
     /**
@@ -838,32 +863,41 @@ internal class Look(
 
     /**
      * A full-width one-line row that never changes height, so nothing below it moves: [text] muted while [set] is
-     * false, white and outlined in accent once it is.
+     * false, white and outlined in accent once it is. A popup leads with one, e.g. its description, taller than a button
+     * and in larger words; a [compact] one is for what is used less, e.g. Edit's position.
      */
     fun lineRow(
         text: CharSequence,
         set: Boolean,
         onClick: () -> Unit,
+        compact: Boolean = false,
     ): TextView =
         TextView(context).apply {
             this.text = text
-            textSize = 16f // sp
+            textSize = if (compact) 15f else 17f // sp
             setTextColor(if (set) TEXT else MUTED)
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
             gravity = Gravity.CENTER_VERTICAL
-            minHeight = dp(TARGET_DP) // a fixed height would undo maxLines, and a long line would wrap
+            minHeight = dp(if (compact) TARGET_DP else ROW_DP) // a fixed height would undo maxLines, and a long line would wrap
             background = pressable(SURFACE, 12, outlined = set)
             setPadding(dp(12), 0, dp(12), 0)
             setOnClickListener(click(onClick))
         }
 
-    /** A text field on a sheet: rounded, no underline. */
-    fun field(hint: String): EditText =
+    /** A text field on a sheet: rounded, no underline; [large] for the one a popup is about, e.g. a mark's name. */
+    fun field(
+        hint: String,
+        large: Boolean = false,
+    ): EditText =
         EditText(context).apply {
             this.hint = hint
             setSingleLine()
-            textSize = 16f // sp
+            textSize = if (large) 20f else 16f // sp
+            if (large) {
+                typeface = MEDIUM
+                minHeight = dp(LARGE_DP)
+            }
             setTextColor(TEXT)
             setHintTextColor(MUTED)
             background = null
@@ -906,6 +940,31 @@ internal class Look(
             if (mono) typeface = Typeface.MONOSPACE
             setPadding(dp(12), 0, 0, 0)
         }
+
+    /**
+     * A [hero] tile between two columns of compact cells, [left] and [right], whose rows line up. Its picture has room
+     * above it for a size mark already, so the padding goes under its label.
+     */
+    fun beside(
+        left: List<View>,
+        hero: View,
+        right: List<View>,
+    ): LinearLayout {
+        hero.setPadding(hero.paddingLeft, 0, hero.paddingRight, dp(HERO_PAD_DP))
+        val column = { cells: List<View> ->
+            LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                cells.forEachIndexed { i, cell -> addView(cell, rowParams().apply { if (i == 0) topMargin = 0 }) }
+            }
+        }
+        return Beside(context).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            isBaselineAligned = false // tiles and cells line up by their boxes, not their text
+            addView(column(left), cellParams(1f))
+            addView(hero, cellParams(HERO_WEIGHT))
+            addView(column(right), cellParams(1f))
+        }
+    }
 
     /** [cells] in rows of [columns], all as wide; a short last row keeps the same cell width. */
     fun grid(
@@ -1162,7 +1221,11 @@ internal class Look(
         private const val TAP_GUARD_MS = 600L // a gloved double tap, with room to spare
         private const val DASH_DP = 6
         private const val CROSS = "✕"
-        private const val TARGET_DP = 44 // gloves
+        private const val TARGET_DP = 44 // gloves, and a compact control's height
+        private const val LARGE_DP = 52 // the name and the button a popup is about
+        private const val ROW_DP = 48 // the line row a popup leads with
+        private const val HERO_PAD_DP = 6
+        private const val HERO_WEIGHT = 1.3f // the hero tile's share of a row, the cells' being 1
         private const val GRABBER_WIDTH_DP = 36
         private const val GRABBER_HEIGHT_DP = 5
         private const val GRABBER_TOP_DP = 8
@@ -1198,15 +1261,46 @@ private class Cover(
 }
 
 /**
+ * A hero tile between two columns of cells, its children start, hero and end: a cell as tall as the other in its row, and
+ * the tile as tall as the columns, whatever a value or the font scale takes, so the rows line up.
+ */
+private class Beside(
+    context: Context,
+) : LinearLayout(context) {
+    override fun onMeasure(
+        widthSpec: Int,
+        heightSpec: Int,
+    ) {
+        do super.onMeasure(widthSpec, heightSpec) while (level())
+    }
+
+    // Raises a cell shorter than its row, and the tile shorter than the columns; whether one was. Raised only, so it ends.
+    private fun level(): Boolean {
+        val start = getChildAt(0) as ViewGroup
+        val end = getChildAt(2) as ViewGroup
+        val heights = mutableListOf(getChildAt(1) to maxOf(start.measuredHeight, end.measuredHeight))
+        for (i in 0 until start.childCount) {
+            val row = listOf(start.getChildAt(i), end.getChildAt(i))
+            row.forEach { heights += it to row.maxOf { cell -> cell.measuredHeight } }
+        }
+        val low = heights.filter { (view, height) -> view.minimumHeight < height }
+        low.forEach { (view, height) -> view.minimumHeight = height }
+        return low.isNotEmpty()
+    }
+}
+
+/**
  * Text that never breaks inside a word: once laid out, when its widest word is wider than it is, it gets smaller, down to
- * [SMALLEST] of the size set, until that word fits; a word wider still breaks as in any text. Its width must not follow
- * its text, e.g. match its parent's, and it has no padding.
+ * [SMALLEST] of the size set, until that word fits; a word wider still breaks as in any text. [whole] fits each of its
+ * lines whole instead, e.g. a pill's "Digging in ›", and one wider still wraps at a space. Its width must not follow its
+ * text, e.g. match its parent's, and it has no padding.
  */
 private class WordFitText(
     context: Context,
 ) : TextView(context) {
+    var whole = false
     private var size = textSize // the size set, in pixels; textSize is what fits
-    private val probe = Paint(Paint.ANTI_ALIAS_FLAG) // measures at the size set, whatever size fits now
+    private val probe = Paint() // measures at a size of its own, whatever size the text has now
 
     // After the layout pass that gave the width: a new size asks for another.
     private val refit =
@@ -1234,10 +1328,14 @@ private class WordFitText(
 
     private fun fit() {
         if (width == 0) return
-        probe.typeface = typeface
-        probe.textSize = size
-        val widest = text.split(' ').maxOf { probe.measureText(it) }
-        val fit = wordFitSize(size, size * SMALLEST, widest, width - SLACK_PX)
+        probe.set(paint) // the face, spacing and flags the text is drawn with
+        val units = text.split(if (whole) '\n' else ' ')
+        // Text narrows not quite in proportion to its size, so the size found is measured again, e.g. "Anticipated".
+        var fit = size
+        repeat(TRIES) {
+            probe.textSize = fit
+            fit = wordFitSize(fit, size * SMALLEST, units.maxOf { probe.measureText(it) }, width - SLACK_PX)
+        }
         if (fit == textSize) return
         minHeight = height // as tall as at the size set, so tiles in a row keep one height
         super.setTextSize(TypedValue.COMPLEX_UNIT_PX, fit)
@@ -1246,6 +1344,7 @@ private class WordFitText(
     private companion object {
         const val SMALLEST = 0.75f // 9 sp of a tile's 12 sp, 12 sp of a cell's 16 sp
         const val SLACK_PX = 2f // what measuring a word and breaking a line may differ by
+        const val TRIES = 3
     }
 }
 

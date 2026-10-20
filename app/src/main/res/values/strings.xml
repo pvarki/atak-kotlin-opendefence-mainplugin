@@ -119,6 +119,7 @@
     <string name="search_symbols">Search symbols</string>
     <string name="search_unit_types">Search, e.g. pion, recon</string>
     <string name="other_type">Other type or search…</string>
+    <string name="status">Status</string>
     <string name="status_anticipated">Anticipated</string>
     <string name="status_present">Present</string>
     <string name="status_destroyed">Destroyed</string>
