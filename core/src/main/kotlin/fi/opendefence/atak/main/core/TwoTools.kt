@@ -1,9 +1,9 @@
 package fi.opendefence.atak.main.core
 
 /**
- * Moves a toolbar that ran the one-marker-tool build (2026-10-21) back to two tools (owner, 2026-10-21): Enemy takes the
- * marker button's slot and Friendly the first free one, never over another button. The marker button is gone, so this
- * happens once; a toolbar without it stays as it is.
+ * Moves a toolbar that ran an earlier one-marker-tool build back to two tools: Enemy takes the marker button's slot and
+ * Friendly the first free one, never over another button. The marker button is gone, so this happens once; a toolbar
+ * without it stays as it is.
  */
 object TwoTools {
     /** The one marker tool's toolbar reference, which ATAK keeps as an empty stand-in. */

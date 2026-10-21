@@ -2,7 +2,7 @@ package fi.opendefence.atak.main.core.send
 
 import fi.opendefence.atak.main.core.item.NetText
 
-/** How a feed read went: T3 a feed's history, T4 the open feed list, T5 a feed's subscribers (FEEDS-SEND-TO.md). */
+/** How a feed read went: a feed's history, the open feed list or a feed's subscribers. */
 enum class ReadOutcome {
     /** A 200 whose body `:core` read. */
     OK,
@@ -32,7 +32,7 @@ enum class ReadOutcome {
     FAILED,
     ;
 
-    /** A round of reads stops here: nothing to ask, or the server did not answer (owner rule O4). */
+    /** A round of reads stops here: nothing to ask, or the server did not answer. */
     val stopsRound: Boolean get() = this == NO_SERVER || this == NO_ANSWER
 
     companion object {
@@ -59,9 +59,9 @@ data class FeedRead<out T>(
 )
 
 /**
- * A feed that TAK's open feed list (T4) gave on the TAK [server], ATAK's `host:port:proto`: its [name], and its [guid], a
+ * A feed that TAK's open feed list gave on the TAK [server], ATAK's `host:port:proto`: its [name], and its [guid], a
  * canonical lowercase UUID, 36 characters of `[0-9a-f-]` that go into a request path as they are. Only [FeedDirectory]
- * makes one, so a feed read (T3, T5) names a guid that the bound server listed, never one from a notice or a setting.
+ * makes one, so a feed read names a guid that the bound server listed, never one from a notice or a setting.
  * Never logged: [toString] holds no name or guid.
  */
 class ListedFeed internal constructor(
@@ -81,7 +81,7 @@ data class FeedFacts(
 )
 
 /**
- * The open feeds TAK's list (T4) gave for the TAK [server]: [feeds], each checked, in TAK's order; how many entries were
+ * The open feeds TAK's list gave for the TAK [server]: [feeds], each checked, in TAK's order; how many entries were
  * [refused]; and how many were [notRead], past [MAX_READ]. Memory only.
  */
 class FeedDirectory private constructor(
@@ -91,7 +91,7 @@ class FeedDirectory private constructor(
     val notRead: Int,
 ) {
     /**
-     * Owner rule O3, my feeds: those this device subscribes to ([subscribed] guids, T5), that the admin's [setup] names,
+     * My feeds: those this device subscribes to ([subscribed] guids), that the admin's [setup] names,
      * that Data Sync lists as [writable] for this server, or that a change notice from this server named in the last
      * 24 h ([noticed]). Only mine are read, listed as chips, alerted and counted. An admin reads every feed, and that
      * does not make it mine.
@@ -152,7 +152,7 @@ class FeedDirectory private constructor(
     }
 }
 
-/** A feed's subscriber list (T5), checked. */
+/** A feed's subscriber list, checked. */
 object FeedSubscribers {
     /** The largest list read. */
     const val MAX_ANSWER = 256 * 1024

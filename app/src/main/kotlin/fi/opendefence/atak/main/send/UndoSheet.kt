@@ -29,7 +29,7 @@ internal class UndoSheet(
     )
 
     /**
-     * The one confirmation for [name], which left this phone for [feeds] and the [phones] of [roles] (screen 7): who
+     * The one confirmation for [name], which left this phone for [feeds] and the [phones] of [roles]: who
      * loses it, that Data Sync asks once more, the red Remove on top, armed after 600 ms, and Cancel big at the bottom.
      * [queued] adds that a send Data Sync still holds may reach the feed anyway. [remove] sends the role phones a
      * delete, then takes it off here, which raises Data Sync's prompt.
@@ -64,7 +64,7 @@ internal class UndoSheet(
     }
 
     /**
-     * Undo when Data Sync on this phone is set never to remove from [feeds] (screen 8): they keep [name], whose owner
+     * Undo when Data Sync on this phone is set never to remove from [feeds]: they keep [name], whose owner
      * can remove it; [mapOnly] takes it off this map only. ODMain never changes Data Sync's preference.
      */
     fun neverRemoves(
@@ -115,7 +115,7 @@ internal class UndoSheet(
     private fun line(text: String): View = look.caption(text).apply { setTextColor(Color.WHITE) }
 
     /**
-     * Undo on a set called [title] (screen 9): 'Undo all n' on top, then a row per item with its picture, the one
+     * Undo on a set called [title]: 'Undo all n' on top, then a row per item with its picture, the one
      * placed last marked. A row undoes only that item, through [one]; [all] undoes every item. Without [all], it is
      * Edit's: titled Edit, and a row opens that item.
      */

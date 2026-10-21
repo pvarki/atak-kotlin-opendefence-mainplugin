@@ -92,7 +92,7 @@ data class RoleSend(
     }
 }
 
-/** What Edit and Undo may do on a mark of mine (owner decision 5): everything, nothing, or only 'Edit a copy'. */
+/** What Edit and Undo may do on a mark of mine: everything, nothing, or only 'Edit a copy'. */
 enum class Access {
     OPEN,
 
@@ -178,7 +178,7 @@ data class MyMark(
             }
 
     /**
-     * What its second label line says after the age (owner, 2026-10-18), as the card tells it: a role send before a
+     * What its second label line says after the age, as the card tells it: a role send before a
      * feed names the roles; NOT SENT until TAK confirms it in a feed; then its feed, or the provider it was handed to.
      * A mark removed is off the map, and only here if it comes back.
      */

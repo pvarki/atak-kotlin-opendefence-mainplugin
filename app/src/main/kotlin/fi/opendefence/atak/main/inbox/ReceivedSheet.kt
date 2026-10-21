@@ -21,7 +21,7 @@ import java.text.DateFormat
 import java.util.Date
 
 /**
- * All received (owner rule O5), on a sheet over the Inbox, which dims: every mark others placed that reached this
+ * All received, on a sheet over the Inbox, which dims: every mark others placed that reached this
  * phone, directly, through a feed or through my feeds' history, newest first under the phone's days, bursts folded.
  * All, Enemy, Friendly or Other, and a chip per reporting unit, narrow it. [✓ n] marks the unread rows it shows read,
  * never a band's enemy, and offers Undo in its place for 5 s; a row's tap closes the sheets and opens its item's card.

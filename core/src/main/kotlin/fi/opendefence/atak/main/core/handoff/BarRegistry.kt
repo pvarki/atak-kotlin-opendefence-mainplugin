@@ -135,7 +135,7 @@ class BarRegistry(
     }
 
     companion object {
-        /** At most this many provider buttons on the bar (owner, 2026-10-21), one per provider. */
+        /** At most this many provider buttons on the bar, one per provider. */
         const val MAX_BUTTONS = 2
         const val MAX_OFFERS_PER_MINUTE = 10
         const val MAX_BADGES_PER_MINUTE = 60

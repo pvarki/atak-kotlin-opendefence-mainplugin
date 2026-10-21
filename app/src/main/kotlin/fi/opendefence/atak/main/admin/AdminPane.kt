@@ -22,7 +22,7 @@ internal interface AdminPage {
 
 /**
  * ODMain's menu as one of ATAK's panes, like OpenDefence Voice's: half the screen beside the map, ATAK's handle above
- * it to hide it, and its pages in it (D5): the menu, and one page over it at most, as every page opens from the menu.
+ * it to hide it, and its pages in it: the menu, and one page over it at most, as every page opens from the menu.
  * The header's ‹ goes back to the menu and ✕ closes the pane. Back goes back too, unless draw mode, the pen, the fire
  * editor or a sheet is [busy], or ATAK's radial menu or a tool is open; on the menu, and on a pane hidden to its
  * handle, it is ATAK's, which closes the pane. Hidden to its handle, the pane keeps its page; closed, it opens on the

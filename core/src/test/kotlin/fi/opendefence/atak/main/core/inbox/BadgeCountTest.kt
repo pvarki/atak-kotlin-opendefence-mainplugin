@@ -86,7 +86,7 @@ class BadgeCountTest : InboxFixture() {
 
     @Test
     fun `Direct rows through the wait are tiled as the badge counts them`() {
-        // I7's 'New · 0' over two fresh Direct tiles was no count bug: their rows were read by looking, the tiles stayed.
+        // A 'New · 0' over two fresh Direct tiles was no count bug: their rows were read by looking, the tiles stayed.
         listOf("odmain-1", "odmain-2").forEach { feeds.seen(enemy(it, north = 5_000.0), null, tagged = false, catchUp = false, now = now) }
         feeds.tick(now + FeedInbox.PENDING_MS, { true }, { false })
         val strip = UnreadOrder.strip(UnreadOrder.badged(inbox, feeds, received()), feeds.foldUnseen)

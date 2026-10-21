@@ -140,7 +140,7 @@ took it in: the placing time of its `__odmain t` (`README.md`), else, for an ite
 sent; for any other item, when ATAK took it in. ODMain hands an item it reads no identity from, such as most `b-m-p-…`
 points, a drawing (`u-d-…`), a range and bearing line (`u-rb-a`) or a route (`b-m-r`), only to a `where=send` offer with
 `any=1`. For an item that is not a point, `lat` and `lon` are the centre of its bounds as ATAK holds them, and `sidc`,
-`hae` and `ce` are absent. Its uid proves nothing about who placed it: any enrolled user can reuse a uid (spike S0-3).
+`hae` and `ce` are absent. Its uid proves nothing about who placed it: any enrolled user can reuse a uid.
 So `own` is a hint, not proof: ODMain never takes it from the sender's `parent_uid` or `owner`, but a reused uid can
 still change a mark this device placed.
 
@@ -217,7 +217,8 @@ to… lists and gives it the `nonce` that OFFER and WITHDRAW echo, and the provi
   a `uid` matching the uid grammar, of type `a-…`, `b-m-p-…`, `u-d-…`, `u-rb-a` or `b-m-r`, and never this
   device's own marker, a TAK contact or a machine's track. On any other item it may keep its own entry. ODMain
   tells its providers when this list changes.
-- Follow `FAMILY-LOOK.md`, including the 45 % dim behind a sheet; a `where=send` selection UI is exempt.
+- Follow the OpenDefence family look: dark sheets, targets of at least 44 dp, Cancel always on screen and the map
+  dimmed 45 % behind a sheet; a `where=send` selection UI is exempt.
 - Read only the extras listed here and ignore any other, so that an optional extra added later keeps `v`.
 - Validate every message from ODMain as ODMain validates the provider's: any app on the device can send them.
 - Put no secrets in extras, and never log a token.
@@ -299,4 +300,4 @@ one with its own `provider` and `key`, and then opens its own UI. A tap needs no
 - BAR_WITHDRAW on stop with the `nonce` held.
 - Never name its button as one of ODMain's.
 
-Phase H2 adds a display-only request report and an `inbox` extra. Neither is part of version 1.
+A later version may add a display-only request report and an `inbox` extra. Neither is part of version 1.

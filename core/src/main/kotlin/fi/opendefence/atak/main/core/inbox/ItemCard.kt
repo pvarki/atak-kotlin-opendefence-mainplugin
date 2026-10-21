@@ -17,7 +17,7 @@ data class CardDescription(
     override fun toString(): String = "CardDescription(dtg=${dtg != null}, text=${text != null}, refused=$refused)"
 }
 
-/** What the Inbox card (FEEDS-SEND-TO screen 14) shows beside its row's words: the description and the feed history. */
+/** What the Inbox card shows beside its row's words: the description and the feed history. */
 object ItemCard {
     /** The lines of a description the card shows before a tap shows all of it. */
     const val LINES = 6

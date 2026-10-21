@@ -12,7 +12,7 @@ class FeedReadsTest {
     private val patrol = "5ecc37dc-c31b-46a3-a631-4653ed3b63b0"
     private val recon = "e2a7764e-4be7-464f-b3d6-2793e85e3ca0"
 
-    // The open feed list the local TAK 5.8 gave (round2/probe/20-missions-list-A.json), as FeedAnswers reads it.
+    // The open feed list the local TAK 5.8 gave, as FeedAnswers reads it.
     private val listed =
         listOf(
             FeedFacts("ODMAIN-PROBE-20261018T080841Z", probe, "public", false),

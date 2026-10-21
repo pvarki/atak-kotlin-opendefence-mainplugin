@@ -226,7 +226,7 @@ internal class SightingWatcher(
     }
 
     /**
-     * Received (owner rule O5), newest first: what others sent, through a feed or directly, and what only my feeds'
+     * Received, newest first: what others sent, through a feed or directly, and what only my feeds'
      * history holds of others' marks; measured from my fix, its units those [orbat] has.
      */
     fun received(orbat: Orbat): List<ReceivedRow> =

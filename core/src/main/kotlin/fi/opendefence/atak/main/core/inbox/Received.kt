@@ -10,7 +10,7 @@ import kotlin.math.abs
 enum class ReceivedKind { ENEMY, FRIENDLY, OTHER }
 
 /**
- * One row of Received (owner rule O5): a mark someone else placed that reached this phone, directly or through a feed
+ * One row of Received: a mark someone else placed that reached this phone, directly or through a feed
  * on the map ([item]), or one that only my feeds' history holds ([change], its newest change, and [where], the newest
  * place that history gives). Memory only: [toString] holds no uid or name.
  */
@@ -40,7 +40,7 @@ data class ReceivedRow(
 }
 
 /**
- * Received (owner rule O5): every mark someone else placed that reached this phone, directly, through a feed on the
+ * Received: every mark someone else placed that reached this phone, directly, through a feed on the
  * map, or through my feeds' history, newest first, at most [FeedInbox.MAX_ROWS]; its lines, with bursts folded; All
  * received's filters, day headings and [✓ n]. It reads what [FeedInbox] and [MyFeeds] hold and changes neither. Map
  * thread only.
@@ -126,7 +126,7 @@ object Received {
     }
 
     /**
-     * What [✓ n] reads of [rows] (design §2.3): those [unread] says are, but never an enemy a band [listed], which its
+     * What [✓ n] reads of [rows]: those [unread] says are, but never an enemy a band [listed], which its
      * band row reads.
      */
     fun toMark(
@@ -138,7 +138,7 @@ object Received {
     /**
      * [rows], newest first, as the lists show them: [BURST_MIN] or more from one sender in one source within
      * [BURST_MS] of the newest are one line, where the newest was, unless that source has a close enemy ([close])
-     * within [BURST_MS] of it (design §2.3); any other row is a line of its own. A row with no sender named is never in
+     * within [BURST_MS] of it; any other row is a line of its own. A row with no sender named is never in
      * a burst. The enemy marks the Inbox [listed] in a band are left out, after the close ones kept their source's rows
      * apart, so the Inbox and All received follow one rule.
      */

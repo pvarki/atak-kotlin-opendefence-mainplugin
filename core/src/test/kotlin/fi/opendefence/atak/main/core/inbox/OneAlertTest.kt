@@ -5,7 +5,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * One alert per change (B1): a Direct copy of an enemy goes to the bands, then to Received, as ATAK and `:app` hand it
+ * One alert per change: a Direct copy of an enemy goes to the bands, then to Received, as ATAK and `:app` hand it
  * on. Each change alerts once: by its band if the band alerts for it, else by Received; a re-send or a stale arrival
  * never.
  */

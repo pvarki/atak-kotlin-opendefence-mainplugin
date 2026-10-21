@@ -1,7 +1,7 @@
 package com.atakmap.comms
 
 // ATAK's client as plugin code could subclass it, outside com/atakmap/comms/http/: a probe that calls a member through
-// it is refused only by that member's rule, which no exception can lift (owner decision D2). Refused itself, by its
+// it is refused only by that member's rule, which no exception can lift. Refused itself, by its
 // superclass, which is named in full because core imports nothing from com.atakmap (AGENTS.md tripwire).
 open class ClientProbe : com.atakmap.comms.http.TakHttpClient()
 

@@ -15,14 +15,14 @@ enum class BadgeImage {
 }
 
 /**
- * The Inbox's toolbar badge (owner rule O9): ATAK's red count and its picture. The count is the uids unread across the
+ * The Inbox's toolbar badge: ATAK's red count and its picture. The count is the uids unread across the
  * Inbox, each once whichever lists hold it, plus 1 while the catch-up fold holds items not seen yet, at most [MAX]:
  *
  * - the reports in a band and every post that needs me ([Inbox.badged]);
  * - Received's rows ([Received.rows]) that no band lists: directly, through a feed or from my feeds' history;
  * - FOR YOU's notices about my marks.
  *
- * Not sent never counts: none of these holds it (owner rule O1). Alert settings never change the count.
+ * Not sent never counts: none of these holds it. Alert settings never change the count.
  */
 object BadgeCount {
     const val MAX = 99

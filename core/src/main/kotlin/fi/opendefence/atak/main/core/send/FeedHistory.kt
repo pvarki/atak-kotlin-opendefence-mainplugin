@@ -66,14 +66,14 @@ data class HistoryRow(
     val serverTime: Long,
     val where: Point? = null,
 ) {
-    /** Owner rule O4's dedupe key: one change, whatever its details said at each read. */
+    /** The dedupe key: one change, whatever its details said at each read. */
     val key: List<Any?> get() = listOf(change.kind, change.uid, change.creator, serverTime)
 
     override fun toString(): String = "HistoryRow(${change.kind}, $serverTime)"
 }
 
 /**
- * One read of a feed's history (T3): its item [rows], newest first; the server times of its [files]' changes, newest
+ * One read of a feed's history: its item [rows], newest first; the server times of its [files]' changes, newest
  * first, nothing of a file read; and what it left out: rows naming another feed ([foreign], for the AUDIT line), every
  * other row [skipped] (other change types, malformed ids or times, times out of range), and the rows [notRead] past
  * [FeedHistory.MAX_ROWS]. Never logged whole: [toString] holds counts only.
@@ -90,7 +90,7 @@ data class HistoryPage(
 }
 
 /**
- * A feed's change history (T3), checked row by row: ids refuse a whole row, display text only itself. Every value is
+ * A feed's change history, checked row by row: ids refuse a whole row, display text only itself. Every value is
  * the writer's word: the creator uid is whoever made that change, as declared, never the item's author.
  */
 object FeedHistory {
@@ -111,7 +111,7 @@ object FeedHistory {
      * removes an item by its uid, or a file, with no uid, whose time goes in [HistoryPage.files]. A malformed item or
      * creator uid or time, another change type, a row naming both an item and a file, a time more than an hour ahead
      * of [now] or more than 25 h before it, or a removal with no details, which anyone in the feed's groups can write
-     * for any uid (R2-local-probe §4), skips the row; a row naming another feed's guid or name is
+     * for any uid, skips the row; a row naming another feed's guid or name is
      * [HistoryPage.foreign]. A details type, callsign or location that fails its check is left out, and the row stays.
      * A row whose [HistoryRow.key] came before is dropped.
      */

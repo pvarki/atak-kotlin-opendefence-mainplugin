@@ -7,9 +7,9 @@ data class Reach(
 )
 
 /**
- * My unit's area until Plan's boundaries exist (S3, owner question 6): the Friendly areas of operations drawn for my
- * unit; when none is drawn, [MARK_REACH] around the marks of my unit and the units under it. S3 swaps this class for
- * Plan's boundaries behind the same calls. Invalid shapes are left out.
+ * My unit's area until ODMain has unit boundaries: the Friendly areas of operations drawn for my unit; when none is
+ * drawn, [MARK_REACH] around the marks of my unit and the units under it. Unit boundaries will replace this class
+ * behind the same calls. Invalid shapes are left out.
  */
 class UnitArea(
     areas: List<Shape>,

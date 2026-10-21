@@ -61,9 +61,9 @@ class LocalFeeds(
 )
 
 /**
- * My feeds on the bound TAK server and what was read of them (owner rule O3, decision D-A), in memory: the open feed
- * list (T4), whether this device subscribes to each listed feed (T5), and each of my feeds' history (T3) with its last
- * failure. [FeedRounds] says when each is read.
+ * My feeds on the bound TAK server and what was read of them, in memory: the open feed list, whether this device
+ * subscribes to each listed feed, and each of my feeds' history with its last failure. [FeedRounds] says when each is
+ * read.
  *
  * - **Mine:** the listed feeds this device subscribes to, the admin's setup feeds and Data Sync's writable ones, then
  *   those a notice named in the last 24 h, the newest first; at most [FeedPoll.MAX_ROUND]. A feed no longer mine loses

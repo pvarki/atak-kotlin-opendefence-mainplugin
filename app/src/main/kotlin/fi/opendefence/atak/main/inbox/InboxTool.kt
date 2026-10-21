@@ -82,7 +82,7 @@ internal class InboxTool(
         }
     private val alerts = InboxAlerts(context, engine, settings, watcher, text, log, busy, { open(it) }, ::show) { prefs }
 
-    // When the first unread close report came, monotonic: how long until the user looked is the S1.4 field test's
+    // When the first unread close report came, monotonic: how long until the user looked is the field test's
     // awareness time.
     private var firstClose: Long? = null
 
@@ -160,7 +160,7 @@ internal class InboxTool(
         card.open(key, from)
     }
 
-    // Data Sync's own timeline (design D6): ODMain's sheets and card close, then it opens at [feed] on the TAK [server]
+    // Data Sync's own timeline: ODMain's sheets and card close, then it opens at [feed] on the TAK [server]
     // if Data Sync lets this user write it, else at every feed, and at the item [item], if any.
     private fun dataSync(
         feed: String,

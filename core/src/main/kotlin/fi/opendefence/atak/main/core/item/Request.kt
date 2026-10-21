@@ -55,7 +55,7 @@ data class Answer(
 
 /**
  * The requests this device sent, and where each stands. An answer counts only if it matches a request we sent and is
- * a legal next state; anything else is dropped. Signatures (S0-3) arrive with ODMain's first own topic (S4).
+ * a legal next state; anything else is dropped. Signatures arrive with ODMain's first own topic.
  */
 class SentRequests {
     private val states = mutableMapOf<String, RequestState>()

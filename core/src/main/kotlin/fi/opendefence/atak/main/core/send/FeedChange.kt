@@ -36,7 +36,7 @@ data class ContentChange(
 )
 
 /**
- * TAK Server's feed change notice, a `t-x-m-c` CoT, as ODMain reads it (owner decision 3): the feed's name, who made the
+ * TAK Server's feed change notice, a `t-x-m-c` CoT, as ODMain reads it: the feed's name, who made the
  * change, and each item's change. A display hint only: it labels Inbox rows and confirms my own sends, and never alerts,
  * grants trust or editing, creates, moves or deletes anything. Any group member can probably forge one.
  */
@@ -49,7 +49,7 @@ data class FeedChange(
 /**
  * Reads `t-x-m-c` strictly, with an allow-list: `<mission type='CHANGE' tool='public' name=…>` holding one
  * `<MissionChanges>` of 1 to [MAX_CHANGES] `<MissionChange>` elements, each an `ADD_CONTENT` or `REMOVE_CONTENT` of a
- * map item's uid or of a file, which is skipped and never read (design D7). Unknown attributes and elements are ignored
+ * map item's uid or of a file, which is skipped and never read. Unknown attributes and elements are ignored
  * and never copied; a known one malformed, missing or given twice gives null for the whole notice, as does a change
  * naming both a file and an item, or more than [MAX_CHILDREN] elements on a level it reads. It never throws. Fixtures
  * are in `contract/feed-change/`.

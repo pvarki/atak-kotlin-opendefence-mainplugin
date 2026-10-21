@@ -26,8 +26,8 @@ import fi.opendefence.atak.main.core.relevance.lifetimeMs
 
 /**
  * The second label line of each ODMain point and plain area, `<age> ago[ · Stale] · <status>[ · <origin>]`, e.g.
- * `12 min ago · Local · sent to HQ by OPEMU1`, through `:core`'s one composer, mine and others', on this device only and
- * never sent (owner, 2026-10-18). Someone else's is by the author the Inbox resolves, or, when its copy names the roles
+ * `12 min ago · Local · sent to HQ by KILO-4`, through `:core`'s one composer, mine and others', on this device only and
+ * never sent. Someone else's is by the author the Inbox resolves, or, when its copy names the roles
  * it was sent to in `__odmain r`, sent to them by the copy's sender; in one of my feeds, also added by whoever first
  * added it there, as the feed's history read it, when that is someone else, e.g. `by ALFA-2, added by CP-1`. A plain
  * area's label, e.g. a firing area's, is its centre marker's. An APP-6D area gets none:
@@ -36,7 +36,7 @@ import fi.opendefence.atak.main.core.relevance.lifetimeMs
  * the only NOT SENT cue a line, a route or an APP-6D area has. ATAK draws a label in one colour and one size, so the
  * whole label takes the line's colour: amber while a mark of mine is NOT SENT or someone else's is not known to be in
  * a feed (Local), grey once an observation is stale, when its label also gives way first on a crowded map, else white.
- * Enemy marks age visibly (concept §5.1): hostile, unknown and neutral go stale after the lifetime the admin sets, a
+ * Enemy marks age visibly: hostile, unknown and neutral go stale after the lifetime the admin sets, a
  * day by default. ATAK has no supported way to fade the symbol itself, and keeps no summary across a restart, so the
  * lines go on again at start. Checked every half minute, and soon after my marks change, a feed notice comes, Data
  * Sync catches up or my feeds' history is read.

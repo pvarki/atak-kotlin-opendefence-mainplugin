@@ -22,8 +22,8 @@ class FeedHistoryTest {
         lon: Double? = null,
     ) = ChangeFacts(type, uid, creator, name, guid, "2026-10-18T$time", detailsType, callsign, lat = lat, lon = lon)
 
-    // The full history the local TAK 5.8 gave, newest first (round2/probe/10-changes-guid-full-A.json), as FeedAnswers
-    // reads it: a removal of a uid never in the feed by a made-up writer, the probe's adds and edits, and the creation.
+    // The full history the local TAK 5.8 gave, newest first, as FeedAnswers reads it: a removal of a uid never in the
+    // feed by a made-up writer, the probe's adds and edits, and the creation.
     private val probe =
         listOf(
             row("REMOVE_CONTENT", "odmain-probe-20261018T080841Z-never", "MADE-UP-UID", "08:09:06.212Z"),

@@ -4,9 +4,8 @@ import fi.opendefence.atak.main.core.inbox.Ground
 import fi.opendefence.atak.main.core.symbol.Identity
 
 /**
- * The field test's timings (plan S1.3, measured in S1.4 against concept §5.1), as lines told to [tell]: a kind, counts,
- * milliseconds and the via word only, never a uid, callsign, name, position, symbol or text. Nothing is shown to the
- * user.
+ * The field test's timings, as lines told to [tell]: a kind, counts, milliseconds and the via word only, never a uid,
+ * callsign, name, position, symbol or text. Nothing is shown to the user.
  *
  * - **Placing.** A round starts at the toolbar tap that opens the Enemy or Friendly popup ([start]), that tap its first,
  *   and counts each [tap] on ODMain's controls and the map tap that places. The round's first new mark logs

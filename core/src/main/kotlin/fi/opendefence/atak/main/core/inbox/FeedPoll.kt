@@ -5,20 +5,19 @@ import fi.opendefence.atak.main.core.send.ListedFeed
 import fi.opendefence.atak.main.core.send.ReadOutcome
 
 /**
- * When ODMain reads feeds from the bound TAK server (owner rule O4), in the phone's monotonic milliseconds. The wiring
+ * When ODMain reads feeds from the bound TAK server, in the phone's monotonic milliseconds. The wiring
  * sends one read at a time on ServerWork's thread, ends a round at the first read whose outcome stops a round (no server,
  * no answer), and keeps per feed: `lastAt`, its last read whatever the outcome, so a failing feed waits its interval
  * too; `goodAt`, its last read that [isGood]; and `overCap`, set by a read over its cap at more than an hour and cleared
  * by a good one.
  *
- * - **T3**, each of my feeds' history: every [POLL_MS] while connected, in a round that reads those read [INBOX_MS] or
+ * - **History**, of each of my feeds: every [POLL_MS] while connected, in a round that reads those read [INBOX_MS] or
  *   more ago, and so on the Inbox opening; all of them on a reconnect, an interval of 0. At most [MAX_ROUND] a round ([due]), and only on a list at
  *   most [LISTED_MS] old ([listFresh]), so a feed TAK closed is not read on an old list for long.
- * - **T4**, the list: at most every [LIST_MS] ([listDue]) and on a reconnect. **T5**, the subscription checks: at most
+ * - **The feed list**: at most every [LIST_MS] ([listDue]) and on a reconnect. **The subscription checks**: at most
  *   [MAX_ROUND], right after a good list.
  * - **The window** ([secago]): 24 h for a feed's first read, later back to the last good read plus [OVERLAP_S], whose
- *   duplicates [FeedTimeline] drops. Past its cap, a read asks an hour next, and past it at an hour gives the gap up
- *   (R2-server-ops §5).
+ *   duplicates [FeedTimeline] drops. Past its cap, a read asks an hour next, and past it at an hour gives the gap up.
  */
 object FeedPoll {
     const val MAX_ROUND = 16
@@ -71,7 +70,7 @@ object FeedPoll {
         now: Long,
     ): Boolean = listedAt == null || now - listedAt !in 0 until LIST_MS
 
-    /** Whether the feed list read at [listedAt] may still name the feeds T3 reads at [now]. */
+    /** Whether the feed list read at [listedAt] may still name the feeds whose history is read at [now]. */
     fun listFresh(
         listedAt: Long?,
         now: Long,

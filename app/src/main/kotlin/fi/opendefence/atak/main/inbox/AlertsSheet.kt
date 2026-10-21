@@ -13,7 +13,7 @@ import fi.opendefence.atak.main.marker.Look
 import fi.opendefence.atak.main.send.DataSyncFeeds
 
 /**
- * The Alerts sheet (screen 15): Buzz, Banner or List only per category and per feed, as family segmented controls, and
+ * The Alerts sheet: Buzz, Banner or List only per category and per feed, as family segmented controls, and
  * Direct, for what is in no feed, below the feeds. A change applies at once and is saved in this device's local keys;
  * Done and Back only close. Turning close-enemy alerts down to List only asks once. The Inbox always lists everything,
  * whatever is set here.

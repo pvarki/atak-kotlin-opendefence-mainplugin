@@ -144,7 +144,7 @@ android {
         logger.warn("No takDebugKey* settings in local.properties: debug APKs get the Android debug key, which developer ATAK refuses")
     }
     buildTypes {
-        debug { matchingFallbacks += "sdk" } // takdev's devkit variants; which mode TPP builds in is unproven (D7)
+        debug { matchingFallbacks += "sdk" } // takdev's devkit variants; which mode TPP builds in is unproven
         release {
             // Unsigned: TAK.gov's TPP signs it.
             isMinifyEnabled = true
@@ -165,8 +165,8 @@ android {
 }
 
 // The merged manifest exports exactly the discovery stub and requests only VIBRATE, for the Inbox's close-enemy buzz
-// (owner, 2026-10-17; ATAK's process holds it already). Anything but an absent attribute or a literal false counts as
-// exported, so a resource reference cannot hide one.
+// (ATAK's process holds it already). Anything but an absent attribute or a literal false counts as exported, so a
+// resource reference cannot hide one.
 androidComponents.onVariants { variant ->
     val manifest = variant.artifacts.get(SingleArtifact.MERGED_MANIFEST)
     val checkSurface =

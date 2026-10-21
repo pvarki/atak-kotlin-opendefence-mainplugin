@@ -86,7 +86,7 @@ internal class Handoffs(
         return read(item)?.let { registry.destinationsFor(it, settings.atakRole()) }.orEmpty()
     }
 
-    /** Whether Send to… shows on [item] (RS1). One a live offer would take but for its uid is counted. */
+    /** Whether Send to… shows on [item]. One a live offer would take but for its uid is counted. */
     fun sendable(item: MapItem): Boolean {
         val mark = read(item) ?: return false
         if (registry.refusesUid(mark, settings.atakRole())) refusals.note("marks with a bad uid")

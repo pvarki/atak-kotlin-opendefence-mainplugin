@@ -42,8 +42,8 @@ import fi.opendefence.atak.main.send.DataSyncFeeds
 import com.atakmap.android.maps.Shape as MapShape
 
 /**
- * The card at the bottom of the map after a row, tile, timeline change or banner tap, for an item of any kind
- * (FEEDS-SEND-TO screen 14): its row's words, a Received item's source, what became of it and when; who wrote it, and
+ * The card at the bottom of the map after a row, tile, timeline change or banner tap, for an item of any kind:
+ * its row's words, a Received item's source, what became of it and when; who wrote it, and
  * who sent it, first added it to its feed and changed it last; its description, the DTG muted, [ItemCard.LINES] lines
  * until a tap shows all, plain text with no links; and the feed history this phone holds of it, which opens that
  * timeline at it. What is under its row's words scrolls when the card would not fit the map. The map fits me and the

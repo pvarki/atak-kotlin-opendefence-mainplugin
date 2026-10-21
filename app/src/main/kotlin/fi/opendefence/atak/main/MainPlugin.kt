@@ -278,7 +278,7 @@ class MainPlugin(
         watcher.start()
     }
 
-    // The thumb bar (owner, 2026-10-21): Friendly, Observations and the Inbox, each named and drawn as its toolbar
+    // The thumb bar: Friendly, Observations and the Inbox, each named and drawn as its toolbar
     // button and doing what it does, with the Inbox's badge; then the family plugins' buttons (contract/IN-ATAK.md).
     private fun startBar(
         settings: Settings,

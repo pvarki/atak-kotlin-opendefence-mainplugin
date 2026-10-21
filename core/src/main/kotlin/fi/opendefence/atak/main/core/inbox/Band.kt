@@ -5,7 +5,7 @@ enum class Band {
     /** Under [CLOSE_IN] from me. */
     CLOSE,
 
-    /** Within my radius (owner question 5). */
+    /** Within my radius. */
     NEAR,
 
     /** In my unit's area. */

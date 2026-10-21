@@ -93,7 +93,7 @@ object TimelineHours {
     ): Int = log.entries.filter { it.at >= since }.sumOf { it.count }
 
     /**
-     * The Direct timeline (design §2.5): [log]'s entries and gaps of the 24 h before [now], newest first, under the local
+     * The Direct timeline: [log]'s entries and gaps of the 24 h before [now], newest first, under the local
      * hours they, or the gaps' ends, fall in; last, when this phone began to watch, if within those 24 h.
      */
     fun direct(

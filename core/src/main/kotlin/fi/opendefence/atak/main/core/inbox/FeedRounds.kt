@@ -7,19 +7,19 @@ import fi.opendefence.atak.main.core.send.HistoryPage
 import fi.opendefence.atak.main.core.send.ListedFeed
 import fi.opendefence.atak.main.core.send.ReadOutcome
 
-/** The next read of a round, for `:app` to send (FEEDS-SEND-TO.md). */
+/** The next read of a round, for `:app` to send. */
 sealed class FeedCall {
-    /** T4, the open feed list, checked against the [known] feeds' lookalikes. */
+    /** The open feed list, checked against the [known] feeds' lookalikes. */
     class Listing(
         val known: Set<String>,
     ) : FeedCall()
 
-    /** T5, whether this device subscribes to [feed]. */
+    /** Whether this device subscribes to [feed]. */
     class Check(
         val feed: ListedFeed,
     ) : FeedCall()
 
-    /** T3, [feed]'s history over the last [secago] seconds. */
+    /** [feed]'s history over the last [secago] seconds. */
     class History(
         val feed: ListedFeed,
         val secago: Long,
@@ -27,15 +27,15 @@ sealed class FeedCall {
 }
 
 /**
- * When [mine] is read (owner rule O4), one read at a time: [next] names each read for `:app` to send, and [listed],
+ * When [mine] is read, one read at a time: [next] names each read for `:app` to send, and [listed],
  * [checked] and [history] take how it went.
  *
  * - **Rounds:** a timed one [FeedPoll.POLL_MS] apart while connected ([tick]), reading the feeds read
  *   [FeedPoll.INBOX_MS] or more ago, so a read that ended late in one round is in the next, and every feed after a
  *   reconnect, ATAK's start too; one when the Inbox opens ([opened]) and when a notice names a listed feed ([noticed]). One asked
  *   for during a round runs after it, unless a read found no server or no answer: then the next timed round retries.
- * - **A round:** the open feed list (T4) when due; right after a good one, the subscription checks (T5); then the
- *   histories due (T3). It reads [local], this phone's word on my feeds, once.
+ * - **A round:** the open feed list when due; right after a good one, the subscription checks; then the
+ *   histories due. It reads [local], this phone's word on my feeds, once.
  *
  * `now` is the phone's monotonic time and `wall` epoch time, both in milliseconds. Map thread only.
  */

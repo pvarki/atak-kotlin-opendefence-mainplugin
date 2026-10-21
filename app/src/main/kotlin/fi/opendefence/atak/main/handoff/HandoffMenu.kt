@@ -13,7 +13,7 @@ import gov.tak.api.widgets.IMapMenuButtonWidget
 import gov.tak.platform.commons.graphics.Icon
 
 /**
- * ODMain's buttons on ATAK's radial menu (RS1): Send to…, the usual share sign, on every item Send to… shows
+ * ODMain's buttons on ATAK's radial menu: Send to…, the usual share sign, on every item Send to… shows
  * ([Handoffs.sendable]), and ODMain's own icon on a mark of mine ([mine]) alone. On anything else the radial is exactly
  * ATAK's, and while draw mode, the pen or an ODMain sheet has the screen it gets neither. A button only opens: a tap
  * hides the menu, then opens the card on my mark ([open]) or Send to… on the item ([sendTo]), found again by its uid.

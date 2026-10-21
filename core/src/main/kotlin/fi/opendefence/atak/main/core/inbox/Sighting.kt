@@ -42,7 +42,7 @@ data class Sighting(
 ) {
     val shape: Shape get() = Shape(points, closed)
 
-    /** Hostile or unknown: what the Inbox counts (owner question 4). */
+    /** Hostile or unknown: what the Inbox counts. */
     val enemy: Boolean get() = identity == Identity.HOSTILE || identity == Identity.UNKNOWN
 
     /** The earlier of when it was observed and received, so a clock ahead on the sender can never keep it fresh. */

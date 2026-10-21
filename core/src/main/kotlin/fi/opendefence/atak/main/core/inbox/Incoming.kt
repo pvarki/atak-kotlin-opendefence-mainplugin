@@ -3,7 +3,7 @@ package fi.opendefence.atak.main.core.inbox
 import fi.opendefence.atak.main.core.item.isCotType
 
 /**
- * What may arrive in the Inbox as a mark someone placed (design §3.1), checked on ATAK's event thread before anything
+ * What may arrive in the Inbox as a mark someone placed, checked on ATAK's event thread before anything
  * is copied: an `a-` point a person placed, not a machine (its `how` is not `m-*`); a drawing `u-d-*`, a route `b-m-r`,
  * a map point `b-m-p-*` or a CASEVAC 9-line `b-r-f-h-c`. Never chat, an alarm, a file transfer, an image, a task `t-*`,
  * a `y-*` answer, a machine track or any other type. A device's position is an `a-` point too: `:app` tells it apart

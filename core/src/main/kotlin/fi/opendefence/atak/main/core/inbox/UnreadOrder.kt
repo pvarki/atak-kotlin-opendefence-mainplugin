@@ -51,7 +51,7 @@ sealed interface Unread {
 }
 
 /**
- * The NEW strip (design §2.2): [count], the badge's number; the first [tiles] of what it counts; then the catch-up
+ * The NEW strip: [count], the badge's number; the first [tiles] of what it counts; then the catch-up
  * fold's tile while [fold]; and [more], the rest, behind '+n' in the last place.
  */
 data class Strip(
@@ -62,7 +62,7 @@ data class Strip(
 )
 
 /**
- * The order of what is unread across every kind (design §3.3): unread close enemies first, then the newest; ties keep
+ * The order of what is unread across every kind: unread close enemies first, then the newest; ties keep
  * the Inbox's own order, then Received's, then FOR YOU's. The NEW strip and the badge take [badged]; the card's Next
  * and the pill take [unread]. Each key counts once: a band's row before Received's. Map thread only.
  */

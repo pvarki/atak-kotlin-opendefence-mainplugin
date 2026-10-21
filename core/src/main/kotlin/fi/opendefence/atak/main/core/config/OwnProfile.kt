@@ -28,7 +28,7 @@ enum class Fit {
     FOREIGN,
 }
 
-/** How a publish to ODMain's profile ended (ADMIN-CONFIG.md B4, B7). */
+/** How a publish to ODMain's profile ended. */
 enum class Published {
     /** Written, and the server's download holds it. */
     LIVE,
@@ -62,7 +62,7 @@ enum class Published {
 }
 
 /**
- * ODMain's own TAK tool profile, which carries the published setup to every phone (ADMIN-CONFIG.md B2-B4). TAK's write
+ * ODMain's own TAK tool profile, which carries the published setup to every phone. TAK's write
  * calls pick a profile by its number, not its name, so ODMain reads its own profile by name and checks it before each
  * write, and deletes only its own file, by numbers from its own profile's files list.
  */

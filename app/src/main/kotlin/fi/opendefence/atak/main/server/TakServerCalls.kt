@@ -1,4 +1,4 @@
-// Android marks its Apache client deprecated, and TakHttpClient.execute takes nothing else (ADMIN-CONFIG.md B3).
+// Android marks its Apache client deprecated, and TakHttpClient.execute takes nothing else.
 @file:Suppress("DEPRECATION")
 
 package fi.opendefence.atak.main.server
@@ -33,8 +33,8 @@ import java.io.IOException
 import java.net.URLEncoder
 
 /**
- * ODMain's calls to the TAK server: the only class allowed ATAK's TAK HTTP client (gradle/class-scan-exceptions-app.txt;
- * ADMIN-CONFIG.md B3 and B8). It presents the user's TAK certificate, as TAK's own pages and Data Sync do.
+ * ODMain's calls to the TAK server: the only class allowed ATAK's TAK HTTP client
+ * (gradle/class-scan-exceptions-app.txt). It presents the user's TAK certificate, as TAK's own pages and Data Sync do.
  * - Fixed operations on constant paths, to the bound server only ([BoundServer]), over https. No parameter is a URL, a
  *   host or a name; the only path parts a parameter gives are a [ListedFeed]'s canonical UUID and 1 to 86400 seconds.
  *   The base is always [HTTPS] and no request header is ever read: ATAK's execute sets the stored server password as a
@@ -42,7 +42,7 @@ import java.net.URLEncoder
  * - Every request: redirects off, the one-argument execute, a deadline for the whole exchange, the answer read up to
  *   a cap and aborted past it, all closed and shut down.
  * - Writes only in [publish], for an admin, to ODMain's own profile after checking it.
- * - Reads feeds, for any user, GET only (owner decision O2, FEEDS-SEND-TO.md T3-T5): the open feed list
+ * - Reads feeds, for any user, GET only: the open feed list
  *   ([readableFeeds]), and for a feed that list gave on the bound server its change history ([feedChanges]) and
  *   whether this device subscribes to it ([isSubscribed]). :core checks the answers, which FeedAnswers reads.
  * - Synchronous: on [ServerWork]'s thread only. Nothing it sends or reads is logged, only counts; each write is, as an
@@ -94,7 +94,7 @@ internal class TakServerCalls(
     )
 
     /**
-     * T4: the open public feeds this user's groups reach, checked against the [known] feeds' lookalikes:
+     * The open public feeds this user's groups reach, checked against the [known] feeds' lookalikes:
      * `GET /api/missions?passwordProtected=false&defaultRole=true&tool=public`. The only source of a [ListedFeed].
      */
     fun readableFeeds(known: Set<String>): FeedRead<FeedDirectory> {
@@ -108,7 +108,10 @@ internal class TakServerCalls(
         return read
     }
 
-    /** T3: [feed]'s changes over the last [secago] seconds, `GET /api/missions/guid/{uuid}/changes?squashed=false&secago={1..86400}`. */
+    /**
+     * [feed]'s changes over the last [secago] seconds,
+     * `GET /api/missions/guid/{uuid}/changes?squashed=false&secago={1..86400}`.
+     */
     fun feedChanges(
         feed: ListedFeed,
         secago: Long,
@@ -124,7 +127,7 @@ internal class TakServerCalls(
     }
 
     /**
-     * T5: whether this device subscribes to [feed], `GET /api/missions/guid/{uuid}/subscriptions`. The subscribers' uids
+     * Whether this device subscribes to [feed], `GET /api/missions/guid/{uuid}/subscriptions`. The subscribers' uids
      * are compared with this device's, then dropped: never kept or logged.
      */
     fun isSubscribed(feed: ListedFeed): FeedRead<Boolean> {
@@ -184,7 +187,7 @@ internal class TakServerCalls(
     }
 
     /**
-     * For an admin, [setup] as the newest file of ODMain's own profile (ADMIN-CONFIG.md B4). A fresh isAdmin first;
+     * For an admin, [setup] as the newest file of ODMain's own profile. A fresh isAdmin first;
      * then ODMain's profile by name, created the first time, repaired once if a field is off, and checked before any
      * write; the upload; ODMain's own older copies deleted, by ids from the profile's own files list; and the download
      * any phone gets, read back for the caller to confirm.
@@ -381,7 +384,7 @@ internal class TakServerCalls(
         const val FILES = "$PROFILE/files"
         const val FILE = "$PROFILE/file"
 
-        // The feed reads (FEEDS-SEND-TO.md T3-T5): only these, by guid, never by name.
+        // The feed reads: only these, by guid, never by name.
         const val READABLE_FEEDS = "/api/missions?passwordProtected=false&defaultRole=true&tool=public"
         const val FEED = "/api/missions/guid/"
         const val CHANGES = "/changes?squashed=false&secago="

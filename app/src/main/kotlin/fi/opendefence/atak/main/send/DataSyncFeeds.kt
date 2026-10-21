@@ -10,9 +10,9 @@ import fi.opendefence.atak.main.core.send.TimelineLink
 /**
  * The feeds Data Sync lets this user write, as it lists them among ATAK's contacts: one contact per subscribed feed
  * whose role can write, with an IP connector whose send intent is exactly Data Sync's SEND_TO_MISSION. Read in-process
- * and never cached (owner decision 5); names and uids are checked by `:core`'s Feed, and a contact that fails is left out.
- * Only Data Sync's own documented intents go out, with the extras its receiver reads (research, Data Sync 3.7.4);
- * SHOW_TIMELINE's are those of Data Sync's own calls to it (design D6).
+ * and never cached; names and uids are checked by `:core`'s Feed, and a contact that fails is left out.
+ * Only Data Sync's own documented intents go out, with the extras its receiver reads (Data Sync 3.7.4);
+ * SHOW_TIMELINE's are those of Data Sync's own calls to it.
  */
 internal object DataSyncFeeds {
     /** Data Sync's own action on each of its feed contacts, as ATAK's contact list sends it. */

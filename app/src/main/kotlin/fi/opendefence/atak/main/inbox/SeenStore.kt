@@ -16,7 +16,7 @@ import java.util.concurrent.ThreadFactory
 import java.util.concurrent.TimeUnit
 
 /**
- * The seen log (owner rule O8, decision D-B) in ATAK's private files, `odmain/seen.txt`: read back once, strictly, at
+ * The seen log in ATAK's private files, `odmain/seen.txt`: read back once, strictly, at
  * start ([SeenLogText]), the lines it left out AUDIT-counted; written when it changed, at most every [EVERY_MS], at
  * least every [AWAKE_MS], so its time tells when ODMain last ran, and at stop, which waits up to [STOP_MS] for it. The
  * text is built on the map's thread; one writer thread puts it aside and renames it into place. A log that cannot be

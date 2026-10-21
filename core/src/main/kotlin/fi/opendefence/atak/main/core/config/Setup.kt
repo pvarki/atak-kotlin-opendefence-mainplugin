@@ -14,7 +14,7 @@ data class SetupMeta(
     val version: Long,
     /** Epoch seconds. */
     val published: Long,
-    /** The callsign the publisher wrote in: unverified until signing (S0-3). */
+    /** The callsign the publisher wrote in: unverified until setups are signed. */
     val publisher: String,
     /** Made at the first publish and kept by every later one, so the list stays the same setup. */
     val setupId: String,
@@ -53,7 +53,7 @@ class Setup(
     val meta: SetupMeta?,
     /** Hours until someone else's observation is stale, on every phone that uses this setup. */
     val staleHours: Int = STALE_HOURS_DEFAULT,
-    /** Each unit's usual targets for Send to… (owner decision 2); none by default. */
+    /** Each unit's usual targets for Send to…; none by default. */
     val sendTo: SendTo = SendTo.NONE,
 ) {
     init {

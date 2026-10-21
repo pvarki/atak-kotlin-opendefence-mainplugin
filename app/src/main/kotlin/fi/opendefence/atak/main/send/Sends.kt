@@ -26,7 +26,7 @@ import fi.opendefence.atak.main.core.symbol.Identity
 import fi.opendefence.atak.main.marker.MarkerEngine
 
 /**
- * Where my marks, and anyone's item Send to… shows (RS3), go, decided at the tap (owner decisions 1, 2 and 7): a feed,
+ * Where my marks, and anyone's item Send to… shows, go, decided at the tap: a feed,
  * through Data Sync's own SEND_TO_MISSION as ATAK's contact list sends it, or an ATAK role, to the phones holding it that
  * are online now. Every target is read again when asked, never cached: Data Sync's writable feeds, the role contacts
  * online, and the admin's usual targets. One target per send. On the map's thread; logs carry counts only, never

@@ -66,7 +66,7 @@ data class SeenGap(
 }
 
 /**
- * The seen log (owner decision D-B): what TAK Server cannot give and a restart must not lose. Those are the marks others
+ * The seen log: what TAK Server cannot give and a restart must not lose. Those are the marks others
  * sent that reached this phone directly, not through a feed, for the last 24 h, with their read state, title and
  * author. Feed timelines come from the server's history alone and are never kept here. It never sends or fetches
  * anything; [SeenLogText] writes it down. Map thread only.

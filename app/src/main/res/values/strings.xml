@@ -358,7 +358,7 @@
         <item quantity="other">%1$d d</item>
     </plurals>
     <string name="not_sent">NOT SENT</string>
-    <!-- A mark's second label line on the map, "12 min ago · Stale · Local · sent to HQ by OPEMU1"; "by" is R.string.by. -->
+    <!-- A mark's second label line on the map, "12 min ago · Stale · Local · sent to HQ by KILO-4"; "by" is R.string.by. -->
     <string name="label_ago">%1$s ago</string>
     <string name="label_stale">Stale</string>
     <string name="label_sent_to">Sent to %1$s</string>
@@ -439,7 +439,7 @@
     <string name="inbox_buzz_on">Buzz on</string>
     <string name="inbox_back">‹ Back</string>
     <string name="inbox_next">Next · %1$d</string>
-    <!-- The Inbox card: "RECON · new 12:09 · 4 min", then "by ALFA-2 · 2J · sent by OPEMU1 · added by CP-1". -->
+    <!-- The Inbox card: "RECON · new 12:09 · 4 min", then "by ALFA-2 · 2J · sent by KILO-4 · added by CP-1". -->
     <string name="inbox_card_new">new %1$s</string>
     <string name="inbox_card_changed">changed %1$s</string>
     <string name="inbox_card_removed">removed %1$s</string>
@@ -519,7 +519,7 @@
     </plurals>
     <string name="inbox_new_in">new in %1$s</string>
     <string name="inbox_changed_in">changed in %1$s</string>
-    <!-- Received's last row in the Inbox, and the All received sheet it opens (owner rule O5). -->
+    <!-- Received's last row in the Inbox, and the All received sheet it opens. -->
     <string name="received_all">All received · %1$d  ›</string>
     <string name="received_title">All received</string>
     <string name="received_kind_all">All</string>

@@ -7,7 +7,7 @@ import android.widget.LinearLayout
 import fi.opendefence.atak.main.R
 
 /**
- * A mark of mine in a feed Data Sync no longer lists as writable (screen 11): its owner keeps it up to date, and
+ * A mark of mine in a feed Data Sync no longer lists as writable: its owner keeps it up to date, and
  * nothing here changes it, so this phone never quietly differs from the feed. [copy], when given, offers Edit a copy:
  * a new mark, only here, with the same content.
  */

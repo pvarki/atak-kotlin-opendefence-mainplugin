@@ -8,7 +8,7 @@ enum class Chip {
     /** Opens Send to…. */
     SEND_TO,
 
-    /** Sends straight to the usual target (owner decision 1): last, and the strongest. */
+    /** Sends straight to the usual target: last, and the strongest. */
     USUAL,
 
     /** Sends to the same feed again, after no notice came. */
@@ -28,7 +28,7 @@ data class ChipState(
  * The card after Place, in the dock: it follows the mark placed last and says where it stands. A single-threaded state
  * machine on monotonic milliseconds (uptime): `:app` tells it what happens and draws it while [showing], with [chips].
  * It never times out while its mark is on its way or not sent; once the mark is settled it leaves after [SETTLED_MS].
- * ✕ only closes it: a point or a plain area not sent keeps its yellow NOT SENT label on the map (owner, 2026-10-18); a
+ * ✕ only closes it: a point or a plain area not sent keeps its yellow NOT SENT label on the map; a
  * line, a route or an APP-6D area has no such label, so after ✕ nothing on the map says it is not sent. Its chips
  * ignore taps for [GUARD_MS] after it appears or changes, and after a sheet closes, and are spent at the first tap
  * until then.
@@ -132,7 +132,7 @@ class MarkCard {
         const val PUT_BACK_MS = 2 * 60_000L
 
         /**
-         * The chips for [mark], in the owner's order, Undo · Edit · Send to… · the usual target, with [access] read at
+         * The chips for [mark], in this order, Undo · Edit · Send to… · the usual target, with [access] read at
          * the tap, the card's [usual] row (from [SendSheet]), whether Put back is offered, and whether its removal is
          * overdue (then its feed may still have it).
          */

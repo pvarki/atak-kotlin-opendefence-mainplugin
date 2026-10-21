@@ -18,7 +18,7 @@ import fi.opendefence.atak.main.marker.UnitPicker
 import fi.opendefence.atak.main.send.DataSyncFeeds
 
 /**
- * Each unit's usual targets (owner decision 2), published with the setup under `odmain_send_to`: a line per unit, or
+ * Each unit's usual targets, published with the setup under `odmain_send_to`: a line per unit, or
  * for every unit, naming a feed or an ATAK role. A unit's first line is its usual target, the next its alternative; a
  * unit without lines takes its nearest parent's. Add a line, or take one out; each change is one Undo step in the
  * admin's draft ([AdminDraft]). It is a page of the admin [pane]; the pickers open as sheets over it.

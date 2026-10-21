@@ -65,7 +65,7 @@ data class UnitTarget(
 }
 
 /**
- * Each unit's usual targets, which the admin publishes with the setup under `odmain_send_to` (owner decision 2), one
+ * Each unit's usual targets, which the admin publishes with the setup under `odmain_send_to`, one
  * `<unit id or *>|feed|<name>` or `<unit id or *>|role|<role>` per line, in the admin's order: a unit's first is its
  * usual target, the next its alternative, and its feeds list first in Send to….
  */

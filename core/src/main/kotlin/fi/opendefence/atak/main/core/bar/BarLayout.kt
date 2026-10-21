@@ -3,7 +3,7 @@ package fi.opendefence.atak.main.core.bar
 import fi.opendefence.atak.main.core.inbox.BadgeCount
 
 /**
- * Where the thumb bar and the cards above it go on the map, in dp from the map's edges (owner, 2026-10-21). [rail] is a
+ * Where the thumb bar and the cards above it go on the map, in dp from the map's edges. [rail] is a
  * column at the right edge, on a phone on its side; otherwise the bar is a row at the bottom. With no bar, its size is
  * 0 and the cards keep the place they had before it.
  */
@@ -26,24 +26,25 @@ data class BarPlace(
 )
 
 /**
- * The thumb bar's layout (owner, 2026-10-21). Upright, the bar is a floating row as wide as the map less 16 dp each
+ * The thumb bar's layout. Upright, the bar is a floating row as wide as the map less 16 dp each
  * side, 64 dp tall. It sits as low as ATAK's own widgets allow: just above the scale bar, or above the self box while
  * ATAK draws that in the bottom-right corner. On its side, it is a rail at the right edge at the same height, under ATAK's
  * toolbar band while it fits there; the cards are centred in the room beside it. A button is never shorter than 44 dp
  * nor than its own content, so its icon and name are never cut, and the bar never sits lower than ATAK's widgets.
  *
- * Measured on emulator-5590 (1080 × 2400, 420 dpi) and on the A35 profile (1080 × 2340, 450 dpi, font 1.15):
+ * Measured on an emulator (1080 × 2400, 420 dpi) and on a phone profile (1080 × 2340, 450 dpi, font 1.15):
  * - the self box in the corner is 58 dp tall at both font sizes, with its 4 lines (callsign, position, altitude and
  *   heading, speed and accuracy);
  * - with the self box in the corner, ATAK draws no server icon there, with a TCP server connection up or refused;
- * - the scale bar is 14 dp tall, and ATAK's server icon in the bottom-right corner 20 dp (the A35, `bottom_bar`);
+ * - the scale bar is 14 dp tall, and ATAK's server icon in the bottom-right corner 20 dp (on the 450 dpi phone,
+ *   `bottom_bar`);
  * - ATAK's bottom bar (`bottom_bar`) lies outside the map, which ends above it.
  *
  * Not covered: a self box of more lines, and ATAK's corner widgets lifted about 24 dp above the handle of an ATAK pane
  * open under the map; the bar covers their top edge then.
  */
 object BarLayout {
-    /** At most this many buttons (owner, 2026-10-21). */
+    /** At most this many buttons. */
     const val MAX_BUTTONS = 5
 
     /** The band at the top of the map that ATAK's toolbar takes. */

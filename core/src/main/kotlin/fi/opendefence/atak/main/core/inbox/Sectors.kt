@@ -35,9 +35,9 @@ data class Picture(
 }
 
 /**
- * Which sub-unit's sector each report lies in, decided per report (owner question 6): inside a Friendly area of
+ * Which sub-unit's sector each report lies in, decided per report: inside a Friendly area of
  * operations drawn for a sub-unit; else the sub-unit with a Friendly mark nearest to it within [MARK_REACH]; else the
- * sub-unit above the unit that reported it; else No sector. S3 puts Plan's boundaries in as the first rule.
+ * sub-unit above the unit that reported it; else No sector. Unit boundaries, once ODMain has them, will come first.
  */
 object Sectors {
     const val MARK_REACH = 3_000.0

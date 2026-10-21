@@ -78,7 +78,7 @@ class FeedTags(
     }
 
     /**
-     * What the label of someone else's item [uid] says (owner, 2026-10-18): its feed while the latest notice or my
+     * What the label of someone else's item [uid] says: its feed while the latest notice or my
      * feeds' history has it there, where a removal takes it out of its own feed only; in a feed, unnamed, when Data
      * Sync's catch-up fetched it since; else LOCAL, not known to be in a feed.
      */

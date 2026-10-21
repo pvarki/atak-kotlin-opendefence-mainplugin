@@ -6,7 +6,7 @@ import fi.opendefence.atak.main.core.send.HistoryPage
 import fi.opendefence.atak.main.core.send.HistoryRow
 
 /**
- * One of my feeds' server history in memory (owner decision D-A): its [rows], newest first, as of the last good read
+ * One of my feeds' server history in memory: its [rows], newest first, as of the last good read
  * at [asOf], and those not yet read, [unread]. The rows hold every change [from] a time on: 24 h before [asOf]
  * ([whole]), or later when TAK had more than a read takes or a read went over its cap ("Since 18:42"). Its [files]
  * are the server times of its files' changes since then, newest first, at most [FeedHistory.MAX_ROWS]: never unread.
@@ -39,7 +39,7 @@ data class FeedTimeline(
          * unread unless its key was there. Never unread: a removal, a row this device ([self]) made, or one whose item a
          * live notice already put in the Inbox ([noticed] uids). [since] is [SeenLog.savedAt] for the feeds the first
          * list after a start found mine, so what changed while ATAK was off arrives unread; null for a feed found mine
-         * later (O4).
+         * later.
          */
         fun of(
             old: FeedTimeline?,

@@ -8,7 +8,7 @@ import org.json.JSONException
 import org.json.JSONObject
 
 /**
- * TAK's profile API answers, `{"data": …}`, read into plain facts for :core to judge (ADMIN-CONFIG.md B3). The bodies
+ * TAK's profile API answers, `{"data": …}`, read into plain facts for :core to judge. The bodies
  * are untrusted and already capped, and org.json reads one only once JsonDepth found it shallow; anything not as
  * expected reads as null.
  */

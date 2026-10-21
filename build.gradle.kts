@@ -206,8 +206,7 @@ class ClassScanRules(
     private val internalName = Regex("[\\w/\$]*") // java/lang/String; a tab or a dot fails to parse
 
     // The rules no edit of the file may drop, and no exception may lift: dynamic code, the members of ATAK's TAK client
-    // that stay refused where the client is lifted (owner decision D2, 2026-10-17), and ATAK's stored TAK server
-    // passwords (owner default, 2026-10-17).
+    // that stay refused where the client is lifted, and ATAK's stored TAK server passwords.
     val pinned =
         listOf("package java/lang/reflect/", "package dalvik/system/", "class java/lang/ClassLoader") +
             listOf("addBasicAuthentication", "AddBasicAuthentication", "setGlobalHttpPermissiveMode", "GetHttpClient")

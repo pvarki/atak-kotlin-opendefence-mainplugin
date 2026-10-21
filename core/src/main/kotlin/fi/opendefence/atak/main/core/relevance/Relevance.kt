@@ -14,7 +14,7 @@ enum class Freshness {
     STALE,
 }
 
-/** Hours until an enemy observation is stale, unless the published setup sets other (owner, 2026-10-17). */
+/** Hours until an enemy observation is stale, unless the published setup sets other. */
 const val STALE_HOURS_DEFAULT = 24
 
 /** The stale hours a setup may set: an hour to 30 days. */

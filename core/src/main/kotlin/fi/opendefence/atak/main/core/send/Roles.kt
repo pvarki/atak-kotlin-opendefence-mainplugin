@@ -2,8 +2,8 @@ package fi.opendefence.atak.main.core.send
 
 /**
  * ATAK's own roles, as ATAK 5.6 names them, that Send to… offers and the admin may name, in Send to…'s order, HQ first.
- * A role a contact claims comes from the network, so only these are recorded (owner decision 7). Not Team Member: it is
- * ATAK's default role, so a send to it reaches nearly every phone (owner decision 9).
+ * A role a contact claims comes from the network, so only these are recorded. Not Team Member: it is
+ * ATAK's default role, so a send to it reaches nearly every phone.
  */
 object Roles {
     val ATAK = listOf("HQ", "Team Lead", "Forward Observer", "RTO", "Sniper", "Medic", "K9")

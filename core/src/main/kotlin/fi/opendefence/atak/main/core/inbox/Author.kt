@@ -20,7 +20,7 @@ data class AuthorFacts(
     /** ATAK's `parent_uid` and `parent_callsign`: a feed point's last publisher, as Data Sync rewrites them. */
     val parentUid: String? = null,
     val parentCallsign: String? = null,
-    /** The creator uid of the earliest add to its feed that TAK Server's history (T3) knows. */
+    /** The creator uid of the earliest add to its feed that TAK Server's history knows. */
     val firstAdder: String? = null,
     /** The creator uid of its latest change, as the latest notice names it. */
     val lastChanger: String? = null,
@@ -54,7 +54,7 @@ data class Author(
         const val MAX_NAME = 64
 
         /**
-         * The author by the first rule that holds (FEEDS-SEND-TO.md screen 14): mine is "you"; then the owner; then a line, an area
+         * The author by the first rule that holds: mine is "you"; then the owner; then a line, an area
          * or a route, or a point not from a feed, by its parent; a feed point by its first adder, else "published by"
          * its parent, whom Data Sync rewrites at every publish; else no "by". A device is named by its contact, else by
          * `parent_callsign` when it is the parent, else "unknown". A uid [isUid] refuses counts as none. Then who first

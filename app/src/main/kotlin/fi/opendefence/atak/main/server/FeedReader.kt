@@ -18,7 +18,7 @@ import fi.opendefence.atak.main.core.send.ReadOutcome
 import fi.opendefence.atak.main.send.DataSyncFeeds
 
 /**
- * Reads my feeds from the bound TAK server (owner rules O3 and O4): [FeedRounds] names each read, which runs on
+ * Reads my feeds from the bound TAK server: [FeedRounds] names each read, which runs on
  * [ServerWork], one at a time; each next one is asked for on the map's thread. A tick every 15 s tells it whether a
  * server is connected; the Inbox opening and TAK's change notices ask for a round. No server listener, as in SetupSync:
  * ATAK hands its listeners a server's stored passwords. Logs counts only.
@@ -92,7 +92,7 @@ internal class FeedReader(
         }
     }
 
-    /** TAK's change notice from [server] named [feed]: a listed feed is read early (decision D-A). */
+    /** TAK's change notice from [server] named [feed]: a listed feed is read early. */
     fun noticed(
         feed: String,
         server: String,

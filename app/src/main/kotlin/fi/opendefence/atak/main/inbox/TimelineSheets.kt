@@ -29,7 +29,7 @@ import fi.opendefence.atak.main.server.FeedReader
 import fi.opendefence.atak.main.core.relevance.age as ageOf
 
 /**
- * Timelines (owner rule R5, decisions D-A and D-B): the Inbox's row that opens them; the list of my feeds, then Direct,
+ * Timelines: the Inbox's row that opens them; the list of my feeds, then Direct,
  * the others listed folded under them; one feed's last 24 h from TAK Server's history, or Direct's from the seen log,
  * on a sheet over the list, newest first under the phone's hours, an hour's files' changes counted on one muted line. A
  * change's row opens its item's card, on the map or where its history last put it; a removal's row, and one with nothing
@@ -237,7 +237,7 @@ internal class TimelineSheets(
         sheet(state.feed.name, rows, addHours(rows, hours, midnight, state, focus), fullHistory(state.feed))
     }
 
-    // 'Full history in Data Sync', of [feed]: only where Data Sync is loaded, never on developer ATAK (design D6).
+    // 'Full history in Data Sync', of [feed]: only where Data Sync is loaded, never on developer ATAK.
     private fun fullHistory(feed: ListedFeed): View? {
         if (!DataSyncFeeds.loaded()) return null
         val words = context.getString(R.string.timeline_data_sync)
@@ -246,7 +246,7 @@ internal class TimelineSheets(
     }
 
     /**
-     * Direct's timeline (design §2.5): what came straight to this phone in the last 24 h, as the seen log holds it, when
+     * Direct's timeline: what came straight to this phone in the last 24 h, as the seen log holds it, when
      * ODMain did not run or no TAK server was connected, and since when it watches. Shown, its entries are read, their
      * dots still on it: in Received too, as one read state.
      */

@@ -51,7 +51,7 @@ data class Post(
     val sidc: String? = null,
     /** The uid of a mark to fly to. */
     val target: String? = null,
-    /** Interrupts when it needs me (owner question 3). */
+    /** Interrupts when it needs me. */
     val urgent: Boolean = false,
     /** How long it lives unless its source clears it first. */
     val ttlMs: Long = InboxPost.TTL_MAX_MS,

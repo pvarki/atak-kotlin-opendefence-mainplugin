@@ -11,7 +11,7 @@ import fi.opendefence.atak.main.marker.MapDock
 import fi.opendefence.atak.main.marker.MarkerEngine
 
 /**
- * ODMain's thumb bar (owner, 2026-10-21): ODMain's tools within a thumb's reach, as a modern app's bottom bar rather than
+ * ODMain's thumb bar: ODMain's tools within a thumb's reach, as a modern app's bottom bar rather than
  * in ATAK's toolbar style, each an icon over its name. It is on the map at all times, except while draw mode, the pen,
  * the fire editor or a sheet has the screen ([busy]). Each button does what its toolbar button does, and the one whose
  * tool is open on the map shows in the accent colour. After ODMain's own come the family plugins' ([providers]). The

@@ -319,7 +319,7 @@ class ReceivedTest {
     @Test
     fun `a freehand line u-d-f-m lists from its lines' points`() {
         // ATAK 5.6 sends a freehand line as `u-d-f-m`, its event point at 0,0 and each line nested as a `u-d-f` event.
-        // The values are copied by hand from one captured on emulator-5590 (follow-up slice B), as `:core` reads no CoT.
+        // The values are copied by hand from one captured on an emulator, as `:core` reads no CoT.
         // That `:app`'s reader takes these points from ATAK's map item, never the event's 0,0, is checked on the
         // emulator only.
         assertTrue(Incoming.isMark("u-d-f-m", "h-e"))

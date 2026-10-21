@@ -30,7 +30,7 @@ sealed interface LabelStatus {
 enum class Tone {
     WHITE,
 
-    /** Mine NOT SENT, or someone's Local (owner: the same colour). */
+    /** Mine NOT SENT, or someone's Local: one colour, as neither is known to be in a feed. */
     AMBER,
 
     /** Stale. */
@@ -46,7 +46,7 @@ enum class Priority {
 
 /**
  * A mark's second label line on this phone, `<age> ago[ · Stale] · <status>[ · <origin>]`: whether it says Stale, its
- * status, and someone else's origin, `sent to HQ by OPEMU1` with [sentTo], else `by ALFA-2`, and in a feed `by ALFA-2,
+ * status, and someone else's origin, `sent to HQ by KILO-4` with [sentTo], else `by ALFA-2`, and in a feed `by ALFA-2,
  * added by CP-1` with [addedBy]; with the label's colour and its priority.
  */
 data class SummaryLine(
@@ -63,7 +63,7 @@ data class SummaryLine(
 )
 
 /**
- * The one composer of a mark's second label line, on this phone only and never sent (owner, 2026-10-18): only the
+ * The one composer of a mark's second label line, on this phone only and never sent: only the
  * parts that apply. One colour per label: amber at high priority while a mark of mine is NOT SENT, which wins, because a
  * mark only here is the bigger risk; grey at low priority once an observation is stale; amber at high priority for
  * someone else's not known to be in a feed (Local), until someone shares it on; else white, at high priority when

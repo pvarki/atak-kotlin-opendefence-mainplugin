@@ -10,7 +10,7 @@ import kotlin.math.roundToInt
  */
 object InboxPrefs {
     /**
-     * ENEMY NEAR ME, metres (owner question 5): two choices, or any value typed from 1 to 50 km. Never under 1 km, as
+     * ENEMY NEAR ME, metres: two choices, or any value typed from 1 to 50 km. Never under 1 km, as
      * [Band.CLOSE] already holds everything under 500 m.
      */
     val RADII = listOf(1_000, 10_000)

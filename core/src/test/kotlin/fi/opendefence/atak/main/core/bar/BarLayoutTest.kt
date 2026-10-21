@@ -7,12 +7,12 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class BarLayoutTest {
-    // A button's icon and name at 12 sp, font 1.0, measured on emulator-5590.
+    // A button's icon and name at 12 sp, font 1.0, measured on the 420 dpi emulator.
     private val content = 48
 
     @Test
     fun `upright, a row as wide as the map less 16 dp each side, just above the self box in the corner`() {
-        // emulator-5590 upright: 1080 × 2209 px of map at 420 dpi.
+        // The emulator upright: 1080 × 2209 px of map at 420 dpi.
         val place = BarLayout.place(411, 841, 3, content, landscape = false, selfBoxInCorner = true)
         assertEquals(
             BarPlace(rail = false, width = 379, height = 64, button = 56, bottom = 64, side = 16, cards = 136, cardsEnd = 0, card = 387),
@@ -22,7 +22,7 @@ class BarLayoutTest {
 
     @Test
     fun `with the self box off the map, the row sits just above the scale bar`() {
-        // The A35 upright, with ATAK's bottom bar under the map: 1080 × 1991 px at 450 dpi.
+        // A phone upright, with ATAK's bottom bar under the map: 1080 × 1991 px at 450 dpi.
         val place = BarLayout.place(384, 707, 3, content, landscape = false, selfBoxInCorner = false)
         assertEquals(26, place.bottom)
         assertEquals(26 + 64 + 8, place.cards)
@@ -67,7 +67,7 @@ class BarLayoutTest {
 
     @Test
     fun `on its side, a rail at the right edge, 64 dp buttons, the cards at their height in the room beside it`() {
-        // emulator-5590 on its side: 2272 × 954 px of map.
+        // The emulator on its side: 2272 × 954 px of map.
         val place = BarLayout.place(865, 363, 3, content, landscape = true, selfBoxInCorner = true)
         assertEquals(
             BarPlace(
@@ -110,7 +110,7 @@ class BarLayoutTest {
 
     @Test
     fun `a rail's button is never shorter than its content nor 44 dp, and never lower than ATAK's widgets`() {
-        // Five buttons on the A35 on its side: 198 dp of room is 39 dp a button.
+        // Five buttons on the 450 dpi phone on its side: 198 dp of room is 39 dp a button.
         val tight = BarLayout.place(788, 304, 5, content, landscape = true, selfBoxInCorner = false)
         assertEquals(content, tight.button)
         assertEquals(26, tight.bottom, "the rail reaches into the toolbar band instead")

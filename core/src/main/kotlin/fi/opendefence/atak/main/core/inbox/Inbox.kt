@@ -16,7 +16,7 @@ import fi.opendefence.atak.main.core.symbol.Status
 class Inbox(
     /** The read state, restored from the local preference and kept up to date here. */
     private val read: ReadSet = ReadSet(),
-    /** Owner question 2: reports in my unit's area count on the badge, not only in the picture. */
+    /** Reports in my unit's area count on the badge, not only in the picture. */
     private val areaOnBadge: Boolean = true,
 ) {
     private val reports = LinkedHashMap<String, Held>()

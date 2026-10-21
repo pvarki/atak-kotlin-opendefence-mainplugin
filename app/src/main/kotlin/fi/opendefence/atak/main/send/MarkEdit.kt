@@ -19,7 +19,7 @@ import fi.opendefence.atak.main.marker.MarkerEngine
 import fi.opendefence.atak.main.marker.MarkerTool
 
 /**
- * Edit on a mark of mine (owner decision 5: only my own marks, and only while Data Sync lists its feed as writable,
+ * Edit on a mark of mine (only my own marks, and only while Data Sync lists its feed as writable,
  * read at the tap and again at Save, never cached). The popup of the tool for its identity opens on the mark as it is
  * now, a feed owner's changes included. Save changes it here; in a feed, Data Sync re-publishes it there; sent only to
  * role phones, it goes again to those recorded, which reaches those online now.

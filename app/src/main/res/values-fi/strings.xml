@@ -1,5 +1,5 @@
 <resources>
-    <!-- Finnish, selectable (concept §2, decision 3). app_name is a product name and is not translated. -->
+    <!-- Finnish, selectable. app_name is a product name and is not translated. -->
     <!-- ATAK requires a single line. -->
     <string name="app_desc">OpenDefence-jalkaväkityökalut: merkitse vihollinen ja suunnittele muutamalla napautuksella.</string>
     <string name="observations">Havainnot</string>
@@ -356,7 +356,7 @@
         <item quantity="other">%1$d vrk</item>
     </plurals>
     <string name="not_sent">EI LÄHETETTY</string>
-    <!-- Merkin toinen nimirivi kartalla, "12 min sitten · Vanhentunut · Paikallinen · OPEMU1 lähetti roolille HQ". -->
+    <!-- Merkin toinen nimirivi kartalla, "12 min sitten · Vanhentunut · Paikallinen · KILO-4 lähetti roolille HQ". -->
     <string name="label_ago">%1$s sitten</string>
     <string name="label_stale">Vanhentunut</string>
     <string name="label_sent_to">Lähetetty: %1$s</string>

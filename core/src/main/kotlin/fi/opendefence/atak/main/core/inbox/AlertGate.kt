@@ -1,8 +1,8 @@
 package fi.opendefence.atak.main.core.inbox
 
 /**
- * What may interrupt, weakest first (owner question 3): something new in a feed, a change to a mark of mine, an enemy
- * near me or in my unit's area, an urgent request that needs me, or a CLOSE enemy. A merged alert names the strongest.
+ * What may interrupt, weakest first: something new in a feed, a change to a mark of mine, an enemy near me or in my
+ * unit's area, an urgent request that needs me, or a CLOSE enemy. A merged alert names the strongest.
  */
 enum class Level {
     FEED,

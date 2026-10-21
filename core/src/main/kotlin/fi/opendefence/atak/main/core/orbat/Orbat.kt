@@ -23,7 +23,7 @@ data class OrbatUnit(
 
 /**
  * The unit tree. Today it comes from the admin's ORBAT-lite list; when Deploy App has an ORBAT, it fills the same
- * structure (concept §4.4).
+ * structure.
  */
 class Orbat private constructor(
     given: List<OrbatUnit>,
@@ -474,7 +474,7 @@ class Orbat private constructor(
 
         /**
          * The ORBAT when the admin gives none: the Finnish public basic infantry company (jääkärikomppania), after the
-         * Army's public *Jääkärijoukkueen ja -ryhmän käsikirja* 2018 and the owner's spec. Company 1K; the command
+         * Army's public *Jääkärijoukkueen ja -ryhmän käsikirja* 2018, simplified: Company 1K; the command
          * platoon KNTOJ (the company's command squad KNTOR, and recon, anti-tank, signals and forward observer squads);
          * four rifle platoons 1J to 4J, each with three rifle squads and a forward observer squad, no patrols yet; the
          * mortar platoon KRHJ (three fire squads and the tasoryhmä); and the support platoon HUOLJ (catering, two

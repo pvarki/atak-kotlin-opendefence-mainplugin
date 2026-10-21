@@ -53,7 +53,7 @@ data class Feed(
 }
 
 /**
- * Data Sync's own timeline as ODMain opens it with SHOW_TIMELINE (design D6): the [mission] it shows, a feed contact
+ * Data Sync's own timeline as ODMain opens it with SHOW_TIMELINE: the [mission] it shows, a feed contact
  * uid Data Sync itself lists, or [ALL] for every feed, never a name from a notice; and the [item] it scrolls to, if
  * any. Never logged: [toString] holds neither.
  */

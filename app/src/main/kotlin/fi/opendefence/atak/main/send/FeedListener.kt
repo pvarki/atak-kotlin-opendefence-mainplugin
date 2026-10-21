@@ -15,7 +15,7 @@ import fi.opendefence.atak.main.core.send.FeedChanges
 import fi.opendefence.atak.main.core.send.NoticeGate
 
 /**
- * TAK Server's feed change notices (t-x-m-c), read in-process (owner decision 3): only from a configured server, as
+ * TAK Server's feed change notices (t-x-m-c), read in-process: only from a configured server, as
  * ATAK's own `serverFrom` names it, at most 50 a second, and strictly parsed by `:core`. A display hint only: a notice
  * confirms my own sends, tags Inbox rows with their feed and names who changed my marks. It never alerts by itself: it
  * decides only whether a copy that did arrive, or my mark that did leave the map, offers a banner. It never grants

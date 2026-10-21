@@ -201,7 +201,7 @@ internal class MarkerPopup(
     // The CoT remarks: the DTG, then [text], the description by default.
     private fun sent(text: String? = remarks): String = Remarks.sent(dtg, text)
 
-    // Edit's header while it edits a mark; none while placing (owner, 2026-10-21), so Edit a copy has none again. On its
+    // Edit's header while it edits a mark; none while placing, so Edit a copy has none again. On its
     // side an empty title still holds the header's left half; upright there is none at all.
     private fun title(wide: Boolean): String? = editing?.header ?: if (wide) "" else null
 
@@ -231,7 +231,7 @@ internal class MarkerPopup(
         (nameRow.parent as? ViewGroup)?.removeView(nameRow)
         rows.addView(nameRow, look.rowParams())
         rows.addView(descriptionRow(context, look, dtg, remarks, ::describe), look.rowParams())
-        // Upright, while placing, there is no title: the first slider has the header's row, beside ✕ (owner, 2026-10-21).
+        // Upright, while placing, there is no title: the first slider has the header's row, beside ✕.
         // The header's margin below it is part of the next row's gap, so every gap stays as it was.
         if (!wide && edit == null) {
             val first = rows.getChildAt(0)
@@ -1128,7 +1128,7 @@ internal class MarkerPopup(
         const val SWATCH = "⬤"
         const val SWATCH_DP = 36
         const val RGB = 0xFFFFFF
-        val PURPLE = Color.rgb(0xAF, 0x52, 0xDE) // iOS purple, the owner's colour for what is the unit's own
+        val PURPLE = Color.rgb(0xAF, 0x52, 0xDE) // iOS purple, the colour of what is the unit's own
 
         // A patrol's line: red, orange, yellow, green, teal and white; not blue (friendly) nor purple (the unit's own).
         val PATROL_COLOURS =

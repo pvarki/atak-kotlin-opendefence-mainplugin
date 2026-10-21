@@ -13,7 +13,7 @@ import fi.opendefence.atak.main.marker.MarkerTool
 import fi.opendefence.atak.main.marker.Pen
 
 /**
- * Enemy, unknown and neutral contacts, named Observations wherever a tool name shows (owner, 2026-10-21). The slider
+ * Enemy, unknown and neutral contacts, named Observations wherever a tool name shows. The slider
  * picks the affiliation, and each has its own favourites: the admin's, then this device's most used.
  */
 internal class EnemyTool(
@@ -27,7 +27,7 @@ internal class EnemyTool(
     // A threat scale, left to right, in the APP-6 colours: green, yellow, red.
     override val identities = listOf(Identity.NEUTRAL, Identity.UNKNOWN, Identity.HOSTILE)
 
-    // Every contact starts as unknown until the observer says otherwise (owner, 2026-10-17).
+    // Every contact starts as unknown until the observer says otherwise.
     override fun startIdentity(): Identity = Identity.UNKNOWN
 
     /** Types only, the admin's first, then this device's recent ones; the size is picked in the popup. */
