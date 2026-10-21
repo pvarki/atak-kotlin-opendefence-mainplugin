@@ -10,6 +10,7 @@ import fi.opendefence.atak.main.admin.Publisher
 import fi.opendefence.atak.main.api.ApiBridge
 import fi.opendefence.atak.main.api.Refusals
 import fi.opendefence.atak.main.api.newToken
+import fi.opendefence.atak.main.bar.ThumbBar
 import fi.opendefence.atak.main.config.DraftStore
 import fi.opendefence.atak.main.config.Settings
 import fi.opendefence.atak.main.config.SetupStore
@@ -89,6 +90,7 @@ class MainPlugin(
     private var work: ServerWork? = null
     private var sync: SetupSync? = null
     private var reader: FeedReader? = null
+    private var bar: ThumbBar? = null
 
     override fun onStart() {
         CotDetailManager.getInstance().registerHandler(detailHandler)
@@ -132,8 +134,9 @@ class MainPlugin(
                 }
                 it.start()
             }
-        tools =
-            listOf(EnemyTool(context, engine, drawMode, pen, fire, settings), FriendlyTool(context, engine, drawMode, pen, fire, settings))
+        val enemy = EnemyTool(context, engine, drawMode, pen, fire, settings)
+        val friendly = FriendlyTool(context, engine, drawMode, pen, fire, settings)
+        tools = listOf(enemy, friendly)
         tools.forEach { ui?.addToolbarItem(it.toolbarItem) }
         val edits = MarkEdit(context, engine, mine, tools)
         cards.edit = edits::open
@@ -187,6 +190,7 @@ class MainPlugin(
         startHandoffs(handoffs, mine, cards, sendTo)
         startInbox(settings, handoffs, reader, seen)
         toolbarSlot?.start() // once the Inbox is on the toolbar too
+        startBar(settings, friendly, enemy)
         log.info("started")
     }
 
@@ -216,7 +220,10 @@ class MainPlugin(
             cards.placed(placing)
             if (placing.previous == null) engine.timings.placed(placing.uid) // new, not an ORBAT unit placed again
         }
-        engine.onBusy = cards::busyChanged
+        engine.onBusy = {
+            cards.busyChanged()
+            bar?.refresh()
+        }
         cards.start()
         val events =
             object : ApiBridge.Events {
@@ -254,6 +261,22 @@ class MainPlugin(
         watcher.start()
     }
 
+    // The thumb bar (owner, 2026-10-21): Friendly, Observations and the Inbox, each named and drawn as its toolbar
+    // button and doing what it does, with the Inbox's badge.
+    private fun startBar(
+        settings: Settings,
+        friendly: MarkerTool,
+        enemy: MarkerTool,
+    ) {
+        val inbox = inbox ?: return
+        val bar = ThumbBar(context, engine, busy, settings::selfBoxInCorner).also { this.bar = it }
+        val marks = listOf(friendly, enemy).map { bar.Button(context.getString(it.name), context.getDrawable(it.icon), tap = it::open) }
+        val tray = bar.Button(context.getString(inbox.name), context.getDrawable(inbox.icon), { inbox.showing }, inbox::show)
+        bar.start(marks + tray)
+        inbox.badged = tray::badge
+        inbox.badge()
+    }
+
     // FOR YOU's 'Remove from HQ too': ATAK's delete to the phones a role send recorded for my mark, on the user's tap.
     private fun removeFromRoles(uid: String): Boolean {
         val phones =
@@ -268,6 +291,9 @@ class MainPlugin(
     }
 
     override fun onStop() {
+        bar?.stop()
+        bar = null
+        inbox?.badged = null
         inbox?.let {
             it.stop()
             ui?.removeToolbarItem(it.toolbarItem)

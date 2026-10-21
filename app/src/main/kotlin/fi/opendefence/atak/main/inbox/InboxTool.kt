@@ -69,12 +69,10 @@ internal class InboxTool(
     private val received = ReceivedSheet(context, engine.look, settings, watcher, text, ::tapped)
     private val sheet: InboxSheet =
         InboxSheet(context, engine, settings, watcher, text, ::tapped, ::badge, picture, timelines, received) { prefs }
-    private val images: Map<BadgeImage, Drawable?> =
-        mapOf(
-            BadgeImage.CLOSE to context.getDrawable(R.drawable.ic_badge_close),
-            BadgeImage.QUIET to context.getDrawable(R.drawable.ic_bell_off),
-            BadgeImage.QUIET_CLOSE to context.getDrawable(R.drawable.ic_bell_off_close),
-        )
+    private val images = pictures(context)
+
+    // The thumb bar's own: a drawable is drawn by one view only.
+    private val barImages = pictures(context)
 
     /** How each category and feed alerts: this device's local keys, read strictly once, saved at each change. */
     val prefs: AlertPrefs =
@@ -88,11 +86,17 @@ internal class InboxTool(
     // awareness time.
     private var firstClose: Long? = null
 
+    /** The Inbox's name, a string resource, on ATAK's toolbar and the thumb bar. */
+    val name = R.string.inbox_name
+
+    /** The Inbox's icon, a drawable resource, on ATAK's toolbar and the thumb bar. */
+    val icon = R.drawable.ic_inbox
+
     val toolbarItem: ToolbarItem =
         ToolbarItem
             .Builder(
-                context.getString(R.string.inbox_name),
-                MarshalManager.marshal(context.getDrawable(R.drawable.ic_inbox), Drawable::class.java, Bitmap::class.java),
+                context.getString(name),
+                MarshalManager.marshal(context.getDrawable(icon), Drawable::class.java, Bitmap::class.java),
             ).setIdentifier(IDENTIFIER)
             .setListener(
                 object : ToolbarItemAdapter() {
@@ -121,7 +125,13 @@ internal class InboxTool(
     /** Told each time the Inbox opens: my feeds' history is read again when a minute old. */
     var opened: (() -> Unit)? = null
 
-    /** Opens the Inbox. */
+    /** Told the badge as it changes, its count and its picture: the thumb bar's Inbox button. */
+    var badged: ((Int, Drawable?) -> Unit)? = null
+
+    /** Whether an item's card is on the map. */
+    val showing: Boolean get() = card.showing
+
+    /** Opens the Inbox: the toolbar's tap, and the thumb bar's. */
     fun show() {
         looked()
         opened?.invoke()
@@ -210,7 +220,10 @@ internal class InboxTool(
     // The badge, with [received] Received's rows now.
     private fun badge(received: List<ReceivedRow>) {
         val quiet = settings.inboxQuietUntil(System.currentTimeMillis()) != null
-        apply(BadgeCount.count(watcher.inbox, watcher.feeds, received), images[BadgeCount.image(watcher.inbox, quiet)])
+        val count = BadgeCount.count(watcher.inbox, watcher.feeds, received)
+        val image = BadgeCount.image(watcher.inbox, quiet)
+        apply(count, images[image])
+        badged?.invoke(count, barImages[image])
     }
 
     private fun apply(
@@ -229,5 +242,13 @@ internal class InboxTool(
         /** The Inbox's toolbar reference. */
         const val IDENTIFIER = "fi.opendefence.atak.main.inbox"
         private const val MS_PER_S = 1_000L
+
+        // The badge's pictures, by what they show.
+        private fun pictures(context: Context): Map<BadgeImage, Drawable?> =
+            mapOf(
+                BadgeImage.CLOSE to context.getDrawable(R.drawable.ic_badge_close),
+                BadgeImage.QUIET to context.getDrawable(R.drawable.ic_bell_off),
+                BadgeImage.QUIET_CLOSE to context.getDrawable(R.drawable.ic_bell_off_close),
+            )
     }
 }

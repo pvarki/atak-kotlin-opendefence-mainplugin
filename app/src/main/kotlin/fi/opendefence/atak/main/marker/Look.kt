@@ -45,6 +45,7 @@ import fi.opendefence.atak.main.R
 import fi.opendefence.atak.main.core.sheet.swipeDismisses
 import fi.opendefence.atak.main.core.sheet.wordFitSize
 import kotlin.math.abs
+import kotlin.math.ceil
 
 /**
  * How ODMain's popups look: dark, rounded and flat, in iOS dark-mode colours, so they read as one designed thing on top
@@ -79,6 +80,18 @@ internal class Look(
     enum class Mark { NONE, TEETH, ARROW, ENDS }
 
     fun dp(value: Int): Int = (value * density).toInt()
+
+    /** [px] in dp, rounded down: the room it gives, e.g. the map's size. */
+    fun dpOf(px: Int): Int = (px / density).toInt()
+
+    /** [px] in dp, rounded up: the room what is [px] tall needs, e.g. a button's content. */
+    fun dpToHold(px: Int): Int = ceil(px / density).toInt()
+
+    /** Whether the phone is on its side now. */
+    fun landscape(): Boolean =
+        MapView
+            .getMapView()
+            .resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
 
     /** Where a view goes over the map: the first layout above it that stacks its children, not the map's own parent. */
     fun mapHost(): ViewGroup? =
@@ -710,6 +723,119 @@ internal class Look(
     /** The background of a small card on the map, e.g. the pen's gesture hint. */
     fun card(): Drawable = rounded(SHEET, 16).apply { setStroke(dp(1), HAIRLINE) }
 
+    /** The thumb bar's background: a card floating on the map, rounder than a small one. */
+    fun bar(): Drawable = rounded(SHEET, BAR_RADIUS_DP).apply { setStroke(dp(1), HAIRLINE) }
+
+    /** The parts of a [barButton] that change in place: whether it shows as open, and its badge. */
+    class BarButton(
+        val view: View,
+        private val icon: ImageView,
+        private val name: TextView,
+        private val count: TextView,
+        private val picture: ImageView,
+    ) {
+        private var lit: Boolean? = null
+
+        /** In the accent colour while what the button opens is up, else white. */
+        fun accent(on: Boolean) {
+            if (on == lit) return
+            lit = on
+            icon.imageTintList = ColorStateList.valueOf(if (on) ACCENT else TEXT)
+            name.setTextColor(if (on) ACCENT else TEXT)
+        }
+
+        /** [text] in the red pill on the icon's top-right corner, none for null; [image] on its bottom-right corner. */
+        fun badge(
+            text: String?,
+            image: Drawable?,
+        ) {
+            count.text = text.orEmpty()
+            count.visibility = if (text == null) View.GONE else View.VISIBLE
+            picture.setImageDrawable(image)
+            picture.visibility = if (image == null) View.GONE else View.VISIBLE
+        }
+    }
+
+    /**
+     * A thumb bar button, as a modern app's bottom bar has them: [icon], tinted white, over its [name], which gets smaller
+     * rather than be cut. A tap runs [onClick] as ATAK runs a toolbar button's, with no count of its own.
+     */
+    fun barButton(
+        name: String,
+        icon: Drawable?,
+        onClick: () -> Unit,
+    ): BarButton {
+        val image =
+            ImageView(context).apply {
+                setImageDrawable(icon)
+                scaleType = ImageView.ScaleType.CENTER_INSIDE
+            }
+        val count =
+            TextView(context).apply {
+                textSize = 11f // sp
+                typeface = MEDIUM
+                setTextColor(TEXT)
+                gravity = Gravity.CENTER
+                includeFontPadding = false
+                minWidth = dp(BADGE_DP)
+                minimumWidth = dp(BADGE_DP)
+                setPadding(dp(5), 0, dp(5), 0)
+                background = rounded(RED, BADGE_DP / 2)
+                visibility = View.GONE
+            }
+        val picture = ImageView(context).apply { visibility = View.GONE }
+        // The icon, with room above it for the pill to stand over its corner.
+        val corner =
+            FrameLayout(context).apply {
+                val size = dp(BAR_ICON_DP)
+                addView(
+                    image,
+                    FrameLayout.LayoutParams(size, size, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
+                        setMargins(dp(BADGE_REACH_DP), dp(BADGE_RISE_DP), dp(BADGE_REACH_DP), 0)
+                    },
+                )
+                addView(count, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(BADGE_DP), Gravity.TOP or Gravity.END))
+                addView(
+                    picture,
+                    FrameLayout.LayoutParams(dp(PICTURE_DP), dp(PICTURE_DP), Gravity.BOTTOM or Gravity.END).apply {
+                        marginEnd = dp(BADGE_REACH_DP - PICTURE_DP / 2)
+                    },
+                )
+            }
+        val label =
+            WordFitText(context).apply {
+                whole = true
+                text = name
+                textSize = 12f // sp
+                typeface = MEDIUM
+                setTextColor(TEXT)
+                gravity = Gravity.CENTER
+                maxLines = 1
+                includeFontPadding = false
+            }
+        val view =
+            LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                contentDescription = name
+                background = pressable(null, BAR_BUTTON_RADIUS_DP)
+                setPadding(dp(2), 0, dp(2), 0)
+                setOnClickListener(
+                    object : View.OnClickListener {
+                        override fun onClick(v: View) = onClick()
+                    },
+                )
+                addView(corner, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+                addView(
+                    label,
+                    LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                        topMargin = dp(BAR_LABEL_GAP_DP)
+                    },
+                )
+            }
+        return BarButton(view, image, label, count, picture)
+    }
+
     /**
      * Like [tile], for an item with no APP-6D icon: a sample of its stroke, a line or the outline of an area, in
      * [style] (solid, dashed or dotted).
@@ -1258,7 +1384,7 @@ internal class Look(
         private const val ITEM_ROW_DP = 72
         private const val STRONG_ROW_DP = 64
         private const val DOT = "●"
-        private const val TAP_GUARD_MS = 600L // a gloved double tap, with room to spare
+        const val TAP_GUARD_MS = 600L // a gloved double tap, with room to spare
         private const val DASH_DP = 6
         private const val CROSS = "✕"
         private const val TARGET_DP = 44 // gloves
@@ -1274,6 +1400,14 @@ internal class Look(
         private const val MS_PER_S = 1000
         private const val SLIDE_MS = 180L
         private const val SETTLE_MS = 150L
+        private const val BAR_RADIUS_DP = 22
+        private const val BAR_BUTTON_RADIUS_DP = 16
+        private const val BAR_ICON_DP = 28
+        private const val BAR_LABEL_GAP_DP = 2
+        private const val BADGE_DP = 18
+        private const val BADGE_REACH_DP = 12 // how far the pill reaches past the icon's right edge, with room for 2 digits
+        private const val BADGE_RISE_DP = 4 // how far the pill stands above the icon
+        private const val PICTURE_DP = 16
         val MUTED = Color.rgb(0x8E, 0x8E, 0x93)
         val ACCENT = Color.rgb(0x0A, 0x84, 0xFF)
         val RED = Color.rgb(0xFF, 0x45, 0x3A) // iOS dark-mode red: text that deletes, a name that cannot be used
@@ -1302,12 +1436,15 @@ private class Cover(
 
 /**
  * Text that never breaks inside a word: once laid out, when its widest word is wider than it is, it gets smaller, down to
- * [SMALLEST] of the size set, until that word fits; a word wider still breaks as in any text. Its width must not follow
- * its text, e.g. match its parent's, and it has no padding.
+ * [SMALLEST] of the size set, until that word fits; a word wider still breaks as in any text. [whole] fits the whole text
+ * instead, for one line. Its width must not follow its text, e.g. match its parent's, and it has no padding.
  */
 private class WordFitText(
     context: Context,
 ) : TextView(context) {
+    /** Fits the whole text, on one line, rather than its widest word. */
+    var whole = false
+
     private var size = textSize // the size set, in pixels; textSize is what fits
     private val probe = Paint() // measures at a size of its own, whatever size the text has now
 
@@ -1338,7 +1475,7 @@ private class WordFitText(
     private fun fit() {
         if (width == 0) return
         probe.set(paint) // the face, spacing and flags the text is drawn with
-        val units = text.split(' ')
+        val units = if (whole) listOf(text.toString()) else text.split(' ')
         // Text narrows not quite in proportion to its size, so the size found is measured again, e.g. "Anticipated".
         var fit = size
         repeat(TRIES) {

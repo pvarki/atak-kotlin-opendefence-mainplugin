@@ -139,6 +139,9 @@ internal class InboxCard(
         put(parts, entry, received)
     }
 
+    /** Whether the card is on the map. */
+    val showing: Boolean get() = view != null
+
     fun stop() {
         view?.let { dock.clear(MapDock.Slot.ITEM, it.card) }
         view = null

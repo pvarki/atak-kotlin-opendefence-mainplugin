@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import com.atakmap.android.maps.MapView
 import com.atakmap.android.navigation.views.loadout.LoadoutManager
 import fi.opendefence.atak.main.core.PluginLog
+import fi.opendefence.atak.main.core.bar.BarLayout
 import fi.opendefence.atak.main.core.config.Setup
 import fi.opendefence.atak.main.core.inbox.AlertPrefs
 import fi.opendefence.atak.main.core.inbox.InboxPrefs
@@ -196,6 +197,9 @@ internal class Settings(
 
     fun setInboxPinned() = prefs.edit().putBoolean(INBOX_ON_TOOLBAR, true).apply()
 
+    /** Whether ATAK draws its self box in the map's bottom-right corner, which the thumb bar keeps clear of: only read. */
+    fun selfBoxInCorner(): Boolean = BarLayout.selfBoxInCorner(string(SELF_COORD_DISPLAY))
+
     /** ATAK's own saved form of a toolbar loadout, or null. */
     fun loadout(uid: String): Set<String>? = read(null) { prefs.getStringSet(LoadoutManager.LOADOUT_PREFIX + uid, null) }
 
@@ -245,6 +249,9 @@ internal class Settings(
         // ATAK's own preference, and the role ATAK reads it as when unset.
         const val ATAK_ROLE = "atakRoleType"
         const val DEFAULT_ROLE = "Team Member"
+
+        // ATAK's own: where it shows my position's box, bottom_right by default. ODMain never writes it.
+        const val SELF_COORD_DISPLAY = "self_coord_info_display"
 
         // Data Sync's own, in ATAK's preferences: ODMain never writes it.
         const val DATA_SYNC_REMOVAL_PROMPT = "datasyncDisplayRemovalPrompt"

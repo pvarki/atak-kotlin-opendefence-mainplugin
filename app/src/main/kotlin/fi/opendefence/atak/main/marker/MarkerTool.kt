@@ -26,8 +26,10 @@ internal abstract class MarkerTool(
     internal val pen: Pen,
     internal val fire: FireEditor,
     internal val settings: Settings,
-    name: Int,
-    icon: Int,
+    /** The tool's name, a string resource, on ATAK's toolbar and the thumb bar. */
+    val name: Int,
+    /** The tool's icon, a drawable resource, on ATAK's toolbar and the thumb bar. */
+    val icon: Int,
     /** The tool's toolbar reference, what admin loadouts name it by. */
     val identifier: String,
 ) {
@@ -127,9 +129,10 @@ internal abstract class MarkerTool(
             }
     }
 
-    private fun open() {
+    /** The toolbar's tap, and the thumb bar's: opens the popup, unless one asks first. */
+    fun open() {
         if (popup?.mayReopen() == false) return
-        // The toolbar tap: a round of the side the tool marks.
+        // A toolbar or thumb bar tap: a round of the side the tool marks.
         engine.timings.start(if (Identity.FRIEND in identities) Timings.Kind.FRIENDLY else Timings.Kind.ENEMY)
         stop()
         opening?.invoke()
