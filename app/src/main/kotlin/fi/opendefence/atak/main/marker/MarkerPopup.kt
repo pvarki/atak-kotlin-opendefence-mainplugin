@@ -23,6 +23,7 @@ import fi.opendefence.atak.main.core.fire.Plane
 import fi.opendefence.atak.main.core.fire.Xy
 import fi.opendefence.atak.main.core.fire.arrow
 import fi.opendefence.atak.main.core.fire.axis
+import fi.opendefence.atak.main.core.fire.axisBack
 import fi.opendefence.atak.main.core.fire.normal
 import fi.opendefence.atak.main.core.fire.supportByFire
 import fi.opendefence.atak.main.core.item.Activity
@@ -946,6 +947,7 @@ internal class MarkerPopup(
                     }
                 val designation = if (item.prefixed) (name ?: unit?.takeIf { own }).orEmpty() else null
                 val identity = this.symbol.identity
+                val control = if (item.axis) reshaped(line) { listOf(axisBack(it)) }.single() else null
                 engine.placeShape(
                     MarkShape(
                         drawn,
@@ -962,6 +964,7 @@ internal class MarkerPopup(
                         identity,
                         sent(),
                         placedAt,
+                        control,
                     ),
                     setId,
                 )

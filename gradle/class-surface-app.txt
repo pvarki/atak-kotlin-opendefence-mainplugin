@@ -429,6 +429,7 @@ com/atakmap/android/drawing/mapItems/DrawingShape.setBasicLineStyle
 com/atakmap/android/drawing/mapItems/DrawingShape.setClosed
 com/atakmap/android/drawing/mapItems/DrawingShape.setFillColor
 com/atakmap/android/drawing/mapItems/DrawingShape.setMetaBoolean
+com/atakmap/android/drawing/mapItems/DrawingShape.setMetaDouble
 com/atakmap/android/drawing/mapItems/DrawingShape.setMetaString
 com/atakmap/android/drawing/mapItems/DrawingShape.setPoints
 com/atakmap/android/drawing/mapItems/DrawingShape.setRemarks
@@ -465,6 +466,7 @@ com/atakmap/android/maps/MapGroup
 com/atakmap/android/maps/MapGroup$MapItemsCallback
 com/atakmap/android/maps/MapGroup.addItem
 com/atakmap/android/maps/MapItem
+com/atakmap/android/maps/MapItem.getMetaDouble
 com/atakmap/android/maps/MapItem.getMetaLong
 com/atakmap/android/maps/MapItem.getMetaString
 com/atakmap/android/maps/MapItem.getRemarks
@@ -476,6 +478,7 @@ com/atakmap/android/maps/MapItem.persist
 com/atakmap/android/maps/MapItem.removeFromGroup
 com/atakmap/android/maps/MapItem.removeMetaData
 com/atakmap/android/maps/MapItem.setMetaBoolean
+com/atakmap/android/maps/MapItem.setMetaDouble
 com/atakmap/android/maps/MapItem.setMetaString
 com/atakmap/android/maps/MapItem.setRemarks
 com/atakmap/android/maps/MapItem.setTitle
@@ -710,6 +713,7 @@ com/atakmap/coremap/maps/coords/GeoPoint.getAltitudeReference
 com/atakmap/coremap/maps/coords/GeoPoint.getCE
 com/atakmap/coremap/maps/coords/GeoPoint.getLatitude
 com/atakmap/coremap/maps/coords/GeoPoint.getLongitude
+com/atakmap/coremap/maps/coords/GeoPoint.hashCode
 com/atakmap/coremap/maps/coords/GeoPoint.isValid
 com/atakmap/coremap/maps/coords/GeoPointMetaData
 com/atakmap/coremap/maps/coords/GeoPointMetaData.get
@@ -1224,6 +1228,7 @@ kotlin/collections/CollectionsKt.throwIndexOverflow
 kotlin/collections/CollectionsKt.toList
 kotlin/collections/CollectionsKt.toMutableList
 kotlin/collections/CollectionsKt.toSet
+kotlin/collections/CollectionsKt.zip
 kotlin/collections/IntIterator
 kotlin/collections/IntIterator.nextInt
 kotlin/collections/MapsKt

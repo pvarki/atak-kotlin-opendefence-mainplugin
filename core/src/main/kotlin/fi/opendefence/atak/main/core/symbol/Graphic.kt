@@ -116,7 +116,7 @@ enum class Graphic(
     /** Whether ODMain draws it as an arrow along the line, as ATAK cannot draw APP-6D's. */
     val arrow: Boolean get() = this == DIRECTION_OF_ATTACK
 
-    /** Whether ATAK draws it from an axis's points: tip first, the tail last, then one more point for its width. */
+    /** Whether ATAK draws it from an axis's points: tip first, the tail last, and the back of the arrowhead apart. */
     val axis: Boolean get() = this == AXIS_OF_ADVANCE
 
     /** Whether ATAK draws a support by fire from it: the drawn line is the position, its arrows point ahead. */

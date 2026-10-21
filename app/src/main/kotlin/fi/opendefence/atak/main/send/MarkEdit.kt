@@ -13,6 +13,7 @@ import fi.opendefence.atak.main.core.send.MarkKind
 import fi.opendefence.atak.main.core.symbol.Status
 import fi.opendefence.atak.main.marker.Editing
 import fi.opendefence.atak.main.marker.LockSheet
+import fi.opendefence.atak.main.marker.MILSYM_CP
 import fi.opendefence.atak.main.marker.Mark
 import fi.opendefence.atak.main.marker.MarkerEngine
 import fi.opendefence.atak.main.marker.MarkerTool
@@ -101,7 +102,10 @@ internal class MarkEdit(
         if (name != null && old != null && item.getMetaString(DESIGNATION, null) == old) item.setMetaString(DESIGNATION, name)
         (name ?: old)?.let { item.title = it }
         item.remarks = remarks
+        // ATAK drops a graphic's control point, an axis's width, when its code changes: it is put back as it was.
+        val control = MILSYM_CP.filter(item::hasMetaValue).associateWith { item.getMetaDouble(it, Double.NaN) }
         item.getMetaString(MILSYM, null)?.let { MarkReader.withStatus(it, state) }?.let { item.setMetaString(MILSYM, it) }
+        control.forEach { (k, v) -> item.setMetaDouble(k, v) }
         if (!republish(uid)) {
             engine.persist(uid)
             resend(uid)

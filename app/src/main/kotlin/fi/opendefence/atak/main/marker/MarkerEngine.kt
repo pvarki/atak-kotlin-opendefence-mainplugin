@@ -115,6 +115,8 @@ internal data class MarkShape(
     val remarks: String,
     /** When it was placed, epoch milliseconds, the instant of its DTG. */
     val placed: Long,
+    /** The graphic's control point, which ATAK keeps apart from its corners: the back of an axis's arrowhead. */
+    val control: GeoPoint? = null,
 )
 
 /**
@@ -216,6 +218,9 @@ internal class MarkerEngine(
         shape.symbol?.let { symbol ->
             drawing.setMetaString("milsym", symbol.sidc)
             drawing.setMetaString("milsym.modifier.T", shape.designation ?: shape.name ?: shape.label) // shown on the graphic
+        }
+        shape.control?.let { at ->
+            MILSYM_CP.zip(listOf(at.latitude, at.longitude, at.altitude)).forEach { (k, v) -> drawing.setMetaDouble(k, v) }
         }
         drawing.setMetaBoolean("archive", true)
         drawing.remarks = shape.remarks
@@ -659,3 +664,6 @@ internal fun tableSymbol(sidc: String): ISymbolTable.Symbol? {
 }
 
 private const val IDENTITY = 3 // the SIDC digit a symbol table may leave at 0
+
+/** ATAK's metadata for a graphic's control point, sent inside `__milsym`: its latitude, longitude and height. */
+internal val MILSYM_CP = listOf("milsym.cp.lat", "milsym.cp.lon", "milsym.cp.alt")

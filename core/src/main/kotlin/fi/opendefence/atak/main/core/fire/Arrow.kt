@@ -15,15 +15,24 @@ fun arrow(line: List<Xy>): List<Xy> {
 }
 
 /**
- * [line], drawn from its tail to its tip, as ATAK's axis of advance takes its points: the tip first, the tail last,
- * then one point beside the tip that sets the arrow's width.
+ * [line], drawn from its tail to its tip, as APP-6D's axis of advance takes its centreline: the tip first, the tail last.
+ * A corner doubled onto the tip is left out, as ATAK points the head along the first two.
  */
 fun axis(line: List<Xy>): List<Xy> {
     require(line.size >= 2) { "an axis is a line" }
+    return (line.take(shaft(line) + 1) + line.last()).reversed()
+}
+
+/**
+ * The back of [line]'s arrowhead as an axis, which sets the arrow's width. ATAK keeps it apart from the centreline, as
+ * the graphic's control point: sent as a corner, it would be drawn as the axis's rear.
+ */
+fun axisBack(line: List<Xy>): Xy {
+    require(line.size >= 2) { "an axis is a line" }
     val tip = line.last()
-    val heading = tipBearing(line)
+    val back = tipBearing(line) + BACK
     val width = (length(line) * WIDTH).coerceIn(MIN_WIDTH, MAX_WIDTH)
-    return line.reversed() + tip.toward(heading + SIDE, width / 2)
+    return tip.toward(back, width / 2).toward(back + SIDE, width / 2)
 }
 
 /**
@@ -44,19 +53,22 @@ fun supportByFire(
 
 private fun length(line: List<Xy>) = line.zipWithNext { a, b -> hypot(b.x - a.x, b.y - a.y) }.sum()
 
-// The way [line] runs into its tip, from its last corner not doubled onto it, as tapping the end twice leaves one.
-private fun tipBearing(line: List<Xy>): Double {
+// The way [line] runs into its tip, from its last corner not doubled onto it.
+private fun tipBearing(line: List<Xy>) = line[shaft(line)].bearingTo(line.last())
+
+// The index of [line]'s last corner not doubled onto its tip, as tapping the end twice leaves one.
+private fun shaft(line: List<Xy>): Int {
     val tip = line.last()
     val near = length(line) * DOUBLED
     var i = line.lastIndex - 1
     while (i > 0 && line[i].distanceTo(tip) <= near) i--
-    return line[i].bearingTo(tip)
+    return i
 }
 
 private const val DOUBLED = 0.02 // of the line's length: a corner nearer its tip is the tip again
 private const val BACK = 180.0
 private const val BARB = 25.0 // degrees each side of the shaft
-private const val SIDE = 90.0 // square to the way it points: beside the tip
+private const val SIDE = 90.0 // square off the shaft, on the side ATAK puts its own
 private const val HEAD = 0.2
 private const val MIN_HEAD = 15.0 // metres
 private const val MAX_HEAD = 150.0

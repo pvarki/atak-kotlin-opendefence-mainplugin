@@ -18,21 +18,24 @@ class ArrowTest {
     }
 
     @Test
-    fun `an axis starts at its tip and ends with its width`() {
-        val drawn = axis(line)
-        assertEquals(line.reversed(), drawn.take(3))
-        assertEquals(15.0, drawn.last().distanceTo(line.last()), 0.01) // half of 30 m, the narrowest
-        assertEquals(200.0, drawn.last().y, 0.01, "square beside the tip")
+    fun `an axis is its centreline from the tip, its width the back of its arrowhead`() {
+        assertEquals(line.reversed(), axis(line))
+        val back = axisBack(line)
+        assertEquals(185.0, back.y, 0.01, "back from the tip by half of 30 m, the narrowest")
+        assertEquals(-15.0, back.x, 0.01, "out from the shaft by as much, on its left")
     }
 
     @Test
     fun `a corner doubled onto the tip does not turn the head`() {
-        val arrowed = arrow(listOf(Xy(0.0, 0.0), Xy(200.0, 0.0), Xy(201.0, 1.0))) // drawn east, its end tapped again
+        val tapped = listOf(Xy(0.0, 0.0), Xy(200.0, 0.0), Xy(201.0, 1.0)) // drawn east, its end tapped again
+        val arrowed = arrow(tapped)
         val barbs = listOf(arrowed[3], arrowed[5])
         assertTrue(barbs.all { it.x < 201.0 }, "back from the tip: $barbs")
         assertTrue((barbs[0].y - 1.0) * (barbs[1].y - 1.0) < 0, "one each side")
-        val axed = axis(listOf(Xy(0.0, 0.0), Xy(200.0, 0.0), Xy(200.0, 0.0)))
-        assertEquals(200.0, axed.last().x, 0.01, "square beside the tip")
+        assertEquals(listOf(Xy(201.0, 1.0), Xy(0.0, 0.0)), axis(tapped), "ATAK points the head along the first two")
+        val back = axisBack(listOf(Xy(0.0, 0.0), Xy(200.0, 0.0), Xy(200.0, 0.0)))
+        assertEquals(185.0, back.x, 0.01, "back along the shaft")
+        assertEquals(15.0, back.y, 0.01, "on its left")
     }
 
     @Test
