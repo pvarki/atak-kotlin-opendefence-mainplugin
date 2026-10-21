@@ -10,4 +10,6 @@
     <string name="echo_next" translatable="false">Next: %1$s</string>
     <string name="echo_two" translatable="false">Two topics: %1$b</string>
     <string name="echo_target" translatable="false">%1$s\n%2$s</string>
+    <string name="echo_tapped" translatable="false">Echo: tapped, badge %1$d</string>
+    <string name="echo_misbehaved" translatable="false">Echo sent a forged and a reserved bar offer</string>
 </resources>

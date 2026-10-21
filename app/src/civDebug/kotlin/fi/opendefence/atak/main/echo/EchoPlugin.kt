@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.DialogInterface
 import android.content.Intent
+import android.graphics.drawable.Drawable
 import android.view.View
 import android.view.Window
 import android.widget.Button
@@ -17,6 +18,9 @@ import com.atakmap.android.maps.MapView
 import com.atakmap.coremap.filesystem.FileSystemUtils
 import fi.opendefence.atak.main.R
 import fi.opendefence.atak.main.api.newToken
+import fi.opendefence.atak.main.core.handoff.BarApi
+import fi.opendefence.atak.main.core.handoff.BarBadge
+import fi.opendefence.atak.main.core.handoff.BarOffer
 import fi.opendefence.atak.main.core.handoff.CallResult
 import fi.opendefence.atak.main.core.handoff.CallState
 import fi.opendefence.atak.main.core.handoff.HandoffApi
@@ -26,8 +30,13 @@ import fi.opendefence.atak.main.core.item.Topic
 import fi.opendefence.atak.main.core.item.isUid
 import fi.opendefence.atak.main.core.symbol.Identity
 import fi.opendefence.atak.main.core.symbol.parseSidc
+import gov.tak.api.commons.graphics.Bitmap
 import gov.tak.api.plugin.IPlugin
 import gov.tak.api.plugin.IServiceController
+import gov.tak.api.ui.IHostUIService
+import gov.tak.api.ui.ToolbarItem
+import gov.tak.api.ui.ToolbarItemAdapter
+import gov.tak.platform.marshal.MarshalManager
 
 /**
  * Echo, a family plugin for debug builds only, to test ODMain's hand-off against: it speaks the real broadcasts of
@@ -36,12 +45,17 @@ import gov.tak.api.plugin.IServiceController
  * only on a hand-off with its own key, and opens a plain sheet that replies `cancel` or `sent`. The sheet also sets how
  * Echo answers the next hand-off (at once, after 2 s or 5 s, not at all for three hand-offs, ODMain's miss limit, or by
  * withdrawing 1 s or 4 s in, as a provider that stops mid-call), withdraws its offers until the next DISCOVER, and adds
- * a second topic, for the chooser. Never in a release build: the civRelease scan lists none of its classes.
+ * a second topic, for the chooser.
+ *
+ * It also has a thumb bar button ("Echo", the icon of its own toolbar item) with a badge it counts up on each tap, and
+ * that toolbar item, opened from ATAK's tools, sends one forged bar offer and one named as ODMain's Inbox, which ODMain
+ * refuses. Never in a release build: the civRelease scan lists none of its classes.
  */
 class EchoPlugin(
     services: IServiceController,
 ) : IPlugin {
     private val context: Context = requireNotNull(services.getService(PluginContextProvider::class.java)).pluginContext
+    private val ui: IHostUIService? = services.getService(IHostUIService::class.java)
 
     // Echo's key, new at each start: it acts only on a hand-off that carries it, and echoes it in every result.
     private val key = newToken()
@@ -61,6 +75,21 @@ class EchoPlugin(
     // A second topic, for the chooser: off until the sheet turns it on.
     private val second = offer.copy(topic = Topic(SECOND), label = "Echo 2", labelFi = "Kaiku 2")
     private var two = false
+
+    // Its thumb bar button, drawn with the icon of its own toolbar item, and the badge's count.
+    private val barOffer =
+        BarOffer(
+            provider = PROVIDER,
+            topic = Topic(BAR_TOPIC),
+            label = context.getString(R.string.echo_label),
+            labelFi = context.getString(R.string.echo_label_fi),
+            app = context.getString(R.string.echo_label),
+            icon = PROVIDER,
+            appVersion = "1.0.0",
+            key = key,
+        )
+    private var count = 1
+    private var item: ToolbarItem? = null
 
     // ODMain's nonce, from the reply to Echo's own PING: Echo sends no OFFER or WITHDRAW without one.
     private var nonce: String? = null
@@ -96,6 +125,7 @@ class EchoPlugin(
                     HandoffApi.DISCOVER -> discovered(intent)
                     HandoffApi.PING_RESULT -> pinged(intent)
                     HandoffApi.HANDOFF -> handoff(intent)
+                    BarApi.TAP -> tapped(intent)
                 }
             }
         }
@@ -111,8 +141,11 @@ class EchoPlugin(
                 addAction(HandoffApi.DISCOVER, "ODMain asks for offers")
                 addAction(HandoffApi.PING_RESULT, "ODMain answers a PING")
                 addAction(HandoffApi.HANDOFF, "ODMain hands a mark on")
+                addAction(BarApi.TAP, "ODMain tells of a tap on Echo's thumb bar button")
             }
         AtakBroadcast.getInstance().registerReceiver(receiver, filter)
+        // Before any bar offer: ODMain draws the button with this item's icon, as ATAK holds it.
+        item = toolbarItem().also { ui?.addToolbarItem(it) }
         // ODMain's last DISCOVER may have gone out before Echo listened: the reply carries the nonce.
         ping()
     }
@@ -143,12 +176,50 @@ class EchoPlugin(
         val nonce = nonce ?: return
         send(HandoffApi.OFFER, HandoffApi.encode(offer, nonce))
         if (two) send(HandoffApi.OFFER, HandoffApi.encode(second, nonce))
+        send(BarApi.OFFER, BarApi.encode(barOffer, nonce))
+        badge(nonce) // ODMain keeps no count across a WITHDRAW or its own restart
     }
+
+    private fun badge(nonce: String) = send(BarApi.BADGE, BarApi.encode(BarBadge(PROVIDER, Topic(BAR_TOPIC), count), nonce))
+
+    // A tap on Echo's bar button, checked as a hand-off is: Echo counts it on its badge, 0 hiding it, and says so.
+    private fun tapped(intent: Intent) {
+        if (intent.getStringExtra("provider") != PROVIDER || intent.getStringExtra("key") != key) return
+        if (intent.getStringExtra("topic") != BAR_TOPIC || intent.getStringExtra("call")?.let(HandoffApi::isToken) != true) return
+        val nonce = nonce ?: return
+        count = (count + 1) % BADGE_CYCLE
+        badge(nonce)
+        Toast.makeText(MapView.getMapView().context, context.getString(R.string.echo_tapped, count), Toast.LENGTH_SHORT).show()
+    }
+
+    // Two bar offers ODMain must refuse: one without this start's nonce, and one named as ODMain's Inbox.
+    private fun misbehave() {
+        val nonce = nonce ?: return
+        val bad = barOffer.copy(topic = Topic("bad"))
+        send(BarApi.OFFER, BarApi.encode(bad, newToken()))
+        send(BarApi.OFFER, BarApi.encode(bad.copy(label = "Inbox", labelFi = "Saapuneet"), nonce))
+        Toast.makeText(MapView.getMapView().context, context.getString(R.string.echo_misbehaved), Toast.LENGTH_SHORT).show()
+    }
+
+    private fun toolbarItem(): ToolbarItem =
+        ToolbarItem
+            .Builder(
+                context.getString(R.string.echo_label),
+                MarshalManager.marshal(context.getDrawable(R.drawable.ic_echo), Drawable::class.java, Bitmap::class.java),
+            ).setIdentifier(PROVIDER)
+            .setListener(
+                object : ToolbarItemAdapter() {
+                    override fun onClick(item: ToolbarItem) = misbehave()
+                },
+            ).build()
 
     override fun onStop() {
         if (!on) return
         on = false
         withdraw()
+        nonce?.let { send(BarApi.WITHDRAW, HandoffApi.encode(Withdraw(PROVIDER), it)) }
+        item?.let { ui?.removeToolbarItem(it) }
+        item = null
         AtakBroadcast.getInstance().unregisterReceiver(receiver)
         timers.forEach { MapView.getMapView()?.removeCallbacks(it) }
         timers.clear()
@@ -296,6 +367,8 @@ class EchoPlugin(
         const val PROVIDER = "fi.opendefence.atak.main.echo"
         const val TOPIC = "example"
         const val SECOND = "example-two"
+        const val BAR_TOPIC = "echo"
+        const val BADGE_CYCLE = 5 // 1, 2, 3, 4, then none
         const val SILENT_TIMES = 3
     }
 }

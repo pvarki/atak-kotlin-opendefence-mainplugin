@@ -14,7 +14,8 @@ import fi.opendefence.atak.main.marker.MarkerEngine
  * ODMain's thumb bar (owner, 2026-10-21): ODMain's tools within a thumb's reach, as a modern app's bottom bar rather than
  * in ATAK's toolbar style, each an icon over its name. It is on the map at all times, except while draw mode, the pen,
  * the fire editor or a sheet has the screen ([busy]). Each button does what its toolbar button does, and the one whose
- * tool is open on the map shows in the accent colour. The dock places it; it reads nothing and sends nothing.
+ * tool is open on the map shows in the accent colour. After ODMain's own come the family plugins' ([providers]). The
+ * dock places it; it reads nothing and sends nothing.
  */
 internal class ThumbBar(
     context: Context,
@@ -51,18 +52,24 @@ internal class ThumbBar(
             val inset = engine.look.dp(BarLayout.INSET_DP)
             setPadding(inset, inset, inset, inset)
         }
+    private val docked = MapDock.Bar(box, selfBoxInCorner, ::tint)
+    private var own: List<Button> = emptyList()
+    private var providers: List<Button> = emptyList()
     private var buttons: List<Button> = emptyList()
     private var started = false
     private var shownAt = 0L
 
-    /** Puts the bar on the map with [buttons], left to right or top to bottom, at most [BarLayout.MAX_BUTTONS]. */
+    /** Puts the bar on the map with ODMain's own [buttons], left to right or top to bottom. */
     fun start(buttons: List<Button>) {
-        this.buttons = buttons.take(BarLayout.MAX_BUTTONS)
-        box.removeAllViews()
-        this.buttons.forEach { box.addView(it.parts.view) }
+        own = buttons
         started = true
-        refresh()
-        engine.dock.bar(MapDock.Bar(box, selfBoxInCorner, ::tint))
+        fill()
+    }
+
+    /** The family plugins' [buttons], after ODMain's own in the order they came: the bar takes them in its place. */
+    fun providers(buttons: List<Button>) {
+        providers = buttons
+        if (started) fill()
     }
 
     /** Shows the bar, or hides it while something has the screen: told whenever that may have changed. */
@@ -78,6 +85,15 @@ internal class ThumbBar(
     fun stop() {
         started = false
         engine.dock.bar(null)
+    }
+
+    // At most BarLayout.MAX_BUTTONS, laid out again by the dock.
+    private fun fill() {
+        buttons = (own + providers).take(BarLayout.MAX_BUTTONS)
+        box.removeAllViews()
+        buttons.forEach { box.addView(it.parts.view) }
+        refresh()
+        engine.dock.bar(docked)
     }
 
     private fun tint() = buttons.forEach { it.tint() }

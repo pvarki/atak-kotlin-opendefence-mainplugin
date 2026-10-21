@@ -5,8 +5,6 @@ nav_order: 2
 
 # Features
 
-What ODMain does today, then what is in progress and planned. Nothing is released yet.
-
 ## Marking
 
 - **Palettes on the toolbar:** Enemy and Friendly. Pick an APP-6D symbol, tap the map. Enemy also marks Unknown and
@@ -14,7 +12,7 @@ What ODMain does today, then what is in progress and planned. Nothing is release
   marks come first.
 - **Symbol details:** size and echelon, modifiers such as armoured or tracked, a count, HQ, task force or dummy, and
   the equipment type.
-- **Friendly kinds:**
+- **Marker kinds:**
   - a unit;
   - a position with its firing area;
   - a route, axis of advance, direction of attack or main supply route, with its march: the start (SP) and arrival
@@ -57,7 +55,7 @@ What ODMain does today, then what is in progress and planned. Nothing is release
 ## Setup and admin
 
 - **Admins from Deploy App:** the admins are the users Deploy App promoted, which TAK Server knows them as. ODMain
-  asks TAK Server, so there is no second admin list.
+  asks TAK Server for admins.
 - **Admin setup:** an admin sets up the operation in ODMain's admin pane and publishes it from their phone to TAK
   Server. Every phone fetches it shortly after start, when the ODMain menu opens, and when Enemy or Friendly opens if
   the last fetch is more than 15 minutes old. It holds:

@@ -198,7 +198,7 @@ object HandoffApi {
     }
 
     /** The message's API version if its listed [keys] are plain, short values, or null. */
-    private fun wellFormed(
+    internal fun wellFormed(
         extras: Map<String, String>,
         keys: Set<String>,
     ): Int? {

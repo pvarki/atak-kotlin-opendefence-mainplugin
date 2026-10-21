@@ -64,7 +64,7 @@ data class Offer(
         private val PROVIDER = Regex("[a-z][a-z0-9_]*(\\.[a-z0-9_]+){2,}")
 
         // ODMain's own names, as reserved names compare: an app named like them could pose as ODMain's own rows.
-        private val OWN_NAMES = setOf("ODMain", "OpenDefence Main").mapTo(HashSet(), NetText::reserved)
+        internal val OWN_NAMES = setOf("ODMain", "OpenDefence Main").mapTo(HashSet(), NetText::reserved)
 
         fun isProvider(text: String): Boolean = text.length <= MAX_PROVIDER && PROVIDER.matches(text)
 
@@ -72,7 +72,10 @@ data class Offer(
     }
 }
 
-/** A provider's OFFER or WITHDRAW with the `nonce` it echoes, null when it carries none: the registry checks it. */
+/**
+ * A provider's message with the `nonce` it echoes, null when it carries none: an OFFER, a WITHDRAW or a thumb bar
+ * message. The registry checks it.
+ */
 data class Echoed<T>(
     val message: T,
     val nonce: String?,
@@ -167,7 +170,8 @@ data class Call(
     val offerId: String get() = idOf(provider, topic)
 }
 
-private fun idOf(
+/** Names a provider's entry among all of them, a hand-to offer or a bar button: its provider and topic. */
+internal fun idOf(
     provider: String,
     topic: Topic,
 ) = "$provider/${topic.token}"

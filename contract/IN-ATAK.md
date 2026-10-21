@@ -1,9 +1,10 @@
 # ODMain in-ATAK API
 
 How a family plugin in the same ATAK works with ODMain: it offers to act on a mark, as a HAND TO card, or on a map
-item, as a row in Send to…, and ODMain hands it the item when the user taps. Version 1, unreleased. `:core`'s tests are
-the executable fixtures (`core/src/test/kotlin/…/handoff/HandoffApiTest.kt`, `…/handoff/HandoffRegistryTest.kt`,
-`…/handoff/MapMarkTest.kt`).
+item, as a row in Send to…, and ODMain hands it the item when the user taps. It may also put a button on ODMain's thumb
+bar (The thumb bar). Version 1, unreleased. `:core`'s tests are the executable fixtures
+(`core/src/test/kotlin/…/handoff/HandoffApiTest.kt`, `…/handoff/HandoffRegistryTest.kt`, `…/handoff/MapMarkTest.kt`,
+`…/handoff/BarApiTest.kt`, `…/handoff/BarRegistryTest.kt`).
 
 ODMain shows an entry and hands over the item as the user saw it at the tap. Everything after that is the provider's:
 its sheet, its Send, its wire format, its audience and its signing. ODMain never parses, stores, relays or sends a
@@ -33,11 +34,11 @@ provider's data, and sends no CoT for a hand-off. A provider's rows in ODMain's 
 - Only code in ATAK's process can read the bus. So a token that only ever travels on the bus proves that its sender
   reads the bus, which makes it code in ATAK's process. A token never tells one plugin from another, and it is no
   secret from them or from ATAK's metrics receivers.
-- `nonce` is ODMain's token, new at each ODMain start, sent in DISCOVER and in every PING.result. OFFER and WITHDRAW
-  echo it; ODMain drops one without it and counts it as forged.
-- `key` is the provider's token, new at each provider start, sent in OFFER. ODMain echoes it in HANDOFF, and the
-  provider in the result. A provider drops a HANDOFF without its key; ODMain drops a result without its call's key
-  and counts it as forged.
+- `nonce` is ODMain's token, new at each ODMain start, sent in DISCOVER and in every PING.result. OFFER, WITHDRAW,
+  BAR_OFFER, BAR_WITHDRAW and BAR_BADGE echo it; ODMain drops one without it and counts it as forged.
+- `key` is the provider's token, new at each provider start, sent in OFFER and BAR_OFFER. ODMain echoes it in HANDOFF
+  and BAR_TAP, and the provider in the result. A provider drops a HANDOFF or BAR_TAP without its key; ODMain drops a
+  result without its call's key and counts it as forged.
 - DISCOVER and PING carry no echo, so any app can forge them. A provider therefore takes the `nonce` only from the
   reply to its own PING, whose `id` is a fresh token that no app outside ATAK's process can read or guess, and takes a
   DISCOVER only as a cue. A forged DISCOVER costs a PING and changes no provider's state; a forged PING costs a reply
@@ -47,23 +48,35 @@ provider's data, and sends no CoT for a hand-off. A provider's rows in ODMain's 
 
 ## Grammars
 
-| Name     | Value                                                                                         |
-| -------- | --------------------------------------------------------------------------------------------- |
-| provider | `[a-z][a-z0-9_]*(\.[a-z0-9_]+){2,}`, at most 48 characters, e.g. the provider's package name  |
-| topic    | `[a-z][a-z0-9-]{0,15}`                                                                        |
-| label    | 1–24 characters, no `\|`, control or format characters                                        |
-| uid      | the CoT uid grammar `[A-Za-z0-9._:-]{1,64}`                                                   |
-| token    | 32 lower-case hex characters from a cryptographic random source, e.g. a UUIDv4 without dashes |
-| call     | token, new for every hand-off                                                                 |
-| ver      | `[0-9.+]{1,16}`, e.g. `1.0.0+261016`                                                          |
+| Name      | Value                                                                                         |
+| --------- | --------------------------------------------------------------------------------------------- |
+| provider  | `[a-z][a-z0-9_]*(\.[a-z0-9_]+){2,}`, at most 48 characters, e.g. the provider's package name  |
+| topic     | `[a-z][a-z0-9-]{0,15}`                                                                        |
+| label     | 1–24 characters, no `\|`, control or format characters                                        |
+| uid       | the CoT uid grammar `[A-Za-z0-9._:-]{1,64}`                                                   |
+| token     | 32 lower-case hex characters from a cryptographic random source, e.g. a UUIDv4 without dashes |
+| call      | token, new for every hand-off and every tap on a bar button                                   |
+| ver       | `[0-9.+]{1,16}`, e.g. `1.0.0+261016`                                                          |
+| bar label | 1–12 characters, by the rule below the table                                                  |
+| icon      | provider, or provider and further `.`-separated `[a-z0-9_]+` parts; at most 64 characters     |
+| count     | `0`–`99` in ASCII digits, no leading zero                                                     |
+
+A bar label is 1–12 characters of the Basic Multilingual Plane, so no emoji. It has no `|`, control, format, line or
+paragraph separator, private-use, unassigned (by the phone's Unicode tables) or noncharacter code point, and no
+character that draws nothing: the combining grapheme joiner, the Hangul fillers, the Khmer inherent vowels, the
+variation selectors, the blank Braille pattern or the object replacement. It has at most 2 combining marks in a row
+and none first, and at least one character that is neither a space nor a mark. ODMain drops a BAR_OFFER whose `label`
+or `label_fi` breaks this as malformed, without a reply.
 
 ## `P.HANDOFF_DISCOVER`, ODMain to all
 
 `v`, the highest version ODMain speaks, `vmin`, the lowest, and `nonce`, a token new at each ODMain start. Sent when
-ODMain starts, when its menu opens and after a miss that keeps the offer, never in answer to a provider's message.
+ODMain starts, when its menu opens, after a miss that keeps the offer and with every tap on a bar button, never in
+answer to a provider's message.
 
 Any app can forge one, so a provider takes it only as a cue: when its `nonce` is the one the provider holds, the
-provider OFFERs; else it PINGs, and OFFERs with the `nonce` of the reply. It never takes a `nonce` from a DISCOVER.
+provider OFFERs and BAR_OFFERs; else it PINGs, and offers with the `nonce` of the reply. It never takes a `nonce` from a
+DISCOVER.
 
 ## `P.HANDOFF_OFFER`, provider to ODMain
 
@@ -208,5 +221,82 @@ to… lists and gives it the `nonce` that OFFER and WITHDRAW echo, and the provi
 - Read only the extras listed here and ignore any other, so that an optional extra added later keeps `v`.
 - Validate every message from ODMain as ODMain validates the provider's: any app on the device can send them.
 - Put no secrets in extras, and never log a token.
+
+## The thumb bar
+
+ODMain's thumb bar is a row of buttons at the bottom of the map, a rail at the right edge in landscape: Friendly,
+Observations and Inbox, then at most 2 family plugins' buttons, e.g. ODMatrix's Chat. Each is an icon with its label
+under it and an optional red badge with a count. A tap on a provider's button only tells the provider, which opens its
+own UI. A provider that answers PING keeps its own ATAK toolbar button as it wishes: the bar is extra.
+
+### `P.BAR_OFFER`, provider to ODMain
+
+One button per provider.
+
+| Extra      | Required | Value                                                                                      |
+| ---------- | -------- | ------------------------------------------------------------------------------------------ |
+| `v`        | yes      | the version the provider speaks                                                            |
+| `provider` | yes      | provider                                                                                   |
+| `topic`    | yes      | topic, naming the button in BAR_WITHDRAW, BAR_BADGE and BAR_TAP                            |
+| `label`    | yes      | bar label, shown under the icon, e.g. `Chat`                                               |
+| `label_fi` | no       | bar label in Finnish; ODMain shows the one matching its language                           |
+| `app`      | yes      | as in OFFER                                                                                |
+| `icon`     | yes      | icon: the identifier of the provider's own ATAK toolbar item (`ToolbarItem.setIdentifier`) |
+| `ver`      | yes      | the provider's version                                                                     |
+| `nonce`    | yes      | ODMain's `nonce`, from the reply to the provider's own PING                                |
+| `key`      | yes      | token: the provider's own, as in OFFER; ODMain echoes it in every BAR_TAP                  |
+
+ODMain draws the icon ATAK already holds for that toolbar item (`NavButtonManager.getModelByReference(icon)`), copied,
+scaled into the bar's icon box at a fixed size and tinted white: the picture ATAK shows on its own toolbar. A provider
+never sends an image, and ODMain never loads another package's resources or code. So the provider adds its toolbar
+item before it offers, and keeps it while the offer is live; ODMain keeps the picture it copied.
+
+ODMain refuses a button:
+
+- whose `label` or `label_fi` reads as Friendly, Omat, Observations, Havainnot, Inbox, Saapuneet, Enemy, Vihollinen,
+  ODMain or OpenDefence Main, compared as OFFER compares `app` with ODMain's name (`Inb0x`, `In box` and a Cyrillic
+  `Іnbox` read as Inbox; `Inboxes` is allowed);
+- whose `icon` is one of ODMain's own toolbar items, or one ATAK holds no picture for;
+- of a provider that already has one, or when 2 are on the bar. Further offers are refused without a warning to the
+  user.
+
+### `P.BAR_WITHDRAW`, provider to ODMain
+
+As WITHDRAW: `v`, `provider`, `nonce`, and `topic`; without `topic`, every button of the provider.
+
+### `P.BAR_BADGE`, provider to ODMain
+
+`v`, `provider`, `topic`, `nonce` as in BAR_OFFER, and `count`: the number in the button's red badge, `0` for none.
+ODMain shows a count only on a button it holds, and keeps none across a BAR_WITHDRAW or its own restart.
+
+### `P.BAR_TAP`, ODMain to the provider
+
+ODMain sends it when the user taps the provider's button: `v`, the version of the offer, `provider`, `topic`, `key`
+and `call`, new for every tap. It carries nothing of the map. Any app can forge one (Trust), so a provider acts only on
+one with its own `provider` and `key`, and then opens its own UI. A tap needs no reply.
+
+### What ODMain does with the bar
+
+- It shows a button only while its offer is live, after ODMain's own in the order the offers came.
+- A repeat of a button it holds is free; it ignores more than 10 other BAR_OFFERs a minute from one provider, and more
+  than 60 changes of count a minute, for the rest of that minute. A count it already shows is free. The `label`,
+  `label_fi` and `icon` hold until BAR_WITHDRAW: a BAR_OFFER that changes them is refused, and any other change updates
+  the button in place.
+- With each tap it sends a DISCOVER. A tap after which no BAR_OFFER or BAR_BADGE of the button comes within 3 s is a
+  miss, and 3 misses in a row take the button off the bar; either message resets the misses, and a later BAR_OFFER
+  brings the button back, such as the reply to the DISCOVER sent when the menu opens.
+- It checks the `nonce` first, as for OFFER, and counts every refusal for the AUDIT log, without content.
+- The bar hides while draw mode, the pen, the firing-area editor or one of ODMain's sheets is up.
+
+### What a provider must do for the bar
+
+- Add its own ATAK toolbar item, then BAR_OFFER with that item's identifier as `icon`, on each DISCOVER as for OFFER.
+- Answer every DISCOVER with its BAR_OFFER at once, never debounced (a repeat costs nothing): ODMain takes a tap with
+  no BAR_OFFER or BAR_BADGE of the button within 3 s as a miss, and drops the button after 3 in a row.
+- After each BAR_OFFER, send its count with BAR_BADGE if it is not `0`, and again whenever it changes, at most once a
+  second.
+- Act only on a BAR_TAP with its own `provider` and `key`, and open its own UI; never take map data from one.
+- BAR_WITHDRAW on stop with the `nonce` held.
+- Never name its button as one of ODMain's.
 
 Phase H2 adds a display-only request report and an `inbox` extra. Neither is part of version 1.

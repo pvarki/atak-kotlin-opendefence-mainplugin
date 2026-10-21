@@ -4,6 +4,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import com.atakmap.android.ipc.AtakBroadcast
+import fi.opendefence.atak.main.core.handoff.BarApi
+import fi.opendefence.atak.main.core.handoff.BarRegistry
 import fi.opendefence.atak.main.core.handoff.Call
 import fi.opendefence.atak.main.core.handoff.CallState
 import fi.opendefence.atak.main.core.handoff.HandoffApi
@@ -13,14 +15,16 @@ import java.util.UUID
 
 /**
  * ODMain's end of the family API (`contract/IN-ATAK.md`) on AtakBroadcast, ATAK's in-process bus, never a system
- * broadcast. Of each message it copies only the extras [HandoffApi] lists, with getStringExtra, for `:core` to decode:
- * it never reads a Parcelable or Serializable extra and never walks the Bundle. Each message is handled on its own, and
- * one that fails is dropped whole. Every refusal is counted for the AUDIT log, by kind, never with content. Any app on
- * the device can put a message on this bus, so an OFFER or WITHDRAW without this start's nonce, or a result without its
- * call's key, counts as forged.
+ * broadcast. Of each message it copies only the extras [HandoffApi] or [BarApi] lists, with getStringExtra, for `:core`
+ * to decode: it never reads a Parcelable or Serializable extra and never walks the Bundle. Each message is handled on
+ * its own, and one that fails is dropped whole. Every refusal is counted for the AUDIT log, by kind, never with
+ * content. Any app on the device can put a message on this bus, so an OFFER, WITHDRAW or thumb bar message without this
+ * start's nonce, or a result without its call's key, counts as forged.
  */
 internal class ApiBridge(
     private val registry: HandoffRegistry,
+    /** The family plugins' thumb bar buttons, with the same nonce as [registry]. */
+    private val bar: BarRegistry,
     /** ODMain's own version, for PING. */
     version: String,
     private val refusals: Refusals,
@@ -36,6 +40,9 @@ internal class ApiBridge(
 
         /** The WORKS WITH rows changed: an offer came, went or changed, or a provider answered again. */
         fun changed()
+
+        /** The thumb bar's family plugin buttons came, went, or changed their badges. */
+        fun barChanged()
     }
 
     private val ver = version.takeIf(HandoffApi::isVer)
@@ -47,12 +54,14 @@ internal class ApiBridge(
             ) {
                 val message = intent ?: return
                 val before = registry.entries()
+                val buttons = bar.buttons
                 try {
                     handle(message)
                 } catch (_: RuntimeException) {
                     dropped("unreadable messages") // e.g. extras that cannot be read
                 }
                 if (registry.entries() != before) events.changed()
+                if (bar.buttons != buttons) events.barChanged()
             }
         }
 
@@ -63,6 +72,9 @@ internal class ApiBridge(
                 addAction(HandoffApi.WITHDRAW, "A family plugin takes back its offers")
                 addAction(HandoffApi.RESULT, "A family plugin reports on a hand-off")
                 addAction(HandoffApi.PING, "A plugin asks whether ODMain is here")
+                addAction(BarApi.OFFER, "A family plugin offers a thumb bar button")
+                addAction(BarApi.WITHDRAW, "A family plugin takes back its thumb bar buttons")
+                addAction(BarApi.BADGE, "A family plugin sets its thumb bar button's count")
             }
         AtakBroadcast.getInstance().registerReceiver(receiver, filter)
         discover(registry)
@@ -74,7 +86,7 @@ internal class ApiBridge(
         when (intent.action) {
             HandoffApi.OFFER -> {
                 val (offer, nonce) = HandoffApi.decodeOffer(extras(intent, HandoffApi.OFFER_KEYS)) ?: return dropped("malformed offers")
-                refused(registry.offer(offer, nonce))
+                refused(registry.offer(offer, nonce), "offers")
             }
 
             HandoffApi.WITHDRAW -> {
@@ -96,22 +108,53 @@ internal class ApiBridge(
                 // With this start's nonce: a provider takes it only from the reply to its own PING.
                 ver?.let { broadcast(HandoffApi.PING_RESULT, registry.pingResult(id, it)) }
             }
+
+            else -> {
+                bar(intent)
+            }
+        }
+    }
+
+    // The thumb bar's messages, with the hand-off's nonce.
+    private fun bar(intent: Intent) {
+        when (intent.action) {
+            BarApi.OFFER -> {
+                val (offer, nonce) = BarApi.decodeOffer(extras(intent, BarApi.OFFER_KEYS)) ?: return dropped("malformed bar offers")
+                refused(bar.offer(offer, nonce), "bar offers")
+            }
+
+            BarApi.WITHDRAW -> {
+                val (withdraw, nonce) =
+                    HandoffApi.decodeWithdraw(extras(intent, BarApi.WITHDRAW_KEYS)) ?: return dropped("malformed bar withdrawals")
+                refused(bar.withdraw(withdraw, nonce), "bar withdrawals")
+            }
+
+            BarApi.BADGE -> {
+                val (badge, nonce) = BarApi.decodeBadge(extras(intent, BarApi.BADGE_KEYS)) ?: return dropped("malformed bar badges")
+                refused(bar.badge(badge, nonce), "bar badges")
+            }
         }
     }
 
     private fun dropped(kind: String) = refusals.note(kind)
 
-    // DROPPED: past a limit the registry reported once, or over its count of providers.
-    private fun refused(verdict: Verdict) {
+    // A refusal of [what], e.g. `offers`. DROPPED: past a limit the registry reported once, or over its count of providers.
+    private fun refused(
+        verdict: Verdict,
+        what: String,
+    ) {
         val kind =
             when (verdict) {
                 Verdict.TAKEN -> return
-                Verdict.FORGED -> "forged offers"
-                Verdict.DROPPED -> "further offers"
-                Verdict.VERSION -> "offers of another version"
-                Verdict.RATE -> "offers over the rate"
-                Verdict.FULL -> "offers over the caps"
-                Verdict.CLAIMED -> "offers for a topic held"
+                Verdict.FORGED -> "forged $what"
+                Verdict.DROPPED -> "further $what"
+                Verdict.VERSION -> "$what of another version"
+                Verdict.RATE -> "$what over the rate"
+                Verdict.FULL -> "$what over the caps"
+                Verdict.CLAIMED -> "$what for a topic held"
+                Verdict.RESERVED -> "$what with a reserved name or icon"
+                Verdict.UNKNOWN -> "$what with an icon ATAK lacks"
+                Verdict.ABSENT -> "$what for no button"
             }
         refusals.note(kind)
     }

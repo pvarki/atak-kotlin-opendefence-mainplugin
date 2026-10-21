@@ -5,8 +5,8 @@ import fi.opendefence.atak.main.core.item.isUid
 import fi.opendefence.atak.main.core.symbol.Identity
 
 /**
- * What [HandoffRegistry.offer] or [HandoffRegistry.withdraw] did. Each verdict but [TAKEN] is a refusal for the AUDIT
- * log to count, no content.
+ * What [HandoffRegistry] or [BarRegistry] did with a provider's message. Each verdict but [TAKEN] is a refusal for the
+ * AUDIT log to count, no content.
  */
 enum class Verdict {
     /** Applied. An offer is live: new, a repeat, or the held offer updated in place. */
@@ -21,14 +21,23 @@ enum class Verdict {
     /** Outside the versions ODMain speaks; reported once per version. */
     VERSION,
 
-    /** Over [HandoffRegistry.MAX_OFFERS_PER_MINUTE] from one provider, repeats aside; reported once a minute. */
+    /** Over a provider's rate, repeats aside, e.g. [HandoffRegistry.MAX_OFFERS_PER_MINUTE]; reported once a minute. */
     RATE,
 
-    /** Over the caps on providers, topics or offers. */
+    /** Over the caps on providers, topics, offers or bar buttons. */
     FULL,
 
-    /** Another label or symbol for a topic the provider holds: the first holds until WITHDRAW. */
+    /** Another label, symbol or icon for a topic the provider holds: the first holds until WITHDRAW. */
     CLAIMED,
+
+    /** A bar button named as one of ODMain's, or drawn with one of ODMain's icons. */
+    RESERVED,
+
+    /** A bar button whose icon names a toolbar item ATAK does not hold. */
+    UNKNOWN,
+
+    /** A badge for a bar button ODMain does not hold. */
+    ABSENT,
 }
 
 /** How a provider stands, as WORKS WITH says it. */
@@ -61,7 +70,7 @@ class HandoffRegistry(
     private val live = mutableListOf<Offer>()
     private val outdated = mutableMapOf<String, Offer>()
     private val reportedVersions = mutableSetOf<Int>()
-    private val windows = mutableMapOf<String, Window>()
+    private val rates = Rates(MAX_OFFERS_PER_MINUTE)
     private val misses = mutableMapOf<String, Int>()
     private val calls = linkedMapOf<String, Pending>()
 
@@ -96,7 +105,7 @@ class HandoffRegistry(
         if (forged(nonce)) return Verdict.FORGED
         // A provider answers every DISCOVER with all its topics, so a repeat of an offer held costs nothing.
         if (offer in live) return Verdict.TAKEN
-        rate(offer.provider, clock())?.let { return it }
+        rates.note(offer.provider, clock())?.let { return it }
         if (offer.version !in versions) return outdated(offer)
         val same = live.indexOfFirst { it.provider == offer.provider && it.topic == offer.topic }
         if (same >= 0) {
@@ -214,23 +223,6 @@ class HandoffRegistry(
         return true
     }
 
-    private fun rate(
-        provider: String,
-        now: Long,
-    ): Verdict? {
-        windows.entries.removeAll { now - it.value.start >= MINUTE_MS }
-        val window =
-            windows[provider] ?: Window(now).also {
-                if (windows.size >= MAX_WINDOWS) return Verdict.DROPPED
-                windows[provider] = it
-            }
-        window.count++
-        if (window.count <= MAX_OFFERS_PER_MINUTE) return null
-        if (window.reported) return Verdict.DROPPED
-        window.reported = true
-        return Verdict.RATE
-    }
-
     private fun Withdraw.covers(
         provider: String,
         topic: Topic,
@@ -258,13 +250,6 @@ class HandoffRegistry(
         calls.values.filter { it.call.provider == provider }.forEach { it.orphaned = true }
     }
 
-    private class Window(
-        val start: Long,
-    ) {
-        var count = 0
-        var reported = false
-    }
-
     private class Pending(
         val call: Call,
     ) {
@@ -286,12 +271,8 @@ class HandoffRegistry(
         const val MAX_MISSES = 3
         const val SLOW_MS = 300L
         const val OPEN_TIMEOUT_MS = 3_000L
-        private const val MINUTE_MS = 60_000L
 
         /** The calls kept, the oldest forgotten first: a result for one forgotten is stray. */
         const val MAX_CALLS = 16
-
-        // Bounds the state a flood of provider ids can leave behind.
-        private const val MAX_WINDOWS = 16
     }
 }

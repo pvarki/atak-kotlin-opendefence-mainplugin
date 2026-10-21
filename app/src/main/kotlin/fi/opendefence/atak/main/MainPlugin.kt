@@ -10,6 +10,7 @@ import fi.opendefence.atak.main.admin.Publisher
 import fi.opendefence.atak.main.api.ApiBridge
 import fi.opendefence.atak.main.api.Refusals
 import fi.opendefence.atak.main.api.newToken
+import fi.opendefence.atak.main.bar.BarProviders
 import fi.opendefence.atak.main.bar.ThumbBar
 import fi.opendefence.atak.main.config.DraftStore
 import fi.opendefence.atak.main.config.Settings
@@ -17,6 +18,7 @@ import fi.opendefence.atak.main.config.SetupStore
 import fi.opendefence.atak.main.config.SetupSync
 import fi.opendefence.atak.main.core.PluginLog
 import fi.opendefence.atak.main.core.Timings.Via
+import fi.opendefence.atak.main.core.handoff.BarRegistry
 import fi.opendefence.atak.main.core.handoff.Call
 import fi.opendefence.atak.main.core.handoff.CallState
 import fi.opendefence.atak.main.core.handoff.HandoffRegistry
@@ -91,6 +93,8 @@ class MainPlugin(
     private var sync: SetupSync? = null
     private var reader: FeedReader? = null
     private var bar: ThumbBar? = null
+    private var barButtons: BarRegistry? = null
+    private var barProviders: BarProviders? = null
 
     override fun onStart() {
         CotDetailManager.getInstance().registerHandler(detailHandler)
@@ -102,7 +106,9 @@ class MainPlugin(
         this.mine = mine
         summaries.status = { uid -> mine[uid]?.labelStatus ?: tags.status(uid) }
         summaries.mine = { uid -> uid in mine || watcher?.sentHere(uid) == true }
-        val handoffs = handoffs(settings, mine)
+        // The family plugins' bus (contract/IN-ATAK.md) has a new nonce at each start, for the hand-off and the bar alike.
+        val nonce = newToken()
+        val handoffs = handoffs(settings, mine, nonce)
         summaries.provider = { id ->
             handoffs
                 .entries()
@@ -183,11 +189,11 @@ class MainPlugin(
             }
         this.reader = reader
         summaries.adder = reader.mine::firstAdder
-        toolbarSlot =
-            ToolbarSlot(tools.map { it.identifier } + ConfigMenu.IDENTIFIER, InboxTool.IDENTIFIER, settings, log)
+        val items = tools.map { it.identifier } + ConfigMenu.IDENTIFIER // ODMain's toolbar items, the Inbox's aside
+        toolbarSlot = ToolbarSlot(items, InboxTool.IDENTIFIER, settings, log)
         dimmer.set(settings.dim())
         summaries.start(settings)
-        startHandoffs(handoffs, mine, cards, sendTo)
+        startHandoffs(handoffs, mine, cards, sendTo, nonce, (items + InboxTool.IDENTIFIER).toSet())
         startInbox(settings, handoffs, reader, seen)
         toolbarSlot?.start() // once the Inbox is on the toolbar too
         startBar(settings, friendly, enemy)
@@ -199,19 +205,23 @@ class MainPlugin(
     private fun handoffs(
         settings: Settings,
         mine: Mine,
+        nonce: String,
     ): Handoffs {
-        val registry = HandoffRegistry({ SystemClock.elapsedRealtime() }, { newToken() }, newToken())
+        val registry = HandoffRegistry({ SystemClock.elapsedRealtime() }, { newToken() }, nonce)
         val refusals = Refusals(log)
         this.refusals = refusals
         return Handoffs(context, engine, registry, settings, mine, log, refusals, busy).also { handoffs = it }
     }
 
-    // The radial buttons, the card after placing, and the bus the family plugins speak on, last. A placed mark is mine.
+    // The radial buttons, the card after placing, and the bus the family plugins speak on, last, with the thumb bar's
+    // buttons from them, never drawn with ODMain's own icons. A placed mark is mine.
     private fun startHandoffs(
         handoffs: Handoffs,
         mine: Mine,
         cards: CardDock,
         sendTo: SendToSheet,
+        nonce: String,
+        ownItems: Set<String>,
     ) {
         handoffMenu =
             HandoffMenu(context, handoffs, { uid -> uid in mine }, cards::open, { uid -> sendTo.open(listOf(uid)) }).also { it.start() }
@@ -233,8 +243,15 @@ class MainPlugin(
                 ) = handoffs.result(call, state)
 
                 override fun changed() = Unit
+
+                override fun barChanged() {
+                    barProviders?.changed()
+                }
             }
-        bridge = ApiBridge(handoffs.registry, context.getString(R.string.plugin_version), handoffs.refusals, events).also { it.start() }
+        val buttons = BarRegistry({ SystemClock.elapsedRealtime() }, { newToken() }, nonce, ownItems) { BarProviders.knows(it) }
+        barButtons = buttons
+        bridge =
+            ApiBridge(handoffs.registry, buttons, context.getString(R.string.plugin_version), handoffs.refusals, events).also { it.start() }
     }
 
     // What is near me and in my unit's area: built from the map now, kept up to date by its events and a tick.
@@ -262,7 +279,7 @@ class MainPlugin(
     }
 
     // The thumb bar (owner, 2026-10-21): Friendly, Observations and the Inbox, each named and drawn as its toolbar
-    // button and doing what it does, with the Inbox's badge.
+    // button and doing what it does, with the Inbox's badge; then the family plugins' buttons (contract/IN-ATAK.md).
     private fun startBar(
         settings: Settings,
         friendly: MarkerTool,
@@ -275,6 +292,10 @@ class MainPlugin(
         bar.start(marks + tray)
         inbox.badged = tray::badge
         inbox.badge()
+        val buttons = barButtons ?: return
+        val handoffs = handoffs ?: return
+        // Those offered since the bus started show at once.
+        barProviders = BarProviders(context, engine.look, buttons, handoffs.registry, bar, log).also { it.changed() }
     }
 
     // FOR YOU's 'Remove from HQ too': ATAK's delete to the phones a role send recorded for my mark, on the user's tap.
@@ -291,6 +312,9 @@ class MainPlugin(
     }
 
     override fun onStop() {
+        barProviders?.stop()
+        barProviders = null
+        barButtons = null
         bar?.stop()
         bar = null
         inbox?.badged = null

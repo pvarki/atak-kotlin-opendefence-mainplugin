@@ -168,6 +168,7 @@ java/util/LinkedHashSet.remove
 java/util/LinkedHashSet.size
 java/util/List
 java/util/List.add
+java/util/List.clear
 java/util/List.contains
 java/util/List.get
 java/util/List.indexOf

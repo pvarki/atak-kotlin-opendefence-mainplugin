@@ -1402,7 +1402,7 @@ internal class Look(
         private const val SETTLE_MS = 150L
         private const val BAR_RADIUS_DP = 22
         private const val BAR_BUTTON_RADIUS_DP = 16
-        private const val BAR_ICON_DP = 28
+        const val BAR_ICON_DP = 28 // a thumb bar button's icon box
         private const val BAR_LABEL_GAP_DP = 2
         private const val BADGE_DP = 18
         private const val BADGE_REACH_DP = 12 // how far the pill reaches past the icon's right edge, with room for 2 digits
