@@ -19,6 +19,7 @@ import android.os.SystemClock
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.TextUtils
+import android.text.method.DigitsKeyListener
 import android.text.style.ForegroundColorSpan
 import android.util.TypedValue
 import android.view.Gravity
@@ -930,13 +931,14 @@ internal class Look(
     }
 
     /**
-     * Asks for one line of text, or digits on a number pad if [digits], on its own sheet, starting from [initial]; OK
-     * hands it to [accept], which keeps the sheet open by returning false.
+     * Asks for one line of text, or digits on a number pad if [digits], or a decimal number, `2.5` or `2,5`, if [decimal],
+     * on its own sheet, starting from [initial]; OK hands it to [accept], which keeps the sheet open by returning false.
      */
     fun ask(
         hint: String,
         initial: String,
         digits: Boolean = false,
+        decimal: Boolean = false,
         accept: (String) -> Boolean,
     ) {
         val input =
@@ -944,6 +946,11 @@ internal class Look(
                 setText(initial)
                 inputType =
                     if (digits) EditorInfo.TYPE_CLASS_NUMBER else EditorInfo.TYPE_CLASS_TEXT or EditorInfo.TYPE_TEXT_FLAG_CAP_CHARACTERS
+                if (decimal) {
+                    // Either separator, as Finnish writes 2,5: the decimal pad's own listener drops the comma it shows.
+                    keyListener = DigitsKeyListener.getInstance("0123456789.,")
+                    setRawInputType(EditorInfo.TYPE_CLASS_NUMBER or EditorInfo.TYPE_NUMBER_FLAG_DECIMAL)
+                }
             }
         lateinit var sheet: Dialog
         val buttons =

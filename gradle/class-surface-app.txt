@@ -172,6 +172,9 @@ android/text/TextUtils
 android/text/TextUtils$TruncateAt
 android/text/TextUtils$TruncateAt.END
 android/text/TextWatcher
+android/text/method/DigitsKeyListener
+android/text/method/DigitsKeyListener.getInstance
+android/text/method/KeyListener
 android/text/style/ForegroundColorSpan
 android/text/style/ForegroundColorSpan.<init>
 android/util/DisplayMetrics
@@ -296,6 +299,7 @@ android/widget/EditText.setHintTextColor
 android/widget/EditText.setHorizontallyScrolling
 android/widget/EditText.setImeOptions
 android/widget/EditText.setInputType
+android/widget/EditText.setKeyListener
 android/widget/EditText.setMaxLines
 android/widget/EditText.setMinLines
 android/widget/EditText.setOnEditorActionListener
@@ -1027,6 +1031,10 @@ java/text/Normalizer
 java/text/Normalizer$Form
 java/text/Normalizer$Form.NFKD
 java/text/Normalizer.normalize
+java/text/NumberFormat
+java/text/NumberFormat.format
+java/text/NumberFormat.getNumberInstance
+java/text/NumberFormat.setMaximumFractionDigits
 java/util/ArrayList
 java/util/ArrayList.<init>
 java/util/ArrayList.add

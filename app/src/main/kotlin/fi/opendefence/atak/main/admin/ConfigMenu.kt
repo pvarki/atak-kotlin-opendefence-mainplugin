@@ -37,6 +37,7 @@ import gov.tak.platform.marshal.MarshalManager
 import java.io.File
 import java.text.DateFormat
 import java.util.Date
+import java.util.Locale
 
 /**
  * ODMain in ATAK's menu, on a pane of its own ([AdminPane]): how the map looks on this device, and, only for those the
@@ -65,6 +66,9 @@ internal class ConfigMenu(
     private val radiusChanged: () -> Unit,
 ) {
     private val look = engine.look
+
+    // ODMain's own language, as its strings give it: Finnish writes 2,5 km.
+    private val locale: Locale = Locale.forLanguageTag(context.getString(R.string.handoff_language))
     private var adminSection: LinearLayout? = null
     private var serverSection: LinearLayout? = null
 
@@ -289,18 +293,38 @@ internal class ConfigMenu(
         )
     }
 
-    // The Inbox's one setting, this device's own and applied at once: what counts as near me.
+    // The Inbox's one setting, this device's own and applied at once: what counts as near me. A value of its own is the
+    // third segment, which a tap opens with that value in it; until there is one, the segment reads "…".
     private fun showNear(row: LinearLayout) {
         val radii = InboxPrefs.RADII
-        val options = radii.map { context.getString(R.string.inbox_km, it / METRES_PER_KM) to Look.LIGHT }
+        val radius = settings.inboxRadius()
+        val own = radius !in radii
+        val third = if (own) InboxPrefs.told(radius, locale) else "…"
+        val options = (radii.map { InboxPrefs.told(it, locale) } + third).map { it to Look.LIGHT }
         row.removeAllViews()
         row.addView(
-            look.segmented(options, radii.indexOf(settings.inboxRadius())) {
-                settings.setInboxRadius(radii[it])
-                radiusChanged()
-                showNear(row)
+            look.segmented(options, if (own) radii.size else radii.indexOf(radius), toggles = true) {
+                if (it < radii.size) setNear(row, radii[it]) else askNear(row, if (own) InboxPrefs.km(radius, locale) else "")
             },
         )
+    }
+
+    private fun askNear(
+        row: LinearLayout,
+        initial: String,
+    ) = look.ask(context.getString(R.string.near_own), initial, decimal = true) { text ->
+        val metres = InboxPrefs.typed(text)
+        if (metres != null) setNear(row, metres) else toast(context.getString(R.string.bad_near))
+        metres != null
+    }
+
+    private fun setNear(
+        row: LinearLayout,
+        metres: Int,
+    ) {
+        settings.setInboxRadius(metres)
+        radiusChanged()
+        showNear(row)
     }
 
     // The draft as a template file, for the admin alone: a file does nothing on any phone.
@@ -360,7 +384,6 @@ internal class ConfigMenu(
         const val IDENTIFIER = "fi.opendefence.atak.main.menu"
 
         private val DIM_LEVELS = listOf(0, 25, 50, 75)
-        private const val METRES_PER_KM = 1_000
 
         // The import confirm sheet's width.
         private const val WIDTH_DP = 400

@@ -402,7 +402,6 @@
     <string name="inbox_state_received">Received</string>
     <string name="inbox_state_accepted">Accepted</string>
     <string name="inbox_state_rejected">Rejected</string>
-    <string name="inbox_km">%1$d km</string>
     <string name="inbox_for_you">For you</string>
     <string name="inbox_sent">Sent</string>
     <string name="inbox_close">Close · under 500 m</string>
@@ -485,6 +484,8 @@
         <item quantity="other">%1$d enemy near you or in your unit\'s area</item>
     </plurals>
     <string name="menu_near">Enemy near me</string>
+    <string name="near_own">Kilometres, 1 to 50</string>
+    <string name="bad_near">From 1 to 50 km</string>
     <string name="inbox_from_feeds">From feeds</string>
     <!-- What others sent: a row reads "by BRAVO-1 · 2nd Plt · Direct · 9 min". -->
     <string name="inbox_received">Received</string>

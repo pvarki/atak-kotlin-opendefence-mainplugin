@@ -400,7 +400,6 @@
     <string name="inbox_state_received">Vastaanotettu</string>
     <string name="inbox_state_accepted">Hyväksytty</string>
     <string name="inbox_state_rejected">Hylätty</string>
-    <string name="inbox_km">%1$d km</string>
     <string name="inbox_for_you">Sinulle</string>
     <string name="inbox_sent">Lähetetyt</string>
     <string name="inbox_close">Aivan lähellä · alle 500 m</string>
@@ -476,6 +475,8 @@
         <item quantity="other">%1$d vihollista lähelläsi tai yksikkösi alueella</item>
     </plurals>
     <string name="menu_near">Vihollinen lähelläni</string>
+    <string name="near_own">Kilometriä, 1–50</string>
+    <string name="bad_near">1–50 km</string>
     <string name="inbox_from_feeds">Syötteistä</string>
     <string name="inbox_received">Vastaanotetut</string>
     <string name="inbox_direct">Suoraan</string>

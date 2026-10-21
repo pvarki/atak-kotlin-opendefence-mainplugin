@@ -129,7 +129,7 @@ class InboxInvariantsTest {
                 } else {
                     HOME.at(random.nextDouble(-4_000.0, 4_000.0), random.nextDouble(-4_000.0, 4_000.0)).let { Fix(it.lat, it.lon, elapsed) }
                 }
-            radius = InboxPrefs.RADII.random(random)
+            radius = (InboxPrefs.RADII + 2_500).random(random)
             area = if (random.nextBoolean()) UnitArea(emptyList(), listOf(point(east = 5_000.0))) else null
             inbox.tick(at()).forEach { (key, change) -> offer(key, change) }
         }

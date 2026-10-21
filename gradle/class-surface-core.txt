@@ -116,6 +116,10 @@ java/text/Normalizer
 java/text/Normalizer$Form
 java/text/Normalizer$Form.NFKD
 java/text/Normalizer.normalize
+java/text/NumberFormat
+java/text/NumberFormat.format
+java/text/NumberFormat.getNumberInstance
+java/text/NumberFormat.setMaximumFractionDigits
 java/util/ArrayList
 java/util/ArrayList.<init>
 java/util/ArrayList.add
@@ -385,6 +389,7 @@ kotlin/text/StringsKt.isBlank
 kotlin/text/StringsKt.lineSequence
 kotlin/text/StringsKt.removePrefix
 kotlin/text/StringsKt.removeSuffix
+kotlin/text/StringsKt.replace$default
 kotlin/text/StringsKt.replaceRange
 kotlin/text/StringsKt.split$default
 kotlin/text/StringsKt.startsWith$default

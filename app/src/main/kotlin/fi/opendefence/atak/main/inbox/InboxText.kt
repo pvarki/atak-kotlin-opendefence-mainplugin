@@ -12,6 +12,7 @@ import fi.opendefence.atak.main.core.inbox.Author
 import fi.opendefence.atak.main.core.inbox.Display
 import fi.opendefence.atak.main.core.inbox.FeedEdit
 import fi.opendefence.atak.main.core.inbox.FeedNames
+import fi.opendefence.atak.main.core.inbox.InboxPrefs
 import fi.opendefence.atak.main.core.inbox.MineKind
 import fi.opendefence.atak.main.core.inbox.MineLine
 import fi.opendefence.atak.main.core.inbox.MineNotice
@@ -271,8 +272,8 @@ internal class InboxText(
             },
         )
 
-    /** ENEMY NEAR ME as a heading tells it, e.g. `2 km`. */
-    fun radius(metres: Int): String = context.getString(R.string.inbox_km, metres / METRES_PER_KM)
+    /** ENEMY NEAR ME as a heading tells it, e.g. `2.5 km`. */
+    fun radius(metres: Int): String = InboxPrefs.told(metres, locale)
 
     /** A section's heading; [unit] names my unit for its area. */
     fun heading(
@@ -536,7 +537,6 @@ internal class InboxText(
     private companion object {
         const val FRAME = "000000" // a land unit with no entity: the identity's plain frame
         const val SEPARATOR = " · "
-        const val METRES_PER_KM = 1_000
         const val ARROW = "↑"
         const val ICONS = 32
         const val LOAD = 0.75f
