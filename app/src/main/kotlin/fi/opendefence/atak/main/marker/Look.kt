@@ -783,8 +783,9 @@ internal class Look(
             }
         options.forEachIndexed { index, (label, colour) ->
             val on = index == selected
+            // A word too wide for its segment gets smaller rather than break, e.g. "Tuntematon" among four.
             val knob =
-                TextView(context).apply {
+                WordFitText(context).apply {
                     text = label
                     textSize = 15f // sp
                     typeface = MEDIUM

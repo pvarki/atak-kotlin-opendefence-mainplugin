@@ -286,6 +286,7 @@ kotlin/collections/CollectionsKt.takeLast
 kotlin/collections/CollectionsKt.throwCountOverflow
 kotlin/collections/CollectionsKt.throwIndexOverflow
 kotlin/collections/CollectionsKt.toList
+kotlin/collections/CollectionsKt.toMutableList
 kotlin/collections/CollectionsKt.toSet
 kotlin/collections/IntIterator
 kotlin/collections/IntIterator.nextInt

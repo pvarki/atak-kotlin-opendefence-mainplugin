@@ -26,19 +26,16 @@ internal abstract class MarkerTool(
     internal val pen: Pen,
     internal val fire: FireEditor,
     internal val settings: Settings,
-    title: Int,
+    name: Int,
     icon: Int,
     /** The tool's toolbar reference, what admin loadouts name it by. */
     val identifier: String,
 ) {
     private var popup: MarkerPopup? = null
 
-    /** The tool's name, e.g. Enemy: its popup's title. */
-    internal val label: String = context.getString(title)
-
     val toolbarItem: ToolbarItem =
         ToolbarItem
-            .Builder(label, MarshalManager.marshal(context.getDrawable(icon), Drawable::class.java, Bitmap::class.java))
+            .Builder(context.getString(name), MarshalManager.marshal(context.getDrawable(icon), Drawable::class.java, Bitmap::class.java))
             .setIdentifier(identifier)
             .setListener(
                 // An object, not a SAM lambda: lambdas break in release builds.
@@ -54,9 +51,6 @@ internal abstract class MarkerTool(
     internal abstract fun favourites(identity: Identity): List<Favourite>
 
     internal open fun startIdentity(): Identity = identities.first()
-
-    /** A top bar of kinds of mark in place of the slider; empty for none. */
-    internal open val kinds: List<Kind> = emptyList()
 
     /** Whether tapping the symbol opens the ORBAT first, for a tool whose marks are mostly own units. */
     internal open val picksUnits: Boolean = false

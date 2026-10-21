@@ -2,7 +2,7 @@
     <string name="app_name" translatable="false">OpenDefence Main</string>
     <!-- ATAK requires a single line. -->
     <string name="app_desc">OpenDefence infantry tools: mark the enemy and plan in a few taps.</string>
-    <string name="enemy">Enemy</string>
+    <string name="observations">Observations</string>
     <string name="friendly">Friendly</string>
     <string name="kind_unit">Unit</string>
     <string name="kind_position">Position</string>
@@ -229,7 +229,7 @@
     <string name="publish_done">Published</string>
     <string name="publish_now">Publish</string>
     <string name="publish_replaces">Replaces everyone’s setup</string>
-    <string name="publish_detail">Every phone on this TAK server takes this setup when it next connects, opens ODMain’s menu, or opens Friendly or Enemy.</string>
+    <string name="publish_detail">Every phone on this TAK server takes this setup when it next connects, opens ODMain’s menu, or opens Friendly or Observations.</string>
     <string name="publishing">Publishing…</string>
     <string name="publish_live">v%1$s live</string>
     <string name="publish_live_cleanup">v%1$s live. An older copy stays on the server until the next publish.</string>

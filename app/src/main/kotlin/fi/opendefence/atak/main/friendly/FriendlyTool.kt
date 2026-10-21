@@ -7,7 +7,6 @@ import fi.opendefence.atak.main.core.symbol.Identity
 import fi.opendefence.atak.main.marker.DrawMode
 import fi.opendefence.atak.main.marker.Favourite
 import fi.opendefence.atak.main.marker.FireEditor
-import fi.opendefence.atak.main.marker.Kind
 import fi.opendefence.atak.main.marker.MarkerEngine
 import fi.opendefence.atak.main.marker.MarkerTool
 import fi.opendefence.atak.main.marker.Pen
@@ -34,11 +33,9 @@ internal class FriendlyTool(
         settings,
         R.string.friendly,
         R.drawable.ic_friendly,
-        "fi.opendefence.atak.main.friendly",
+        IDENTIFIER,
     ) {
     override val identities = listOf(Identity.FRIEND)
-
-    override val kinds = Kind.entries
 
     override val showsOwnership = true
 
@@ -47,4 +44,9 @@ internal class FriendlyTool(
     /** The admin's friendly types, for what the ORBAT does not have; the ORBAT itself is picked as a tree. */
     override fun favourites(identity: Identity): List<Favourite> =
         settings.favourites(identity).types().map { Favourite(it.symbol, it.label) }
+
+    companion object {
+        /** The tool's toolbar reference. */
+        const val IDENTIFIER = "fi.opendefence.atak.main.friendly"
+    }
 }

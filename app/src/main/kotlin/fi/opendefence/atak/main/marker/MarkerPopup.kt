@@ -79,8 +79,7 @@ internal class MarkerPopup(
     private val content = look.pinned(columns, actions)
     private var dialog: Dialog? = null
 
-    // Friendly marks come in kinds; a tool without kinds places units.
-    private var kind: Kind = tool.kinds.firstOrNull() ?: Kind.UNIT
+    private var kind: Kind = Kind.UNIT
 
     private val last = tool.lastMade(tool.startIdentity())
     private var favourite: Favourite? = last?.favourite
@@ -203,8 +202,8 @@ internal class MarkerPopup(
     // The CoT remarks: the DTG, then [text], the description by default.
     private fun sent(text: String? = remarks): String = Remarks.sent(dtg, text)
 
-    // The tool's name, or Edit's header while it edits a mark: Edit a copy places a new mark, so it is the tool's again.
-    private fun title(): String = editing?.header ?: tool.label
+    // Edit's header while it edits a mark; none while placing (owner, 2026-10-21), so Edit a copy has none again.
+    private fun title(): String = editing?.header.orEmpty()
 
     private fun render() {
         dialog?.let { look.retitle(it, title()) }
@@ -219,11 +218,11 @@ internal class MarkerPopup(
             val options = tool.identities.map { labels.identity(it) to labels.colour(it) }
             rows.addView(look.segmented(options, tool.identities.indexOf(symbol.identity)) { setIdentity(tool.identities[it]) })
         }
-        if (tool.kinds.isNotEmpty() && edit == null) {
-            val options = tool.kinds.map { context.getString(it.label) to Look.LIGHT }
+        if (edit == null) {
+            val options = Kind.entries.map { context.getString(it.label) to Look.LIGHT }
             // Apart from the slider above it: a different question, what kind of mark, not whose.
             rows.addView(
-                look.segmented(options, tool.kinds.indexOf(kind), enabled = { tool.kinds[it].built }) { switchKind(tool.kinds[it]) },
+                look.segmented(options, Kind.entries.indexOf(kind), enabled = { Kind.entries[it].built }) { switchKind(Kind.entries[it]) },
                 look.rowParams().apply { if (tool.identities.size > 1) topMargin = look.dp(KIND_GAP_DP) },
             )
         }
