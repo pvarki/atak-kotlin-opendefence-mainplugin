@@ -7,9 +7,14 @@ nav_order: 2
 
 ## Marking
 
-- **Palettes on the toolbar:** Enemy and Friendly. Pick an APP-6D symbol, tap the map. Enemy also marks Unknown and
-  Neutral, from a slider at its top. The admin's favourite types for that identity, up to 12, and this phone's recent
-  marks come first.
+- **Two tools on the toolbar:** Friendly and Observations. Pick an APP-6D symbol, tap the map. Observations also marks
+  Unknown and Neutral, from a slider at its top. The admin's favourite types for that identity, up to 12, and this
+  phone's recent marks come first.
+- **Thumb bar:** a bar at the bottom of the map, within a thumb's reach, and a rail at the right edge on a phone on its
+  side. It holds Friendly, Observations and the Inbox, each an icon over its name, then up to 2 family plugin buttons,
+  each with the plugin's own icon and label. It hides while a sheet, draw mode, the pen or the firing-area editor is up.
+- **Popups:** no title while placing. Upright, the first slider sits beside ✕ at the top: Neutral, Unknown and Enemy
+  in Observations, the marker kinds in Friendly. Edit keeps its header.
 - **Symbol details:** size and echelon, modifiers such as armoured or tracked, a count, HQ, task force or dummy, and
   the equipment type.
 - **Marker kinds:**
@@ -22,8 +27,8 @@ nav_order: 2
 - **After placing:** a card with Undo, Edit and Send to…. A mark you have not sent says NOT SENT in yellow.
 - **Map labels:** a second line under each mark with its age, Stale, where it went (NOT SENT, Sent to a role, Local
   or Feed) and who made it.
-- **Landscape:** the Enemy and Friendly popup keeps every control at full size, in two columns, with Cancel, MGRS and
-  Place in its header.
+- **Landscape:** the Friendly and Observations popups keep every control at full size, in two columns, with Cancel,
+  MGRS and Place in their header.
 
 ## Sharing
 
@@ -38,13 +43,15 @@ nav_order: 2
 
 ## Reading
 
-- **Inbox** on the toolbar, with a badge, showing:
+- **Inbox** on the toolbar and the thumb bar, with a badge, showing:
   - arrivals banded by distance, close and near;
   - reports grouped per sub-unit;
   - a New strip;
-  - Received and All received, by original author;
+  - Received and All received, by original author, CASEVAC requests included;
   - For you;
   - a card for each item.
+- **Enemy near me:** what the Inbox counts as near, 1 km, 10 km or a value of your own from 1 to 50 km, set per phone
+  in the admin pane. It is 1 km until set.
 - **Alerts:** a banner for new arrivals, with No buzz to silence them for a while. The badge marks a close enemy.
 - **Timelines:**
   - a feed's history, read from TAK Server, read only;
@@ -57,19 +64,14 @@ nav_order: 2
 - **Admins from Deploy App:** the admins are the users Deploy App promoted, which TAK Server knows them as. ODMain
   asks TAK Server for admins.
 - **Admin setup:** an admin sets up the operation in ODMain's admin pane and publishes it from their phone to TAK
-  Server. Every phone fetches it shortly after start, when the ODMain menu opens, and when Enemy or Friendly opens if
-  the last fetch is more than 15 minutes old. It holds:
+  Server. Every phone fetches it shortly after start, when the ODMain menu opens, and when Friendly or Observations
+  opens if the last fetch is more than 15 minutes old. It holds:
   - the quick-select favourites per identity;
   - the ORBAT, up to 500 units;
   - the feeds of each unit;
   - the time after which a mark is stale, 6 hours to 7 days.
 - **My unit:** each user picks their own unit in ODMain.
 - **Map wash-out:** dim the map by 25, 50 or 75 % so that marks stand out, set per phone in the admin pane.
-
-## In progress
-
-- Inbox fixes.
-- CASEVAC requests as Inbox arrivals.
 
 ## Planned
 

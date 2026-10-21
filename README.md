@@ -1,22 +1,116 @@
-# OpenDefence Main plugin (ODMain)
+# OpenDefence Main
 
-An ATAK 5.6 plugin with the tools an infantry battlegroup uses on the map: mark the enemy, plan, engineer, drone,
-sensor and logistics tools, each showing a person only what matters to their mission. The plan of record is
-`MAIN-PLUGIN-CONCEPT.md` and `MAIN-PLUGIN-PLAN.md` in markdown-opendefence-pm. It uses the SDK's current plugin
-pattern (`IPlugin`, `IHostUIService`, `Pane`, `ToolbarItem`).
+ODMain is an ATAK plugin that makes ATAK fast for infantry, and the host that the other OpenDefence plugins plug
+into.
 
-- `:core` is plain Kotlin with no SDK, so public CI can build, test and measure it.
-- `:app` is the ATAK edge. It needs the ATAK SDK, which may not be redistributed.
-- Every module compiles at ATAK's Kotlin level (2.2) and bundles nothing ATAK ships.
+> **Status:** in development. Nothing here is released yet, and API version 1 may still change.
 
-## Prerequisites
+## The problem
+
+ATAK (Android Team Awareness Kit) is the Android map app that TAK users share positions and marks on. Its tools are
+built for every possible user, so placing one enemy observation takes many taps through generic menus. With gloves,
+under stress, that is too slow.
+
+## What ODMain does
+
+ODMain is a total conversion: it replaces the stock ATAK tools an infantry unit uses with a few tools that do the
+common things in two or three taps.
+
+- **Mark:** pick an APP-6 symbol from a palette, tap the map.
+- **Send:** share each mark where it belongs, to a feed, a role or another plugin, from one Send to… menu.
+- **Read:** see what arrived in one Inbox, the closest first.
+
+Everything ODMain sends is standard CoT (Cursor on Target) with APP-6D symbol codes. Plain ATAK, WinTAK and iTAK
+users, allies included, see the right symbol without ODMain.
+
+## How it fits together
+
+ODMain runs inside ATAK on the phone. It talks to the other OpenDefence plugins over ATAK's in-process bus, and to
+the TAK Server through ATAK.
+
+```mermaid
+flowchart LR
+  subgraph atak["ATAK's process, on the phone"]
+    core["ATAK<br/>map, CoT, Data Sync"]
+    odmain["ODMain<br/>palettes, Send to…, Inbox"]
+    bus(["AtakBroadcast<br/>ATAK's in-process bus"])
+    family["Family plugins<br/>ODMatrix, ODVoice, …"]
+  end
+  deploy["Deploy App<br/>enrolment, admins"]
+  tak["TAK Server<br/>groups, feeds,<br/>admin setup"]
+  others["Other TAK clients<br/>ATAK, WinTAK, iTAK"]
+
+  odmain <--> core
+  odmain <-->|offers and hand-offs| bus
+  bus <--> family
+  core <-->|CoT| tak
+  deploy -->|certificate| core
+  tak <-->|CoT| others
+```
+
+## ODMain as a host
+
+OpenDefence builds one plugin per backend: chat and calls are ODMatrix, voice is ODVoice. ODMain holds every feature
+that needs no backend of its own. The other plugins, the **family**, can plug into ODMain instead of adding their own
+buttons. ODMatrix is built this way (unreleased):
+
+1. A family plugin **offers** an action, such as "To Element".
+2. ODMain shows the offer where the user already is: as a row in **Send to…**, or as a **HAND TO** card on a mark.
+3. The user taps it, and ODMain **hands over** the item as the user saw it. Everything after that is the plugin's:
+   its screen, its send, its backend.
+
+```mermaid
+sequenceDiagram
+  actor User
+  participant ODMain
+  participant Plugin as Family plugin
+  Plugin->>ODMain: PING
+  ODMain-->>Plugin: version and nonce
+  Plugin->>ODMain: OFFER "To Element"
+  User->>ODMain: Send to… › To Element
+  ODMain->>Plugin: HANDOFF, the item as seen
+  Plugin-->>ODMain: open
+  Note over Plugin: the plugin's own screen and send
+  Plugin-->>ODMain: sent
+```
+
+Hosting does not mean loading code. Each plugin is its own APK, and ATAK loads each in its own class loader. They
+share no classes and talk only over the bus. ODMain never runs a plugin's code, never parses, stores, relays or sends a
+plugin's data, and sends no CoT for a hand-off.
+
+Each side works alone. A family plugin that gets no answer from ODMain within 500 ms keeps its own buttons, and ODMain
+works with no family plugin installed.
+
+## Next
+
+- [Features](docs/01-features.md): what ODMain does today, and what is planned.
+- [Integration guide](docs/02-integration-guide.md): add your plugin to Send to… in five steps.
+- [API reference](docs/03-api-reference.md): every message and extra of the in-ATAK API, version 1.
+
+## Words used here
+
+| Word           | Meaning                                                                               |
+| -------------- | ------------------------------------------------------------------------------------- |
+| ATAK           | The Android TAK client. ODMain targets ATAK 5.6.                                      |
+| CoT            | Cursor on Target, the XML event every TAK client sends and draws.                     |
+| APP-6D         | NATO's military symbol standard. ODMain puts its 20-digit codes in every mark.        |
+| TAK Server     | The server that routes CoT between clients, by group.                                 |
+| Data Sync feed | A TAK Server mission that keeps items for those who were offline when they were sent. |
+| Deploy App     | OpenDefence's enrolment service: it issues certificates and decides who is an admin.  |
+| Family plugin  | Another OpenDefence ATAK plugin, such as ODMatrix, that can plug into ODMain.         |
+| Provider       | A family plugin that offers an action in ODMain.                                      |
+| AtakBroadcast  | ATAK's broadcast bus inside its own process. Plugins in ATAK talk over it.            |
+
+## Build and run
+
+`:core` is plain Kotlin and builds without the ATAK SDK. `:app` is the plugin itself and needs the SDK. The short
+path is below; [AGENTS.md](AGENTS.md#commands) lists every command.
+
+### Prerequisites
 
 - A JDK 17 to 24: Gradle 8.14 does not run on JDK 25. Android Studio's bundled JDK 21 works; CI uses Temurin 17.
-- The Android SDK with `platforms;android-36` and `build-tools;35.0.0` (AGP 8.13's default). The build never
-  downloads SDK packages.
-- The ATAK CIV 5.6.0.18 SDK from TAK.gov.
-- prek and bump-my-version, per user (`uv tool install prek`, `uv tool install bump-my-version`), and for the
-  release checks the SDK's `cmdline-tools;latest` (apkanalyzer).
+- The Android SDK with `platforms;android-36` and `build-tools;35.0.0`. The build never downloads SDK packages.
+- The ATAK CIV 5.6.0.18 SDK from TAK.gov. It may not be redistributed, so it is never in this repo.
 - `local.properties` (gitignored), with the SDK's own development key for debug builds:
 
   ```properties
@@ -29,61 +123,34 @@ pattern (`IPlugin`, `IHostUIService`, `Pane`, `ToolbarItem`).
   ```
 
   Do not copy the SDK guide's `local.properties`. Its `takrepo.*` settings switch takdev to devkit mode, which
-  fails dependency verification until its hashes are recorded (template plan, D7), and its `takdev.plugin` must
-  name the jar, not a folder.
+  fails dependency verification until its hashes are recorded, and its `takdev.plugin` must name the jar, not a
+  folder.
 
-## Commands
+### Build and test
 
-See [AGENTS.md](AGENTS.md#commands).
+- Without the SDK: `./gradlew -PsdkFree=true check` builds and tests `:core`, with its coverage floor, and runs the
+  checks that need no SDK. CI runs the same.
+- With the SDK, the full gate: `./gradlew check :app:assembleCivDebug :app:assembleCivRelease`.
 
-## Release
+### Run on a test device
 
-1. Merge to `main`. CI tags `v<version>` and writes the release notes. If the run warns that the version was
-   already released, stop: the tag was not made by CI.
-2. Archive the tag, never the working tree, and only a tag on reviewed `main`:
-   `git fetch origin main --tags && git merge-base --is-ancestor v<version> origin/main && git archive --format=zip --prefix=<repo>/ -o <scratch>/<repo>-<version>.zip v<version>`
-3. Unpack it, add `local.properties`, and build `./gradlew assembleCivRelease`. Check the APK: one exported
-   component and no permissions (`apkanalyzer manifest print`), no `kotlin` package
-   (`apkanalyzer dex packages --defined-only`).
-4. Add the point-of-contact address to the zip only. The named TAK.gov account holder submits it to the
-   Third-Party Pipeline, which builds and signs the release.
+Install the SDK's developer ATAK (`atak.apk` in the SDK folder), then the debug build, and restart ATAK:
 
-Debug builds carry the SDK development key and load only in developer ATAK. Never put one on an operational
-device.
+```sh
+adb install -r app/build/outputs/apk/civ/debug/app-civ-debug.apk
+```
+
+Debug builds carry the SDK's development key and load only in developer ATAK: put them on test devices only, never
+on an operational one. Release builds are unsigned; TAK.gov's Third-Party Pipeline (TPP) builds and signs them
+([MAINTAINING.md](MAINTAINING.md)).
+
+### Hooks
+
+Once per clone, with prek installed per user (`uv tool install prek`):
+`prek install --hook-type pre-commit --hook-type commit-msg`.
 
 ## Support
 
 | ATAK        | minSdk | Verified | By  |
 | ----------- | ------ | -------- | --- |
 | 5.6.0 (CIV) | 21     | Not yet  | –   |
-
-Origin: template chore/bootstrap (bae8bbb), unreleased.
-
-## Versioning
-
-`X.Y.Z+YYMMDD` in `.bumpversion.toml`, written into `gradle.properties` by `bump-my-version`. The Android
-versionCode puts the ATAK baseline first (ATAK 5.6 with 1.2.3 gives `506010203`), so moving to a newer ATAK
-always upgrades.
-
-## Rulesets (set by hand; templates do not copy them)
-
-- `main`: a PR with one approval and last-push approval, linear history, rebase merging only (turn off squash
-  and merge commits in the repo settings), no force-push, deletion or bypass, and these required checks:
-  `general-check / Run Pre-Commit Checks using Prek`, `general-check / Validate .bumpversion.toml` and
-  `sdk-free`. Require code-owner review once CODEOWNERS exists.
-- `refs/tags/v*`: block updates and deletions, with no bypass. Creation stays open, so the release job can tag.
-
-## Cut on purpose, and when to add it
-
-| Cut                                                  | Add when                                                             |
-| ---------------------------------------------------- | -------------------------------------------------------------------- |
-| `gradlew.bat`                                        | Never: CRLF conflicts with `forbid-crlf`; Windows works through WSL2 |
-| build-logic, convention plugins                      | Four or more modules                                                 |
-| detekt, Spotless, Kover, JUnit 5, MockK, Robolectric | Not in the template; a plugin adds one only with a proof it can fail |
-| androidx.test, Espresso in ATAK                      | Android logic that unit tests cannot reach                           |
-| Compose, more styles or widgets                      | The first custom widget, or an owner decision on Compose             |
-| Native code, mil or gov flavors, App Bundle files    | The first native library, a mil or gov order, AAB distribution       |
-| A plugin CI job with the SDK                         | The SDK-in-CI decision; a skipped job is a check that cannot fail    |
-| CI cache, SBOM, PGP verification                     | CI time hurts, or TPP or a customer asks                             |
-| CODEOWNERS                                           | Harness adoption, with real names; then require code-owner review    |
-| A styles repository                                  | Two shipped plugins share real UI code beyond one theme              |
