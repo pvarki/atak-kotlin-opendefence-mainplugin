@@ -202,12 +202,15 @@ internal class Look(
         return dialog
     }
 
-    /** A new [title] in [sheet]'s header, e.g. a count that changed. */
+    /** A new [title] in [sheet]'s header, e.g. a count that changed; null takes it away, and the top view has its room. */
     fun retitle(
         sheet: Dialog,
-        title: String,
+        title: String?,
     ) {
-        titles[sheet]?.text = title
+        titles[sheet]?.apply {
+            text = title.orEmpty()
+            visibility = if (title == null) View.GONE else View.VISIBLE
+        }
     }
 
     // A sheet's header: a grabber to pull it down by, then [title], [top] and ✕, which [close]s it as Back does.

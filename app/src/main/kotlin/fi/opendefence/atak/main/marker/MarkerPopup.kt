@@ -155,19 +155,18 @@ internal class MarkerPopup(
     }
 
     fun show() {
-        render()
         dialog =
             look.sheet(
                 content,
                 WIDTH_DP,
-                title(),
-                WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN, // keyboard only for Name
+                keyboard = WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN, // keyboard only for Name
                 wideDp = WIDE_DP,
                 top = top,
                 onTurn = ::render,
                 mayCancel = ::mayLeave,
                 onClose = { gone = true },
             )
+        render() // once the sheet is there, so it sets the title, or takes it away
     }
 
     fun dismiss() {
@@ -202,14 +201,16 @@ internal class MarkerPopup(
     // The CoT remarks: the DTG, then [text], the description by default.
     private fun sent(text: String? = remarks): String = Remarks.sent(dtg, text)
 
-    // Edit's header while it edits a mark; none while placing (owner, 2026-10-21), so Edit a copy has none again.
-    private fun title(): String = editing?.header.orEmpty()
+    // Edit's header while it edits a mark; none while placing (owner, 2026-10-21), so Edit a copy has none again. On its
+    // side an empty title still holds the header's left half; upright there is none at all.
+    private fun title(wide: Boolean): String? = editing?.header ?: if (wide) "" else null
 
     private fun render() {
-        dialog?.let { look.retitle(it, title()) }
+        val wide = look.wide(WIDTH_DP, WIDE_DP)
+        dialog?.let { look.retitle(it, title(wide)) }
         rows.removeAllViews()
         side.removeAllViews()
-        val wide = look.wide(WIDTH_DP, WIDE_DP)
+        top.removeAllViews()
         val edit = editing
         if (edit?.shape == true) return renderShape(edit, wide)
         val orbat = tool.orbat()
@@ -230,6 +231,15 @@ internal class MarkerPopup(
         (nameRow.parent as? ViewGroup)?.removeView(nameRow)
         rows.addView(nameRow, look.rowParams())
         rows.addView(descriptionRow(context, look, dtg, remarks, ::describe), look.rowParams())
+        // Upright, while placing, there is no title: the first slider has the header's row, beside ✕ (owner, 2026-10-21).
+        // The header's margin below it is part of the next row's gap, so every gap stays as it was.
+        if (!wide && edit == null) {
+            val first = rows.getChildAt(0)
+            rows.removeView(first)
+            top.addView(first, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            val next = rows.getChildAt(0).layoutParams as ViewGroup.MarginLayoutParams
+            next.topMargin -= (top.layoutParams as ViewGroup.MarginLayoutParams).bottomMargin
+        }
         if (tool.showsOwnership) {
             // Without my unit, the cell asks for it, outlined, rather than guess one.
             val unitValue = if (owning.asks) context.getString(R.string.pick_your_unit) else owning.unit?.let(orbat::label) ?: NONE
@@ -308,9 +318,8 @@ internal class MarkerPopup(
         wide: Boolean,
     ) {
         actions.removeAllViews()
-        top.removeAllViews()
         if (wide) buttons.forEach { top.addView(it, look.cellParams(1f)) } else actions.addView(look.grid(buttons, buttons.size))
-        top.visibility = if (wide) View.VISIBLE else View.GONE
+        top.visibility = if (top.childCount > 0) View.VISIBLE else View.GONE
         caption?.let {
             val line = look.caption(it).apply { gravity = Gravity.CENTER }
             if (wide) side.addView(line, 0, look.rowParams()) else actions.addView(line, look.rowParams())

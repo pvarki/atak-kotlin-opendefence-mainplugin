@@ -350,6 +350,7 @@ android/widget/LinearLayout.addView
 android/widget/LinearLayout.getChildAt
 android/widget/LinearLayout.getChildCount
 android/widget/LinearLayout.getContext
+android/widget/LinearLayout.getLayoutParams
 android/widget/LinearLayout.getParent
 android/widget/LinearLayout.getVisibility
 android/widget/LinearLayout.indexOfChild
