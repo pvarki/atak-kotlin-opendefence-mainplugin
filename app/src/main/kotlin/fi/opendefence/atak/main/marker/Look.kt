@@ -725,8 +725,8 @@ internal class Look(
     fun card(): Drawable = rounded(SHEET, 16).apply { setStroke(dp(1), HAIRLINE) }
 
     /**
-     * The thumb bar's background, in the map's bottom-left corner: square but for its top-right corner, and its hairline
-     * only on its top and right, the sides that face the map.
+     * The background of the thumb bar's bottom row and of the Inbox's tile above it, in the map's bottom-left corner:
+     * square but for its top-right corner, and its hairline only on its top and right, the sides that face the map.
      */
     fun bar(): Drawable {
         val radius = dp(BAR_RADIUS_DP).toFloat()
@@ -854,6 +854,18 @@ internal class Look(
             }
         return BarButton(view, image, label, count, picture)
     }
+
+    /** A caption over a group of the thumb bar's buttons, small and grey on a dark pill, readable on any map. */
+    fun barCaption(text: String): TextView =
+        TextView(context).apply {
+            this.text = text
+            textSize = 12f // sp
+            setTextColor(MUTED)
+            maxLines = 1
+            includeFontPadding = false
+            background = rounded(SHEET, CAPTION_RADIUS_DP).apply { setStroke(dp(1), HAIRLINE) }
+            setPadding(dp(8), dp(3), dp(8), dp(3))
+        }
 
     /**
      * Like [tile], for an item with no APP-6D icon: a sample of its stroke, a line or the outline of an area, in
@@ -1433,6 +1445,7 @@ internal class Look(
         private const val BADGE_REACH_DP = 12 // how far the pill reaches past the icon's right edge, with room for 2 digits
         private const val BADGE_RISE_DP = 4 // how far the pill stands above the icon
         private const val PICTURE_DP = 16
+        private const val CAPTION_RADIUS_DP = 10
         val MUTED = Color.rgb(0x8E, 0x8E, 0x93)
         val ACCENT = Color.rgb(0x0A, 0x84, 0xFF)
         val RED = Color.rgb(0xFF, 0x45, 0x3A) // iOS dark-mode red: text that deletes, a name that cannot be used

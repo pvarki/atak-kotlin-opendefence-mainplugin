@@ -18,11 +18,12 @@ import fi.opendefence.atak.main.core.handoff.HandoffRegistry
 import fi.opendefence.atak.main.marker.Look
 
 /**
- * The family plugins' buttons on the thumb bar (`contract/IN-ATAK.md`, `P.BAR_OFFER`), after ODMain's own: each its
- * provider's label under the icon ATAK already holds for the provider's own toolbar item, copied at the bar's fixed size
- * and tinted white as ODMain's are, and its badge. ODMain never loads another package's resources or code, and draws no
- * picture a provider sends. A tap sends the provider only the button's topic and key (`P.BAR_TAP`), and a DISCOVER: the
- * provider replies nothing, and its answer to the DISCOVER shows it is there. Use it on the view thread.
+ * The family plugins' buttons on the thumb bar (`contract/IN-ATAK.md`, `P.BAR_OFFER`), first on its bottom row and
+ * ordered by provider id: each its provider's label under the icon ATAK already holds for the provider's own toolbar
+ * item, copied at the bar's fixed size and tinted white as ODMain's are, and its badge. ODMain never loads another
+ * package's resources or code, and draws no picture a provider sends. A tap sends the provider only the button's topic
+ * and key (`P.BAR_TAP`), and a DISCOVER: the provider replies nothing, and its answer to the DISCOVER shows it is there.
+ * Use it on the view thread.
  */
 internal class BarProviders(
     private val context: Context,

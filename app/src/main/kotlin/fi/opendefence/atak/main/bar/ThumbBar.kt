@@ -3,8 +3,10 @@ package fi.opendefence.atak.main.bar
 import android.content.Context
 import android.graphics.drawable.Drawable
 import android.os.SystemClock
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import fi.opendefence.atak.main.core.bar.BarLayout
 import fi.opendefence.atak.main.marker.Look
@@ -15,8 +17,9 @@ import fi.opendefence.atak.main.marker.MarkerEngine
  * ODMain's thumb bar: ODMain's tools within a thumb's reach, as a modern app's bottom bar rather than
  * in ATAK's toolbar style, each an icon over its name. It is on the map at all times, except while draw mode, the pen,
  * the fire editor or a sheet has the screen ([busy]). Each button does what its toolbar button does, and the one whose
- * tool is open on the map shows in the accent colour. After ODMain's own come the family plugins' ([providers]). The
- * dock places it; it reads nothing and sends nothing.
+ * tool is open on the map shows in the accent colour. The Inbox is alone on the top row; the bottom row starts with the
+ * family plugins' buttons ([providers]), then ODMain's groups, each under its caption, if it has one. Where the bar
+ * cannot sit flush, the Inbox joins the bottom row's left end. The dock places it; it reads nothing and sends nothing.
  */
 internal class ThumbBar(
     context: Context,
@@ -45,29 +48,57 @@ internal class ThumbBar(
         internal fun tint() = parts.accent(showing())
     }
 
-    private val box =
+    /** Buttons on the bottom row, left to right, with their [caption] above them, if any. */
+    inner class Group(
+        caption: String?,
+        internal val buttons: List<Button>,
+    ) {
+        internal val label = caption?.let(engine.look::barCaption)
+    }
+
+    private val inset = engine.look.dp(BarLayout.INSET_DP)
+
+    // The bottom row and the Inbox's tile: a modern bar takes every touch on them, their edges too, so none reaches the
+    // map under them. The rest of the top row, its captions included, is map and takes none.
+    private val row =
         LinearLayout(context).apply {
             background = engine.look.bar()
             isBaselineAligned = false
-            isClickable = true // a modern bar takes every touch on it, its edge too, so none reaches the map under it
-            val inset = engine.look.dp(BarLayout.INSET_DP)
+            isClickable = true
             setPadding(inset, inset, inset, inset)
         }
-    private val docked = MapDock.Bar(box, selfBoxInCorner, ::tint)
-    private var own: List<Button> = emptyList()
+    private val tile =
+        FrameLayout(context).apply {
+            background = engine.look.bar()
+            isClickable = true
+            setPadding(inset, inset, inset, 0)
+        }
+    private val upper = FrameLayout(context)
+    private val box =
+        LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(upper)
+            addView(row)
+        }
+    private var inbox: Button? = null
+    private var own: List<Group> = emptyList()
     private var providers: List<Button> = emptyList()
     private var buttons: List<Button> = emptyList()
     private var started = false
     private var shownAt = 0L
 
-    /** Puts the bar on the map with ODMain's own [buttons], left to right. */
-    fun start(buttons: List<Button>) {
-        own = buttons
+    /** Puts the bar on the map: [inbox] alone on the top row, and ODMain's [groups] on the bottom row, left to right. */
+    fun start(
+        inbox: Button,
+        groups: List<Group>,
+    ) {
+        this.inbox = inbox
+        own = groups
         started = true
         fill()
     }
 
-    /** The family plugins' [buttons], after ODMain's own in the order they came: the bar takes them in its place. */
+    /** The family plugins' [buttons], ordered by provider id: they start the bottom row, as a group with no caption. */
     fun providers(buttons: List<Button>) {
         providers = buttons
         if (started) fill()
@@ -88,20 +119,38 @@ internal class ThumbBar(
         engine.dock.bar(null)
     }
 
-    // At most BarLayout.MAX_BUTTONS, each as wide as it needs, all narrower alike where the dock gives the bar less room;
-    // laid out again by the dock.
+    // Each button as wide as it needs, all narrower alike where the dock gives the bottom row less room; laid out again
+    // by the dock.
     private fun fill() {
-        buttons = (own + providers).take(BarLayout.MAX_BUTTONS)
-        box.removeAllViews()
-        buttons.forEach {
-            box.addView(
-                it.parts.view,
-                LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT, 1f),
-            )
+        val inbox = inbox ?: return
+        val groups = (listOf(Group(null, providers)) + own).filter { it.buttons.isNotEmpty() }
+        buttons = listOf(inbox) + groups.flatMap { it.buttons }
+        row.removeAllViews()
+        upper.removeAllViews()
+        upper.addView(tile, corner())
+        groups.forEach { group ->
+            group.buttons.forEach { row.addView(it.parts.view, cell()) }
+            group.label?.let { upper.addView(it, corner().apply { bottomMargin = engine.look.dp(BarLayout.CAPTION_RISE_DP) }) }
         }
         refresh()
-        engine.dock.bar(docked)
+        val docked = groups.map { group -> MapDock.Group(group.buttons.map { it.parts.view }, group.label) }
+        engine.dock.bar(MapDock.Bar(box, inbox.parts.view, row, docked, selfBoxInCorner, ::rows, ::tint))
     }
+
+    // The Inbox alone in its tile on the top row, or at the bottom row's left end where the bar has [one] row.
+    private fun rows(one: Boolean) {
+        tile.visibility = if (one) View.GONE else View.VISIBLE
+        val view = inbox?.parts?.view ?: return
+        if (view.parent === (if (one) row else tile)) return
+        (view.parent as? ViewGroup)?.removeView(view)
+        if (one) row.addView(view, 0, cell()) else tile.addView(view, corner())
+    }
+
+    // A button's place on the bottom row; a view's in the bottom-left corner of the top row or of the tile.
+    private fun cell() = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
+
+    private fun corner() =
+        FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.START)
 
     private fun tint() = buttons.forEach { it.tint() }
 }

@@ -212,6 +212,7 @@ android/view/View.getHeight
 android/view/View.getLayoutParams
 android/view/View.getLeft
 android/view/View.getLocalVisibleRect
+android/view/View.getMeasuredHeight
 android/view/View.getMeasuredWidth
 android/view/View.getMinimumWidth
 android/view/View.getParent
@@ -223,6 +224,7 @@ android/view/View.getVisibility
 android/view/View.getWidth
 android/view/View.hasWindowFocus
 android/view/View.isClickable
+android/view/View.measure
 android/view/View.onMeasure
 android/view/View.performHapticFeedback
 android/view/View.postDelayed
@@ -322,6 +324,7 @@ android/widget/FrameLayout$LayoutParams
 android/widget/FrameLayout$LayoutParams.<init>
 android/widget/FrameLayout$LayoutParams.bottomMargin
 android/widget/FrameLayout$LayoutParams.setMarginEnd
+android/widget/FrameLayout$LayoutParams.setMarginStart
 android/widget/FrameLayout$LayoutParams.setMargins
 android/widget/FrameLayout$LayoutParams.topMargin
 android/widget/FrameLayout.<init>
@@ -333,7 +336,12 @@ android/widget/FrameLayout.onDraw
 android/widget/FrameLayout.onMeasure
 android/widget/FrameLayout.onSizeChanged
 android/widget/FrameLayout.performClick
+android/widget/FrameLayout.removeAllViews
+android/widget/FrameLayout.setBackground
 android/widget/FrameLayout.setBackgroundColor
+android/widget/FrameLayout.setClickable
+android/widget/FrameLayout.setPadding
+android/widget/FrameLayout.setVisibility
 android/widget/HorizontalScrollView
 android/widget/HorizontalScrollView.<init>
 android/widget/HorizontalScrollView.addView
@@ -361,12 +369,10 @@ android/widget/LinearLayout.getChildAt
 android/widget/LinearLayout.getChildCount
 android/widget/LinearLayout.getContext
 android/widget/LinearLayout.getLayoutParams
-android/widget/LinearLayout.getMeasuredHeight
 android/widget/LinearLayout.getMeasuredWidth
 android/widget/LinearLayout.getParent
 android/widget/LinearLayout.getVisibility
 android/widget/LinearLayout.indexOfChild
-android/widget/LinearLayout.measure
 android/widget/LinearLayout.onConfigurationChanged
 android/widget/LinearLayout.onWindowFocusChanged
 android/widget/LinearLayout.removeAllViews

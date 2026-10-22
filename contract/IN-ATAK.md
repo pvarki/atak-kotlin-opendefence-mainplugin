@@ -225,10 +225,14 @@ to… lists and gives it the `nonce` that OFFER and WITHDRAW echo, and the provi
 
 ## The thumb bar
 
-ODMain's thumb bar is a row of buttons fixed to the map's bottom-left corner, as wide as its buttons: Friendly,
-Observations and Inbox, then at most 2 family plugins' buttons, e.g. ODMatrix's Chat. Each is an icon with its label
-under it and an optional red badge with a count. A tap on a provider's button only tells the provider, which opens its
-own UI. A provider that answers PING keeps its own ATAK toolbar button as it wishes: the bar is extra.
+ODMain's thumb bar is fixed to the map's bottom-left corner in two rows, as wide as its buttons. The top row holds only
+the Inbox, above the bottom row's first button. The bottom row starts with at most 2 family plugins' buttons, e.g.
+ODMatrix's Chat, ordered by provider id, so the order never depends on which offer came first. ODMain's groups follow,
+each with its caption above it, if it has one: Markers (Observations, then Friendly). A provider's button belongs to no
+group and gets no caption; an offer names no group. Where the bar cannot sit flush on the map's bottom edge, as above
+the handle of an ATAK pane, it has one row, the Inbox at its left end. Each button is an icon with its label under it
+and an optional red badge with a count. A tap on a provider's button only tells the provider, which opens its own UI. A
+provider that answers PING keeps its own ATAK toolbar button as it wishes: the bar is extra.
 
 ### `P.BAR_OFFER`, provider to ODMain
 
@@ -254,9 +258,9 @@ item before it offers, and keeps it while the offer is live; ODMain keeps the pi
 
 ODMain refuses a button:
 
-- whose `label` or `label_fi` reads as Friendly, Omat, Observations, Havainnot, Inbox, Saapuneet, Enemy, Vihollinen,
-  ODMain or OpenDefence Main, compared as OFFER compares `app` with ODMain's name (`Inb0x`, `In box` and a Cyrillic
-  `Іnbox` read as Inbox; `Inboxes` is allowed);
+- whose `label` or `label_fi` reads as Friendly, Omat, Observations, Havainnot, Inbox, Saapuneet, Markers, Merkit,
+  Enemy, Vihollinen, ODMain or OpenDefence Main, compared as OFFER compares `app` with ODMain's name (`Inb0x`, `In box`
+  and a Cyrillic `Іnbox` read as Inbox; `Inboxes` is allowed);
 - whose `icon` is one of ODMain's own toolbar items, or one ATAK holds no picture for;
 - of a provider that already has one, or when 2 are on the bar. Further offers are refused without a warning to the
   user.
@@ -278,7 +282,7 @@ one with its own `provider` and `key`, and then opens its own UI. A tap needs no
 
 ### What ODMain does with the bar
 
-- It shows a button only while its offer is live, after ODMain's own in the order the offers came.
+- It shows a button only while its offer is live, at the start of the bottom row, ordered by provider id.
 - A repeat of a button it holds is free; it ignores more than 10 other BAR_OFFERs a minute from one provider, and more
   than 60 changes of count a minute, for the rest of that minute. A count it already shows is free. The `label`,
   `label_fi` and `icon` hold until BAR_WITHDRAW: a BAR_OFFER that changes them is refused, and any other change updates

@@ -306,8 +306,9 @@ class MainPlugin(
         watcher.start()
     }
 
-    // The thumb bar: Friendly, Observations and the Inbox, each named and drawn as its toolbar
-    // button and doing what it does, with the Inbox's badge; then the family plugins' buttons (contract/IN-ATAK.md).
+    // The thumb bar: the Inbox above, with its badge; below, the family plugins' buttons (contract/IN-ATAK.md), then the
+    // Markers group, Observations and Friendly. Each of ODMain's is named and drawn as its toolbar button and does what
+    // it does.
     private fun startBar(
         settings: Settings,
         friendly: MarkerTool,
@@ -315,9 +316,9 @@ class MainPlugin(
     ) {
         val inbox = inbox ?: return
         val bar = ThumbBar(context, engine, busy, settings::selfBoxInCorner).also { this.bar = it }
-        val marks = listOf(friendly, enemy).map { bar.Button(context.getString(it.name), context.getDrawable(it.icon), tap = it::open) }
+        val marks = listOf(enemy, friendly).map { bar.Button(context.getString(it.name), context.getDrawable(it.icon), tap = it::open) }
         val tray = bar.Button(context.getString(inbox.name), context.getDrawable(inbox.icon), { inbox.showing }, inbox::show)
-        bar.start(marks + tray)
+        bar.start(tray, listOf(bar.Group(context.getString(R.string.markers), marks)))
         inbox.badged = tray::badge
         inbox.badge()
         val buttons = barButtons ?: return

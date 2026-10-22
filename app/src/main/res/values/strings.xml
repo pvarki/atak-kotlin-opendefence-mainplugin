@@ -4,6 +4,7 @@
     <string name="app_desc">OpenDefence infantry tools: mark the enemy and plan in a few taps.</string>
     <string name="observations">Observations</string>
     <string name="friendly">Friendly</string>
+    <string name="markers">Markers</string>
     <string name="kind_unit">Unit</string>
     <string name="kind_position">Position</string>
     <string name="kind_route">Route</string>

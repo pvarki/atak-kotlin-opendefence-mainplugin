@@ -197,6 +197,8 @@ class BarApiTest {
                 "Іnbox", // a Cyrillic i
                 "Ínbox",
                 "Saapuneet",
+                "Markers",
+                "Merkit",
                 "Enemy",
                 "Vihollinen",
                 "ODMain",

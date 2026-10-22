@@ -8,7 +8,7 @@ data class BarButton(
 
 /**
  * The family plugins' buttons on ODMain's thumb bar (`contract/IN-ATAK.md`, `P.BAR_OFFER`): at most [MAX_BUTTONS], one
- * per provider, in the order they came. A button only ever adds an entry to ODMain's bar; a tap only tells its provider.
+ * per provider, ordered by provider id. A button only ever adds an entry to ODMain's bar; a tap only tells its provider.
  * Not thread-safe: use it on the thread ATAK delivers broadcasts on.
  */
 class BarRegistry(
@@ -33,8 +33,8 @@ class BarRegistry(
         require(HandoffApi.isToken(nonce)) { "not a nonce" }
     }
 
-    /** The live buttons, in the order they came. */
-    val buttons: List<BarButton> get() = live.map { BarButton(it.offer, it.count) }
+    /** The live buttons, ordered by provider id: the same order whichever offer came first. */
+    val buttons: List<BarButton> get() = live.sortedBy { it.offer.provider }.map { BarButton(it.offer, it.count) }
 
     /**
      * Takes [offer] if it echoes this start's [nonce], checked first, so a forged BAR_OFFER uses up no limit. A repeat

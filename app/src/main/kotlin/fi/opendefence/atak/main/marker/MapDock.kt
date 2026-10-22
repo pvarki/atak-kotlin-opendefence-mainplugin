@@ -8,6 +8,7 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import fi.opendefence.atak.main.core.bar.BarGroup
 import fi.opendefence.atak.main.core.bar.BarLayout
 import fi.opendefence.atak.main.core.bar.BarPlace
 import fi.opendefence.atak.main.core.bar.Box
@@ -45,14 +46,25 @@ internal class MapDock(
     private var bar: Bar? = null
 
     /**
-     * The thumb bar: its [box] of buttons, which it shows and hides itself. [selfBoxInCorner] tells whether ATAK's self
-     * box is in the map's bottom-right corner, which the bar keeps clear of, read at each layout; [laidOut] runs after
-     * each, for the bar to show which of its buttons is open.
+     * The thumb bar, its [box], which it shows and hides itself: the [inbox] and the [groups]' captions on its top row,
+     * over the groups' buttons on its bottom [row]. [selfBoxInCorner] tells whether ATAK's self box is in the map's
+     * bottom-right corner, which the bar keeps clear of, read at each layout; [rows] is told at each whether the bar has
+     * one row, the Inbox at its left end, and [laidOut] runs after each, for the bar to show which of its buttons is open.
      */
     class Bar(
-        val box: LinearLayout,
+        val box: View,
+        val inbox: View,
+        val row: View,
+        val groups: List<Group>,
         val selfBoxInCorner: () -> Boolean,
+        val rows: (one: Boolean) -> Unit,
         val laidOut: () -> Unit,
+    )
+
+    /** A group of the bar's bottom row: its [buttons], left to right, and its [caption] on the top row, if any. */
+    class Group(
+        val buttons: List<View>,
+        val caption: View?,
     )
 
     // The map's size changed, as on a rotation or with an ATAK pane open, or the bar came or went: each wide card takes
@@ -165,19 +177,29 @@ internal class MapDock(
         bar?.laidOut?.invoke()
     }
 
-    // Where BarLayout puts the bar and the cards on the map as it is now, with the bar's buttons and the column as big
-    // as they need.
+    // Where BarLayout puts the bar and the cards on the map as it is now, with the bar's buttons and captions and the
+    // column as big as they need.
     private fun layout(): BarPlace {
         val host = look.mapHost()
-        val box = bar?.box
-        box?.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
-        val buttons = box?.let { (0 until it.childCount).map(it::getChildAt) }.orEmpty()
-        column?.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
-        return BarLayout.place(
-            look.dpOf(host?.width ?: 0),
+        val bar = bar
+        val captions = bar?.groups?.mapNotNull { it.caption }.orEmpty()
+        val parts = listOfNotNull(bar?.row, bar?.inbox, column) + captions
+        parts.forEach { it.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED) }
+
+        fun group(
+            buttons: List<View>,
+            caption: View? = null,
+        ) = BarGroup(
             buttons.map { look.dpToHold(it.measuredWidth) },
             buttons.map { BarLayout.least(look.dpToHold(it.minimumWidth)) },
-            box?.let { look.dpToHold(it.measuredHeight) } ?: 0,
+            caption?.let { look.dpToHold(it.measuredWidth) },
+        )
+        return BarLayout.place(
+            look.dpOf(host?.width ?: 0),
+            group(listOfNotNull(bar?.inbox)),
+            bar?.groups.orEmpty().map { group(it.buttons, it.caption) },
+            bar?.row?.let { look.dpToHold(it.measuredHeight) } ?: 0,
+            captions.firstOrNull()?.let { look.dpToHold(it.measuredHeight) } ?: 0,
             column?.let { look.dpToHold(it.measuredWidth) } ?: 0,
             bar?.selfBoxInCorner?.invoke() ?: true,
             host?.let(::handle),
@@ -207,12 +229,21 @@ internal class MapDock(
             params.bottomMargin = look.dp(place.cards)
             column.layoutParams = params
         }
-        val bar = bar?.box ?: return
+        val bar = bar ?: return
+        bar.rows(place.oneRow)
+        bar.row.layoutParams = LinearLayout.LayoutParams(look.dp(place.width), ViewGroup.LayoutParams.WRAP_CONTENT)
+        bar.groups.zip(place.captions).forEach { (group, start) ->
+            val caption = group.caption ?: return@forEach
+            (caption.layoutParams as? FrameLayout.LayoutParams)?.let {
+                it.marginStart = look.dp(start ?: 0)
+                caption.layoutParams = it
+            }
+        }
         val corner =
             FrameLayout
-                .LayoutParams(look.dp(place.width), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.START)
+                .LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.START)
                 .apply { bottomMargin = look.dp(place.bottom) }
-        if (bar.parent == null) layer.addView(bar, corner) else bar.layoutParams = corner
+        if (bar.box.parent == null) layer.addView(bar.box, corner) else bar.box.layoutParams = corner
     }
 
     private fun build(column: LinearLayout) {

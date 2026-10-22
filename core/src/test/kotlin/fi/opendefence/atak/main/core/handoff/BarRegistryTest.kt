@@ -50,10 +50,10 @@ class BarRegistryTest {
     ) = BarBadge(offer.provider, offer.topic, count)
 
     @Test
-    fun `takes buttons in the order they came, repeats free, and withdraws one topic or all`() {
+    fun `takes buttons ordered by provider id, repeats free, and withdraws one topic or all`() {
         val chat = button()
-        assertEquals(Verdict.TAKEN, registry.offer(chat))
         assertEquals(Verdict.TAKEN, registry.offer(voice))
+        assertEquals(Verdict.TAKEN, registry.offer(chat))
         assertEquals(Verdict.TAKEN, registry.offer(chat), "a repeat")
         assertEquals(listOf(BarButton(chat), BarButton(voice)), registry.buttons)
         registry.withdraw(Withdraw(voice.provider, Topic("other")))
@@ -117,7 +117,7 @@ class BarRegistryTest {
         assertEquals(listOf(chat, voice), registry.buttons.map { it.offer })
         registry.withdraw(Withdraw(chat.provider))
         assertEquals(Verdict.TAKEN, registry.offer(third), "room again after a WITHDRAW")
-        assertEquals(listOf(voice, third), registry.buttons.map { it.offer }, "in the order they came")
+        assertEquals(listOf(third, voice), registry.buttons.map { it.offer }, "by provider id, not the order they came")
         assertEquals(2, BarRegistry.MAX_BUTTONS)
     }
 
