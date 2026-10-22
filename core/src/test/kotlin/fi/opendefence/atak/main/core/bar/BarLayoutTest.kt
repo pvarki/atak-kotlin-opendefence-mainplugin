@@ -7,142 +7,95 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class BarLayoutTest {
-    // A button's icon and name at 12 sp, font 1.0, measured on the 420 dpi emulator.
-    private val content = 48
+    // The phone profile upright, 384 dp of map, font 1.15: Friendly, Observations and the Inbox as wide as they need, and
+    // Echo after them; the narrowest each may get; the bar's height.
+    private val three = listOf(63, 92, 63)
+    private val threeLeast = listOf(48, 72, 44)
+    private val four = three + 63
+    private val fourLeast = threeLeast + 44
+    private val tall = 58
+    private val wide = 360 // a wide card on the 384 dp map
+
+    // An ATAK pane open under the map: its handle at the middle of the map's bottom edge.
+    private val handle = Box(left = 152, bottom = 0, right = 232, top = 33)
 
     @Test
-    fun `upright, a row as wide as the map less 16 dp each side, just above the self box in the corner`() {
-        // The emulator upright: 1080 × 2209 px of map at 420 dpi.
-        val place = BarLayout.place(411, 841, 3, content, landscape = false, selfBoxInCorner = true)
-        assertEquals(
-            BarPlace(rail = false, width = 379, height = 64, button = 56, bottom = 64, side = 16, cards = 136, cardsEnd = 0, card = 387),
-            place,
-        )
+    fun `the bar sits flush on the map's bottom edge, on ATAK's bottom bar, as wide as its buttons`() {
+        assertEquals(BarPlace(bottom = 0, width = 226, cards = 96, card = 360), BarLayout.place(384, three, threeLeast, tall, wide, false))
+        assertEquals(BarPlace(bottom = 0, width = 289, cards = 96, card = 360), BarLayout.place(384, four, fourLeast, tall, wide, false))
     }
 
     @Test
-    fun `with the self box off the map, the row sits just above the scale bar`() {
-        // A phone upright, with ATAK's bottom bar under the map: 1080 × 1991 px at 450 dpi.
-        val place = BarLayout.place(384, 707, 3, content, landscape = false, selfBoxInCorner = false)
-        assertEquals(26, place.bottom)
-        assertEquals(26 + 64 + 8, place.cards)
-        assertEquals(352, place.width)
+    fun `beside the self box in the corner, the bar stays flush, its buttons narrower where they would reach it`() {
+        assertEquals(BarPlace(0, 226, 96, 360), BarLayout.place(384, three, threeLeast, tall, wide, selfBoxInCorner = true))
+        assertEquals(BarPlace(0, 384 - 150, 96, 360), BarLayout.place(384, four, fourLeast, tall, wide, selfBoxInCorner = true))
     }
 
     @Test
-    fun `a row's size does not depend on its buttons`() {
-        assertEquals(
-            BarLayout.place(384, 707, 1, content, landscape = false, selfBoxInCorner = false),
-            BarLayout.place(384, 707, 5, content, landscape = false, selfBoxInCorner = false),
-        )
+    fun `a bar that cannot get narrow enough sits just above the self box, and the cards just above the bar`() {
+        // Five buttons: Friendly would get 39 dp.
+        val place = BarLayout.place(384, four + 63, fourLeast + 44, tall, wide, selfBoxInCorner = true)
+        assertEquals(BarPlace(58 + 6, 352, 58 + 6 + tall + 8, 360), place)
     }
 
     @Test
-    fun `a row grows with content taller than its buttons, and the cards with it`() {
-        // A large font: the name alone is 30 dp.
-        val place = BarLayout.place(411, 841, 3, 64, landscape = false, selfBoxInCorner = true)
-        assertEquals(64, place.button)
-        assertEquals(64 + 8, place.height)
-        assertEquals(64 + 72 + 8, place.cards)
+    fun `on a narrow map, a bar that cannot get narrow enough beside the server icon fits the room above it`() {
+        val place = BarLayout.place(288, four + 63, fourLeast + 44, tall, 264, selfBoxInCorner = false)
+        assertEquals(20 + 6, place.bottom)
+        assertEquals(288, place.width)
     }
 
     @Test
-    fun `a map not laid out yet gets a row of no width`() {
-        assertEquals(0, BarLayout.place(0, 0, 3, content, landscape = false, selfBoxInCorner = true).width)
+    fun `a map too narrow even for the narrowest bar gets it at its width, clear of the corner`() {
+        assertEquals(BarPlace(64, 150, 64 + tall + 8, 126), BarLayout.place(150, three, threeLeast, tall, 126, selfBoxInCorner = true))
     }
 
     @Test
-    fun `with no bar, the cards keep their place and the full width`() {
-        val upright = BarLayout.place(411, 841, 0, 0, landscape = false, selfBoxInCorner = true)
-        assertEquals(
-            BarPlace(rail = false, width = 0, height = 0, button = 0, bottom = 0, side = 0, cards = 96, cardsEnd = 0, card = 387),
-            upright,
-        )
-        val onItsSide = BarLayout.place(432, 363, 0, 0, landscape = true, selfBoxInCorner = true)
-        assertEquals(
-            BarPlace(rail = false, width = 0, height = 0, button = 0, bottom = 0, side = 0, cards = 96, cardsEnd = 0, card = 400),
-            onItsSide,
-        )
+    fun `a button gets no narrower than its name at three quarters of its size, nor 44 dp`() {
+        assertEquals(36 + 12, BarLayout.least(59), "Friendly: a 47 dp name")
+        assertEquals(60 + 12, BarLayout.least(92), "Observations: an 80 dp name")
+        assertEquals(44, BarLayout.least(45), "Inbox")
     }
 
     @Test
-    fun `on its side, a rail at the right edge, 64 dp buttons, the cards at their height in the room beside it`() {
-        // The emulator on its side: 2272 × 954 px of map.
-        val place = BarLayout.place(865, 363, 3, content, landscape = true, selfBoxInCorner = true)
-        assertEquals(
-            BarPlace(
-                rail = true,
-                width = 88,
-                height = 3 * 64 + 8,
-                button = 64,
-                bottom = 64,
-                side = 16,
-                cards = 96,
-                cardsEnd = 104,
-                card = 400,
-            ),
-            place,
-        )
+    fun `on its side the bar is the same, flush in the bottom-left corner`() {
+        // The phone profile on its side: 788 dp of map.
+        assertEquals(BarPlace(0, 289, 96, 400), BarLayout.place(788, four, fourLeast, tall, 400, selfBoxInCorner = true))
     }
 
     @Test
-    fun `beside an ATAK pane, a card takes the room left of the rail less 12 dp each side`() {
-        val place = BarLayout.place(432, 363, 3, content, landscape = true, selfBoxInCorner = true)
-        assertEquals(432 - 104 - 24, place.card)
-        assertEquals(0, BarLayout.place(120, 363, 3, content, landscape = true, selfBoxInCorner = true).card)
+    fun `the cards lift above a bar taller than their place only where they would overlap it`() {
+        // A large font: the bar is 92 dp tall, on the phone on its side.
+        val big = 92
+        assertEquals(big + 8, BarLayout.place(788, four, fourLeast, big, 400, selfBoxInCorner = false).cards)
+        assertEquals(96, BarLayout.place(788, four, fourLeast, big, 200, selfBoxInCorner = false).cards, "a chip clear of the bar")
     }
 
     @Test
-    fun `the A35 on its side fits three 64 dp buttons above its scale bar`() {
-        // 2215 × 855 px of map at 450 dpi, ATAK's bottom bar under it.
-        val place = BarLayout.place(788, 304, 3, content, landscape = true, selfBoxInCorner = false)
-        assertEquals(64, place.button)
-        assertEquals(26, place.bottom)
-        assertTrue(place.bottom + place.height <= 304 - BarLayout.TOOLBAR_DP)
+    fun `with an ATAK pane open under the map, a bar that would cover its handle sits just above it`() {
+        assertEquals(BarPlace(33, 226, 33 + tall + 8, 360), BarLayout.place(384, three, threeLeast, tall, wide, false, handle))
+        assertEquals(0, BarLayout.place(384, listOf(63), listOf(48), tall, wide, false, handle).bottom, "clear of it")
     }
 
     @Test
-    fun `a rail's buttons shrink to share the room under the toolbar band`() {
-        val place = BarLayout.place(865, 363, 4, content, landscape = true, selfBoxInCorner = true)
-        assertEquals((363 - 72 - 64 - 8) / 4, place.button)
-        assertEquals(64, place.bottom)
+    fun `above the handle, the bar still keeps clear of the self box, which ATAK lifts by half the handle`() {
+        assertEquals(BarPlace(33, 226, 99, 360), BarLayout.place(384, three, threeLeast, tall, wide, true, handle))
+        assertEquals(BarPlace(33, 234, 99, 360), BarLayout.place(384, four, fourLeast, tall, wide, true, handle))
+        val five = BarLayout.place(384, four + 63, fourLeast + 44, tall, wide, true, handle)
+        assertEquals(16 + 58 + 6, five.bottom)
     }
 
     @Test
-    fun `a rail's button is never shorter than its content nor 44 dp, and never lower than ATAK's widgets`() {
-        // Five buttons on the 450 dpi phone on its side: 198 dp of room is 39 dp a button.
-        val tight = BarLayout.place(788, 304, 5, content, landscape = true, selfBoxInCorner = false)
-        assertEquals(content, tight.button)
-        assertEquals(26, tight.bottom, "the rail reaches into the toolbar band instead")
-        val small = BarLayout.place(788, 304, 5, 30, landscape = true, selfBoxInCorner = false)
-        assertEquals(44, small.button)
-        for (buttons in 1..BarLayout.MAX_BUTTONS) {
-            for (height in listOf(200, 304, 363, 600)) {
-                val place = BarLayout.place(788, height, buttons, content, landscape = true, selfBoxInCorner = true)
-                assertTrue(place.button >= content, "$buttons buttons, $height dp")
-                assertEquals(64, place.bottom, "$buttons buttons, $height dp")
-            }
-        }
-    }
-
-    @Test
-    fun `a rail counts at most five buttons`() {
-        assertEquals(64 + 8, BarLayout.place(865, 363, 1, content, landscape = true, selfBoxInCorner = true).height)
-        assertEquals(
-            BarLayout.place(865, 363, 5, content, landscape = true, selfBoxInCorner = true),
-            BarLayout.place(865, 363, 9, content, landscape = true, selfBoxInCorner = true),
-        )
+    fun `with no bar, or a map not laid out yet, the cards keep their place`() {
+        assertEquals(BarPlace(0, 0, 96, 387), BarLayout.place(411, emptyList(), emptyList(), 0, 387, selfBoxInCorner = true))
+        assertEquals(BarPlace(0, 0, 96, 400), BarLayout.place(0, three, threeLeast, tall, 0, selfBoxInCorner = true))
     }
 
     @Test
     fun `a wide card is 400 dp, or the map less 12 dp each side`() {
-        assertEquals(400, BarLayout.place(480, 841, 3, content, landscape = false, selfBoxInCorner = true).card)
-        assertEquals(387, BarLayout.place(411, 841, 3, content, landscape = false, selfBoxInCorner = true).card)
-    }
-
-    @Test
-    fun `a map not laid out yet gets the full card width`() {
-        assertEquals(400, BarLayout.place(0, 0, 3, content, landscape = true, selfBoxInCorner = true).card)
+        assertEquals(400, BarLayout.place(480, three, threeLeast, tall, 400, selfBoxInCorner = true).card)
+        assertEquals(387, BarLayout.place(411, three, threeLeast, tall, 387, selfBoxInCorner = true).card)
+        assertEquals(0, BarLayout.place(20, three, threeLeast, tall, 0, selfBoxInCorner = true).card)
     }
 
     @Test

@@ -1,47 +1,50 @@
 package fi.opendefence.atak.main.core.bar
 
 import fi.opendefence.atak.main.core.inbox.BadgeCount
+import kotlin.math.ceil
+
+/** A box on the map in dp: from [left] to [right] of the map's left edge, from [bottom] to [top] above its bottom edge. */
+data class Box(
+    val left: Int,
+    val bottom: Int,
+    val right: Int,
+    val top: Int,
+)
 
 /**
- * Where the thumb bar and the cards above it go on the map, in dp from the map's edges. [rail] is a
- * column at the right edge, on a phone on its side; otherwise the bar is a row at the bottom. With no bar, its size is
- * 0 and the cards keep the place they had before it.
+ * Where the thumb bar and the cards above it go on the map, in dp. The bar sits at the map's left edge, [bottom] above
+ * its bottom edge, [width] wide; the cards' column is centred, [cards] above it. With no bar, the cards keep the place
+ * they had before it.
  */
 data class BarPlace(
-    val rail: Boolean,
-    val width: Int,
-    val height: Int,
-    /** Each button's height. A row's buttons share its width, and a rail's buttons each take its width. */
-    val button: Int,
-    /** From the map's bottom edge to the bar's. */
+    /** From the map's bottom edge to the bar's: 0, flush, unless ATAK keeps something there that the bar would cover. */
     val bottom: Int,
-    /** From the map's sides to a row's ends; from the map's right edge to a rail. */
-    val side: Int,
-    /** From the map's bottom edge to the cards' column, which stacks above a row and keeps its place beside a rail. */
+    /** The bar's width: as its buttons need, or less where they share a narrower room. */
+    val width: Int,
+    /** From the map's bottom edge to the cards' column. */
     val cards: Int,
-    /** From the map's right edge to where the cards' room ends: the rail's left edge, else the map's edge. */
-    val cardsEnd: Int,
-    /** A wide card's width: 400 dp, or the cards' room less 12 dp each side. */
+    /** A wide card's width: 400 dp, or the map less 12 dp each side. */
     val card: Int,
 )
 
 /**
- * The thumb bar's layout. Upright, the bar is a floating row as wide as the map less 16 dp each
- * side, 64 dp tall. It sits as low as ATAK's own widgets allow: just above the scale bar, or above the self box while
- * ATAK draws that in the bottom-right corner. On its side, it is a rail at the right edge at the same height, under ATAK's
- * toolbar band while it fits there; the cards are centred in the room beside it. A button is never shorter than 44 dp
- * nor than its own content, so its icon and name are never cut, and the bar never sits lower than ATAK's widgets.
+ * The thumb bar's layout. The bar is fixed to the bottom of the map, flush on its bottom edge and on ATAK's own bottom
+ * bar where ATAK shows one, and packed from its left edge, as wide as its buttons; the rest of the bottom stays map. The
+ * same, upright or on its side. It covers ATAK's scale bar in the map's bottom-left corner. It never covers ATAK's
+ * widgets in the bottom-right corner nor the handle of an ATAK pane open under the map: where it would reach them, its
+ * buttons get narrower, each by the same amount and none below its [least], and only where they cannot does it sit just
+ * above them. The cards keep their centred place, and lift above the bar only when they would overlap it.
  *
- * Measured on an emulator (1080 × 2400, 420 dpi) and on a phone profile (1080 × 2340, 450 dpi, font 1.15):
- * - the self box in the corner is 58 dp tall at both font sizes, with its 4 lines (callsign, position, altitude and
- *   heading, speed and accuracy);
- * - with the self box in the corner, ATAK draws no server icon there, with a TCP server connection up or refused;
- * - the scale bar is 14 dp tall, and ATAK's server icon in the bottom-right corner 20 dp (on the 450 dpi phone,
- *   `bottom_bar`);
- * - ATAK's bottom bar (`bottom_bar`) lies outside the map, which ends above it.
+ * Measured on a phone profile (1080 × 2340, 450 dpi, font 1.15) and an emulator (1080 × 2400, 420 dpi):
+ * - ATAK's self box in the corner, `bottom_right` (ATAK's default), is 58 dp tall with its 4 lines, and with an MGRS
+ *   position and a short callsign 118 dp wide, its margin included;
+ * - in `bottom_bar` and `none`, the self box is off the map, which ends above ATAK's bottom bar; ATAK's server icon
+ *   takes the map's bottom-right corner, 20 dp;
+ * - with an ATAK pane open under the map, its handle, 80 × 33 dp, sits at the middle of the map's bottom edge, and ATAK
+ *   lifts its corner widgets by about half the handle's height.
  *
- * Not covered: a self box of more lines, and ATAK's corner widgets lifted about 24 dp above the handle of an ATAK pane
- * open under the map; the bar covers their top edge then.
+ * Not covered: a self box much wider than the measured one, from a long callsign or another position format; the bar's
+ * last button may then cover its left edge.
  */
 object BarLayout {
     /** At most this many buttons. */
@@ -50,63 +53,79 @@ object BarLayout {
     /** The band at the top of the map that ATAK's toolbar takes. */
     const val TOOLBAR_DP = 72
 
-    /** Where the cards' column sits with no bar under it: above the scale bar and the self box, as before the bar. */
+    /** Where the cards' column sits with no bar in its way: above the scale bar and the self box, as before the bar. */
     const val CARDS_DP = 96
 
     /** Between the bar's edge and its buttons. */
     const val INSET_DP = 4
 
-    // ATAK's self box in the map's bottom-right corner, `bottom_right`, its default; `bottom_bar` and `none` keep it off
-    // the map.
+    /** Beside a button's widest part, its icon's badge room or its name. */
+    const val PAD_DP = 6
+
+    // ATAK's self box in the map's bottom-right corner, `bottom_right`; `bottom_bar` and `none` keep it off the map.
     private const val SELF_BOX_DP = 58
-    private const val SCALE_DP = 20 // the scale bar, and ATAK's server icon in the bottom-right corner
+    private const val SELF_BOX_WIDE_DP = 150 // the measured 118, with room for a longer callsign
+    private const val SERVER_DP = 20 // ATAK's server icon in the bottom-right corner, with the self box off the map
     private const val CLEAR_DP = 6 // above them
-    private const val SIDE_DP = 16
-    private const val BAR_DP = 64
-    private const val RAIL_DP = 88 // "Observations" whole at 12 sp
-    private const val RAIL_BUTTON_DP = 64
     private const val TARGET_DP = 44 // gloves
+    private const val SMALLEST = 0.75 // how small a button's name gets to fit, as any ODMain text that fits its room
     private const val CARD_GAP_DP = 8
     private const val CARD_DP = 400
     private const val EDGES_DP = 24 // beside a card, both sides together
     private val OFF_THE_MAP = setOf("bottom_bar", "none")
 
     /**
-     * The bar's place on a map [widthDp] × [heightDp] holding [buttons] buttons, none for no bar, whose tallest content,
-     * icon and name, is [contentDp] tall, on a phone held [landscape] or upright. [selfBoxInCorner] tells whether ATAK's
-     * self box sits in the map's bottom-right corner.
+     * The bar's place on a map [widthDp] wide under a bar [heightDp] tall whose [buttons] are as wide as they need and
+     * at least as wide as their [least], none for no bar, and a cards' column [columnDp] wide. [selfBoxInCorner] tells
+     * whether ATAK's self box sits in the map's bottom-right corner; [handle] is the handle of an ATAK pane open under
+     * the map, if any.
      */
     fun place(
         widthDp: Int,
+        buttons: List<Int>,
+        least: List<Int>,
         heightDp: Int,
-        buttons: Int,
-        contentDp: Int,
-        landscape: Boolean,
+        columnDp: Int,
         selfBoxInCorner: Boolean,
+        handle: Box? = null,
     ): BarPlace {
-        if (buttons <= 0) return BarPlace(false, 0, 0, 0, 0, 0, CARDS_DP, 0, card(widthDp, 0))
-        val clear = (if (selfBoxInCorner) SELF_BOX_DP else SCALE_DP) + CLEAR_DP
-        val least = maxOf(TARGET_DP, contentDp)
-        if (!landscape) {
-            val button = maxOf(BAR_DP - 2 * INSET_DP, least)
-            val height = button + 2 * INSET_DP
-            val width = maxOf(0, widthDp - 2 * SIDE_DP)
-            return BarPlace(false, width, height, button, clear, SIDE_DP, clear + height + CARD_GAP_DP, 0, card(widthDp, 0))
-        }
-        val count = minOf(buttons, MAX_BUTTONS)
-        // The buttons share the room under ATAK's toolbar band; where even their content does not fit, the rail reaches
-        // into the band rather than cut a button or cover ATAK's widgets.
-        val room = heightDp - TOOLBAR_DP - clear - 2 * INSET_DP
-        val button = maxOf(least, minOf(RAIL_BUTTON_DP, room / count))
-        val end = SIDE_DP + RAIL_DP
-        return BarPlace(true, RAIL_DP, count * button + 2 * INSET_DP, button, clear, SIDE_DP, CARDS_DP, end, card(widthDp, end))
+        val card = if (widthDp <= 0) CARD_DP else (widthDp - EDGES_DP).coerceIn(0, CARD_DP)
+        if (widthDp <= 0 || buttons.isEmpty()) return BarPlace(0, 0, CARDS_DP, card)
+        val lift = handle?.let { (it.top - it.bottom) / 2 } ?: 0
+        val corner = if (selfBoxInCorner) SELF_BOX_WIDE_DP to SELF_BOX_DP else SERVER_DP to SERVER_DP
+        val keepClear = listOfNotNull(Box(widthDp - corner.first, lift, widthDp, lift + corner.second + CLEAR_DP), handle)
+
+        // What the bar would cover [at] that far up, nearest its left edge; the bar's width beside it.
+        fun first(at: Int) = keepClear.filter { it.bottom < at + heightDp && it.top > at }.minByOrNull { it.left }
+
+        fun width(at: Int) = squeeze(buttons, least, first(at)?.left ?: widthDp)
+        // Up past the first thing in its way, until the bar fits beside whatever is still there.
+        val levels = generateSequence(0) { first(it)?.top }
+        val bottom = levels.firstOrNull { width(it) != null } ?: levels.last()
+        val width = width(bottom) ?: minOf(buttons.sum() + 2 * INSET_DP, widthDp) // a map too narrow for it
+        val top = bottom + heightDp + CARD_GAP_DP
+        val overlaps = width > (widthDp - columnDp) / 2 && top > CARDS_DP
+        return BarPlace(bottom, width, if (overlaps) top else CARDS_DP, card)
     }
 
-    // A wide card's width on a map [widthDp] wide whose right [end] the rail takes; a map not laid out yet gets 400 dp.
-    private fun card(
-        widthDp: Int,
-        end: Int,
-    ): Int = if (widthDp <= 0) CARD_DP else (widthDp - end - EDGES_DP).coerceIn(0, CARD_DP)
+    /**
+     * The narrowest a button may get, its name [nameDp] wide at full size with its padding: the name at three quarters
+     * of its size, and never under 44 dp.
+     */
+    fun least(nameDp: Int): Int = maxOf(TARGET_DP, ceil((nameDp - 2 * PAD_DP) * SMALLEST).toInt() + 2 * PAD_DP)
+
+    // The bar's width in [room]: as wide as its [buttons] need, or each narrower by the same amount, as a row of buttons
+    // of one weight shares a shortfall, while none gets narrower than its [least]; null where they do not fit.
+    private fun squeeze(
+        buttons: List<Int>,
+        least: List<Int>,
+        room: Int,
+    ): Int? {
+        val full = buttons.sum() + 2 * INSET_DP
+        if (full <= room) return full
+        val cut = (full - room + buttons.size - 1) / buttons.size
+        return room.takeIf { buttons.zip(least).all { (button, floor) -> button - cut >= floor } }
+    }
 
     /** Whether ATAK's `self_coord_info_display` [value] puts its self box in the map's corner; unknown values do. */
     fun selfBoxInCorner(value: String?): Boolean = value !in OFF_THE_MAP

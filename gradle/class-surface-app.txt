@@ -42,7 +42,6 @@ android/content/SharedPreferences.getStringSet
 android/content/res/ColorStateList
 android/content/res/ColorStateList.valueOf
 android/content/res/Configuration
-android/content/res/Configuration.orientation
 android/content/res/Configuration.screenWidthDp
 android/content/res/Configuration.smallestScreenWidthDp
 android/content/res/Resources
@@ -133,10 +132,13 @@ android/graphics/drawable/Drawable.setBounds
 android/graphics/drawable/GradientDrawable
 android/graphics/drawable/GradientDrawable.<init>
 android/graphics/drawable/GradientDrawable.setColor
+android/graphics/drawable/GradientDrawable.setCornerRadii
 android/graphics/drawable/GradientDrawable.setCornerRadius
 android/graphics/drawable/GradientDrawable.setShape
 android/graphics/drawable/GradientDrawable.setSize
 android/graphics/drawable/GradientDrawable.setStroke
+android/graphics/drawable/InsetDrawable
+android/graphics/drawable/InsetDrawable.<init>
 android/graphics/drawable/RippleDrawable
 android/graphics/drawable/RippleDrawable.<init>
 android/os/Build
@@ -168,6 +170,8 @@ android/text/SpannableString.length
 android/text/SpannableString.setSpan
 android/text/Spanned
 android/text/Spanned.length
+android/text/TextPaint
+android/text/TextPaint.measureText
 android/text/TextUtils
 android/text/TextUtils$TruncateAt
 android/text/TextUtils$TruncateAt.END
@@ -203,12 +207,15 @@ android/view/View$OnKeyListener
 android/view/View.<init>
 android/view/View.animate
 android/view/View.canScrollVertically
+android/view/View.getBottom
 android/view/View.getHeight
 android/view/View.getLayoutParams
 android/view/View.getLeft
 android/view/View.getLocalVisibleRect
-android/view/View.getMeasuredHeight
+android/view/View.getMeasuredWidth
+android/view/View.getMinimumWidth
 android/view/View.getParent
+android/view/View.getRight
 android/view/View.getRootView
 android/view/View.getTop
 android/view/View.getTranslationY
@@ -216,7 +223,6 @@ android/view/View.getVisibility
 android/view/View.getWidth
 android/view/View.hasWindowFocus
 android/view/View.isClickable
-android/view/View.measure
 android/view/View.onMeasure
 android/view/View.performHapticFeedback
 android/view/View.postDelayed
@@ -239,6 +245,7 @@ android/view/ViewGroup$MarginLayoutParams.bottomMargin
 android/view/ViewGroup$MarginLayoutParams.topMargin
 android/view/ViewGroup$MarginLayoutParams.width
 android/view/ViewGroup.addView
+android/view/ViewGroup.findViewById
 android/view/ViewGroup.getChildAt
 android/view/ViewGroup.getChildCount
 android/view/ViewGroup.getHeight
@@ -314,7 +321,6 @@ android/widget/FrameLayout
 android/widget/FrameLayout$LayoutParams
 android/widget/FrameLayout$LayoutParams.<init>
 android/widget/FrameLayout$LayoutParams.bottomMargin
-android/widget/FrameLayout$LayoutParams.getMarginEnd
 android/widget/FrameLayout$LayoutParams.setMarginEnd
 android/widget/FrameLayout$LayoutParams.setMargins
 android/widget/FrameLayout$LayoutParams.topMargin
@@ -355,9 +361,12 @@ android/widget/LinearLayout.getChildAt
 android/widget/LinearLayout.getChildCount
 android/widget/LinearLayout.getContext
 android/widget/LinearLayout.getLayoutParams
+android/widget/LinearLayout.getMeasuredHeight
+android/widget/LinearLayout.getMeasuredWidth
 android/widget/LinearLayout.getParent
 android/widget/LinearLayout.getVisibility
 android/widget/LinearLayout.indexOfChild
+android/widget/LinearLayout.measure
 android/widget/LinearLayout.onConfigurationChanged
 android/widget/LinearLayout.onWindowFocusChanged
 android/widget/LinearLayout.removeAllViews
@@ -370,6 +379,7 @@ android/widget/LinearLayout.setContentDescription
 android/widget/LinearLayout.setGravity
 android/widget/LinearLayout.setLayoutParams
 android/widget/LinearLayout.setMinimumHeight
+android/widget/LinearLayout.setMinimumWidth
 android/widget/LinearLayout.setOnClickListener
 android/widget/LinearLayout.setOrientation
 android/widget/LinearLayout.setPadding
@@ -663,6 +673,9 @@ com/atakmap/android/util/ATAKUtilities.setAuthorInformation
 com/atakmap/android/util/IconUtilities
 com/atakmap/android/util/IconUtilities.encodeBitmap
 com/atakmap/android/util/IconUtilities.getBitmap
+com/atakmap/app/R
+com/atakmap/app/R$id
+com/atakmap/app/R$id.sidepanehandle_background_portrait
 com/atakmap/comms/CommsMapComponent
 com/atakmap/comms/CommsMapComponent.addOnCotEventListener
 com/atakmap/comms/CommsMapComponent.getInstance
@@ -1250,6 +1263,7 @@ kotlin/collections/CollectionsKt.sorted
 kotlin/collections/CollectionsKt.sortedDescending
 kotlin/collections/CollectionsKt.sortedWith
 kotlin/collections/CollectionsKt.sumOfDouble
+kotlin/collections/CollectionsKt.sumOfInt
 kotlin/collections/CollectionsKt.take
 kotlin/collections/CollectionsKt.takeLast
 kotlin/collections/CollectionsKt.throwCountOverflow
@@ -1344,6 +1358,7 @@ kotlin/sequences/SequencesKt
 kotlin/sequences/SequencesKt.filter
 kotlin/sequences/SequencesKt.generateSequence
 kotlin/sequences/SequencesKt.joinToString$default
+kotlin/sequences/SequencesKt.last
 kotlin/sequences/SequencesKt.map
 kotlin/sequences/SequencesKt.toList
 kotlin/sequences/SequencesKt___SequencesKt

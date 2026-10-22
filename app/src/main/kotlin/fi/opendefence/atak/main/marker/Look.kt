@@ -14,6 +14,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.RippleDrawable
 import android.os.SystemClock
 import android.text.SpannableString
@@ -43,6 +44,7 @@ import android.widget.TextView
 import com.atakmap.android.maps.MapView
 import com.atakmap.android.maps.Shape
 import fi.opendefence.atak.main.R
+import fi.opendefence.atak.main.core.bar.BarLayout
 import fi.opendefence.atak.main.core.sheet.swipeDismisses
 import fi.opendefence.atak.main.core.sheet.wordFitSize
 import kotlin.math.abs
@@ -85,14 +87,8 @@ internal class Look(
     /** [px] in dp, rounded down: the room it gives, e.g. the map's size. */
     fun dpOf(px: Int): Int = (px / density).toInt()
 
-    /** [px] in dp, rounded up: the room what is [px] tall needs, e.g. a button's content. */
+    /** [px] in dp, rounded up: the room what is [px] big needs, e.g. the thumb bar. */
     fun dpToHold(px: Int): Int = ceil(px / density).toInt()
-
-    /** Whether the phone is on its side now. */
-    fun landscape(): Boolean =
-        MapView
-            .getMapView()
-            .resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
 
     /** Where a view goes over the map: the first layout above it that stacks its children, not the map's own parent. */
     fun mapHost(): ViewGroup? =
@@ -727,8 +723,20 @@ internal class Look(
     /** The background of a small card on the map, e.g. the pen's gesture hint. */
     fun card(): Drawable = rounded(SHEET, 16).apply { setStroke(dp(1), HAIRLINE) }
 
-    /** The thumb bar's background: a card floating on the map, rounder than a small one. */
-    fun bar(): Drawable = rounded(SHEET, BAR_RADIUS_DP).apply { setStroke(dp(1), HAIRLINE) }
+    /**
+     * The thumb bar's background, in the map's bottom-left corner: square but for its top-right corner, and its hairline
+     * only on its top and right, the sides that face the map.
+     */
+    fun bar(): Drawable {
+        val radius = dp(BAR_RADIUS_DP).toFloat()
+        val sheet =
+            GradientDrawable().apply {
+                setColor(SHEET)
+                cornerRadii = floatArrayOf(0f, 0f, radius, radius, 0f, 0f, 0f, 0f)
+                setStroke(dp(1), HAIRLINE)
+            }
+        return InsetDrawable(sheet, -dp(1), 0, 0, -dp(1))
+    }
 
     /** The parts of a [barButton] that change in place: whether it shows as open, and its badge. */
     class BarButton(
@@ -762,7 +770,8 @@ internal class Look(
 
     /**
      * A thumb bar button, as a modern app's bottom bar has them: [icon], tinted white, over its [name], which gets smaller
-     * rather than be cut. A tap runs [onClick] as ATAK runs a toolbar button's, with no count of its own.
+     * rather than be cut; it is at least 44 dp each way. A tap runs [onClick] as ATAK runs a toolbar button's, with no
+     * count of its own.
      */
     fun barButton(
         name: String,
@@ -823,7 +832,12 @@ internal class Look(
                 gravity = Gravity.CENTER
                 contentDescription = name
                 background = pressable(null, BAR_BUTTON_RADIUS_DP)
-                setPadding(dp(2), 0, dp(2), 0)
+                // As wide as its name needs at full size; the name matches its width, so it gets smaller where the bar has
+                // less room, down to BarLayout.least.
+                val pad = dp(BarLayout.PAD_DP)
+                minimumWidth = maxOf(dp(TARGET_DP), ceil(label.paint.measureText(name)).toInt() + 2 * pad)
+                minimumHeight = dp(TARGET_DP)
+                setPadding(pad, 0, pad, 0)
                 setOnClickListener(
                     object : View.OnClickListener {
                         override fun onClick(v: View) = onClick()

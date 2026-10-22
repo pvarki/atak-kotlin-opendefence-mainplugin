@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.drawable.Drawable
 import android.os.SystemClock
 import android.view.View
+import android.view.ViewGroup
 import android.widget.LinearLayout
 import fi.opendefence.atak.main.core.bar.BarLayout
 import fi.opendefence.atak.main.marker.Look
@@ -59,7 +60,7 @@ internal class ThumbBar(
     private var started = false
     private var shownAt = 0L
 
-    /** Puts the bar on the map with ODMain's own [buttons], left to right or top to bottom. */
+    /** Puts the bar on the map with ODMain's own [buttons], left to right. */
     fun start(buttons: List<Button>) {
         own = buttons
         started = true
@@ -87,11 +88,17 @@ internal class ThumbBar(
         engine.dock.bar(null)
     }
 
-    // At most BarLayout.MAX_BUTTONS, laid out again by the dock.
+    // At most BarLayout.MAX_BUTTONS, each as wide as it needs, all narrower alike where the dock gives the bar less room;
+    // laid out again by the dock.
     private fun fill() {
         buttons = (own + providers).take(BarLayout.MAX_BUTTONS)
         box.removeAllViews()
-        buttons.forEach { box.addView(it.parts.view) }
+        buttons.forEach {
+            box.addView(
+                it.parts.view,
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT, 1f),
+            )
+        }
         refresh()
         engine.dock.bar(docked)
     }

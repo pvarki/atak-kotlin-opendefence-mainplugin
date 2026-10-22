@@ -225,7 +225,7 @@ to… lists and gives it the `nonce` that OFFER and WITHDRAW echo, and the provi
 
 ## The thumb bar
 
-ODMain's thumb bar is a row of buttons at the bottom of the map, a rail at the right edge in landscape: Friendly,
+ODMain's thumb bar is a row of buttons fixed to the map's bottom-left corner, as wide as its buttons: Friendly,
 Observations and Inbox, then at most 2 family plugins' buttons, e.g. ODMatrix's Chat. Each is an icon with its label
 under it and an optional red badge with a count. A tap on a provider's button only tells the provider, which opens its
 own UI. A provider that answers PING keeps its own ATAK toolbar button as it wishes: the bar is extra.

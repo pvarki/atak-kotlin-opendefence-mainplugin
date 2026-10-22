@@ -10,14 +10,15 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import fi.opendefence.atak.main.core.bar.BarLayout
 import fi.opendefence.atak.main.core.bar.BarPlace
+import fi.opendefence.atak.main.core.bar.Box
 
 /**
  * One column of chips and cards at the bottom centre of the map, above ATAK's own bottom corners, in [Slot] order and
- * 8 dp apart, and the banner at the top, under ATAK's toolbar. The thumb bar goes under the column, or on its side at
- * the right edge, where [BarLayout] places it; while it is on the map, shown or hidden, the column stacks just above
- * a row, and the column and banner keep to the room beside a rail, so nothing moves as it hides. The layer around them
- * lets every other touch through to the map, so pans and zooms leave them in place. Each slot holds one view at a time;
- * the layer is on the map only while one does, or the bar is.
+ * 8 dp apart, and the banner at the top, under ATAK's toolbar. The thumb bar goes in the map's bottom-left corner, where
+ * [BarLayout] places it; while it is on the map, shown or hidden, the column stacks just above it where they would
+ * overlap, so nothing moves as it hides. The layer around them lets every other touch through to the map, so pans and
+ * zooms leave them in place. Each slot holds one view at a time; the layer is on the map only while one does, or the bar
+ * is.
  */
 internal class MapDock(
     private val context: Context,
@@ -55,7 +56,7 @@ internal class MapDock(
     )
 
     // The map's size changed, as on a rotation or with an ATAK pane open, or the bar came or went: each wide card takes
-    // the new width, and the bar its new place.
+    // the new width, and the bar and the cards their new places.
     private val relay =
         object : Runnable {
             override fun run() {
@@ -80,7 +81,7 @@ internal class MapDock(
         if (views.remove(slot) != null) render()
     }
 
-    /** A map card's width: the map less a margin, at most 400 dp, and clear of the bar on its side. */
+    /** A map card's width: the map less a margin, at most 400 dp. */
     fun cardWidth(): Int = look.dp(layout().card)
 
     /** Puts the thumb [bar] on the map, in place of the one there; null takes it off. */
@@ -164,71 +165,54 @@ internal class MapDock(
         bar?.laidOut?.invoke()
     }
 
-    // Where BarLayout puts the bar and the cards on the map as it is now, with the bar's buttons as tall as they are.
+    // Where BarLayout puts the bar and the cards on the map as it is now, with the bar's buttons and the column as big
+    // as they need.
     private fun layout(): BarPlace {
         val host = look.mapHost()
         val box = bar?.box
-        val content =
-            box?.let { buttons ->
-                (0 until buttons.childCount).maxOfOrNull {
-                    val button = buttons.getChildAt(it)
-                    button.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
-                    look.dpToHold(button.measuredHeight)
-                }
-            } ?: 0
+        box?.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
+        val buttons = box?.let { (0 until it.childCount).map(it::getChildAt) }.orEmpty()
+        column?.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
         return BarLayout.place(
             look.dpOf(host?.width ?: 0),
-            look.dpOf(host?.height ?: 0),
-            box?.childCount ?: 0,
-            content,
-            look.landscape(),
+            buttons.map { look.dpToHold(it.measuredWidth) },
+            buttons.map { BarLayout.least(look.dpToHold(it.minimumWidth)) },
+            box?.let { look.dpToHold(it.measuredHeight) } ?: 0,
+            column?.let { look.dpToHold(it.measuredWidth) } ?: 0,
             bar?.selfBoxInCorner?.invoke() ?: true,
+            host?.let(::handle),
         )
     }
 
-    // The bar in its place, its buttons in a row or a rail; the column and banner where its place leaves them.
+    // The handle of an ATAK pane open under the map, which ATAK shows at the middle of the map's bottom edge.
+    private fun handle(host: ViewGroup): Box? {
+        val handle = host.findViewById<View>(com.atakmap.app.R.id.sidepanehandle_background_portrait) ?: return null
+        if (handle.visibility != View.VISIBLE || handle.parent !== host) return null
+        return Box(
+            look.dpOf(handle.left),
+            look.dpOf(host.height - handle.bottom),
+            look.dpToHold(handle.right),
+            look.dpToHold(host.height - handle.top),
+        )
+    }
+
+    // The bar in its place; the column where its place leaves it.
     private fun place(
         layer: FrameLayout,
         column: LinearLayout,
     ) {
         val place = layout()
-        margins(column, look.dp(place.cards), look.dp(place.cardsEnd))
-        banner?.let { margins(it, null, look.dp(place.cardsEnd)) }
-        val bar = bar?.box ?: return
-        bar.orientation = if (place.rail) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
-        val button = look.dp(place.button)
-        for (i in 0 until bar.childCount) {
-            bar.getChildAt(i).layoutParams =
-                if (place.rail) {
-                    LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, button)
-                } else {
-                    LinearLayout.LayoutParams(0, button, 1f)
-                }
+        val params = column.layoutParams as? FrameLayout.LayoutParams
+        if (params != null && params.bottomMargin != look.dp(place.cards)) {
+            params.bottomMargin = look.dp(place.cards)
+            column.layoutParams = params
         }
-        val params =
+        val bar = bar?.box ?: return
+        val corner =
             FrameLayout
-                .LayoutParams(
-                    look.dp(place.width),
-                    look.dp(place.height),
-                    Gravity.BOTTOM or if (place.rail) Gravity.END else Gravity.CENTER_HORIZONTAL,
-                ).apply {
-                    bottomMargin = look.dp(place.bottom)
-                    if (place.rail) marginEnd = look.dp(place.side)
-                }
-        if (bar.parent == null) layer.addView(bar, params) else bar.layoutParams = params
-    }
-
-    // [view]'s margins from the layer's [bottom], if set, and end edges, changed only when they differ.
-    private fun margins(
-        view: View,
-        bottom: Int?,
-        end: Int,
-    ) {
-        val params = view.layoutParams as? FrameLayout.LayoutParams ?: return
-        if (params.marginEnd == end && (bottom == null || params.bottomMargin == bottom)) return
-        params.marginEnd = end
-        bottom?.let { params.bottomMargin = it }
-        view.layoutParams = params
+                .LayoutParams(look.dp(place.width), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.START)
+                .apply { bottomMargin = look.dp(place.bottom) }
+        if (bar.parent == null) layer.addView(bar, corner) else bar.layoutParams = corner
     }
 
     private fun build(column: LinearLayout) {

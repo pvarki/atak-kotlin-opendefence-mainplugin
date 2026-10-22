@@ -10,8 +10,8 @@ nav_order: 2
 - **Two tools on the toolbar:** Friendly and Observations. Pick an APP-6D symbol, tap the map. Observations also marks
   Unknown and Neutral, from a slider at its top. The admin's favourite types for that identity, up to 12, and this
   phone's recent marks come first.
-- **Thumb bar:** a bar at the bottom of the map, within a thumb's reach, and a rail at the right edge on a phone on its
-  side. It holds Friendly, Observations and the Inbox, each an icon over its name, then up to 2 family plugin buttons,
+- **Thumb bar:** a row of buttons fixed to the map's bottom-left corner, within a thumb's reach, flush on ATAK's bottom
+  bar and only as wide as its buttons, upright or on its side. It holds Friendly, Observations and the Inbox, each an icon over its name, then up to 2 family plugin buttons,
   each with the plugin's own icon and label. It hides while a sheet, draw mode, the pen or the firing-area editor is up.
 - **Popups:** no title while placing. Upright, the first slider sits beside ✕ at the top: Neutral, Unknown and Enemy
   in Observations, the marker kinds in Friendly. Edit keeps its header.

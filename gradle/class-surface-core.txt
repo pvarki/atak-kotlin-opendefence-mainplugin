@@ -286,6 +286,7 @@ kotlin/collections/CollectionsKt.sorted
 kotlin/collections/CollectionsKt.sortedDescending
 kotlin/collections/CollectionsKt.sortedWith
 kotlin/collections/CollectionsKt.sumOfDouble
+kotlin/collections/CollectionsKt.sumOfInt
 kotlin/collections/CollectionsKt.take
 kotlin/collections/CollectionsKt.takeLast
 kotlin/collections/CollectionsKt.throwCountOverflow
@@ -293,6 +294,7 @@ kotlin/collections/CollectionsKt.throwIndexOverflow
 kotlin/collections/CollectionsKt.toList
 kotlin/collections/CollectionsKt.toMutableList
 kotlin/collections/CollectionsKt.toSet
+kotlin/collections/CollectionsKt.zip
 kotlin/collections/IntIterator
 kotlin/collections/IntIterator.nextInt
 kotlin/collections/MapsKt
@@ -359,6 +361,7 @@ kotlin/sequences/SequencesKt
 kotlin/sequences/SequencesKt.filter
 kotlin/sequences/SequencesKt.generateSequence
 kotlin/sequences/SequencesKt.joinToString$default
+kotlin/sequences/SequencesKt.last
 kotlin/sequences/SequencesKt.map
 kotlin/sequences/SequencesKt.toList
 kotlin/text/CharCategory
