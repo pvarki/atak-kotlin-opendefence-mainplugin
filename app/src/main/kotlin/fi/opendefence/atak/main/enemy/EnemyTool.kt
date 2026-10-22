@@ -13,8 +13,8 @@ import fi.opendefence.atak.main.marker.MarkerTool
 import fi.opendefence.atak.main.marker.Pen
 
 /**
- * Enemy, unknown and neutral contacts, named Observations wherever a tool name shows. The slider
- * picks the affiliation, and each has its own favourites: the admin's, then this device's most used.
+ * Enemy, unknown and neutral contacts. The slider picks the affiliation, and each has its own favourites: the admin's,
+ * then this device's most used.
  */
 internal class EnemyTool(
     context: Context,
@@ -23,7 +23,7 @@ internal class EnemyTool(
     pen: Pen,
     fire: FireEditor,
     settings: Settings,
-) : MarkerTool(context, engine, drawMode, pen, fire, settings, R.string.observations, R.drawable.ic_plugin, IDENTIFIER) {
+) : MarkerTool(context, engine, drawMode, pen, fire, settings, R.string.enemy, R.drawable.ic_plugin, IDENTIFIER) {
     // A threat scale, left to right, in the APP-6 colours: green, yellow, red.
     override val identities = listOf(Identity.NEUTRAL, Identity.UNKNOWN, Identity.HOSTILE)
 

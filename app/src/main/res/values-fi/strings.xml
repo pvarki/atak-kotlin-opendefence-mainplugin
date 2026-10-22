@@ -2,7 +2,7 @@
     <!-- Finnish, selectable. app_name is a product name and is not translated. -->
     <!-- ATAK requires a single line. -->
     <string name="app_desc">OpenDefence-jalkaväkityökalut: merkitse vihollinen ja suunnittele muutamalla napautuksella.</string>
-    <string name="observations">Havainnot</string>
+    <string name="enemy">Vihollinen</string>
     <string name="friendly">Omat</string>
     <string name="markers">Merkit</string>
     <string name="kind_unit">Yksikkö</string>
@@ -242,7 +242,7 @@
     <string name="publish_now">Julkaise</string>
     <string name="publish_replaces">Korvaa kaikkien asetukset</string>
     <string name="publish_feeds_first">Ensimmäinen julkaisu seurattavine syötteineen: puhelimet, joissa on vanhempi ODMain, pitävät vanhat asetuksensa.</string>
-    <string name="publish_detail">Jokainen tämän TAK-palvelimen puhelin ottaa nämä asetukset käyttöön, kun se seuraavan kerran yhdistää, avaa ODMainin valikon tai avaa Omat- tai Havainnot-työkalun.</string>
+    <string name="publish_detail">Jokainen tämän TAK-palvelimen puhelin ottaa nämä asetukset käyttöön, kun se seuraavan kerran yhdistää, avaa ODMainin valikon tai avaa Omat- tai Vihollinen-työkalun.</string>
     <string name="publishing">Julkaistaan…</string>
     <string name="publish_live">v%1$s käytössä</string>
     <string name="publish_live_cleanup">v%1$s käytössä. Vanhempi kopio jää palvelimelle seuraavaan julkaisuun asti.</string>

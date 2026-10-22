@@ -307,8 +307,8 @@ class MainPlugin(
     }
 
     // The thumb bar: the Inbox above, with its badge; below, the family plugins' buttons (contract/IN-ATAK.md), then the
-    // Markers group, Observations and Friendly. Each of ODMain's is named and drawn as its toolbar button and does what
-    // it does.
+    // Markers group, Enemy and Friendly. Each of ODMain's is named and drawn as its toolbar button and does what it
+    // does.
     private fun startBar(
         settings: Settings,
         friendly: MarkerTool,
