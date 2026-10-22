@@ -55,11 +55,12 @@ class Draft private constructor(
 
     /**
      * How many changes this draft holds over [inUse]: the ORBAT's, one for each side whose favourites differ, one for
-     * other stale hours and one for other usual targets.
+     * other stale hours, one for other usual targets and one for other feeds to follow.
      */
     fun changes(inUse: Setup): Int =
         setup.orbat.changeCount(inUse.orbat) + Identity.entries.count { setup.palette(it).entries != inUse.palette(it).entries } +
-            (if (setup.staleHours != inUse.staleHours) 1 else 0) + (if (setup.sendTo != inUse.sendTo) 1 else 0)
+            (if (setup.staleHours != inUse.staleHours) 1 else 0) + (if (setup.sendTo != inUse.sendTo) 1 else 0) +
+            (if (setup.feeds != inUse.feeds) 1 else 0)
 
     /**
      * This draft as the next published setup: one version past the draft's base, [inUse] (the setup this device uses)

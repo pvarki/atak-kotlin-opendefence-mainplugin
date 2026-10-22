@@ -31,6 +31,9 @@ internal class SetupSync(
     /** Runs on the UI thread after each fetch, whether or not a new setup came. */
     var fetched: (() -> Unit)? = null
 
+    /** Runs on the UI thread once a new setup is in use, fetched or the admin's own publish. */
+    var applied: (() -> Unit)? = null
+
     private var fetching = false
 
     private var askedAt = 0L
@@ -46,6 +49,7 @@ internal class SetupSync(
 
     fun stop() {
         MapView.getMapView()?.removeCallbacks(first)
+        applied = null
     }
 
     /** Asks the server again if the last ask is older than 15 minutes: Friendly or Enemy is opening. */
@@ -102,6 +106,7 @@ internal class SetupSync(
         val mine = settings.myUnitId()
         Arrival.myUnit(previous, setup, mine)?.takeIf { it != mine }?.let(settings::setMyUnitId)
         log.audit("setup version ${setup.meta?.version} in use")
+        applied?.invoke()
     }
 
     private companion object {

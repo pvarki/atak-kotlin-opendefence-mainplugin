@@ -32,6 +32,10 @@ internal class BoundServer(
     @get:Synchronized
     val boundHost: String? get() = bound?.let(::host)
 
+    /** The bound server's connect string, or null before the first call: what a feed read from it names as its server. */
+    @get:Synchronized
+    val boundConnectString: String? get() = bound
+
     /** A connected server that is not the bound one, while there is one: the menu asks about it. */
     @get:Synchronized
     val pending: Target? get() = waiting?.let { connectString -> host(connectString)?.let { Target(it, connectString) } }

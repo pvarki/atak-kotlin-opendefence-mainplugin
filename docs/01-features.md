@@ -71,6 +71,9 @@ nav_order: 2
   - the feeds of each unit;
   - the time after which a mark is stale, 6 hours to 7 days.
 - **My unit:** each user picks their own unit in ODMain.
+- **Feeds to follow:** the admin lists, per unit, the feeds its users should follow. Each phone checks its unit's
+  feeds and, when one is missing, the Inbox says so and opens Data Sync, where the user subscribes. ODMain itself
+  never subscribes.
 - **Map wash-out:** dim the map by 25, 50 or 75 % so that marks stand out, set per phone in the admin pane.
 
 ## Planned

@@ -15,7 +15,8 @@ import fi.opendefence.atak.main.core.send.ReadOutcome
  *   more ago, and so on the Inbox opening; all of them on a reconnect, an interval of 0. At most [MAX_ROUND] a round ([due]), and only on a list at
  *   most [LISTED_MS] old ([listFresh]), so a feed TAK closed is not read on an old list for long.
  * - **The feed list**: at most every [LIST_MS] ([listDue]) and on a reconnect. **The subscription checks**: at most
- *   [MAX_ROUND], right after a good list.
+ *   [MAX_ROUND] a round, right after a good list, with my unit's feeds to follow that TAK did not call mine first, in at
+ *   most half of them; and in a round with no list, of my unit's feeds to follow never checked.
  * - **The window** ([secago]): 24 h for a feed's first read, later back to the last good read plus [OVERLAP_S], whose
  *   duplicates [FeedTimeline] drops. Past its cap, a read asks an hour next, and past it at an hour gives the gap up.
  */

@@ -58,6 +58,8 @@ internal class InboxSheet(
     private val timelines: TimelineSheets,
     /** All received, which Received's last row opens. */
     private val received: ReceivedSheet,
+    /** My unit's feeds to follow: the line on them near the top, and the sheet it opens. */
+    private val feeds: FeedsSheet,
     /** How each category and feed alerts, which the Alerts sheet changes in place. */
     private val prefs: () -> AlertPrefs,
 ) {
@@ -239,6 +241,11 @@ internal class InboxSheet(
                 look.chip(context.getString(R.string.inbox_close_off), ::alerts, Look.Kind.QUIET),
                 look.rowParams(),
             )
+        }
+        // While my unit misses feeds to follow, or Data Sync is off, the Inbox says so, with the way to them: checked as
+        // it fills, and never moved while open. Open Data Sync on the sheet closes the Inbox first.
+        feeds.line(feeds.check())?.let { line ->
+            list.addView(look.chip(line, { feeds.show(::stop) }, Look.Kind.QUIET), look.rowParams())
         }
         val offline = watcher.connection.offlineFor(SystemClock.elapsedRealtime())
         InboxStatus.lines(at.me, offline != null).forEach { list.addView(status(it, offline ?: 0L), look.rowParams()) }

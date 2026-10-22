@@ -32,8 +32,12 @@ internal class FeedReader(
     lastRan: Long?,
     private val log: PluginLog,
 ) {
-    // My feeds, with the admin's setup feeds and Data Sync's writable ones, read once a round.
-    private val rounds = FeedRounds(MyFeeds(tags, lastRan)) { LocalFeeds(settings.inUse().sendTo.feeds, DataSyncFeeds.writable()) }
+    // My feeds, with the admin's setup feeds, Data Sync's writable ones and my unit's feeds to follow, read once a round.
+    private val rounds =
+        FeedRounds(MyFeeds(tags, lastRan)) {
+            val setup = settings.inUse()
+            LocalFeeds(setup.sendTo.feeds, DataSyncFeeds.writable(), setup.feedsFor(settings.myUnitId()).map { it.name })
+        }
 
     /** My feeds and the others listed, with what was read of them: the map's thread only. */
     val mine: MyFeeds get() = rounds.mine

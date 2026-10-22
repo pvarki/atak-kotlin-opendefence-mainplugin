@@ -11,6 +11,7 @@ class FeedReadsTest {
     private val probe = "2a8951a5-54bc-4ea0-91f1-0fb62c5f59fe"
     private val patrol = "5ecc37dc-c31b-46a3-a631-4653ed3b63b0"
     private val recon = "e2a7764e-4be7-464f-b3d6-2793e85e3ca0"
+    private val readOnlyRole = "MISSION_READONLY_SUBSCRIBER"
 
     // The open feed list the local TAK 5.8 gave, as FeedAnswers reads it.
     private val listed =
@@ -79,6 +80,29 @@ class FeedReadsTest {
         val d = FeedDirectory.of(server, many, 1_000, emptySet())
         assertEquals(FeedDirectory.MAX_READ, d.feeds.size)
         assertEquals(1_000 - FeedDirectory.MAX_READ, d.notRead)
+    }
+
+    @Test
+    fun `a feed whose default role is read-only is marked so, and one with any other role or none is not`() {
+        val d = directory(listed[0].copy(defaultRole = readOnlyRole), listed[1].copy(defaultRole = "MISSION_SUBSCRIBER"), listed[2])
+        assertEquals(listOf(true, false, false), d.feeds.map { it.readOnly })
+        listOf("mission_readonly_subscriber", "$readOnlyRole ", "MISSION_OWNER", "").forEach {
+            assertFalse(directory(listed[1].copy(defaultRole = it)).feeds.single().readOnly, it)
+        }
+    }
+
+    @Test
+    fun `the list tells an open feed, a read-only one, one only an invitation lets in, and one it cannot tell`() {
+        val whole = directory(listed[1], listed[2].copy(defaultRole = readOnlyRole), known = emptySet())
+        assertEquals(FeedAccess.OPEN, whole.access("PATROL-NORTH"))
+        assertEquals(FeedAccess.READ_ONLY, whole.access("RECON"))
+        assertEquals(FeedAccess.INVITE_ONLY, whole.access("1K CMD"), "not on a list read whole, none refused")
+        assertEquals(FeedAccess.UNKNOWN, whole.access("recon"), "a lookalike of a listed feed")
+        val part = FeedDirectory.of(server, listOf(listed[1]), 300, emptySet())
+        assertEquals(FeedAccess.OPEN, part.access("PATROL-NORTH"))
+        assertEquals(FeedAccess.UNKNOWN, part.access("1K CMD"), "a list not read whole may hold it")
+        val refused = directory(listed[1], listed[2].copy(tool = "vbm"), known = emptySet())
+        assertEquals(FeedAccess.UNKNOWN, refused.access("1K CMD"), "a refused entry may be it")
     }
 
     @Test

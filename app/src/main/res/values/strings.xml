@@ -192,7 +192,7 @@
     <string name="menu_import">Import…</string>
     <string name="menu_import_title">Import</string>
     <string name="menu_export">Export</string>
-    <string name="menu_hint">Your changes stay in your draft on this device until you publish them. Publish replaces everyone’s ORBAT, favourites, stale time and usual targets on this TAK server. Export saves the draft as a template file in ATAK’s export folder, for you alone: it does nothing on other phones. Import fills your draft from one.</string>
+    <string name="menu_hint">Your changes stay in your draft on this device until you publish them. Publish replaces everyone’s ORBAT, favourites, stale time, usual targets and feeds to follow on this TAK server. Export saves the draft as a template file in ATAK’s export folder, for you alone: it does nothing on other phones. Import fills your draft from one.</string>
     <string name="menu_export_failed">Could not write the template file</string>
     <string name="menu_exported">Saved %1$s</string>
     <string name="menu_no_templates">No template files in ATAK’s export folder.</string>
@@ -218,10 +218,22 @@
     <string name="targets_other_feed">Another feed by name…</string>
     <string name="targets_feed_name">Feed name, as Data Sync shows it</string>
     <string name="targets_bad_name">Not a feed name: 1 to 64 characters, nothing hidden and no |</string>
+    <string name="targets_lookalike">Looks like a feed in the setup: type its exact name</string>
     <string name="targets_roles">ATAK roles · phones online then</string>
     <string name="targets_there">That line is there already</string>
     <string name="targets_remove">Take out %1$s?</string>
     <string name="targets_take_out">Take out</string>
+    <string name="line_no_unit">That unit is no longer in the ORBAT</string>
+    <string name="line_too_many">%1$s: too many feeds, usual targets included; no more than %2$d</string>
+    <string name="follow_cell">Feeds to follow</string>
+    <string name="follow_none">None</string>
+    <string name="follow_hint">Published with the setup. A unit follows its own lines, its usual targets and the lines of every unit above it.</string>
+    <string name="follow_read_only">read-only</string>
+    <string name="follow_invite_only">invite only</string>
+    <string name="follow_invite_hint">Phones cannot subscribe to it on their own: their unit’s leader invites them in Data Sync.</string>
+    <string name="follow_listed">Open feeds on the server</string>
+    <string name="follow_not_read">The server’s feed list is not read yet. Name the feed below, or try again once connected.</string>
+    <string name="follow_lookalike">Looks like another feed: type its exact name</string>
     <string name="stale_after">stale after %1$s</string>
     <string name="server_changed">ODMain takes its setup from %1$s. Take it from %2$s instead?</string>
     <string name="server_use">Use %1$s</string>
@@ -229,6 +241,7 @@
     <string name="publish_done">Published</string>
     <string name="publish_now">Publish</string>
     <string name="publish_replaces">Replaces everyone’s setup</string>
+    <string name="publish_feeds_first">First publish with feeds to follow: phones with an older ODMain keep their old setup.</string>
     <string name="publish_detail">Every phone on this TAK server takes this setup when it next connects, opens ODMain’s menu, or opens Friendly or Observations.</string>
     <string name="publishing">Publishing…</string>
     <string name="publish_live">v%1$s live</string>
@@ -610,6 +623,33 @@
     <string name="alerts_close_off">You won’t be warned of an enemy close to you.</string>
     <string name="alerts_keep_buzz">Keep Buzz</string>
     <string name="inbox_close_off">Close-enemy alerts are off · Alerts ›</string>
+    <!-- My unit's feeds to follow: the Inbox line, the menu row and the Feeds sheet. "Subscribe" is Data Sync's own button. -->
+    <plurals name="feeds_line">
+        <item quantity="one">%1$d feed not subscribed · Feeds ›</item>
+        <item quantity="other">%1$d feeds not subscribed · Feeds ›</item>
+    </plurals>
+    <string name="feeds_line_unit">%1$s: %2$s</string>
+    <string name="feeds_line_off">Data Sync is off: no feeds reach this phone ›</string>
+    <string name="feeds_for">Feeds for %1$s</string>
+    <string name="feeds_for_all">Feeds for every unit</string>
+    <plurals name="feeds_short_missing">
+        <item quantity="one">%1$d not subscribed</item>
+        <item quantity="other">%1$d not subscribed</item>
+    </plurals>
+    <plurals name="feeds_count">
+        <item quantity="one">%1$d feed</item>
+        <item quantity="other">%1$d feeds</item>
+    </plurals>
+    <string name="feeds_short_off">Data Sync is off</string>
+    <string name="feeds_usual">usual target</string>
+    <string name="feeds_not_subscribed">not subscribed</string>
+    <string name="feeds_unknown">not known yet</string>
+    <string name="feeds_how">In Data Sync, tap the feed, then Subscribe.</string>
+    <string name="feeds_invite">For %1$s, ask %2$s’s leader to invite you.</string>
+    <string name="feeds_invite_yours">For %1$s, ask your leader to invite you.</string>
+    <string name="feeds_off">Data Sync is off on this phone, so no feed reaches it.</string>
+    <string name="feeds_off_installed">Installed: turn it on in ATAK’s Plugins, then restart ATAK.</string>
+    <string name="feeds_off_missing">Not installed: see Deploy App’s guide.</string>
     <plurals name="inbox_mine_changes">
         <item quantity="one">%1$d change to your marks</item>
         <item quantity="other">%1$d changes to your marks</item>

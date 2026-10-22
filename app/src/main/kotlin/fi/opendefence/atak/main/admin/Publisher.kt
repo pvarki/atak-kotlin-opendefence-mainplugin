@@ -81,6 +81,12 @@ internal class Publisher(
                         context.resources.getQuantityString(R.plurals.menu_favourite_count, favourites, favourites) + " · " +
                         context.getString(R.string.stale_after, told(context, staleAge(draft.setup.staleHours)))
                 addView(look.caption(summary))
+                if (draft.setup.firstWithFeeds(settings.inUse())) {
+                    addView(
+                        look.caption(context.getString(R.string.publish_feeds_first)).apply { setTextColor(Look.ACCENT) },
+                        look.rowParams(),
+                    )
+                }
                 addView(look.caption(context.getString(R.string.publish_detail)), look.rowParams())
                 val buttons =
                     listOf(

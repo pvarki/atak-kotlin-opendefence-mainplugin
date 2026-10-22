@@ -520,13 +520,13 @@ internal class Look(
     /**
      * A list row with a [glyph] where a symbol would be: a [title], a grey [subtitle] under it if given, and a muted
      * [detail] at the end. One [muted] is drawn faint but keeps its tap, which says why; [strong] fills it with the
-     * accent, as the one row a sheet is for.
+     * accent, as the one row a sheet is for. With no [onClick], it only says, with no tap and no ripple.
      */
     fun glyphRow(
         glyph: String,
         title: String,
         detail: String?,
-        onClick: () -> Unit,
+        onClick: (() -> Unit)?,
         muted: Boolean = false,
         strong: Boolean = false,
         subtitle: String? = null,
@@ -534,9 +534,10 @@ internal class Look(
         LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL
             minimumHeight = dp(if (strong) STRONG_ROW_DP else 56)
-            background = pressable(if (strong) ACCENT else SURFACE, 12)
+            val fill = if (strong) ACCENT else SURFACE
+            background = if (onClick == null) rounded(fill, 12) else pressable(fill, 12)
             setPadding(dp(8), dp(4), dp(8), dp(4))
-            setOnClickListener(click(onClick))
+            onClick?.let { setOnClickListener(click(it)) }
             if (muted) alpha = DISABLED
             val mark =
                 TextView(context).apply {

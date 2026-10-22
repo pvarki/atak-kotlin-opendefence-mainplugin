@@ -191,7 +191,7 @@
     <string name="menu_import">Tuo…</string>
     <string name="menu_import_title">Tuonti</string>
     <string name="menu_export">Vie</string>
-    <string name="menu_hint">Muutoksesi pysyvät luonnoksessasi tässä laitteessa, kunnes julkaiset ne. Julkaisu korvaa kaikkien kokoonpanon, suosikit, vanhenemisajan ja tavalliset kohteet tällä TAK-palvelimella. Vie tallentaa luonnoksen pohjatiedostoksi ATAKin vientikansioon vain sinulle: muissa puhelimissa se ei tee mitään. Tuo täyttää luonnoksesi pohjatiedostosta.</string>
+    <string name="menu_hint">Muutoksesi pysyvät luonnoksessasi tässä laitteessa, kunnes julkaiset ne. Julkaisu korvaa kaikkien kokoonpanon, suosikit, vanhenemisajan, tavalliset kohteet ja seurattavat syötteet tällä TAK-palvelimella. Vie tallentaa luonnoksen pohjatiedostoksi ATAKin vientikansioon vain sinulle: muissa puhelimissa se ei tee mitään. Tuo täyttää luonnoksesi pohjatiedostosta.</string>
     <string name="menu_export_failed">Pohjatiedostoa ei voitu kirjoittaa</string>
     <string name="menu_exported">Tallennettu %1$s</string>
     <string name="menu_no_templates">ATAKin vientikansiossa ei ole pohjatiedostoja.</string>
@@ -217,10 +217,22 @@
     <string name="targets_other_feed">Muu syöte nimellä…</string>
     <string name="targets_feed_name">Syötteen nimi kuten Data Sync sen näyttää</string>
     <string name="targets_bad_name">Ei syötteen nimi: 1–64 merkkiä, ei piilomerkkejä eikä |</string>
+    <string name="targets_lookalike">Muistuttaa asetusten syötettä: kirjoita sen tarkka nimi</string>
     <string name="targets_roles">ATAK-roolit · silloin verkossa olevat puhelimet</string>
     <string name="targets_there">Rivi on jo listalla</string>
     <string name="targets_remove">Poistetaanko %1$s?</string>
     <string name="targets_take_out">Poista</string>
+    <string name="line_no_unit">Yksikkö ei ole enää kokoonpanossa</string>
+    <string name="line_too_many">%1$s: liikaa syötteitä tavalliset kohteet mukaan lukien, enintään %2$d</string>
+    <string name="follow_cell">Seurattavat syötteet</string>
+    <string name="follow_none">Ei yhtään</string>
+    <string name="follow_hint">Julkaistaan asetusten mukana. Yksikkö seuraa omia rivejään, tavallisia kohteitaan ja jokaisen ylemmän yksikön rivejä.</string>
+    <string name="follow_read_only">vain luku</string>
+    <string name="follow_invite_only">vain kutsulla</string>
+    <string name="follow_invite_hint">Puhelimet eivät voi tilata sitä itse: niiden yksikön johtaja kutsuu ne Data Syncissä.</string>
+    <string name="follow_listed">Palvelimen avoimet syötteet</string>
+    <string name="follow_not_read">Palvelimen syötelistaa ei ole vielä luettu. Anna syötteen nimi alla tai yritä uudelleen yhteyden jälkeen.</string>
+    <string name="follow_lookalike">Muistuttaa toista syötettä: kirjoita sen tarkka nimi</string>
     <string name="stale_after">vanhenemisaika %1$s</string>
     <string name="server_changed">ODMain hakee asetuksensa palvelimelta %1$s. Haetaanko ne sen sijaan palvelimelta %2$s?</string>
     <string name="server_use">Käytä: %1$s</string>
@@ -228,6 +240,7 @@
     <string name="publish_done">Julkaistu</string>
     <string name="publish_now">Julkaise</string>
     <string name="publish_replaces">Korvaa kaikkien asetukset</string>
+    <string name="publish_feeds_first">Ensimmäinen julkaisu seurattavine syötteineen: puhelimet, joissa on vanhempi ODMain, pitävät vanhat asetuksensa.</string>
     <string name="publish_detail">Jokainen tämän TAK-palvelimen puhelin ottaa nämä asetukset käyttöön, kun se seuraavan kerran yhdistää, avaa ODMainin valikon tai avaa Omat- tai Havainnot-työkalun.</string>
     <string name="publishing">Julkaistaan…</string>
     <string name="publish_live">v%1$s käytössä</string>
@@ -589,6 +602,33 @@
     <string name="alerts_close_off">Sinua ei varoiteta aivan lähellä olevasta vihollisesta.</string>
     <string name="alerts_keep_buzz">Pidä värinä</string>
     <string name="inbox_close_off">Lähivihollisen hälytykset ovat pois · Hälytykset ›</string>
+    <!-- My unit's feeds to follow: the Inbox line, the menu row and the Feeds sheet. "Subscribe" is Data Sync's own button. -->
+    <plurals name="feeds_line">
+        <item quantity="one">%1$d syöte tilaamatta · Syötteet ›</item>
+        <item quantity="other">%1$d syötettä tilaamatta · Syötteet ›</item>
+    </plurals>
+    <string name="feeds_line_unit">%1$s: %2$s</string>
+    <string name="feeds_line_off">Data Sync on pois: syötteet eivät tule tähän puhelimeen ›</string>
+    <string name="feeds_for">Yksikön %1$s syötteet</string>
+    <string name="feeds_for_all">Kaikkien yksiköiden syötteet</string>
+    <plurals name="feeds_short_missing">
+        <item quantity="one">%1$d tilaamatta</item>
+        <item quantity="other">%1$d tilaamatta</item>
+    </plurals>
+    <plurals name="feeds_count">
+        <item quantity="one">%1$d syöte</item>
+        <item quantity="other">%1$d syötettä</item>
+    </plurals>
+    <string name="feeds_short_off">Data Sync on pois</string>
+    <string name="feeds_usual">tavallinen kohde</string>
+    <string name="feeds_not_subscribed">tilaamatta</string>
+    <string name="feeds_unknown">ei vielä tiedossa</string>
+    <string name="feeds_how">Napauta Data Syncissä syötettä ja sitten Subscribe.</string>
+    <string name="feeds_invite">Syötteeseen %1$s: pyydä yksikön %2$s johtajaa kutsumaan sinut.</string>
+    <string name="feeds_invite_yours">Syötteeseen %1$s: pyydä johtajaasi kutsumaan sinut.</string>
+    <string name="feeds_off">Data Sync on pois tästä puhelimesta, joten mikään syöte ei tule siihen.</string>
+    <string name="feeds_off_installed">Asennettu: ota se käyttöön ATAKin Plugins-näkymässä ja käynnistä ATAK uudelleen.</string>
+    <string name="feeds_off_missing">Ei asennettu: katso Deploy Appin ohje.</string>
     <plurals name="inbox_mine_changes">
         <item quantity="one">%1$d muutos merkkeihisi</item>
         <item quantity="other">%1$d muutosta merkkeihisi</item>

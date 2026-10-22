@@ -143,6 +143,81 @@ class MyFeedsTest {
     }
 
     @Test
+    fun `my unit's feeds that only TAK can tell of are checked first, a usual target's too`() {
+        val feeds = MyFeeds(tags)
+        val obs = Feed("tak.localhost-8443-ssl-OBS", "OBS")
+        val local = LocalFeeds(listOf("LOG"), listOf(obs), listOf("OBS", "WEST", "LOG", "NONE", "east"))
+        feeds.listed(list("RECON", "PATROL", "OBS", "LOG", "EAST", "WEST"), now)
+        val due = feeds.checksDue(local)
+        assertEquals(listOf("LOG", "WEST", "RECON", "PATROL", "EAST"), due.map { it.name }, "OBS Data Sync writes; names exactly")
+        val answers = listOf(false, true, true, false)
+        due.zip(answers).forEach { (feed, yes) -> feeds.checked(feed, FeedRead(ReadOutcome.OK, yes), now) }
+        assertEquals(
+            listOf("LOG", "RECON", "WEST", "EAST", "PATROL"),
+            feeds.checksDue(local).map { it.name },
+            "WEST is subscribed: with the others again, those subscribed first",
+        )
+        val (log, west) = due
+        feeds.checked(west, FeedRead(ReadOutcome.OK, false), now + minute)
+        assertEquals(listOf("LOG", "WEST"), feeds.checksDue(local).take(2).map { it.name }, "left: first again")
+        feeds.checked(log, FeedRead(ReadOutcome.OK, false), now + 2 * minute)
+        assertEquals(listOf("WEST", "LOG"), feeds.checksDue(local).take(2).map { it.name }, "the longest unchecked first")
+        val written = LocalFeeds(emptyList(), listOf(obs, Feed("LOG", "LOG"), Feed("WEST", "WEST")), local.follow)
+        assertEquals(listOf("RECON", "EAST"), feeds.checksDue(written).take(2).map { it.name }, "all written: none first")
+    }
+
+    @Test
+    fun `my unit's feeds take at most half a list round, and each is asked within two`() {
+        val others = (0 until 12).map { "A%02d".format(it) }
+        val follow = (0 until 16).map { "F%02d".format(it) }
+        val feeds = MyFeeds(tags)
+        feeds.listed(list(*(others + follow).toTypedArray()), now)
+        assertEquals((others + follow).take(16), feeds.checksDue(none).map { it.name }, "none to follow")
+        val local = LocalFeeds(emptyList(), emptyList(), follow)
+        val first = feeds.checksDue(local)
+        assertEquals(follow.take(8) + others.take(8), first.map { it.name }, "the others keep half")
+        first.forEach { feeds.checked(it, FeedRead(ReadOutcome.OK, false), now) }
+        val second = feeds.checksDue(local)
+        assertEquals(follow.drop(8) + others.drop(8) + others.take(4), second.map { it.name }, "the rest of my unit's next")
+        second.forEach { feeds.checked(it, FeedRead(ReadOutcome.OK, true), now + minute) }
+        assertEquals(
+            follow.take(8) + others.take(4) + others.drop(8),
+            feeds.checksDue(local).map { it.name },
+            "my unit's subscribed ones wait with the others, those subscribed first",
+        )
+    }
+
+    @Test
+    fun `TAK's last word on each listed feed, kept over a failure, gone with the feed`() {
+        val feeds = subscribed()
+        assertEquals(mapOf(guid("RECON") to true, guid("PATROL") to false), feeds.subscriptions)
+        val (recon, patrol) = feeds.directory!!.feeds
+        feeds.checked(patrol, FeedRead(ReadOutcome.REFUSED), now + minute)
+        feeds.checked(recon, FeedRead(ReadOutcome.OK, false), now + minute)
+        assertEquals(mapOf(guid("RECON") to false, guid("PATROL") to false), feeds.subscriptions, "a failure keeps the last")
+        feeds.listed(list("PATROL"), now + 2 * minute)
+        assertEquals(mapOf(guid("PATROL") to false), feeds.subscriptions, "not listed")
+        assertEquals(emptyMap(), MyFeeds(tags).subscriptions)
+    }
+
+    @Test
+    fun `between lists, only my unit's feeds TAK was never asked of are checked`() {
+        val feeds = MyFeeds(tags)
+        val follow = LocalFeeds(emptyList(), emptyList(), listOf("RECON", "PATROL", "OBS", "EAST"))
+        assertEquals(emptyList(), feeds.followChecksDue(follow), "no list yet")
+        feeds.listed(list("RECON", "PATROL", "EAST", "WEST"), now)
+        val (recon) = feeds.checksDue(none)
+        feeds.checked(recon, FeedRead(ReadOutcome.OK, true), now)
+        assertEquals(listOf("PATROL", "EAST"), feeds.followChecksDue(follow).map { it.name }, "RECON asked; OBS not listed")
+        val east = feeds.directory!!.feeds.single { it.name == "EAST" }
+        feeds.checked(east, FeedRead(ReadOutcome.NO_ANSWER), now)
+        assertEquals(listOf("PATROL"), feeds.followChecksDue(follow).map { it.name }, "asked, with no answer: the next list asks again")
+        val written = LocalFeeds(emptyList(), listOf(Feed("PATROL", "PATROL")), follow.follow)
+        assertEquals(emptyList(), feeds.followChecksDue(written), "Data Sync writes it")
+        assertEquals(emptyList(), feeds.followChecksDue(none), "none to follow")
+    }
+
+    @Test
     fun `a failed read keeps the last timeline, and the read waits its interval too`() {
         val feeds = subscribed()
         val recon = feeds.due().single()
@@ -284,11 +359,13 @@ class MyFeedsTest {
     fun `the feeds not mine are listed apart, and none before a good list`() {
         val feeds = MyFeeds(tags)
         assertFalse(feeds.listed)
+        assertNull(feeds.directory)
         assertEquals(emptyList(), feeds.others)
         feeds.listed(FeedRead(ReadOutcome.MALFORMED), now)
         assertFalse(feeds.listed)
         val names = (0 until 20).map { "F%02d".format(it) }
         feeds.listed(list(*names.toTypedArray()), now)
+        assertEquals(names, feeds.directory?.feeds?.map { it.name }, "the last good list, as read")
         feeds.historyDue(LocalFeeds(listOf("F01"), emptyList()), FeedPoll.POLL_MS, now, wall)
         assertTrue(feeds.listed)
         assertEquals(listOf("F01"), feeds.names())

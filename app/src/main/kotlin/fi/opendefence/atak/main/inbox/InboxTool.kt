@@ -37,6 +37,8 @@ internal class InboxTool(
     private val watcher: SightingWatcher,
     handoffs: Handoffs?,
     reader: FeedReader,
+    /** My unit's feeds to follow: the Inbox's line on them and their sheet. */
+    feeds: FeedsSheet,
     private val log: PluginLog,
     /** Whether draw mode, the pen, the firing-area editor or an ODMain sheet has the screen: banners wait. */
     busy: () -> Boolean,
@@ -68,7 +70,7 @@ internal class InboxTool(
         }
     private val received = ReceivedSheet(context, engine.look, settings, watcher, text, ::tapped)
     private val sheet: InboxSheet =
-        InboxSheet(context, engine, settings, watcher, text, ::tapped, ::badge, picture, timelines, received) { prefs }
+        InboxSheet(context, engine, settings, watcher, text, ::tapped, ::badge, picture, timelines, received, feeds) { prefs }
     private val images = pictures(context)
 
     // The thumb bar's own: a drawable is drawn by one view only.

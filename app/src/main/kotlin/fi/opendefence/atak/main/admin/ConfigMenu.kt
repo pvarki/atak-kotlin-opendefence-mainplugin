@@ -20,8 +20,10 @@ import fi.opendefence.atak.main.core.orbat.changeCount
 import fi.opendefence.atak.main.core.palette.Palette
 import fi.opendefence.atak.main.core.relevance.staleAge
 import fi.opendefence.atak.main.core.relevance.staleChoices
+import fi.opendefence.atak.main.core.send.FeedDirectory
 import fi.opendefence.atak.main.core.symbol.Identity
 import fi.opendefence.atak.main.handoff.Handoffs
+import fi.opendefence.atak.main.inbox.FeedsSheet
 import fi.opendefence.atak.main.marker.DrawMode
 import fi.opendefence.atak.main.marker.Look
 import fi.opendefence.atak.main.marker.MapDimmer
@@ -40,11 +42,12 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * ODMain in ATAK's menu, on a pane of its own ([AdminPane]): how the map looks on this device, and, only for those the
- * TAK server calls admin, the server's setup, which an admin builds here on a private draft (the ORBAT, the favourites,
- * the stale hours and each unit's usual targets) and publishes to every phone through the TAK server. The menu is the
- * pane's first page; the ORBAT builder, the favourites, the usual targets and the import list are pages over it.
- * Opening it ends draw mode and the pen, so no tap meant for the menu places a mark.
+ * ODMain in ATAK's menu, on a pane of its own ([AdminPane]): how the map looks on this device, my unit's feeds to follow
+ * and, only for those the TAK server calls admin, the server's setup, which an admin builds here on a private draft (the
+ * ORBAT, the favourites, the stale hours, each unit's usual targets and the feeds it follows) and publishes to every
+ * phone through the TAK server. The menu is the pane's first page; the ORBAT builder, the favourites, the usual
+ * targets, the feeds to follow and the import list are pages over it. Opening it ends draw mode and the pen, so no tap
+ * meant for the menu places a mark.
  */
 internal class ConfigMenu(
     private val context: Context,
@@ -64,6 +67,10 @@ internal class ConfigMenu(
     private val publisher: Publisher,
     /** ENEMY NEAR ME changed: the Inbox measures again. */
     private val radiusChanged: () -> Unit,
+    /** My unit's feeds to follow: the menu's row on them, and the sheet it opens. */
+    private val feeds: FeedsSheet,
+    /** The last good open feed list from the bound server, which the feeds to follow offer: on the map's thread. */
+    directory: () -> FeedDirectory?,
 ) {
     private val look = engine.look
 
@@ -71,6 +78,7 @@ internal class ConfigMenu(
     private val locale: Locale = Locale.forLanguageTag(context.getString(R.string.handoff_language))
     private var adminSection: LinearLayout? = null
     private var serverSection: LinearLayout? = null
+    private var feedsSection: LinearLayout? = null
 
     private val menu =
         object : AdminPage {
@@ -90,6 +98,7 @@ internal class ConfigMenu(
     private val drafts by lazy { AdminDraft(store, settings::inUse) { toast(context.getString(R.string.builder_not_read)) } }
     private val builder by lazy { UnitBuilder(context, look, settings, drafts, publisher, pane) }
     private val targets by lazy { TargetsEditor(context, look, drafts, pane) }
+    private val follow by lazy { FollowEditor(context, look, drafts, pane, directory) }
 
     val toolbarItem: ToolbarItem =
         ToolbarItem
@@ -106,12 +115,16 @@ internal class ConfigMenu(
     init {
         // After each fetch: a new setup shows in the admin section, and another server waiting to be used shows here.
         sync.fetched = ::menuChanged
+        // A check of my unit's feeds found other counts.
+        feeds.changed = ::menuChanged
     }
 
     fun stop() {
+        feeds.changed = null
         pane.stop()
         adminSection = null
         serverSection = null
+        feedsSection = null
     }
 
     // The pane where the admin left it, or on the menu; the admin check and the setup are asked again each time.
@@ -130,9 +143,11 @@ internal class ConfigMenu(
         menuChanged()
     }
 
-    // A new setup, the admin check's answer or another server: the menu shows them if it is the page on top.
+    // A new setup, the admin check's answer, another server or my unit's feeds: the menu shows them if it is the page on
+    // top.
     private fun menuChanged() {
         if (!pane.shows(menu)) return
+        feedsSection?.let(::showFeeds)
         serverSection?.let(::showServer)
         adminSection?.let(::showAdmin)
     }
@@ -146,6 +161,12 @@ internal class ConfigMenu(
         val near = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         showNear(near)
         body.addView(near, look.rowParams())
+
+        // My unit's feeds to follow, while it has any.
+        val feeds = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        showFeeds(feeds)
+        body.addView(feeds)
+        feedsSection = feeds
 
         // Another TAK server than the one ODMain calls, waiting for the user's word.
         val server = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
@@ -177,7 +198,9 @@ internal class ConfigMenu(
         val liveStale = settings.inUse().staleHours
         val pending = orbat.changeCount(settings.inUse().orbat)
         val targetsPending = draft.sendTo != settings.inUse().sendTo
-        val favouritesPending = builder.pending() - pending - (if (draft.staleHours != liveStale) 1 else 0) - (if (targetsPending) 1 else 0)
+        val followPending = draft.feeds != settings.inUse().feeds
+        val others = listOf(draft.staleHours != liveStale, targetsPending, followPending).count { it }
+        val favouritesPending = builder.pending() - pending - others
         val cells =
             listOf(
                 look.cell(
@@ -209,21 +232,23 @@ internal class ConfigMenu(
             )
         section.addView(look.grid(cells, 2), look.rowParams())
         val lines = draft.sendTo.lines.size
-        val targetsValue =
-            when {
-                targetsPending -> context.resources.getQuantityString(R.plurals.builder_pending, 1, 1)
-                lines > 0 -> context.resources.getQuantityString(R.plurals.targets_count, lines, lines)
-                else -> context.getString(R.string.targets_none)
-            }
-        val targetsCell =
-            look.cell(
-                context.getString(R.string.targets_cell),
-                targetsValue,
-                { pane.push(targets) },
-                selected =
-                    lines > 0 || targetsPending,
+        val feeds = draft.feeds.lines.size
+        val lists =
+            listOf(
+                look.cell(
+                    context.getString(R.string.targets_cell),
+                    lineCount(targetsPending, lines, R.string.targets_none),
+                    { pane.push(targets) },
+                    selected = lines > 0 || targetsPending,
+                ),
+                look.cell(
+                    context.getString(R.string.follow_cell),
+                    lineCount(followPending, feeds, R.string.follow_none),
+                    { pane.push(follow) },
+                    selected = feeds > 0 || followPending,
+                ),
             )
-        section.addView(targetsCell, look.rowParams())
+        section.addView(look.grid(lists, 2), look.rowParams())
         showStale(section, draft.staleHours, liveStale)
         val publish =
             look.chip(
@@ -242,6 +267,18 @@ internal class ConfigMenu(
         section.addView(look.caption(context.getString(R.string.menu_hint)), look.rowParams())
     }
 
+    // A list's cell value: one unpublished change, its lines, or [none].
+    private fun lineCount(
+        pending: Boolean,
+        lines: Int,
+        none: Int,
+    ): String =
+        when {
+            pending -> context.resources.getQuantityString(R.plurals.builder_pending, 1, 1)
+            lines > 0 -> context.resources.getQuantityString(R.plurals.targets_count, lines, lines)
+            else -> context.getString(none)
+        }
+
     // When enemy marks go stale on every phone, in the draft: each tap is one Undo step, published with the rest. The
     // published value keeps its segment, as does a draft's value from a template, if neither is one of the five.
     private fun showStale(
@@ -259,6 +296,17 @@ internal class ConfigMenu(
                 showAdmin(section)
             }
         section.addView(control, look.rowParams())
+    }
+
+    // My unit's feeds, checked now: a row that says what its Inbox line says, and opens their sheet. Open Data Sync there
+    // closes the pane first, so Data Sync's own list is not under it.
+    private fun showFeeds(section: LinearLayout) {
+        section.removeAllViews()
+        val check = feeds.check()
+        if (check.rows.isEmpty()) return
+        section.addView(look.heading(feeds.title()), look.rowParams())
+        val row = look.glyphRow(FEED, feeds.summary(check), CHEVRON, { feeds.show(pane::close) })
+        section.addView(row, look.rowParams())
     }
 
     // A connected server ODMain does not call until the user says so, e.g. one a preference import added.
@@ -387,5 +435,7 @@ internal class ConfigMenu(
 
         // The import confirm sheet's width.
         private const val WIDTH_DP = 400
+        private const val FEED = "▤"
+        private const val CHEVRON = "›"
     }
 }

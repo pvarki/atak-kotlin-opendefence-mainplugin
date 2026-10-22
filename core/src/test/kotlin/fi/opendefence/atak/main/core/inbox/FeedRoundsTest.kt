@@ -2,10 +2,15 @@ package fi.opendefence.atak.main.core.inbox
 
 import fi.opendefence.atak.main.core.send.ContentChange
 import fi.opendefence.atak.main.core.send.ContentKind
+import fi.opendefence.atak.main.core.send.Feed
 import fi.opendefence.atak.main.core.send.FeedDirectory
 import fi.opendefence.atak.main.core.send.FeedFacts
 import fi.opendefence.atak.main.core.send.FeedRead
 import fi.opendefence.atak.main.core.send.FeedTags
+import fi.opendefence.atak.main.core.send.FeedsNudge
+import fi.opendefence.atak.main.core.send.FollowCheck
+import fi.opendefence.atak.main.core.send.FollowedFeed
+import fi.opendefence.atak.main.core.send.Following
 import fi.opendefence.atak.main.core.send.HistoryPage
 import fi.opendefence.atak.main.core.send.HistoryRow
 import fi.opendefence.atak.main.core.send.ReadOutcome
@@ -49,7 +54,7 @@ class FeedRoundsTest {
         val row = HistoryRow(ContentChange(ContentKind.ADDED, "odmain-1", "ANDROID-b", "a-h-G", null), 1_799_999_000_000L)
     }
 
-    private val tak = Tak(list("RECON", "PATROL"))
+    private var tak = Tak(list("RECON", "PATROL"))
 
     private fun rounds() =
         FeedRounds(MyFeeds(FeedTags())) {
@@ -174,6 +179,52 @@ class FeedRoundsTest {
         tak.fails["list"] = ReadOutcome.MALFORMED
         assertTrue(rounds.tick(true, now + 10 * minute + 30_000))
         assertEquals(listOf("list", "history RECON 660"), rounds.drive(now + 10 * minute + 30_000))
+    }
+
+    @Test
+    fun `a feed my unit is to follow that TAK was never asked of is checked in the next round`() {
+        val names = (1..18).map { "F%02d".format(it) }
+        val facts = names.mapIndexed { i, name -> FeedFacts(name, "00000000-0000-0000-0000-%012d".format(i), "public", false) }
+        tak = Tak(FeedRead(ReadOutcome.OK, FeedDirectory.of(server, facts, facts.size, emptySet())))
+        tak.subscribed.clear()
+        var follow = emptyList<String>()
+        val rounds = FeedRounds(MyFeeds(FeedTags())) { LocalFeeds(emptyList(), emptyList(), follow) }
+        assertTrue(rounds.tick(true, now))
+        assertEquals(listOf("list") + names.take(16).map { "check $it" }, rounds.drive(), "16 a round")
+        follow = listOf("F18", "F02", "F99") // a new setup, or my unit changed
+        assertTrue(rounds.tick(true, now + 2 * minute))
+        assertEquals(listOf("check F18"), rounds.drive(now + 2 * minute), "F02 asked already, F99 not listed")
+        assertTrue(rounds.tick(true, now + 4 * minute))
+        assertEquals(emptyList(), rounds.drive(now + 4 * minute), "asked once")
+        assertTrue(rounds.tick(true, now + 10 * minute))
+        val checks = listOf("F02", "F18", "F17") + names.take(16).filter { it != "F02" }.take(13)
+        assertEquals(listOf("list") + checks.map { "check $it" }, rounds.drive(now + 10 * minute), "after a list, first")
+    }
+
+    @Test
+    fun `the list refuses a lookalike of a feed my unit is to follow, and keeps the feed`() {
+        val obs = Feed("tak.localhost-8443-ssl-OBS", "OBS")
+        val rounds = FeedRounds(MyFeeds(FeedTags())) { LocalFeeds(listOf("RECON"), listOf(obs), listOf("1K INT", "RECON")) }
+        assertTrue(rounds.tick(true, now))
+        val listing = assertIs<FeedCall.Listing>(rounds.next(now, wall))
+        assertEquals(setOf("RECON", "1K INT", "OBS"), listing.known)
+        val facts =
+            listOf("1K INT", "1k int").mapIndexed {
+                i,
+                name,
+                ->
+                FeedFacts(name, "00000000-0000-0000-0000-%012d".format(i), "public", false)
+            }
+        val followed = listOf(FollowedFeed("1K INT", "1K", false))
+        val blind = FeedDirectory.of(server, facts, facts.size, emptySet())
+        assertEquals(Following.UNKNOWN, FollowCheck(followed, blind, emptyList(), true, emptyMap()).rows.single().state, "else both go")
+        rounds.listed(FeedRead(ReadOutcome.OK, FeedDirectory.of(server, facts, facts.size, listing.known)), now)
+        val check = assertIs<FeedCall.Check>(rounds.next(now, wall))
+        assertEquals("1K INT", check.feed.name)
+        rounds.checked(check.feed, FeedRead(ReadOutcome.OK, false), now)
+        val mine = FollowCheck(followed, rounds.mine.directory, emptyList(), true, rounds.mine.subscriptions)
+        assertEquals(Following.NOT_SUBSCRIBED, mine.rows.single().state)
+        assertEquals(FeedsNudge.NOT_SUBSCRIBED, mine.nudge)
     }
 
     @Test

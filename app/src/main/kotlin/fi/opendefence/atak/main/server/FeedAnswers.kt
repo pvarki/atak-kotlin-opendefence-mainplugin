@@ -18,13 +18,17 @@ import org.json.JSONObject
  * only once JsonDepth found it shallow. Each gives the facts and the length of `data`, or null.
  */
 internal object FeedAnswers {
-    /** The open feed list, `{"type":"Mission","data":[…]}`: the first [FeedDirectory.MAX_READ] feeds. */
+    /**
+     * The open feed list, `{"type":"Mission","data":[…]}`: the first [FeedDirectory.MAX_READ] feeds; of a default role,
+     * only its type.
+     */
     fun feeds(body: ByteArray?): Pair<List<FeedFacts>, Int>? {
         val data = data(body, "Mission") ?: return null
         val facts =
             List(minOf(data.length(), FeedDirectory.MAX_READ)) { i ->
                 val m = data.optJSONObject(i)
-                FeedFacts(m?.text("name"), m?.text("guid"), m?.text("tool"), m?.opt("passwordProtected") as? Boolean)
+                val role = m?.optJSONObject("defaultRole")?.text("type")
+                FeedFacts(m?.text("name"), m?.text("guid"), m?.text("tool"), m?.opt("passwordProtected") as? Boolean, role)
             }
         return facts to data.length()
     }

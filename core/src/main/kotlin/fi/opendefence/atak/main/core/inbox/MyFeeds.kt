@@ -54,10 +54,14 @@ data class FeedState(
     }
 }
 
-/** What this phone itself says of my feeds: the admin's [setup] feed names and Data Sync's [writable] feeds. */
+/**
+ * What this phone itself says of my feeds: the admin's [setup] feed names, Data Sync's [writable] feeds and the feeds my
+ * unit is to [follow] (the setup's `feedsFor`), whose subscription only TAK can tell when Data Sync does not write them.
+ */
 class LocalFeeds(
     val setup: Collection<String>,
     val writable: Collection<Feed>,
+    val follow: Collection<String> = emptyList(),
 )
 
 /**
@@ -81,7 +85,9 @@ class MyFeeds(
     /** When ODMain last ran here, epoch milliseconds, as the seen log read back at start says ([SeenLog.savedAt]). */
     private val lastRan: Long? = null,
 ) {
-    private var directory: FeedDirectory? = null
+    /** The last good open feed list, or null before the first: the admin's page offers its feeds. */
+    var directory: FeedDirectory? = null
+        private set
     private var mine: List<ListedFeed> = emptyList()
     private var listedAt: Long? = null
     private var goodListAt: Long? = null
@@ -92,10 +98,10 @@ class MyFeeds(
     private val goodAt = HashMap<String, Long>()
     private val overCap = HashSet<String>()
 
-    // By guid: the last subscription check, the feeds it found mine, and when a notice last named each feed (the 16
+    // By guid: the last subscription check, TAK's last answer to one, and when a notice last named each feed (the 16
     // newest) and those it asked to read early.
     private val checkedAt = HashMap<String, Long>()
-    private val subscribed = HashSet<String>()
+    private val answers = HashMap<String, Boolean>()
     private val noticed = HashMap<String, Long>()
     private val early = HashSet<String>()
 
@@ -104,6 +110,12 @@ class MyFeeds(
 
     /** My feeds, as [historyDue] last found them, each with what was read of it. */
     val feeds: List<FeedState> get() = mine.map { states[it.guid] ?: FeedState(it) }
+
+    /**
+     * TAK's last answer, by guid, on whether this device subscribes to each listed feed: what the check of my unit's
+     * feeds reads, with no read of its own.
+     */
+    val subscriptions: Map<String, Boolean> get() = HashMap(answers)
 
     /** Whether a good feed list was read: before it, there are no feeds to show. */
     val listed: Boolean get() = directory != null
@@ -178,24 +190,46 @@ class MyFeeds(
         directory = list
         goodListAt = now
         val guids = list.feeds.mapTo(HashSet()) { it.guid }
-        for (keys in listOf(states.keys, lastAt.keys, goodAt.keys, overCap, checkedAt.keys, subscribed, noticed.keys, early)) {
+        for (keys in listOf(states.keys, lastAt.keys, goodAt.keys, overCap, checkedAt.keys, answers.keys, noticed.keys, early)) {
             keys.retainAll(guids)
         }
     }
 
     /**
-     * The subscription checks on the last good list: none of the feeds [local] already makes mine; those subscribed
-     * before first, then the longest unchecked; at most [FeedPoll.MAX_ROUND].
+     * The subscription checks on the last good list: first those of the feeds my unit is to follow that Data Sync does
+     * not write ([LocalFeeds.follow]) and TAK did not say this device is in, the longest unchecked first, at most half a
+     * round ([FOLLOW_FIRST]); then those of the feeds [local] does not already make mine, those subscribed before first,
+     * then the longest unchecked; at most [FeedPoll.MAX_ROUND]. So my unit's feeds never take a whole round from the
+     * others, and every one of them is asked within two lists.
      */
     fun checksDue(local: LocalFeeds): List<ListedFeed> {
         val list = directory ?: return emptyList()
         val sure = list.mine(emptySet(), local.setup, local.writable, emptySet()).toSet()
-        return list.feeds
-            .filter { it !in sure }
-            .sortedBy { checkedAt[it.guid] ?: Long.MIN_VALUE }
-            .sortedBy { it.guid !in subscribed }
-            .take(FeedPoll.MAX_ROUND)
+        val first =
+            toFollow(list, local)
+                .filter { answers[it.guid] != true }
+                .sortedBy { checkedAt[it.guid] ?: Long.MIN_VALUE }
+                .take(FOLLOW_FIRST)
+        val firstGuids = first.mapTo(HashSet()) { it.guid }
+        val rest =
+            list.feeds
+                .filter { it !in sure && it.guid !in firstGuids }
+                .sortedBy { checkedAt[it.guid] ?: Long.MIN_VALUE }
+                .sortedBy { answers[it.guid] != true }
+        return (first + rest).take(FeedPoll.MAX_ROUND)
     }
+
+    /**
+     * The subscription checks a round makes with no list: those of the feeds my unit is to follow that Data Sync does
+     * not write and TAK was never asked of on a list, as when a new setup or my unit brings them; at most
+     * [FeedPoll.MAX_ROUND].
+     */
+    fun followChecksDue(local: LocalFeeds): List<ListedFeed> =
+        directory
+            ?.let { toFollow(it, local) }
+            .orEmpty()
+            .filter { it.guid !in checkedAt }
+            .take(FeedPoll.MAX_ROUND)
 
     /** [feed]'s subscription check at [now] went as [read]: a failure keeps the last answer. */
     fun checked(
@@ -204,11 +238,7 @@ class MyFeeds(
         now: Long,
     ) {
         checkedAt[feed.guid] = now
-        when (read.value) {
-            true -> subscribed.add(feed.guid)
-            false -> subscribed.remove(feed.guid)
-            null -> Unit
-        }
+        read.value?.let { answers[feed.guid] = it }
         relist(read.outcome)
     }
 
@@ -241,6 +271,7 @@ class MyFeeds(
         val list = directory ?: return emptyList()
         noticed.values.removeAll { wall - it !in 0 until FeedHistory.MAX_SECAGO * 1_000 }
         val named = list.feeds.filter { it.guid in noticed }.sortedByDescending { noticed[it.guid] }
+        val subscribed = answers.filterValues { it }.keys
         mine = (list.mine(subscribed, local.setup, local.writable, emptySet()) + named).distinct().take(FeedPoll.MAX_ROUND)
         val guids = mine.mapTo(HashSet()) { it.guid }
         started = started?.apply { retainAll(guids) } ?: HashSet(guids)
@@ -294,8 +325,20 @@ class MyFeeds(
         return page.rows.size
     }
 
+    // The listed feeds my unit is to follow that Data Sync does not write: only TAK can tell whether this device is in
+    // one. Names compare exactly, as the check of them does.
+    private fun toFollow(
+        list: FeedDirectory,
+        local: LocalFeeds,
+    ): List<ListedFeed> = list.feeds.filter { f -> f.name in local.follow && local.writable.none { it.matches(f.server, f.name) } }
+
     // A feed's read went [outcome]: no server, or a feed TAK no longer has, makes the list due.
     private fun relist(outcome: ReadOutcome) {
         if (outcome == ReadOutcome.NO_SERVER || outcome == ReadOutcome.NOT_FOUND || outcome == ReadOutcome.GONE) listedAt = null
+    }
+
+    private companion object {
+        // The most of a list round's checks my unit's feeds to follow go first in.
+        const val FOLLOW_FIRST = FeedPoll.MAX_ROUND / 2
     }
 }

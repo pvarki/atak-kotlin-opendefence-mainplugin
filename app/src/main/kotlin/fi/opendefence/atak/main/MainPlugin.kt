@@ -27,6 +27,7 @@ import fi.opendefence.atak.main.enemy.EnemyTool
 import fi.opendefence.atak.main.friendly.FriendlyTool
 import fi.opendefence.atak.main.handoff.HandoffMenu
 import fi.opendefence.atak.main.handoff.Handoffs
+import fi.opendefence.atak.main.inbox.FeedsSheet
 import fi.opendefence.atak.main.inbox.InboxTool
 import fi.opendefence.atak.main.inbox.SeenStore
 import fi.opendefence.atak.main.inbox.SightingWatcher
@@ -95,6 +96,7 @@ class MainPlugin(
     private var bar: ThumbBar? = null
     private var barButtons: BarRegistry? = null
     private var barProviders: BarProviders? = null
+    private var feeds: FeedsSheet? = null
 
     override fun onStart() {
         CotDetailManager.getInstance().registerHandler(detailHandler)
@@ -155,6 +157,26 @@ class MainPlugin(
         val sync = SetupSync(calls, work, setups, settings, log).also { this.sync = it }
         val admin = AdminCheck(log, calls, work)
         val publisher = Publisher(context, engine.look, calls, work, bound, sync, settings, admin, log)
+        // The last good open feed list from the bound server, as the feed reader below keeps it: on the map's thread.
+        val directory = {
+            this.reader
+                ?.mine
+                ?.directory
+                ?.takeIf { it.server == bound.boundConnectString }
+        }
+        // My unit's feeds to follow, checked against what this phone already reads: at each feed round (the first
+        // after ATAK's start too), a new setup and a change of my unit, and whenever the Inbox or the menu shows them.
+        val feeds =
+            FeedsSheet(context, engine.look, settings, directory, {
+                this.reader
+                    ?.mine
+                    ?.subscriptions
+                    .orEmpty()
+            }, log).also {
+                this.feeds = it
+                sync.applied = { it.recheck("new setup") }
+                it.start()
+            }
         menu =
             ConfigMenu(
                 context,
@@ -172,6 +194,8 @@ class MainPlugin(
                 bound,
                 publisher,
                 { watcher?.refresh() },
+                feeds,
+                directory,
             ).also {
                 ui?.addToolbarItem(it.toolbarItem)
             }
@@ -194,7 +218,7 @@ class MainPlugin(
         dimmer.set(settings.dim())
         summaries.start(settings)
         startHandoffs(handoffs, mine, cards, sendTo, nonce, (items + InboxTool.IDENTIFIER).toSet())
-        startInbox(settings, handoffs, reader, seen)
+        startInbox(settings, handoffs, reader, seen, feeds)
         toolbarSlot?.start() // once the Inbox is on the toolbar too
         startBar(settings, friendly, enemy)
         log.info("started")
@@ -260,6 +284,7 @@ class MainPlugin(
         handoffs: Handoffs,
         reader: FeedReader,
         seen: SeenStore,
+        feeds: FeedsSheet,
     ) {
         val mine = mine
         val watcher = SightingWatcher(settings, log, engine.timings, tags, reader.mine, seen) { uid -> mine?.contains(uid) == true }
@@ -268,11 +293,14 @@ class MainPlugin(
         watcher.onCaughtUp = summaries::refresh
         engine.onSent = watcher::sent
         inbox =
-            InboxTool(context, engine, settings, watcher, handoffs, reader, log, busy).also {
+            InboxTool(context, engine, settings, watcher, handoffs, reader, feeds, log, busy).also {
                 ui?.addToolbarItem(it.toolbarItem)
                 it.removeFromRoles = { uid -> removeFromRoles(uid) }
                 it.opened = reader::inboxOpened
-                reader.onRound = it::feedsRead
+                reader.onRound = {
+                    it.feedsRead()
+                    feeds.recheck("feed round")
+                }
                 it.start()
             }
         watcher.start()
@@ -356,6 +384,8 @@ class MainPlugin(
         sync = null
         reader?.stop()
         reader = null
+        feeds?.stop()
+        feeds = null
         work?.stop()
         work = null
         engine.look.dismissAll() // the sheets opened from the popup and the menu, too

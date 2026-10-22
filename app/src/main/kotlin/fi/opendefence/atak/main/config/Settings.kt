@@ -43,8 +43,15 @@ internal class Settings(
 
     fun myUnitId(): String? = string(MY_UNIT)
 
+    /** Told on the map's thread when my unit changes here: the feeds it follows are checked again. */
+    var unitChanged: (() -> Unit)? = null
+
     /** My unit, picked on this device: personal, never an admin key. */
-    fun setMyUnitId(id: String) = prefs.edit().putString(MY_UNIT, id).apply()
+    fun setMyUnitId(id: String) {
+        val changed = id != myUnitId()
+        prefs.edit().putString(MY_UNIT, id).apply()
+        if (changed) unitChanged?.invoke()
+    }
 
     /** The types this device placed most recently for an identity, newest first, at most [RECENTS], in palette form. */
     fun recents(identity: Identity): List<PaletteEntry> = recentMarks(identity).map { it.entry }

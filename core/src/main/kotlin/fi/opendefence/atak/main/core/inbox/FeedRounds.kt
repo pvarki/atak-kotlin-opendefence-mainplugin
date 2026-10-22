@@ -9,7 +9,10 @@ import fi.opendefence.atak.main.core.send.ReadOutcome
 
 /** The next read of a round, for `:app` to send. */
 sealed class FeedCall {
-    /** The open feed list, checked against the [known] feeds' lookalikes. */
+    /**
+     * The open feed list, checked against the [known] feeds' lookalikes: the admin's setup feeds, my unit's feeds to
+     * follow and Data Sync's writable ones, so a lookalike never hides one of them.
+     */
     class Listing(
         val known: Set<String>,
     ) : FeedCall()
@@ -34,8 +37,9 @@ sealed class FeedCall {
  *   [FeedPoll.INBOX_MS] or more ago, so a read that ended late in one round is in the next, and every feed after a
  *   reconnect, ATAK's start too; one when the Inbox opens ([opened]) and when a notice names a listed feed ([noticed]). One asked
  *   for during a round runs after it, unless a read found no server or no answer: then the next timed round retries.
- * - **A round:** the open feed list when due; right after a good one, the subscription checks; then the
- *   histories due. It reads [local], this phone's word on my feeds, once.
+ * - **A round:** the open feed list when due; right after a good one, the subscription checks, and with no list, those
+ *   of my unit's feeds to follow never checked ([MyFeeds.followChecksDue]); then the histories due. It reads [local],
+ *   this phone's word on my feeds, once.
  *
  * `now` is the phone's monotonic time and `wall` epoch time, both in milliseconds. Map thread only.
  */
@@ -100,7 +104,10 @@ class FeedRounds(
         if (r.stopped) return end(now, wall, false)
         if (r.listing) {
             r.listing = false
-            if (mine.listDue(now)) return FeedCall.Listing(NetText.knownFeeds(r.local.setup, r.local.writable.map { it.name }))
+            if (mine.listDue(now)) {
+                return FeedCall.Listing(NetText.knownFeeds(r.local.setup + r.local.follow, r.local.writable.map { it.name }))
+            }
+            r.checks = mine.followChecksDue(r.local)
         }
         r.checks.firstOrNull()?.let {
             r.checks = r.checks.drop(1)

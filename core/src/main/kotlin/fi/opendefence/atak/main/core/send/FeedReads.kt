@@ -59,26 +59,46 @@ data class FeedRead<out T>(
 )
 
 /**
- * A feed that TAK's open feed list gave on the TAK [server], ATAK's `host:port:proto`: its [name], and its [guid], a
- * canonical lowercase UUID, 36 characters of `[0-9a-f-]` that go into a request path as they are. Only [FeedDirectory]
- * makes one, so a feed read names a guid that the bound server listed, never one from a notice or a setting.
- * Never logged: [toString] holds no name or guid.
+ * A feed that TAK's open feed list gave on the TAK [server], ATAK's `host:port:proto`: its [name]; its [guid], a
+ * canonical lowercase UUID, 36 characters of `[0-9a-f-]` that go into a request path as they are; and whether its
+ * default role lets a subscriber only read it ([readOnly]). Only [FeedDirectory] makes one, so a feed read names a guid
+ * that the bound server listed, never one from a notice or a setting. Never logged: [toString] holds no name or guid.
  */
 class ListedFeed internal constructor(
     val server: String,
     val name: String,
     val guid: String,
+    val readOnly: Boolean = false,
 ) {
     override fun toString(): String = "ListedFeed"
 }
 
-/** One entry of TAK's feed list as `:app` read it: each field null when it is missing or not of its JSON type. */
+/**
+ * One entry of TAK's feed list as `:app` read it: each field null when it is missing or not of its JSON type;
+ * [defaultRole] is the `type` of its `defaultRole` object.
+ */
 data class FeedFacts(
     val name: String?,
     val guid: String?,
     val tool: String?,
     val passwordProtected: Boolean?,
+    val defaultRole: String? = null,
 )
+
+/** What the open feed list says of a feed by its name, for the admin's feeds to follow and each phone's check of them. */
+enum class FeedAccess {
+    /** Listed: any user in its groups may subscribe to it, and send to it. */
+    OPEN,
+
+    /** Listed, and its default role only reads: any user in its groups may subscribe to it, and not send to it. */
+    READ_ONLY,
+
+    /** Not listed, on a list read whole with no entry refused and no lookalike: only an invitation lets a user in. */
+    INVITE_ONLY,
+
+    /** Not listed, on a list not read whole, with an entry refused or with a lookalike of it: it may be there. */
+    UNKNOWN,
+}
 
 /**
  * The open feeds TAK's list gave for the TAK [server]: [feeds], each checked, in TAK's order; how many entries were
@@ -109,6 +129,17 @@ class FeedDirectory private constructor(
                 setup.any { it.equals(f.name, ignoreCase = true) }
         }
 
+    /** What this list says of the feed [name], which compares exactly ([FeedAccess]). */
+    fun access(name: String): FeedAccess {
+        val listed = feeds.firstOrNull { it.name == name }
+        val fold = NetText.fold(name)
+        return when {
+            listed != null -> if (listed.readOnly) FeedAccess.READ_ONLY else FeedAccess.OPEN
+            notRead > 0 || refused > 0 || feeds.any { NetText.fold(it.name) == fold } -> FeedAccess.UNKNOWN
+            else -> FeedAccess.INVITE_ONLY
+        }
+    }
+
     companion object {
         /** The largest list read: TAK sends each feed's items too, about 150 bytes each. */
         const val MAX_ANSWER = 2 * 1024 * 1024
@@ -116,14 +147,16 @@ class FeedDirectory private constructor(
         /** The most entries read; the rest are counted in [notRead]. */
         const val MAX_READ = 256
         private const val PUBLIC = "public"
+        private const val READ_ONLY = "MISSION_READONLY_SUBSCRIBER"
         private val GUID = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 
         /**
          * The feeds of [facts], the first entries of a list of [total], that pass every check: the guid a canonical
          * lowercase UUID; the name one [NetText.isFeedName] lets show, no lookalike of a [known] feed; `tool` exactly
          * `public`; `passwordProtected` exactly false. A guid, or a name that folds like another's, given twice drops
-         * every copy, so an ambiguous name never maps to a guid. Only from TAK's answer: in `:app`, a prek hook keeps
-         * every file but TakServerCalls and FeedAnswers from it.
+         * every copy, so an ambiguous name never maps to a guid. Read-only only with the default role exactly TAK's
+         * `MISSION_READONLY_SUBSCRIBER`. Only from TAK's answer: in `:app`, a prek hook keeps every file but
+         * TakServerCalls and FeedAnswers from it.
          */
         fun of(
             server: String,
@@ -141,7 +174,7 @@ class FeedDirectory private constructor(
                     ) {
                         null
                     } else {
-                        ListedFeed(server, name, guid)
+                        ListedFeed(server, name, guid, f.defaultRole == READ_ONLY)
                     }
                 }
             val guids = valid.groupBy { it.guid }

@@ -3,6 +3,7 @@ package fi.opendefence.atak.main.core.config
 import fi.opendefence.atak.main.core.orbat.Orbat
 import fi.opendefence.atak.main.core.palette.Palette
 import fi.opendefence.atak.main.core.relevance.STALE_HOURS_DEFAULT
+import fi.opendefence.atak.main.core.send.FeedsToFollow
 import fi.opendefence.atak.main.core.send.SendTo
 import fi.opendefence.atak.main.core.symbol.Echelon
 import fi.opendefence.atak.main.core.symbol.Identity
@@ -197,6 +198,18 @@ class DraftTest {
         assertEquals(0, sending.changes(state("1K").copy(sendTo = targets)))
         assertSameDraft(sending, Draft.parse(sending.format()))
         assertEquals(targets, sending.toPublish(accepted, null, 300, "OMEGA", "new12345")?.sendTo)
+    }
+
+    @Test
+    fun `feeds to follow are one change, kept to the publish, and a synced draft takes another admin's`() {
+        val feeds = FeedsToFollow.parse("*|RECON", state("1K").orbat, emptySet())!!
+        val following = draft.edit(state("1K").copy(feeds = feeds))
+        assertEquals(1, following.changes(state("1K")))
+        assertEquals(0, following.changes(state("1K").copy(feeds = feeds)))
+        assertSameDraft(following, Draft.parse(following.format()))
+        assertEquals(feeds, following.toPublish(accepted, null, 300, "OMEGA", "new12345")?.feeds)
+        val synced = draft.follow(state("1K"))
+        assertEquals(feeds, synced.follow(state("1K").copy(feeds = feeds)).setup.feeds, "not lost at the next publish")
     }
 
     @Test

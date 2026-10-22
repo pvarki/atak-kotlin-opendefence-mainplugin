@@ -1,13 +1,37 @@
 package fi.opendefence.atak.main.core.config
 
+import fi.opendefence.atak.main.core.item.NetText
 import fi.opendefence.atak.main.core.orbat.Orbat
 import fi.opendefence.atak.main.core.palette.Palette
 import fi.opendefence.atak.main.core.relevance.STALE_HOURS
 import fi.opendefence.atak.main.core.relevance.STALE_HOURS_DEFAULT
+import fi.opendefence.atak.main.core.send.FeedsToFollow
+import fi.opendefence.atak.main.core.send.FollowedFeed
 import fi.opendefence.atak.main.core.send.SendTo
+import fi.opendefence.atak.main.core.send.TargetKind
+import fi.opendefence.atak.main.core.send.UnitFeed
+import fi.opendefence.atak.main.core.send.UnitTarget
 import fi.opendefence.atak.main.core.symbol.Identity
 import java.util.Locale
 import java.util.zip.CRC32
+
+/** Why an admin's page does not add a line ([Setup.followRefusal], [Setup.targetRefusal]). */
+enum class LineRefusal {
+    /** Its unit is not in the ORBAT: a newer setup took it out while the page was open. */
+    NO_UNIT,
+
+    /** The line is there already. */
+    THERE,
+
+    /** The list has its most lines already. */
+    FULL,
+
+    /** The feed looks like one in the setup, or on the server's open feed list, but is not it. */
+    LOOKALIKE,
+
+    /** A unit, or a phone with none, would follow more than [FeedsToFollow.MAX_UNIT] feeds ([Setup.overCap]). */
+    TOO_MANY,
+}
 
 /** Which list a published setup is: its [version], when and by whom it was published, and the setup it belongs to. */
 data class SetupMeta(
@@ -44,8 +68,8 @@ data class SetupMeta(
 
 /**
  * What an admin publishes to every user: the ORBAT, each side's favourites, the [staleHours], each unit's usual targets
- * and the [meta] line saying which list it is. The ORBAT is never empty; an empty palette means the built-in favourites.
- * Equal setups have the same meta and text.
+ * and the feeds it follows, and the [meta] line saying which list it is. The ORBAT is never empty; an empty palette
+ * means the built-in favourites. Equal setups have the same meta and text.
  */
 class Setup(
     val orbat: Orbat,
@@ -55,25 +79,101 @@ class Setup(
     val staleHours: Int = STALE_HOURS_DEFAULT,
     /** Each unit's usual targets for Send to…; none by default. */
     val sendTo: SendTo = SendTo.NONE,
+    /**
+     * The feeds each unit follows, which each phone checks and nudges for; none by default. Each is a usual target's
+     * feed exactly or looks like none of them ([FeedsToFollow.apartFrom]).
+     */
+    val feeds: FeedsToFollow = FeedsToFollow.NONE,
 ) {
     init {
         require(staleHours in STALE_HOURS) { "stale hours are 1 to 720" }
         require(sendTo.fits(orbat)) { "usual targets only for units in the ORBAT" }
+        require(feeds.fits(orbat)) { "feeds to follow only for units in the ORBAT" }
+        require(feeds.apartFrom(sendTo.feeds)) { "no feed to follow like a usual target but not it" }
     }
 
-    /** This setup with the given fields changed and the rest kept; an ORBAT change drops the targets of removed units. */
+    /**
+     * This setup with the given fields changed and the rest kept; an ORBAT change drops the targets and the feeds to
+     * follow of removed units.
+     */
     fun copy(
         orbat: Orbat = this.orbat,
         palettes: Map<Identity, Palette> = this.palettes,
         meta: SetupMeta? = this.meta,
         staleHours: Int = this.staleHours,
         sendTo: SendTo = this.sendTo.within(orbat),
-    ) = Setup(orbat, palettes, meta, staleHours, sendTo)
+        feeds: FeedsToFollow = this.feeds.within(orbat),
+    ) = Setup(orbat, palettes, meta, staleHours, sendTo, feeds)
 
     fun palette(identity: Identity): Palette = palettes[identity] ?: NO_PALETTE
 
     /** The favourites a popup offers for [identity]: the setup's, or the built-in ones where it has none. */
     fun favourites(identity: Identity): Palette = palette(identity).takeIf { it.entries.isNotEmpty() } ?: Palette.builtIn(identity)
+
+    /** The feeds my unit, [myUnitId], follows ([FeedsToFollow.forUnit]), its usual targets' feeds among them; at most [cap]. */
+    fun feedsFor(
+        myUnitId: String?,
+        cap: Int = FeedsToFollow.MAX_UNIT,
+    ): List<FollowedFeed> {
+        val usual = sendTo.forUnit(orbat, myUnitId).filter { it.kind == TargetKind.FEED }.map { it.name }
+        return feeds.forUnit(orbat, myUnitId, usual, cap)
+    }
+
+    /**
+     * The units that follow more than [FeedsToFollow.MAX_UNIT] feeds in [next], and more than in this setup, so that
+     * their phones would check only the first: null first, for a phone with no unit, then [next]'s units in ORBAT order.
+     * A unit already past the cap here blocks no change that leaves it as it is.
+     */
+    fun overCap(next: Setup): List<String?> =
+        (listOf(null) + next.orbat.units.map { it.id }).filter { unit ->
+            val count = next.feedsFor(unit, Int.MAX_VALUE).size
+            count > FeedsToFollow.MAX_UNIT && count > feedsFor(unit, Int.MAX_VALUE).size
+        }
+
+    /** Every feed this setup names, its usual targets' and those to follow: a new one must be exactly one or like none. */
+    val feedNames: Set<String> get() = sendTo.feeds.toSet() + feeds.names
+
+    /** This setup with [line] last among its feeds to follow, once [followRefusal] found no reason against it. */
+    fun withFeed(line: UnitFeed): Setup = copy(feeds = FeedsToFollow(feeds.lines + line))
+
+    /** This setup with [line] last among its usual targets, once [targetRefusal] found no reason against it. */
+    fun withTarget(line: UnitTarget): Setup = copy(sendTo = SendTo(sendTo.lines + line))
+
+    /**
+     * Why the admin's page does not add [line] to the feeds to follow, or null: a unit not in the ORBAT, a line there
+     * already, a full list, a name like one this setup names ([feedNames]) or one on the server's open feed list
+     * ([listed]) but not it, or a unit then following too many ([overCap]). It never throws.
+     */
+    fun followRefusal(
+        line: UnitFeed,
+        listed: Set<String>,
+    ): LineRefusal? =
+        when {
+            line.unit != null && orbat.unit(line.unit) == null -> LineRefusal.NO_UNIT
+            line in feeds.lines -> LineRefusal.THERE
+            feeds.lines.size >= FeedsToFollow.MAX_LINES -> LineRefusal.FULL
+            !NetText.isFeedName(line.name, feedNames) || !NetText.isFeedName(line.name, listed) -> LineRefusal.LOOKALIKE
+            overCap(withFeed(line)).isNotEmpty() -> LineRefusal.TOO_MANY
+            else -> null
+        }
+
+    /**
+     * Why the admin's page does not add [line] to the usual targets, or null: a unit not in the ORBAT, a line there
+     * already, a full list, a feed like one this setup names ([feedNames]) but not it, or a unit then following too many
+     * ([overCap]). It never throws.
+     */
+    fun targetRefusal(line: UnitTarget): LineRefusal? =
+        when {
+            line.unit != null && orbat.unit(line.unit) == null -> LineRefusal.NO_UNIT
+            line in sendTo.lines -> LineRefusal.THERE
+            sendTo.lines.size >= SendTo.MAX_LINES -> LineRefusal.FULL
+            line.target.kind == TargetKind.FEED && !NetText.isFeedName(line.target.name, feedNames) -> LineRefusal.LOOKALIKE
+            overCap(withTarget(line)).isNotEmpty() -> LineRefusal.TOO_MANY
+            else -> null
+        }
+
+    /** Whether this setup has feeds to follow and [inUse] none: an ODMain from before them refuses it whole. */
+    fun firstWithFeeds(inUse: Setup): Boolean = !feeds.isEmpty() && inUse.feeds.isEmpty()
 
     /**
      * The ORBAT's, the palettes' and the settings' texts in a fixed order, each after its key: what [checksum] covers.
@@ -105,6 +205,7 @@ class Setup(
             PALETTES.forEach { (identity, key) -> put(key, palette(identity).format()) }
             if (staleHours != STALE_HOURS_DEFAULT) put(SETTINGS, "$STALE_HOURS_KEY|$staleHours")
             if (!sendTo.isEmpty()) put(SEND_TO, sendTo.format())
+            if (!feeds.isEmpty()) put(FEEDS, feeds.format())
         }
 
     companion object {
@@ -135,12 +236,20 @@ class Setup(
         private const val STALE_HOURS_KEY = "stale_hours"
         private val HOURS = Regex("[1-9][0-9]{0,2}")
 
-        // Each unit's usual targets' key, last and only when there are any.
+        // Each unit's usual targets' key, after the settings and only when there are any.
         private const val SEND_TO = "odmain_send_to"
-        private val OPTIONAL_KEYS = listOf(SETTINGS, SEND_TO)
+
+        // The feeds each unit follows' key, last and only when there are any. An ODMain from before it refuses a setup
+        // that has it.
+        private const val FEEDS = "odmain_feeds"
+        private val OPTIONAL_KEYS = listOf(SETTINGS, SEND_TO, FEEDS)
         private val KEYS = CONTENT_KEYS + OPTIONAL_KEYS
 
-        /** The largest setup text: an ORBAT's 128 KiB, the palettes, the settings, the keys and the meta line. */
+        /**
+         * The largest setup text: an ORBAT's 128 KiB, the palettes, the settings, the keys and the meta line. What [format]
+         * writes stays far below it: [Orbat.MAX_UNITS] units take under 56 KiB, the usual targets and the feeds to follow
+         * under 9 KiB.
+         */
         internal const val MAX_TEXT = 136 * 1024
 
         /** The list in use until one is accepted: the Finnish rifle company and the built-in favourites. */
@@ -148,9 +257,10 @@ class Setup(
 
         /**
          * What [format] wrote, or null unless it is exactly that: every key once and in order, the settings' key only
-         * with a setting off its default, the usual targets' key only with targets, a well-formed meta line whose
-         * checksum matches, if there is one, and no skipped line in any text. A setup without settings has every
-         * default: stale hours [STALE_HOURS_DEFAULT]; one without usual targets has none.
+         * with a setting off its default, the usual targets' and the feeds to follow's keys only with lines, a
+         * well-formed meta line whose checksum matches, if there is one, and no skipped line in any text. A setup without
+         * settings has every default: stale hours [STALE_HOURS_DEFAULT]; one without usual targets or feeds to follow
+         * has none.
          */
         fun parse(text: String?): Setup? {
             if (text == null || text.length > MAX_TEXT) return null
@@ -171,8 +281,8 @@ class Setup(
         }
 
         /**
-         * The setup [values] hold, without checking a checksum: null on a skipped line, an oversized text, no ORBAT or
-         * settings that are not exactly what [format] writes.
+         * The setup [values] hold, without checking a checksum: null on a skipped line, an oversized text, no ORBAT, or
+         * settings, usual targets or feeds to follow that are not exactly what [format] writes.
          */
         internal fun content(
             values: Map<String, String>,
@@ -189,7 +299,8 @@ class Setup(
                 }
             val staleHours = staleHours(values[SETTINGS]) ?: return null
             val sendTo = if (SEND_TO in values) SendTo.parse(values[SEND_TO], orbat) ?: return null else SendTo.NONE
-            return Setup(orbat, palettes, meta, staleHours, sendTo)
+            val feeds = if (FEEDS in values) FeedsToFollow.parse(values[FEEDS], orbat, sendTo.feeds) ?: return null else FeedsToFollow.NONE
+            return Setup(orbat, palettes, meta, staleHours, sendTo, feeds)
         }
 
         // The settings' text: none is every default; else the stale hours' one line, in range and off the default.
