@@ -227,7 +227,7 @@ internal class SightingWatcher(
 
     /**
      * Received, newest first: what others sent, through a feed or directly, and what only my feeds'
-     * history holds of others' marks; measured from my fix, its units those [orbat] has.
+     * history holds of others' marks of the last day; measured from my fix, its units those [orbat] has.
      */
     fun received(orbat: Orbat): List<ReceivedRow> =
         Received.rows(
@@ -239,6 +239,7 @@ internal class SightingWatcher(
             ::contact,
             ::mineOrSent,
             MapView.getDeviceUid(),
+            System.currentTimeMillis(),
         )
 
     /**

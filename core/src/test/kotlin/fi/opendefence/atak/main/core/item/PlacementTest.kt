@@ -38,6 +38,17 @@ class PlacementTest {
         assertEquals("161605OCT26" to "-2", splitStamp("161605OCT26--2"))
         listOf("PANSSARI", "161605OCT26-", "161605XYZ26-PANSSARI", "16160OCT26-PANSSARI", "x161605OCT26-PANSSARI")
             .forEach { assertEquals(null to it, splitStamp(it), it) }
+        listOf("161605OCT26 PANSSARI", "161605oct26-PANSSARI", "161605Oct26 PANSSARI", "161605OCT26_PANSSARI")
+            .forEach { assertEquals(null to it, splitStamp(it), "only the loose form: $it") }
+    }
+
+    @Test
+    fun `a loose title takes a stamp in any case, or a space after it`() {
+        assertEquals("161605OCT26" to "PANSSARI", splitStamp("161605OCT26-PANSSARI", loose = true))
+        assertEquals("161605OCT26" to "PANSSARI", splitStamp("161605OCT26 PANSSARI", loose = true))
+        assertEquals("010203jan27" to "  BMP", splitStamp("010203jan27-  BMP", loose = true))
+        listOf("161605OCT26", "161605OCT26-", "161605OCT26_A", "1622OCT26-A", "X161605OCT26-A")
+            .forEach { assertEquals(null to it, splitStamp(it, loose = true), it) }
     }
 
     @Test

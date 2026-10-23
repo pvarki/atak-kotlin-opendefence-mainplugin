@@ -237,8 +237,9 @@ class FeedInbox(
     /**
      * The tick at [now]: a copy whose wait for its notice is over is a row, while [isMark] says its uid is still a mark
      * on the map, not a device whose first position came before its contact: of its feed when [inFeed] says its map
-     * label names one, else direct; a direct row [inFeed] now names moves to its feed; a notice whose copy never came is
-     * dropped and counted; removed rows go after [KEEP_GONE_MS]; FOR YOU and the seen log keep a day. The rows it made.
+     * label names one, else direct; a direct row [inFeed] now names moves to its feed; a notice whose copy never came
+     * is dropped and counted; removed rows go after [KEEP_GONE_MS]; FOR YOU keeps a day, the seen log 7 days. The rows
+     * it made.
      */
     fun tick(
         now: Long,

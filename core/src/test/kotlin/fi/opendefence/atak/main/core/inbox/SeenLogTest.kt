@@ -84,21 +84,21 @@ class SeenLogTest {
     }
 
     @Test
-    fun `entries are read by uid, and out after 24 h`() {
+    fun `entries are read by uid, and out after 7 days`() {
         val log = SeenLog()
         log.seen("u1", t0)
         log.seen("u2", t0 + 1)
         assertTrue(log.markRead(setOf("u1")))
         assertFalse(log.markRead(setOf("u1")), "already read")
         assertEquals(listOf(true, false), log.entries.map { it.read })
-        log.tick(t0 + SeenLog.DAY_MS)
+        log.tick(t0 + SeenLog.KEEP_MS)
         assertEquals(2, log.entries.size)
-        log.tick(t0 + SeenLog.DAY_MS + 1)
+        log.tick(t0 + SeenLog.KEEP_MS + 1)
         assertEquals(listOf("u2"), log.entries.map { it.uid })
     }
 
     @Test
-    fun `a gap is kept when a minute or longer, at most 64, until it ended over 24 h ago`() {
+    fun `a gap is kept when a minute or longer, at most 64, until it ended over 7 days ago`() {
         val log = SeenLog(t0)
         assertEquals(t0, log.since)
         assertEquals(0L, SeenLog().since)
@@ -108,9 +108,9 @@ class SeenLogTest {
         repeat(SeenLog.MAX_GAPS + 1) { log.gap(t0 + 2 * it * minute, t0 + (2 * it + 1) * minute, GapKind.OFFLINE) }
         assertEquals(SeenLog.MAX_GAPS, log.gaps.size)
         assertEquals(SeenGap(t0 + 2 * minute, t0 + 3 * minute, GapKind.OFFLINE), log.gaps.first(), "the oldest out first")
-        log.tick(t0 + 3 * minute + SeenLog.DAY_MS)
-        assertEquals(SeenLog.MAX_GAPS, log.gaps.size, "ended 24 h ago: kept")
-        log.tick(t0 + 3 * minute + SeenLog.DAY_MS + 1)
+        log.tick(t0 + 3 * minute + SeenLog.KEEP_MS)
+        assertEquals(SeenLog.MAX_GAPS, log.gaps.size, "ended 7 days ago: kept")
+        log.tick(t0 + 3 * minute + SeenLog.KEEP_MS + 1)
         assertEquals(t0 + 4 * minute, log.gaps.first().from)
         assertFailsWith<IllegalArgumentException> { SeenGap(t0, t0, GapKind.OFFLINE) }
     }

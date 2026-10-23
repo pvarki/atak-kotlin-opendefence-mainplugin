@@ -58,11 +58,15 @@ object Received {
     /** The unit chip of the rows no unit known here reported; never an ORBAT unit's id, which is never empty. */
     const val OTHERS = ""
 
+    /** How far back a row that only my feeds' history holds reaches: a day, though that history holds 7 days. */
+    const val HISTORY_MS = 24 * 60 * 60_000L
+
     /**
      * Every row, newest first, at most [FeedInbox.MAX_ROWS]: [items], FeedInbox's live, removed and caught-up rows,
      * each in the feed [tags] names unless it came directly; then each item my feeds' [history] holds that [items] do
      * not, when it is a mark someone else placed ([Incoming], no device [contact] knows) that is still there: not
-     * [mine], not first added by this device ([self]), and its newest change did not remove it. A row's author is its
+     * [mine], not first added by this device ([self]), its newest change in the [HISTORY_MS] before [now], epoch
+     * milliseconds, and that change did not remove it. A row's author is its
      * copy's, with the first adder and last changer the history knows, named by [contact], ATAK's contact name for a
      * device uid; its unit one [known] to this phone's ORBAT; its distance and bearing from [me]. Text is the
      * network's, raw: the resolver and `:app` pass it through NetText.
@@ -76,6 +80,7 @@ object Received {
         contact: (String) -> String?,
         mine: (String) -> Boolean,
         self: String?,
+        now: Long,
     ): List<ReceivedRow> {
         val changes = HashMap<String, MutableList<Pair<String, HistoryRow>>>() // by uid: its feed and change, every feed's
         val unread = HashSet<String>()
@@ -93,6 +98,7 @@ object Received {
             if (only == FeedInbox.MAX_ROWS) break
             if (uid in held || mine(uid)) continue
             val sorted = list.sortedBy { it.second.serverTime }
+            if (sorted.last().second.serverTime < now - HISTORY_MS) break // the rest are older still
             if (!heard(uid, sorted, contact, self)) continue
             rows.add(history(uid, sorted, uid in unread, from, contact, mine = false))
             only++

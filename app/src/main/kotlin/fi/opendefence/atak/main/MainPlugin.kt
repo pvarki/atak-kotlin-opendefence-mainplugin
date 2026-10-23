@@ -205,8 +205,8 @@ class MainPlugin(
             }
         sync.start()
         tools.forEach { it.opening = sync::fetchIfStale }
-        // What came directly in the last 24 h, read back from ATAK's private files: the Inbox's rows come back, and what
-        // my feeds changed since ODMain last ran arrives unread.
+        // What came directly in the last 7 days, read back from ATAK's private files: the Inbox's rows come back, and
+        // what my feeds changed since ODMain last ran arrives unread.
         val seen = SeenStore(log)
         // My feeds' history from the same server, in memory: it tells the map labels which items are in a feed, and
         // who first added them there.
@@ -305,6 +305,7 @@ class MainPlugin(
                     it.feedsRead()
                     feeds.recheck("feed round")
                 }
+                reader.onOlder = it::olderRead
                 it.start()
             }
         watcher.start()

@@ -66,7 +66,8 @@ class ReceivedTest {
         from: Point? = HOME,
         known: Set<String> = setOf("2J"),
         mine: Set<String> = emptySet(),
-    ) = Received.rows(items, history, tags, from, { it in known }, names::get, { it in mine }, me)
+        now: Long = t0,
+    ) = Received.rows(items, history, tags, from, { it in known }, names::get, { it in mine }, me, now)
 
     @Test
     fun `what came and what only my feeds' history holds are one list, newest first`() {
@@ -94,6 +95,16 @@ class ReceivedTest {
         assertNear(1_000.0, direct.distance)
         assertEquals(0, direct.bearing)
         assertEquals(Author(How.BY, Who("HQ")), rows[2].author, "a feed's point: whoever first added it, over its parent")
+    }
+
+    @Test
+    fun `a mark only my feeds' history holds is a row for a day, though the history holds 7 days`() {
+        val day = 24 * 60 * minute
+        val history = listOf(state(recon, listOf(change("hist-new", t0 - day + minute), change("hist-old", t0 - day - minute))))
+        assertEquals(listOf("hist-new"), rows(history = history).map { it.key })
+        assertEquals(emptyList(), rows(history = history, now = t0 + 2 * minute).map { it.key }, "a day on, neither")
+        val held = rows(listOf(item("hist-old", since = t0 - 2 * day, direct = false)), history)
+        assertEquals(listOf("hist-new", "hist-old"), held.map { it.key }, "on the map, a row whatever its history's age")
     }
 
     @Test
@@ -339,7 +350,7 @@ class ReceivedTest {
         val feeds = FeedInbox()
         feeds.seen(freehand, null, tagged = false, catchUp = false, now = t0)
         feeds.tick(t0 + FeedInbox.PENDING_MS, { true }, { false })
-        val row = Received.rows(feeds.rows(emptySet()), emptyList(), tags, omega, { false }, names::get, { false }, me).single()
+        val row = Received.rows(feeds.rows(emptySet()), emptyList(), tags, omega, { false }, names::get, { false }, me, t0).single()
         assertTrue(row.direct)
         assertEquals(ReceivedKind.OTHER, row.kind)
         val metres = row.distance!!

@@ -36,7 +36,7 @@ import java.net.URLEncoder
  * ODMain's calls to the TAK server: the only class allowed ATAK's TAK HTTP client
  * (gradle/class-scan-exceptions-app.txt). It presents the user's TAK certificate, as TAK's own pages and Data Sync do.
  * - Fixed operations on constant paths, to the bound server only ([BoundServer]), over https. No parameter is a URL, a
- *   host or a name; the only path parts a parameter gives are a [ListedFeed]'s canonical UUID and 1 to 86400 seconds.
+ *   host or a name; the only path parts a parameter gives are a [ListedFeed]'s canonical UUID and 1 to 604800 seconds.
  *   The base is always [HTTPS] and no request header is ever read: ATAK's execute sets the stored server password as a
  *   Basic header on a request whose base is not https. Only review guards this.
  * - Every request: redirects off, the one-argument execute, a deadline for the whole exchange, the answer read up to
@@ -110,7 +110,7 @@ internal class TakServerCalls(
 
     /**
      * [feed]'s changes over the last [secago] seconds,
-     * `GET /api/missions/guid/{uuid}/changes?squashed=false&secago={1..86400}`.
+     * `GET /api/missions/guid/{uuid}/changes?squashed=false&secago={1..604800}`, at most 7 days.
      */
     fun feedChanges(
         feed: ListedFeed,

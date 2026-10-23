@@ -10,7 +10,7 @@ import fi.opendefence.atak.main.core.inbox.FeedRounds
 import fi.opendefence.atak.main.core.inbox.FeedState
 import fi.opendefence.atak.main.core.inbox.LocalFeeds
 import fi.opendefence.atak.main.core.inbox.MyFeeds
-import fi.opendefence.atak.main.core.send.FeedHistory
+import fi.opendefence.atak.main.core.inbox.TimelineHistory
 import fi.opendefence.atak.main.core.send.FeedRead
 import fi.opendefence.atak.main.core.send.FeedTags
 import fi.opendefence.atak.main.core.send.ListedFeed
@@ -20,7 +20,9 @@ import fi.opendefence.atak.main.send.DataSyncFeeds
 /**
  * Reads my feeds from the bound TAK server: [FeedRounds] names each read, which runs on
  * [ServerWork], one at a time; each next one is asked for on the map's thread. A tick every 15 s tells it whether a
- * server is connected; the Inbox opening and TAK's change notices ask for a round. No server listener, as in SetupSync:
+ * server is connected; the Inbox opening and TAK's change notices ask for a round. Those reads ask for a day at most;
+ * Timelines alone ask for older history ([readOlder]), one read under way at a time beside the rounds' one, each told
+ * to [onOlder] as it comes in, and read a feed not mine on a tap ([readOnce]). No server listener, as in SetupSync:
  * ATAK hands its listeners a server's stored passwords. Logs counts only.
  */
 internal class FeedReader(
@@ -51,6 +53,12 @@ internal class FeedReader(
     /** Told on the map's thread after every round: the timelines on screen follow. */
     var onRound: (() -> Unit)? = null
 
+    /**
+     * Told on the map's thread as each older read comes in, whichever opening of Timelines asked for it: the Timelines
+     * open then, if any, follow.
+     */
+    var onOlder: (() -> Unit)? = null
+
     private var stopped = true
     private var read = 0
     private var rows = 0
@@ -74,6 +82,7 @@ internal class FeedReader(
         MapView.getMapView()?.removeCallbacks(tick)
         onRead = null
         onRound = null
+        onOlder = null
     }
 
     /** The Inbox opened: my feeds read a minute ago or more are read now. */
@@ -82,19 +91,38 @@ internal class FeedReader(
     }
 
     /**
-     * A listed feed not mine, read once on the user's tap, the last 24 h: [then] gets it on the map's thread, all read,
-     * kept nowhere, and it tells no map label.
+     * A listed feed not mine, read once on the user's tap, as far back as Timelines reach ([history]): [then] gets it on
+     * the map's thread, all read, kept nowhere, and it tells no map label.
      */
     fun readOnce(
         feed: ListedFeed,
+        history: TimelineHistory,
         then: (FeedState) -> Unit,
     ) {
         if (stopped) return
-        work.run({ calls.feedChanges(feed, FeedHistory.MAX_SECAGO) }, FeedRead(ReadOutcome.NO_ANSWER)) { history ->
-            log.info("feed history: a feed not mine read once, ${history.outcome}, ${history.value?.rows?.size ?: 0} rows")
-            if (!stopped) then(FeedState.once(feed, history, System.currentTimeMillis()))
+        val secago = history.seconds
+        work.run({ calls.feedChanges(feed, secago) }, FeedRead(ReadOutcome.NO_ANSWER)) { read ->
+            log.info("feed history: a feed not mine read once, ${read.outcome}, ${read.value?.rows?.size ?: 0} rows")
+            if (!stopped) then(FeedState.once(feed, read, secago, System.currentTimeMillis()))
         }
     }
+
+    /**
+     * My feed [feed]'s older history for its lane in Timelines, as far back as [history] lets, where one is due
+     * ([MyFeeds.askOlder]): read now, or once those asked for before it are in, one at a time; [onOlder] is told as each
+     * comes in. Whether one was asked for.
+     */
+    fun readOlder(
+        feed: ListedFeed,
+        history: TimelineHistory,
+    ): Boolean {
+        if (stopped || !connected || !rounds.mine.askOlder(feed, history, System.currentTimeMillis())) return false
+        older()
+        return true
+    }
+
+    /** Timelines closed: the older reads they asked for and not yet sent are not sent; one under way still comes in. */
+    fun dropOlder() = rounds.mine.dropOlder()
 
     /** TAK's change notice from [server] named [feed]: a listed feed is read early. */
     fun noticed(
@@ -102,6 +130,20 @@ internal class FeedReader(
         server: String,
     ) {
         if (!stopped && rounds.noticed(server, feed, System.currentTimeMillis())) step()
+    }
+
+    // Sends the next older read, unless one is under way: the next once it is in.
+    private fun older() {
+        val call = rounds.mine.nextOlder() ?: return
+        work.run({ calls.feedChanges(call.feed, call.secago) }, FeedRead(ReadOutcome.NO_ANSWER)) { read ->
+            val rows = rounds.mine.older(call.feed, read, call.secago, MapView.getDeviceUid(), System.currentTimeMillis())
+            log.info("feed history: an older read of ${call.secago / DAY_S} days, ${read.outcome}, $rows rows")
+            if (rows > 0) onRead?.invoke()
+            if (!stopped) {
+                onOlder?.invoke()
+                older()
+            }
+        }
     }
 
     // Sends the round's next read, or ends it.
@@ -150,5 +192,6 @@ internal class FeedReader(
     private companion object {
         const val TICK_MS = 15_000L
         const val START_MS = 10_000L
+        const val DAY_S = 86_400L
     }
 }

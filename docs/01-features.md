@@ -64,9 +64,32 @@ nav_order: 2
   The banner sits under ATAK's toolbar and never covers ATAK's compass, lock and zoom buttons: it starts right of
   them, or, where that leaves it too narrow, sits below them. Where below them it would cover the thumb bar, as on
   its side with a wide ATAK pane open, it stays beside them, narrower.
-- **Timelines:**
-  - a feed's history, read from TAK Server, read only;
-  - a Direct timeline of what reached you directly, kept for 24 hours across restarts;
+- **Timeline history:** how far back Timelines reach and read, 24 hours, 3 days or 7 days, set per phone in the admin
+  pane. It is 7 days until set.
+- **Timelines:** one left-to-right time axis as far back as Timeline history reaches, opened at now on the last 24
+  hours and fitted from their oldest change, with − and + or a pinch to zoom out to all of it; days before yesterday
+  named by weekday, and every day change named, today at the axis's end where its midnight's time has no room or the
+  axis shows days alone. A lane for each of your feeds and Direct, the busiest first, each folded to one line until
+  you unfold it: its name, how many changes are in view, a change of 3 times as 3, and a strip of ticks where they
+  are; the phone remembers each lane's fold, and an ⓘ at the line's end opens the lane's info. Where a read's cap left
+  older changes out, the lane says so, and a folded lane's strip is hatched before them. Unfolded, each change is one
+  pill at its time, its symbol and short name, the name before the symbol where there is room only there, and a small
+  dot on a new item's symbol, a − on a removed one's, up to 2 rows a lane upright and 3 on its side. Older marks that
+  crowd give up their names first, and only changes whose symbols would touch merge into a count mark that lists them:
+  its newest item that was not removed, its name where it fits, and always +4. Lanes keep their height as they scroll
+  and zoom. It takes the Inbox's place while open and keeps still: a change that arrives shows Update, which brings it
+  up to now:
+  - a feed's history, read from TAK Server, read only. The reads in the background, at every start and every 2
+    minutes, ask for the last day at most, and an hour after an answer too large to read. A lane reads further back,
+    as far as Timeline history reaches, only as you unfold it or scroll or zoom back past what was read, once each time
+    Timelines open, one read at a time, and those not yet sent are dropped as Timelines close; an answer too large, or
+    two failed reads in a row, makes its next such read ask for 3 days, then none. A folded lane shows only what was
+    read, and a lane says while it reads and where older changes are not shown; a feed's lane with no change in what
+    was read still unfolds, to read further back, while Timeline history reaches past it. Older changes join the lanes
+    where they stand, in the Timelines open as they come in, once no finger is on the lanes and they are still; a
+    newer one that comes with them still waits for Update. The Inbox lists the last day;
+  - a Direct timeline of what reached you directly, kept for 7 days across restarts and shown as far back as Timeline
+    history reaches;
   - Data Sync's own timeline, opened from a feed or a feed item, where Data Sync is loaded. Built, not yet checked on
     a device.
 

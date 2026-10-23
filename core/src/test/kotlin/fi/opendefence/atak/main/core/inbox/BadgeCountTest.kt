@@ -19,7 +19,7 @@ class BadgeCountTest : InboxFixture() {
         val state = FeedState(recon, FeedTimeline(history, history.toSet(), now, now - 24 * hour))
         return Received.rows(feeds.rows(emptySet()) + feeds.caughtUp(), listOf(state), FeedTags(), HOME, { false }, { null }, {
             it.startsWith("mine")
-        }, self)
+        }, self, now)
     }
 
     // The badge over [received].

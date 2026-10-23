@@ -71,6 +71,15 @@ class ListedFeed internal constructor(
     val readOnly: Boolean = false,
 ) {
     override fun toString(): String = "ListedFeed"
+
+    companion object {
+        /** A guid's length. */
+        const val GUID_LENGTH = 36
+        private val GUID = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+
+        /** Whether [text] is a guid as a listed feed's is: a canonical lowercase UUID. */
+        fun isGuid(text: String): Boolean = GUID.matches(text)
+    }
 }
 
 /**
@@ -148,7 +157,6 @@ class FeedDirectory private constructor(
         const val MAX_READ = 256
         private const val PUBLIC = "public"
         private const val READ_ONLY = "MISSION_READONLY_SUBSCRIBER"
-        private val GUID = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 
         /**
          * The feeds of [facts], the first entries of a list of [total], that pass every check: the guid a canonical
@@ -168,7 +176,7 @@ class FeedDirectory private constructor(
             val valid =
                 read.mapNotNull { f ->
                     val name = f.name?.takeIf { NetText.isFeedName(it, known) }
-                    val guid = f.guid?.takeIf(GUID::matches)
+                    val guid = f.guid?.takeIf(ListedFeed::isGuid)
                     if (name == null || guid == null || f.tool != PUBLIC ||
                         f.passwordProtected != false
                     ) {

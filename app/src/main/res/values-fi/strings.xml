@@ -485,6 +485,10 @@
         <item quantity="other">%1$d vihollista lähelläsi tai yksikkösi alueella</item>
     </plurals>
     <string name="menu_near">Vihollinen lähelläni</string>
+    <string name="menu_timeline">Aikajanan historia</string>
+    <string name="history_24h">24 h</string>
+    <string name="history_3d">3 vrk</string>
+    <string name="history_7d">7 vrk</string>
     <string name="near_own">Kilometriä, 1–50</string>
     <string name="bad_near">1–50 km</string>
     <string name="inbox_from_feeds">Syötteistä</string>
@@ -543,49 +547,98 @@
         <item quantity="one">%1$s · %2$d merkki</item>
         <item quantity="other">%1$s · %2$d merkkiä</item>
     </plurals>
-    <!-- Aikajanat: syötteideni viimeiset 24 h TAK-palvelimen historiasta ja Suoraan tämän puhelimen lokista.
+    <!-- Aikajanat: syötteideni viimeiset 7 vrk TAK-palvelimen historiasta ja Suoraan tämän puhelimen lokista.
          Syötteiden ja kohteiden nimet sellaisinaan. -->
     <string name="timelines">Aikajanat</string>
-    <string name="timelines_line">Syötteesi ja suoraan tulleet, viim. 24 h</string>
-    <!-- "Muuttunut 6 min sitten · tänään 46" tai "Muuttunut nyt · tänään 3". -->
-    <plurals name="timelines_feed_line">
-        <item quantity="one">Muuttunut %1$s · tänään %2$d</item>
-        <item quantity="other">Muuttunut %1$s · tänään %2$d</item>
-    </plurals>
+    <string name="timelines_line">Syötteesi ja suoraan tulleet, viim. 7 vrk</string>
+    <string name="timelines_line_3d">Syötteesi ja suoraan tulleet, viim. 3 vrk</string>
+    <string name="timelines_line_24h">Syötteesi ja suoraan tulleet, viim. 24 h</string>
     <string name="timelines_others">Muut syötteet (%1$d)  ⌄</string>
     <string name="timelines_others_open">Muut syötteet</string>
     <string name="timelines_reading">Luetaan…</string>
     <string name="timelines_no_list">TAK-palvelimelta ei ole vielä syötelistaa.</string>
     <string name="timelines_none_mine">Tämän palvelimen syötteistä mikään ei ole vielä sinun.</string>
+    <string name="timeline_last_7d">Viim. 7 vrk</string>
+    <string name="timeline_last_3d">Viim. 3 vrk</string>
     <string name="timeline_last_24h">Viim. 24 h</string>
+    <string name="timeline_reading_older">Luetaan vanhempia muutoksia…</string>
+    <string name="timeline_older_later">Vanhemmat muutokset luetaan, kun avaat tämän aikajanan tai vierität taaksepäin.</string>
+    <string name="timeline_older_failed">Vanhempia muutoksia ei voitu lukea.</string>
+    <string name="timeline_capped">Vanhempia muutoksia ei näytetä</string>
+    <string name="timeline_capped_short">Vanhemmat eivät näy</string>
+    <string name="timeline_capped_why">Syötteessä oli enemmän muutoksia kuin ODMain lukee kerralla.</string>
     <!-- Kun TAKilla oli enemmän muutoksia kuin yksi luku ottaa: "Klo 18:42 alkaen · tilanne klo 21:27". -->
     <string name="timeline_since">Klo %1$s alkaen</string>
     <string name="timeline_since_yesterday">Eilen klo %1$s alkaen</string>
+    <string name="timeline_since_day">Alkaen %1$s klo %2$s</string>
     <string name="timeline_not_available">Historia ei ole saatavilla</string>
     <string name="timeline_offline">Ei yhteyttä</string>
     <string name="timeline_as_of">%1$s · tilanne klo %2$s</string>
     <string name="timeline_as_of_yesterday">%1$s · tilanne eilen klo %2$s</string>
-    <string name="timeline_nothing">Ei mitään viimeisen 24 h aikana</string>
-    <string name="timeline_yesterday">Eilen %1$s</string>
+    <string name="timeline_lane_empty">Ei muutoksia</string>
+    <string name="timeline_yesterday">Eilen</string>
+    <string name="timeline_today">Tänään</string>
+    <string name="timeline_mon">ma</string>
+    <string name="timeline_tue">ti</string>
+    <string name="timeline_wed">ke</string>
+    <string name="timeline_thu">to</string>
+    <string name="timeline_fri">pe</string>
+    <string name="timeline_sat">la</string>
+    <string name="timeline_sun">su</string>
+    <string name="timeline_yesterday_at">eilen %1$s</string>
+    <string name="timeline_day_at">%1$s %2$s</string>
+    <string name="timeline_today_at">tänään %1$s</string>
+    <string name="timeline_last_day">viime %1$s</string>
+    <string name="timeline_span">%1$s–%2$s</string>
+    <string name="timeline_span_days">%1$s – %2$s</string>
+    <string name="timeline_update">Päivitä</string>
+    <string name="timeline_new_changes">Uusia muutoksia</string>
+    <string name="timeline_now">Nyt</string>
     <string name="timeline_new">Uusi</string>
     <string name="timeline_changed">Muuttunut</string>
     <string name="timeline_changed_times">Muuttunut ×%1$d</string>
     <string name="timeline_removed">Poistettu</string>
     <string name="timeline_show_where">Näytä sijainti</string>
-    <string name="timeline_older">Vanhemmat muutokset (%1$d)  ⌄</string>
     <string name="timeline_direct">Suoraan · tällä puhelimella nähdyt</string>
     <!-- ODMain ei ollut käynnissä: "ATAK kiinni 09.50–12.15". -->
-    <string name="timeline_atak_off">ATAK kiinni %1$s–%2$s</string>
+    <string name="timeline_atak_off">ATAK kiinni %1$s</string>
     <!-- TAK-palvelinyhteyttä ei ollut: "Ei yhteyttä 11.20–11.41". -->
-    <string name="timeline_offline_gap">Ei yhteyttä %1$s–%2$s\nSilloiset muutokset puuttuvat</string>
-    <!-- Puhelin alkoi seurata silloin, ensi käynnistyksessä tai enintään 24 h sitten: "Ei mitään ennen klo 09.14". -->
+    <string name="timeline_offline_gap">Ei yhteyttä %1$s\nSilloiset muutokset puuttuvat</string>
+    <!-- Puhelin alkoi seurata silloin, ensi käynnistyksessä tai enintään 7 vrk sitten: "Ei mitään ennen klo 09.14". -->
     <string name="timeline_before">Ei mitään ennen klo %1$s</string>
     <string name="timeline_before_yesterday">Ei mitään ennen eilen klo %1$s</string>
+    <string name="timeline_before_day">Ei mitään ennen: %1$s klo %2$s</string>
     <plurals name="timeline_files">
         <item quantity="one">%1$d tiedosto muuttui</item>
         <item quantity="other">%1$d tiedostoa muuttui</item>
     </plurals>
     <string name="timeline_data_sync">Koko historia Data Syncissä  ›</string>
+    <plurals name="timeline_changes_span">
+        <item quantity="one">%1$d muutos · %2$s</item>
+        <item quantity="other">%1$d muutosta · %2$s</item>
+    </plurals>
+    <plurals name="timeline_files_short">
+        <item quantity="one">%1$d tiedosto</item>
+        <item quantity="other">%1$d tiedostoa</item>
+    </plurals>
+    <string name="timeline_zoom_in">Lähennä</string>
+    <string name="timeline_zoom_out">Loitonna</string>
+    <plurals name="timeline_gaps_more">
+        <item quantity="one">+%1$d lisää</item>
+        <item quantity="other">+%1$d lisää</item>
+    </plurals>
+    <plurals name="timeline_changes">
+        <item quantity="one">%1$d muutos</item>
+        <item quantity="other">%1$d muutosta</item>
+    </plurals>
+    <string name="timeline_folded">tiivistetty</string>
+    <string name="timeline_unfolded">laajennettu</string>
+    <string name="timeline_lane_info">Tietoja: %1$s</string>
+    <string name="timeline_lane_unread">%1$s, lukematon</string>
+    <plurals name="timeline_lane_summary">
+        <item quantity="one">%1$s: %2$d muutos, %3$s klo %4$s</item>
+        <item quantity="other">%1$s: %2$d muutosta, uusin %3$s klo %4$s</item>
+    </plurals>
     <string name="alerts">Hälytykset</string>
     <string name="alerts_title">Hälytykset · Saapuneet listaa aina kaiken</string>
     <string name="alerts_close">Vihollinen aivan lähelläni</string>

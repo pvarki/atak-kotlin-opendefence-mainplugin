@@ -61,7 +61,7 @@ internal class InboxTool(
             card.fit(points)
         }, { sheet.refresh() })
     private val timelines =
-        TimelineSheets(context, engine.look, reader, watcher, text, ::dataSync, { uid, state ->
+        TimelineSheets(context, engine.look, settings, reader, watcher, text, ::dataSync, { uid, state ->
             sheet.stop()
             open(uid, state)
         }) {
@@ -141,7 +141,7 @@ internal class InboxTool(
     }
 
     /**
-     * A round of feed reads ended: the Timelines row and list, the badge and the card follow, and the open Inbox takes
+     * A round of feed reads ended: the Timelines row and sheet, the badge and the card follow, and the open Inbox takes
      * what the history brought as it takes any arrival.
      */
     fun feedsRead() {
@@ -152,6 +152,9 @@ internal class InboxTool(
         sheet.changed(received)
         card.changed(received)
     }
+
+    /** An older read for Timelines came in: the Timelines open, if any, follow. */
+    fun olderRead() = timelines.olderRead()
 
     /**
      * Shows [key]'s card, of any kind, and flies to its item: the item is read. [from] is the timeline its row was

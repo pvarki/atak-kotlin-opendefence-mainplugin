@@ -67,17 +67,19 @@ data class SeenGap(
 
 /**
  * The seen log: what TAK Server cannot give and a restart must not lose. Those are the marks others
- * sent that reached this phone directly, not through a feed, for the last 24 h, with their read state, title and
+ * sent that reached this phone directly, not through a feed, for the last 7 days, with their read state, title and
  * author. Feed timelines come from the server's history alone and are never kept here. It never sends or fetches
- * anything; [SeenLogText] writes it down. Map thread only.
+ * anything; [SeenLogText] writes it down. At rest in ODMain's private files, so on a phone that is taken, it holds the
+ * titles and author callsigns of what came directly for [KEEP_MS], 7 days, at most [MAX_ENTRIES] of them. Map thread
+ * only.
  *
  * - **Stamps.** An entry is stamped `max(now, last stamp)`, so a clock set back never reorders the log.
  * - **Merge.** A change of a uid within [MERGE_MS] of its latest entry, of the same kind, merges into it: 'changed ×n',
  *   at the new stamp, unread when either is.
- * - **Caps.** [MAX_ENTRIES], the oldest out first; older than 24 h out at [tick].
+ * - **Caps.** [MAX_ENTRIES], the oldest out first; older than [KEEP_MS] out at [tick].
  * - **Gaps.** It says what it cannot hold: [since], when this phone began to watch, and the [gaps] of at least
  *   [MIN_GAP_MS] when ODMain did not run or no TAK server was connected, at most [MAX_GAPS]; a gap that ended over
- *   24 h ago goes at [tick]. So its timeline never reads as all clear.
+ *   [KEEP_MS] ago goes at [tick]. So its timeline never reads as all clear.
  * - **Read state.** The log owns RECEIVED's Direct rows' read state, and [ReadSet] the bands'. [FeedInbox] records its
  *   Direct rows here with their own unread, and marks both in one call, so the two agree. A removal reads the mark.
  */
@@ -177,16 +179,16 @@ class SeenLog(
         if (spans.size > MAX_GAPS) spans.removeAt(0)
     }
 
-    /** Drops the entries older than 24 h at [now], and the gaps that ended before. */
+    /** Drops the entries older than [KEEP_MS] at [now], and the gaps that ended before. */
     fun tick(now: Long) {
-        list.removeAll { it.at < now - DAY_MS }
-        spans.removeAll { it.to < now - DAY_MS }
+        list.removeAll { it.at < now - KEEP_MS }
+        spans.removeAll { it.to < now - KEEP_MS }
     }
 
     /**
      * Takes [read] and [gaps] into an empty log at the start, [now], from text written at [savedAt] by a log watching
-     * [since]: the newest [MAX_ENTRIES] and [MAX_GAPS], and ODMain off from [savedAt] to now. Text written over 24 h ago
-     * watches from now. How many it dropped.
+     * [since]: the newest [MAX_ENTRIES] and [MAX_GAPS], and ODMain off from [savedAt] to now. Text written over
+     * [KEEP_MS] ago watches from now. How many it dropped.
      */
     internal fun restore(
         read: List<SeenEntry>,
@@ -201,8 +203,8 @@ class SeenLog(
         val held = gaps.sortedBy { it.to }.takeLast(MAX_GAPS)
         spans += held
         this.savedAt = savedAt
-        if (savedAt >= now - DAY_MS) {
-            this.since = since.coerceIn(now - DAY_MS, savedAt)
+        if (savedAt >= now - KEEP_MS) {
+            this.since = since.coerceIn(now - KEEP_MS, savedAt)
             gap(savedAt, now, GapKind.ATAK_OFF)
         }
         return read.size - kept.size + gaps.size - held.size
@@ -219,6 +221,8 @@ class SeenLog(
 
         /** The shortest gap kept: a plugin reload, or a link lost for a tick, is none. */
         const val MIN_GAP_MS = 60_000L
-        const val DAY_MS = 24 * 60 * 60_000L
+
+        /** How long it keeps what came, across restarts too: 7 days, as Timelines show. */
+        const val KEEP_MS = 7 * 24 * 60 * 60_000L
     }
 }

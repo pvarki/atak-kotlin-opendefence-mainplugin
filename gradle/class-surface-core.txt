@@ -40,6 +40,11 @@ java/lang/Enum
 java/lang/Enum.<init>
 java/lang/Enum.name
 java/lang/Enum.valueOf
+java/lang/Float
+java/lang/Float.compare
+java/lang/Float.floatValue
+java/lang/Float.hashCode
+java/lang/Float.valueOf
 java/lang/IllegalArgumentException
 java/lang/IllegalArgumentException.<init>
 java/lang/Integer
@@ -73,6 +78,7 @@ java/lang/Math.toRadians
 java/lang/NoSuchFieldError
 java/lang/Number
 java/lang/Number.doubleValue
+java/lang/Number.floatValue
 java/lang/Number.intValue
 java/lang/Number.longValue
 java/lang/Object
@@ -123,6 +129,9 @@ java/text/NumberFormat.setMaximumFractionDigits
 java/util/ArrayList
 java/util/ArrayList.<init>
 java/util/ArrayList.add
+java/util/ArrayList.get
+java/util/ArrayList.set
+java/util/ArrayList.size
 java/util/Arrays
 java/util/Arrays.copyOf
 java/util/Collection
@@ -172,6 +181,7 @@ java/util/LinkedHashSet.remove
 java/util/LinkedHashSet.size
 java/util/List
 java/util/List.add
+java/util/List.addAll
 java/util/List.clear
 java/util/List.contains
 java/util/List.get
@@ -247,6 +257,7 @@ kotlin/collections/ArraysKt
 kotlin/collections/ArraysKt.toList
 kotlin/collections/CollectionsKt
 kotlin/collections/CollectionsKt.addAll
+kotlin/collections/CollectionsKt.arrayListOf
 kotlin/collections/CollectionsKt.asReversed
 kotlin/collections/CollectionsKt.build
 kotlin/collections/CollectionsKt.collectionSizeOrDefault
@@ -271,7 +282,9 @@ kotlin/collections/CollectionsKt.listOfNotNull
 kotlin/collections/CollectionsKt.maxOrNull
 kotlin/collections/CollectionsKt.maxOrThrow
 kotlin/collections/CollectionsKt.maxWithOrNull
+kotlin/collections/CollectionsKt.maxWithOrThrow
 kotlin/collections/CollectionsKt.minOrNull
+kotlin/collections/CollectionsKt.minWithOrNull
 kotlin/collections/CollectionsKt.minWithOrThrow
 kotlin/collections/CollectionsKt.minus
 kotlin/collections/CollectionsKt.mutableListOf
@@ -373,6 +386,9 @@ kotlin/text/CharsKt.isWhitespace
 kotlin/text/Charsets
 kotlin/text/Charsets.UTF_8
 kotlin/text/MatchResult
+kotlin/text/MatchResult$Destructured
+kotlin/text/MatchResult$Destructured.getMatch
+kotlin/text/MatchResult.getDestructured
 kotlin/text/MatchResult.getGroupValues
 kotlin/text/Regex
 kotlin/text/Regex$Companion
@@ -382,6 +398,8 @@ kotlin/text/Regex.Companion
 kotlin/text/Regex.getPattern
 kotlin/text/Regex.matchEntire
 kotlin/text/Regex.matches
+kotlin/text/RegexOption
+kotlin/text/RegexOption.IGNORE_CASE
 kotlin/text/StringsKt
 kotlin/text/StringsKt.contains$default
 kotlin/text/StringsKt.dropLast
@@ -404,3 +422,4 @@ kotlin/text/StringsKt.take
 kotlin/text/StringsKt.toIntOrNull
 kotlin/text/StringsKt.toLongOrNull
 kotlin/text/StringsKt.trim
+kotlin/text/StringsKt.trimStart

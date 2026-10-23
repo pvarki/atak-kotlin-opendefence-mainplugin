@@ -39,15 +39,17 @@ class SeenLogTextTest {
     }
 
     @Test
-    fun `read back, it watches from its own start, at most 24 h back, and ODMain was off from its save`() {
+    fun `read back, it watches from its own start, at most 7 days back, and ODMain was off from its save`() {
         val saved = now - 10 * minute
         val back = SeenLogText.parse("odmain-seen|1|$saved|${now - 2 * 60 * minute}", now).value
         assertEquals(now - 2 * 60 * minute, back.since)
         assertEquals(listOf(SeenGap(saved, now, GapKind.ATAK_OFF)), back.gaps)
-        assertEquals(now - SeenLog.DAY_MS, SeenLogText.parse("odmain-seen|1|$saved|0", now).value.since, "24 h at most")
+        assertEquals(now - SeenLog.KEEP_MS, SeenLogText.parse("odmain-seen|1|$saved|0", now).value.since, "7 days at most")
         assertEquals(saved, SeenLogText.parse("odmain-seen|1|$saved|$now", now).value.since, "never after its save")
-        val stale = SeenLogText.parse("odmain-seen|1|${now - SeenLog.DAY_MS - 1}|0", now).value
-        assertEquals(now, stale.since, "written over 24 h ago: as a first run")
+        val days = SeenLogText.parse("odmain-seen|1|${now - 3 * 24 * 60 * minute}|0", now).value
+        assertEquals(listOf(SeenGap(now - 3 * 24 * 60 * minute, now, GapKind.ATAK_OFF)), days.gaps, "off for 3 days")
+        val stale = SeenLogText.parse("odmain-seen|1|${now - SeenLog.KEEP_MS - 1}|0", now).value
+        assertEquals(now, stale.since, "written over 7 days ago: as a first run")
         assertEquals(emptyList(), stale.gaps)
         assertEquals(now, SeenLogText.parse(null, now).value.since)
     }
@@ -109,8 +111,8 @@ class SeenLogTextTest {
     }
 
     @Test
-    fun `entries dated after now or older than 24 h are dropped and counted`() {
-        val day = now - SeenLog.DAY_MS
+    fun `entries dated after now or older than 7 days are dropped and counted`() {
+        val day = now - SeenLog.KEEP_MS
         val read =
             parse(
                 "${day - 1}|N|1|1|old|||",

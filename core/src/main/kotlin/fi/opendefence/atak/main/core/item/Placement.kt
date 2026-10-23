@@ -61,14 +61,22 @@ private val MONTHS = listOf("JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AU
 
 /** What [dtgOf] writes. */
 internal val DTG = Regex("[0-9]{6}(?:${MONTHS.joinToString("|")})[0-9]{2}")
-private val STAMPED = Regex("(${DTG.pattern})-(.+)")
+private val STAMPED = Regex("(${DTG.pattern})([- ])(.+)", RegexOption.IGNORE_CASE)
 
 /**
  * A mark's title as the placing stamp an older ODMain put before its name, when it starts with one, and its name after
  * it: `161605OCT26-PANSSARI` is `161605OCT26` and `PANSSARI`. A title without a stamp, or with nothing after it, is all
- * name. Received titles may still carry one; new marks are named without.
+ * name. Received titles may still carry one; new marks are named without. [loose] also takes a stamp in any case, or
+ * one a space follows, as a timeline's mark leaves off: `161605oct26 PANSSARI`.
  */
-fun splitStamp(title: String): Pair<String?, String> = STAMPED.matchEntire(title)?.groupValues?.let { it[1] to it[2] } ?: (null to title)
+fun splitStamp(
+    title: String,
+    loose: Boolean = false,
+): Pair<String?, String> {
+    val (stamp, after, name) = STAMPED.matchEntire(title)?.destructured ?: return null to title
+    val strict = after == "-" && stamp == stamp.uppercase(Locale.ROOT)
+    return if (loose || strict) stamp to name else null to title
+}
 
 /** A mark's [title] as the card and Send to… show it: its name after the stamp, or ◆ when it has none. */
 fun titleOf(title: String?): String = title?.let { splitStamp(it).second }?.takeIf { it.isNotBlank() } ?: UNNAMED

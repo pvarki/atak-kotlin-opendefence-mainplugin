@@ -15,6 +15,7 @@ import fi.opendefence.atak.main.config.TemplateFiles
 import fi.opendefence.atak.main.core.config.Setup
 import fi.opendefence.atak.main.core.handoff.Health
 import fi.opendefence.atak.main.core.inbox.InboxPrefs
+import fi.opendefence.atak.main.core.inbox.TimelineHistory
 import fi.opendefence.atak.main.core.orbat.Orbat
 import fi.opendefence.atak.main.core.orbat.changeCount
 import fi.opendefence.atak.main.core.palette.Palette
@@ -42,12 +43,12 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * ODMain in ATAK's menu, on a pane of its own ([AdminPane]): how the map looks on this device, my unit's feeds to follow
- * and, only for those the TAK server calls admin, the server's setup, which an admin builds here on a private draft (the
- * ORBAT, the favourites, the stale hours, each unit's usual targets and the feeds it follows) and publishes to every
- * phone through the TAK server. The menu is the pane's first page; the ORBAT builder, the favourites, the usual
- * targets, the feeds to follow and the import list are pages over it. Opening it ends draw mode and the pen, so no tap
- * meant for the menu places a mark.
+ * ODMain in ATAK's menu, on a pane of its own ([AdminPane]): how the map looks on this device, what counts as near me
+ * and how far back Timelines reach, my unit's feeds to follow and, only for those the TAK server calls admin, the
+ * server's setup, which an admin builds here on a private draft (the ORBAT, the favourites, the stale hours, each
+ * unit's usual targets and the feeds it follows) and publishes to every phone through the TAK server. The menu is the
+ * pane's first page; the ORBAT builder, the favourites, the usual targets, the feeds to follow and the import list are
+ * pages over it. Opening it ends draw mode and the pen, so no tap meant for the menu places a mark.
  */
 internal class ConfigMenu(
     private val context: Context,
@@ -161,6 +162,10 @@ internal class ConfigMenu(
         val near = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         showNear(near)
         body.addView(near, look.rowParams())
+        body.addView(look.heading(context.getString(R.string.menu_timeline)), look.rowParams())
+        val history = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        showHistory(history)
+        body.addView(history, look.rowParams())
 
         // My unit's feeds to follow, while it has any.
         val feeds = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
@@ -373,6 +378,26 @@ internal class ConfigMenu(
         settings.setInboxRadius(metres)
         radiusChanged()
         showNear(row)
+    }
+
+    // How far back Timelines reach and read, this device's own choice, in [row], redrawn there on each tap: Timelines
+    // take it as they open.
+    private fun showHistory(row: LinearLayout) {
+        val choices = TimelineHistory.entries
+        val words =
+            mapOf(
+                TimelineHistory.DAY to R.string.history_24h,
+                TimelineHistory.THREE_DAYS to R.string.history_3d,
+                TimelineHistory.WEEK to R.string.history_7d,
+            )
+        val options = choices.map { context.getString(words.getValue(it)) to Look.LIGHT }
+        row.removeAllViews()
+        row.addView(
+            look.segmented(options, choices.indexOf(settings.timelineHistory())) {
+                settings.setTimelineHistory(choices[it])
+                showHistory(row)
+            },
+        )
     }
 
     // The draft as a template file, for the admin alone: a file does nothing on any phone.

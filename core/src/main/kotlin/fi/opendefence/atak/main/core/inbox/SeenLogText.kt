@@ -7,9 +7,9 @@ import fi.opendefence.atak.main.core.config.SetupMeta
  * [SeenLog.since], `odmain-seen|1|<at>|<since>`; a line per gap, `G|from|to|kind`; then one line per entry, oldest
  * first, `at|kind|count|read|uid|type|title|author`, with an empty field for a type, title or author not known. A file
  * can be planted or damaged, so [parse] reads it as untrusted text: a line is taken only when every field is exactly
- * what [format] writes, and an entry or the end of a gap dated after now or older than 24 h is dropped; each line left
- * out is counted, for the AUDIT line. It keeps titles and author callsigns, never a position, a description or a
- * creator uid. It never throws.
+ * what [format] writes, and an entry or the end of a gap dated after now or older than [SeenLog.KEEP_MS] is dropped;
+ * each line left out is counted, for the AUDIT line. It keeps titles and author callsigns, never a position, a
+ * description or a creator uid. It never throws.
  */
 object SeenLogText {
     const val HEADER = "odmain-seen|1"
@@ -55,9 +55,9 @@ object SeenLogText {
             return Parsed(log, lines.size)
         }
         val body = lines.drop(1)
-        val day = now - SeenLog.DAY_MS
-        val gaps = body.mapNotNull { gap(it)?.takeIf { g -> g.to in day..now } }
-        val kept = body.mapNotNull { entry(it)?.takeIf { e -> e.at in day..now } }
+        val oldest = now - SeenLog.KEEP_MS
+        val gaps = body.mapNotNull { gap(it)?.takeIf { g -> g.to in oldest..now } }
+        val kept = body.mapNotNull { entry(it)?.takeIf { e -> e.at in oldest..now } }
         val dropped = log.restore(kept, gaps, minOf(head[2].toLong(), now), head[3].toLong(), now)
         return Parsed(log, body.size - gaps.size - kept.size + dropped)
     }

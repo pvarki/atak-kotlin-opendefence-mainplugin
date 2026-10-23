@@ -151,6 +151,21 @@ class FeedRoundsTest {
     }
 
     @Test
+    fun `rounds never ask past a day, and a read with no answer asks a day again`() {
+        val rounds = rounds()
+        tak.fails["history RECON"] = ReadOutcome.NO_ANSWER
+        assertTrue(rounds.tick(true, now))
+        assertEquals(start, rounds.drive())
+        assertTrue(rounds.tick(true, now + 2 * minute))
+        assertEquals(listOf("history RECON 86400"), rounds.drive(now + 2 * minute))
+        tak.fails.remove("history RECON")
+        assertTrue(rounds.tick(true, now + 4 * minute))
+        assertEquals(listOf("history RECON 86400"), rounds.drive(now + 4 * minute))
+        assertTrue(rounds.tick(true, now + 6 * minute))
+        assertEquals(listOf("history RECON 180"), rounds.drive(now + 6 * minute), "back to the good read")
+    }
+
+    @Test
     fun `a round asked for during one runs after it`() {
         val rounds = rounds()
         assertTrue(rounds.tick(true, now))

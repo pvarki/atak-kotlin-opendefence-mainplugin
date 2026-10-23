@@ -495,6 +495,11 @@
         <item quantity="other">%1$d enemy near you or in your unit\'s area</item>
     </plurals>
     <string name="menu_near">Enemy near me</string>
+    <!-- How far back Timelines reach and read feed history, per phone: three segments. -->
+    <string name="menu_timeline">Timeline history</string>
+    <string name="history_24h">24 hours</string>
+    <string name="history_3d">3 days</string>
+    <string name="history_7d">7 days</string>
     <string name="near_own">Kilometres, 1 to 50</string>
     <string name="bad_near">From 1 to 50 km</string>
     <string name="inbox_from_feeds">From feeds</string>
@@ -563,44 +568,87 @@
         <item quantity="one">%1$s · %2$d mark</item>
         <item quantity="other">%1$s · %2$d marks</item>
     </plurals>
-    <!-- Timelines: my feeds' last 24 h from TAK Server's history, and Direct's from this phone's seen log. Feed names
+    <!-- Timelines: my feeds' last 7 days from TAK Server's history, and Direct's from this phone's seen log. Feed names
          and item titles go in as they came. -->
     <string name="timelines">Timelines</string>
-    <string name="timelines_line">Your feeds and Direct, last 24 h</string>
-    <!-- "Changed 6 min ago · 46 today", or "Changed now · 3 today". -->
-    <plurals name="timelines_feed_line">
-        <item quantity="one">Changed %1$s · %2$d today</item>
-        <item quantity="other">Changed %1$s · %2$d today</item>
-    </plurals>
+    <string name="timelines_line">Your feeds and Direct, last 7 days</string>
+    <string name="timelines_line_3d">Your feeds and Direct, last 3 days</string>
+    <string name="timelines_line_24h">Your feeds and Direct, last 24 h</string>
     <string name="timelines_others">Other feeds (%1$d)  ⌄</string>
     <string name="timelines_others_open">Other feeds</string>
     <string name="timelines_reading">Reading…</string>
     <string name="timelines_no_list">No feed list from a TAK server yet.</string>
     <string name="timelines_none_mine">None of this server\'s feeds are yours yet.</string>
+    <string name="timeline_last_7d">Last 7 days</string>
+    <string name="timeline_last_3d">Last 3 days</string>
     <string name="timeline_last_24h">Last 24 h</string>
+    <!-- On a lane's line while it reads its history past the last day, which happens only as the lane is unfolded
+         or scrolled back; the short form is timelines_reading. -->
+    <string name="timeline_reading_older">Reading older changes…</string>
+    <!-- In a lane's ⓘ, before its older history is read. -->
+    <string name="timeline_older_later">Older changes are read as you open this timeline or scroll back.</string>
+    <!-- In a lane's ⓘ, after a read of its older history had no answer or failed. -->
+    <string name="timeline_older_failed">Older changes could not be read.</string>
+    <!-- On a lane's line when TAK had more changes than a read takes, or its older history could not be read; its ⓘ
+         says since when and why. -->
+    <string name="timeline_capped">Older changes not shown</string>
+    <!-- The same, where a narrow line has no room for it, and then on a folded lane's strip, before what it holds. -->
+    <string name="timeline_capped_short">Older not shown</string>
+    <string name="timeline_capped_why">This feed had more changes than ODMain reads at once.</string>
     <!-- When TAK had more changes than a read takes: "Since 18:42 · as of 21:27". -->
     <string name="timeline_since">Since %1$s</string>
     <string name="timeline_since_yesterday">Since yesterday %1$s</string>
+    <!-- Further back, by weekday: "Since Mon 18:42". -->
+    <string name="timeline_since_day">Since %1$s %2$s</string>
     <string name="timeline_not_available">History not available</string>
     <string name="timeline_offline">Offline</string>
     <string name="timeline_as_of">%1$s · as of %2$s</string>
     <string name="timeline_as_of_yesterday">%1$s · as of yesterday %2$s</string>
-    <string name="timeline_nothing">Nothing in the last 24 h</string>
-    <string name="timeline_yesterday">Yesterday %1$s</string>
+    <!-- After a lane's name, its line alone, when it has no change in the time the axis shows. -->
+    <string name="timeline_lane_empty">No changes</string>
+    <!-- On the axis, at its left edge while the day before is in view, or just after its midnight. -->
+    <string name="timeline_yesterday">Yesterday</string>
+    <!-- On the axis: at its right end in place of Now, in accent, zoomed out to days or just after midnight; else just
+         after midnight, where the day before has no room for its name. -->
+    <string name="timeline_today">Today</string>
+    <!-- On the axis, days before yesterday by weekday, short. -->
+    <string name="timeline_mon">Mon</string>
+    <string name="timeline_tue">Tue</string>
+    <string name="timeline_wed">Wed</string>
+    <string name="timeline_thu">Thu</string>
+    <string name="timeline_fri">Fri</string>
+    <string name="timeline_sat">Sat</string>
+    <string name="timeline_sun">Sun</string>
+    <!-- When a change was, in a list or for TalkBack: "yesterday 14:49", or by weekday, "Mon 14:49"; "today 15:27" at
+         the end of a span that began on another day. -->
+    <string name="timeline_yesterday_at">yesterday %1$s</string>
+    <string name="timeline_day_at">%1$s %2$s</string>
+    <string name="timeline_today_at">today %1$s</string>
+    <!-- A weekday a week back, so it never reads as today's: "last Fri", in "last Fri 16:32" or "Since last Fri 16:32". -->
+    <string name="timeline_last_day">last %1$s</string>
+    <!-- A span within a day, "14:49–14:56"; across days, "Wed 09:32 – today 15:27". -->
+    <string name="timeline_span">%1$s–%2$s</string>
+    <string name="timeline_span_days">%1$s – %2$s</string>
+    <!-- In the title's row once a change arrives that the lanes do not show; a tap brings them up to now. Short: it
+         shares the row with the title, − and +. TalkBack reads timeline_new_changes for it. -->
+    <string name="timeline_update">Update</string>
+    <string name="timeline_new_changes">New changes</string>
+    <!-- On the axis, at its right end, unless timeline_today is there. -->
+    <string name="timeline_now">Now</string>
     <string name="timeline_new">New</string>
     <string name="timeline_changed">Changed</string>
     <string name="timeline_changed_times">Changed ×%1$d</string>
     <string name="timeline_removed">Removed</string>
     <string name="timeline_show_where">Show where</string>
-    <string name="timeline_older">Older changes (%1$d)  ⌄</string>
     <string name="timeline_direct">Direct · seen by this phone</string>
-    <!-- ODMain did not run then: "ATAK off 09:50–12:15". -->
-    <string name="timeline_atak_off">ATAK off %1$s–%2$s</string>
-    <!-- No TAK server was connected then: "Offline 11:20–11:41". -->
-    <string name="timeline_offline_gap">Offline %1$s–%2$s\nChanges then are not here</string>
-    <!-- This phone began to watch then, at its first start or 24 h ago at most: "Nothing seen before 09:14". -->
+    <!-- ODMain did not run then: "ATAK off 09:50–12:15", a timeline_span. -->
+    <string name="timeline_atak_off">ATAK off %1$s</string>
+    <!-- No TAK server was connected then: "Offline 11:20–11:41", a timeline_span. -->
+    <string name="timeline_offline_gap">Offline %1$s\nChanges then are not here</string>
+    <!-- This phone began to watch then, at its first start or 7 days ago at most: "Nothing seen before 09:14". -->
     <string name="timeline_before">Nothing seen before %1$s</string>
     <string name="timeline_before_yesterday">Nothing seen before yesterday %1$s</string>
+    <string name="timeline_before_day">Nothing seen before %1$s %2$s</string>
     <!-- An hour's files' changes in a feed, counted, never named: "2 files changed · 09:31". -->
     <plurals name="timeline_files">
         <item quantity="one">%1$d file changed</item>
@@ -608,6 +656,40 @@
     </plurals>
     <!-- Opens Data Sync's own timeline of the feed; shown only where Data Sync is loaded. -->
     <string name="timeline_data_sync">Full history in Data Sync  ›</string>
+    <!-- Over a count mark's list: "10 changes · 14:49–14:56", a timeline_span. -->
+    <plurals name="timeline_changes_span">
+        <item quantity="one">%1$d change · %2$s</item>
+        <item quantity="other">%1$d changes · %2$s</item>
+    </plurals>
+    <!-- An hour's files' changes, a small mark on a feed's lane: "3 files". -->
+    <plurals name="timeline_files_short">
+        <item quantity="one">%1$d file</item>
+        <item quantity="other">%1$d files</item>
+    </plurals>
+    <!-- Beside the title, for TalkBack: the span the lanes show, halved or doubled. -->
+    <string name="timeline_zoom_in">Zoom in</string>
+    <string name="timeline_zoom_out">Zoom out</string>
+    <!-- Direct's gaps past the first few: "+3 more". -->
+    <plurals name="timeline_gaps_more">
+        <item quantity="one">+%1$d more</item>
+        <item quantity="other">+%1$d more</item>
+    </plurals>
+    <!-- On a folded lane's line, how many of its changes are in view: "12 changes". -->
+    <plurals name="timeline_changes">
+        <item quantity="one">%1$d change</item>
+        <item quantity="other">%1$d changes</item>
+    </plurals>
+    <!-- For TalkBack: a lane's line, folded or not, and its ⓘ, "About RECON 1". -->
+    <string name="timeline_folded">collapsed</string>
+    <string name="timeline_unfolded">expanded</string>
+    <string name="timeline_lane_info">About %1$s</string>
+    <!-- A lane for TalkBack: its name while a change is unread, "RECON 1, unread". -->
+    <string name="timeline_lane_unread">%1$s, unread</string>
+    <!-- A lane for TalkBack: "RECON 1: 7 changes, newest BMP-2 at 15:48". -->
+    <plurals name="timeline_lane_summary">
+        <item quantity="one">%1$s: %2$d change, %3$s at %4$s</item>
+        <item quantity="other">%1$s: %2$d changes, newest %3$s at %4$s</item>
+    </plurals>
     <string name="alerts">Alerts</string>
     <string name="alerts_title">Alerts · the Inbox always lists all</string>
     <string name="alerts_close">Enemy close to me</string>

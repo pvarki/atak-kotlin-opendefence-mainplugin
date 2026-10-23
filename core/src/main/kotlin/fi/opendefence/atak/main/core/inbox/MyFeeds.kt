@@ -2,7 +2,6 @@ package fi.opendefence.atak.main.core.inbox
 
 import fi.opendefence.atak.main.core.send.Feed
 import fi.opendefence.atak.main.core.send.FeedDirectory
-import fi.opendefence.atak.main.core.send.FeedHistory
 import fi.opendefence.atak.main.core.send.FeedRead
 import fi.opendefence.atak.main.core.send.FeedTags
 import fi.opendefence.atak.main.core.send.HistoryPage
@@ -11,44 +10,64 @@ import fi.opendefence.atak.main.core.send.ListedFeed
 import fi.opendefence.atak.main.core.send.ReadOutcome
 
 /**
- * What a feed's timeline says above its rows, each "· as of 12:09" when a read was good: "Last 24 h"; "Since 18:42"
- * when its rows go back less far ([FeedTimeline.whole]); "History not available"; "Offline".
+ * What a feed's timeline says of its reads, each "· as of 12:09" when a read was good: [WHOLE], all Timeline history
+ * holds, "Last 7 days"; [RECENT], less, as the background reads hold it, since 18:42, until a lane asks for more;
+ * [READING] older changes; [CAPPED], "Older changes not shown", since 18:42, where a cap or a failed older read left
+ * them out; "History not available"; "Offline".
  */
-enum class TimelineLine { LAST_24_H, SINCE, NOT_AVAILABLE, OFFLINE }
+enum class TimelineLine { WHOLE, RECENT, READING, CAPPED, NOT_AVAILABLE, OFFLINE }
 
 /**
  * One of my feeds as last read: its [timeline] from the last good read, if any, as of its [FeedTimeline.asOf]
- * ("History not available · as of 12:09"), and the [failure] of the last read since, if any. Counts only in [toString].
+ * ("History not available · as of 12:09"), and the [failure] of the last read since, if any; whether an older read for
+ * Timelines is [reading], asked for or under way, and why the last one left older changes out, if it did ([older]).
+ * Counts only in [toString].
  */
 data class FeedState(
     val feed: ListedFeed,
     val timeline: FeedTimeline? = null,
     val failure: ReadOutcome? = null,
+    val older: ReadOutcome? = null,
+    val reading: Boolean = false,
 ) {
     override fun toString(): String = "FeedState(${timeline?.rows?.size ?: 0} rows, $failure)"
 
     /**
-     * The line over the timeline, a TAK server [connected] or not: offline with none, as ATAK shows it; not available
-     * after a failed read, or before a good one; else the last 24 h, or since when its rows go back less far.
+     * The line over the timeline, a TAK server [connected] or not, for Timelines reaching [history] back: offline with
+     * none, as ATAK shows it; not available after a failed read, or before a good one; else whole where it reaches that
+     * far, reading while an older read is under way, capped where a cap or the last older read left older changes out,
+     * else recent.
      */
-    fun line(connected: Boolean): TimelineLine =
+    fun line(
+        connected: Boolean,
+        history: TimelineHistory,
+    ): TimelineLine =
         when {
             !connected -> TimelineLine.OFFLINE
             failure != null || timeline == null -> TimelineLine.NOT_AVAILABLE
-            !timeline.whole -> TimelineLine.SINCE
-            else -> TimelineLine.LAST_24_H
+            timeline.reaches(history.ms) -> TimelineLine.WHOLE
+            reading -> TimelineLine.READING
+            timeline.capped || older != null -> TimelineLine.CAPPED
+            else -> TimelineLine.RECENT
         }
 
+    /**
+     * Whether Timelines reaching [history] back reach past what its timeline holds, so its lane may read older history
+     * ([MyFeeds.askOlder]) and unfolds to, though it shows no change: never with no timeline.
+     */
+    fun readsBack(history: TimelineHistory): Boolean = timeline?.reaches(history.ms) == false
+
     companion object {
-        /** A feed not mine read once, on a tap, at [wall], over the last 24 h: its rows all read, and nothing kept. */
+        /** A feed not mine read once, on a tap, at [wall], over the last [secago] seconds: its rows all read, and nothing kept. */
         fun once(
             feed: ListedFeed,
             read: FeedRead<HistoryPage>,
+            secago: Long,
             wall: Long,
         ): FeedState =
             FeedState(
                 feed,
-                read.value?.let { FeedTimeline.of(null, it, FeedHistory.MAX_SECAGO, emptySet(), null, null, wall) },
+                read.value?.let { FeedTimeline.of(null, it, secago, emptySet(), null, null, wall) },
                 read.outcome.takeIf { read.value == null },
             )
     }
@@ -74,6 +93,9 @@ class LocalFeeds(
  *   what was read of it, so forged notices hold at most that many timelines.
  * - **The list is due** after [FeedPoll.LIST_MS], on a reconnect, and after a read that found no server or a feed TAK
  *   no longer has.
+ * - **Older history**, past the background reads' day, only for Timelines ([askOlder]): one read under way at a time
+ *   ([nextOlder]), the next once the last is in ([older]), so the rounds and ServerWork's other calls never wait behind
+ *   more than one; those not yet sent drop as Timelines close ([dropOlder]).
  *
  * A notice never enters a timeline. What history shows in a feed tells the map labels, through [tags]. `now` is the
  * phone's monotonic time and `wall` epoch time, both in milliseconds. Memory only: a feed's first read arrives read, but
@@ -93,10 +115,21 @@ class MyFeeds(
     private var goodListAt: Long? = null
     private val states = HashMap<String, FeedState>()
 
-    // By guid, as FeedPoll keeps them: the last read whatever its outcome, the last good one, and over its cap at 24 h.
+    // By guid, as FeedPoll keeps them: the last read whatever its outcome, the last good one, and the window of the last
+    // one that asked too much.
     private val lastAt = HashMap<String, Long>()
     private val goodAt = HashMap<String, Long>()
-    private val overCap = HashSet<String>()
+    private val capped = HashMap<String, Long>()
+
+    // By guid, of older reads: those asked for or under way, those asked for and not yet sent, the oldest first, and the
+    // one under way; the window of the last one that asked too much, and how many in a row failed; and why the last one
+    // left older changes out, kept after one that stepped down.
+    private val reading = HashSet<String>()
+    private val olderAsked = LinkedHashMap<String, FeedCall.History>()
+    private var olderSent: String? = null
+    private val olderCapped = HashMap<String, Long>()
+    private val olderFailed = HashMap<String, Int>()
+    private val olderWhy = HashMap<String, ReadOutcome>()
 
     // By guid: the last subscription check, TAK's last answer to one, and when a notice last named each feed (the 16
     // newest) and those it asked to read early.
@@ -108,8 +141,8 @@ class MyFeeds(
     // By guid: the feeds the first list after the start found mine, while still mine, until each has its first timeline.
     private var started: MutableSet<String>? = null
 
-    /** My feeds, as [historyDue] last found them, each with what was read of it. */
-    val feeds: List<FeedState> get() = mine.map { states[it.guid] ?: FeedState(it) }
+    /** My feeds, as [historyDue] last found them, each with what was read of it, and how its older reads stand. */
+    val feeds: List<FeedState> get() = mine.map { withOlder(states[it.guid] ?: FeedState(it)) }
 
     /**
      * TAK's last answer, by guid, on whether this device subscribes to each listed feed: what the check of my unit's
@@ -138,10 +171,15 @@ class MyFeeds(
             ?.timeline
             ?.firstAdder(uid)
 
-    /** [feed]'s timeline was shown: its rows are read. */
-    fun read(feed: ListedFeed) {
+    /** [feed]'s timeline was shown, its [rows] as they were: those are read, and none that arrived since. */
+    fun read(
+        feed: ListedFeed,
+        rows: Collection<HistoryRow>,
+    ) {
         val state = states[feed.guid] ?: return
-        states[feed.guid] = state.copy(timeline = state.timeline?.copy(unread = emptySet()))
+        val timeline = state.timeline ?: return
+        val keys = rows.mapTo(HashSet()) { it.key }
+        states[feed.guid] = state.copy(timeline = timeline.copy(unread = timeline.unread.filterTo(HashSet()) { it.key !in keys }))
     }
 
     /** Marks every change of the items [uids] read, in each of my feeds: the rows it read, for [markUnread]. */
@@ -190,9 +228,7 @@ class MyFeeds(
         directory = list
         goodListAt = now
         val guids = list.feeds.mapTo(HashSet()) { it.guid }
-        for (keys in listOf(states.keys, lastAt.keys, goodAt.keys, overCap, checkedAt.keys, answers.keys, noticed.keys, early)) {
-            keys.retainAll(guids)
-        }
+        for (keys in reads() + listOf(checkedAt.keys, answers.keys, noticed.keys)) keys.retainAll(guids)
     }
 
     /**
@@ -269,13 +305,13 @@ class MyFeeds(
         wall: Long,
     ): List<ListedFeed> {
         val list = directory ?: return emptyList()
-        noticed.values.removeAll { wall - it !in 0 until FeedHistory.MAX_SECAGO * 1_000 }
+        noticed.values.removeAll { wall - it !in 0 until NOTICED_MS }
         val named = list.feeds.filter { it.guid in noticed }.sortedByDescending { noticed[it.guid] }
         val subscribed = answers.filterValues { it }.keys
         mine = (list.mine(subscribed, local.setup, local.writable, emptySet()) + named).distinct().take(FeedPoll.MAX_ROUND)
         val guids = mine.mapTo(HashSet()) { it.guid }
         started = started?.apply { retainAll(guids) } ?: HashSet(guids)
-        for (keys in listOf(states.keys, lastAt.keys, goodAt.keys, overCap, early)) keys.retainAll(guids)
+        for (keys in reads()) keys.retainAll(guids)
         if (!FeedPoll.listFresh(goodListAt, now)) return emptyList()
         val first = FeedPoll.due(mine.filter { it.guid in early }, lastAt, FeedPoll.INBOX_MS, now)
         return (first + FeedPoll.due(mine, lastAt, interval, now)).distinct().take(FeedPoll.MAX_ROUND)
@@ -285,14 +321,16 @@ class MyFeeds(
     fun secago(
         feed: ListedFeed,
         now: Long,
-    ): Long = FeedPoll.secago(goodAt[feed.guid], feed.guid in overCap, now)
+    ): Long = FeedPoll.secago(goodAt[feed.guid], capped[feed.guid], now)
 
     /**
      * [feed]'s history read of [secago] seconds at [now] went as [read]: a page joins its timeline, with this device
      * ([self]) and the items a notice named never unread, and tells the map labels; a failure is kept beside the last
-     * timeline. A read over its cap ends the timeline, since the next read cannot reach back to it. The first page of a
-     * feed the first list after the start found mine gives what changed since ODMain [lastRan] unread. The rows the page
-     * gave.
+     * timeline. A read over its cap ends the timeline, and a page read stepped down after one that asked too much
+     * ([FeedPoll.tooMuch]) starts a new one, since neither reaches back to it; a day's read, which may have been cut to a
+     * day after a gap, holds every change only back to its own reach. A timeline that holds less than the day the reads
+     * ask for is [FeedTimeline.capped], as only a cap makes one. The first page of a feed the first list after the start
+     * found mine gives what changed since ODMain [lastRan] unread. The rows the page gave.
      */
     fun history(
         feed: ListedFeed,
@@ -305,11 +343,12 @@ class MyFeeds(
         val guid = feed.guid
         lastAt[guid] = now
         early.remove(guid)
+        val stepped = guid in capped // asked less than reaching back to the last timeline takes
         if (FeedPoll.isGood(read.outcome, secago)) {
             goodAt[guid] = now
-            overCap.remove(guid)
-        } else if (read.outcome == ReadOutcome.OVER_CAP) {
-            overCap.add(guid)
+            capped.remove(guid)
+        } else if (FeedPoll.tooMuch(read.outcome, secago, 0)) {
+            capped[guid] = secago
         }
         relist(read.outcome)
         val old = states[guid]?.timeline.takeUnless { read.outcome == ReadOutcome.OVER_CAP }
@@ -320,10 +359,106 @@ class MyFeeds(
         }
         val named = page.rows.mapNotNullTo(HashSet()) { r -> r.change.uid.takeIf { tags[it] != null } }
         val since = lastRan.takeIf { started?.remove(guid) == true }
-        states[guid] = FeedState(feed, FeedTimeline.of(old, page, secago, named, self, since, wall))
+        val timeline = FeedTimeline.of(old.takeUnless { stepped }, page, secago, named, self, since, wall, secago < FeedPoll.DAY_S)
+        states[guid] = FeedState(feed, timeline.takeIf { it.reaches(FeedPoll.DAY_S * 1_000) } ?: timeline.copy(capped = true))
         tags.listed(feed.name, page.rows, wall)
         return page.rows.size
     }
+
+    /**
+     * Asks for an older read of my feed [feed] for Timelines reaching [history] back, at [wall], as far back as
+     * [FeedPoll.older] lets, its lane reading until [older] takes how it went: whether one was due. None is where one is
+     * asked for or under way, the feed has no timeline or its last read failed, a cap cut its timeline or stepped its
+     * background reads down, so a longer read would only be cut again, no choice is left, or the read would reach no
+     * further back than the timeline holds.
+     */
+    fun askOlder(
+        feed: ListedFeed,
+        history: TimelineHistory,
+        wall: Long,
+    ): Boolean {
+        val guid = feed.guid
+        if (guid in reading || guid in capped) return false
+        val state = states[guid]?.takeIf { it.failure == null } ?: return false
+        val timeline = state.timeline?.takeUnless { it.capped } ?: return false
+        val secago = FeedPoll.older(history, olderCapped[guid])?.takeIf { wall - it * 1_000 < timeline.from } ?: return false
+        reading.add(guid)
+        olderAsked[guid] = FeedCall.History(feed, secago)
+        return true
+    }
+
+    /** The older read to send now, the one asked for first, or null while one is under way or none is asked for. */
+    fun nextOlder(): FeedCall.History? {
+        if (olderSent != null) return null
+        val call = olderAsked.values.firstOrNull() ?: return null
+        olderAsked.remove(call.feed.guid)
+        olderSent = call.feed.guid
+        return call
+    }
+
+    /** Timelines closed: the older reads asked for and not yet sent are dropped; one under way still comes in. */
+    fun dropOlder() {
+        for (guid in olderAsked.keys) reading.remove(guid)
+        olderAsked.clear()
+    }
+
+    /**
+     * [feed]'s older read of [secago] seconds at [wall], sent as [nextOlder] gave it, went as [read]: a page joins its
+     * timeline as a history read's does, the rows older than it held arriving read, and tells the map labels; any
+     * failure leaves the timeline as it was. One that asked too much ([FeedPoll.tooMuch]), over its cap or the second in
+     * a row that failed ([FeedPoll.failed]), has the next ask less. Its lane says why older changes are not shown
+     * ([FeedState.older]) until one reads as far as asked. The rows the page gave; none for a read not sent, or of a
+     * feed no longer mine. The next may then be sent.
+     */
+    fun older(
+        feed: ListedFeed,
+        read: FeedRead<HistoryPage>,
+        secago: Long,
+        self: String?,
+        wall: Long,
+    ): Int {
+        val guid = feed.guid
+        if (olderSent != guid) return 0
+        olderSent = null
+        if (!reading.remove(guid)) return 0
+        val failed = FeedPoll.failed(read.outcome, olderFailed[guid] ?: 0)
+        val down = FeedPoll.tooMuch(read.outcome, secago, failed)
+        if (down) olderCapped[guid] = secago
+        if (failed > 0 && !down) olderFailed[guid] = failed else olderFailed.remove(guid)
+        val page = read.value
+        if (page == null) {
+            olderWhy[guid] = read.outcome
+            return 0
+        }
+        if (guid !in olderCapped) olderWhy.remove(guid)
+        val state = states[guid] ?: FeedState(feed)
+        val named = page.rows.mapNotNullTo(HashSet()) { r -> r.change.uid.takeIf { tags[it] != null } }
+        states[guid] = state.copy(timeline = FeedTimeline.of(state.timeline, page, secago, named, self, null, wall))
+        tags.listed(feed.name, page.rows, wall)
+        return page.rows.size
+    }
+
+    // [state] with how its older reads stand.
+    private fun withOlder(state: FeedState): FeedState {
+        val guid = state.feed.guid
+        val reads = guid in reading
+        return if (reads || guid in olderWhy) state.copy(older = olderWhy[guid], reading = reads) else state
+    }
+
+    // What this keeps of each feed's reads, by guid.
+    private fun reads(): List<MutableSet<String>> =
+        listOf(
+            states.keys,
+            lastAt.keys,
+            goodAt.keys,
+            capped.keys,
+            early,
+            reading,
+            olderAsked.keys,
+            olderCapped.keys,
+            olderFailed.keys,
+            olderWhy.keys,
+        )
 
     // The listed feeds my unit is to follow that Data Sync does not write: only TAK can tell whether this device is in
     // one. Names compare exactly, as the check of them does.
@@ -340,5 +475,8 @@ class MyFeeds(
     private companion object {
         // The most of a list round's checks my unit's feeds to follow go first in.
         const val FOLLOW_FIRST = FeedPoll.MAX_ROUND / 2
+
+        // How long a notice makes a feed mine: a day, whatever the window a read asks for.
+        const val NOTICED_MS = 24 * 60 * 60_000L
     }
 }

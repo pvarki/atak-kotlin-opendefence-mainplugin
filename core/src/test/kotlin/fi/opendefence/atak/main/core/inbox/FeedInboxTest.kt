@@ -339,8 +339,8 @@ class FeedInboxTest {
         assertEquals(SeenKind.REMOVED, log.entries.last().kind)
         assertTrue(log.entries.all { it.read }, "a removal reads the mark")
         assertEquals(3, log.entries.size, "the feed's row is not kept")
-        tick(later + 2 + SeenLog.DAY_MS)
-        assertEquals(emptyList(), log.entries, "a day")
+        tick(later + 2 + SeenLog.KEEP_MS)
+        assertEquals(emptyList(), log.entries, "7 days")
     }
 
     @Test

@@ -10,12 +10,14 @@ import android.graphics.Color
 import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.Point
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.RippleDrawable
+import android.os.Build
 import android.os.SystemClock
 import android.text.SpannableString
 import android.text.Spanned
@@ -97,7 +99,8 @@ internal class Look(
      * [keyboard] is the window's soft input state, e.g. hidden until a field is tapped. The title is a [heading].
      *
      * Where the screen has room for its [wide] form (a phone on its side), the sheet is [wideDp] wide, without the margin
-     * above and below it; [onTurn] runs when turning the phone changes that while the sheet is open.
+     * above and below it; [onTurn] runs when turning the phone changes that while the sheet is open. A sheet [alone] on
+     * screen hides the one beneath it while it is open, so the two never look stacked, and shows it again as it closes.
      */
     fun sheet(
         content: View,
@@ -107,6 +110,7 @@ internal class Look(
         wideDp: Int = widthDp,
         top: View? = null,
         onTurn: (() -> Unit)? = null,
+        alone: Boolean = false,
         mayCancel: (() -> Boolean)? = null,
         onClose: (() -> Unit)? = null,
     ): Dialog {
@@ -164,6 +168,7 @@ internal class Look(
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
         dialog.setContentView(frame)
         // A sheet over a sheet darkens the one beneath, so only one ever looks active; closing it lifts that again.
+        val beneath = sheets.lastOrNull()?.takeIf { alone }
         open.lastOrNull()?.visibility = View.VISIBLE
         open.add(cover)
         sheets.add(dialog)
@@ -175,6 +180,8 @@ internal class Look(
                     titles.remove(dialog)
                     open.remove(cover)
                     open.lastOrNull()?.visibility = View.GONE
+                    // Back, unless it closed too: a hidden dialog is never isShowing, but its window stays until it closes.
+                    if (beneath?.window?.decorView?.isAttachedToWindow == true) beneath.show()
                     onClose?.invoke()
                     engine.busyChanged()
                 }
@@ -190,6 +197,7 @@ internal class Look(
             setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
             setDimAmount(DIM)
         }
+        beneath?.hide() // its window and its dim, until this one closes
         return dialog
     }
 
@@ -340,6 +348,12 @@ internal class Look(
             }
             if (enabled) setOnClickListener(click(onClick)) else alpha = DISABLED
         }
+
+    /** [onClick] on a tap of [view], guarded as every ODMain control's tap is: e.g. a drawn view that hit-tests its own taps. */
+    fun onTap(
+        view: View,
+        onClick: () -> Unit,
+    ) = view.setOnClickListener(click(onClick))
 
     /** Cancel, the same on every sheet and map card: outlined in red, white words. */
     fun cancel(onClick: () -> Unit): Button = chip(context.getString(R.string.cancel), onClick, Kind.CANCEL)
@@ -1337,7 +1351,8 @@ internal class Look(
      * once the pull starts, so no button fires, and nothing on a sheet sliding off takes a touch. A second finger ends a
      * pull, which springs back. A touch beside the sheet tells [onBeside], with when it went down. The sheet is [widthDp]
      * wide, or in its [wide] form [wideDp] wide and without a margin above and below, at most the window less a margin;
-     * turning the phone fits it again, and tells [onTurn] when that changes its form.
+     * it lies in the middle of the screen, as clear of a cutout on one side as of the other, whether the window begins
+     * beside the cutout or over it. Turning the phone fits it again, and tells [onTurn] when that changes its form.
      */
     private inner class SwipeFrame(
         private val sheet: View,
@@ -1359,17 +1374,66 @@ internal class Look(
         private var leaving = false // sliding off: its buttons are no longer there to tap
         private var speed: VelocityTracker? = null
         private var wide = wide(widthDp, wideDp)
+        private var outside = 0 to 0 // what [sides] gave as it last measured
+        private val at = IntArray(2)
 
         override fun onMeasure(
             widthSpec: Int,
             heightSpec: Int,
         ) {
+            val frame = MeasureSpec.getSize(widthSpec)
+            outside = sides(frame)
+            val (left, right) = outside
+            val cut = cutout()
+            val side = maxOf(left, right, cut.first, cut.second) // the same room on both sides of the screen
             (sheet.layoutParams as MarginLayoutParams).apply {
-                width = minOf(dp(if (wide) wideDp else widthDp), MeasureSpec.getSize(widthSpec) - dp(EDGES_DP))
+                width = minOf(dp(if (wide) wideDp else widthDp), frame + left + right - 2 * side - dp(EDGES_DP))
+                leftMargin = maxOf(0, right - left) / 2 // centred on the screen, not in the window
+                rightMargin = maxOf(0, left - right) / 2
                 topMargin = if (wide) 0 else dp(SCREEN_MARGIN_DP) // on its side, every bit of the height
                 bottomMargin = topMargin
             }
             super.onMeasure(widthSpec, heightSpec)
+        }
+
+        override fun onLayout(
+            changed: Boolean,
+            l: Int,
+            t: Int,
+            r: Int,
+            b: Int,
+        ) {
+            super.onLayout(changed, l, t, r, b)
+            if (sides(r - l) != outside) requestLayout() // the window moved since it measured, e.g. as the phone turned
+        }
+
+        // How far the screen reaches past the frame, [frame] pixels wide, on its left and on its right: e.g. a window that
+        // begins beside the cutout of a phone on its side, as ATAK's and so the sheet's own can.
+        private fun sides(frame: Int): Pair<Int, Int> {
+            val screen = screenWidth()
+            if (screen <= 0) return 0 to 0
+            getLocationOnScreen(at)
+            return maxOf(0, at[0]) to maxOf(0, screen - at[0] - frame)
+        }
+
+        // The whole width of the screen as the phone stands, its cutout and bars and all; 0 where it cannot be told.
+        private fun screenWidth(): Int {
+            val map = MapView.getMapView() ?: return 0
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val windows = map.context.getSystemService(WindowManager::class.java) ?: return 0
+                return windows.maximumWindowMetrics.bounds.width()
+            }
+            val size = Point()
+            @Suppress("DEPRECATION") // the window metrics it was replaced by start at API 30
+            map.display?.getRealSize(size)
+            return size.x
+        }
+
+        // How far a cutout reaches in from the frame's left and right edges: a window that lies over it.
+        private fun cutout(): Pair<Int, Int> {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return 0 to 0
+            val cut = rootWindowInsets?.displayCutout ?: return 0 to 0
+            return cut.safeInsetLeft to cut.safeInsetRight
         }
 
         override fun onConfigurationChanged(changed: Configuration?) {
@@ -1515,13 +1579,13 @@ internal class Look(
 
     companion object {
         // iOS dark mode: background, secondary and tertiary fills, labels and system blue.
-        private val SHEET = Color.rgb(0x1C, 0x1C, 0x1E)
-        private val SURFACE = Color.rgb(0x2C, 0x2C, 0x2E)
-        private val HAIRLINE = Color.rgb(0x3A, 0x3A, 0x3C)
+        val SHEET = Color.rgb(0x1C, 0x1C, 0x1E)
+        val SURFACE = Color.rgb(0x2C, 0x2C, 0x2E)
+        val HAIRLINE = Color.rgb(0x3A, 0x3A, 0x3C)
         private val RAISED = Color.rgb(0x3A, 0x3A, 0x3C)
-        private val RIPPLE = Color.argb(0x40, 0xFF, 0xFF, 0xFF)
+        val RIPPLE = Color.argb(0x40, 0xFF, 0xFF, 0xFF)
         private val TEXT = Color.WHITE
-        private val MEDIUM = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        val MEDIUM: Typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         private const val DIM = 0.45f
         private const val DISABLED = 0.35f
         private const val ICON_BOX_PERCENT = 135 // room for the size mark above the frame

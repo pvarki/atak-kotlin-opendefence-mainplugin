@@ -9,6 +9,7 @@ import fi.opendefence.atak.main.core.bar.BarLayout
 import fi.opendefence.atak.main.core.config.Setup
 import fi.opendefence.atak.main.core.inbox.AlertPrefs
 import fi.opendefence.atak.main.core.inbox.InboxPrefs
+import fi.opendefence.atak.main.core.inbox.TimelineHistory
 import fi.opendefence.atak.main.core.item.isMarkName
 import fi.opendefence.atak.main.core.orbat.Orbat
 import fi.opendefence.atak.main.core.orbat.Template
@@ -164,6 +165,16 @@ internal class Settings(
         edit.apply()
     }
 
+    /** The Timelines lanes unfolded on this device, as `:core`'s LaneFolds writes them; never sent anywhere. */
+    fun timelineOpen(): String? = string(TIMELINE_OPEN)
+
+    fun setTimelineOpen(text: String) = prefs.edit().putString(TIMELINE_OPEN, text).apply()
+
+    /** How far back Timelines reach and read: this device's own choice, never an admin key. */
+    fun timelineHistory(): TimelineHistory = TimelineHistory.parse(string(TIMELINE_HISTORY))
+
+    fun setTimelineHistory(history: TimelineHistory) = prefs.edit().putString(TIMELINE_HISTORY, history.text).apply()
+
     /** The marks read on this device, as `:core`'s ReadSet writes them; never sent anywhere. */
     fun inboxRead(): String? = string(INBOX_READ)
 
@@ -252,6 +263,8 @@ internal class Settings(
         const val INBOX_ON_TOOLBAR = "${LOCAL}inbox_on_toolbar" // not inbox_pinned: earlier builds set that on a full toolbar too
         const val MY_MARKS = "${LOCAL}my_marks"
         const val LAST_USED = "${LOCAL}send_last"
+        const val TIMELINE_OPEN = "${LOCAL}timeline_open"
+        const val TIMELINE_HISTORY = "${LOCAL}timeline_history"
 
         // ATAK's own preference, and the role ATAK reads it as when unset.
         const val ATAK_ROLE = "atakRoleType"

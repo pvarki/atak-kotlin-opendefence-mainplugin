@@ -149,7 +149,7 @@ repos:
       # "/..." path literals, after TakHttpClient's https://host:port/Marti base, are isAdmin, the odmain-setup profile
       # and the three feed reads:
       # GET /Marti/api/missions?passwordProtected=false&defaultRole=true&tool=public,
-      # GET /Marti/api/missions/guid/{uuid}/changes?squashed=false&secago={1..86400} and
+      # GET /Marti/api/missions/guid/{uuid}/changes?squashed=false&secago={1..604800} and
       # GET /Marti/api/missions/guid/{uuid}/subscriptions.
       - id: tak-server-calls-fixed
         name: TakServerCalls keeps to its fixed calls

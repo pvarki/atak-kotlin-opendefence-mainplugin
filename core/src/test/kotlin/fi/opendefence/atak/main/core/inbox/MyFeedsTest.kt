@@ -11,6 +11,7 @@ import fi.opendefence.atak.main.core.send.FeedRead
 import fi.opendefence.atak.main.core.send.FeedTags
 import fi.opendefence.atak.main.core.send.HistoryPage
 import fi.opendefence.atak.main.core.send.HistoryRow
+import fi.opendefence.atak.main.core.send.ListedFeed
 import fi.opendefence.atak.main.core.send.ReadOutcome
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -26,6 +27,7 @@ class MyFeedsTest {
     private val day = 24 * 60 * minute
     private val tags = FeedTags()
     private val none = LocalFeeds(emptyList(), emptyList())
+    private val week = TimelineHistory.WEEK
 
     private fun list(vararg names: String) =
         FeedRead(
@@ -77,7 +79,7 @@ class MyFeedsTest {
         val feeds = subscribed()
         val recon = feeds.due().single()
         assertEquals(listOf("RECON"), feeds.names())
-        assertEquals(FeedHistory.MAX_SECAGO, feeds.secago(recon, now))
+        assertEquals(FeedPoll.DAY_S, feeds.secago(recon, now), "a day, never more in the background")
         assertEquals(LabelStatus.Local, tags.status("odmain-1"))
         assertEquals(1, feeds.history(recon, page(row("odmain-1", wall - minute)), FeedHistory.MAX_SECAGO, "ANDROID-me", now, wall))
         assertEquals(LabelStatus.InFeed("RECON"), tags.status("odmain-1"))
@@ -235,11 +237,61 @@ class MyFeedsTest {
     fun `past its cap a read asks an hour next, and past it at an hour gives the gap up`() {
         val feeds = subscribed()
         val recon = feeds.due().single()
-        feeds.history(recon, FeedRead(ReadOutcome.OVER_CAP), FeedHistory.MAX_SECAGO, null, now, wall)
-        assertEquals(FeedPoll.HOUR_S, feeds.secago(recon, now + 1))
+        feeds.history(recon, FeedRead(ReadOutcome.OVER_CAP), FeedPoll.DAY_S, null, now, wall)
+        assertEquals(FeedPoll.HOUR_S, feeds.secago(recon, now + 1), "a day over the cap: an hour")
         feeds.history(recon, FeedRead(ReadOutcome.OVER_CAP), FeedPoll.HOUR_S, null, now + 1, wall)
         assertEquals(61L, feeds.secago(recon, now + 2))
         assertEquals(ReadOutcome.OVER_CAP, feeds.feeds.single().failure)
+    }
+
+    @Test
+    fun `an hour's read after a cap holds that hour alone, and says a cap left older changes out`() {
+        val feeds = subscribed()
+        val recon = feeds.due().single()
+        feeds.history(recon, FeedRead(ReadOutcome.OVER_CAP), FeedPoll.DAY_S, null, now, wall)
+        feeds.history(recon, page(row("odmain-1", wall - minute)), FeedPoll.HOUR_S, null, now + minute, wall + minute)
+        val state = feeds.feeds.single()
+        assertEquals(wall + minute - 60 * minute, state.timeline?.from)
+        assertEquals(true, state.timeline?.capped, "a cap left older changes out")
+        assertEquals(TimelineLine.CAPPED, state.line(true, TimelineHistory.DAY))
+        assertEquals(60L + 60L, feeds.secago(recon, now + 2 * minute), "back to it, as after any good read")
+        feeds.history(recon, page(), 120, null, now + 2 * minute, wall + 2 * minute)
+        assertEquals(
+            true,
+            feeds.feeds
+                .single()
+                .timeline
+                ?.capped,
+            "and goes on saying so",
+        )
+    }
+
+    @Test
+    fun `after days offline, a day's read never claims the gap before it`() {
+        val feeds = subscribed()
+        val recon = feeds.due().single()
+        feeds.history(recon, page(row("odmain-1", wall - minute)), FeedPoll.DAY_S, null, now, wall)
+        val back = now + 3 * day // offline for 3 days
+        assertEquals(FeedPoll.DAY_S, feeds.secago(recon, back), "a day at most")
+        val later = wall + 3 * day
+        feeds.history(recon, page(row("odmain-2", later - minute)), FeedPoll.DAY_S, null, back, later)
+        val timeline = feeds.feeds.single().timeline
+        assertEquals(listOf("odmain-2"), timeline?.rows?.map { it.change.uid })
+        assertEquals(later - day, timeline?.from)
+        assertEquals(false, timeline?.capped, "no cap: Timelines may read further back")
+        assertEquals(setOf("odmain-2"), feeds.unread())
+    }
+
+    @Test
+    fun `a read with no answer asks a day again, and a good read ends the run`() {
+        val feeds = subscribed()
+        val recon = feeds.due().single()
+        feeds.history(recon, FeedRead(ReadOutcome.NO_ANSWER), FeedPoll.DAY_S, null, now, wall)
+        feeds.history(recon, FeedRead(ReadOutcome.NO_ANSWER), FeedPoll.DAY_S, null, now + 1, wall)
+        feeds.history(recon, FeedRead(ReadOutcome.NO_ANSWER), FeedPoll.DAY_S, null, now + 2, wall)
+        assertEquals(FeedPoll.DAY_S, feeds.secago(recon, now + 3), "a day, as before")
+        feeds.history(recon, page(), FeedPoll.DAY_S, null, now + 3, wall)
+        assertEquals(61L, feeds.secago(recon, now + 4))
     }
 
     @Test
@@ -249,8 +301,8 @@ class MyFeedsTest {
 
         fun timeline() = feeds.feeds.single().timeline
 
-        feeds.history(recon, page(row("odmain-1", wall - minute)), FeedHistory.MAX_SECAGO, null, now, wall)
-        assertEquals(true, timeline()?.whole)
+        feeds.history(recon, page(row("odmain-1", wall - minute)), FeedPoll.DAY_S, null, now, wall)
+        assertEquals(false, timeline()?.capped)
         feeds.history(recon, FeedRead(ReadOutcome.NO_ANSWER), 180, null, now + 2 * minute, wall + 2 * minute)
         assertEquals(1, timeline()?.rows?.size, "a failure keeps it")
         feeds.history(recon, FeedRead(ReadOutcome.OVER_CAP), 300, null, now + 4 * minute, wall + 4 * minute)
@@ -260,6 +312,7 @@ class MyFeedsTest {
         val timeline = timeline()
         assertEquals(listOf("odmain-2"), timeline?.rows?.map { it.change.uid })
         assertEquals(later - 60 * minute, timeline?.from)
+        assertEquals(true, timeline?.capped)
         assertEquals(emptySet(), timeline?.unread, "it starts read, as a first read does")
     }
 
@@ -280,6 +333,8 @@ class MyFeedsTest {
         assertEquals(listOf(patrol), feeds.due(at = now + minute))
         feeds.history(patrol, page(), 61, null, now + minute, wall)
         assertEquals(emptyList(), feeds.due(at = now + minute + 1), "read once")
+        feeds.due(at = now + minute + 1, wallAt = wall + day - 1)
+        assertEquals(listOf("RECON", "PATROL"), feeds.names(), "a day, whatever a read's window")
         feeds.due(at = now + minute + 1, wallAt = wall + day)
         assertEquals(listOf("RECON"), feeds.names(), "a day later")
     }
@@ -302,7 +357,7 @@ class MyFeedsTest {
         assertTrue(feeds.noticed(server, "F04", wall - 400))
         val f04 = feeds.historyDue(local, FeedPoll.POLL_MS, now + minute, wall).single()
         assertEquals("F04", f04.name)
-        assertEquals(FeedHistory.MAX_SECAGO, feeds.secago(f04, now + minute), "what was read of it went with it")
+        assertEquals(FeedPoll.DAY_S, feeds.secago(f04, now + minute), "what was read of it went with it")
         assertNull(feeds.feeds.single { it.feed.name == "F04" }.timeline)
     }
 
@@ -376,8 +431,8 @@ class MyFeedsTest {
     fun `a timeline shown is read, and says how its last read went`() {
         val feeds = subscribed()
         val recon = feeds.due().single()
-        assertEquals(TimelineLine.NOT_AVAILABLE, feeds.feeds.single().line(true), "not read yet")
-        assertEquals(TimelineLine.OFFLINE, feeds.feeds.single().line(false))
+        assertEquals(TimelineLine.NOT_AVAILABLE, feeds.feeds.single().line(true, week), "not read yet")
+        assertEquals(TimelineLine.OFFLINE, feeds.feeds.single().line(false, week))
         feeds.history(recon, page(row("odmain-1", wall - minute)), FeedHistory.MAX_SECAGO, null, now, wall)
         feeds.history(recon, page(row("odmain-2", wall)), 61, null, now + 2 * minute, wall + 2 * minute)
         assertEquals(
@@ -389,8 +444,24 @@ class MyFeedsTest {
                 ?.size,
         )
         assertEquals(setOf("odmain-2"), feeds.unread(), "by uid")
-        assertEquals(TimelineLine.LAST_24_H, feeds.feeds.single().line(true))
-        feeds.read(recon)
+        assertEquals(TimelineLine.WHOLE, feeds.feeds.single().line(true, week))
+        val shown =
+            feeds.feeds
+                .single()
+                .timeline
+                ?.rows
+                .orEmpty()
+        feeds.history(recon, page(row("odmain-3", wall + 3 * minute)), 61, null, now + 3 * minute, wall + 3 * minute)
+        feeds.read(recon, shown)
+        assertEquals(setOf("odmain-3"), feeds.unread(), "it arrived after the lane was shown")
+        feeds.read(
+            recon,
+            feeds.feeds
+                .single()
+                .timeline
+                ?.rows
+                .orEmpty(),
+        )
         assertEquals(emptySet(), feeds.unread())
         assertEquals(
             emptySet(),
@@ -400,7 +471,7 @@ class MyFeedsTest {
                 ?.unread,
         )
         assertEquals(
-            2,
+            3,
             feeds.feeds
                 .single()
                 .timeline
@@ -410,10 +481,10 @@ class MyFeedsTest {
         val lines =
             listOf(ReadOutcome.NO_ANSWER, ReadOutcome.NO_SERVER, ReadOutcome.REFUSED, ReadOutcome.OVER_CAP).map {
                 feeds.history(recon, FeedRead(it), 61, null, now + 4 * minute, wall)
-                feeds.feeds.single().line(true)
+                feeds.feeds.single().line(true, week)
             }
         assertEquals(List(4) { TimelineLine.NOT_AVAILABLE }, lines, "offline only as ATAK shows it")
-        assertEquals(TimelineLine.OFFLINE, feeds.feeds.single().line(false))
+        assertEquals(TimelineLine.OFFLINE, feeds.feeds.single().line(false, week))
         feeds.history(
             recon,
             page(row("odmain-3", wall + 100 * minute)),
@@ -422,9 +493,213 @@ class MyFeedsTest {
             now + 2 * 60 * minute,
             wall + 2 * 60 * minute,
         )
-        assertEquals(TimelineLine.SINCE, feeds.feeds.single().line(true), "an hour read after its cap, past a stretch unread")
-        feeds.read(feeds.others.single())
+        assertEquals(TimelineLine.CAPPED, feeds.feeds.single().line(true, week), "an hour read after its cap, past a stretch unread")
+        feeds.read(feeds.others.single(), emptyList())
         assertEquals(listOf("RECON"), feeds.names(), "a feed not mine has nothing to read")
+    }
+
+    // RECON mine, its first background read of a day in: one row a minute old.
+    private fun readDay(): Pair<MyFeeds, ListedFeed> {
+        val feeds = subscribed()
+        val recon = feeds.due().single()
+        feeds.history(recon, page(row("odmain-1", wall - minute)), FeedPoll.DAY_S, null, now, wall)
+        return feeds to recon
+    }
+
+    private fun MyFeeds.line(history: TimelineHistory = week) = feeds.single().line(true, history)
+
+    // An older read of [feed] asked for and sent at once, as with none under way: how far back it asks.
+    private fun MyFeeds.begin(
+        feed: ListedFeed,
+        history: TimelineHistory,
+        at: Long,
+    ): Long? = if (askOlder(feed, history, at)) nextOlder()?.also { assertEquals(feed, it.feed) }?.secago else null
+
+    // RECON and PATROL mine, each with its first background read of a day in.
+    private fun readTwo(): Triple<MyFeeds, ListedFeed, ListedFeed> {
+        val feeds = MyFeeds(tags)
+        feeds.listed(list("RECON", "PATROL"), now)
+        feeds.checksDue(none).forEach { feeds.checked(it, FeedRead(ReadOutcome.OK, true), now) }
+        val due = feeds.due()
+        for (f in due) feeds.history(f, page(row("odmain-${f.name}", wall - minute)), FeedPoll.DAY_S, null, now, wall)
+        return Triple(feeds, due.single { it.name == "RECON" }, due.single { it.name == "PATROL" })
+    }
+
+    private fun MyFeeds.reading() = feeds.filter { it.reading }.map { it.feed.name }.toSet()
+
+    @Test
+    fun `older reads go one at a time, the next once the last is in`() {
+        val (feeds, recon, patrol) = readTwo()
+        assertTrue(feeds.askOlder(recon, week, wall))
+        assertTrue(feeds.askOlder(patrol, week, wall))
+        assertFalse(feeds.askOlder(patrol, week, wall), "asked already")
+        assertEquals(setOf("RECON", "PATROL"), feeds.reading(), "each lane says it reads")
+        val first = feeds.nextOlder()
+        assertEquals(recon, first?.feed, "the one asked for first")
+        assertEquals(week.seconds, first?.secago)
+        assertNull(feeds.nextOlder(), "PATROL waits while RECON's is under way")
+        assertEquals(0, feeds.older(patrol, page(row("odmain-p", wall - 2 * day)), week.seconds, null, wall), "not sent")
+        assertNull(feeds.nextOlder(), "still RECON's")
+        assertEquals(1, feeds.older(recon, page(row("odmain-r", wall - 2 * day)), week.seconds, null, wall + 1))
+        assertEquals(setOf("PATROL"), feeds.reading())
+        val second = feeds.nextOlder()
+        assertEquals(patrol, second?.feed, "begins once RECON's is in")
+        assertNull(feeds.nextOlder())
+        feeds.older(patrol, FeedRead(ReadOutcome.NO_ANSWER), week.seconds, null, wall + 2)
+        assertEquals(emptySet(), feeds.reading())
+        assertNull(feeds.nextOlder(), "none left")
+    }
+
+    @Test
+    fun `the older reads not yet sent drop as Timelines close, and one under way still comes in`() {
+        val (feeds, recon, patrol) = readTwo()
+        feeds.askOlder(recon, week, wall)
+        feeds.askOlder(patrol, week, wall)
+        assertEquals(recon, feeds.nextOlder()?.feed)
+        feeds.dropOlder()
+        assertEquals(setOf("RECON"), feeds.reading(), "PATROL's dropped")
+        assertNull(feeds.nextOlder())
+        assertEquals(1, feeds.older(recon, page(row("odmain-r", wall - 2 * day)), week.seconds, null, wall + 1))
+        assertNull(feeds.nextOlder(), "PATROL's was never sent")
+        assertTrue(feeds.askOlder(patrol, week, wall + 2), "asked again as Timelines open again")
+        assertEquals(patrol, feeds.nextOlder()?.feed)
+        feeds.listed(list("RECON"), now + minute)
+        assertEquals(0, feeds.older(patrol, page(row("odmain-p", wall)), week.seconds, null, wall + 3), "no longer mine")
+        assertFalse(feeds.askOlder(recon, week, wall + 4), "RECON holds the 7 days")
+    }
+
+    @Test
+    fun `a lane reads its older history once, as far as Timeline history lets, the older rows read`() {
+        val (feeds, recon) = readDay()
+        assertEquals(TimelineLine.RECENT, feeds.line(), "the background day, until a lane asks")
+        assertEquals(TimelineLine.WHOLE, feeds.line(TimelineHistory.DAY))
+        assertNull(feeds.begin(recon, TimelineHistory.DAY, wall), "24 hours: never past the background reads")
+        assertEquals(TimelineHistory.THREE_DAYS.seconds, feeds.begin(recon, TimelineHistory.THREE_DAYS, wall))
+        assertEquals(TimelineLine.READING, feeds.line())
+        assertTrue(feeds.feeds.single().reading)
+        assertNull(feeds.begin(recon, week, wall), "one at a time")
+        val old = row("odmain-old", wall - 2 * day)
+        assertEquals(2, feeds.older(recon, page(row("odmain-new", wall + 1_000), old), 259_200, null, wall + 2_000))
+        assertEquals(TimelineLine.WHOLE, feeds.line(TimelineHistory.THREE_DAYS))
+        assertEquals(TimelineLine.RECENT, feeds.line(), "3 days of the 7")
+        assertEquals(setOf("odmain-new"), feeds.unread(), "a change since the day's read is news; the older are history")
+        assertEquals(LabelStatus.InFeed("RECON"), tags.status("odmain-old"), "it tells the map labels")
+        assertEquals(week.seconds, feeds.begin(recon, week, wall + 3_000), "the 7 days reach further back")
+        assertEquals(1, feeds.older(recon, page(row("odmain-6d", wall - 6 * day)), week.seconds, null, wall + 4_000))
+        assertEquals(TimelineLine.WHOLE, feeds.line())
+        assertNull(feeds.begin(recon, week, wall + 5_000), "it holds the 7 days")
+        feeds.history(recon, page(), 120, null, now + 2 * minute, wall + 2 * minute)
+        assertEquals(TimelineLine.WHOLE, feeds.line(), "the background reads keep them")
+        assertEquals(0, feeds.older(recon, page(), week.seconds, null, wall), "a read not begun is dropped")
+    }
+
+    @Test
+    fun `a quiet feed's lane reads back while Timeline history reaches past what it holds`() {
+        val feeds = subscribed()
+        val recon = feeds.due().single()
+        assertFalse(feeds.feeds.single().readsBack(week), "no timeline: nothing to read back from")
+        feeds.history(recon, page(), FeedPoll.DAY_S, null, now, wall)
+        assertEquals(TimelineLine.RECENT, feeds.line(), "a day with no change")
+        assertTrue(feeds.feeds.single().readsBack(week))
+        assertTrue(feeds.feeds.single().readsBack(TimelineHistory.THREE_DAYS))
+        assertFalse(feeds.feeds.single().readsBack(TimelineHistory.DAY), "24 hours: the background reads' day")
+        assertEquals(week.seconds, feeds.begin(recon, week, wall + 1), "unfolded, it asks as any lane does")
+        assertTrue(feeds.feeds.single().readsBack(week), "while it reads")
+        assertEquals(0, feeds.older(recon, page(), week.seconds, null, wall + 2))
+        assertFalse(feeds.feeds.single().readsBack(week), "no change in all of it")
+        assertEquals(TimelineLine.WHOLE, feeds.line())
+        feeds.history(recon, FeedRead(ReadOutcome.NO_ANSWER), FeedPoll.DAY_S, null, now + 2 * minute, wall + 2 * minute)
+        assertFalse(feeds.feeds.single().readsBack(week), "a failure keeps what was held")
+    }
+
+    @Test
+    fun `an older read over its cap keeps the day, steps down to 3 days, then reads no further`() {
+        val (feeds, recon) = readDay()
+        assertEquals(week.seconds, feeds.begin(recon, week, wall))
+        assertEquals(0, feeds.older(recon, FeedRead(ReadOutcome.OVER_CAP), week.seconds, null, wall + 1))
+        val state = feeds.feeds.single()
+        assertEquals(1, state.timeline?.rows?.size, "the day kept")
+        assertNull(state.failure, "the background reads are fine")
+        assertEquals(ReadOutcome.OVER_CAP, state.older)
+        assertEquals(TimelineLine.CAPPED, feeds.line())
+        assertEquals(259_200L, feeds.begin(recon, week, wall + 2), "the next asks 3 days")
+        feeds.older(recon, page(row("odmain-2d", wall - 2 * day)), 259_200, null, wall + 3)
+        assertEquals(TimelineLine.CAPPED, feeds.line(), "3 days of the 7: older not shown, for the cap")
+        assertEquals(ReadOutcome.OVER_CAP, feeds.feeds.single().older)
+        assertEquals(TimelineLine.WHOLE, feeds.line(TimelineHistory.THREE_DAYS))
+        assertNull(feeds.begin(recon, week, wall + 4), "3 days held, and 7 over the cap")
+        val (other, again) = readDay()
+        other.begin(again, week, wall)
+        other.older(again, FeedRead(ReadOutcome.OVER_CAP), week.seconds, null, wall)
+        other.begin(again, week, wall)
+        other.older(again, FeedRead(ReadOutcome.OVER_CAP), 259_200, null, wall)
+        assertNull(other.begin(again, week, wall + 1), "3 days over it too: none")
+    }
+
+    @Test
+    fun `an older read that fails leaves the day, and twice in a row steps down, whatever the failure`() {
+        val (feeds, recon) = readDay()
+        feeds.begin(recon, week, wall)
+        feeds.older(recon, FeedRead(ReadOutcome.NO_ANSWER), week.seconds, null, wall)
+        assertEquals(TimelineLine.CAPPED, feeds.line(), "older changes not shown")
+        assertEquals(ReadOutcome.NO_ANSWER, feeds.feeds.single().older)
+        assertEquals(week.seconds, feeds.begin(recon, week, wall + 1), "once may be a lost link")
+        feeds.older(recon, FeedRead(ReadOutcome.MALFORMED), week.seconds, null, wall + 1)
+        assertEquals(259_200L, feeds.begin(recon, week, wall + 2), "no answer, then TAK's empty 200: 3 days")
+        feeds.older(recon, FeedRead(ReadOutcome.MALFORMED), 259_200, null, wall + 2)
+        assertEquals(ReadOutcome.MALFORMED, feeds.feeds.single().older)
+        assertEquals(259_200L, feeds.begin(recon, week, wall + 3), "a step down starts a new run")
+        feeds.older(recon, FeedRead(ReadOutcome.FAILED), 259_200, null, wall + 3)
+        assertNull(feeds.begin(recon, week, wall + 4), "3 days failed twice: none")
+        for (failure in listOf(ReadOutcome.MALFORMED, ReadOutcome.FAILED, ReadOutcome.REFUSED)) {
+            val (other, again) = readDay()
+            other.begin(again, week, wall)
+            other.older(again, FeedRead(failure), week.seconds, null, wall)
+            assertEquals(week.seconds, other.begin(again, week, wall + 1), "$failure once asks the same next time")
+            other.older(again, FeedRead(failure), week.seconds, null, wall + 1)
+            assertEquals(259_200L, other.begin(again, week, wall + 2), "$failure twice: 3 days")
+        }
+        val (other, again) = readDay()
+        other.begin(again, week, wall)
+        other.older(again, FeedRead(ReadOutcome.FAILED), week.seconds, null, wall)
+        other.begin(again, week, wall + 1)
+        other.older(again, FeedRead(ReadOutcome.NO_SERVER), week.seconds, null, wall + 1)
+        assertEquals(week.seconds, other.begin(again, week, wall + 2), "no server asked TAK nothing")
+        other.older(again, page(), week.seconds, null, wall + 2)
+        assertNull(other.feeds.single().older, "a read as far as asked says nothing")
+        assertEquals(TimelineLine.WHOLE, other.line())
+        val (good, third) = readDay()
+        good.begin(third, TimelineHistory.THREE_DAYS, wall)
+        good.older(third, FeedRead(ReadOutcome.FAILED), 259_200, null, wall)
+        good.begin(third, TimelineHistory.THREE_DAYS, wall + 1)
+        good.older(third, page(), 259_200, null, wall + 1)
+        assertEquals(week.seconds, good.begin(third, week, wall + 2), "a good read ends the run")
+        good.older(third, FeedRead(ReadOutcome.FAILED), week.seconds, null, wall + 2)
+        assertEquals(week.seconds, good.begin(third, week, wall + 3))
+    }
+
+    @Test
+    fun `no older read where it cannot help`() {
+        val feeds = subscribed()
+        val recon = feeds.due().single()
+        assertNull(feeds.begin(recon, week, wall), "no timeline yet")
+        feeds.history(recon, FeedRead(ReadOutcome.OVER_CAP), FeedPoll.DAY_S, null, now, wall)
+        assertNull(feeds.begin(recon, week, wall), "the day over its cap")
+        feeds.history(recon, page(row("odmain-1", wall)), FeedPoll.HOUR_S, null, now + minute, wall + minute)
+        assertNull(feeds.begin(recon, week, wall + minute), "an hour after a cap: a longer read would be cut again")
+        val (failed, second) = readDay()
+        failed.history(second, FeedRead(ReadOutcome.NO_ANSWER), 120, null, now + 2 * minute, wall)
+        assertNull(failed.begin(second, week, wall), "its last read failed")
+        val (cut, third) = readDay()
+        cut.begin(third, week, wall)
+        val more = HistoryPage(listOf(row("odmain-2", wall - 2 * day)), emptyList(), 0, 0, notRead = 40)
+        cut.older(third, FeedRead(ReadOutcome.OK, more), week.seconds, null, wall)
+        assertEquals(TimelineLine.CAPPED, cut.line(), "TAK had more in 7 days than a read takes")
+        assertNull(cut.begin(third, week, wall + 1), "a shorter read would give the same rows")
+        val (gone, fourth) = readDay()
+        gone.begin(fourth, week, wall)
+        gone.listed(list("PATROL"), now + minute)
+        assertEquals(0, gone.older(fourth, page(row("odmain-3", wall)), week.seconds, null, wall), "no longer mine")
     }
 
     @Test
@@ -454,15 +729,20 @@ class MyFeedsTest {
     @Test
     fun `a feed not mine read once on a tap is all read, or says why not`() {
         val patrol = list("PATROL").value!!.feeds.single()
-        val read = FeedState.once(patrol, page(row("odmain-1", wall - minute)), wall)
+        val read = FeedState.once(patrol, page(row("odmain-1", wall - minute)), TimelineHistory.THREE_DAYS.seconds, wall)
         assertEquals(1, read.timeline?.rows?.size)
         assertEquals(emptySet(), read.timeline?.unread)
         assertEquals(wall, read.timeline?.asOf)
+        assertEquals(wall - 3 * day, read.timeline?.from, "as far back as Timelines reach")
         assertNull(read.failure)
-        assertEquals(TimelineLine.LAST_24_H, read.line(true))
-        val failed = FeedState.once(patrol, FeedRead(ReadOutcome.NOT_FOUND), wall)
+        assertEquals(TimelineLine.WHOLE, read.line(true, TimelineHistory.THREE_DAYS))
+        val failed = FeedState.once(patrol, FeedRead(ReadOutcome.NOT_FOUND), FeedHistory.MAX_SECAGO, wall)
         assertNull(failed.timeline)
         assertEquals(ReadOutcome.NOT_FOUND, failed.failure)
-        assertEquals(TimelineLine.NOT_AVAILABLE, failed.line(true))
+        assertEquals(TimelineLine.NOT_AVAILABLE, failed.line(true, week))
+        val more = HistoryPage(listOf(row("odmain-2", wall - 2 * day)), emptyList(), 0, 0, notRead = 40)
+        val capped = FeedState.once(patrol, FeedRead(ReadOutcome.OK, more), FeedHistory.MAX_SECAGO, wall)
+        assertEquals(TimelineLine.CAPPED, capped.line(true, week), "TAK had more than a read takes: older changes not shown")
+        assertEquals(wall - 2 * day, capped.timeline?.from)
     }
 }

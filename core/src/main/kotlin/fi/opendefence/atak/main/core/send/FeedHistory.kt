@@ -100,20 +100,20 @@ object FeedHistory {
     /** The rows read of one answer, the newest: TAK sends the newest first. */
     const val MAX_ROWS = 500
 
-    /** The most seconds back a read asks for: 24 h. TAK reads 0 or less as the whole history. */
-    const val MAX_SECAGO = 86_400L
+    /** The most seconds back a read asks for: 7 days. TAK reads 0 or less as the whole history. */
+    const val MAX_SECAGO = 604_800L
     private const val AHEAD_MS = 60 * 60_000L
-    private const val BEHIND_MS = 25 * 60 * 60_000L
+    private const val BEHIND_MS = MAX_SECAGO * 1_000 + AHEAD_MS // the longest read and an hour
     private const val MAX_TEXT = 64
 
     /**
      * The page that [facts], the first rows of [total], give for [feed] at [now], epoch milliseconds. A row adds or
      * removes an item by its uid, or a file, with no uid, whose time goes in [HistoryPage.files]. A malformed item or
-     * creator uid or time, another change type, a row naming both an item and a file, a time more than an hour ahead
-     * of [now] or more than 25 h before it, or a removal with no details, which anyone in the feed's groups can write
-     * for any uid, skips the row; a row naming another feed's guid or name is
-     * [HistoryPage.foreign]. A details type, callsign or location that fails its check is left out, and the row stays.
-     * A row whose [HistoryRow.key] came before is dropped.
+     * creator uid or time, another change type, a row naming both an item and a file, a time more than an hour ahead of
+     * [now] or more than [MAX_SECAGO] and an hour before it, or a removal with no details, which anyone in the feed's
+     * groups can write for any uid, skips the row; a row naming another feed's guid or name is [HistoryPage.foreign]. A
+     * details type, callsign or location that fails its check is left out, and the row stays. A row whose
+     * [HistoryRow.key] came before is dropped.
      */
     fun page(
         feed: ListedFeed,
