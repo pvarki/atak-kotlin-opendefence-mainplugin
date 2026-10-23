@@ -653,6 +653,18 @@ class TimelineAxisTest {
     }
 
     @Test
+    fun `zoomed out to the week, each day keeps its weekday while it ends before the next day change`() {
+        // 113 px a day: Mon and Wed, 72 and 75 wide, end 22 px after their midnights' and before the next; Today does not.
+        val week = List(7) { 247f + 113f * it }
+        val names =
+            listOf(listOf(60f, 30f), listOf(63f, 30f), listOf(72f, 30f), listOf(59f, 30f), listOf(75f, 30f), listOf(65f, 30f)) +
+                listOf(listOf(150f, 42f, 30f), listOf(105f, 65f, 30f))
+        val words = TimelineAxis.dayNames(week, names, 113f, null, 1_000f, 76f, 1_040f, 0f, 1_040f, pad = 8f, gap = 22f)
+        assertEquals(listOf(0, 0, 0, 0, 0, 0, 1, 1), words.names, "every weekday; Fri for Yesterday and Sat for Today")
+        assertTrue(words.shown.all { it }, "${words.words}")
+    }
+
+    @Test
     fun `words name a day by nothing today, yesterday, its weekday, and a week back as last week's`() {
         assertEquals(DayWord.NONE, AxisDay(0, 5).word())
         assertEquals(DayWord.TODAY, AxisDay(0, 5).word(today = true))

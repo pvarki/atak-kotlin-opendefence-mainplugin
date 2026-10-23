@@ -1,3 +1,5 @@
+android/animation/ValueAnimator
+android/animation/ValueAnimator.areAnimatorsEnabled
 android/app/Dialog
 android/app/Dialog.<init>
 android/app/Dialog.cancel
@@ -84,6 +86,7 @@ android/graphics/Paint.getStrokeWidth
 android/graphics/Paint.getTextSize
 android/graphics/Paint.measureText
 android/graphics/Paint.set
+android/graphics/Paint.setAlpha
 android/graphics/Paint.setColor
 android/graphics/Paint.setFakeBoldText
 android/graphics/Paint.setPathEffect
@@ -310,6 +313,7 @@ android/view/ViewGroup.getRootView
 android/view/ViewGroup.getScrollX
 android/view/ViewGroup.getScrollY
 android/view/ViewGroup.getWidth
+android/view/ViewGroup.indexOfChild
 android/view/ViewGroup.removeView
 android/view/ViewParent
 android/view/ViewParent.getParent

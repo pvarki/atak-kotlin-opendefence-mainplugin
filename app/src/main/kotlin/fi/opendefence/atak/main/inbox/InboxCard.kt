@@ -53,14 +53,14 @@ import com.atakmap.android.maps.Shape as MapShape
  * would not fit the map, its row's words and what is under them scroll under its ✕ and its chips stay. Once the card is
  * in place, the map flies to the item and zooms so it, or its whole shape, fills a sensible part of the map clear of
  * the card ([MapFit]); one only my feeds' history holds by where that history last put it, and Show where flies back
- * there; one gone leaves the map where it is. An alert's item keeps me in view where I am near it. ‹ Back goes to the
- * view I had before the first jump, Next to the next unread item of any kind ([UnreadOrder]), in fixed places; a chip
- * that does not apply leaves its gap. Below them, a feed item still in its feed offers Data Sync's timeline at it,
- * where Data Sync is loaded, never on developer ATAK. It stays until ✕, Back, Next or another fly, never closing on a
- * pan, a map tap or a timeout, and ignores taps for its first half second after it appears or changes. A family
- * plugin's action on the mark gets the row below, and FOR YOU's mark removed here only offers Remove from HQ too.
- * ODMain never opens ATAK's radial menu, and the camera only moves: draw mode and the pen stay armed. Words from the
- * network pass NetText.
+ * there, each time marking the place for a few seconds ([SpotMark]); one gone leaves the map where it is. An alert's
+ * item keeps me in view where I am near it. ‹ Back goes to the view I had before the first jump, Next to the next
+ * unread item of any kind ([UnreadOrder]), in fixed places; a chip that does not apply leaves its gap. Below them, a
+ * feed item still in its feed offers Data Sync's timeline at it, where Data Sync is loaded, never on developer ATAK. It
+ * stays until ✕, Back, Next or another fly, never closing on a pan, a map tap or a timeout, and ignores taps for its
+ * first half second after it appears or changes. A family plugin's action on the mark gets the row below, and FOR
+ * YOU's mark removed here only offers Remove from HQ too. ODMain never opens ATAK's radial menu, and the camera only
+ * moves: draw mode and the pen stay armed. Words from the network pass NetText.
  */
 internal class InboxCard(
     private val context: Context,
@@ -81,6 +81,7 @@ internal class InboxCard(
     private var view: Parts? = null
     private var shownAt = 0L
     private var whole = false // the description shown whole
+    private var spot: SpotMark? = null // the brief mark at the place of an item not on the map
 
     // Where the camera was before the first jump, its centre and resolution in metres per pixel, so Back after several
     // Nexts still goes home.
@@ -131,6 +132,7 @@ internal class InboxCard(
         val map = MapView.getMapView() ?: return
         val received = watcher.received(settings.orbat())
         val entry = find(key, from, received) ?: return
+        unmark()
         if (home == null) home = map.centerPoint.get() to map.mapResolution
         if (key != this.key) whole = false
         this.key = key
@@ -151,6 +153,7 @@ internal class InboxCard(
     val showing: Boolean get() = view != null
 
     fun stop() {
+        unmark()
         view?.let { dock.clear(MapDock.Slot.ITEM, it.card) }
         view = null
         key = null
@@ -183,7 +186,7 @@ internal class InboxCard(
     }
 
     // The map flies to the item, a line or an area by all its points, and an alert's, [withMe], with me where I am near
-    // it; one only my feeds' history holds, the place it last gave. One gone leaves the map where it is.
+    // it; one only my feeds' history holds, the place it last gave, which it marks. One gone leaves the map where it is.
     private fun fly(
         entry: Unread,
         withMe: Boolean,
@@ -210,6 +213,20 @@ internal class InboxCard(
         if (there.isEmpty()) return
         val points = there.filter { it.isValid }.map { Point(it.latitude, it.longitude) }
         place(if (withMe) MapFit.withMe(points, watcher.fix()?.point) else points)
+        view?.place?.let(::mark)
+    }
+
+    // A brief mark at [place], where an item not on the map last was: drawn over the map, nothing placed on it.
+    private fun mark(place: Point) {
+        unmark()
+        val map = MapView.getMapView() ?: return
+        val host = look.mapHost() ?: return
+        spot = SpotMark(context, map, geo(place)).also { it.show(host) }
+    }
+
+    private fun unmark() {
+        spot?.stop()
+        spot = null
     }
 
     /**
@@ -472,9 +489,12 @@ internal class InboxCard(
         box.addView(shown, look.rowParams().apply { if (d.dtg != null) topMargin = 0 })
     }
 
-    // Show where: the place my feeds' history last gave an item the map does not have, flown to; nothing is placed.
+    // Show where: the place my feeds' history last gave an item the map does not have, flown to and marked; nothing is
+    // placed.
     private fun showWhere() {
-        view?.place?.let { fit(listOf(geo(it))) }
+        val place = view?.place ?: return
+        fit(listOf(geo(place)))
+        mark(place)
     }
 
     // Every unread item of any kind, close enemies first, then the newest: what Next steps through.

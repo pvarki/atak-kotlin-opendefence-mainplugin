@@ -707,10 +707,10 @@ class TimelineAxis(
         /**
          * Where the words of an axis's right end and of its day changes go, as [dayMarks] places them, with each day
          * named by the first of its [names] that fits: their widths, widest first, e.g. its name, its weekday, then the
-         * day of its month. A day starts at the first that fits within its day, [day] pixels wide, [gap] clear at each
-         * end; where its words do not show whole in the view, clear by [gap] of the right end's words and of those
-         * named before it ([shown]), it takes its next name, until each day the view names shows, or has no narrower
-         * name. Its other arguments are [dayMarks]'s.
+         * day of its month. A day starts at the first that ends within its day, [day] pixels wide, after the [gap] its
+         * words start at, so it never reaches the next day change; where its words do not show whole in the view, clear
+         * by [gap] of the right end's words and of those named before it ([shown]), it takes its next name, until each
+         * day the view names shows, or has no narrower name. Its other arguments are [dayMarks]'s.
          */
         fun dayNames(
             midnights: List<Float>,
@@ -726,7 +726,7 @@ class TimelineAxis(
             gap: Float,
         ): DayNames {
             require(names.size == midnights.size + 1 && names.all { it.isNotEmpty() }) { "names for each day" }
-            val chosen = names.map { n -> n.indexOfFirst { it + 2 * gap <= day }.takeIf { it >= 0 } ?: n.lastIndex }.toMutableList()
+            val chosen = names.map { n -> n.indexOfFirst { it + gap <= day }.takeIf { it >= 0 } ?: n.lastIndex }.toMutableList()
             while (true) {
                 val widths = names.mapIndexed { i, n -> n[chosen[i]] }
                 val words = dayMarks(midnights, widths, timeWidth, now, nowWidth, end, left, right, pad, gap)
