@@ -613,7 +613,10 @@ internal class Look(
             detail?.let { addView(rowDetail(it)) }
         }
 
-    /** The parts of an [itemRow] that change in place: its words, arrow and read dot, never its place in the list. */
+    /**
+     * The parts of an [itemRow] that change in place: its words, arrow and read dot, never its place in the list; [by],
+     * who added it, shows only once given words.
+     */
     class ItemRow(
         val view: View,
         val title: TextView,
@@ -621,12 +624,13 @@ internal class Look(
         val arrow: TextView,
         val distance: TextView,
         val dot: View,
+        val by: TextView,
     )
 
     /**
      * A row for one item in a list, the whole row its target: a read dot, its [icon], a one-line title over a muted
-     * caption, then an arrow and a distance. [outline] draws its edge in that colour, e.g. a close enemy's red. No
-     * chevron, no swipe and no long press.
+     * caption, and where given who added it, small and muted on a line of its own, then an arrow and a distance.
+     * [outline] draws its edge in that colour, e.g. a close enemy's red. No chevron, no swipe and no long press.
      */
     fun itemRow(
         icon: Drawable?,
@@ -645,6 +649,7 @@ internal class Look(
             }
         val title = line(17f, TEXT, MEDIUM)
         val caption = line(14f, MUTED, null)
+        val by = line(12f, MUTED, null).apply { visibility = View.GONE }
         val arrow = line(17f, TEXT, MEDIUM).apply { gravity = Gravity.CENTER }
         val distance = line(15f, TEXT, MEDIUM)
         val text =
@@ -652,6 +657,7 @@ internal class Look(
                 orientation = LinearLayout.VERTICAL
                 addView(title)
                 addView(caption)
+                addView(by)
             }
         val view =
             LinearLayout(context).apply {
@@ -666,7 +672,7 @@ internal class Look(
                 addView(arrow, LinearLayout.LayoutParams(dp(20), ViewGroup.LayoutParams.WRAP_CONTENT))
                 addView(distance)
             }
-        return ItemRow(view, title, caption, arrow, distance, dot)
+        return ItemRow(view, title, caption, arrow, distance, dot, by)
     }
 
     /** [text] at [sp], in [rows] lines at most, cut with an ellipsis. */

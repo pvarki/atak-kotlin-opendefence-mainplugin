@@ -265,6 +265,15 @@ internal class SightingWatcher(
         received: List<ReceivedRow>,
     ): Author? = received.firstOrNull { it.key == uid }?.author ?: held(uid, from)?.author
 
+    /**
+     * Who added each item, as [author] gives it, to look up many at once: its row of [received]'s author, else what my
+     * feeds' history and the timelines [states] hold ([Received.authors]).
+     */
+    fun authors(
+        received: List<ReceivedRow>,
+        states: List<FeedState>,
+    ): (String) -> Author? = Received.authors(received, (history.feeds + states).distinctBy { it.feed.guid }, ::contact, ::mineOrSent)
+
     /** The item [uid]'s shape on the map now, as the Inbox reads it, untrusted; none when it is not there. */
     fun shape(uid: String): Shape? =
         MapView

@@ -67,11 +67,25 @@ class LocatorTest {
     }
 
     @Test
-    fun `without a fix the item is at the centre`() {
-        val l = locate(Shape(listOf(at(1_000.0))), null)
+    fun `without a fix a shape is about its middle`() {
+        val line = Shape(listOf(at(1_000.0, -1_000.0), at(1_000.0, 1_000.0)))
+        val l = locate(line, null)
         assertFalse(l.fromMe)
-        assertEquals(l.centre, l.points.single())
-        assertEquals(listOf(10.0, 20.0), l.rings.map { it.metres })
+        assertEquals(l.centre, l.anchor)
+        assertEquals(listOf(500.0, 1_000.0, 1_500.0), l.rings.map { it.metres })
+        assertTrue(Locator.shows(line, null))
+    }
+
+    @Test
+    fun `a lone point without a fix, or on me, has no locator`() {
+        val point = Shape(listOf(at(1_000.0)))
+        assertFalse(Locator.shows(point, null))
+        assertNull(Locator.of(point, null, 200f, 100f, 10f))
+        assertNull(Locator.of(point, Point(Double.NaN, 0.0), 200f, 100f, 10f))
+        assertFalse(Locator.shows(Shape(listOf(me)), me))
+        assertNull(Locator.of(Shape(listOf(me)), me, 200f, 100f, 10f))
+        assertTrue(Locator.shows(point, me))
+        assertFalse(Locator.shows(Shape(emptyList()), me))
     }
 
     @Test
@@ -83,6 +97,84 @@ class LocatorTest {
     @Test
     fun `a shape that is not valid has no locator`() {
         assertNull(Locator.of(Shape(emptyList()), me, 100f, 100f, 0f))
+    }
+
+    // The details' square upright, 120 dp at 2.8 pixels a dp: its north mark at the top left, my dot's halo, 13 dp,
+    // and labels like '1.5 km', 117 pixels wide and 45 high with their backs.
+    private val square = 337f
+    private val north = PxBox(22f, 22f, 56f, 98f)
+    private val halo = 45f
+    private val symbol = 37f
+
+    private fun square(
+        shape: Shape,
+        from: Point? = me,
+        width: Float = square,
+        item: Float = symbol,
+    ): Pair<Locator, List<RingLabel>> {
+        val l = Locator.of(shape, from, width, square, 22f)!!
+        return l to l.labels(l.rings.map { 117f }, 45f, north, halo, item, 8f)
+    }
+
+    // A point [metres] from me at [bearing] degrees, east of north.
+    private fun bearing(
+        bearing: Int,
+        metres: Double,
+    ): Shape {
+        val rad = Math.toRadians(bearing.toDouble())
+        return Shape(listOf(at(metres * Math.cos(rad), metres * Math.sin(rad))))
+    }
+
+    @Test
+    fun `ring labels never cover the north mark or my dot, whatever the item's bearing`() {
+        for (metres in listOf(300.0, 1_100.0, 4_000.0)) {
+            for (b in 0 until 360 step 5) {
+                val (l, labels) = square(bearing(b, metres))
+                val at = "$b° $metres m"
+                assertEquals(l.rings.lastIndex, labels.first().ring, at) // the outer ring's always
+                assertTrue(labels.none { it.box.meets(north) }, at)
+                assertTrue(labels.none { it.box.meets(l.centre, halo) }, at)
+                assertTrue(labels.all { it.box.left >= 0f && it.box.top >= 0f && it.box.right <= square && it.box.bottom <= square }, at)
+                assertTrue(labels.zipWithNext().none { (a, c) -> a.box.meets(c.box, 8f) }, at)
+            }
+        }
+    }
+
+    @Test
+    fun `ring labels go away from the item, and aside where the north mark is there`() {
+        val (_, ne) = square(bearing(45, 1_100.0)) // the item north-east: labels south-west
+        assertTrue(ne.all { it.box.left < square / 2 && it.box.top > square / 2 })
+        val (_, se) = square(bearing(135, 1_100.0)) // south-east: north-west is the north mark's, so aside
+        assertTrue(se.none { it.box.right < square / 2 && it.box.bottom < square / 2 })
+        val (_, wide) = square(bearing(135, 1_100.0), width = 2.5f * square) // on its side north-west is clear
+        assertTrue(wide.all { it.box.right < 1.25f * square && it.box.bottom < square / 2 })
+    }
+
+    @Test
+    fun `ring labels keep clear of the item's symbol, and of no dot without a fix`() {
+        val (l, labels) = square(bearing(135, 1_100.0))
+        val item = PxBox(l.anchor.x - symbol, l.anchor.y - symbol, l.anchor.x + symbol, l.anchor.y + symbol)
+        assertTrue(labels.none { it.box.meets(item) })
+        val line = Shape(listOf(at(1_000.0, -1_000.0), at(1_000.0, 1_000.0)))
+        val (free, around) = square(line, null, item = 0f) // a shape big enough to see has no symbol
+        assertFalse(free.fromMe)
+        assertTrue(around.size > 1) // the inner rings' labels too: no dot of mine to keep clear of
+    }
+
+    @Test
+    fun `a box too small for any label labels none`() {
+        val l = Locator.of(Shape(listOf(at(1_000.0))), me, 60f, 60f, 5f)!!
+        assertTrue(l.labels(l.rings.map { 117f }, 45f, north, halo, symbol, 8f).isEmpty())
+    }
+
+    @Test
+    fun `boxes meet where they overlap or come too close`() {
+        val a = PxBox(0f, 0f, 10f, 10f)
+        assertTrue(a.meets(PxBox(5f, 5f, 15f, 15f)))
+        assertFalse(a.meets(PxBox(12f, 0f, 20f, 10f)))
+        assertTrue(a.meets(PxBox(12f, 0f, 20f, 10f), 3f))
+        assertTrue(a.meets(Px(12f, 5f), 3f))
+        assertFalse(a.meets(Px(14f, 14f), 5f))
     }
 
     @Test

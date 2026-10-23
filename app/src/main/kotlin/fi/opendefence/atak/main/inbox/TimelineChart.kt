@@ -70,15 +70,15 @@ internal class Lane(
 /**
  * The words the chart draws: now's, each day's name, Today, Yesterday or its weekday, the weekday too where [day] is
  * asked for it short, a count of files' changes ('5 files') and of a folded lane's changes in view ('12 changes'); and
- * for TalkBack, a lane's line, with its marks in view, folded or not (null where it has nothing to fold), its ⓘ's, a
- * mark's and a count mark's.
+ * for TalkBack, a lane's line, with its marks in view, folded or not (null where it has nothing to fold), and what its
+ * line says it does not know where that takes the place of 'No changes', its ⓘ's, a mark's and a count mark's.
  */
 internal class ChartWords(
     val now: String,
-    val day: (AxisDay, Boolean) -> String,
+    val day: (AxisDay) -> List<String>,
     val files: (Int) -> String,
     val changes: (Int) -> String,
-    val line: (Lane, List<Mark>, Boolean?) -> String,
+    val line: (Lane, List<Mark>, Boolean?, String?) -> String,
     val info: (Lane) -> String,
     val mark: (Mark) -> String,
     val group: (List<Mark>) -> String,
@@ -280,7 +280,7 @@ internal class TimelineChart(
             focus?.let { laneViews.getOrNull(it)?.focusedX() }?.let { it - width / 2 }
                 ?: anchor?.let { (time, x) -> axis.x(time) - x }
                 ?: right?.takeIf { !follow }?.let { axis.x(it) - width }
-                ?: (axis.width - width)
+                ?: (ceil(axis.width) - width) // at now: the axis's whole end, never a fraction short, so its words show
         val left = x.roundToInt().coerceIn(0, maxOf(0, ceil(axis.width).toInt() - width))
         anchor = null
         sideX = left

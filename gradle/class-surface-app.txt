@@ -264,6 +264,7 @@ android/view/View.getRight
 android/view/View.getRootView
 android/view/View.getTop
 android/view/View.getTranslationY
+android/view/View.getViewTreeObserver
 android/view/View.getVisibility
 android/view/View.getWidth
 android/view/View.hasWindowFocus
@@ -472,7 +473,6 @@ android/widget/LinearLayout$LayoutParams
 android/widget/LinearLayout$LayoutParams.<init>
 android/widget/LinearLayout$LayoutParams.bottomMargin
 android/widget/LinearLayout$LayoutParams.gravity
-android/widget/LinearLayout$LayoutParams.height
 android/widget/LinearLayout$LayoutParams.setMarginEnd
 android/widget/LinearLayout$LayoutParams.setMarginStart
 android/widget/LinearLayout$LayoutParams.setMargins
@@ -671,6 +671,7 @@ com/atakmap/android/maps/MapView.getDeviceCallsign
 com/atakmap/android/maps/MapView.getDeviceUid
 com/atakmap/android/maps/MapView.getDisplay
 com/atakmap/android/maps/MapView.getHeight
+com/atakmap/android/maps/MapView.getLocationInWindow
 com/atakmap/android/maps/MapView.getLocationOnScreen
 com/atakmap/android/maps/MapView.getMapData
 com/atakmap/android/maps/MapView.getMapEventDispatcher
@@ -813,7 +814,6 @@ com/atakmap/android/toolbar/widgets/TextContainer.getInstance
 com/atakmap/android/util/ATAKConstants
 com/atakmap/android/util/ATAKConstants.getPackageName
 com/atakmap/android/util/ATAKUtilities
-com/atakmap/android/util/ATAKUtilities.scaleToFit
 com/atakmap/android/util/ATAKUtilities.setAuthorInformation
 com/atakmap/android/util/IconUtilities
 com/atakmap/android/util/IconUtilities.encodeBitmap
@@ -1473,6 +1473,8 @@ kotlin/jvm/functions/Function2
 kotlin/jvm/functions/Function2.invoke
 kotlin/jvm/functions/Function3
 kotlin/jvm/functions/Function3.invoke
+kotlin/jvm/functions/Function4
+kotlin/jvm/functions/Function4.invoke
 kotlin/jvm/internal/FunctionReferenceImpl
 kotlin/jvm/internal/FunctionReferenceImpl.<init>
 kotlin/jvm/internal/Intrinsics

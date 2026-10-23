@@ -9,25 +9,28 @@ import android.text.style.ForegroundColorSpan
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import com.atakmap.android.maps.MapView
 import com.atakmap.android.maps.PointMapItem
-import com.atakmap.android.util.ATAKUtilities
 import com.atakmap.coremap.maps.coords.GeoPoint
 import com.atakmap.map.CameraController
 import fi.opendefence.atak.main.R
 import fi.opendefence.atak.main.config.Settings
+import fi.opendefence.atak.main.core.bar.BarLayout
 import fi.opendefence.atak.main.core.inbox.CardDescription
 import fi.opendefence.atak.main.core.inbox.FeedState
 import fi.opendefence.atak.main.core.inbox.ItemCard
+import fi.opendefence.atak.main.core.inbox.MapArea
 import fi.opendefence.atak.main.core.inbox.MapFit
 import fi.opendefence.atak.main.core.inbox.MineKind
 import fi.opendefence.atak.main.core.inbox.MineNotice
 import fi.opendefence.atak.main.core.inbox.Notice
 import fi.opendefence.atak.main.core.inbox.Point
+import fi.opendefence.atak.main.core.inbox.Px
 import fi.opendefence.atak.main.core.inbox.ReceivedRow
 import fi.opendefence.atak.main.core.inbox.Report
 import fi.opendefence.atak.main.core.inbox.Standing
@@ -43,19 +46,21 @@ import fi.opendefence.atak.main.send.DataSyncFeeds
 import com.atakmap.android.maps.Shape as MapShape
 
 /**
- * The card at the bottom of the map after a row, tile, timeline change or banner tap, for an item of any kind:
- * its row's words, a Received item's source, what became of it and when; who wrote it, and
- * who sent it, first added it to its feed and changed it last; its description, the DTG muted, [ItemCard.LINES] lines
- * until a tap shows all, plain text with no links; and the feed history this phone holds of it, which opens that
- * timeline at it. What is under its row's words scrolls when the card would not fit the map. The map flies to the item
- * and zooms so it, or its whole shape, fills a sensible part of it ([MapFit]), one only my feeds' history holds by where
- * that history last put it, and Show where flies back there; one gone leaves the map where it is. ‹ Back goes to the view I had before the first jump, Next to the next unread item of any
- * kind ([UnreadOrder]), in fixed places; a chip that does not apply leaves its gap. Below them, a feed item still in
- * its feed offers Data Sync's timeline at it, where Data Sync is loaded, never on developer ATAK.
- * It stays until ✕, Back, Next or another fly, never closing on a pan, a map tap or a timeout, and ignores taps for its
- * first half second after it appears or changes. A family plugin's action on the mark gets the row below, and FOR YOU's
- * mark removed here only offers Remove from HQ too. ODMain never opens ATAK's radial menu, and the camera only moves:
- * draw mode and the pen stay armed. Words from the network pass NetText.
+ * The card at the bottom of the map after a row, tile, timeline change or banner tap, for an item of any kind: its
+ * row's words, a Received item's source, what became of it and when; who wrote it, and who sent it, first added it to
+ * its feed and changed it last; its description, the DTG muted, [ItemCard.LINES] lines until a tap shows all, plain
+ * text with no links; and the feed history this phone holds of it, which opens that timeline at it. Where the card
+ * would not fit the map, its row's words and what is under them scroll under its ✕ and its chips stay. Once the card is
+ * in place, the map flies to the item and zooms so it, or its whole shape, fills a sensible part of the map clear of
+ * the card ([MapFit]); one only my feeds' history holds by where that history last put it, and Show where flies back
+ * there; one gone leaves the map where it is. An alert's item keeps me in view where I am near it. ‹ Back goes to the
+ * view I had before the first jump, Next to the next unread item of any kind ([UnreadOrder]), in fixed places; a chip
+ * that does not apply leaves its gap. Below them, a feed item still in its feed offers Data Sync's timeline at it,
+ * where Data Sync is loaded, never on developer ATAK. It stays until ✕, Back, Next or another fly, never closing on a
+ * pan, a map tap or a timeout, and ignores taps for its first half second after it appears or changes. A family
+ * plugin's action on the mark gets the row below, and FOR YOU's mark removed here only offers Remove from HQ too.
+ * ODMain never opens ATAK's radial menu, and the camera only moves: draw mode and the pen stay armed. Words from the
+ * network pass NetText.
  */
 internal class InboxCard(
     private val context: Context,
@@ -114,12 +119,14 @@ internal class InboxCard(
     )
 
     /**
-     * Shows [key]'s card and flies to its item, keeping the view from before the first jump: what the Inbox holds of it,
-     * else what my feeds' history, or the timeline it was opened [from], holds. Nothing for a key none of them holds.
+     * Shows [key]'s card and, once it is in place, flies to its item, keeping the view from before the first jump: what
+     * the Inbox holds of it, else what my feeds' history, or the timeline it was opened [from], holds; an alert's,
+     * [withMe], with me where I am near it. Nothing for a key none of them holds.
      */
     fun open(
         key: String,
         from: FeedState? = null,
+        withMe: Boolean = false,
     ) {
         val map = MapView.getMapView() ?: return
         val received = watcher.received(settings.orbat())
@@ -128,8 +135,8 @@ internal class InboxCard(
         if (key != this.key) whole = false
         this.key = key
         this.from = from
-        fly(entry)
         render(entry, received)
+        view?.let { parts -> placed(parts) { fly(entry, withMe) } }
     }
 
     /** Updates the card in place, with [received] Received's rows now: its age, distance and Next; never a tap guard. */
@@ -158,9 +165,29 @@ internal class InboxCard(
         received: List<ReceivedRow>,
     ): Unread? = UnreadOrder.find(key, watcher.inbox, watcher.feeds, received) ?: watcher.held(key, from)?.let { Unread.Received(it) }
 
-    // The map flies to the item, a line or an area by all its points; one only my feeds' history holds, the place it last
-    // gave. One gone leaves the map where it is.
-    private fun fly(entry: Unread) {
+    // [action] once the card [parts] is laid out where the dock puts it, unless another card took its place first.
+    private fun placed(
+        parts: Parts,
+        action: () -> Unit,
+    ) {
+        val card = parts.card
+        card.viewTreeObserver.addOnGlobalLayoutListener(
+            object : ViewTreeObserver.OnGlobalLayoutListener {
+                override fun onGlobalLayout() {
+                    if (view === parts && (!card.isAttachedToWindow || card.height == 0)) return
+                    card.viewTreeObserver.removeOnGlobalLayoutListener(this)
+                    if (view === parts) action()
+                }
+            },
+        )
+    }
+
+    // The map flies to the item, a line or an area by all its points, and an alert's, [withMe], with me where I am near
+    // it; one only my feeds' history holds, the place it last gave. One gone leaves the map where it is.
+    private fun fly(
+        entry: Unread,
+        withMe: Boolean,
+    ) {
         if (entry.removed) return
         val there =
             when (entry) {
@@ -180,20 +207,41 @@ internal class InboxCard(
                     points(entry.key)
                 }
             }
-        if (there.isNotEmpty()) fit(there)
+        if (there.isEmpty()) return
+        val points = there.filter { it.isValid }.map { Point(it.latitude, it.longitude) }
+        place(if (withMe) MapFit.withMe(points, watcher.fix()?.point) else points)
     }
 
     /**
-     * Moves the camera only, clear of the card and the toolbar, so [points] fill a sensible part of the map: zoomed in on
-     * a lone point and its surroundings, a large area shown whole ([MapFit]).
+     * Moves the camera only, so [points] fill a sensible part of the map clear of ATAK's toolbar and of the card, if it
+     * is on the map: zoomed in on a lone point and its surroundings, a large area shown whole ([MapFit]).
      */
-    fun fit(points: List<GeoPoint>) {
+    fun fit(points: List<GeoPoint>) = place(points.filter { it.isValid }.map { Point(it.latitude, it.longitude) })
+
+    private fun place(points: List<Point>) {
         val map = MapView.getMapView() ?: return
-        val box = MapFit.box(points.filter { it.isValid }.map { Point(it.latitude, it.longitude) }).map(::geo)
-        if (box.isEmpty()) return
-        val width = map.width - look.dp(SIDE_DP)
-        val height = maxOf(map.height / 3, map.height - look.dp(CARD_ROOM_DP))
-        ATAKUtilities.scaleToFit(map, box.toTypedArray(), width, height)
+        if (map.width <= 0 || map.height <= 0) return
+        val side = look.dp(SIDE_DP).toFloat()
+        val open = MapArea(side, look.dp(BarLayout.TOOLBAR_DP).toFloat(), map.width - side, map.height - look.dp(EDGE_DP).toFloat())
+        val card = view?.card?.takeIf { it.isAttachedToWindow && it.height > 0 }?.let { area(it, map) }
+        val centre = map.forward(map.centerPoint.get())
+        val inside = centre != null && centre.x in 0f..map.width.toFloat() && centre.y in 0f..map.height.toFloat()
+        val focus = if (inside) Px(centre.x, centre.y) else Px(map.width / 2f, map.height / 2f)
+        val camera = MapFit.camera(points, open, card, focus, map.mapRotation) ?: return
+        CameraController.Programmatic.panTo(map.renderer3, geo(camera.centre), false)
+        CameraController.Programmatic.zoomTo(map.renderer3, camera.gsd, false) // its gsd, not a map scale
+    }
+
+    // Where [v] is on the [map], in pixels from the map's top-left corner.
+    private fun area(
+        v: View,
+        map: MapView,
+    ): MapArea {
+        val at = IntArray(2).also(v::getLocationInWindow)
+        val origin = IntArray(2).also(map::getLocationInWindow)
+        val left = (at[0] - origin[0]).toFloat()
+        val top = (at[1] - origin[1]).toFloat()
+        return MapArea(left, top, left + v.width, top + v.height)
     }
 
     // The points of the item [uid] on the map; none when it is not there.
@@ -216,14 +264,23 @@ internal class InboxCard(
         item.view.background = null
         item.caption.maxLines = CAPTION_LINES
         val close = look.cross(guard(::stop), Look.Kind.PLAIN)
-        val top =
-            LinearLayout(context).apply {
-                gravity = Gravity.CENTER_VERTICAL
-                addView(item.view, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-                addView(close)
-            }
         val more = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        // As tall as what it holds, less what the map lacks: the row's words and the chips stay.
+        // The row's words clear of the ✕, then what is under them, scrolling under the ✕ where the map lacks room.
+        val words =
+            LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                val clear = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                addView(item.view, clear.apply { marginEnd = look.dp(CLOSE_DP) })
+                addView(more)
+            }
+        val wrap = ViewGroup.LayoutParams.WRAP_CONTENT
+        val corner = FrameLayout.LayoutParams(wrap, wrap, Gravity.TOP or Gravity.END)
+        val top =
+            FrameLayout(context).apply {
+                addView(ScrollView(context).apply { addView(words) })
+                addView(close, corner)
+            }
+        // As tall as what it holds, less what the map lacks: the chips stay.
         val fit = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         val next = look.chip("", guard(::next))
         val back = look.chip(context.getString(R.string.inbox_back), guard(::back))
@@ -241,8 +298,7 @@ internal class InboxCard(
                 background = look.card()
                 val pad = look.dp(8)
                 setPadding(pad, pad, pad, pad)
-                addView(top)
-                addView(ScrollView(context).apply { addView(more) }, fit)
+                addView(top, fit)
                 addView(chips)
                 addView(dataSync, look.rowParams())
                 addView(actions)
@@ -467,8 +523,9 @@ internal class InboxCard(
     private companion object {
         const val GUARD_MS = 500L
         const val ICON_DP = 32
-        const val SIDE_DP = 96
-        const val CARD_ROOM_DP = 560 // the card and the toolbar, kept clear above and below the fit
+        const val SIDE_DP = 48 // ATAK's buttons at the map's left edge, and as much on the right
+        const val EDGE_DP = 8
+        const val CLOSE_DP = 44 // the ✕, which the row's words keep clear of
         const val CHIPS = 3
         const val CAPTION_LINES = 4 // what became of it and when, then who wrote it, each in up to two lines
         const val DESCRIPTION_SP = 15f

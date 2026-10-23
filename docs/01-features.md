@@ -57,8 +57,9 @@ nav_order: 2
   - a New strip;
   - Received and All received, by original author, CASEVAC requests included;
   - For you;
-  - a card for each item; opening one flies the map to the item and zooms so it, or its whole shape, fills a sensible
-    part of the map.
+  - a card for each item; opening one flies the map to the item once the card is in place and zooms so it, or its whole
+    shape, fills a sensible part of the map clear of the card, above it upright and beside it on its side. An alert's
+    banner keeps you in view too where you are within 5 km of the item.
 - **Enemy near me:** what the Inbox counts as near, 1 km, 10 km or a value of your own from 1 to 50 km, set per phone
   in the admin pane. It is 1 km until set.
 - **Alerts:** a banner for new arrivals, with No buzz to silence them for a while. The badge marks a close enemy.
@@ -73,18 +74,21 @@ nav_order: 2
   axis shows days alone. A lane for each of your feeds and Direct, the busiest first, each folded to one line until
   you unfold it: its name, how many changes are in view, a change of 3 times as 3, and a strip of ticks where they
   are; the phone remembers each lane's fold, and an ⓘ at the line's end opens the lane's info. A folded lane's strip
-  is hatched before what has been read of it, or before a read's cap left older changes out, which its line says, and
-  a lane kept unfolded always keeps its fold arrow. Unfolded, each change is one pill at its time, its symbol and short
-  name, the name before the symbol where there is room only there, and under the name, very small, who added it (By
-  ALFA-2, By you); a small dot on a new item's symbol, a − on a removed one's, up to 2 rows a lane upright and 3 on its
-  side. Older marks that
-  crowd give up their names first, and only changes whose symbols would touch merge into a count mark that lists them:
-  its newest item that was not removed, its name where it fits, and always +4. Lanes keep their height as they scroll
-  and zoom. A tap on a change, or on a row of a count mark's list, opens its details over Timelines: who added it, when
-  it was observed, its MGRS and how far and which way it is from you, its status, and a small picture of where it is
-  from you, north up, which ODMain draws itself since ATAK offers no picture of its map for an area. Close and go to
-  closes Timelines, flies the map to the item and opens its card. It takes the Inbox's place while open and keeps still: a change that arrives shows Update, which brings it
-  up to now:
+  is hatched before what has been loaded of it, or before a read's cap left older changes out, and with no change in
+  view there its line says so after its status: Not loaded yet (Offline · Not loaded yet), Older not shown, or for
+  Direct when it began, Nothing seen before Tue 13:07. A lane kept unfolded always keeps its fold arrow. Unfolded, each
+  change is one pill at its time, its symbol and short name, the name before the symbol where there is room only
+  there, and under the name, very small, who added it (By ALFA-2, By you; Merk. ALFA-2, Oma merkintä); a small dot on
+  a new item's symbol, a − on a removed one's, up to 2 rows a lane upright and 3 on its side. Older marks that crowd
+  give up their names first, and only changes whose symbols would touch merge into a count mark that lists them: its
+  newest item that was not removed, its name where it fits, and always +4. Lanes keep their height as they scroll and
+  zoom. A tap on a change, or on a row of a count mark's list, opens its details over Timelines: who added it, when it
+  was observed, its MGRS and how far and which way it is from you, its status, and a small picture of where it is from
+  you, north up, a square beside the facts upright: a point as its symbol, a line or an area as itself, left out where
+  it would measure nothing, without a position fix. ODMain draws it itself: ATAK's only picture of an area, its
+  imagery capture, reads imagery files on a background thread and shows no marks. Close and go to closes Timelines,
+  flies the map to the item and opens its card. It takes the Inbox's place while open and keeps still: a change that
+  arrives shows Update, which brings it up to now:
   - a feed's history, read from TAK Server, read only. The reads in the background, at every start and every 2
     minutes, ask for the last day at most, and an hour after an answer too large to read. A lane reads further back,
     as far as Timeline history reaches, only as you unfold it or scroll or zoom back past what was read, once each time

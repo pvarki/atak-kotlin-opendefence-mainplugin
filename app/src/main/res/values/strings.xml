@@ -619,6 +619,8 @@
     <string name="timeline_fri">Fri</string>
     <string name="timeline_sat">Sat</string>
     <string name="timeline_sun">Sun</string>
+    <!-- On the axis, a day by the day of its month, where even its weekday has no room: "23". -->
+    <string name="timeline_date">%1$d</string>
     <!-- When a change was, in a list or for TalkBack: "yesterday 14:49", or by weekday, "Mon 14:49"; "today 15:27" at
          the end of a span that began on another day. -->
     <string name="timeline_yesterday_at">yesterday %1$s</string>
@@ -645,7 +647,8 @@
     <string name="timeline_atak_off">ATAK off %1$s</string>
     <!-- No TAK server was connected then: "Offline 11:20–11:41", a timeline_span. -->
     <string name="timeline_offline_gap">Offline %1$s\nChanges then are not here</string>
-    <!-- This phone began to watch then, at its first start or 7 days ago at most: "Nothing seen before 09:14". -->
+    <!-- This phone began to watch then, at its first start or 7 days ago at most: "Nothing seen before 09:14". In
+         Direct's info, and on its folded line where all it shows lies before then, hatched. -->
     <string name="timeline_before">Nothing seen before %1$s</string>
     <string name="timeline_before_yesterday">Nothing seen before yesterday %1$s</string>
     <string name="timeline_before_day">Nothing seen before %1$s %2$s</string>
@@ -690,14 +693,13 @@
         <item quantity="one">%1$s: %2$d change, %3$s at %4$s</item>
         <item quantity="other">%1$s: %2$d changes, newest %3$s at %4$s</item>
     </plurals>
-    <!-- Under a mark's name on its pill, very small: who added the item, as the Inbox names them. -->
+    <!-- Under a mark's name on its pill, very small: who added the item, as the Inbox names them. Never the bare name,
+         which under a symbol reads as the unit the item belongs to: Finnish "Merk. ALFA-2", short for merkitsijä. -->
     <string name="timeline_by">By %1$s</string>
     <string name="timeline_by_you">By you</string>
-    <!-- On a folded lane's line where all it shows lies before what its feed's history holds, hatched: read as it
-         unfolds. -->
-    <string name="timeline_not_read">Not read yet</string>
-    <!-- The same on Direct's line, before this phone began to watch. -->
-    <string name="timeline_not_watched">Not watched</string>
+    <!-- On a folded lane's line where all it shows lies before what ODMain has fetched of its feed's history, hatched:
+         fetched as it unfolds. Direct's line says timeline_before there. -->
+    <string name="timeline_not_loaded">Not loaded yet</string>
     <!-- A mark's details, over Timelines: what is known of its item, by name on the left. -->
     <string name="mark_by">By</string>
     <string name="mark_you">You</string>

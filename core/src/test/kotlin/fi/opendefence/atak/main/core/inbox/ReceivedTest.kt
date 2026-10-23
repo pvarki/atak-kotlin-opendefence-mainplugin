@@ -171,6 +171,27 @@ class ReceivedTest {
     }
 
     @Test
+    fun `authors are looked up as the card finds them, a row's first, each worked out once`() {
+        val history =
+            listOf(
+                state(recon, listOf(change("mine-1", t0 - 2 * minute), change("both", t0 - 3 * minute, by = hq))),
+                state(plan, listOf(change("both", t0 - minute), change("only-removal", t0, kind = ContentKind.REMOVED))),
+            )
+        val asked = ArrayList<String>()
+        val contact = { uid: String -> names[uid].also { asked.add(uid) } }
+        val received = rows(listOf(item("item-1", direct = false)), history, mine = setOf("mine-1"))
+        val authors = Received.authors(received, history, contact) { it == "mine-1" }
+        val find = { uid: String -> Received.find(uid, history, HOME, names::get) { it == "mine-1" }?.author }
+        assertEquals(received.first { it.key == "item-1" }.author, authors("item-1"), "a row's author")
+        for (uid in listOf("mine-1", "both", "only-removal")) assertEquals(find(uid), authors(uid), uid)
+        assertEquals(Who("HQ"), authors("both")?.by, "first added in RECON, the oldest")
+        assertNull(authors("absent"))
+        val times = asked.size
+        authors("both")
+        assertEquals(times, asked.size, "once each")
+    }
+
+    @Test
     fun `history holds only marks someone placed, never a device, chat, a task or an untyped change`() {
         val history =
             state(

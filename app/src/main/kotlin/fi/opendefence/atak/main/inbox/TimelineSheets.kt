@@ -11,6 +11,7 @@ import android.widget.LinearLayout
 import com.atakmap.android.maps.MapView
 import fi.opendefence.atak.main.R
 import fi.opendefence.atak.main.config.Settings
+import fi.opendefence.atak.main.core.inbox.Author
 import fi.opendefence.atak.main.core.inbox.AxisDay
 import fi.opendefence.atak.main.core.inbox.DayWord
 import fi.opendefence.atak.main.core.inbox.EntryKind
@@ -100,6 +101,8 @@ internal class TimelineSheets(
     private var cuts: Map<String, Long> = emptyMap() // how far forward each of my feeds' lane shows, as built
     private var stale = false // an older read came in that my feeds' lanes do not show yet
     private var received: List<ReceivedRow> = emptyList() // Received's rows as the lanes were built, for who added each
+    private var indexed: List<FeedState> = emptyList() // the timelines the lanes were built from, for who added each
+    private var authorOf: (String) -> Author? = { null } // who added each item, by uid, as the lanes were built
     private val authors = HashMap<String, String?>() // who added each item, in a pill's words, by uid, as built
 
     // The lanes as built, my feeds and Direct in the order the sheet opened with, and the feeds not mine read since.
@@ -299,6 +302,7 @@ internal class TimelineSheets(
     // others are as built, so a change that arrived since still waits for 'Update', which stays.
     private fun restated(): List<Lane> {
         val mine = reader.mine.feeds.associateBy { it.feed.guid }
+        index(mine.values + extra.map { it.second })
         return lanes.map { lane -> renewed(lane, mine[lane.key]) ?: lane }
     }
 
@@ -346,8 +350,8 @@ internal class TimelineSheets(
         now = System.currentTimeMillis()
         local = LocalClock(::clockOffset, now - TimelineHours.WINDOW_MS, now)
         received = watcher.received(settings.orbat())
-        authors.clear()
         val mine = reader.mine.feeds
+        index(mine + extra.map { it.second })
         froms = mine.associate { it.feed.guid to it.timeline?.from }
         cuts = mine.mapNotNull { f -> f.timeline?.let { f.feed.guid to it.shown } }.toMap()
         newest = newest()
@@ -458,7 +462,7 @@ internal class TimelineSheets(
     private fun words() =
         ChartWords(
             context.getString(R.string.timeline_now),
-            ::dayName,
+            ::dayNames,
             { context.resources.getQuantityString(R.plurals.timeline_files_short, it, it) },
             ::changes,
             ::line,
@@ -473,26 +477,30 @@ internal class TimelineSheets(
         return context.resources.getQuantityString(R.plurals.timeline_changes, n, n)
     }
 
-    // A lane's line for TalkBack, its marks in view [shown]: its summary, then collapsed or expanded where it folds.
+    // A lane's line for TalkBack, its marks in view [shown]: its summary, then collapsed or expanded where it folds; with
+    // what it does not know, [unknown], as its line says it over a hatch.
     private fun line(
         lane: Lane,
         shown: List<Mark>,
         folded: Boolean?,
+        unknown: String?,
     ): String {
         val state = folded?.let { context.getString(if (it) R.string.timeline_folded else R.string.timeline_unfolded) }
-        return listOfNotNull(summary(lane, shown), state).joinToString(SEPARATOR)
+        return listOfNotNull(summary(lane, shown, unknown), state).joinToString(SEPARATOR)
     }
 
-    // A day's name on the axis: Today, Yesterday, else its weekday, 'Mon'; [short], yesterday's weekday too.
-    private fun dayName(
-        day: AxisDay,
-        short: Boolean,
-    ): String =
-        when {
-            day.back <= 0 -> context.getString(R.string.timeline_today)
-            day.back == 1 && !short -> context.getString(R.string.timeline_yesterday)
-            else -> weekday(day.weekday)
-        }
+    // A day's names on the axis, widest first, for where it has less room: Today or Yesterday, then its weekday, 'Mon';
+    // then the day of its month, '23'.
+    private fun dayNames(day: AxisDay): List<String> =
+        listOfNotNull(
+            when {
+                day.back <= 0 -> context.getString(R.string.timeline_today)
+                day.back == 1 -> context.getString(R.string.timeline_yesterday)
+                else -> null
+            },
+            weekday(day.weekday),
+            context.getString(R.string.timeline_date, day.date),
+        )
 
     // A weekday, 1 Monday to 7, short: 'Mon'.
     private fun weekday(n: Int): String = context.getString(WEEKDAYS[(n - 1).coerceIn(0, WEEKDAYS.size - 1)])
@@ -547,13 +555,21 @@ internal class TimelineSheets(
 
     // A lane in TalkBack's words, as the screen shows it with its marks in view [shown]: its name, unread, and how many
     // changes, a mark changed 3 times as 3, the newest and when, and that it reads older ones or does not show them; or
-    // none, and its status.
+    // none, and its status; or, over a hatch, its status and what it does not know, [unknown], unless its brief status
+    // says that.
     private fun summary(
         lane: Lane,
         shown: List<Mark>,
+        unknown: String?,
     ): String {
         val name = if (lane.unread) context.getString(R.string.timeline_lane_unread, lane.name) else lane.name
-        val newest = shown.lastOrNull() ?: return listOfNotNull(name, changes(0), lane.status).distinct().joinToString(SEPARATOR)
+        val none =
+            if (unknown == null) {
+                listOfNotNull(name, changes(0), lane.status)
+            } else {
+                listOfNotNull(name, lane.status.takeIf { it != changes(0) }, unknown.takeIf { lane.brief == null })
+            }
+        val newest = shown.lastOrNull() ?: return none.distinct().joinToString(SEPARATOR)
         val n = shown.sumOf { it.count }
         val words = context.resources.getQuantityString(R.plurals.timeline_lane_summary, n, name, n, newest.name, stamp(newest.at))
         return listOfNotNull(words, lane.status.takeIf { lane.brief != null }).joinToString(SEPARATOR)
@@ -607,6 +623,7 @@ internal class TimelineSheets(
             if (reading === feed && sheet != null) {
                 reading = null
                 extra.add(feed to state)
+                index(indexed + state)
                 lanes = lanes + feedLane(state, mine = false)
                 layout(chart?.rightTime(), lanes.size - 1, null)
             }
@@ -666,7 +683,7 @@ internal class TimelineSheets(
             read,
             brief,
             state.timeline?.from,
-            brief ?: context.getString(R.string.timeline_not_read),
+            brief ?: context.getString(R.string.timeline_not_loaded),
             back,
         ) { feedInfo(state, line) }
     }
@@ -714,7 +731,7 @@ internal class TimelineSheets(
             tap = { details(item()) { go(change.uid, state) } },
             uid = change.uid,
             type = change.type,
-            by = by(change.uid, state, null),
+            by = by(change.uid, null),
         )
     }
 
@@ -744,7 +761,7 @@ internal class TimelineSheets(
             marks,
             read,
             known = seen.since,
-            unknown = context.getString(R.string.timeline_not_watched),
+            unknown = since(seen.since, R.string.timeline_before, R.string.timeline_before_yesterday, R.string.timeline_before_day),
         ) { directInfo() }
     }
 
@@ -775,20 +792,27 @@ internal class TimelineSheets(
             tap = { details(item()) { go(e.uid, null) } },
             uid = e.uid,
             type = e.cotType,
-            by = by(e.uid, null, e.author),
+            by = by(e.uid, e.author),
         )
     }
 
-    // Who added the item [uid] in a pill's words, 'By ALFA-2' or 'By you', as the Inbox gives it ([SightingWatcher.author])
-    // from the timeline [state] it is on, else the seen log's [sender]; none where unknown. Asked once a build.
+    // Who added each item the lanes hold, as the Inbox gives it, from Received's rows as built and my feeds' history and
+    // the timelines [states] ([SightingWatcher.authors]): one pass over their rows, so a long history stays quick.
+    private fun index(states: List<FeedState>) {
+        indexed = states
+        authorOf = watcher.authors(received, states)
+        authors.clear()
+    }
+
+    // Who added the item [uid] in a pill's words, 'By ALFA-2' or 'By you', as the Inbox gives it, else the seen log's
+    // [sender]; none where unknown. Asked once a build.
     private fun by(
         uid: String,
-        state: FeedState?,
         sender: String?,
     ): String? {
         if (uid in authors) return authors[uid]
         val words =
-            when (val by = MarkBy.of(watcher.author(uid, state, received), sender)) {
+            when (val by = MarkBy.of(authorOf(uid), sender)) {
                 MarkBy.You -> context.getString(R.string.timeline_by_you)
                 is MarkBy.Named -> context.getString(R.string.timeline_by, by.name)
                 null -> null
@@ -797,11 +821,11 @@ internal class TimelineSheets(
         return words
     }
 
-    // What became of an item and when, in words: 'Changed ×3 · today 14:49'.
+    // What became of an item and when, in words, its day and time never broken apart: 'Changed ×3 · today 14:49'.
     private fun changed(
         what: String,
         at: Long,
-    ): String = listOf(what, stamp(at)).joinToString(SEPARATOR)
+    ): String = listOf(what, stamp(at).replace(' ', NO_BREAK)).joinToString(SEPARATOR)
 
     // [item]'s details over the timelines, or over a count mark's list; Close and go to runs [go].
     private fun details(
@@ -841,13 +865,17 @@ internal class TimelineSheets(
         info(lane.name, listOf(spanned(marks)), null, rows)
     }
 
-    // One mark of a count mark's list: its symbol and whole name, what became of it and when, and who added it; its
-    // details open on a tap.
+    // One mark of a count mark's list: its symbol and whole name, what became of it and when, and who added it on a small
+    // line of its own, so the callsign is never what an ellipsis cuts; its details open on a tap.
     private fun markRow(m: Mark): View {
         val item = look.itemRow(icon(m.uid, m.type), Look.ACCENT.takeIf { m.focused }) { m.tap?.invoke() }
         item.dot.visibility = if (m.unread) View.VISIBLE else View.INVISIBLE
         item.title.text = m.title
-        item.caption.text = listOfNotNull(m.what, stamp(m.at), m.by).joinToString(SEPARATOR)
+        item.caption.text = listOf(m.what, stamp(m.at)).joinToString(SEPARATOR)
+        m.by?.let {
+            item.by.text = it
+            item.by.visibility = View.VISIBLE
+        }
         if (m.became == Became.REMOVED) item.title.setTextColor(Look.MUTED)
         if (m.tap == null) {
             item.view.isClickable = false
@@ -1023,6 +1051,7 @@ internal class TimelineSheets(
         const val ICON_DP = 24
         const val MAX_OTHERS = 16
         const val MAX_GAPS = 4
+        const val NO_BREAK = '\u00A0'
         const val MUTED_ALPHA = 0.5f
         const val DISABLED_ALPHA = 0.35f
         const val TICK_MS = 60_000L

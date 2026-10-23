@@ -245,14 +245,19 @@ internal class LaneView(
 
     // The words after its name and dot, the fullest first: its status, then its brief status; folded, each after how
     // many changes are in view, but one that says just that, 'No changes', the brief one after their number alone too,
-    // '7 · Older not shown', and last how many alone, which it always keeps, as a folded line always reads; but with no
-    // change in view and some of it hatched, what it does not know, 'Not read yet', never 'No changes' over it.
+    // '7 · Older not shown', and last how many alone, which it always keeps, as a folded line always reads. With no
+    // change in view and some of it hatched, what it does not know takes the place of 'No changes': after its status,
+    // 'Offline · Not loaded yet', then its status alone; or its brief status, which says it, 'Older not shown'.
     private fun tails(): List<String> {
         val statuses = listOfNotNull(lane.status, lane.brief).distinct()
         if (!closed) return statuses.map { "$LANE_SEPARATOR$it" }
         val n = changes()
-        lane.unknown?.takeIf { n == 0 && hatched() }?.let { return listOf("$LANE_SEPARATOR$it") }
         val count = words.changes(n)
+        lane.unknown?.takeIf { n == 0 && hatched() }?.let { unknown ->
+            val said = statuses.filter { it != count }
+            val tails = if (unknown in said) said else said.map { "$it$LANE_SEPARATOR$unknown" } + said.ifEmpty { listOf(unknown) }
+            return tails.map { "$LANE_SEPARATOR$it" }
+        }
         val tight = lane.brief?.takeIf { n > 0 }?.let { "$n$LANE_SEPARATOR$it" }
         val more = statuses.filter { it != count }.map { "$count$LANE_SEPARATOR$it" }
         return (more + listOfNotNull(tight) + count).map { "$LANE_SEPARATOR$it" }
@@ -792,7 +797,11 @@ internal class LaneView(
 
         private fun describe(target: Any): String {
             if (target === INFO_TARGET) return words.info(lane)
-            if (target !is Slot) return words.line(lane, inView().map { marks[it] }, closed.takeIf { foldable })
+            if (target !is Slot) {
+                val shown = inView().map { marks[it] }
+                val unknown = lane.unknown?.takeIf { closed && shown.isEmpty() && hatched() }
+                return words.line(lane, shown, closed.takeIf { foldable }, unknown)
+            }
             val members = target.members.map { marks[it] }
             return if (target.merged) words.group(members) else words.mark(members.single())
         }

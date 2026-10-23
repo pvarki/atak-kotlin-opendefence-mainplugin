@@ -79,33 +79,134 @@ class ItemPlaceTest {
         assertNull(Whereabouts.of(Shape(listOf(Point(91.0, 0.0))), me))
     }
 
+    // Where [p] lands on the screen with [camera], its centre at [focus], the screen's top facing [rotation].
+    private fun landed(
+        camera: MapCamera,
+        p: Point,
+        focus: Px,
+        rotation: Double = 0.0,
+    ): Px {
+        val north = (p.lat - camera.centre.lat) * perLat
+        val east = (p.lon - camera.centre.lon) * perLat * Math.cos(Math.toRadians(camera.centre.lat))
+        val turn = Math.toRadians(rotation)
+        val right = east * Math.cos(turn) - north * Math.sin(turn)
+        val up = east * Math.sin(turn) + north * Math.cos(turn)
+        return Px((focus.x + right / camera.gsd).toFloat(), (focus.y - up / camera.gsd).toFloat())
+    }
+
+    private fun assertAt(
+        expected: Px,
+        actual: Px,
+    ) {
+        assertEquals(expected.x, actual.x, 2f)
+        assertEquals(expected.y, actual.y, 2f)
+    }
+
+    private fun inside(
+        p: Px,
+        a: MapArea,
+    ) = p.x >= a.left && p.x <= a.right && p.y >= a.top && p.y <= a.bottom
+
+    // A phone upright, 1080 by 2000 pixels, its focus in the middle; and on its side, 2340 by 855.
+    private val upright = MapArea(0f, 0f, 1080f, 2000f)
+    private val middle = Px(540f, 1000f)
+    private val turned = MapArea(0f, 0f, 2340f, 855f)
+    private val turnedMiddle = Px(1170f, 427.5f)
+
     @Test
     fun `a point is flown to with its surroundings`() {
-        val (sw, ne) = MapFit.box(listOf(at(1_000.0)))
-        assertEquals(MapFit.MIN_SPAN_M, metres(sw, Point(sw.lat, ne.lon)), 5.0)
-        assertEquals(MapFit.MIN_SPAN_M, metres(sw, Point(ne.lat, sw.lon)), 5.0)
-        assertEquals(0.0, metres(at(1_000.0), Point((sw.lat + ne.lat) / 2, (sw.lon + ne.lon) / 2)), 5.0)
+        val camera = MapFit.camera(listOf(at(1_000.0)), upright, null, middle, 0.0)!!
+        assertEquals(MapFit.MIN_SPAN_M / 1080, camera.gsd, 1e-6)
+        assertAt(middle, landed(camera, at(1_000.0), middle))
     }
 
     @Test
-    fun `a large area is flown to whole with room`() {
-        val area = Shape(listOf(at(0.0), at(0.0, 10_000.0), at(3_000.0, 10_000.0)), closed = true).points
-        val (sw, ne) = MapFit.box(area)
-        assertEquals(10_000.0 / MapFit.ROOM, metres(sw, Point(sw.lat, ne.lon)), 50.0)
-        assertEquals(MapFit.MIN_SPAN_M.coerceAtLeast(3_000.0 / MapFit.ROOM), metres(sw, Point(ne.lat, sw.lon)), 50.0)
-        assertTrue(sw.lat < me.lat && ne.lat > at(3_000.0).lat && sw.lon < me.lon && ne.lon > at(0.0, 10_000.0).lon)
+    fun `upright a point lands in the middle of the map above the card`() {
+        val card = MapArea(0f, 1400f, 1080f, 2000f)
+        val camera = MapFit.camera(listOf(at(1_000.0)), upright, card, middle, 0.0)!!
+        assertAt(Px(540f, 700f), landed(camera, at(1_000.0), middle))
+        assertEquals(MapFit.MIN_SPAN_M / 1080, camera.gsd, 1e-6)
+    }
+
+    @Test
+    fun `on its side a point lands beside the card, on its right first`() {
+        val card = MapArea(610f, 270f, 1730f, 650f)
+        val camera = MapFit.camera(listOf(at(1_000.0)), turned, card, turnedMiddle, 0.0)!!
+        assertAt(Px(2035f, 427.5f), landed(camera, at(1_000.0), turnedMiddle))
+        assertEquals(MapFit.MIN_SPAN_M / 610, camera.gsd, 1e-6)
+    }
+
+    @Test
+    fun `on its side a long line goes where it shows largest, above the card`() {
+        val card = MapArea(610f, 300f, 1730f, 855f)
+        val line = listOf(at(0.0, -10_000.0), at(500.0, 0.0), at(0.0, 10_000.0))
+        val camera = MapFit.camera(line, turned, card, turnedMiddle, 0.0)!!
+        val above = MapArea(0f, 0f, 2340f, 300f)
+        for (p in line) assertTrue(inside(landed(camera, p, turnedMiddle), above), "$p")
+        assertEquals(20_000.0 / MapFit.ROOM / 2340, camera.gsd, 1e-6)
+    }
+
+    @Test
+    fun `a large area is shown whole with room, clear of the card`() {
+        val card = MapArea(0f, 1400f, 1080f, 2000f)
+        val area = listOf(at(0.0), at(0.0, 10_000.0), at(3_000.0, 10_000.0), at(3_000.0))
+        val camera = MapFit.camera(area, upright, card, middle, 0.0)!!
+        assertEquals(10_000.0 / MapFit.ROOM / 1080, camera.gsd, 1e-6)
+        val room = MapArea(0f, 0f, 1080f, 1400f)
+        for (p in area) assertTrue(inside(landed(camera, p, middle), room), "$p")
+        assertAt(Px(540f, 700f), landed(camera, at(1_500.0, 5_000.0), middle))
+    }
+
+    @Test
+    fun `a turned map keeps the point clear of the card`() {
+        val card = MapArea(0f, 1400f, 1080f, 2000f)
+        val camera = MapFit.camera(listOf(at(1_000.0)), upright, card, middle, 90.0)!!
+        assertAt(Px(540f, 700f), landed(camera, at(1_000.0), middle, 90.0))
+        assertTrue(camera.centre.lon < at(1_000.0).lon) // the screen's bottom faces west
+    }
+
+    @Test
+    fun `a focus off the middle is kept`() {
+        val focus = Px(700f, 900f)
+        val camera = MapFit.camera(listOf(at(1_000.0)), upright, null, focus, 0.0)!!
+        assertAt(middle, landed(camera, at(1_000.0), focus))
+    }
+
+    @Test
+    fun `a card off the map leaves it whole, and one over all of it the map whole too`() {
+        val off = MapArea(0f, 2100f, 1080f, 2600f)
+        assertEquals(MapFit.camera(listOf(me), upright, null, middle, 0.0), MapFit.camera(listOf(me), upright, off, middle, 0.0))
+        val all = MapArea(-10f, -10f, 1090f, 2010f)
+        assertAt(middle, landed(MapFit.camera(listOf(me), upright, all, middle, 0.0)!!, me, middle))
     }
 
     @Test
     fun `only valid points are flown to`() {
-        assertEquals(emptyList(), MapFit.box(emptyList()))
-        assertEquals(emptyList(), MapFit.box(listOf(Point(Double.NaN, 1.0))))
-        assertEquals(MapFit.box(listOf(me)), MapFit.box(listOf(Point(200.0, 0.0), me)))
+        assertNull(MapFit.camera(emptyList(), upright, null, middle, 0.0))
+        assertNull(MapFit.camera(listOf(Point(Double.NaN, 1.0)), upright, null, middle, 0.0))
+        assertNull(MapFit.camera(listOf(me), MapArea(0f, 0f, 0f, 0f), null, middle, 0.0))
+        assertEquals(
+            MapFit.camera(listOf(me), upright, null, middle, 0.0),
+            MapFit.camera(listOf(Point(200.0, 0.0), me), upright, null, middle, 0.0),
+        )
     }
 
     @Test
-    fun `a box near a pole stays on the globe`() {
-        val (_, ne) = MapFit.box(listOf(Point(89.999, 0.0)))
-        assertEquals(90.0, ne.lat)
+    fun `a view near a pole stays on the globe`() {
+        val camera = MapFit.camera(listOf(Point(89.999, 0.0)), upright, MapArea(0f, 0f, 1080f, 1900f), middle, 0.0)!!
+        assertTrue(camera.centre.lat <= 90.0)
+    }
+
+    @Test
+    fun `an alert's item keeps me in view only when I am near`() {
+        val near = listOf(at(4_000.0))
+        assertEquals(near + me, MapFit.withMe(near, me))
+        val far = listOf(at(6_000.0))
+        assertEquals(far, MapFit.withMe(far, me))
+        assertEquals(near, MapFit.withMe(near, null))
+        assertEquals(near, MapFit.withMe(near, Point(Double.NaN, 0.0)))
+        assertEquals(emptyList(), MapFit.withMe(emptyList(), me))
+        val line = listOf(at(8_000.0, -1_000.0), at(4_500.0, 0.0), at(8_000.0, 1_000.0))
+        assertEquals(line + me, MapFit.withMe(line, me))
     }
 }

@@ -20,14 +20,15 @@ sealed interface MarkBy {
         const val MAX_NAME = Display.MAX_TITLE
 
         /**
-         * Who added an item by its [author] ([Author.of]): you for one of mine; the name of a plain "by"; none for one
-         * only "published by" someone, its last publisher and not who added it, nor where no name is known.
+         * Who added an item by its [author] ([Author.of]): you for one of mine; the name of a plain "by"; else who first
+         * added it to its feed, as TAK Server's history says and the card's "added by" names ([Author.addedBy]), as for a
+         * line, an area or a route known only from that history; never a last publisher; none where no name is known.
          */
         fun of(author: Author): MarkBy? =
             when (author.how) {
                 Author.How.YOU -> You
                 Author.How.BY -> named(author.by?.name)
-                Author.How.PUBLISHED_BY, Author.How.NONE -> null
+                Author.How.PUBLISHED_BY, Author.How.NONE -> named(author.addedBy?.name)
             }
 
         /** Who added an item by its [author] where that names someone, else by the callsign the seen log keeps, [sender]. */

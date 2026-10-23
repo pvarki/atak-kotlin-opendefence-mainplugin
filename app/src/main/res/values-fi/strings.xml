@@ -585,6 +585,7 @@
     <string name="timeline_fri">pe</string>
     <string name="timeline_sat">la</string>
     <string name="timeline_sun">su</string>
+    <string name="timeline_date">%1$d.</string>
     <string name="timeline_yesterday_at">eilen %1$s</string>
     <string name="timeline_day_at">%1$s %2$s</string>
     <string name="timeline_today_at">tänään %1$s</string>
@@ -639,10 +640,9 @@
         <item quantity="one">%1$s: %2$d muutos, %3$s klo %4$s</item>
         <item quantity="other">%1$s: %2$d muutosta, uusin %3$s klo %4$s</item>
     </plurals>
-    <string name="timeline_by">%1$s</string>
-    <string name="timeline_by_you">Sinä</string>
-    <string name="timeline_not_read">Ei vielä luettu</string>
-    <string name="timeline_not_watched">Ei seurattu</string>
+    <string name="timeline_by">Merk. %1$s</string>
+    <string name="timeline_by_you">Oma merkintä</string>
+    <string name="timeline_not_loaded">Ei vielä haettu</string>
     <string name="mark_by">Merkitsijä</string>
     <string name="mark_you">Sinä</string>
     <string name="mark_observed">Havaittu</string>

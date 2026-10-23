@@ -14,17 +14,20 @@ import android.view.View
 import fi.opendefence.atak.main.core.inbox.Locator
 import fi.opendefence.atak.main.core.inbox.Point
 import fi.opendefence.atak.main.core.inbox.Px
+import fi.opendefence.atak.main.core.inbox.PxBox
+import fi.opendefence.atak.main.core.inbox.RingLabel
 import fi.opendefence.atak.main.core.inbox.Shape
 import fi.opendefence.atak.main.marker.Look
 import kotlin.math.roundToInt
 
 /**
- * A small picture of where an item is, ODMain's own: ATAK offers no supported way to draw its map for an area, so it is
- * drawn here from [Locator], north up. Me in the middle as a blue dot, range rings about me with their distances, along
- * the diagonal away from the item, and a faint dashed line to the item's [icon] at its true bearing and distance, its
- * [shape] drawn where it is a line or an area; without a fix ([me] null), the item in the middle and the rings about
- * it. A removed item is [muted]. [north] is north's letter in the user's language, and [ring] words a ring's distance.
- * It reads nothing from ATAK's map.
+ * A small picture of where an item is, ODMain's own, drawn here from [Locator], north up: me in the middle as a blue dot,
+ * range rings about me with their distances along a diagonal away from the item, never over the north mark, my dot or
+ * the item's symbol ([Locator.labels]), and a faint dashed line to the item at its true bearing and distance: a point
+ * as its [icon], a line or an area as its [shape], with a ringed dot at its middle where it is too small to see;
+ * without a fix ([me] null), a line or an area in the middle and the rings about it. A removed item is [muted].
+ * [north] is north's letter in the user's language, and [ring] words a ring's distance. It reads nothing from ATAK's
+ * map.
  */
 @SuppressLint("ViewConstructor") // built in code with what it shows; never inflated from XML
 internal class LocatorView(
@@ -38,6 +41,7 @@ internal class LocatorView(
 ) : View(context) {
     private val density = context.resources.displayMetrics.density
     private var locator: Locator? = null
+    private var placed = emptyList<Pair<RingLabel, String>>() // each ring's distance shown, and its words
     private val box = RectF()
     private val path = Path()
     private val back = solid(Look.SURFACE)
@@ -68,7 +72,9 @@ internal class LocatorView(
         oldh: Int,
     ) {
         super.onSizeChanged(w, h, oldw, oldh)
-        locator = Locator.of(shape, me, w.toFloat(), h.toFloat(), dp(MARGIN_DP))
+        val l = Locator.of(shape, me, w.toFloat(), h.toFloat(), dp(MARGIN_DP))
+        locator = l
+        placed = l?.let(::place).orEmpty()
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -80,7 +86,7 @@ internal class LocatorView(
         if (l.fromMe && l.anchor != l.centre) canvas.drawLine(l.centre.x, l.centre.y, l.anchor.x, l.anchor.y, toward)
         item(canvas, l)
         if (l.fromMe) me(canvas, l.centre)
-        labels(canvas, l)
+        labels(canvas)
     }
 
     // North, at the top left: a small arrow up and its letter.
@@ -94,11 +100,41 @@ internal class LocatorView(
         path.lineTo(x, top + dp(ARROW_DP) * ARROW_LENGTH)
         path.close()
         canvas.drawPath(path, arrow)
-        val baseline = top + dp(ARROW_DP) * ARROW_LENGTH + dp(GAP_DP) - northInk.ascent()
-        canvas.drawText(north, x + half - northInk.measureText(north) / 2, baseline, northInk)
+        canvas.drawText(north, x + half - northInk.measureText(north) / 2, northBaseline(), northInk)
     }
 
-    // The item: its line or area, then its symbol at its place, or where it has none a ringed dot.
+    private fun northBaseline() = dp(CORNER_DP) + dp(ARROW_DP) * ARROW_LENGTH + dp(GAP_DP) - northInk.ascent()
+
+    // The north mark's arrow and letter, and a label's padding about them.
+    private fun northBox(): PxBox {
+        val pad = dp(LABEL_PAD_DP)
+        val middle = dp(CORNER_DP) + dp(ARROW_DP) / 2
+        val half = maxOf(dp(ARROW_DP), northInk.measureText(north)) / 2
+        return PxBox(middle - half - pad, dp(CORNER_DP) - pad, middle + half + pad, northBaseline() + northInk.descent() + pad)
+    }
+
+    // Where each ring's distance goes on [l], with its words: clear of the north mark, my dot's halo and the item's
+    // symbol, or its ringed dot, each with a label's padding.
+    private fun place(l: Locator): List<Pair<RingLabel, String>> {
+        val pad = dp(LABEL_PAD_DP)
+        val words = l.rings.map { ring(it.metres) }
+        val widths = words.map { label.measureText(it) + 2 * pad }
+        val height = label.descent() - label.ascent() + pad
+        val wide = l.points.maxOf { it.x } - l.points.minOf { it.x }
+        val high = l.points.maxOf { it.y } - l.points.minOf { it.y }
+        val item =
+            when {
+                l.points.size == 1 && icon != null -> dp(ICON_DP) / 2
+                l.points.size == 1 || maxOf(wide, high) < dp(SMALL_DP) -> dp(BARE_OUT_DP)
+                else -> 0f // a line or an area as itself, no symbol
+            }
+        val halo = dp(HALO_DP) + pad
+        val symbol = if (item > 0f) item + pad else 0f
+        return l.labels(widths, height, northBox(), halo, symbol, pad).map { it to words[it.ring] }
+    }
+
+    // The item: a line or an area as itself, a ringed dot at its middle too where it is too small to see; a point as its
+    // symbol, or where it has none a ringed dot. A shape's symbol, a drawing tool's, would hide it.
     private fun item(
         canvas: Canvas,
         l: Locator,
@@ -112,14 +148,13 @@ internal class LocatorView(
                 canvas.drawPath(path, area)
             }
             canvas.drawPath(path, outline)
-        }
-        val size = dp(ICON_DP)
-        val i = icon
-        if (i == null) {
-            canvas.drawCircle(l.anchor.x, l.anchor.y, dp(BARE_DP), bare)
-            canvas.drawCircle(l.anchor.x, l.anchor.y, dp(BARE_OUT_DP), bareRing)
+            val wide = l.points.maxOf { it.x } - l.points.minOf { it.x }
+            val high = l.points.maxOf { it.y } - l.points.minOf { it.y }
+            if (maxOf(wide, high) < dp(SMALL_DP)) bare(canvas, l.anchor)
             return
         }
+        val size = dp(ICON_DP)
+        val i = icon ?: return bare(canvas, l.anchor)
         val iw = i.intrinsicWidth.takeIf { it > 0 }?.toFloat() ?: size
         val ih = i.intrinsicHeight.takeIf { it > 0 }?.toFloat() ?: size
         val scale = minOf(size / iw, size / ih)
@@ -128,6 +163,15 @@ internal class LocatorView(
         val (x, y) = l.anchor
         i.setBounds((x - hw).roundToInt(), (y - hh).roundToInt(), (x + hw).roundToInt(), (y + hh).roundToInt())
         i.draw(canvas)
+    }
+
+    // A ringed dot at [at], for an item with no symbol of its own.
+    private fun bare(
+        canvas: Canvas,
+        at: Px,
+    ) {
+        canvas.drawCircle(at.x, at.y, dp(BARE_DP), bare)
+        canvas.drawCircle(at.x, at.y, dp(BARE_OUT_DP), bareRing)
     }
 
     // Me: a blue dot ringed in white, in a faint blue halo.
@@ -140,24 +184,14 @@ internal class LocatorView(
         canvas.drawCircle(at.x, at.y, dp(DOT_DP), dot)
     }
 
-    // Each ring's distance where the diagonal away from the item crosses it, on the box's colour so the ring breaks
-    // under it.
-    private fun labels(
-        canvas: Canvas,
-        l: Locator,
-    ) {
-        val dx = if (l.anchor.x > l.centre.x) -1f else 1f
-        val dy = if (l.anchor.y > l.centre.y) -1f else 1f
-        val pad = dp(LABEL_PAD_DP)
-        for (r in l.rings) {
-            val words = ring(r.metres)
-            val x = l.centre.x + dx * r.radius * DIAGONAL
-            val y = l.centre.y + dy * r.radius * DIAGONAL
-            val w = label.measureText(words)
-            val top = y + label.ascent() / 2 - label.descent() / 2
-            box.set(x - w / 2 - pad, top - pad / 2, x + w / 2 + pad, top + label.descent() - label.ascent() + pad / 2)
+    // Each ring's distance where [place] put it, on the box's colour so the ring breaks under it.
+    private fun labels(canvas: Canvas) {
+        for ((at, words) in placed) {
+            val b = at.box
+            box.set(b.left, b.top, b.right, b.bottom)
             canvas.drawRoundRect(box, box.height() / 2, box.height() / 2, back)
-            canvas.drawText(words, x - w / 2, top - label.ascent(), label)
+            val baseline = (b.top + b.bottom - label.ascent() - label.descent()) / 2
+            canvas.drawText(words, (b.left + b.right - label.measureText(words)) / 2, baseline, label)
         }
     }
 
@@ -201,13 +235,13 @@ internal class LocatorView(
         const val BARE_DP = 3.5f
         const val BARE_OUT_DP = 8f
         const val BARE_RING_DP = 1.5f
+        const val SMALL_DP = 12f // a line or an area smaller than this also gets a ringed dot
         const val SHAPE_DP = 2f
         const val TOWARD_DP = 1.2f
         const val DASH_DP = 3f
         const val HALO_DP = 13f
         const val DOT_DP = 5f
         const val RIM_DP = 2f
-        const val DIAGONAL = 0.7071f // cos 45°
         const val RING_ALPHA = 0x66
         const val TOWARD_ALPHA = 0xB3
         const val OUTLINE_ALPHA = 0xCC

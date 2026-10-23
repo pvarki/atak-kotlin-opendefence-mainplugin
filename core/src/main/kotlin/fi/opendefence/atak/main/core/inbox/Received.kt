@@ -82,13 +82,9 @@ object Received {
         self: String?,
         now: Long,
     ): List<ReceivedRow> {
-        val changes = HashMap<String, MutableList<Pair<String, HistoryRow>>>() // by uid: its feed and change, every feed's
+        val changes = changes(history)
         val unread = HashSet<String>()
-        for (state in history) {
-            val timeline = state.timeline ?: continue
-            timeline.rows.forEach { changes.getOrPut(it.change.uid) { ArrayList() }.add(state.feed.name to it) }
-            timeline.unread.mapTo(unread) { it.change.uid }
-        }
+        for (state in history) state.timeline?.unread?.mapTo(unread) { it.change.uid }
         val from = me?.takeIf { it.valid }
         val held = items.mapTo(HashSet()) { it.key }
         val rows = items.mapTo(ArrayList()) { item(it, changes[it.key].orEmpty().map { (_, r) -> r }, tags, from, known, contact) }
@@ -129,6 +125,37 @@ object Received {
         if (changes.isEmpty()) return null
         val unread = history.any { state -> state.timeline?.unread?.any { it.change.uid == uid } == true }
         return history(uid, changes.sortedBy { it.second.serverTime }, unread, me?.takeIf { it.valid }, contact, mine(uid))
+    }
+
+    /**
+     * Who added each item, as the Inbox gives it, to look up many at once, e.g. for a Timelines build: its row of
+     * [received]'s author, else the author of the row [find] gives an item my feeds' [history] holds, named by [contact]
+     * and [mine] as there. One pass over the history's rows; each item's author is worked out once, when first asked.
+     */
+    fun authors(
+        received: List<ReceivedRow>,
+        history: List<FeedState>,
+        contact: (String) -> String?,
+        mine: (String) -> Boolean,
+    ): (String) -> Author? {
+        val rows = HashMap<String, Author>()
+        for (row in received) rows.getOrPut(row.key) { row.author }
+        val changes = changes(history)
+        val found = HashMap<String, Author>()
+        return { uid ->
+            rows[uid] ?: changes[uid]?.let { list ->
+                found.getOrPut(uid) { Author.of(facts(list.sortedBy { it.second.serverTime }, contact, mine(uid))) }
+            }
+        }
+    }
+
+    // Every feed's changes in [history], by uid, each with its feed's name, in the feeds' order.
+    private fun changes(history: List<FeedState>): Map<String, List<Pair<String, HistoryRow>>> {
+        val changes = HashMap<String, MutableList<Pair<String, HistoryRow>>>()
+        for (state in history) {
+            state.timeline?.rows?.forEach { changes.getOrPut(it.change.uid) { ArrayList() }.add(state.feed.name to it) }
+        }
+        return changes
     }
 
     /**
@@ -307,17 +334,7 @@ object Received {
         mine: Boolean,
     ): ReceivedRow {
         val (feed, newest) = changes.last()
-        val first = first(changes)
         val type = type(changes).orEmpty()
-        val facts =
-            AuthorFacts(
-                point = !(type.startsWith("u-d-") || type == "b-m-r"),
-                mine = mine,
-                fromFeed = true,
-                firstAdder = first,
-                lastChanger = newest.change.creator,
-                contacts = named(listOfNotNull(first, newest.change.creator), contact),
-            )
         val where = changes.lastOrNull { it.second.where != null }?.second?.where
         val shape = where?.let { Shape(listOf(it)) }
         // Changed when it was added again since its last removal, as its feed's timeline says it.
@@ -332,7 +349,7 @@ object Received {
             key = uid,
             kind = kind(Identity.fromCotType(type)),
             unit = null,
-            author = Author.of(facts),
+            author = Author.of(facts(changes, contact, mine)),
             feed = feed,
             direct = false,
             edit = edit,
@@ -342,6 +359,29 @@ object Received {
             bearing = shape?.let { s -> me?.let { bearing(it, s) } },
             change = newest,
             where = where,
+        )
+    }
+
+    // What the author of an item only my feeds' history holds is told, by its [changes] oldest first, each with its feed:
+    // [mine] or not, who first added it and changed it last, named by [contact].
+    private fun facts(
+        changes: List<Pair<String, HistoryRow>>,
+        contact: (String) -> String?,
+        mine: Boolean,
+    ): AuthorFacts {
+        val first = first(changes)
+        val last =
+            changes
+                .last()
+                .second.change.creator
+        val type = type(changes).orEmpty()
+        return AuthorFacts(
+            point = !(type.startsWith("u-d-") || type == "b-m-r"),
+            mine = mine,
+            fromFeed = true,
+            firstAdder = first,
+            lastChanger = last,
+            contacts = named(listOfNotNull(first, last), contact),
         )
     }
 

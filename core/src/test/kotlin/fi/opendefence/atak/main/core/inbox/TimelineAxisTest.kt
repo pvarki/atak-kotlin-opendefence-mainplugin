@@ -3,6 +3,7 @@ package fi.opendefence.atak.main.core.inbox
 import fi.opendefence.atak.main.core.send.ContentChange
 import fi.opendefence.atak.main.core.send.ContentKind
 import fi.opendefence.atak.main.core.send.HistoryRow
+import java.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -118,7 +119,8 @@ class TimelineAxisTest {
         assertEquals("13:00", ticks.single { it.time == sunday - 11 * hour }.label, "a week back, at that week's offset")
         assertEquals(listOf(7, 6, 5, 4, 3, 2, 1, 0), axis.days.map { it.back })
         assertEquals(listOf(5, 6, 7, 1, 2, 3, 4, 5), axis.days.map { it.weekday })
-        assertEquals(AxisDay(5, 7), TimelineAxis.day(sunday + 30 * minute, now, clock), "00:30 at +3 h is Sunday")
+        assertEquals(AxisDay(5, 7, 25), TimelineAxis.day(sunday + 30 * minute, now, clock), "00:30 at +3 h is Sunday the 25th")
+        assertEquals(listOf(23, 24, 25, 26, 27, 28, 29, 30), axis.days.map { it.date })
     }
 
     @Test
@@ -577,16 +579,77 @@ class TimelineAxisTest {
 
     @Test
     fun `a day is today, yesterday or further back, with its weekday`() {
-        assertEquals(AxisDay(0, 6), TimelineAxis.day(noon, noon, fixed(0)), "a Saturday")
-        assertEquals(AxisDay(0, 6), TimelineAxis.day(noon - 12 * hour, noon, fixed(0)), "from midnight")
-        assertEquals(AxisDay(1, 5), TimelineAxis.day(noon - 12 * hour - 1, noon, fixed(0)), "Friday, yesterday")
-        assertEquals(AxisDay(2, 4), TimelineAxis.day(noon - 2 * day, noon, fixed(0)))
-        assertEquals(AxisDay(6, 7), TimelineAxis.day(noon - 6 * day, noon, fixed(0)), "a Sunday")
-        assertEquals(AxisDay(5, 1), TimelineAxis.day(noon - 5 * day, noon, fixed(0)), "a Monday")
-        assertEquals(AxisDay(0, 7), TimelineAxis.day(noon + 10 * hour, noon + 22 * hour, fixed(helsinki)), "01:00 Sunday in Helsinki")
-        assertEquals(AxisDay(1, 6), TimelineAxis.day(noon + 10 * hour, noon + 22 * hour, fixed(0)), "still Saturday in UTC")
+        assertEquals(AxisDay(0, 6, 17), TimelineAxis.day(noon, noon, fixed(0)), "a Saturday, the 17th")
+        assertEquals(AxisDay(0, 6, 17), TimelineAxis.day(noon - 12 * hour, noon, fixed(0)), "from midnight")
+        assertEquals(AxisDay(1, 5, 16), TimelineAxis.day(noon - 12 * hour - 1, noon, fixed(0)), "Friday, yesterday")
+        assertEquals(AxisDay(2, 4, 15), TimelineAxis.day(noon - 2 * day, noon, fixed(0)))
+        assertEquals(AxisDay(6, 7, 11), TimelineAxis.day(noon - 6 * day, noon, fixed(0)), "a Sunday")
+        assertEquals(AxisDay(5, 1, 12), TimelineAxis.day(noon - 5 * day, noon, fixed(0)), "a Monday")
+        assertEquals(
+            AxisDay(0, 7, 18),
+            TimelineAxis.day(noon + 10 * hour, noon + 22 * hour, fixed(helsinki)),
+            "01:00 Sunday in Helsinki",
+        )
+        assertEquals(AxisDay(1, 6, 17), TimelineAxis.day(noon + 10 * hour, noon + 22 * hour, fixed(0)), "still Saturday in UTC")
         assertEquals(listOf(6, 7, 1, 2, 3, 4, 5, 6), axis(noon).days.map { it.weekday }, "Saturday a week back to Saturday")
         assertEquals((7 downTo 0).toList(), axis(noon).days.map { it.back })
+    }
+
+    @Test
+    fun `a day's date is the day of its month, across month ends and leap days`() {
+        val dates = listOf("1970-01-01", "1969-12-31", "2000-02-29", "2024-02-29", "2024-03-01", "2026-10-24", "2026-12-31", "2100-03-01")
+        for (date in dates) {
+            val d = LocalDate.parse(date)
+            assertEquals(d.dayOfMonth, TimelineAxis.dayOfMonth(d.toEpochDay()), date)
+        }
+        assertEquals(1, TimelineAxis.dayOfMonth(-719_468L)) // 0000-03-01, an era's first day
+        assertEquals(29, TimelineAxis.dayOfMonth(-719_469L)) // 0000-02-29
+    }
+
+    @Test
+    fun `zoomed out to days, a day crowded by the right end's words is named by its weekday, else its date`() {
+        // Midnights begin Wed, Thu, Fri (yesterday) and today, 218 px a day; now at 870, ten pixels after today's midnight.
+        // Each day's names: its name, its weekday, then its date.
+        val names =
+            listOf(
+                listOf(62f, 45f), // Tue
+                listOf(74f, 45f), // Wed
+                listOf(63f, 45f), // Thu
+                listOf(170f, 62f, 45f), // Yesterday, Fri, 23
+                listOf(105f, 65f, 45f), // Today, Sat, 24
+            )
+
+        fun names(
+            midnights: List<Float>,
+            right: Float = 930f,
+            time: Float? = null,
+        ) = TimelineAxis.dayNames(midnights, names, 218f, time, 870f, 76f, 900f, 0f, right, pad = 8f, gap = 22f)
+        val week = names(listOf(218f, 436f, 654f, 860f))
+        assertTrue(week.words.today, "the right end names today")
+        assertEquals(listOf(0, 0, 0, 1, 0), week.names, "Fri, as Yesterday would crowd Today at the end")
+        assertTrue(week.shown.all { it }, "every day change named: ${week.words}")
+        assertEquals(listOf(0, 1, 2), week.words.days.mapNotNull { it.midnight }, "Wed, Thu and Fri at their midnights")
+
+        val late = names(listOf(218f, 436f, 700f, 860f))
+        assertEquals(2, late.names[3], "23, as even Fri would crowd Today")
+        assertTrue(late.shown.all { it })
+
+        val none = names(listOf(218f, 436f, 770f, 860f))
+        assertEquals(2, none.names[3], "no name left that fits: its date was tried last")
+        assertFalse(none.words.days.any { it.day == 3 && none.shown[1 + none.words.days.indexOf(it)] })
+
+        val hours = names(listOf(100f, 318f, 536f, 760f), time = 40f)
+        assertFalse(hours.words.today, "today's midnight shows its time, clear of now's")
+        assertEquals(listOf(0, 0, 0, 0, 0), hours.names, "Yesterday has room in its day")
+        assertTrue(hours.shown.take(5).all { it })
+
+        val back = names(listOf(218f, 436f, 654f, 860f), right = 800f)
+        assertFalse(back.words.today, "the end out of view, so today's midnight too")
+        assertEquals(listOf(false, true, true, true, true), back.shown, "now's words out of view; each day in it named")
+        assertEquals(1, back.names[3], "Fri, as Yesterday would be cut at the view's edge")
+        assertFailsWith<IllegalArgumentException> {
+            TimelineAxis.dayNames(emptyList(), listOf(emptyList()), 218f, null, 870f, 76f, 900f, 0f, 930f, 8f, 22f)
+        }
     }
 
     @Test

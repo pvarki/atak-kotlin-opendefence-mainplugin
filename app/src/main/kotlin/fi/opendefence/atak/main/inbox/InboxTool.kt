@@ -82,7 +82,7 @@ internal class InboxTool(
             if (it.skipped > 0) log.audit("skipped ${it.skipped} malformed alert settings in local preferences")
             it.value
         }
-    private val alerts = InboxAlerts(context, engine, settings, watcher, text, log, busy, { open(it) }, ::show) { prefs }
+    private val alerts = InboxAlerts(context, engine, settings, watcher, text, log, busy, { open(it, withMe = true) }, ::show) { prefs }
 
     // When the first unread close report came, monotonic: how long until the user looked is the field test's
     // awareness time.
@@ -158,15 +158,17 @@ internal class InboxTool(
 
     /**
      * Shows [key]'s card, of any kind, and flies to its item: the item is read. [from] is the timeline its row was
-     * tapped on, which knows an item that no list or feed of mine does.
+     * tapped on, which knows an item that no list or feed of mine does; an alert's, [withMe], keeps me in view where I
+     * am near it.
      */
     fun open(
         key: String,
         from: FeedState? = null,
+        withMe: Boolean = false,
     ) {
         looked()
         watcher.markRead(listOf(key))
-        card.open(key, from)
+        card.open(key, from, withMe)
     }
 
     // Data Sync's own timeline: ODMain's sheets and card close, then it opens at [feed] on the TAK [server]

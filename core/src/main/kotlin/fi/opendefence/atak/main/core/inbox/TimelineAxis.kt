@@ -40,10 +40,14 @@ data class Scale(
  */
 enum class DayWord { NONE, TODAY, YESTERDAY, WEEKDAY, LAST_WEEKDAY }
 
-/** A local day as the axis names it: [back] days before today, 0 today and 1 yesterday; its [weekday], 1 Monday to 7. */
+/**
+ * A local day as the axis names it: [back] days before today, 0 today and 1 yesterday; its [weekday], 1 Monday to 7;
+ * and its [date], the day of its month, 1 to 31.
+ */
 data class AxisDay(
     val back: Int,
     val weekday: Int,
+    val date: Int = 1,
 ) {
     /** How words name a time on it ([DayWord]): today by its time alone, unless [today] asks for its name. */
     fun word(today: Boolean = false): DayWord =
@@ -78,6 +82,16 @@ data class AxisWords(
     val end: Float,
     val today: Boolean,
     val days: List<DayMark>,
+)
+
+/**
+ * An axis's words placed with each day's name chosen ([TimelineAxis.dayNames]): [words], each day named by its name at
+ * [names] in its list, by day, oldest first; and which of the right end's words and the days' [shown], in that order.
+ */
+data class DayNames(
+    val words: AxisWords,
+    val names: List<Int>,
+    val shown: List<Boolean>,
 )
 
 /**
@@ -225,6 +239,12 @@ class TimelineAxis(
         private const val QUARTER_DAY_MS = 6 * TimelineHours.HOUR_MS
         private const val WEEK_DAYS = 7
         private const val THURSDAY = 3 // 1970-01-01, the epoch's first day, from Monday 0
+        private const val EPOCH_FROM_MARCH = 719_468L // days from 0000-03-01 to 1970-01-01
+        private const val ERA_DAYS = 146_097L // 400 years
+        private const val CENTURY = 36_524L
+        private const val FOUR_YEARS = 1_460L
+        private const val YEAR_DAYS = 365L
+        private const val MONTHS_DAYS = 153L // March to July, a run of 31, 30, 31, 30, 31 days
 
         /** The ticks an axis takes, the finest first: half hours, hours, every 2, 3 or 6 hours, and days. */
         val STEPS: List<Long> = listOf(HALF_HOUR_MS) + listOf(1L, 2L, 3L, 6L, 24L).map { it * TimelineHours.HOUR_MS }
@@ -290,7 +310,19 @@ class TimelineAxis(
             clock: LocalClock,
         ): AxisDay {
             val date = clock.date(time)
-            return AxisDay((clock.date(now) - date).toInt(), ((date + THURSDAY) % WEEK_DAYS).toInt() + 1)
+            return AxisDay((clock.date(now) - date).toInt(), ((date + THURSDAY) % WEEK_DAYS).toInt() + 1, dayOfMonth(date))
+        }
+
+        /** The day of its month, 1 to 31, of the [epochDay], days since 1970-01-01, on the Gregorian calendar. */
+        fun dayOfMonth(epochDay: Long): Int {
+            // Days since 0000-03-01, in 400-year eras, so a leap day ends its year.
+            val z = epochDay + EPOCH_FROM_MARCH
+            val era = (if (z >= 0) z else z - ERA_DAYS + 1) / ERA_DAYS
+            val inEra = z - era * ERA_DAYS
+            val year = (inEra - inEra / FOUR_YEARS + inEra / CENTURY - inEra / (ERA_DAYS - 1)) / YEAR_DAYS
+            val inYear = inEra - (YEAR_DAYS * year + year / 4 - year / 100)
+            val month = (5 * inYear + 2) / MONTHS_DAYS
+            return (inYear - (MONTHS_DAYS * month + 2) / 5 + 1).toInt()
         }
 
         /** Pixels an hour that show [span] across [room] pixels. */
@@ -670,6 +702,64 @@ class TimelineAxis(
                 }
             }
             return AxisWords(if (endsToday) todayLeft else nowLeft, endsToday, marks)
+        }
+
+        /**
+         * Where the words of an axis's right end and of its day changes go, as [dayMarks] places them, with each day
+         * named by the first of its [names] that fits: their widths, widest first, e.g. its name, its weekday, then the
+         * day of its month. A day starts at the first that fits within its day, [day] pixels wide, [gap] clear at each
+         * end; where its words do not show whole in the view, clear by [gap] of the right end's words and of those
+         * named before it ([shown]), it takes its next name, until each day the view names shows, or has no narrower
+         * name. Its other arguments are [dayMarks]'s.
+         */
+        fun dayNames(
+            midnights: List<Float>,
+            names: List<List<Float>>,
+            day: Float,
+            timeWidth: Float?,
+            now: Float,
+            nowWidth: Float,
+            end: Float,
+            left: Float,
+            right: Float,
+            pad: Float,
+            gap: Float,
+        ): DayNames {
+            require(names.size == midnights.size + 1 && names.all { it.isNotEmpty() }) { "names for each day" }
+            val chosen = names.map { n -> n.indexOfFirst { it + 2 * gap <= day }.takeIf { it >= 0 } ?: n.lastIndex }.toMutableList()
+            while (true) {
+                val widths = names.mapIndexed { i, n -> n[chosen[i]] }
+                val words = dayMarks(midnights, widths, timeWidth, now, nowWidth, end, left, right, pad, gap)
+                val spans =
+                    listOf(words.end to words.end + if (words.today) widths.last() else nowWidth) +
+                        words.days.map { d -> d.left to d.left + (d.day?.let(widths::get) ?: timeWidth ?: 0f) }
+                val shown = shown(spans, gap, left, right)
+                val narrower = unnamed(words, shown, midnights, left, right).filter { chosen[it] < names[it].lastIndex }
+                if (narrower.isEmpty()) return DayNames(words, chosen, shown)
+                narrower.forEach { chosen[it]++ }
+            }
+        }
+
+        // The days the view should name but does not show the name of, as [words] places them and [shown] says: the one
+        // it begins in, but today; and each beginning at a midnight in view, but today where the right end names it or
+        // its midnight shows its time.
+        private fun unnamed(
+            words: AxisWords,
+            shown: List<Boolean>,
+            midnights: List<Float>,
+            left: Float,
+            right: Float,
+        ): List<Int> {
+            val today = midnights.size
+            val first = midnights.count { it <= left }
+            val due = ArrayList<Int>()
+            if (first < today) due.add(first)
+            for (k in first until today) {
+                if (midnights[k] > right) break
+                val timed = words.days.any { it.day == null && it.midnight == k }
+                if (k + 1 < today || !(words.today || timed)) due.add(k + 1)
+            }
+            return due.filter { d -> words.days.indices.none { words.days[it].day == d && shown[1 + it] } }
         }
 
         /**

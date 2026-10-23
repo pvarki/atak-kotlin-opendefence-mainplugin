@@ -28,6 +28,17 @@ class MarkByTest {
     }
 
     @Test
+    fun `a route known only from its feed's history is by its first adder`() {
+        val route = AuthorFacts(point = false, fromFeed = true, firstAdder = "ANDROID-log", contacts = mapOf("ANDROID-log" to "LOG 3K"))
+        val author = Author.of(route)
+        assertEquals(Author.How.NONE, author.how)
+        assertEquals(MarkBy.Named("LOG 3K"), MarkBy.of(author))
+        assertEquals(MarkBy.Named("LOG 3K"), MarkBy.of(author, "BRAVO-1")) // before the seen log's sender
+        assertEquals(MarkBy.Named("ALFA-2"), MarkBy.of(Author(Author.How.PUBLISHED_BY, Who("HQ"), addedBy = Who("ALFA-2"))))
+        assertNull(MarkBy.of(Author(Author.How.NONE, addedBy = Who(null))))
+    }
+
+    @Test
     fun `a long name is cut`() {
         val by = MarkBy.of(Author(Author.How.BY, Who("A".repeat(40)))) as MarkBy.Named
         assertEquals(MarkBy.MAX_NAME, by.name.length)
