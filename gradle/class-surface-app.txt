@@ -207,6 +207,7 @@ android/view/View
 android/view/View$MeasureSpec
 android/view/View$MeasureSpec.getMode
 android/view/View$MeasureSpec.getSize
+android/view/View$MeasureSpec.makeMeasureSpec
 android/view/View$OnClickListener
 android/view/View$OnKeyListener
 android/view/View.<init>
@@ -396,6 +397,7 @@ android/widget/LinearLayout.getChildAt
 android/widget/LinearLayout.getChildCount
 android/widget/LinearLayout.getContext
 android/widget/LinearLayout.getLayoutParams
+android/widget/LinearLayout.getMeasuredHeight
 android/widget/LinearLayout.getMeasuredWidth
 android/widget/LinearLayout.getPaddingBottom
 android/widget/LinearLayout.getPaddingTop
@@ -721,6 +723,7 @@ com/atakmap/android/util/IconUtilities.getBitmap
 com/atakmap/app/R
 com/atakmap/app/R$id
 com/atakmap/app/R$id.gps_source
+com/atakmap/app/R$id.side_layout
 com/atakmap/app/R$id.sidepanehandle_background_portrait
 com/atakmap/app/R$id.tak_nav_zoom
 com/atakmap/comms/CommsMapComponent

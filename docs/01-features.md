@@ -15,10 +15,10 @@ nav_order: 2
   buttons, ordered by provider id, each with the plugin's own icon and label, then the Markers group, Enemy and
   Friendly, with "Markers" centred over the two and a thin grey bracket down to them. Where the group starts the row,
   the Inbox sits just above the caption. Each is an icon over its name, and no name gets smaller to fit. The bar never
-  covers ATAK's bottom readout, its "Network Signal Derived" line, an ATAK pane's handle or its zoom buttons: while a
-  pane is open, where it would reach them, and on a phone on its side where the Inbox would reach the zoom buttons, it
-  has one row, the Inbox at its left end, just above whatever is in the way. It hides while a sheet, draw mode, the pen
-  or the firing-area editor is up.
+  covers ATAK's bottom readout. Upright it stays flush in its corner, in two rows, whatever ATAK shows around it, an
+  open pane included. On a phone on its side, where the map is short, it never covers an ATAK pane's handle, ATAK's
+  "Network Signal Derived" line or its zoom buttons: where it would reach them it has one row, the Inbox at its left
+  end, just above whatever is in the way. It hides while a sheet, draw mode, the pen or the firing-area editor is up.
 - **Popups:** no title while placing. Upright, the first slider sits beside ✕ at the top: Neutral, Unknown and Enemy
   in the Enemy popup, the marker kinds in Friendly. Edit keeps its header.
 - **Symbol details:** size and echelon, modifiers such as armoured or tracked, a count, HQ, task force or dummy, and
@@ -61,6 +61,9 @@ nav_order: 2
 - **Enemy near me:** what the Inbox counts as near, 1 km, 10 km or a value of your own from 1 to 50 km, set per phone
   in the admin pane. It is 1 km until set.
 - **Alerts:** a banner for new arrivals, with No buzz to silence them for a while. The badge marks a close enemy.
+  The banner sits under ATAK's toolbar and never covers ATAK's compass, lock and zoom buttons: it starts right of
+  them, or, where that leaves it too narrow, sits below them. Where below them it would cover the thumb bar, as on
+  its side with a wide ATAK pane open, it stays beside them, narrower.
 - **Timelines:**
   - a feed's history, read from TAK Server, read only;
   - a Direct timeline of what reached you directly, kept for 24 hours across restarts;
