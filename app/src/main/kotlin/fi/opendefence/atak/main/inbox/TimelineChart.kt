@@ -25,8 +25,8 @@ internal enum class Became { NEW, CHANGED, REMOVED, FILES }
 /**
  * One mark of a lane, at [at] epoch milliseconds: the item's [icon] and short [name], and what [became] of it, [count]
  * times; [what] says that in words, and [title] is the item's whole name, for the list a count mark opens, which takes
- * its own picture by the item's [uid] and CoT [type]. Outlined while [unread], filled in accent when [focused]. A tap is
- * [tap], if any: none for a removal, or for an item gone, which still shows at its full weight. Memory only.
+ * its own picture by the item's [uid] and CoT [type]; [by] says who added it, if known. Outlined while [unread], filled
+ * in accent when [focused]. A tap is [tap], if any: none for an hour's files' changes. Memory only.
  */
 internal class Mark(
     val at: Long,
@@ -41,15 +41,17 @@ internal class Mark(
     val tap: (() -> Unit)? = null,
     val uid: String? = null,
     val type: String? = null,
+    val by: String? = null,
 )
 
 /**
  * A lane, by its [key], a feed's guid or Direct's: its [name] on a thin line above its marks, its dot after it while
  * [unread], and a muted [status] after that, if any, e.g. 'No changes' on a lane with none, which is that line alone,
- * or its [brief] form where the line has no room for it. Its [marks] oldest first; where a read's cap left older
- * changes out, none is known before [capped]. One of my feeds' that [readsBack] may read older history than it holds,
- * so it folds and unfolds though it has no change. Its ⓘ is [info], which also says what time it knows nothing of;
- * [read] runs once the lane has been on screen unfolded.
+ * or its [brief] form where the line has no room for it. Its [marks] oldest first; none is known before [known], where
+ * its reads have not reached yet, a read's cap left older changes out, or this phone did not watch, which its folded
+ * line hatches and says in [unknown] words where it shows no change. One of my feeds' that [readsBack] may read older
+ * history than it holds, so it folds and unfolds though it has no change. Its ⓘ is [info], which also says what time it
+ * knows nothing of; [read] runs once the lane has been on screen unfolded.
  */
 internal class Lane(
     val key: String,
@@ -59,7 +61,8 @@ internal class Lane(
     val marks: List<Mark>,
     val read: (() -> Unit)? = null,
     val brief: String? = null,
-    val capped: Long? = null,
+    val known: Long? = null,
+    val unknown: String? = null,
     val readsBack: Boolean = false,
     val info: () -> Unit,
 )

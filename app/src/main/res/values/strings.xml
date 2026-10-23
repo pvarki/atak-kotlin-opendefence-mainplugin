@@ -690,6 +690,40 @@
         <item quantity="one">%1$s: %2$d change, %3$s at %4$s</item>
         <item quantity="other">%1$s: %2$d changes, newest %3$s at %4$s</item>
     </plurals>
+    <!-- Under a mark's name on its pill, very small: who added the item, as the Inbox names them. -->
+    <string name="timeline_by">By %1$s</string>
+    <string name="timeline_by_you">By you</string>
+    <!-- On a folded lane's line where all it shows lies before what its feed's history holds, hatched: read as it
+         unfolds. -->
+    <string name="timeline_not_read">Not read yet</string>
+    <!-- The same on Direct's line, before this phone began to watch. -->
+    <string name="timeline_not_watched">Not watched</string>
+    <!-- A mark's details, over Timelines: what is known of its item, by name on the left. -->
+    <string name="mark_by">By</string>
+    <string name="mark_you">You</string>
+    <string name="mark_observed">Observed</string>
+    <string name="mark_where">Where</string>
+    <string name="mark_from_you">From you</string>
+    <string name="mark_status">Status</string>
+    <string name="mark_place_unknown">Not known</string>
+    <string name="mark_no_fix">No position fix</string>
+    <!-- How far and which way from you: "1.4 km NE". -->
+    <string name="mark_distance">%1$s %2$s</string>
+    <!-- The details' button: Timelines close, the map flies to the item and zooms in on it, and its card opens. -->
+    <string name="mark_go">Close and go to</string>
+    <!-- The details' small map, north up, for TalkBack: "Where it is: 1.4 km NE of you". -->
+    <string name="mark_map">Where it is: %1$s of you</string>
+    <string name="mark_map_alone">Where it is</string>
+    <!-- On the small map, north. -->
+    <string name="mark_north">N</string>
+    <string name="compass_n">N</string>
+    <string name="compass_ne">NE</string>
+    <string name="compass_e">E</string>
+    <string name="compass_se">SE</string>
+    <string name="compass_s">S</string>
+    <string name="compass_sw">SW</string>
+    <string name="compass_w">W</string>
+    <string name="compass_nw">NW</string>
     <string name="alerts">Alerts</string>
     <string name="alerts_title">Alerts · the Inbox always lists all</string>
     <string name="alerts_close">Enemy close to me</string>

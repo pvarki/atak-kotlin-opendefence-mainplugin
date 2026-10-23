@@ -127,6 +127,7 @@ android/graphics/RectF.<init>
 android/graphics/RectF.bottom
 android/graphics/RectF.centerY
 android/graphics/RectF.contains
+android/graphics/RectF.height
 android/graphics/RectF.left
 android/graphics/RectF.right
 android/graphics/RectF.set
@@ -271,6 +272,7 @@ android/view/View.isClickable
 android/view/View.isShown
 android/view/View.measure
 android/view/View.onMeasure
+android/view/View.onSizeChanged
 android/view/View.performClick
 android/view/View.performHapticFeedback
 android/view/View.postDelayed
@@ -470,6 +472,7 @@ android/widget/LinearLayout$LayoutParams
 android/widget/LinearLayout$LayoutParams.<init>
 android/widget/LinearLayout$LayoutParams.bottomMargin
 android/widget/LinearLayout$LayoutParams.gravity
+android/widget/LinearLayout$LayoutParams.height
 android/widget/LinearLayout$LayoutParams.setMarginEnd
 android/widget/LinearLayout$LayoutParams.setMarginStart
 android/widget/LinearLayout$LayoutParams.setMargins
@@ -1455,6 +1458,7 @@ kotlin/enums/EnumEntries
 kotlin/enums/EnumEntries.get
 kotlin/enums/EnumEntries.indexOf
 kotlin/enums/EnumEntries.iterator
+kotlin/enums/EnumEntries.size
 kotlin/enums/EnumEntriesKt
 kotlin/enums/EnumEntriesKt.enumEntries
 kotlin/io/ByteStreamsKt

@@ -14,6 +14,7 @@ import com.atakmap.coremap.maps.time.CoordinatedTime
 import fi.opendefence.atak.main.config.Settings
 import fi.opendefence.atak.main.core.PluginLog
 import fi.opendefence.atak.main.core.Timings
+import fi.opendefence.atak.main.core.inbox.Author
 import fi.opendefence.atak.main.core.inbox.Band
 import fi.opendefence.atak.main.core.inbox.Change
 import fi.opendefence.atak.main.core.inbox.Connection
@@ -253,6 +254,24 @@ internal class SightingWatcher(
         val feeds = (history.feeds + listOfNotNull(from)).distinctBy { it.feed.guid }
         return Received.find(uid, feeds, fix()?.point, ::contact, ::mineOrSent)
     }
+
+    /**
+     * Who added the item [uid], as the Inbox gives it: its row of [received]'s author, else what my feeds' history, or
+     * the timeline [from] it is on, says ([held]); none where neither knows it.
+     */
+    fun author(
+        uid: String,
+        from: FeedState?,
+        received: List<ReceivedRow>,
+    ): Author? = received.firstOrNull { it.key == uid }?.author ?: held(uid, from)?.author
+
+    /** The item [uid]'s shape on the map now, as the Inbox reads it, untrusted; none when it is not there. */
+    fun shape(uid: String): Shape? =
+        MapView
+            .getMapView()
+            ?.rootGroup
+            ?.deepFindUID(uid)
+            ?.let { item -> points(item)?.let { Shape(it, closed(item)) } }
 
     // ATAK's contact name for the device [uid], raw: the resolver and `:app` pass it through NetText.
     private fun contact(uid: String): String? = Contacts.getInstance()?.getContactByUuid(uid)?.name

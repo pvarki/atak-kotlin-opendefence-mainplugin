@@ -24,7 +24,8 @@ internal class Port {
 /**
  * The sizes and paints the Timelines axis and lanes share, in pixels, text in scaled pixels as the phone's font size
  * sets. Every mark is one pill: its symbol, [symbol] wide with the pill's ends, centred on its time, then its words, or
- * near now its words, then its symbol. An hour's files' changes are a smaller muted chip of the same shape.
+ * near now its words, then its symbol: its name, and under it, very small and grey, who added it. An hour's files'
+ * changes are a smaller muted chip of the same shape.
  */
 internal class Ink(
     context: Context,
@@ -38,6 +39,9 @@ internal class Ink(
     val name = text(NAME_SP, Color.WHITE, Look.MEDIUM)
     val gone = text(NAME_SP, Look.MUTED, Look.MEDIUM)
     val times = text(NAME_SP, Look.MUTED)
+
+    /** Who added a mark's item, the pill's second line: very small and grey, so the pill grows only a little. */
+    val by = text(BY_SP, Look.MUTED)
     val files = text(FILES_SP, Look.MUTED)
     val lane = text(LANE_SP, Color.WHITE, Look.MEDIUM)
     val dot = text(LANE_SP, Look.ACCENT)
@@ -46,8 +50,15 @@ internal class Ink(
     val day = text(LABEL_SP, Color.WHITE, Look.MEDIUM)
     val now = text(LABEL_SP, Look.ACCENT, Look.MEDIUM)
 
+    /**
+     * A pill's two lines, its name over who added it, tucked under the name's descent: from the first's top to the
+     * second's bottom.
+     */
+    val tuck = dp(LINE_TUCK_DP)
+    val lines = name.descent() - name.ascent() + by.descent() - by.ascent() - tuck
+
     /** A mark's pill, a row of marks a gloved finger's height, and a files' chip, smaller. */
-    val pill = maxOf(dp(PILL_DP), name.descent() - name.ascent() + dp(TEXT_PAD_DP))
+    val pill = maxOf(dp(PILL_DP), lines + dp(LINES_PAD_DP))
     val pitch = maxOf(dp(TARGET_DP), pill + dp(ROW_GAP_DP))
     val chip = maxOf(dp(CHIP_DP), files.descent() - files.ascent() + dp(TEXT_PAD_DP))
     val icon = dp(ICON_DP)
@@ -144,29 +155,42 @@ internal class Ink(
     val ring = dp(RING_DP)
 
     /**
-     * How far a mark's words reach past its symbol: its name, and '×3' after one changed 3 times; cut, down to the least
-     * a cut name keeps, '×3' and all. An hour's files' words are never cut.
+     * How far a mark's words reach past its symbol: its name, and '×3' after one changed 3 times, or who added it under
+     * them where that is wider; cut, down to the least a cut name keeps, '×3' and all, who added it cut to the same room.
+     * An hour's files' words are never cut.
      */
     fun words(m: Mark): Words =
         when (m.became) {
             Became.FILES -> Words(reach(files.measureText(m.name)))
-            else -> Words(reach(name.measureText(m.name) + times(m)), reach(least(m.name) + times(m)))
+            else -> Words(reach(maxOf(name.measureText(m.name) + times(m), byWidth(m.by))), reach(least(m.name) + times(m)))
         }
 
     /** The room a mark reaching [tail] past its symbol leaves its words. */
     fun room(tail: Float): Float = tail - gap - end + start
 
     /**
-     * How far a count mark's words reach past its symbol: its face's [name], then [plus], '+4'; the name cut, down to the
-     * least a cut name keeps; else '+4' alone, which it always keeps.
+     * How far a count mark's words reach past its symbol: its face's [name], then [plus], '+4', or who added the face,
+     * [by], under them where that is wider; the name cut, down to the least a cut name keeps; else '+4' alone, which it
+     * always keeps.
      */
     fun count(
         name: String,
         plus: String,
+        by: String?,
     ): Words {
         val tail = times.measureText(" $plus")
-        return Words(reach(this.name.measureText(name) + tail), reach(least(name) + tail), reach(this.name.measureText(plus)))
+        val whole = maxOf(this.name.measureText(name) + tail, byWidth(by))
+        return Words(reach(whole), reach(least(name) + tail), reach(this.name.measureText(plus)))
     }
+
+    /** Who added a mark's item, [by], cut to [room], or none where so little of it fits that it would not read. */
+    fun byLine(
+        by: String?,
+        room: Float,
+    ): String? = by?.let { fit(it, this.by, room) }?.takeIf { it == by || it.length >= LEAST_LETTERS + 2 }
+
+    // How wide who added an item, [by], is; 0 for none.
+    private fun byWidth(by: String?): Float = by?.let(this.by::measureText) ?: 0f
 
     /** The name a count mark with [plus], '+4', shows in [room]: its face's [name], cut to fit, else none, '+4' alone. */
     fun countName(
@@ -270,6 +294,7 @@ internal class Ink(
 
         private const val LEAST_LETTERS = 4 // a cut name keeps about this many, else it is left off
         private const val NAME_SP = 13f
+        private const val BY_SP = 9.5f // very small
         private const val FILES_SP = 11f
         private const val LANE_SP = 13f
         private const val STATUS_SP = 12f
@@ -277,6 +302,8 @@ internal class Ink(
         private const val PILL_DP = 30
         private const val CHIP_DP = 20
         private const val TEXT_PAD_DP = 8
+        private const val LINES_PAD_DP = 3 // the two lines nearly fill the pill, so it grows only a little
+        private const val LINE_TUCK_DP = 2f // the second line tucked under the first's descent
         private const val TARGET_DP = 44 // gloves
         private const val ROW_GAP_DP = 6
         private const val ICON_DP = 22f

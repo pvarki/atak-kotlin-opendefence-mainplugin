@@ -23,6 +23,7 @@ import fi.opendefence.atak.main.config.Settings
 import fi.opendefence.atak.main.core.inbox.CardDescription
 import fi.opendefence.atak.main.core.inbox.FeedState
 import fi.opendefence.atak.main.core.inbox.ItemCard
+import fi.opendefence.atak.main.core.inbox.MapFit
 import fi.opendefence.atak.main.core.inbox.MineKind
 import fi.opendefence.atak.main.core.inbox.MineNotice
 import fi.opendefence.atak.main.core.inbox.Notice
@@ -46,9 +47,9 @@ import com.atakmap.android.maps.Shape as MapShape
  * its row's words, a Received item's source, what became of it and when; who wrote it, and
  * who sent it, first added it to its feed and changed it last; its description, the DTG muted, [ItemCard.LINES] lines
  * until a tap shows all, plain text with no links; and the feed history this phone holds of it, which opens that
- * timeline at it. What is under its row's words scrolls when the card would not fit the map. The map fits me and the
- * item, one only my feeds' history holds by where that history last put it, and Show where pans back there; one gone
- * leaves the map where it is. ‹ Back goes to the view I had before the first jump, Next to the next unread item of any
+ * timeline at it. What is under its row's words scrolls when the card would not fit the map. The map flies to the item
+ * and zooms so it, or its whole shape, fills a sensible part of it ([MapFit]), one only my feeds' history holds by where
+ * that history last put it, and Show where flies back there; one gone leaves the map where it is. ‹ Back goes to the view I had before the first jump, Next to the next unread item of any
  * kind ([UnreadOrder]), in fixed places; a chip that does not apply leaves its gap. Below them, a feed item still in
  * its feed offers Data Sync's timeline at it, where Data Sync is loaded, never on developer ATAK.
  * It stays until ✕, Back, Next or another fly, never closing on a pan, a map tap or a timeout, and ignores taps for its
@@ -157,8 +158,8 @@ internal class InboxCard(
         received: List<ReceivedRow>,
     ): Unread? = UnreadOrder.find(key, watcher.inbox, watcher.feeds, received) ?: watcher.held(key, from)?.let { Unread.Received(it) }
 
-    // The map fits me and the item, a line or an area by all its points; one only my feeds' history holds, the place it
-    // last gave. A lone point is centred. One gone leaves the map where it is.
+    // The map flies to the item, a line or an area by all its points; one only my feeds' history holds, the place it last
+    // gave. One gone leaves the map where it is.
     private fun fly(entry: Unread) {
         if (entry.removed) return
         val there =
@@ -179,18 +180,20 @@ internal class InboxCard(
                     points(entry.key)
                 }
             }
-        if (there.isNotEmpty()) fit(there + listOfNotNull(watcher.fix()?.let { GeoPoint(it.lat, it.lon) }))
+        if (there.isNotEmpty()) fit(there)
     }
 
-    /** Moves the camera only, to fit [points] clear of the card and the toolbar; a lone point is centred. */
+    /**
+     * Moves the camera only, clear of the card and the toolbar, so [points] fill a sensible part of the map: zoomed in on
+     * a lone point and its surroundings, a large area shown whole ([MapFit]).
+     */
     fun fit(points: List<GeoPoint>) {
         val map = MapView.getMapView() ?: return
-        val valid = points.filter { it.isValid }
-        if (valid.isEmpty()) return
-        if (valid.size == 1) return CameraController.Programmatic.panTo(map.renderer3, valid[0], true)
+        val box = MapFit.box(points.filter { it.isValid }.map { Point(it.latitude, it.longitude) }).map(::geo)
+        if (box.isEmpty()) return
         val width = map.width - look.dp(SIDE_DP)
         val height = maxOf(map.height / 3, map.height - look.dp(CARD_ROOM_DP))
-        ATAKUtilities.scaleToFit(map, valid.toTypedArray(), width, height)
+        ATAKUtilities.scaleToFit(map, box.toTypedArray(), width, height)
     }
 
     // The points of the item [uid] on the map; none when it is not there.
@@ -413,7 +416,7 @@ internal class InboxCard(
         box.addView(shown, look.rowParams().apply { if (d.dtg != null) topMargin = 0 })
     }
 
-    // Show where: the place my feeds' history last gave an item the map does not have, centred; nothing is placed.
+    // Show where: the place my feeds' history last gave an item the map does not have, flown to; nothing is placed.
     private fun showWhere() {
         view?.place?.let { fit(listOf(geo(it))) }
     }

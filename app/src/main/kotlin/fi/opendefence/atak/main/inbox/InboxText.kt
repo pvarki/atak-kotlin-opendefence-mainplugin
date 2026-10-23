@@ -13,6 +13,7 @@ import fi.opendefence.atak.main.core.inbox.Display
 import fi.opendefence.atak.main.core.inbox.FeedEdit
 import fi.opendefence.atak.main.core.inbox.FeedNames
 import fi.opendefence.atak.main.core.inbox.InboxPrefs
+import fi.opendefence.atak.main.core.inbox.Locator
 import fi.opendefence.atak.main.core.inbox.MineKind
 import fi.opendefence.atak.main.core.inbox.MineLine
 import fi.opendefence.atak.main.core.inbox.MineNotice
@@ -403,6 +404,71 @@ internal class InboxText(
                 context.getString(R.string.inbox_card_not_on_map).takeUnless { removed || r.item != null || onMap(r.key) },
             ).joinToString(SEPARATOR)
     }
+
+    /**
+     * An item's status in the words its card uses, for a mark's details: a report's destroyed, ageing, moved and what it
+     * does, or that it was removed or turned; a row of Received's removal, or that it is not on my map. Its age, source
+     * and author are left to the details' own lines. Null when there is nothing to say.
+     */
+    fun status(
+        u: Unread,
+        now: Long,
+        orbat: Orbat,
+    ): String? {
+        val words =
+            when (u) {
+                is Unread.Listed -> {
+                    (u.row as? Report)?.let { r -> status(r, now, orbat) }.orEmpty()
+                }
+
+                is Unread.Received -> {
+                    val r = u.row
+                    when {
+                        r.edit == FeedEdit.REMOVED -> listOf(removed(r, r.item?.goneAt, now))
+                        r.item == null && !onMap(r.key) -> listOf(context.getString(R.string.inbox_card_not_on_map))
+                        else -> emptyList()
+                    }
+                }
+
+                is Unread.ForYou -> {
+                    emptyList()
+                }
+            }
+        return words.joinToString(SEPARATOR).ifEmpty { null }
+    }
+
+    // A report's status words, as its caption says them.
+    private fun status(
+        r: Report,
+        now: Long,
+        orbat: Orbat,
+    ): List<String> {
+        val s = r.sighting
+        return when (r.standing) {
+            Standing.REMOVED -> {
+                listOf(removed(r.goneAt, now))
+            }
+
+            Standing.TURNED -> {
+                listOf(turned(orbat.unit(s.reporterUnit)?.let(orbat::label)))
+            }
+
+            Standing.LIVE -> {
+                listOfNotNull(
+                    context.getString(R.string.status_destroyed).takeIf { s.status == Status.DESTROYED },
+                    context.getString(R.string.inbox_ageing).takeIf { r.freshness == Freshness.AGING },
+                    r.moved?.let { context.getString(R.string.inbox_moved, Display.distance(it, locale)) },
+                    s.activity?.let(labels::activity),
+                )
+            }
+        }
+    }
+
+    /** Metres, as the Inbox shows them: "420 m", "1.4 km", "1,4 km" in Finnish. */
+    fun metres(metres: Double): String = Display.distance(metres, locale)
+
+    /** A range ring's distance, round: "500 m", "2 km", "1,5 km" in Finnish. */
+    fun ring(metres: Double): String = Locator.label(metres, locale)
 
     /** Puts any Inbox item's words in [item], in place, as its row shows them. */
     fun fill(

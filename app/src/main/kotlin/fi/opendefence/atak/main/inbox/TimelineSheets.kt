@@ -20,8 +20,9 @@ import fi.opendefence.atak.main.core.inbox.FeedState
 import fi.opendefence.atak.main.core.inbox.GapKind
 import fi.opendefence.atak.main.core.inbox.LaneFolds
 import fi.opendefence.atak.main.core.inbox.LocalClock
+import fi.opendefence.atak.main.core.inbox.MarkBy
 import fi.opendefence.atak.main.core.inbox.OlderAsks
-import fi.opendefence.atak.main.core.inbox.Point
+import fi.opendefence.atak.main.core.inbox.ReceivedRow
 import fi.opendefence.atak.main.core.inbox.SeenEntry
 import fi.opendefence.atak.main.core.inbox.SeenKind
 import fi.opendefence.atak.main.core.inbox.TimelineAxis
@@ -45,23 +46,24 @@ import fi.opendefence.atak.main.server.FeedReader
  * on a tap on it: every lane starts folded, and this phone keeps each one's fold, mine, Direct's and those not mine
  * alike. A feed's lane is its history from TAK Server, Direct's what came straight to this phone, as the seen log holds
  * it; what the log cannot know is in the lane's info, its ⓘ. Each change is a mark at its time, one pill: the item's
- * symbol and short name, before the symbol near now; a dot on a new one's symbol, '×3' after one changed three times, a
- * removed one muted with a '−'; outlined while unread; an hour's files' changes one small muted chip; marks that crowd
- * give up their names, and only those whose symbols would touch merge into a count mark, which lists them: the symbol
- * of its newest item not removed, that one's name where it fits, and always '+4'. A mark opens its item's card, on the
- * map or where its history last put it; a removal's, and one with nothing to show, does nothing. A lane's ⓘ tells how
- * its last read went and, where Data Sync is loaded but never on developer ATAK, offers Data Sync's full history. The
- * card's history row opens the sheet at its item, its marks filled in accent. A lane is read once it has been on screen
- * unfolded, its marks still outlined while the sheet is open. While open, the sheet keeps its time and its size: a
- * change that arrives shows 'Update', which brings the lanes up to now on a tap, and a zoom never moves the title's
- * row. It only reads: my feeds come from [FeedReader]'s rounds, which read a day; a lane of mine reads its older
- * history once an opening at most ([OlderAsks]), as the user unfolds it, which it does with no change too while the
- * Timeline history reaches past what it holds, or, unfolded, scrolls or zooms back past what was read, one read at a
- * time, those not yet sent dropped as the sheet closes; its line says so while it reads and where older changes are
- * not shown, and they come in where the lanes stand, in the sheet open as they come, whichever opening asked, once the
- * lanes are still, a newer change with them still waiting for 'Update'; a folded lane shows only what was read. A feed
- * not mine is read once, on a tap, a lane while the sheet, or a card opened from it, is open. Words from the network
- * pass NetText and are plain text.
+ * symbol and short name, before the symbol near now, and under the name, very small, who added it; a dot on a new one's
+ * symbol, '×3' after one changed three times, a removed one muted with a '−'; outlined while unread; an hour's files'
+ * changes one small muted chip; marks that crowd give up their names, and only those whose symbols would touch merge
+ * into a count mark, which lists them: the symbol of its newest item not removed, that one's name where it fits, and
+ * always '+4'. A mark, or a row of a count mark's list, opens its item's details over the timelines ([MarkSheet]),
+ * whose Close and go to closes them and opens its card, on the map or where its history last put it; an hour's files'
+ * changes open nothing. A lane's ⓘ tells how its last read went and, where Data Sync is loaded but never on developer
+ * ATAK, offers Data Sync's full history. The card's history row opens the sheet at its item, its marks filled in
+ * accent. A lane is read once it has been on screen unfolded, its marks still outlined while the sheet is open. While
+ * open, the sheet keeps its time and its size: a change that arrives shows 'Update', which brings the lanes up to now
+ * on a tap, and a zoom never moves the title's row. It only reads: my feeds come from [FeedReader]'s rounds, which read
+ * a day; a lane of mine reads its older history once an opening at most ([OlderAsks]), as the user unfolds it, which it
+ * does with no change too while the Timeline history reaches past what it holds, or, unfolded, scrolls or zooms back
+ * past what was read, one read at a time, those not yet sent dropped as the sheet closes; its line says so while it
+ * reads and where older changes are not shown, and they come in where the lanes stand, in the sheet open as they come,
+ * whichever opening asked, once the lanes are still, a newer change with them still waiting for 'Update'; a folded lane
+ * shows only what was read. A feed not mine is read once, on a tap, a lane while the sheet, or a card opened from it,
+ * is open. Words from the network pass NetText and are plain text.
  */
 internal class TimelineSheets(
     private val context: Context,
@@ -73,13 +75,14 @@ internal class TimelineSheets(
     private val text: InboxText,
     /** Data Sync's timeline of [feed] on the TAK [server], at the item [item] if any, once ODMain's sheets close. */
     private val dataSync: (feed: String, server: String?, item: String?) -> Unit,
-    /** A mark was tapped and the sheets closed: the card of the item [uid], from the feed timeline [state] if any. */
+    /** A mark's Close and go to was tapped and the sheets closed: the card of the item [uid], from the timeline [state] if any. */
     private val card: (uid: String, state: FeedState?) -> Unit,
     /** The timelines were read: the Inbox's row follows. */
     private val changed: () -> Unit,
 ) {
     private var sheet: Dialog? = null
     private var info: Dialog? = null
+    private val markSheet = MarkSheet(context, look, settings, watcher, text) // a mark's details
     private var body: LinearLayout? = null
     private var chart: TimelineChart? = null
     private var zoomIn: View? = null
@@ -96,6 +99,8 @@ internal class TimelineSheets(
     private var froms: Map<String, Long?> = emptyMap() // how far back each of my feeds' timeline holds, as built
     private var cuts: Map<String, Long> = emptyMap() // how far forward each of my feeds' lane shows, as built
     private var stale = false // an older read came in that my feeds' lanes do not show yet
+    private var received: List<ReceivedRow> = emptyList() // Received's rows as the lanes were built, for who added each
+    private val authors = HashMap<String, String?>() // who added each item, in a pill's words, by uid, as built
 
     // The lanes as built, my feeds and Direct in the order the sheet opened with, and the feeds not mine read since.
     private var lanes: List<Lane> = emptyList()
@@ -179,6 +184,7 @@ internal class TimelineSheets(
     }
 
     fun stop() {
+        markSheet.stop()
         info?.dismiss()
         sheet?.dismiss()
     }
@@ -339,6 +345,8 @@ internal class TimelineSheets(
         stale = false
         now = System.currentTimeMillis()
         local = LocalClock(::clockOffset, now - TimelineHours.WINDOW_MS, now)
+        received = watcher.received(settings.orbat())
+        authors.clear()
         val mine = reader.mine.feeds
         froms = mine.associate { it.feed.guid to it.timeline?.from }
         cuts = mine.mapNotNull { f -> f.timeline?.let { f.feed.guid to it.shown } }.toMap()
@@ -524,11 +532,11 @@ internal class TimelineSheets(
         return context.getString(words, stamp(from, first), stamp(to, last))
     }
 
-    // A mark in words, once: its whole name without its date-time group, what became of it and when, 'T-72 · New ·
-    // 14:49'; an hour's files' changes, '2 files changed · 14:49'.
+    // A mark in words, once: its whole name without its date-time group, what became of it and when, and who added it,
+    // 'T-72 · New · 14:49 · By ALFA-2'; an hour's files' changes, '2 files changed · 14:49'.
     private fun spoken(m: Mark): String {
         val name = TimelineAxis.short(m.title, Int.MAX_VALUE).takeIf { m.became != Became.FILES }
-        return listOfNotNull(name, m.what, stamp(m.at)).joinToString(SEPARATOR)
+        return listOfNotNull(name, m.what, stamp(m.at), m.by).joinToString(SEPARATOR)
     }
 
     // A count mark's changes in words: '10 changes · 14:49–14:56', a mark changed 3 times as 3.
@@ -642,7 +650,6 @@ internal class TimelineSheets(
             } else {
                 null
             }
-        val capped = state.timeline?.from?.takeIf { line == TimelineLine.CAPPED }
         val brief =
             when (line) {
                 TimelineLine.CAPPED -> context.getString(R.string.timeline_capped_short)
@@ -658,13 +665,14 @@ internal class TimelineSheets(
             marks,
             read,
             brief,
-            capped,
+            state.timeline?.from,
+            brief ?: context.getString(R.string.timeline_not_read),
             back,
         ) { feedInfo(state, line) }
     }
 
-    // One change of [state]'s lane: the item [focused] filled; one on the map ([there]), or whose history gives a place,
-    // opens its card; a removal, or one with nothing to show, opens nothing.
+    // One change of [state]'s lane: the item [focused] filled; its details open on a tap, and one on the map ([there]),
+    // or whose history gives a place, offers its card there.
     private fun feedMark(
         m: FeedMark,
         state: FeedState,
@@ -674,22 +682,39 @@ internal class TimelineSheets(
         val e = requireNotNull(m.entry)
         val change = e.row.change
         val removed = e.kind == EntryKind.REMOVED
-        val opens = !removed && (there || e.where != null)
         if (e.unread) outlined.add(e.row.key)
         val title = text.title(change)
+        val became = became(e.kind == EntryKind.NEW, removed)
+        val what = what(e.kind == EntryKind.NEW, removed, e.count)
+        val item = {
+            MarkItem(
+                change.uid,
+                title,
+                icon(change.uid, change.type),
+                became,
+                changed(what, m.at),
+                m.at,
+                state.feed.name,
+                state,
+                e.where,
+                sender = null,
+                opens = there || e.where != null,
+            )
+        }
         return Mark(
             m.at,
             icon(change.uid, change.type),
             TimelineAxis.short(title),
             title,
-            became(e.kind == EntryKind.NEW, removed),
-            what(e.kind == EntryKind.NEW, removed, e.count),
+            became,
+            what,
             count = e.count,
             unread = e.unread || e.row.key in outlined,
             focused = change.uid == focused,
-            tap = if (opens) ({ tapped(change.uid, e.where, state) }) else null,
+            tap = { details(item()) { go(change.uid, state) } },
             uid = change.uid,
             type = change.type,
+            by = by(change.uid, state, null),
         )
     }
 
@@ -718,39 +743,83 @@ internal class TimelineSheets(
             status,
             marks,
             read,
+            known = seen.since,
+            unknown = context.getString(R.string.timeline_not_watched),
         ) { directInfo() }
     }
 
     private fun unseen() = TimelineLanes.unseen(seen, now, TimelineLanes.MIN_UNSEEN_MS, TimelineLanes.JOIN_UNSEEN_MS, history.ms)
 
-    // One entry of Direct's lane: a mark still a row of Received opens its card; a removal, or a mark gone, opens nothing.
+    // One entry of Direct's lane: its details open on a tap, and a mark still a row of Received offers its card.
     private fun seenMark(e: SeenEntry): Mark {
         val live = e.kind != SeenKind.REMOVED && watcher.feeds[e.uid]?.let { it.edit != FeedEdit.REMOVED } == true
         val key = "${e.uid}@${e.at}"
         if (!e.read) outlined.add(key)
         val title = text.title(e)
         val removed = e.kind == SeenKind.REMOVED
+        val became = became(e.kind == SeenKind.NEW, removed)
+        val what = what(e.kind == SeenKind.NEW, removed, e.count)
+        val direct = context.getString(R.string.inbox_direct)
+        val item = {
+            MarkItem(e.uid, title, icon(e.uid, e.cotType), became, changed(what, e.at), e.at, direct, null, null, e.author, opens = live)
+        }
         return Mark(
             e.at,
             icon(e.uid, e.cotType),
             TimelineAxis.short(title),
             title,
-            became(e.kind == SeenKind.NEW, removed),
-            what(e.kind == SeenKind.NEW, removed, e.count),
+            became,
+            what,
             count = e.count,
             unread = !e.read || key in outlined,
-            tap =
-                if (live) {
-                    {
-                        stop()
-                        card(e.uid, null)
-                    }
-                } else {
-                    null
-                },
+            tap = { details(item()) { go(e.uid, null) } },
             uid = e.uid,
             type = e.cotType,
+            by = by(e.uid, null, e.author),
         )
+    }
+
+    // Who added the item [uid] in a pill's words, 'By ALFA-2' or 'By you', as the Inbox gives it ([SightingWatcher.author])
+    // from the timeline [state] it is on, else the seen log's [sender]; none where unknown. Asked once a build.
+    private fun by(
+        uid: String,
+        state: FeedState?,
+        sender: String?,
+    ): String? {
+        if (uid in authors) return authors[uid]
+        val words =
+            when (val by = MarkBy.of(watcher.author(uid, state, received), sender)) {
+                MarkBy.You -> context.getString(R.string.timeline_by_you)
+                is MarkBy.Named -> context.getString(R.string.timeline_by, by.name)
+                null -> null
+            }
+        authors[uid] = words
+        return words
+    }
+
+    // What became of an item and when, in words: 'Changed ×3 · today 14:49'.
+    private fun changed(
+        what: String,
+        at: Long,
+    ): String = listOf(what, stamp(at)).joinToString(SEPARATOR)
+
+    // [item]'s details over the timelines, or over a count mark's list; Close and go to runs [go].
+    private fun details(
+        item: MarkItem,
+        go: () -> Unit,
+    ) {
+        if (sheet == null) return
+        markSheet.show(item, { stamp(it) }, go)
+    }
+
+    // Close and go to: the sheets close, then the card of the item [uid], from the feed timeline [state] if any, which
+    // flies the map to it.
+    private fun go(
+        uid: String,
+        state: FeedState?,
+    ) {
+        stop()
+        card(uid, state)
     }
 
     // An item's symbol as the Inbox shows it: its copy's, else the frame its CoT [type] gives. A new picture each time.
@@ -772,13 +841,13 @@ internal class TimelineSheets(
         info(lane.name, listOf(spanned(marks)), null, rows)
     }
 
-    // One mark of a count mark's list: its symbol and whole name, what became of it and when; muted where it opens
-    // nothing.
+    // One mark of a count mark's list: its symbol and whole name, what became of it and when, and who added it; its
+    // details open on a tap.
     private fun markRow(m: Mark): View {
         val item = look.itemRow(icon(m.uid, m.type), Look.ACCENT.takeIf { m.focused }) { m.tap?.invoke() }
         item.dot.visibility = if (m.unread) View.VISIBLE else View.INVISIBLE
         item.title.text = m.title
-        item.caption.text = listOf(m.what, stamp(m.at)).joinToString(SEPARATOR)
+        item.caption.text = listOfNotNull(m.what, stamp(m.at), m.by).joinToString(SEPARATOR)
         if (m.became == Became.REMOVED) item.title.setTextColor(Look.MUTED)
         if (m.tap == null) {
             item.view.isClickable = false
@@ -905,17 +974,6 @@ internal class TimelineSheets(
             count > 1 -> context.getString(R.string.timeline_changed_times, count)
             else -> context.getString(R.string.timeline_changed)
         }
-
-    // The card of the item on the map, or of one whose history last gave a place, from [state]; else nothing to show.
-    private fun tapped(
-        uid: String,
-        where: Point?,
-        state: FeedState,
-    ) {
-        if (!onMap(uid) && where == null) return
-        stop()
-        card(uid, state)
-    }
 
     // How far [state]'s reads went, in words: all the axis reaches, 'Last 7 days'; less, 'Since 18:42'; 'History not
     // available' or 'Offline'.

@@ -31,17 +31,19 @@ import kotlin.math.roundToInt
  * line pinned to the view's edges: a chevron that shows whether it is [folded], its name, its unread dot and its
  * status, and a small ⓘ at the right end; then its marks in the rows it keeps as the lanes move. Folded, it is that
  * line alone, with how many changes are in view and a strip of small ticks along the axis where its changes are, those
- * unread in accent, hatched before where a read's cap left older changes out; so is a lane with no change, without a
- * chevron, since it has nothing to fold, but one that [Lane.readsBack], which unfolds to read further back. Every mark
- * is the same pill: the item's symbol at its time, then its name, cut to the room it has, or its name before the
- * symbol where there is room only there; or the symbol alone. What became of the item shows on the symbol's corner,
- * with or without words: a new one's small accent dot, a removed one's grey '−', its symbol and words muted, the words
- * struck through; '+' only ever means more. A count mark is the same pill: the symbol and name of its face, its newest
- * item not removed, the name cut or left off as room allows, and always '+4' for the others; no sign of a removal,
- * which its list shows; muted and struck through only where all were removed. An hour's files' changes are a small
- * muted chip, merged or not. A mark the view's edge would cut shows as its least, its symbol and a count mark's '+4',
- * or not at all, so a bare symbol is only ever a single change. Each day change the axis names is dashed while the
- * axis shows hours, and now is a thin accent line.
+ * unread in accent, hatched before what is known of it ([Lane.known]), which its line names where no change of it is in
+ * view; so is a lane with no change, without a chevron, since it has nothing to fold, but one that [Lane.readsBack],
+ * which unfolds to read further back, and one this phone keeps unfolded, which folds. Every mark is the same pill: the
+ * item's symbol at its time, then its name, cut to the room it has, or its name before the symbol where there is room
+ * only there; or the symbol alone. Under the name, very small and grey, who added the item, cut to the same room, or
+ * left off where so little would fit. What became of the item shows on the symbol's corner, with or without words: a
+ * new one's small accent dot, a removed one's grey '−', its symbol and words muted, the words struck through; '+' only
+ * ever means more. A count mark is the same pill: the symbol and name of its face, its newest item not removed, the
+ * name cut or left off as room allows, who added it under the name, and always '+4' for the others; no sign of a
+ * removal, which its list shows; muted and struck through only where all were removed. An hour's files' changes are a
+ * small muted chip, merged or not. A mark the view's edge would cut shows as its least, its symbol and a count mark's
+ * '+4', or not at all, so a bare symbol is only ever a single change. Each day change the axis names is dashed while
+ * the axis shows hours, and now is a thin accent line.
  *
  * A tap on a mark that opens something, on a count mark, which [group]s its marks, on its line, which [fold]s or
  * unfolds it, or on its ⓘ, its info, sets [take] and clicks, so the tap is guarded as any ODMain control's; what is
@@ -65,8 +67,8 @@ internal class LaneView(
     private var lane = lane // as it stands: its line, its ⓘ and its hatch
     private val marks = lane.marks // as built
 
-    // Whether it folds: a lane with changes, or one that may read older ones.
-    private val foldable = marks.isNotEmpty() || lane.readsBack
+    // Whether it folds: a lane with changes, one that may read older ones, or one this phone keeps unfolded.
+    private val foldable = marks.isNotEmpty() || lane.readsBack || !folded
 
     /** Whether it is folded, one line with its strip: its marks are not shown, so not read. */
     val closed = folded && foldable
@@ -164,7 +166,7 @@ internal class LaneView(
         if (allFiles(members)) {
             ink.filesCount(filesWords(members))
         } else {
-            ink.count(marks[face(members)].name, countWords(members))
+            marks[face(members)].let { ink.count(it.name, countWords(members), it.by) }
         }
 
     // A count mark's words: '+4' for the others than its face.
@@ -243,11 +245,13 @@ internal class LaneView(
 
     // The words after its name and dot, the fullest first: its status, then its brief status; folded, each after how
     // many changes are in view, but one that says just that, 'No changes', the brief one after their number alone too,
-    // '7 · Older not shown', and last how many alone, which it always keeps, as a folded line always reads.
+    // '7 · Older not shown', and last how many alone, which it always keeps, as a folded line always reads; but with no
+    // change in view and some of it hatched, what it does not know, 'Not read yet', never 'No changes' over it.
     private fun tails(): List<String> {
         val statuses = listOfNotNull(lane.status, lane.brief).distinct()
         if (!closed) return statuses.map { "$LANE_SEPARATOR$it" }
         val n = changes()
+        lane.unknown?.takeIf { n == 0 && hatched() }?.let { return listOf("$LANE_SEPARATOR$it") }
         val count = words.changes(n)
         val tight = lane.brief?.takeIf { n > 0 }?.let { "$n$LANE_SEPARATOR$it" }
         val more = statuses.filter { it != count }.map { "$count$LANE_SEPARATOR$it" }
@@ -264,6 +268,13 @@ internal class LaneView(
 
     // How many of its changes are in view, a mark changed 3 times as 3.
     private fun changes(): Int = inView().sumOf { marks[it].count }
+
+    // Whether some of what is in view lies before what is known of it, on the axis.
+    private fun hatched(): Boolean {
+        val axis = axis ?: return false
+        val known = lane.known?.takeIf { it > axis.from } ?: return false
+        return axis.time(port.left) < known
+    }
 
     // Its marks in view, by index.
     private fun inView(): IntRange = axis?.let { TimelineLanes.within(times, it.time(port.left), it.time(port.right)) } ?: (0 until 0)
@@ -313,8 +324,8 @@ internal class LaneView(
 
     // A folded lane's strip under its line: a tick at each change, those that crowd one, unread in accent, removals and
     // files' changes muted; now in accent across it. The axis alone marks the day changes, so no tick reads as one.
-    // Where a read's cap left older changes out, the strip is hatched before them, as time no change is known of, with
-    // its brief status there where the line has no room for it, [alone].
+    // Before what is known of it, the strip is hatched, as time no change is known of, with its brief status there where
+    // the line has no room for it, [alone].
     private fun strip(
         canvas: Canvas,
         axis: TimelineAxis,
@@ -322,7 +333,7 @@ internal class LaneView(
     ) {
         val top = ink.stripTop
         val bottom = top + ink.stripHeight
-        lane.capped?.let { unknown(canvas, axis.x(axis.from), axis.x(it), top - ink.stripReach, bottom + ink.stripReach, alone) }
+        lane.known?.let { unknown(canvas, axis.x(axis.from), axis.x(it), top - ink.stripReach, bottom + ink.stripReach, alone) }
         val nowX = axis.x(axis.now)
         canvas.drawLine(nowX, top - ink.stripReach, nowX, bottom + ink.stripReach, ink.nowLine)
         for (t in strip) {
@@ -443,7 +454,7 @@ internal class LaneView(
     }
 
     // A mark's words from [start], in [room]: its name, ' ×3' after one changed three times, its name cut to keep that
-    // where it has no room for all of it. A removed one's muted and struck through.
+    // where it has no room for all of it, and who added it under them. A removed one's name muted and struck through.
     private fun words(
         canvas: Canvas,
         m: Mark,
@@ -451,18 +462,34 @@ internal class LaneView(
         room: Float,
         middle: Float,
     ) {
-        val baseline = middle - (ink.name.ascent() + ink.name.descent()) / 2
+        val (mid, baseline) = nameLine(canvas, m.by, start, room, middle)
         val removed = m.became == Became.REMOVED
         val times = if (m.count > 1 && m.became == Became.CHANGED) Ink.times(m.count) else ""
         val name = ink.fit(m.name, ink.name, room + ROUNDING - ink.times.measureText(times))
         canvas.drawText(name, start, baseline, if (removed) ink.gone else ink.name)
         val w = ink.name.measureText(name)
-        if (removed) canvas.drawLine(start, middle, start + w, middle, ink.strike)
+        if (removed) canvas.drawLine(start, mid, start + w, mid, ink.strike)
         if (times.isNotEmpty()) canvas.drawText(times, start + w, baseline, ink.times)
     }
 
+    // Where a pill's name goes, its middle and baseline, from [start] in [room] about the pill's [middle]: in the
+    // middle, or, where who added its item, [by], fits under it, above that, which is drawn here.
+    private fun nameLine(
+        canvas: Canvas,
+        by: String?,
+        start: Float,
+        room: Float,
+        middle: Float,
+    ): Pair<Float, Float> {
+        val shown = ink.byLine(by, room + ROUNDING) ?: return middle to middle - (ink.name.ascent() + ink.name.descent()) / 2
+        val top = middle - ink.lines / 2
+        val nameBottom = top + ink.name.descent() - ink.name.ascent()
+        canvas.drawText(shown, start, nameBottom - ink.tuck - ink.by.ascent(), ink.by)
+        return (top + nameBottom) / 2 to top - ink.name.ascent()
+    }
+
     // A count mark's words from [start], in [room]: the name of [m], its face, as a mark's, cut to fit, then ' +4',
-    // muted; where not even a cut name fits, '+4' alone.
+    // muted, and who added it under them; where not even a cut name fits, '+4' alone.
     private fun count(
         canvas: Canvas,
         s: Slot,
@@ -472,16 +499,16 @@ internal class LaneView(
         middle: Float,
     ) {
         val plus = countWords(s.members)
-        val baseline = middle - (ink.name.ascent() + ink.name.descent()) / 2
         val name = ink.countName(m.name, plus, room + ROUNDING)
         if (name == null) {
-            canvas.drawText(plus, start, baseline, ink.name)
+            canvas.drawText(plus, start, middle - (ink.name.ascent() + ink.name.descent()) / 2, ink.name)
             return
         }
+        val (mid, baseline) = nameLine(canvas, m.by, start, room, middle)
         val removed = m.became == Became.REMOVED
         val w = ink.name.measureText(name)
         canvas.drawText(name, start, baseline, if (removed) ink.gone else ink.name)
-        if (removed) canvas.drawLine(start, middle, start + w, middle, ink.strike)
+        if (removed) canvas.drawLine(start, mid, start + w, mid, ink.strike)
         canvas.drawText(" $plus", start + w, baseline, ink.times)
     }
 
