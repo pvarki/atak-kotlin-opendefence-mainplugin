@@ -29,6 +29,10 @@ import java.util.UUID
  * the server's newest setup is read first, so the new version is past it, unless it is too far ahead to follow; then
  * [TakServerCalls.publish] asks TAK isAdmin before it writes anything; then the download it read back must hold this
  * setup, and this phone must take it. One at a time, and no cancel midway: every partial state is safe to publish again.
+ * A TAK server holds one operation: what goes out keeps the unit ids of the setups this phone and the server hold from
+ * there, and has new ones for every other, such as the built-in list's or another server's ([Draft.ownIds]); the draft
+ * itself is left as it is, and takes them by designation path once this phone uses the setup ([Draft.follow]), as My
+ * unit does ([SetupSync.sent]).
  * It never holds the map: meanwhile the button says Publishing…, and a toast tells how it went.
  */
 internal class Publisher(
@@ -95,7 +99,7 @@ internal class Publisher(
                             context.getString(R.string.publish_now),
                             look.once {
                                 sheet.dismiss()
-                                publish(draft, done)
+                                publish(drafts, done)
                             },
                             Look.Kind.STRONG,
                         ),
@@ -112,13 +116,15 @@ internal class Publisher(
     )
 
     private fun publish(
-        draft: Draft,
+        drafts: AdminDraft,
         done: () -> Unit,
     ) {
         if (busy) return
+        val server = bound.target()?.connectString ?: return toast(context.getString(R.string.publish_no_server))
+        val draft = drafts.draft
+        val known = sync.accepted(server) ?: Setup.BUILT_IN
         busy = true
         done() // the button says Publishing…; nothing holds the map
-        val known = settings.inUse()
         val publisher = SetupMeta.publisherOf(MapView.getMapView()?.deviceCallsign)
         val now = System.currentTimeMillis() / MS
         val setupId =
@@ -127,30 +133,34 @@ internal class Publisher(
                 .toString()
                 .filter { it.isLetterOrDigit() }
                 .take(SETUP_ID)
-        work.run({ send(draft, known, now, publisher, setupId) }, Result(Published.FAILED)) { result ->
+        work.run({ send(draft, server, known, now, publisher, setupId) }, Result(Published.FAILED)) { result ->
             busy = false
+            result.setup?.let { sync.sent(it, draft.setup) }
             settle(result)
             done()
         }
     }
 
-    // On the worker: the server's newest setup, this one a version past it and [known], written, and read back.
+    // On the worker: [server]'s newest setup, this one a version past it and [known], the one this phone took from
+    // there, with unit ids that keep theirs and none of another operation's, written to [server] alone, and read back.
     private fun send(
         draft: Draft,
+        server: String,
         known: Setup,
         now: Long,
         publisher: String,
         setupId: String,
     ): Result {
-        val before = calls.fetchSetup() ?: return Result(Published.FAILED)
+        val before = calls.fetchSetup()?.takeIf { it.server == server } ?: return Result(Published.FAILED)
         val newest =
             when (before.status) {
                 OK -> (before.zip?.let(SetupBundle::pick) ?: return Result(Published.FAILED)).setup
                 NO_CONTENT -> null
                 else -> return Result(Published.FAILED)
             }
-        val setup = draft.toPublish(known, newest, now, publisher, setupId) ?: return Result(Published.CANNOT_FOLLOW)
-        val sent = calls.publish(setup.format().toByteArray(Charsets.UTF_8))
+        val ids = draft.ownIds(known, newest)
+        val setup = draft.toPublish(known, newest, now, publisher, setupId, ids) ?: return Result(Published.CANNOT_FOLLOW)
+        val sent = calls.publish(setup.format().toByteArray(Charsets.UTF_8), server)
         val written = sent.outcome == Published.LIVE || sent.outcome == Published.LIVE_CLEANUP_PENDING
         val held = sent.readBack?.let(SetupBundle::pick)?.setup == setup
         return Result(if (written && !held) Published.NOT_CONFIRMED else sent.outcome, sent.server, setup)

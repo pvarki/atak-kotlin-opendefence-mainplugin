@@ -16,11 +16,16 @@ internal class AdminDraft(
 ) {
     private var saved: Draft? = store.load(lost)
 
+    // The setup in use that [saved] last followed: following it again changes nothing.
+    private var followed: Setup? = null
+
     /** The draft as it stands, after following the setup in use. */
     val draft: Draft
         get() {
-            saved?.let { now -> now.follow(inUse()).takeIf { it !== now }?.let(::save) }
-            return saved ?: inUse().let { Draft(it.meta?.version ?: 0, it.meta?.setupId, it) }
+            val inUse = inUse()
+            if (inUse !== followed) saved?.let { now -> now.follow(inUse).takeIf { it !== now }?.let(::save) }
+            followed = inUse
+            return saved ?: Draft(inUse.meta?.version ?: 0, inUse)
         }
 
     /** How many changes the draft holds over the setup in use. */
@@ -38,8 +43,10 @@ internal class AdminDraft(
 
     // [next], marked if it is the setup in use, saved.
     private fun save(next: Draft): Boolean {
-        val draft = next.follow(inUse())
+        val inUse = inUse()
+        val draft = next.follow(inUse)
         saved = draft
+        followed = inUse
         return store.save(draft)
     }
 }

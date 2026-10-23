@@ -61,7 +61,8 @@ internal class Handoffs(
     private val timers = mutableListOf<Runnable>()
     private var stopped = false
 
-    // The call the dock's card is about, if it is about one.
+    // The card this class put on the dock, and the call it is about, if it is about one.
+    private var cardView: View? = null
     private var cardCall: String? = null
 
     // Each call's offer label, until the call ends or the registry forgets it: a refusal names the offer it went to,
@@ -165,8 +166,11 @@ internal class Handoffs(
         }
     }
 
-    /** ATAK opened a radial: the card goes, as on a landscape screen it lies across its lower ring. */
-    fun radialOpened() = clearCard()
+    /** ATAK opened a radial: the card goes, whoever's, as on a landscape screen it lies across its lower ring. */
+    fun radialOpened() {
+        dock.clear(MapDock.Slot.CARD)
+        clearCard()
+    }
 
     /** Cancels the timers and takes the cards off the dock; a late result changes nothing. */
     fun stop() {
@@ -240,12 +244,15 @@ internal class Handoffs(
         forMs: Long? = null,
     ) {
         dock.show(MapDock.Slot.CARD, card)
+        cardView = card
         cardCall = call?.id
         forMs?.let { later(it) { dock.clear(MapDock.Slot.CARD, card) } }
     }
 
+    // This class's card, while the dock still holds it: a card shown since, such as a new setup's, stays.
     private fun clearCard() {
-        dock.clear(MapDock.Slot.CARD)
+        cardView?.let { dock.clear(MapDock.Slot.CARD, it) }
+        cardView = null
         cardCall = null
     }
 

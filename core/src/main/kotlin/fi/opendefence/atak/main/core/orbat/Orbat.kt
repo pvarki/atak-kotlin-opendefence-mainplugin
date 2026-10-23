@@ -219,14 +219,51 @@ class Orbat private constructor(
         random: Random = Random.Default,
     ): Edit {
         if (template.units.isEmpty()) return Edit.Refused(Edit.Reason.NO_SUCH_UNIT)
+        val next = startingOver(template, random).first
+        return Edit.Ok(next, next.units.first().id)
+    }
+
+    /** [template] in place of this ORBAT, as [startOver] makes it, and the id each of its units has there, by its own. */
+    internal fun startingOver(
+        template: Orbat,
+        random: Random,
+    ): Pair<Orbat, Map<String, String>> {
+        val keep = idsByPath(template)
+        val used = HashSet(byId.keys)
+        val ids = template.units.associate { it.id to (keep[it.id] ?: newId(random, used).also(used::add)) }
+        val next = template.units.map { it.copy(id = ids.getValue(it.id), parent = it.parent?.let(ids::getValue)) }
+        return Orbat(next, 0) to ids
+    }
+
+    /**
+     * The id of the unit here whose designation path is that of a unit of [other], by that unit's id there, as [startOver]
+     * keeps ids: a path that two units here share matches none, and each id here is given once.
+     */
+    internal fun idsByPath(other: Orbat): Map<String, String> = idsByPath(listOf(other)) { true }
+
+    /**
+     * As [idsByPath], for each id that [which] picks among the units of [others], by its path in the first of them that
+     * has a unit here at that path.
+     */
+    internal fun idsByPath(
+        others: List<Orbat>,
+        which: (String) -> Boolean,
+    ): Map<String, String> {
         val here = units.groupBy(::path).filterValues { it.size == 1 }.mapValues { it.value.single().id }
         val kept = HashSet<String>()
-        val keep = template.units.associate { unit -> unit.id to here[template.path(unit)]?.takeIf { kept.add(it) } }
-        val used = HashSet(byId.keys)
-        val ids = keep.mapValues { (_, id) -> id ?: newId(random, used).also(used::add) }
-        val next = template.units.map { it.copy(id = ids.getValue(it.id), parent = it.parent?.let(ids::getValue)) }
-        return Edit.Ok(Orbat(next, 0), next.first().id)
+        val ids = LinkedHashMap<String, String>()
+        for (other in others) {
+            for (unit in other.units) {
+                if (unit.id in ids || !which(unit.id)) continue
+                here[other.path(unit)]?.takeIf(kept::add)?.let { ids[unit.id] = it }
+            }
+        }
+        return ids
     }
+
+    /** This ORBAT with the new ids [ids] gives by the old, in each unit and each link to the unit above; the rest kept. */
+    internal fun withIds(ids: Map<String, String>): Orbat =
+        Orbat(units.map { unit -> unit.copy(id = ids[unit.id] ?: unit.id, parent = unit.parent?.let { ids[it] ?: it }) }, 0)
 
     // Each designation from the top down, in lower case: a list, so a '/' inside one cannot make two paths alike.
     private fun path(unit: OrbatUnit): List<String> = (ancestors(unit) + unit).map { it.designation.lowercase(Locale.ROOT) }
@@ -386,15 +423,6 @@ class Orbat private constructor(
     // [unit] in place of the unit with its id.
     private fun replaced(unit: OrbatUnit) = Orbat(units.map { if (it.id == unit.id) unit else it }, 0)
 
-    // u and eight random base-36 characters, never one in [used]. Random, so a deleted unit's id, whose marks would move
-    // to the new unit, comes back only by a chance in 36^8.
-    private fun newId(
-        random: Random,
-        used: Set<String>,
-    ): String =
-        generateSequence { "u" + buildString { repeat(ID_LENGTH) { append(ID_CHARS[random.nextInt(ID_CHARS.length)]) } } }
-            .first { it !in used }
-
     companion object {
         const val MAX_UNITS = 500
         private const val ID_LENGTH = 8
@@ -432,6 +460,27 @@ class Orbat private constructor(
             }
 
         val EMPTY = Orbat(emptyList(), 0)
+
+        /** A new id for each of [old], by it, as [addFilled] gives one: none in [used], no two the same. */
+        internal fun newIds(
+            old: Collection<String>,
+            used: Set<String>,
+            random: Random,
+        ): Map<String, String> {
+            val taken = HashSet(used)
+            return old.associate { it to newId(random, taken).also(taken::add) }
+        }
+
+        // u and eight random base-36 characters, never one in [used]. Random, so a deleted unit's id, whose marks would
+        // move to the new unit, comes back only by a chance in 36^8, and two setups' units share one only by such a chance.
+        // Random.Default is the platform's: a java.util.Random per thread, seeded from the clock, or ThreadLocalRandom on
+        // Android 14 and later. Only tests pass a seeded one.
+        private fun newId(
+            random: Random,
+            used: Set<String>,
+        ): String =
+            generateSequence { "u" + buildString { repeat(ID_LENGTH) { append(ID_CHARS[random.nextInt(ID_CHARS.length)]) } } }
+                .first { it !in used }
 
         // One unit, drawn as [symbol]; its id stands in until an edit gives it a real one.
         internal fun lone(

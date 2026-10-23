@@ -14,6 +14,7 @@ import fi.opendefence.atak.main.core.send.UnitTarget
 import fi.opendefence.atak.main.core.symbol.Identity
 import java.util.Locale
 import java.util.zip.CRC32
+import kotlin.random.Random
 
 /** Why an admin's page does not add a line ([Setup.followRefusal], [Setup.targetRefusal]). */
 enum class LineRefusal {
@@ -174,6 +175,33 @@ class Setup(
 
     /** Whether this setup has feeds to follow and [inUse] none: an ODMain from before them refuses it whole. */
     fun firstWithFeeds(inUse: Setup): Boolean = !feeds.isEmpty() && inUse.feeds.isEmpty()
+
+    /**
+     * [file], a template file's setup, in place of this one, its units' ids as Start over gives them ([Orbat.startOver]):
+     * a unit whose designation path is one here takes that unit's id, every other a new random one, so setups filled
+     * from one file never share them. Its usual targets and feeds to follow move with their units.
+     */
+    fun filledFrom(
+        file: Setup,
+        random: Random = Random.Default,
+    ): Setup {
+        val (next, ids) = orbat.startingOver(file.orbat, random)
+        return file.over(next, ids)
+    }
+
+    /** This setup with the new ids [ids] gives by the old: its units', and its usual targets' and feeds' to follow. */
+    internal fun withIds(ids: Map<String, String>): Setup = over(orbat.withIds(ids), ids)
+
+    // This setup over [next], whose units have the ids [ids] gives by the old ones: its lines move with them.
+    private fun over(
+        next: Orbat,
+        ids: Map<String, String>,
+    ): Setup {
+        if (ids.isEmpty()) return this
+        val targets = SendTo(sendTo.lines.map { line -> line.copy(unit = line.unit?.let { ids[it] ?: it }) })
+        val follow = FeedsToFollow(feeds.lines.map { line -> line.copy(unit = line.unit?.let { ids[it] ?: it }) })
+        return copy(orbat = next, sendTo = targets.within(next), feeds = follow.within(next))
+    }
 
     /**
      * The ORBAT's, the palettes' and the settings' texts in a fixed order, each after its key: what [checksum] covers.

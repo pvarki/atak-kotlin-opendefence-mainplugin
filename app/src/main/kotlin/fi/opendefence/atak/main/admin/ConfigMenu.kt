@@ -391,8 +391,9 @@ internal class ConfigMenu(
         }
     }
 
-    // What the template holds, before it fills the draft: one Undo step there, nothing on any other phone. Filled, the
-    // builder takes the import list's place, so ‹ goes back to the menu.
+    // What the template holds, before it fills the draft: one Undo step there, nothing on any other phone. Its units take
+    // ids as Start over gives them ([Setup.filledFrom]). Filled, the builder takes the import list's place, so ‹ goes back
+    // to the menu.
     private fun confirmImport(file: File) {
         val setup = TemplateFiles.read(file) ?: return toast(context.getString(R.string.menu_not_template))
         val favourites = Identity.entries.sumOf { setup.palette(it).entries.size }
@@ -415,7 +416,7 @@ internal class ConfigMenu(
                         look.cancel { confirm.dismiss() },
                         look.chip(context.getString(R.string.menu_fill), {
                             confirm.dismiss()
-                            if (!drafts.change(setup)) toast(context.getString(R.string.builder_not_saved))
+                            if (!drafts.change(drafts.draft.setup.filledFrom(setup))) toast(context.getString(R.string.builder_not_saved))
                             builder.tell(context.getString(R.string.menu_filled, file.name))
                             pane.replace(builder)
                         }, Look.Kind.STRONG),

@@ -1,7 +1,5 @@
 package fi.opendefence.atak.main.core.inbox
 
-import fi.opendefence.atak.main.core.orbat.Orbat
-import fi.opendefence.atak.main.core.symbol.Echelon
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -50,15 +48,5 @@ class StatusTest {
         assertEquals(near, Fit.points(near + stray + Point(Double.NaN, 0.0)))
         assertEquals(emptyList(), Fit.points(listOf(Point(91.0, 0.0))))
         assertEquals(listOf(stray), Fit.points(listOf(stray)))
-    }
-
-    @Test
-    fun `the sheet shows the first eleven sub-units, then No sector`() {
-        val units = Orbat.FINNISH_RIFLE_COMPANY.units.take(13)
-        val cells = units.map { Cell(it, 0, false, null) } + Cell(null, 2, true, 1L)
-        val shown = Picture(Echelon.PLATOON, cells, emptyMap()).shown
-        assertEquals(units.take(Picture.MAX_CELLS) + null, shown.map { it.unit })
-        val few = Picture(Echelon.PLATOON, cells.takeLast(3), emptyMap())
-        assertEquals(few.cells, few.shown)
     }
 }

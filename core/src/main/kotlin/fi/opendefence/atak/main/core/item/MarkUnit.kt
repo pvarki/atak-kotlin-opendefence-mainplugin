@@ -12,6 +12,16 @@ data class MarkUnit(
     val unit: OrbatUnit?,
     val asks: Boolean,
 ) {
+    /**
+     * The unit id an Edit saves the mark with: [unit]'s, where the popup [shows] its Unit cell; else, as on an enemy
+     * report, the mark's own [kept] id as it came, one this ORBAT does not know or none too, so a report keeps the unit
+     * that first reported it.
+     */
+    fun saved(
+        shows: Boolean,
+        kept: String?,
+    ): String? = if (shows) unit?.id else kept
+
     companion object {
         /**
          * In [orbat], with my unit's id [myUnitId]: [picked] is the unit picked for the mark, in the cell or as the ORBAT

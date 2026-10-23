@@ -172,6 +172,9 @@ class InboxInvariantsTest {
             assertEquals(rows.size, rows.map { it.key }.toSet().size, "$where: a row twice")
             assertEquals(reports.size, reports.map { it.key }.toSet().size, "$where: a report twice")
             assertTrue(reports.size <= Inbox.MAX_ROWS, "$where: the row cap")
+            val own = inbox.own()
+            assertTrue(own.size <= Inbox.MAX_ROWS, "$where: my own reports' cap")
+            assertTrue(own.none { it.unread || inbox.has(it.key) }, "$where: my own reports are read and never rows")
             val notices = rows.filterIsInstance<Notice>()
             val bySource = notices.groupBy { it.post.source }
             assertTrue(bySource.size <= Inbox.MAX_SOURCES && bySource.values.all { it.size <= Inbox.MAX_POSTS_PER_SOURCE }, where)

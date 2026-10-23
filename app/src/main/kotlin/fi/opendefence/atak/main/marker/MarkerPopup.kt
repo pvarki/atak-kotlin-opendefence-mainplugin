@@ -105,6 +105,9 @@ internal class MarkerPopup(
     private val unitId: String? get() = owning.unit?.id
     private var owner: String? = engine.myCallsign()?.takeIf(::isMarkName)
 
+    // Edit: the mark's own unit as it came, which Save keeps where the popup shows no Unit cell, as on an enemy report.
+    private var keptUnit: String? = null
+
     // Kept across renders, so typing is not lost when something else changes. Left empty, the mark takes its type's name.
     private val nameField =
         look.field(context.getString(R.string.name_hint)).apply {
@@ -146,7 +149,9 @@ internal class MarkerPopup(
         equipment = Equipment.entries.firstOrNull { it.type == f.equipmentType && it in Equipment.forSymbol(symbol) }
         ownType = f.equipmentType.takeIf { equipment == null }
         activity = f.observation?.activity
-        pickedUnit = f.observation?.unit ?: unit?.id
+        keptUnit = f.observation?.unit
+        // Without the Unit cell, a copy is a new report of mine, in my unit; with it, the copy keeps the mark's unit.
+        if (tool.showsOwnership) pickedUnit = f.observation?.unit ?: unit?.id
         f.observation?.owner?.let { owner = it }
         heading = f.heading
         remarks = f.remarks.orEmpty()
@@ -397,7 +402,7 @@ internal class MarkerPopup(
                 heading,
                 speed,
                 owner,
-                unitId,
+                owning.saved(tool.showsOwnership, keptUnit),
                 spot,
                 activity.takeIf { !own() },
                 remarks = sent(),

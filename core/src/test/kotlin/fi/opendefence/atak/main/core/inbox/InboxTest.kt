@@ -252,14 +252,53 @@ class InboxTest : InboxFixture() {
 
     @Test
     fun `my own marks never raise, and my edit of another's report reads it`() {
-        assertEquals(Change.IGNORED, observe(enemy(mine = true)))
+        assertEquals(Change.SILENT, observe(enemy(mine = true)), "for the picture alone")
         assertFalse(inbox.has("u1"))
+        assertNull(inbox.alert("u1", Change.SILENT))
         observe(enemy())
         assertEquals(Change.SILENT, observe(enemy(north = 100.0, mine = true)))
         assertFalse(report().unread)
         now += 3 * minute
         assertEquals(Change.SILENT, observe(enemy(north = 100.0)), "someone else's copy of what I hold")
         assertEquals(Change.RESEEN, observe(enemy(north = 200.0)), "someone else's move")
+    }
+
+    @Test
+    fun `a report only I made is the picture's alone, read, until it goes or someone else's copy comes`() {
+        assertEquals(Change.SILENT, observe(enemy("mine", mine = true)))
+        assertEquals(Change.IGNORED, observe(enemy("mine", mine = true)), "the same again")
+        assertTrue(inbox.owns("mine"))
+        assertFalse(inbox.has("mine"))
+        assertTrue(inbox.rows().isEmpty() && inbox.badged().isEmpty() && inbox.unread().isEmpty() && inbox.listed().isEmpty())
+        val own = inbox.own().single()
+        assertFalse(own.unread)
+        assertEquals(own, inbox.find("mine"))
+        observe(enemy("theirs", north = 900.0, time = now - minute))
+        assertEquals(listOf("mine", "theirs"), inbox.pictured().map { it.key }, "newest first")
+        now += 25 * hour
+        assertTrue(inbox.tick(at()).isEmpty())
+        assertEquals(Freshness.STALE, inbox.own().single().freshness, "aged at the tick")
+        assertEquals(Change.SILENT, inbox.remove("mine", now))
+        assertFalse(inbox.owns("mine"))
+
+        observe(enemy("turned", mine = true))
+        assertEquals(Change.SILENT, observe(enemy("turned", identity = Identity.FRIEND, mine = true)))
+        assertFalse(inbox.owns("turned"))
+        assertEquals(Change.IGNORED, observe(enemy("friend", identity = Identity.FRIEND, mine = true)))
+        assertEquals(Change.IGNORED, observe(enemy("planned", status = Status.ANTICIPATED, mine = true)))
+        assertTrue(inbox.own().isEmpty())
+
+        observe(enemy("theirs-now", mine = true))
+        assertEquals(Change.RAISED, observe(enemy("theirs-now", north = 300.0)), "someone else's copy: a row, as anyone's")
+        assertFalse(inbox.owns("theirs-now"))
+        assertTrue(report("theirs-now").unread)
+    }
+
+    @Test
+    fun `my own reports are capped as the rows are`() {
+        repeat(Inbox.MAX_ROWS + 1) { observe(enemy("m$it", mine = true)) }
+        assertEquals(Inbox.MAX_ROWS, inbox.own().size)
+        assertFalse(inbox.owns("m0"), "the oldest goes first")
     }
 
     @Test

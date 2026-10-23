@@ -4,6 +4,7 @@ import android.os.SystemClock
 import com.atakmap.android.maps.MapView
 import fi.opendefence.atak.main.core.PluginLog
 import fi.opendefence.atak.main.core.config.Arrival
+import fi.opendefence.atak.main.core.config.Card
 import fi.opendefence.atak.main.core.config.Decision
 import fi.opendefence.atak.main.core.config.Download
 import fi.opendefence.atak.main.core.config.Inbox
@@ -34,9 +35,15 @@ internal class SetupSync(
     /** Runs on the UI thread once a new setup is in use, fetched or the admin's own publish. */
     var applied: (() -> Unit)? = null
 
+    /** Shows the map card for a new setup in use, if any ([Arrival.card]): on the UI thread, before [applied]. */
+    var arrived: ((Card) -> Unit)? = null
+
     private var fetching = false
 
     private var askedAt = 0L
+
+    // This phone's last publish as it went out, and the draft's setup it was made from ([sent]).
+    private var ownPublish: Pair<Setup, Setup>? = null
 
     private val first =
         object : Runnable {
@@ -50,6 +57,7 @@ internal class SetupSync(
     fun stop() {
         MapView.getMapView()?.removeCallbacks(first)
         applied = null
+        arrived = null
     }
 
     /** Asks the server again if the last ask is older than 15 minutes: Friendly or Enemy is opening. */
@@ -69,6 +77,20 @@ internal class SetupSync(
             fetched?.invoke()
         }
     }
+
+    /**
+     * [setup] went out from this phone, made from [draft], the admin's draft's setup: when it is taken, now or by a later
+     * fetch, My unit follows the draft's designation paths ([Arrival.myUnit]).
+     */
+    fun sent(
+        setup: Setup,
+        draft: Setup,
+    ) {
+        ownPublish = setup to draft
+    }
+
+    /** The setup this phone accepted from [server], or null: none yet, or the one in use came from another server. */
+    fun accepted(server: String): Setup? = store.accepted(server)
 
     /** [setup], which [server] holds, in use if [Inbox] takes it over the one accepted from there. Whether it is in use. */
     fun offer(
@@ -104,8 +126,10 @@ internal class SetupSync(
         val previous = store.current
         if (!store.accept(server, setup)) log.audit("the new setup is in use but could not be saved")
         val mine = settings.myUnitId()
-        Arrival.myUnit(previous, setup, mine)?.takeIf { it != mine }?.let(settings::setMyUnitId)
+        val draft = ownPublish?.takeIf { it.first == setup }?.second
+        Arrival.myUnit(previous, setup, mine, draft)?.takeIf { it != mine }?.let(settings::setMyUnitId)
         log.audit("setup version ${setup.meta?.version} in use")
+        Arrival.card(previous, setup, mine, draft)?.let { arrived?.invoke(it) }
         applied?.invoke()
     }
 

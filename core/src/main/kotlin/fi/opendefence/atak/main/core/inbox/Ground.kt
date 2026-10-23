@@ -15,7 +15,7 @@ data class Friendly(
 )
 
 /**
- * My unit's area and my sub-units' ground, from the Friendly items on the map: what [UnitArea] and [Sectors.group]
+ * My unit's area and my sub-units' ground, from the Friendly items on the map: what [UnitArea] and [Sectors.near]
  * measure from. Rebuilt on each tick, so an ORBAT change or a new choice of my unit regroups at once.
  */
 data class Ground(

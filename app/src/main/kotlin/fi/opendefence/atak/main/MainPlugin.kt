@@ -14,6 +14,7 @@ import fi.opendefence.atak.main.bar.BarProviders
 import fi.opendefence.atak.main.bar.ThumbBar
 import fi.opendefence.atak.main.config.DraftStore
 import fi.opendefence.atak.main.config.Settings
+import fi.opendefence.atak.main.config.SetupCard
 import fi.opendefence.atak.main.config.SetupStore
 import fi.opendefence.atak.main.config.SetupSync
 import fi.opendefence.atak.main.core.PluginLog
@@ -155,6 +156,9 @@ class MainPlugin(
         val bound = BoundServer(log)
         val calls = TakServerCalls(bound, work, log)
         val sync = SetupSync(calls, work, setups, settings, log).also { this.sync = it }
+        // A new setup in use says so on the map, and asks for My unit again when it is no longer in it.
+        val arrival = SetupCard(context, engine, settings) { watcher?.refresh() }
+        sync.arrived = { arrival.show(it) }
         val admin = AdminCheck(log, calls, work)
         val publisher = Publisher(context, engine.look, calls, work, bound, sync, settings, admin, log)
         // The last good open feed list from the bound server, as the feed reader below keeps it: on the map's thread.

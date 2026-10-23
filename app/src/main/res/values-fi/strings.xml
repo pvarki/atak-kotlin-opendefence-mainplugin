@@ -257,6 +257,10 @@
     <string name="publish_failed">Ei lähetetty: tarkista yhteys</string>
     <string name="setup_live">v%1$s käytössä · %2$s</string>
     <string name="setup_none">Mitään ei ole vielä julkaistu: puhelimet käyttävät oletuksia</string>
+    <string name="setup_new">Uudet asetukset käytössä</string>
+    <string name="setup_new_unit">Uudet asetukset · yksikkösi %1$s</string>
+    <string name="setup_new_publisher">Uudet asetukset julkaisi %1$s, ei %2$s</string>
+    <string name="setup_unit_gone">Uudet asetukset: yksikkösi oli %1$s</string>
     <string name="orbat_start_over">Aloita alusta…</string>
     <string name="orbat_rename">Nimeä</string>
     <string name="orbat_type">Tyyppi</string>
@@ -408,6 +412,7 @@
     <string name="inbox_moved">siirtynyt %1$s</string>
     <string name="inbox_near">%1$s:n lähellä</string>
     <string name="inbox_seen_by">havainnut %1$s</string>
+    <string name="inbox_seen_by_you">oma havainto</string>
     <string name="inbox_turned">Ei enää vihollinen (vahvistamaton)</string>
     <string name="inbox_turned_by">Ei enää vihollinen · muuttanut %1$s (vahvistamaton)</string>
     <string name="inbox_state_sent">Lähetetty</string>
@@ -463,22 +468,14 @@
     </plurals>
     <string name="inbox_card_data_sync">Data Sync  ›</string>
     <string name="inbox_name">Saapuneet</string>
-    <string name="inbox_picture_unit">Ilmoitettu yksiköittäin</string>
-    <string name="inbox_picture_crew">Ilmoitettu miehistöittäin</string>
-    <string name="inbox_picture_patrol">Ilmoitettu partioittain</string>
-    <string name="inbox_picture_squad">Ilmoitettu ryhmittäin</string>
-    <string name="inbox_picture_platoon">Ilmoitettu joukkueittain</string>
-    <string name="inbox_picture_company">Ilmoitettu komppanioittain</string>
-    <string name="inbox_picture_battalion">Ilmoitettu pataljoonittain</string>
-    <string name="inbox_picture_regiment">Ilmoitettu rykmenteittäin</string>
-    <string name="inbox_picture_brigade">Ilmoitettu prikaateittain</string>
-    <string name="inbox_no_sector">Ei lohkoa</string>
+    <string name="inbox_picture">Yksikkösi ilmoittamat</string>
+    <string name="inbox_others">Muut</string>
     <plurals name="inbox_sector_reports">
         <item quantity="one">%1$s · %2$d ilmoitus</item>
         <item quantity="other">%1$s · %2$d ilmoitusta</item>
     </plurals>
-    <string name="inbox_sector_empty">Ei ilmoituksia %1$s:n lohkossa %2$s:n aikana</string>
-    <string name="inbox_no_sector_empty">Ei ilmoituksia ilman lohkoa %1$s:n aikana</string>
+    <string name="inbox_sector_empty">Ei %1$s:n ilmoituksia %2$s:n aikana</string>
+    <string name="inbox_others_empty">Ei muiden ilmoituksia %1$s:n aikana</string>
     <string name="inbox_show_all">Näytä kaikki kartalla</string>
     <plurals name="inbox_close_enemy">
         <item quantity="one">%1$d vihollinen aivan lähellä</item>

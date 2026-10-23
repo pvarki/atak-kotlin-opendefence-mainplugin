@@ -26,7 +26,10 @@ data class Observation(
     val heading: Int? = null,
     /** Who drew the mark and keeps it up to date: a callsign. */
     val owner: String? = null,
-    /** The ORBAT unit the mark belongs to: its id. */
+    /**
+     * The ORBAT unit the mark belongs to: its id. On a hostile, unknown or neutral mark, the unit that reported it, set
+     * once when it is placed and carried on by every copy: the contract's `u`.
+     */
     val unit: String? = null,
 ) {
     init {

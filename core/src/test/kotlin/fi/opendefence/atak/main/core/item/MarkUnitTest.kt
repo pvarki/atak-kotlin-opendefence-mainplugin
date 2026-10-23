@@ -32,6 +32,16 @@ class MarkUnitTest {
     }
 
     @Test
+    fun `an edit without the Unit cell keeps the mark's own unit as it came`() {
+        val owning = MarkUnit.of(orbat, mine.id, picked = null, own = null)
+        assertEquals(other.id, owning.saved(shows = false, kept = other.id))
+        assertEquals("gone", owning.saved(shows = false, kept = "gone"), "unknown here")
+        assertEquals(null, owning.saved(shows = false, kept = null), "none is never stamped")
+        assertEquals(other.id, MarkUnit.of(orbat, null, null, null).saved(shows = false, kept = other.id), "nor dropped without my unit")
+        assertEquals(mine.id, owning.saved(shows = true, kept = other.id), "the cell's unit where it shows")
+    }
+
+    @Test
     fun `an empty ORBAT has no unit to ask for`() {
         assertEquals(MarkUnit(null, asks = false), MarkUnit.of(Orbat.EMPTY, mine.id, picked = mine.id, own = mine.id))
     }

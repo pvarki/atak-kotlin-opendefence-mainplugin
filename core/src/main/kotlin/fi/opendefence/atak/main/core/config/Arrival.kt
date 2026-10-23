@@ -1,8 +1,5 @@
 package fi.opendefence.atak.main.core.config
 
-import fi.opendefence.atak.main.core.orbat.Orbat
-import fi.opendefence.atak.main.core.orbat.OrbatUnit
-
 /** The map card for a list just accepted. */
 sealed interface Card {
     /** The list changed. [label] is My unit's in it, or null when none is set. */
@@ -10,9 +7,9 @@ sealed interface Card {
         val label: String?,
     ) : Card
 
-    /** As [Updated], from another publisher than the list before, which [was] published. */
+    /** The list changed, published by [now], another publisher than the list before, which [was] published. */
     data class NewPublisher(
-        val label: String?,
+        val now: String,
         val was: String,
     ) : Card
 
@@ -25,46 +22,42 @@ sealed interface Card {
 /** What a newly accepted list means for this phone's user. */
 object Arrival {
     /**
-     * My unit's id in [current]: the same id while it is there, renamed or moved; else the one unit with the same
-     * designation path, the top unit's included; else null.
+     * My unit's id in [current]: the same id while it is there, renamed or moved; else the one unit with its
+     * designation path, the top unit's included, in any case, as Start over keeps ids: its path in [draft], the admin's
+     * draft that this phone published [current] from before its units took ids of their own ([Draft.ownIds]), else in
+     * [previous]; else null. [draft] counts only while this phone holds it in memory: after a restart before this phone
+     * takes its own publish, as it may after a read-back that showed another setup, only [previous] counts, and [card]
+     * asks the user to pick again when that finds none, as on every other phone.
      */
     fun myUnit(
         previous: Setup,
         current: Setup,
         myUnitId: String?,
+        draft: Setup? = null,
     ): String? {
-        current.orbat.unit(myUnitId)?.let { return it.id }
-        val old = previous.orbat.unit(myUnitId) ?: return null
-        val path = path(previous.orbat, old)
-        return current.orbat.units
-            .filter { path(current.orbat, it) == path }
-            .singleOrNull()
-            ?.id
+        val mine = myUnitId ?: return null
+        current.orbat.unit(mine)?.let { return mine }
+        return listOfNotNull(draft, previous).firstNotNullOfOrNull { current.orbat.idsByPath(it.orbat)[mine] }
     }
 
     /**
-     * The card after [current] replaced [previous] (the accepted list, or [Setup.BUILT_IN]), or null on the phone that
-     * published it.
+     * The card after [current] replaced [previous] (the accepted list, or [Setup.BUILT_IN]), with My unit found as
+     * [myUnit] finds it. On the phone that published [current] from [draft] only [Card.UnitGone], else null: its toast
+     * told the rest.
      */
     fun card(
         previous: Setup,
         current: Setup,
         myUnitId: String?,
-        ownPublish: Boolean,
+        draft: Setup? = null,
     ): Card? {
-        if (ownPublish) return null
         val old = previous.orbat.unit(myUnitId)
-        val mine = current.orbat.unit(myUnit(previous, current, myUnitId))
+        val mine = current.orbat.unit(myUnit(previous, current, myUnitId, draft))
         if (old != null && mine == null) return Card.UnitGone(previous.orbat.label(old))
-        val label = mine?.let { current.orbat.label(it) }
+        if (draft != null) return null
         val was = previous.meta?.publisher
         val now = current.meta?.publisher
-        return if (was != null && now != null && now != was) Card.NewPublisher(label, was) else Card.Updated(label)
+        if (was != null && now != null && now != was) return Card.NewPublisher(now, was)
+        return Card.Updated(mine?.let { current.orbat.label(it) })
     }
-
-    // Each designation from the top down: a list, so a '/' inside one cannot make two paths alike.
-    private fun path(
-        orbat: Orbat,
-        unit: OrbatUnit,
-    ): List<String> = (orbat.ancestors(unit) + unit).map { it.designation }
 }

@@ -258,6 +258,11 @@
     <string name="publish_failed">Not sent: check the connection</string>
     <string name="setup_live">v%1$s live · %2$s</string>
     <string name="setup_none">Nothing published yet: phones use the built-in setup</string>
+    <!-- The map card when a new setup is in use: My unit's label, or who published it now and who before. -->
+    <string name="setup_new">New setup in use</string>
+    <string name="setup_new_unit">New setup · your unit %1$s</string>
+    <string name="setup_new_publisher">New setup by %1$s, not %2$s</string>
+    <string name="setup_unit_gone">New setup: your unit was %1$s</string>
     <string name="orbat_start_over">Start over…</string>
     <string name="orbat_rename">Rename</string>
     <string name="orbat_type">Type</string>
@@ -410,6 +415,7 @@
     <string name="inbox_moved">moved %1$s</string>
     <string name="inbox_near">near %1$s</string>
     <string name="inbox_seen_by">seen by %1$s</string>
+    <string name="inbox_seen_by_you">seen by you</string>
     <string name="inbox_turned">No longer enemy (unconfirmed)</string>
     <string name="inbox_turned_by">No longer enemy · by %1$s (unconfirmed)</string>
     <string name="inbox_state_sent">Sent</string>
@@ -471,23 +477,15 @@
     <!-- Opens Data Sync's own timeline at a feed item; shown only where Data Sync is loaded. -->
     <string name="inbox_card_data_sync">Data Sync  ›</string>
     <string name="inbox_name">Inbox</string>
-    <!-- The leader's picture, named by the sub-units' size. -->
-    <string name="inbox_picture_unit">Reported per unit</string>
-    <string name="inbox_picture_crew">Reported per crew</string>
-    <string name="inbox_picture_patrol">Reported per patrol</string>
-    <string name="inbox_picture_squad">Reported per squad</string>
-    <string name="inbox_picture_platoon">Reported per platoon</string>
-    <string name="inbox_picture_company">Reported per company</string>
-    <string name="inbox_picture_battalion">Reported per battalion</string>
-    <string name="inbox_picture_regiment">Reported per regiment</string>
-    <string name="inbox_picture_brigade">Reported per brigade</string>
-    <string name="inbox_no_sector">No sector</string>
+    <!-- The leader's picture, by who first reported each report: each sub-unit, my unit itself, then Others. -->
+    <string name="inbox_picture">Reported by your unit</string>
+    <string name="inbox_others">Others</string>
     <plurals name="inbox_sector_reports">
         <item quantity="one">%1$s · %2$d report</item>
         <item quantity="other">%1$s · %2$d reports</item>
     </plurals>
-    <string name="inbox_sector_empty">No reports in %1$s\'s sector in %2$s</string>
-    <string name="inbox_no_sector_empty">No reports without a sector in %1$s</string>
+    <string name="inbox_sector_empty">No reports from %1$s in %2$s</string>
+    <string name="inbox_others_empty">No reports from others in %1$s</string>
     <string name="inbox_show_all">Show all on map</string>
     <plurals name="inbox_close_enemy">
         <item quantity="one">%1$d close enemy</item>

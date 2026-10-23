@@ -199,7 +199,7 @@ internal class InboxText(
 
     /**
      * A report's caption: what became of it, its age, how far it moved, the sub-unit it is [near], who saw it and what it
-     * does, a dot apart.
+     * does, a dot apart. Who saw it is its unit, or, given [by], the person who reported it and then their unit.
      */
     fun caption(
         r: Report,
@@ -207,6 +207,7 @@ internal class InboxText(
         orbat: Orbat,
         near: String? = null,
         feed: String? = null,
+        by: Author? = null,
     ): String {
         val s = r.sighting
         val reporter = orbat.unit(s.reporterUnit)?.let(orbat::label)
@@ -221,13 +222,15 @@ internal class InboxText(
                 }
 
                 Standing.LIVE -> {
+                    val seen = by?.let(::seenBy)
                     listOfNotNull(
                         context.getString(R.string.status_destroyed).takeIf { s.status == Status.DESTROYED },
                         age(r.time, now),
                         context.getString(R.string.inbox_ageing).takeIf { r.freshness == Freshness.AGING },
                         r.moved?.let { context.getString(R.string.inbox_moved, Display.distance(it, locale)) },
                         near?.let { context.getString(R.string.inbox_near, it) },
-                        reporter?.let { context.getString(R.string.inbox_seen_by, it) },
+                        seen ?: reporter?.let { context.getString(R.string.inbox_seen_by, it) },
+                        reporter.takeIf { seen != null },
                         s.activity?.let(labels::activity),
                         feed, // the feed a change notice named, a hint
                     )
@@ -235,6 +238,16 @@ internal class InboxText(
             }
         return parts.joinToString(SEPARATOR)
     }
+
+    // The person who reported a report, as [a] names them: 'seen by ALFA-2', 'published by HQ', or 'seen by you' for
+    // this phone's own; null when no one is named.
+    private fun seenBy(a: Author): String? =
+        when (a.how) {
+            Author.How.YOU -> context.getString(R.string.inbox_seen_by_you)
+            Author.How.BY -> a.by?.name?.let { context.getString(R.string.inbox_seen_by, Display.ellipsised(it, MAX_CALLSIGN)) }
+            Author.How.PUBLISHED_BY -> author(a, row = true)
+            Author.How.NONE -> null
+        }
 
     /** How long ago a removed report or row went from the map, at [goneAt]. */
     fun removed(
@@ -292,8 +305,8 @@ internal class InboxText(
         }
 
     /**
-     * Puts [row]'s words in [item], in place: never its dot or its place in a list. [feed] tags a report's caption. A
-     * removed report has no arrow or distance.
+     * Puts [row]'s words in [item], in place: never its dot or its place in a list. [feed] tags a report's caption, and
+     * [by] names who reported it there. A removed report has no arrow or distance.
      */
     fun fill(
         item: Look.ItemRow,
@@ -302,12 +315,13 @@ internal class InboxText(
         orbat: Orbat,
         near: String? = null,
         feed: String? = null,
+        by: Author? = null,
     ) {
         when (row) {
             is Report -> {
                 item.title.text = title(row.sighting)
                 item.title.setTextColor(if (muted(row)) Look.MUTED else Color.WHITE)
-                item.caption.text = caption(row, now, orbat, near, feed)
+                item.caption.text = caption(row, now, orbat, near, feed, by)
                 item.caption.setTextColor(if (amber(row)) AGING else Look.MUTED)
                 if (row.standing == Standing.REMOVED) place(item, null, null) else place(item, row.distance, row.bearing)
             }

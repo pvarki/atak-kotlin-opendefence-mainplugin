@@ -388,6 +388,54 @@ internal class Look(
             )
         }
 
+    /**
+     * A [cell] laid out as a row, for where height is short, e.g. on a phone on its side: the unread [dot] first, as on
+     * rows, then the small grey [caption], cut short if it must be, and its [value] at the end, never cut.
+     */
+    fun lineCell(
+        caption: String,
+        value: String,
+        onClick: () -> Unit,
+        tint: Int = TEXT,
+        dot: Boolean = false,
+    ): View =
+        LinearLayout(context).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(TARGET_DP)
+            background = pressable(SURFACE, 14)
+            setPadding(dp(8), dp(6), dp(12), dp(6))
+            setOnClickListener(click(onClick))
+            addView(
+                View(context).apply {
+                    background = GradientDrawable().apply { shape = GradientDrawable.OVAL }.apply { setColor(ACCENT) }
+                    visibility = if (dot) View.VISIBLE else View.INVISIBLE
+                },
+                LinearLayout.LayoutParams(dp(8), dp(8)).apply { marginEnd = dp(6) },
+            )
+            addView(
+                TextView(context).apply {
+                    text = caption
+                    textSize = 13f // sp
+                    setTextColor(MUTED)
+                    maxLines = 1
+                    ellipsize = TextUtils.TruncateAt.END
+                },
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
+            )
+            addView(
+                TextView(context).apply {
+                    text = value
+                    textSize = 16f // sp
+                    typeface = MEDIUM
+                    setTextColor(tint)
+                    maxLines = 1
+                },
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                    marginStart = dp(6)
+                },
+            )
+        }
+
     /** [text] with an unread dot after it, the same as on rows. */
     fun dotted(text: String): CharSequence =
         SpannableString("$text $DOT").apply {

@@ -6,6 +6,7 @@ import fi.opendefence.atak.main.core.symbol.Echelon
 import fi.opendefence.atak.main.core.symbol.Identity
 import fi.opendefence.atak.main.core.symbol.MilSymbol
 import fi.opendefence.atak.main.core.symbol.SymbolSet
+import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -43,7 +44,7 @@ class ArrivalTest {
         current: Setup,
         myUnitId: String? = mine,
         from: Setup = previous,
-    ) = Arrival.card(from, current, myUnitId, ownPublish = false)
+    ) = Arrival.card(from, current, myUnitId)
 
     @Test
     fun `my unit keeps its id when renamed or moved, and the card shows its new label`() {
@@ -59,6 +60,7 @@ class ArrivalTest {
         val rekeyed = setup(orbat(k = "n"))
         assertEquals("n-r1", Arrival.myUnit(previous, rekeyed, mine))
         assertEquals(Card.Updated("2R/1J"), card(rekeyed))
+        assertEquals("n-r1", Arrival.myUnit(previous, setup(orbat(k = "n", top = "1k")), mine), "in any case, as Start over")
     }
 
     @Test
@@ -81,7 +83,8 @@ class ArrivalTest {
 
     @Test
     fun `the card names a new publisher`() {
-        assertEquals(Card.NewPublisher("2R/1J", "OMEGA"), card(setup(orbat(), publisher = "KILO-6")))
+        assertEquals(Card.NewPublisher("KILO-6", "OMEGA"), card(setup(orbat(), publisher = "KILO-6")))
+        assertEquals(Card.NewPublisher("KILO-6", "OMEGA"), card(setup(orbat(), publisher = "KILO-6"), myUnitId = null), "mine or not")
         assertEquals(Card.Updated("2R/1J"), card(setup(orbat(), publisher = "KILO-6"), from = setup(orbat(), null)), "none before")
         assertEquals(Card.Updated("2R/1J"), card(setup(orbat(), publisher = null)), "none now")
     }
@@ -96,5 +99,36 @@ class ArrivalTest {
     }
 
     @Test
-    fun `the phone that published gets no card`() = assertNull(Arrival.card(previous, setup(orbat().remove(mine)), mine, ownPublish = true))
+    fun `the phone that published keeps my unit by its draft's designation paths`() {
+        val company = Orbat.FINNISH_RIFLE_COMPANY
+        val renamed = Draft(0, Setup.BUILT_IN).edit(Setup.BUILT_IN.copy(orbat = company.rename("k", "2K").ok()))
+        val draft =
+            renamed.edit(
+                renamed.setup.copy(
+                    orbat =
+                        renamed.setup.orbat
+                            .move("k-j1-r1", "k-j2")
+                            .ok(),
+                ),
+            )
+        val ids = draft.ownIds(Setup.BUILT_IN, null, Random(1))
+        val first = draft.toPublish(Setup.BUILT_IN, null, 300, "OMEGA", "new12345", ids)!!
+        val sent = draft.setup.orbat
+        for (mine in listOf("k", "k-j1", "k-j1-r2", "k-knto-tj", "k-j1-r1")) {
+            assertNull(Arrival.myUnit(Setup.BUILT_IN, first, mine), "$mine: no path is the same, and every id is new")
+            val kept = first.orbat.unit(Arrival.myUnit(Setup.BUILT_IN, first, mine, draft.setup))
+            assertEquals(sent.label(sent.unit(mine)!!), kept?.let(first.orbat::label), mine)
+        }
+        val second = first.copy(orbat = first.orbat.remove(ids.getValue("k-j1-r2")))
+        assertNull(Arrival.myUnit(first, second, ids.getValue("k-j1-r2"), draft.setup), "a unit removed is gone")
+    }
+
+    @Test
+    fun `the phone that published gets a card only when my unit is gone from its draft`() {
+        val draft = setup(orbat(top = "2K"), publisher = null)
+        assertNull(Arrival.card(previous, setup(orbat(k = "m", top = "2K"), publisher = "KILO-6"), mine, draft), "found")
+        val removed = setup(orbat().remove(mine), publisher = null)
+        assertEquals(Card.UnitGone("2R/1J"), Arrival.card(previous, setup(orbat().remove(mine)), mine, removed))
+        assertEquals(Card.UnitGone("2R/1J"), card(setup(orbat(k = "m", top = "2K"))), "on any other phone")
+    }
 }

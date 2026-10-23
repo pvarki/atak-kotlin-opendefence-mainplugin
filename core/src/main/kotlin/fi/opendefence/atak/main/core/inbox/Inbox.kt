@@ -20,6 +20,9 @@ class Inbox(
     private val areaOnBadge: Boolean = true,
 ) {
     private val reports = LinkedHashMap<String, Held>()
+
+    // This device's own live reports no one else's copy has reached: no row, dot or alert, only the picture's count.
+    private val own = LinkedHashMap<String, Report>()
     private val notices = LinkedHashMap<String, Posted>()
     private val windows = HashMap<String, Window>()
     private var seq = 0L
@@ -71,6 +74,8 @@ class Inbox(
             return Change.IGNORED
         }
         val held = reports[s.uid]
+        if (held == null && s.mine) return own(s, at)
+        own.remove(s.uid) // someone else's copy of a report only I had made: a row from now on, as anyone's
         val live = held?.takeIf { it.report.standing == Standing.LIVE }
         if (!s.enemy) {
             if (live == null) return Change.IGNORED
@@ -86,7 +91,7 @@ class Inbox(
         return add(s, at, back)
     }
 
-    // My own copy of a report someone else made: read, as I have it in hand; a mark only I reported never shows.
+    // My own copy of a report someone else made: read, as I have it in hand; a mark only I reported is [own]'s.
     private fun mine(
         s: Sighting,
         held: Held?,
@@ -97,6 +102,20 @@ class Inbox(
         read.add(s.uid, s.time)
         val report = measure(s, at, live?.report?.band, held.origin).copy(unread = false, since = held.report.since)
         put(held.copy(report = report, readIn = closest(held.readIn, report.band), baseline = s))
+        return Change.SILENT
+    }
+
+    // A report only I made, measured and read: never a row, a dot or an alert, but the picture counts it ([pictured]).
+    // It goes once it is not a present or destroyed enemy, or once it leaves the map.
+    private fun own(
+        s: Sighting,
+        at: Situation,
+    ): Change {
+        if (!s.enemy || s.status == Status.ANTICIPATED) return if (own.remove(s.uid) != null) Change.SILENT else Change.IGNORED
+        val old = own[s.uid]
+        if (old != null && s.sameAs(old.sighting)) return Change.IGNORED
+        own[s.uid] = measure(s, at, old?.band, s.points[0])
+        while (own.size > MAX_ROWS) own.remove(own.keys.first())
         return Change.SILENT
     }
 
@@ -138,6 +157,7 @@ class Inbox(
         uid: String,
         now: Long,
     ): Change {
+        if (own.remove(uid) != null) return Change.SILENT
         val live = reports[uid]?.takeIf { it.report.standing == Standing.LIVE } ?: return Change.IGNORED
         put(live.copy(report = live.report.copy(unread = false, standing = Standing.REMOVED, goneAt = now)))
         return Change.REMOVED
@@ -155,6 +175,7 @@ class Inbox(
         fixed = at.me?.point?.valid == true
         measured = at.now
         notices.values.removeAll { at.now >= it.notice.expiresAt || it.notice.expiresAt - at.now > InboxPost.TTL_MAX_MS }
+        own.values.toList().forEach { own[it.key] = measure(it.sighting, at, it.band, it.sighting.points[0]) }
         val changes = LinkedHashMap<String, Change>()
         for (held in reports.values.toList()) {
             val old = held.report
@@ -310,11 +331,20 @@ class Inbox(
             .sortedWith(LISTED)
             .groupBy({ it.section }, { it.row })
 
-    /** The row held for [key], of any band or state: a tap on any listed row, the picture's too, flies to it. */
-    fun find(key: String): Row? = reports[key]?.report ?: notices[key]?.notice
+    /** The row held for [key], of any band or state, or my own report: a tap on any row, the picture's too, flies to it. */
+    fun find(key: String): Row? = reports[key]?.report ?: notices[key]?.notice ?: own[key]
 
-    /** Every report held, of any band or state, newest first: what the picture counts. */
+    /** Every report held for a row, of any band or state, newest first. */
     fun reports(): List<Report> = reports.values.sortedWith(HELD).map { it.report }
+
+    /** This device's own live reports no one else's copy has reached, read; never a row. */
+    fun own(): List<Report> = own.values.toList()
+
+    /** Whether [key] is one of [own]'s. */
+    fun owns(key: String): Boolean = key in own
+
+    /** What the picture counts from: [reports] and [own], newest first. */
+    fun pictured(): List<Report> = (reports() + own.values).sortedByDescending { it.since }
 
     /** The keys of the rows listed outside Older: FROM FEEDS leaves these marks out, so each is listed once. */
     fun listed(): Set<String> =

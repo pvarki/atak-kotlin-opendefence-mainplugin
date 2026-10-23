@@ -24,7 +24,7 @@ class DraftTest {
     private fun state(name: String) = Setup(Orbat.parse("k|$name|$company|"), emptyMap(), null)
 
     private val accepted = Setup(state("1K").orbat, emptyMap(), SetupMeta(5, 100, "OMEGA", "ab12cd34"))
-    private val draft = Draft(5, "ab12cd34", accepted)
+    private val draft = Draft(5, accepted)
 
     private fun assertSameDraft(
         expected: Draft,
@@ -32,7 +32,6 @@ class DraftTest {
     ) {
         assertEquals(expected.format(), actual?.format())
         assertEquals(expected.baseVersion, actual?.baseVersion)
-        assertEquals(expected.setupId, actual?.setupId)
         assertEquals(expected.setup, actual?.setup)
         assertEquals(expected.undos, actual?.undos)
         assertEquals(expected.synced, actual?.synced)
@@ -41,7 +40,6 @@ class DraftTest {
     @Test
     fun `a draft starts from the accepted list, without its meta`() {
         assertEquals(5L, draft.baseVersion)
-        assertEquals("ab12cd34", draft.setupId)
         assertEquals(state("1K"), draft.setup)
         assertNull(draft.setup.meta)
         assertTrue(draft.undos.isEmpty())
@@ -58,7 +56,6 @@ class DraftTest {
         assertEquals(state("1K"), back.setup)
         assertTrue(back.undos.isEmpty())
         assertEquals(5L, back.baseVersion)
-        assertEquals("ab12cd34", back.setupId)
     }
 
     @Test
@@ -75,7 +72,7 @@ class DraftTest {
     fun `a draft goes to private files and comes back the same`() {
         val edited = draft.edit(state("2K")).edit(state("3K"))
         assertSameDraft(edited, Draft.parse(edited.format()))
-        val first = Draft(0, null, Setup.BUILT_IN)
+        val first = Draft(0, Setup.BUILT_IN)
         assertSameDraft(first, Draft.parse(first.format()))
         assertTrue(first.format().startsWith("1|0||\nodmain_orbat\n"))
         var full = draft
@@ -93,7 +90,7 @@ class DraftTest {
         assertEquals(edited.setup, synced.setup)
         assertEquals(edited.undos, synced.undos, "no undo step")
         assertSameDraft(synced, Draft.parse(synced.format()))
-        assertTrue(synced.format().startsWith("1|5|ab12cd34|s\n"))
+        assertTrue(synced.format().startsWith("1|5||s\n"))
         assertFalse(synced.edit(state("3K")).synced)
         assertFalse(synced.undo()!!.synced)
         assertSame(synced, synced.edit(state("2K")), "no change keeps it")
@@ -106,6 +103,16 @@ class DraftTest {
         val old = Draft.parse("1|5|ab12cd34\n$body")!!
         assertFalse(old.synced)
         assertEquals(state("2K"), old.setup)
+    }
+
+    @Test
+    fun `a setup id an older ODMain wrote in the header is read past and not written again`() {
+        val body = draft.edit(state("2K")).format().substringAfter('\n')
+        val old = Draft.parse("1|5|ab12cd34|s\n$body")!!
+        assertTrue(old.synced)
+        assertEquals(5L, old.baseVersion)
+        assertEquals(state("2K"), old.setup)
+        assertEquals("1|5||s\n$body", old.format())
     }
 
     // The draft as ODMain reads it back after a restart.
@@ -187,7 +194,7 @@ class DraftTest {
         assertSameDraft(week, Draft.parse(week.format()))
         assertEquals(168, week.toPublish(accepted, null, 300, "OMEGA", "new12345")?.staleHours)
         assertSame(week, week.edit(state("1K").copy(meta = accepted.meta, staleHours = 168)), "a meta is not an edit")
-        assertEquals(168, Draft(5, null, accepted.copy(staleHours = 168)).setup.staleHours, "nor is it lost with the meta")
+        assertEquals(168, Draft(5, accepted.copy(staleHours = 168)).setup.staleHours, "nor is it lost with the meta")
     }
 
     @Test
@@ -219,8 +226,9 @@ class DraftTest {
         val next = edited.toPublish(accepted, server, 300, "OMEGA", "new12345")
         assertEquals(SetupMeta(10, 300, "OMEGA", "zz12cd34"), next?.meta)
         assertEquals(state("2K").orbat.format(), next?.orbat?.format(), "the draft's content")
-        assertEquals(SetupMeta(6, 300, "OMEGA", "ab12cd34"), edited.toPublish(Setup.BUILT_IN, null, 300, "OMEGA", "new12345")?.meta)
-        val first = Draft(0, null, Setup.BUILT_IN)
+        val elsewhere = edited.toPublish(Setup.BUILT_IN, null, 300, "OMEGA", "new12345")?.meta
+        assertEquals(SetupMeta(6, 300, "OMEGA", "new12345"), elsewhere, "a server with no setup is another operation")
+        val first = Draft(0, Setup.BUILT_IN)
         assertEquals(SetupMeta(1, 300, "OMEGA", "new12345"), first.toPublish(Setup.BUILT_IN, null, 300, "OMEGA", "new12345")?.meta)
         assertEquals(Setup.BUILT_IN.canonical(), first.toPublish(Setup.BUILT_IN, null, 300, "OMEGA", "new12345")?.canonical())
     }
@@ -240,7 +248,7 @@ class DraftTest {
         assertNull(edited.next(accepted, server(1005)), "1006 is too far ahead")
         assertNull(edited.next(accepted, server(SetupMeta.MAX_NUMBER)), "and the last version has no next")
         // Before its first setup, a device takes any version: only the last one has no next.
-        val fresh = Draft(0, null, Setup.BUILT_IN)
+        val fresh = Draft(0, Setup.BUILT_IN)
         assertEquals(1006L, fresh.next(Setup.BUILT_IN, server(1005))?.meta?.version)
         assertEquals(SetupMeta.MAX_NUMBER, fresh.next(Setup.BUILT_IN, server(SetupMeta.MAX_NUMBER - 1))?.meta?.version)
         assertNull(fresh.next(Setup.BUILT_IN, server(SetupMeta.MAX_NUMBER)))
@@ -278,7 +286,6 @@ class DraftTest {
 
     @Test
     fun `a draft is only made from valid fields`() {
-        assertFailsWith<IllegalArgumentException> { Draft(-1, null, accepted) }
-        assertFailsWith<IllegalArgumentException> { Draft(5, "AB12CD34", accepted) }
+        assertFailsWith<IllegalArgumentException> { Draft(-1, accepted) }
     }
 }

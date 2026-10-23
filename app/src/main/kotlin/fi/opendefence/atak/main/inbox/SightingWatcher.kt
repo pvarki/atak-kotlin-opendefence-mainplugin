@@ -362,20 +362,23 @@ internal class SightingWatcher(
             tags.caughtUp(uid, now) // in a feed, for its map label
             onCaughtUp?.invoke()
         }
-        band(uid, item, imported, catchUp, now)
+        band(uid, item, imported, catchUp, restored, now)
         if (imported && !mine(uid) && !sentHere(uid)) fromFeed(item, catchUp, now)
     }
 
-    // A copy for the bands, as [seen] took it: an enemy candidate, or a report they hold.
+    // A copy for the bands, as [seen] took it: an enemy candidate, or a report they hold. ATAK's put-back of a mark I
+    // sent, [restored], is mine as it is when the Inbox is built from the map: it may come after that build.
     private fun band(
         uid: String,
         item: MapItem,
         imported: Boolean,
         catchUp: Boolean,
+        restored: Boolean,
         now: Long,
     ) {
-        if (!inbox.has(uid) && !Sighting.isCandidate(item.type.orEmpty())) return // not for the bands
-        val origin = own.origin(uid, SystemClock.elapsedRealtime(), imported, inbox.has(uid))
+        // Not for the bands; a report of my own that turned still is, so the picture lets it go.
+        if (!inbox.has(uid) && !inbox.owns(uid) && !Sighting.isCandidate(item.type.orEmpty())) return
+        val origin = own.origin(uid, SystemClock.elapsedRealtime(), imported, inbox.has(uid), fromMap = restored)
         if (origin == Origin.LOCAL) return
         val s = read(item, now, origin == Origin.MINE) ?: return
         if (after(mapOf(uid to inbox.observe(s, situation(now))), caughtUp = catchUp)) listener?.changed()
@@ -476,7 +479,9 @@ internal class SightingWatcher(
             val mine = own.origin(item.uid, SystemClock.elapsedRealtime(), imported = false, held = false, fromMap = true) == Origin.MINE
             read(item, now, mine, fromMap = true)?.let { changes[it.uid] = inbox.observe(it, at) }
         }
-        inbox.reports().filter { it.standing == Standing.LIVE && it.key !in onMap }.forEach { changes[it.key] = inbox.remove(it.key, now) }
+        (inbox.reports() + inbox.own()).filter { it.standing == Standing.LIVE && it.key !in onMap }.forEach {
+            changes[it.key] = inbox.remove(it.key, now)
+        }
         changes.putAll(inbox.tick(at))
         after(changes) // the bands first, as for a copy
         after(back.associate { it.uid to restore(it, now) }, feed = true)
@@ -497,7 +502,7 @@ internal class SightingWatcher(
         caughtUp: Boolean = false,
     ): Boolean {
         if (changes.values.all { it == Change.IGNORED }) return false
-        known = inbox.reports().mapTo(HashSet()) { it.key } + (feeds.rows(emptySet()) + feeds.caughtUp()).map { it.key }
+        known = inbox.pictured().mapTo(HashSet()) { it.key } + (feeds.rows(emptySet()) + feeds.caughtUp()).map { it.key }
         val raised = HashMap<Band, Int>()
         val now = System.currentTimeMillis()
         val lifetime = lifetimeMs(settings.staleHours())

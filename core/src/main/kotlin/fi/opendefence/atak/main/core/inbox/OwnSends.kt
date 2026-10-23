@@ -2,7 +2,10 @@ package fi.opendefence.atak.main.core.inbox
 
 /** Whose a copy of a mark is, as the Inbox takes it in. */
 enum class Origin {
-    /** Mine: the echo of my own send, or a mark I sent when the Inbox is built from the map. Never an alert. */
+    /**
+     * Mine: the echo of my own send, or a mark I sent when the Inbox is built from the map or ATAK puts it back. Never an
+     * alert.
+     */
     MINE,
 
     /** Someone else's report, or their update of a mark I sent. */
@@ -17,8 +20,8 @@ enum class Origin {
  * puts a mark I send on my map at once, so a copy within [window] of my send is its echo. A later copy is someone
  * else's only when ATAK imported it from the network, or the Inbox already holds the mark: ATAK's own editors refresh
  * a mark on this device too (its colour, type, echelon or a vertex), and that is never someone else's report. When the
- * Inbox is built from the map, nothing tells them apart, so a uid I sent counts as mine. Times are monotonic. Not
- * thread-safe.
+ * Inbox is built from the map, or ATAK puts back what it saved, nothing tells them apart, so a uid I sent counts as
+ * mine. Times are monotonic. Not thread-safe.
  */
 class OwnSends(
     private val sent: SentSet,
@@ -40,7 +43,7 @@ class OwnSends(
 
     /**
      * Whose a copy of [uid] seen at [now] is: [imported] when ATAK took it in from the network, [held] when the Inbox
-     * holds the mark already, and [fromMap] when the Inbox is built from the map.
+     * holds the mark already, and [fromMap] when the Inbox is built from the map or ATAK puts the mark back.
      */
     fun origin(
         uid: String,

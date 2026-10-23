@@ -187,14 +187,18 @@ internal class TakServerCalls(
     }
 
     /**
-     * For an admin, [setup] as the newest file of ODMain's own profile. A fresh isAdmin first;
-     * then ODMain's profile by name, created the first time, repaired once if a field is off, and checked before any
-     * write; the upload; ODMain's own older copies deleted, by ids from the profile's own files list; and the download
-     * any phone gets, read back for the caller to confirm.
+     * For an admin, [setup] as the newest file of ODMain's own profile on [server], the connect string of the server it
+     * was made from, while it is still the bound one: a setup made from one server's never goes to another. A fresh
+     * isAdmin first; then ODMain's profile by name, created the first time, repaired once if a field is off, and checked
+     * before any write; the upload; ODMain's own older copies deleted, by ids from the profile's own files list; and the
+     * download any phone gets, read back for the caller to confirm.
      */
-    fun publish(setup: ByteArray): Publish {
+    fun publish(
+        setup: ByteArray,
+        server: String,
+    ): Publish {
         if (setup.size > OwnProfile.MAX_SETUP) return Publish(Published.TOO_BIG)
-        val target = bound.target() ?: return Publish(Published.NO_SERVER)
+        val target = bound.target()?.takeIf { it.connectString == server } ?: return Publish(Published.NO_SERVER)
         val client = client(target) ?: return Publish(Published.FAILED)
         return try {
             write(client, setup, target.connectString)

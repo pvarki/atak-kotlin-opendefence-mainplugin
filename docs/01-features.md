@@ -51,7 +51,9 @@ nav_order: 2
 
 - **Inbox** on the toolbar and the thumb bar, with a badge, showing:
   - arrivals banded by distance, close and near;
-  - reports grouped per sub-unit;
+  - Reported by your unit: a leader's fresh enemy reports by who first reported them, however they reached the phone,
+    the leader's own included: one count per sub-unit, one for the leader's unit itself, as its HQ (1K HQ), and one
+    for others. Each count opens its reports, each naming the person who reported it and their unit;
   - a New strip;
   - Received and All received, by original author, CASEVAC requests included;
   - For you;
@@ -76,7 +78,8 @@ nav_order: 2
   - the ORBAT, up to 500 units;
   - the feeds of each unit;
   - the time after which a mark is stale, 6 hours to 7 days.
-- **My unit:** each user picks their own unit in ODMain.
+- **My unit:** each user picks their own unit in ODMain. A new setup says so in a card on the map, which asks for the
+  unit again when the setup no longer has it.
 - **Feeds to follow:** the admin lists, per unit, the feeds its users should follow. Each phone checks its unit's
   feeds and, when one is missing, the Inbox says so and opens Data Sync, where the user subscribes. ODMain itself
   never subscribes.

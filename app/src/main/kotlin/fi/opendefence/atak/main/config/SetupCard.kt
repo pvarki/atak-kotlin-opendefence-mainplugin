@@ -1,0 +1,63 @@
+package fi.opendefence.atak.main.config
+
+import android.content.Context
+import android.view.View
+import com.atakmap.android.maps.MapView
+import fi.opendefence.atak.main.R
+import fi.opendefence.atak.main.core.config.Card
+import fi.opendefence.atak.main.marker.MapDock
+import fi.opendefence.atak.main.marker.MarkerEngine
+import fi.opendefence.atak.main.marker.UnitPicker
+
+/**
+ * The map card when a new setup is in use ([SetupSync.arrived]): for a few seconds, that it came, with My unit or who
+ * published it now; when My unit is no longer in it, for longer, Pick your unit, which opens the ORBAT picker.
+ * [picked] runs after a pick.
+ */
+internal class SetupCard(
+    private val context: Context,
+    private val engine: MarkerEngine,
+    private val settings: Settings,
+    private val picked: () -> Unit,
+) {
+    fun show(card: Card) {
+        val dock = engine.dock
+        lateinit var view: View
+        view =
+            when (card) {
+                is Card.UnitGone -> {
+                    val text = context.getString(R.string.setup_unit_gone, card.oldLabel)
+                    dock.card(text, context.getString(R.string.pick_your_unit)) {
+                        dock.clear(MapDock.Slot.CARD, view)
+                        pick()
+                    }
+                }
+
+                is Card.NewPublisher -> {
+                    dock.card(context.getString(R.string.setup_new_publisher, card.now, card.was))
+                }
+
+                is Card.Updated -> {
+                    val text = card.label?.let { context.getString(R.string.setup_new_unit, it) }
+                    dock.card(text ?: context.getString(R.string.setup_new))
+                }
+            }
+        dock.show(MapDock.Slot.CARD, view)
+        val gone =
+            object : Runnable {
+                override fun run() = dock.clear(MapDock.Slot.CARD, view)
+            }
+        MapView.getMapView()?.postDelayed(gone, if (card is Card.UnitGone) GONE_MS else NOTICE_MS)
+    }
+
+    private fun pick() =
+        UnitPicker(context, engine.look).show(settings.orbat(), null, null) { unit ->
+            settings.setMyUnitId(unit.id)
+            picked()
+        }
+
+    private companion object {
+        const val NOTICE_MS = 4_000L
+        const val GONE_MS = 30_000L
+    }
+}

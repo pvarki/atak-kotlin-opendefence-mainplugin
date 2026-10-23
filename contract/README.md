@@ -61,12 +61,31 @@ mark no longer uses.
 | `a`       | no       | activity: `mov`, `sta`, `dig`, `fir`                                                                 |
 | `h`       | no       | heading of movement, degrees true, `0`–`359`                                                         |
 | `o`       | no       | owner: the callsign of who drew and keeps the mark, 1–24 characters, no control or format characters |
-| `u`       | no       | unit: the ORBAT id the mark belongs to, `[A-Za-z0-9._-]{1,32}`                                       |
+| `u`       | no       | unit: ORBAT id the mark belongs to, `[A-Za-z0-9._-]{1,32}`; on a report, the unit that reported it   |
 | `r`       | no       | roles: the ATAK roles this copy was sent to, comma-separated, each once (see below)                  |
 | `t`       | no       | placed: when the mark was placed, epoch seconds, ASCII digits (see below)                            |
 
 Receivers ignore unknown attributes and reject the whole detail if a known one is malformed, if there are more than
 16 attributes, or if any value is longer than 64 characters.
+
+`u` on a hostile, unknown or neutral mark is the unit that reported it, the report's origin: the Enemy popup has no
+Unit cell, and ODMain sets it to this device's own unit as set when the mark is placed, none while none is set. It is
+set once: an edit never changes it, Edit a copy places a new report in this device's unit, and every copy ODMain makes
+carries it on, someone else's mark too, to a role, to a feed or again after an edit, so a relay, a republish or a later
+change never makes it the relayer's. Earlier ODMain builds could stamp their own unit over a missing or unknown `u`
+when their own mark was saved after an Edit. A leader's Inbox counts reports by it, rolled up to the leader's
+sub-units; one from outside the leader's unit, with a unit the leader's ORBAT does not know, or without `u` counts under
+Others. It is the sender's word, as `o` is: it steers those counts and the Inbox's "seen by", never trust. An ORBAT id
+names a unit within one setup, and setups do not share them: a unit added in the admin pane, from a template or alone,
+gets a random id, `u` and eight of `0-9a-z`; Start over and Import keep the id of a unit whose designation path is the
+same in the list they replace and give every other a random one; and a TAK server holds one operation: a publish keeps
+each id that the setup the phone took from that server, or the newest there, has, and gives every other unit, such as
+one with a built-in id like `k-j1` or one from another server's setup, the id of the newest one's unit with the same
+designation path, else a random one; an admin's draft takes the ids of the setup in use by designation path in the same
+way. Only phones without a setup use the built-in ids, so their reports count under Others once a setup with ids of its
+own is in use. A setup published by an earlier ODMain keeps the ids it has, built-in ones too, as marks carry them: two
+such setups can share ids, and a report from the other's unit then counts as this setup's unit of that id. On a friend's
+mark `u` is the unit the mark belongs to, picked in the Friendly popup.
 
 `r` (unrelated to `req`'s `r`, its topic) is set only on the copy ODMain sends straight to the phones holding an ATAK
 role, and names every role the mark went to, of `HQ`, `Team Lead`, `Forward Observer`, `RTO`, `Sniper`, `Medic` and

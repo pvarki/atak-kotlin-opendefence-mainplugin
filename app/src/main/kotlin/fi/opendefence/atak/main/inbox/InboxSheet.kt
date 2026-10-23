@@ -3,6 +3,7 @@ package fi.opendefence.atak.main.inbox
 import android.app.Dialog
 import android.content.Context
 import android.content.res.ColorStateList
+import android.content.res.Configuration
 import android.graphics.drawable.Drawable
 import android.os.SystemClock
 import android.view.Gravity
@@ -85,7 +86,7 @@ internal class InboxSheet(
     private var top: LinearLayout? = null
     private var pictureBox: LinearLayout? = null
     private var timelinesRow: Look.ItemRow? = null
-    private var sectors: Map<String, String?> = emptyMap()
+    private var sectors: Map<String, String> = emptyMap()
     private var scroll: ScrollView? = null
     private var pill: Button? = null
     private var guardUntil = 0L
@@ -251,11 +252,21 @@ internal class InboxSheet(
         InboxStatus.lines(at.me, offline != null).forEach { list.addView(status(it, offline ?: 0L), look.rowParams()) }
         strip(list, arrived, now)
         timelinesRow = timelines.row().also { list.addView(it.view, look.rowParams()) }
-        val box = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        // Filled again once the phone turned: its cells go on one line or a name over a count ([InboxPicture.fill]).
+        val box =
+            object : LinearLayout(context) {
+                override fun onConfigurationChanged(changed: Configuration?) {
+                    super.onConfigurationChanged(changed)
+                    MapView.getMapView()?.post(
+                        object : Runnable {
+                            override fun run() = refresh()
+                        },
+                    )
+                }
+            }.apply { orientation = LinearLayout.VERTICAL }
         pictureBox = box
-        val shownPicture = picture.picture(orbat)
-        sectors = shownPicture?.sectors.orEmpty()
-        picture.fill(box, shownPicture, orbat)
+        sectors = picture.near(orbat)
+        picture.fill(box, picture.picture(orbat), orbat)
         list.addView(box)
         val live = rows.filterKeys { it != Section.OLDER }
         // FOR YOU's notices about my marks head its section, before the posts.
@@ -477,7 +488,10 @@ internal class InboxSheet(
         recount(arrived)
         top?.let(::header)
         timelinesRow?.let(timelines::dot)
-        pictureBox?.let { box -> picture.picture(orbat).also { sectors = it?.sectors.orEmpty() }.let { picture.fill(box, it, orbat) } }
+        pictureBox?.let { box ->
+            sectors = picture.near(orbat)
+            picture.fill(box, picture.picture(orbat), orbat)
+        }
     }
 
     // The feed a change notice last named for a report, if NetText lets it show: a muted tag, a hint.
