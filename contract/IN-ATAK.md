@@ -228,11 +228,12 @@ to… lists and gives it the `nonce` that OFFER and WITHDRAW echo, and the provi
 ODMain's thumb bar is fixed to the map's bottom-left corner in two rows, as wide as its buttons. The top row holds only
 the Inbox, above the bottom row's first button. The bottom row starts with at most 2 family plugins' buttons, e.g.
 ODMatrix's Chat, ordered by provider id, so the order never depends on which offer came first. ODMain's groups follow,
-each with its caption above it, if it has one: Markers (Observations, then Friendly). A provider's button belongs to no
-group and gets no caption; an offer names no group. Where the bar cannot sit flush on the map's bottom edge, as above
-the handle of an ATAK pane, it has one row, the Inbox at its left end. Each button is an icon with its label under it
-and an optional red badge with a count. A tap on a provider's button only tells the provider, which opens its own UI. A
-provider that answers PING keeps its own ATAK toolbar button as it wishes: the bar is extra.
+each with its caption centred above it, if it has one: Markers (Enemy, then Friendly). A provider's button belongs to
+no group and gets no caption; an offer names no group. While an ATAK pane is open, and where two rows cannot sit flush
+clear of ATAK's own controls, the bar has one row, the Inbox at its left end. Each button is an icon with its label
+under it and an optional red badge with a count; a label never gets smaller to fit. A tap on a provider's button only
+tells the provider, which opens its own UI. A provider that answers PING keeps its own ATAK toolbar button as it wishes:
+the bar is extra.
 
 ### `P.BAR_OFFER`, provider to ODMain
 

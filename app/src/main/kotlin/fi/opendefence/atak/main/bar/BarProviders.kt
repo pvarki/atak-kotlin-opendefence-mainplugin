@@ -95,7 +95,7 @@ internal class BarProviders(
     // recycled bitmap, leaves the button its label alone.
     private fun picture(reference: String): Drawable? {
         val image = NavButtonManager.getInstance()?.getModelByReference(reference)?.image ?: return null
-        val size = look.dp(Look.BAR_ICON_DP)
+        val size = look.dp(Look.BAR_ROW.icon)
         return try {
             val copy = image.constantState?.newDrawable(context.resources)?.mutate() ?: return null
             val width = copy.intrinsicWidth.takeIf { it > 0 } ?: size

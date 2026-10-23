@@ -7,17 +7,20 @@ nav_order: 2
 
 ## Marking
 
-- **Two tools on the toolbar:** Friendly and Observations. Pick an APP-6D symbol, tap the map. Observations also marks
-  Unknown and Neutral, from a slider at its top. The admin's favourite types for that identity, up to 12, and this
-  phone's recent marks come first.
+- **Two tools on the toolbar:** Friendly and Enemy. Pick an APP-6D symbol, tap the map. Enemy also marks Unknown and
+  Neutral, from a slider at its top. The admin's favourite types for that identity, up to 12, and this phone's recent
+  marks come first.
 - **Thumb bar:** buttons fixed to the map's bottom-left corner, within a thumb's reach, flush on ATAK's bottom bar and
   only as wide as they are, upright or on its side, in two rows: the Inbox alone above; below, up to 2 family plugin
-  buttons, ordered by provider id, each with the plugin's own icon and label, then the Markers group, captioned
-  "Markers": Observations and Friendly. Each is an icon over its name. Where the bar cannot sit flush, as above an ATAK
-  pane's handle, the Inbox joins the bottom row's left end. It hides while a sheet, draw mode, the pen or the
-  firing-area editor is up.
+  buttons, ordered by provider id, each with the plugin's own icon and label, then the Markers group, Enemy and
+  Friendly, with "Markers" centred over the two and a thin grey bracket down to them. Where the group starts the row,
+  the Inbox sits just above the caption. Each is an icon over its name, and no name gets smaller to fit. The bar never
+  covers ATAK's bottom readout, its "Network Signal Derived" line, an ATAK pane's handle or its zoom buttons: while a
+  pane is open, where it would reach them, and on a phone on its side where the Inbox would reach the zoom buttons, it
+  has one row, the Inbox at its left end, just above whatever is in the way. It hides while a sheet, draw mode, the pen
+  or the firing-area editor is up.
 - **Popups:** no title while placing. Upright, the first slider sits beside ✕ at the top: Neutral, Unknown and Enemy
-  in Observations, the marker kinds in Friendly. Edit keeps its header.
+  in the Enemy popup, the marker kinds in Friendly. Edit keeps its header.
 - **Symbol details:** size and echelon, modifiers such as armoured or tracked, a count, HQ, task force or dummy, and
   the equipment type.
 - **Marker kinds:**
@@ -30,7 +33,7 @@ nav_order: 2
 - **After placing:** a card with Undo, Edit and Send to…. A mark you have not sent says NOT SENT in yellow.
 - **Map labels:** a second line under each mark with its age, Stale, where it went (NOT SENT, Sent to a role, Local
   or Feed) and who made it.
-- **Landscape:** the Friendly and Observations popups keep every control at full size, in two columns, with Cancel,
+- **Landscape:** the Friendly and Enemy popups keep every control at full size, in two columns, with Cancel,
   MGRS and Place in their header.
 
 ## Sharing
@@ -67,7 +70,7 @@ nav_order: 2
 - **Admins from Deploy App:** the admins are the users Deploy App promoted, which TAK Server knows them as. ODMain
   asks TAK Server for admins.
 - **Admin setup:** an admin sets up the operation in ODMain's admin pane and publishes it from their phone to TAK
-  Server. Every phone fetches it shortly after start, when the ODMain menu opens, and when Friendly or Observations
+  Server. Every phone fetches it shortly after start, when the ODMain menu opens, and when Friendly or Enemy
   opens if the last fetch is more than 15 minutes old. It holds:
   - the quick-select favourites per identity;
   - the ORBAT, up to 500 units;

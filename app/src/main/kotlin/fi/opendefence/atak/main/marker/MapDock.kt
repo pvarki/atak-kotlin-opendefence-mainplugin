@@ -5,21 +5,23 @@ import android.graphics.Color
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
-import fi.opendefence.atak.main.core.bar.BarGroup
 import fi.opendefence.atak.main.core.bar.BarLayout
+import fi.opendefence.atak.main.core.bar.BarParts
 import fi.opendefence.atak.main.core.bar.BarPlace
 import fi.opendefence.atak.main.core.bar.Box
+import java.lang.ref.WeakReference
 
 /**
  * One column of chips and cards at the bottom centre of the map, above ATAK's own bottom corners, in [Slot] order and
  * 8 dp apart, and the banner at the top, under ATAK's toolbar. The thumb bar goes in the map's bottom-left corner, where
- * [BarLayout] places it; while it is on the map, shown or hidden, the column stacks just above it where they would
- * overlap, so nothing moves as it hides. The layer around them lets every other touch through to the map, so pans and
- * zooms leave them in place. Each slot holds one view at a time; the layer is on the map only while one does, or the bar
- * is.
+ * [BarLayout] places it, clear of what ATAK lays out there as it is now; while it is on the map, shown or hidden, the
+ * column stacks just above it where they would overlap, so nothing moves as it hides. The layer around them lets every
+ * other touch through to the map, so pans and zooms leave them in place. Each slot holds one view at a time; the layer
+ * is on the map only while one does, or the bar is.
  */
 internal class MapDock(
     private val context: Context,
@@ -46,25 +48,16 @@ internal class MapDock(
     private var bar: Bar? = null
 
     /**
-     * The thumb bar, its [box], which it shows and hides itself: the [inbox] and the [groups]' captions on its top row,
-     * over the groups' buttons on its bottom [row]. [selfBoxInCorner] tells whether ATAK's self box is in the map's
-     * bottom-right corner, which the bar keeps clear of, read at each layout; [rows] is told at each whether the bar has
-     * one row, the Inbox at its left end, and [laidOut] runs after each, for the bar to show which of its buttons is open.
+     * The thumb bar, its [box], which it shows and hides itself: its [parts] as they measure now, read at each layout
+     * and changing nothing on it. [selfBoxInCorner] tells whether ATAK's self box is in the map's bottom-right corner,
+     * which the bar keeps clear of, read at each layout; [placed] is told after each where BarLayout put its parts, for
+     * the bar to lay them out so and show which of its buttons is open.
      */
     class Bar(
         val box: View,
-        val inbox: View,
-        val row: View,
-        val groups: List<Group>,
+        val parts: () -> BarParts?,
         val selfBoxInCorner: () -> Boolean,
-        val rows: (one: Boolean) -> Unit,
-        val laidOut: () -> Unit,
-    )
-
-    /** A group of the bar's bottom row: its [buttons], left to right, and its [caption] on the top row, if any. */
-    class Group(
-        val buttons: List<View>,
-        val caption: View?,
+        val placed: (BarPlace) -> Unit,
     )
 
     // The map's size changed, as on a rotation or with an ATAK pane open, or the bar came or went: each wide card takes
@@ -74,6 +67,21 @@ internal class MapDock(
             override fun run() {
                 for (slot in widths.keys.toList()) widths[slot] = cardWidth()
                 render()
+            }
+        }
+
+    // ATAK's location-source line and zoom buttons where the bar was last placed, to place it again when ATAK shows,
+    // moves or hides them.
+    private var atak: List<Box?> = emptyList()
+    private val source = Found(com.atakmap.app.R.id.gps_source)
+    private val zoom = Found(com.atakmap.app.R.id.tak_nav_zoom)
+
+    // After each layout of ATAK's window: the location-source line comes and goes without the map changing size.
+    private val watch =
+        object : ViewTreeObserver.OnGlobalLayoutListener {
+            override fun onGlobalLayout() {
+                val host = look.mapHost() ?: return
+                if (bar != null && atak(host) != atak) layer?.post(relay)
             }
         }
 
@@ -94,7 +102,7 @@ internal class MapDock(
     }
 
     /** A map card's width: the map less a margin, at most 400 dp. */
-    fun cardWidth(): Int = look.dp(layout().card)
+    fun cardWidth(): Int = BarLayout.card(look.mapHost()?.width ?: 0, look.density)
 
     /** Puts the thumb [bar] on the map, in place of the one there; null takes it off. */
     fun bar(bar: Bar?) {
@@ -168,82 +176,91 @@ internal class MapDock(
             }
         }
         val shown = layer ?: return
-        place(shown, column)
+        val place = place(shown, column)
         if (empty) {
             (shown.parent as? ViewGroup)?.removeView(shown)
         } else if (shown.parent == null) {
             look.mapHost()?.addView(shown, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         }
-        bar?.laidOut?.invoke()
+        bar?.placed?.invoke(place)
     }
 
-    // Where BarLayout puts the bar and the cards on the map as it is now, with the bar's buttons and captions and the
-    // column as big as they need.
-    private fun layout(): BarPlace {
+    // Where BarLayout puts the bar and the cards on the map as it is now, with ATAK's [atak] views where they are: the
+    // bar's parts and the column as big as they need. It changes nothing on the screen.
+    private fun layout(atak: List<Box?>): BarPlace {
         val host = look.mapHost()
-        val bar = bar
-        val captions = bar?.groups?.mapNotNull { it.caption }.orEmpty()
-        val parts = listOfNotNull(bar?.row, bar?.inbox, column) + captions
-        parts.forEach { it.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED) }
-
-        fun group(
-            buttons: List<View>,
-            caption: View? = null,
-        ) = BarGroup(
-            buttons.map { look.dpToHold(it.measuredWidth) },
-            buttons.map { BarLayout.least(look.dpToHold(it.minimumWidth)) },
-            caption?.let { look.dpToHold(it.measuredWidth) },
-        )
+        column?.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
         return BarLayout.place(
-            look.dpOf(host?.width ?: 0),
-            group(listOfNotNull(bar?.inbox)),
-            bar?.groups.orEmpty().map { group(it.buttons, it.caption) },
-            bar?.row?.let { look.dpToHold(it.measuredHeight) } ?: 0,
-            captions.firstOrNull()?.let { look.dpToHold(it.measuredHeight) } ?: 0,
-            column?.let { look.dpToHold(it.measuredWidth) } ?: 0,
+            host?.width ?: 0,
+            bar?.parts?.invoke(),
+            column?.measuredWidth ?: 0,
             bar?.selfBoxInCorner?.invoke() ?: true,
             host?.let(::handle),
+            atak.getOrNull(0),
+            atak.getOrNull(1),
+            look.density,
         )
+    }
+
+    // What ATAK shows on the map that the bar keeps clear of, read from ATAK's layout as it is: its location-source line,
+    // e.g. "Network Signal Derived", which ATAK shows on its side in the map's bottom-left corner while the position is
+    // not from GPS; and its zoom buttons at the map's left edge, their whole touch area. Each null while ATAK does not
+    // show it.
+    private fun atak(host: ViewGroup): List<Box?> = listOf(source, zoom).map { it.box(host) }
+
+    // An ATAK view the bar keeps clear of, by its [id]: found once in ATAK's window and held loosely, found again only
+    // when ATAK has let it go or taken it off the window.
+    private inner class Found(
+        private val id: Int,
+    ) {
+        private var found: WeakReference<View>? = null
+
+        // The view in px from the map's left and bottom edges, while it is on the screen.
+        fun box(host: ViewGroup): Box? {
+            val view =
+                found?.get()?.takeIf { it.isAttachedToWindow }
+                    ?: host.rootView.findViewById<View>(id)?.also { found = WeakReference(it) }
+                    ?: return null
+            if (!view.isShown || view.width <= 0 || view.height <= 0) return null
+            val map = IntArray(2).also(host::getLocationInWindow)
+            val at = IntArray(2).also(view::getLocationInWindow)
+            val left = at[0] - map[0]
+            val top = at[1] - map[1]
+            return Box(left, host.height - top - view.height, left + view.width, host.height - top)
+        }
     }
 
     // The handle of an ATAK pane open under the map, which ATAK shows at the middle of the map's bottom edge.
     private fun handle(host: ViewGroup): Box? {
         val handle = host.findViewById<View>(com.atakmap.app.R.id.sidepanehandle_background_portrait) ?: return null
         if (handle.visibility != View.VISIBLE || handle.parent !== host) return null
-        return Box(
-            look.dpOf(handle.left),
-            look.dpOf(host.height - handle.bottom),
-            look.dpToHold(handle.right),
-            look.dpToHold(host.height - handle.top),
-        )
+        return Box(handle.left, host.height - handle.bottom, handle.right, host.height - handle.top)
     }
 
-    // The bar in its place; the column where its place leaves it.
+    // The bar in its place, and the column where its place leaves it; where that is.
     private fun place(
         layer: FrameLayout,
         column: LinearLayout,
-    ) {
-        val place = layout()
+    ): BarPlace {
+        val atak = look.mapHost()?.let(::atak) ?: listOf(null, null)
+        this.atak = atak
+        val place = layout(atak)
         val params = column.layoutParams as? FrameLayout.LayoutParams
-        if (params != null && params.bottomMargin != look.dp(place.cards)) {
-            params.bottomMargin = look.dp(place.cards)
+        if (params != null && params.bottomMargin != place.cards) {
+            params.bottomMargin = place.cards
             column.layoutParams = params
         }
-        val bar = bar ?: return
-        bar.rows(place.oneRow)
-        bar.row.layoutParams = LinearLayout.LayoutParams(look.dp(place.width), ViewGroup.LayoutParams.WRAP_CONTENT)
-        bar.groups.zip(place.captions).forEach { (group, start) ->
-            val caption = group.caption ?: return@forEach
-            (caption.layoutParams as? FrameLayout.LayoutParams)?.let {
-                it.marginStart = look.dp(start ?: 0)
-                caption.layoutParams = it
-            }
-        }
+        val box = bar?.box ?: return place
         val corner =
             FrameLayout
                 .LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.START)
-                .apply { bottomMargin = look.dp(place.bottom) }
-        if (bar.box.parent == null) layer.addView(bar.box, corner) else bar.box.layoutParams = corner
+                .apply { bottomMargin = place.bottom }
+        if (box.parent == null) {
+            layer.addView(box, corner)
+        } else if ((box.layoutParams as? FrameLayout.LayoutParams)?.bottomMargin != place.bottom) {
+            box.layoutParams = corner
+        }
+        return place
     }
 
     private fun build(column: LinearLayout) {
@@ -261,6 +278,16 @@ internal class MapDock(
                 ) {
                     super.onSizeChanged(w, h, oldw, oldh)
                     post(relay) // after this layout pass
+                }
+
+                override fun onAttachedToWindow() {
+                    super.onAttachedToWindow()
+                    viewTreeObserver.addOnGlobalLayoutListener(watch)
+                }
+
+                override fun onDetachedFromWindow() {
+                    viewTreeObserver.removeOnGlobalLayoutListener(watch)
+                    super.onDetachedFromWindow()
                 }
             }.apply {
                 val bottom =

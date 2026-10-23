@@ -44,7 +44,6 @@ import android.widget.TextView
 import com.atakmap.android.maps.MapView
 import com.atakmap.android.maps.Shape
 import fi.opendefence.atak.main.R
-import fi.opendefence.atak.main.core.bar.BarLayout
 import fi.opendefence.atak.main.core.sheet.swipeDismisses
 import fi.opendefence.atak.main.core.sheet.wordFitSize
 import kotlin.math.abs
@@ -58,7 +57,8 @@ internal class Look(
     private val context: Context,
     private val engine: MarkerEngine,
 ) {
-    private val density = context.resources.displayMetrics.density
+    /** The screen's px to the dp. */
+    val density = context.resources.displayMetrics.density
 
     // The sheets on screen and their covers, the top one last.
     private val sheets = mutableListOf<Dialog>()
@@ -83,12 +83,6 @@ internal class Look(
     enum class Mark { NONE, TEETH, ARROW, ENDS }
 
     fun dp(value: Int): Int = (value * density).toInt()
-
-    /** [px] in dp, rounded down: the room it gives, e.g. the map's size. */
-    fun dpOf(px: Int): Int = (px / density).toInt()
-
-    /** [px] in dp, rounded up: the room what is [px] big needs, e.g. the thumb bar. */
-    fun dpToHold(px: Int): Int = ceil(px / density).toInt()
 
     /** Where a view goes over the map: the first layout above it that stacks its children, not the map's own parent. */
     fun mapHost(): ViewGroup? =
@@ -725,8 +719,8 @@ internal class Look(
     fun card(): Drawable = rounded(SHEET, 16).apply { setStroke(dp(1), HAIRLINE) }
 
     /**
-     * The background of the thumb bar's bottom row and of the Inbox's tile above it, in the map's bottom-left corner:
-     * square but for its top-right corner, and its hairline only on its top and right, the sides that face the map.
+     * The background of the thumb bar's bottom row, in the map's bottom-left corner: square but for its top-right corner,
+     * and its hairline only on its top and right, the sides that face the map.
      */
     fun bar(): Drawable {
         val radius = dp(BAR_RADIUS_DP).toFloat()
@@ -739,15 +733,48 @@ internal class Look(
         return InsetDrawable(sheet, -dp(1), 0, 0, -dp(1))
     }
 
-    /** The parts of a [barButton] that change in place: whether it shows as open, and its badge. */
+    /**
+     * The background of the Inbox's tile above the thumb bar: the bar's surface, see-through and with no edge, so the map
+     * shows through it. Square on the map's left edge, round on its right.
+     */
+    fun barTile(): Drawable =
+        GradientDrawable().apply {
+            setColor(SEE_THROUGH)
+            val radius = dp(BAR_RADIUS_DP).toFloat()
+            cornerRadii = floatArrayOf(0f, 0f, radius, radius, radius, radius, 0f, 0f)
+        }
+
+    /**
+     * The sizes of a thumb bar button, in dp and sp: its [icon] and its [name] under it, the padding [above] and [below]
+     * it, and its badge in scale with the icon: the red pill, [badge] tall with its count at [count] sp, reaching [reach]
+     * past the icon's right edge and standing [rise] above it, and the [picture] under its other corner.
+     */
+    class BarSize(
+        val icon: Int,
+        val name: Float,
+        val above: Int,
+        val below: Int,
+        val badge: Int,
+        val count: Float,
+        val reach: Int,
+        val rise: Int,
+        val picture: Int,
+    )
+
+    /** The parts of a [barButton] that change in place: its size, whether it shows as open, and its badge. */
     class BarButton(
         val view: View,
         private val icon: ImageView,
         private val name: TextView,
         private val count: TextView,
         private val picture: ImageView,
+        private val resize: (BarSize) -> Unit,
     ) {
         private var lit: Boolean? = null
+
+        /** The size it is drawn at. */
+        var sized: BarSize? = null
+            private set
 
         /** In the accent colour while what the button opens is up, else white. */
         fun accent(on: Boolean) {
@@ -767,16 +794,24 @@ internal class Look(
             picture.setImageDrawable(image)
             picture.visibility = if (image == null) View.GONE else View.VISIBLE
         }
+
+        /** Draws the button at [size]: its icon, name and badge, and the room round them. */
+        fun size(size: BarSize) {
+            if (size === sized) return
+            sized = size
+            resize(size)
+        }
     }
 
     /**
-     * A thumb bar button, as a modern app's bottom bar has them: [icon], tinted white, over its [name], which gets smaller
-     * rather than be cut; it is at least 44 dp each way. A tap runs [onClick] as ATAK runs a toolbar button's, with no
-     * count of its own.
+     * A thumb bar button at [size], as a modern app's bottom bar has them: [icon], tinted white, over its [name], which
+     * gets smaller rather than be cut; it is at least 44 dp each way. A tap runs [onClick] as ATAK runs a toolbar
+     * button's, with no count of its own.
      */
     fun barButton(
         name: String,
         icon: Drawable?,
+        size: BarSize,
         onClick: () -> Unit,
     ): BarButton {
         val image =
@@ -786,59 +821,41 @@ internal class Look(
             }
         val count =
             TextView(context).apply {
-                textSize = 11f // sp
                 typeface = MEDIUM
                 setTextColor(TEXT)
                 gravity = Gravity.CENTER
                 includeFontPadding = false
-                minWidth = dp(BADGE_DP)
-                minimumWidth = dp(BADGE_DP)
-                setPadding(dp(5), 0, dp(5), 0)
-                background = rounded(RED, BADGE_DP / 2)
                 visibility = View.GONE
             }
         val picture = ImageView(context).apply { visibility = View.GONE }
-        // The icon, with room above it for the pill to stand over its corner.
+        // The icon, with room above it for the pill to stand over its top-right corner, and below it for the picture to
+        // reach under its bottom-right corner, clear of the pill.
         val corner =
             FrameLayout(context).apply {
-                val size = dp(BAR_ICON_DP)
-                addView(
-                    image,
-                    FrameLayout.LayoutParams(size, size, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
-                        setMargins(dp(BADGE_REACH_DP), dp(BADGE_RISE_DP), dp(BADGE_REACH_DP), 0)
-                    },
-                )
-                addView(count, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(BADGE_DP), Gravity.TOP or Gravity.END))
-                addView(
-                    picture,
-                    FrameLayout.LayoutParams(dp(PICTURE_DP), dp(PICTURE_DP), Gravity.BOTTOM or Gravity.END).apply {
-                        marginEnd = dp(BADGE_REACH_DP - PICTURE_DP / 2)
-                    },
-                )
+                addView(image)
+                addView(count)
+                addView(picture)
             }
         val label =
             WordFitText(context).apply {
                 whole = true
                 text = name
-                textSize = 12f // sp
-                typeface = MEDIUM
                 setTextColor(TEXT)
                 gravity = Gravity.CENTER
                 maxLines = 1
                 includeFontPadding = false
+                barShadow()
             }
+        // Its name a set height above its bottom edge, at any font size, so the names on a row share their line.
+        val target = ceil(TARGET_DP * density).toInt() // 44 dp at least, where dp() rounds down
+        val pad = dp(BAR_PAD_DP)
         val view =
             LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER
+                gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
                 contentDescription = name
                 background = pressable(null, BAR_BUTTON_RADIUS_DP)
-                // As wide as its name needs at full size; the name matches its width, so it gets smaller where the bar has
-                // less room, down to BarLayout.least.
-                val pad = dp(BarLayout.PAD_DP)
-                minimumWidth = maxOf(dp(TARGET_DP), ceil(label.paint.measureText(name)).toInt() + 2 * pad)
-                minimumHeight = dp(TARGET_DP)
-                setPadding(pad, 0, pad, 0)
+                minimumHeight = target
                 setOnClickListener(
                     object : View.OnClickListener {
                         override fun onClick(v: View) = onClick()
@@ -848,24 +865,67 @@ internal class Look(
                 addView(
                     label,
                     LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                        topMargin = dp(BAR_LABEL_GAP_DP)
+                        setMargins(pad, dp(BAR_LABEL_GAP_DP - PICTURE_DROP_DP), pad, 0)
                     },
                 )
             }
-        return BarButton(view, image, label, count, picture)
+
+        fun sized(size: BarSize) {
+            val icons = dp(size.icon)
+            image.layoutParams =
+                FrameLayout.LayoutParams(icons, icons, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
+                    setMargins(dp(size.reach), dp(size.rise), dp(size.reach), dp(PICTURE_DROP_DP))
+                }
+            count.textSize = size.count // sp
+            count.minWidth = dp(size.badge)
+            count.minimumWidth = dp(size.badge)
+            count.setPadding(dp(BADGE_PAD_DP), 0, dp(BADGE_PAD_DP), 0)
+            count.background = rounded(RED, size.badge / 2)
+            count.layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(size.badge), Gravity.TOP or Gravity.END)
+            picture.layoutParams =
+                FrameLayout.LayoutParams(dp(size.picture), dp(size.picture), Gravity.BOTTOM or Gravity.END).apply {
+                    marginEnd = dp(size.reach - PICTURE_REACH_DP)
+                }
+            label.resize(size.name)
+            view.setPadding(0, dp(size.above), 0, dp(size.below))
+            // As wide as its name needs at full size, or its icon with the badge's room: the bar never makes it narrower,
+            // so its name keeps its size.
+            view.minimumWidth = maxOf(target, ceil(label.paint.measureText(name)).toInt() + 2 * pad)
+        }
+        return BarButton(view, image, label, count, picture, ::sized).also { it.size(size) }
     }
 
-    /** A caption over a group of the thumb bar's buttons, small and grey on a dark pill, readable on any map. */
+    /**
+     * A caption over a group of the thumb bar's buttons: plain grey text in a tight dark halo, which keeps it readable on
+     * a light map as on a dark one, with room round it for the halo. Its letters, not its box, go where the bar puts it.
+     */
     fun barCaption(text: String): TextView =
         TextView(context).apply {
             this.text = text
-            textSize = 12f // sp
-            setTextColor(MUTED)
+            textSize = 11f // sp
+            setTextColor(CAPTION)
             maxLines = 1
             includeFontPadding = false
-            background = rounded(SHEET, CAPTION_RADIUS_DP).apply { setStroke(dp(1), HAIRLINE) }
-            setPadding(dp(8), dp(3), dp(8), dp(3))
+            setPadding(dp(CAPTION_PAD_DP), dp(1), dp(CAPTION_PAD_DP), dp(1))
+            setShadowLayer(HALO_DP * density, 0f, 0f, HALO)
         }
+
+    /**
+     * The thumb bar's thin lines over the map, as a caption's bracket: the caption's grey, thinner than its text, with
+     * round ends; or, drawn first under it, its [halo], a wider soft dark stroke that keeps it readable on a light map as
+     * the caption's letters are. A stroke rather than a shadow, which a line drawn in hardware gets only from Android 9.
+     */
+    fun barLine(halo: Boolean = false): Paint =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = (BAR_LINE_DP + if (halo) 2 * HALO_LINE_DP else 0f) * density
+            strokeCap = Paint.Cap.ROUND
+            color = if (halo) HALO_LINE else CAPTION
+        }
+
+    // The thumb bar's text over the map, or over its see-through tile: a soft shadow close under its strokes keeps it
+    // readable on a light map and on imagery.
+    private fun TextView.barShadow() = setShadowLayer(SHADOW_DP * density, 0f, SHADOW_DROP_DP * density, SHADOW)
 
     /**
      * Like [tile], for an item with no APP-6D icon: a sample of its stroke, a line or the outline of an area, in
@@ -1437,15 +1497,30 @@ internal class Look(
         private const val MS_PER_S = 1000
         private const val SLIDE_MS = 180L
         private const val SETTLE_MS = 150L
-        private const val BAR_RADIUS_DP = 22
-        private const val BAR_BUTTON_RADIUS_DP = 16
-        const val BAR_ICON_DP = 28 // a thumb bar button's icon box
+        private const val BAR_RADIUS_DP = 16
+        private const val BAR_BUTTON_RADIUS_DP = 12
         private const val BAR_LABEL_GAP_DP = 2
-        private const val BADGE_DP = 18
-        private const val BADGE_REACH_DP = 12 // how far the pill reaches past the icon's right edge, with room for 2 digits
-        private const val BADGE_RISE_DP = 4 // how far the pill stands above the icon
-        private const val PICTURE_DP = 16
-        private const val CAPTION_RADIUS_DP = 10
+
+        /** A button on the thumb bar's bottom row: a 26 dp icon over a 12 sp name, the row about 53 dp tall. */
+        val BAR_ROW = BarSize(icon = 26, name = 12f, above = 2, below = 3, badge = 17, count = 10.5f, reach = 11, rise = 2, picture = 11)
+
+        /** The Inbox in its tile above the bar: a 24 dp icon over an 11 sp name, a little lighter than the bottom row. */
+        val BAR_TILE = BarSize(icon = 24, name = 11f, above = 0, below = 1, badge = 16, count = 10f, reach = 10, rise = 1, picture = 10)
+        private val SEE_THROUGH = Color.argb(0x99, 0x1C, 0x1C, 0x1E) // the sheet at 60 %
+        private val CAPTION = Color.rgb(0xAE, 0xAE, 0xB2) // the muted grey a step lighter, readable over imagery
+        private val SHADOW = Color.argb(0xCC, 0, 0, 0)
+        private const val SHADOW_DP = 1f
+        private const val SHADOW_DROP_DP = 0.5f
+        private const val CAPTION_PAD_DP = 3 // past the halo's reach
+        private val HALO = Color.BLACK // round a caption's letters: a rim close round them, darker than a soft shadow
+        private const val HALO_DP = 1f
+        private val HALO_LINE = Color.argb(0x73, 0, 0, 0) // round a bracket's line, soft
+        private const val HALO_LINE_DP = 1f // each side
+        private const val BAR_LINE_DP = 1.25f // a caption's bracket
+        private const val BAR_PAD_DP = 6 // beside a bar button's name
+        private const val BADGE_PAD_DP = 4 // beside the pill's count
+        private const val PICTURE_REACH_DP = 4 // how far the picture reaches past the icon's right edge
+        private const val PICTURE_DROP_DP = 1 // and below it: it starts where the pill ends
         val MUTED = Color.rgb(0x8E, 0x8E, 0x93)
         val ACCENT = Color.rgb(0x0A, 0x84, 0xFF)
         val RED = Color.rgb(0xFF, 0x45, 0x3A) // iOS dark-mode red: text that deletes, a name that cannot be used
@@ -1498,6 +1573,13 @@ private class WordFitText(
     ) {
         super.setTextSize(unit, size)
         this.size = textSize
+    }
+
+    /** Sets the text's size to [sp], and fits it again to the width it has. */
+    fun resize(sp: Float) {
+        textSize = sp
+        minHeight = 0 // as tall as the new size needs, until a fit
+        post(refit)
     }
 
     override fun onSizeChanged(
