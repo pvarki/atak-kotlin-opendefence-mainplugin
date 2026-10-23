@@ -436,9 +436,8 @@
     <string name="inbox_no_fix">No position fix: every report, newest first, no distances.</string>
     <string name="inbox_no_gps">No GPS: distances are from the last known or a set position.</string>
     <string name="inbox_offline">Offline %1$s: new reports can\'t reach you.</string>
-    <!-- The NEW strip on top of the Inbox: its number is the badge's; a tile reads "400 m" or "RECON" over its age. -->
+    <!-- The NEW strip: its number counts its tiles and '+n'; a tile reads "400 m" or "RECON" over its age. -->
     <string name="inbox_new">New · %1$d</string>
-    <string name="inbox_new_none">New</string>
     <string name="inbox_new_caught_up">Caught up\n%1$d</string>
     <string name="inbox_new_more" translatable="false">+%1$d</string>
     <plurals name="inbox_pill_new">

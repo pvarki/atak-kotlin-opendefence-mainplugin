@@ -5,6 +5,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class UnreadOrderTest : InboxFixture() {
@@ -41,6 +42,22 @@ class UnreadOrderTest : InboxFixture() {
     }
 
     private fun keys(list: List<Unread>) = list.map { it.key }
+
+    // A strip of [tiles], the fold's tile while [fold] and '+[more]', standing for [of], the fold [unseen] as last taken.
+    private fun strip(
+        tiles: List<Unread>,
+        fold: Boolean,
+        more: Int,
+        of: List<Unread> = tiles,
+        unseen: Boolean = fold,
+    ) = Strip(tiles, fold, more, keys(of).toSet(), unseen)
+
+    // [n] unread rows of Received, the newest first, and the list as filled with them.
+    private fun unread(n: Int) = (1..n).map { Unread.Received(arrived("odmain-$it", it * minute)) }
+
+    private fun filledWith(rows: List<Unread>) = UnreadOrder.filled(inbox, feeds, rows.map { (it as Unread.Received).row })
+
+    private val new = Unread.Received(arrived("odmain-new", 0))
 
     @Test
     fun `close enemies first, then the newest of every kind, each key once`() {
@@ -80,14 +97,21 @@ class UnreadOrderTest : InboxFixture() {
 
     @Test
     fun `the strip shows all that fits, the fold's tile last, else three and '+n' for the rest`() {
-        val rows = (1..120).map { Unread.Received(arrived("odmain-$it", it * minute)) }
+        val rows = unread(120)
         val two = UnreadOrder.strip(rows.take(2), fold = true)
-        assertEquals(Strip(3, rows.take(2), true, 0), two)
-        assertEquals(Strip(4, rows.take(3), true, 0), UnreadOrder.strip(rows.take(3), fold = true))
-        assertEquals(Strip(4, rows.take(4), false, 0), UnreadOrder.strip(rows.take(4), fold = false))
-        assertEquals(Strip(5, rows.take(3), false, 2), UnreadOrder.strip(rows.take(4), fold = true), "the fold goes behind '+n'")
-        assertEquals(Strip(BadgeCount.MAX, rows.take(3), false, BadgeCount.MAX - 3), UnreadOrder.strip(rows, fold = false))
-        assertEquals(Strip(0, emptyList(), false, 0), UnreadOrder.strip(emptyList(), fold = false), "nothing unread: no strip")
+        assertEquals(strip(rows.take(2), true, 0), two)
+        assertEquals(3, two.count, "its number counts the fold's tile")
+        assertEquals(3, two.moreAt, "'+n' would come after the fold's tile")
+        assertEquals(strip(rows.take(3), true, 0), UnreadOrder.strip(rows.take(3), fold = true))
+        assertEquals(strip(rows.take(4), false, 0), UnreadOrder.strip(rows.take(4), fold = false))
+        val behind = UnreadOrder.strip(rows.take(4), fold = true)
+        assertEquals(strip(rows.take(3), false, 2, rows.take(4), unseen = true), behind, "the fold goes behind '+n'")
+        assertEquals(5, behind.count)
+        assertEquals(3, behind.moreAt, "'+n' in the last place")
+        val all = UnreadOrder.strip(rows, fold = false)
+        assertEquals(strip(rows.take(3), false, BadgeCount.MAX - 3, rows), all)
+        assertEquals(BadgeCount.MAX, all.count, "the badge's number as it opens")
+        assertEquals(0, UnreadOrder.strip(emptyList(), fold = false).count, "nothing unread: no strip")
     }
 
     @Test
@@ -139,20 +163,112 @@ class UnreadOrderTest : InboxFixture() {
     }
 
     @Test
-    fun `while the list is open, the strip's number follows the badge and '+n' what no tile shows`() {
-        val rows = (1..6).map { Unread.Received(arrived("odmain-$it", it * minute)) }
+    fun `reading changes neither the strip nor its number`() {
+        val rows = unread(6)
         val strip = UnreadOrder.strip(rows, fold = true)
-        assertEquals(Strip(7, rows.take(3), false, 4), strip)
+        assertEquals(strip(rows.take(3), false, 4, rows, unseen = true), strip)
+        assertEquals(7, strip.count)
         val left = rows.filterIndexed { i, _ -> i != 0 && i != 4 } // a tile's item and one behind '+n' read
-        assertEquals(Strip(5, rows.take(3), false, 3), UnreadOrder.recount(strip, left, fold = true))
-        assertEquals(Strip(0, rows.take(3), false, 0), UnreadOrder.recount(strip, emptyList(), fold = false), "tiles stay")
+        assertSame(strip, UnreadOrder.arrive(strip, left, true, filledWith(rows)))
+        assertSame(strip, UnreadOrder.arrive(strip, emptyList(), true, filledWith(rows)), "all read: still 'New · 7'")
+        val opened = UnreadOrder.arrive(strip, emptyList(), false, filledWith(rows))
+        assertEquals(strip.copy(foldUnseen = false), opened, "the fold opened: still 'New · 7'")
+    }
+
+    @Test
+    fun `what arrives goes behind '+n' with the number, and no tile moves`() {
+        val rows = unread(6)
+        val filled = filledWith(rows)
+        val strip = UnreadOrder.strip(rows, fold = false)
+        val grown = UnreadOrder.arrive(strip, listOf(new) + rows.drop(2), false, filled)
+        assertEquals(strip(rows.take(3), false, 4, rows + new), grown)
+        assertEquals(7, grown.count)
+        assertSame(grown, UnreadOrder.arrive(grown, listOf(new) + rows, false, filled), "counted once")
         val small = UnreadOrder.strip(rows.take(2), fold = false)
-        assertEquals(Strip(5, rows.take(2), false, 0), UnreadOrder.recount(small, rows.take(5), fold = false), "no '+n' appears")
+        val next = UnreadOrder.arrive(small, listOf(new), false, filled)
+        assertEquals(strip(rows.take(2), false, 1, rows.take(2) + new), next, "'+n' takes the next free place")
+        assertEquals(3, next.count)
+        assertEquals(2, next.moreAt)
+        val caught = UnreadOrder.arrive(UnreadOrder.strip(rows.take(2), fold = true), listOf(new), true, filled)
+        assertEquals(strip(rows.take(2), true, 1, rows.take(2) + new), caught, "after the fold's tile, which stays")
+        assertEquals(3, caught.moreAt)
+        assertEquals(4, caught.count)
+    }
+
+    @Test
+    fun `with every place taken, '+n' takes the last, its tile behind it`() {
+        val rows = unread(4)
+        val filled = filledWith(rows)
+        val full = UnreadOrder.arrive(UnreadOrder.strip(rows, fold = false), listOf(new), false, filled)
+        assertEquals(strip(rows.take(3), false, 2, rows + new), full)
+        assertEquals(5, full.count)
+        assertEquals(3, full.moreAt)
+        val two = listOf(new, Unread.Received(arrived("odmain-new-2", 0)))
+        val both = UnreadOrder.arrive(UnreadOrder.strip(rows, fold = false), two, false, filled)
+        assertEquals(strip(rows.take(3), false, 3, rows + two), both, "its tile and both behind '+n'")
+        assertEquals(6, both.count)
+        val folded = UnreadOrder.arrive(UnreadOrder.strip(rows.take(3), fold = true), listOf(new), true, filled)
+        assertEquals(strip(rows.take(3), false, 2, rows.take(3) + new, unseen = true), folded, "the fold's tile too")
+        assertEquals(5, folded.count)
+    }
+
+    @Test
+    fun `an undone read or a change to what it stands for is no arrival`() {
+        val rows = unread(6)
+        val read = arrived("odmain-7", 7 * minute, unread = false)
+        val filled = UnreadOrder.filled(inbox, feeds, rows.map { (it as Unread.Received).row } + read)
+        val strip = UnreadOrder.strip(rows, fold = false)
+        val undone = Unread.Received(arrived("odmain-7", 7 * minute))
+        val changed = Unread.Received(arrived("odmain-5", 0)) // behind '+n', changed materially since
+        assertSame(strip, UnreadOrder.arrive(strip, rows.take(4) + changed + undone, false, filled))
+    }
+
+    @Test
+    fun `a catch-up that turns the fold unseen while open is one arrival, each time`() {
+        val rows = unread(2)
+        val filled = filledWith(rows)
+        val strip = UnreadOrder.strip(rows, fold = false)
+        val caught = UnreadOrder.arrive(strip, rows, true, filled)
+        assertEquals(strip(rows, false, 1, unseen = true), caught, "'+1' in the next free place, as on the badge")
+        assertEquals(3, caught.count)
+        assertSame(caught, UnreadOrder.arrive(caught, rows, true, filled), "counted once")
+        val opened = UnreadOrder.arrive(caught, rows, false, filled)
+        assertEquals(3, opened.count, "opening the fold lowers the badge only")
+        val again = UnreadOrder.arrive(opened, listOf(new) + rows, true, filled)
+        assertEquals(strip(rows, false, 3, rows + new, unseen = true), again, "another catch-up and a report")
+        val shown = UnreadOrder.strip(rows, fold = true)
+        assertSame(shown, UnreadOrder.arrive(shown, rows, true, filled), "the fold it opened with is no arrival")
+        val three = unread(3)
+        val full = UnreadOrder.arrive(UnreadOrder.strip(three, fold = true), three, false, filledWith(three))
+        val behind = UnreadOrder.arrive(full, three, true, filledWith(three))
+        assertEquals(strip(three, false, 2, unseen = true), behind, "on a full strip, the fold's tile goes behind '+2'")
+        assertEquals(5, behind.count)
+    }
+
+    @Test
+    fun `its number stays at most the badge's cap`() {
+        val rows = unread(120)
+        val all = UnreadOrder.strip(rows, fold = false)
+        val grown = UnreadOrder.arrive(all, listOf(new) + rows, false, filledWith(rows))
+        assertEquals(strip(rows.take(3), false, BadgeCount.MAX - 3, rows + new), grown)
+    }
+
+    @Test
+    fun `filled again, a strip with nothing in it is taken afresh, any other kept`() {
+        val rows = unread(5)
+        val none = UnreadOrder.strip(emptyList(), fold = false)
+        assertSame(none, UnreadOrder.arrive(none, rows, true, filledWith(emptyList())), "no place on the list to grow in")
+        assertEquals(UnreadOrder.strip(rows, fold = true), UnreadOrder.refill(none, rows, fold = true))
+        assertEquals(UnreadOrder.strip(rows, fold = true), UnreadOrder.refill(null, rows, fold = true), "as it opens")
+        val kept = UnreadOrder.strip(rows.take(2), fold = false)
+        assertSame(kept, UnreadOrder.refill(kept, rows, fold = true))
     }
 
     @Test
     fun `memory only, no uid or name in its words`() {
         val received = everyKind()
         UnreadOrder.unread(inbox, feeds, received).forEach { u -> assertFalse(u.key in u.toString(), u.toString()) }
+        val strip = UnreadOrder.strip(UnreadOrder.badged(inbox, feeds, received), fold = false).toString()
+        received.forEach { assertFalse(it.key in strip, strip) }
     }
 }

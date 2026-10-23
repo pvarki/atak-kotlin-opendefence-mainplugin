@@ -140,12 +140,16 @@ internal class InboxTool(
         sheet.show()
     }
 
-    /** A round of feed reads ended: the Timelines row and list, the badge and the card follow. */
+    /**
+     * A round of feed reads ended: the Timelines row and list, the badge and the card follow, and the open Inbox takes
+     * what the history brought as it takes any arrival.
+     */
     fun feedsRead() {
         timelines.refresh()
         sheet.refresh()
         val received = watcher.received(settings.orbat())
         badge(received)
+        sheet.changed(received)
         card.changed(received)
     }
 

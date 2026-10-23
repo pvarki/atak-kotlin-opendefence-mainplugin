@@ -51,15 +51,26 @@ sealed interface Unread {
 }
 
 /**
- * The NEW strip: [count], the badge's number; the first [tiles] of what it counts; then the catch-up
- * fold's tile while [fold]; and [more], the rest, behind '+n' in the last place.
+ * The NEW strip, taken once as the Inbox opens: its [tiles], then the catch-up fold's tile while [fold], then [more]
+ * behind '+n' at [moreAt]; [keys], every item it stands for, its tiles' and those behind '+n'; [foldUnseen], whether
+ * the catch-up fold held unseen items when last taken. Reading changes none of what it shows; only what arrives while
+ * the Inbox is open does ([UnreadOrder.arrive]).
  */
 data class Strip(
-    val count: Int,
     val tiles: List<Unread>,
     val fold: Boolean,
     val more: Int,
-)
+    val keys: Set<String>,
+    val foldUnseen: Boolean,
+) {
+    /** The place '+n' takes, counted from 0: the next after its tiles and the fold's. */
+    val moreAt: Int get() = tiles.size + if (fold) 1 else 0
+
+    /** Its number, 'New · n': its tiles, the fold's and '+n', so the heading and the strip agree. */
+    val count: Int get() = moreAt + more
+
+    override fun toString(): String = "Strip(tiles=$tiles, fold=$fold, more=$more)"
+}
 
 /**
  * The order of what is unread across every kind: unread close enemies first, then the newest; ties keep
@@ -103,32 +114,55 @@ object UnreadOrder {
     ): List<Unread> = order(inbox.unread(), inbox, feeds, received)
 
     /**
-     * The NEW strip over [badged]'s [order], with the catch-up [fold]'s unit: all of them while they fit in [TILES], the
-     * fold's last; else the first [TILES] less one and '+n', the rest of the badge's number.
+     * The NEW strip over [badged]'s [order], with the catch-up [fold]'s unit, as the Inbox opens: all of them while they
+     * fit in [TILES], the fold's last; else the first [TILES] less one and '+n', the rest of the badge's number. Its
+     * number is the badge's then.
      */
     fun strip(
         order: List<Unread>,
         fold: Boolean,
     ): Strip {
-        val count = BadgeCount.count(order, fold)
-        if (order.size + (if (fold) 1 else 0) <= TILES) return Strip(count, order, fold, 0)
+        val keys = order.mapTo(HashSet()) { it.key }
+        if (order.size + (if (fold) 1 else 0) <= TILES) return Strip(order, fold, 0, keys, fold)
         val tiles = order.take(TILES - 1)
-        return Strip(count, tiles, false, count - tiles.size)
+        return Strip(tiles, false, BadgeCount.count(order, fold) - tiles.size, keys, fold)
     }
 
     /**
-     * The [strip] as filled, its tiles kept in place, with what the badge counts now, [badged] and the catch-up [fold]:
-     * its number, the badge's, and '+n', what the badge counts that no tile shows.
+     * The [strip] as the list is filled again while the Inbox is open: the one it opened with, or, while that stands for
+     * nothing and so has no place on the list, one taken afresh over [badged] and the catch-up [fold].
      */
-    fun recount(
+    fun refill(
+        strip: Strip?,
+        badged: List<Unread>,
+        fold: Boolean,
+    ): Strip = strip?.takeIf { it.count > 0 } ?: strip(badged, fold)
+
+    /**
+     * The [strip] with what arrived while the Inbox is open: of [badged], what it does not stand for yet and is new since
+     * the list was [filled], and the catch-up [fold] each time it turns unseen, one unit as on the badge. Each goes
+     * behind '+n', which takes the next free place, else the last, whose tile, or the fold's, goes behind it too; no
+     * other tile moves, and its number grows with '+n', at most [BadgeCount.MAX]. One that stands for nothing stays so
+     * ([refill]).
+     */
+    fun arrive(
         strip: Strip,
         badged: List<Unread>,
         fold: Boolean,
+        filled: Map<String, Long>,
     ): Strip {
-        val count = BadgeCount.count(badged, fold)
-        if (strip.more == 0) return strip.copy(count = count)
-        val tiled = strip.tiles.mapTo(HashSet()) { it.key }
-        return strip.copy(count = count, more = count - badged.count { it.key in tiled })
+        if (strip.count == 0) return strip
+        val arrived = fresh(badged.filter { it.key !in strip.keys }, filled)
+        val units = arrived.size + if (fold && !strip.foldUnseen) 1 else 0
+        val taken = if (fold == strip.foldUnseen) strip else strip.copy(foldUnseen = fold)
+        if (units == 0) return taken
+        val added = minOf(units, BadgeCount.MAX - strip.count)
+        val grown = taken.copy(keys = strip.keys + arrived.map { it.key })
+        return when {
+            strip.more > 0 || strip.moreAt < TILES -> grown.copy(more = strip.more + added)
+            strip.fold -> grown.copy(fold = false, more = 1 + added)
+            else -> grown.copy(tiles = strip.tiles.dropLast(1), more = 1 + added)
+        }
     }
 
     /**

@@ -434,7 +434,6 @@
     <string name="inbox_no_gps">Ei GPS-sijaintia: etäisyydet viimeisestä tunnetusta tai asetetusta sijainnista.</string>
     <string name="inbox_offline">Ei yhteyttä %1$s: uudet ilmoitukset eivät tavoita sinua.</string>
     <string name="inbox_new">Uudet · %1$d</string>
-    <string name="inbox_new_none">Uudet</string>
     <string name="inbox_new_caught_up">Haettu\n%1$d</string>
     <plurals name="inbox_pill_new">
         <item quantity="one">%1$d uusi · näytä</item>

@@ -29,8 +29,8 @@ object BadgeCount {
 
     /**
      * The count, with [received] Received's rows: each counts as its row says, so what the badge counts, a row shows,
-     * and reading the row takes it off. A uid a band lists counts as its band row says. The NEW strip shows the same
-     * items ([UnreadOrder.badged]), so its number is this one.
+     * and reading the row takes it off. A uid a band lists counts as its band row says. The NEW strip opens on the same
+     * items ([UnreadOrder.badged]), so its number is this one as the Inbox opens; reading never lowers it.
      */
     fun count(
         inbox: Inbox,

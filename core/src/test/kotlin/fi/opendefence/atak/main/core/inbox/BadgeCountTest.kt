@@ -91,7 +91,7 @@ class BadgeCountTest : InboxFixture() {
         feeds.tick(now + FeedInbox.PENDING_MS, { true }, { false })
         val strip = UnreadOrder.strip(UnreadOrder.badged(inbox, feeds, received()), feeds.foldUnseen)
         assertEquals(2, count())
-        assertEquals(Strip(2, strip.tiles, false, 0), strip)
+        assertEquals(listOf(2, 2, 0), listOf(strip.count, strip.tiles.size, strip.more))
         assertEquals(listOf(true, true), strip.tiles.map { it is Unread.Received && it.row.direct }, "two Direct tiles")
     }
 

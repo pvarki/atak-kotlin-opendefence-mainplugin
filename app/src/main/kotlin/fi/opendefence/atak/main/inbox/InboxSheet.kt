@@ -40,9 +40,11 @@ import fi.opendefence.atak.main.marker.UnitPicker
 /**
  * The Inbox: one dark sheet of lists, the NEW strip on top, then CLOSE first, each newest first, then the folded older
  * reports; the status lines whenever they are true, so an empty list never reads as all clear. Rows and tiles never
- * move under a finger: what arrives while it is open, of every kind, waits behind a pill, and only ages and distances
- * change in place. A row is read when tapped, or after 1.5 s on screen while the sheet has focus and the screen is on;
- * its dot stays until the sheet closes. A row of Received read anywhere else loses its dot at once.
+ * move under a finger: what arrives while it is open, of every kind, waits behind a pill, and the NEW strip counts it
+ * behind '+n', in its next free place, else in its last, whose tile '+n' replaces, a tap meant for that tile not taken
+ * for '+n'. Only ages and distances change in place. A row is read when tapped, or after 1.5 s on screen while the sheet
+ * has focus and the screen is on; its dot stays until the sheet closes. A row of Received read anywhere else loses its
+ * dot at once.
  */
 internal class InboxSheet(
     private val context: Context,
@@ -76,11 +78,12 @@ internal class InboxSheet(
     // Each item of every kind the list held when filled, with its last material change: the pill counts what is new.
     private var filled: Map<String, Long> = emptyMap()
 
-    // The NEW strip as filled, its heading, its tiles with what each showed, and '+n': words change in place.
+    // The NEW strip, taken as the sheet opens, its heading, its tiles with what each showed, '+n' and its row of places.
     private var strip: Strip? = null
     private var newHeading: TextView? = null
     private val tiles = ArrayList<Pair<Unread, View>>()
     private var moreTile: View? = null
+    private var stripLine: LinearLayout? = null
     private var sheet: Dialog? = null
     private var list: LinearLayout? = null
     private var top: LinearLayout? = null
@@ -144,6 +147,7 @@ internal class InboxSheet(
         this.list = list
         this.scroll = scroll
         this.pill = pill
+        strip = null // the last sheet's, if its close is still on its way
         fill(list)
         lateinit var dialog: Dialog
         dialog = look.sheet(body, WIDTH_DP, context.getString(R.string.inbox_name)) { closed(dialog) }
@@ -173,7 +177,7 @@ internal class InboxSheet(
     fun changed(received: List<ReceivedRow>) {
         val pill = pill ?: return
         feedRows.relight(received)
-        recount(received)
+        arrive(received)
         timelinesRow?.let(timelines::dot)
         val fresh = UnreadOrder.fresh(UnreadOrder.unread(watcher.inbox, watcher.feeds, received), filled)
         if (fresh.isEmpty()) {
@@ -202,6 +206,7 @@ internal class InboxSheet(
         newHeading = null
         tiles.clear()
         moreTile = null
+        stripLine = null
         filled = emptyMap()
         sheet = null
         list = null
@@ -289,11 +294,11 @@ internal class InboxSheet(
         if (myUnit == null) list.addView(look.chip(context.getString(R.string.inbox_set_unit), { setUnit(orbat) }), look.rowParams())
     }
 
-    // The NEW strip, its number the badge's: what that counts, unread close enemies first, outlined in red, then the
-    // newest of any kind, at most [UnreadOrder.TILES] tiles, the catch-up fold's last and '+n' for the rest. None while
-    // nothing is unread. A tile with nothing to show is muted and does nothing, as its row is; one whose observation is
-    // stale is muted and opens, as its row is. A number that falls to 0 while the sheet is open goes, its tiles staying:
-    // never 'New · 0'; '+n', the last tile, goes with nothing behind it.
+    // The NEW strip, taken as the sheet opens and kept until it closes, the list filled again or not: what the badge
+    // counted then, unread close enemies first, outlined in red, then the newest of any kind, at most [UnreadOrder.TILES]
+    // tiles, the catch-up fold's last and '+n' for the rest. Its number, 'New · n', is what its tiles and '+n' stand for,
+    // and reading never changes it. None while nothing is unread. A tile with nothing to show is muted and does nothing,
+    // as its row is; one whose observation is stale is muted and opens, as its row is.
     private fun strip(
         list: LinearLayout,
         arrived: List<ReceivedRow>,
@@ -301,11 +306,12 @@ internal class InboxSheet(
     ) {
         tiles.clear()
         moreTile = null
-        val strip = UnreadOrder.strip(UnreadOrder.badged(watcher.inbox, watcher.feeds, arrived), watcher.feeds.foldUnseen)
-        this.strip = strip.takeIf { it.count > 0 }
         newHeading = null
+        stripLine = null
+        val strip = UnreadOrder.refill(this.strip, UnreadOrder.badged(watcher.inbox, watcher.feeds, arrived), watcher.feeds.foldUnseen)
+        this.strip = strip
         if (strip.count == 0) return
-        newHeading = look.heading(newWords(strip.count)).also { list.addView(it, look.rowParams()) }
+        newHeading = look.heading(context.getString(R.string.inbox_new, strip.count)).also { list.addView(it, look.rowParams()) }
         val views = ArrayList<View>()
         for (u in strip.tiles) {
             val r = (u as? Unread.Received)?.row
@@ -315,7 +321,6 @@ internal class InboxSheet(
                 tile.alpha = GONE_ALPHA
                 tile.isClickable = false
             }
-            if (r != null && text.stale(r, now)) tile.alpha = GONE_ALPHA
             tiles.add(u to tile)
             views.add(tile)
         }
@@ -324,28 +329,39 @@ internal class InboxSheet(
             val icon = context.getDrawable(R.drawable.ic_caught_up)
             views.add(look.tile("", context.getString(R.string.inbox_new_caught_up, caught), TILE_DP, icon = icon) { openFold() })
         }
-        if (strip.more > 0) {
-            val skip = strip.tiles.mapTo(HashSet()) { it.key }
-            views.add(look.tile("", context.getString(R.string.inbox_new_more, strip.more), TILE_DP) { more(skip) }.also { moreTile = it })
-        }
-        list.addView(look.grid(views, UnreadOrder.TILES), look.rowParams())
+        if (strip.more > 0) views.add(moreTile(strip.more))
+        val grid = look.grid(views, UnreadOrder.TILES)
+        stripLine = grid.getChildAt(0) as? LinearLayout
+        list.addView(grid, look.rowParams())
+        relight(arrived, now) // its items as they are now, the list filled again
     }
 
-    // The strip's number and '+n' as the badge counts now, with [arrived] Received's rows; its tiles stay, and '+n', the
-    // last, hides in place while it counts none, so no other tile moves.
-    private fun recount(arrived: List<ReceivedRow>) {
+    // '+n', the strip's last place.
+    private fun moreTile(n: Int): View =
+        look.tile("", context.getString(R.string.inbox_new_more, n), TILE_DP) { more() }.also { moreTile = it }
+
+    // What arrived while the sheet is open, with [arrived] Received's rows, a catch-up as one: the strip's number and '+n'
+    // grow together, in place, '+n' taking the next free place, else the last, whose tile goes, a tap meant for it held
+    // off as the pill's is; no other tile moves. A strip not on the list waits for the list to be filled again.
+    private fun arrive(arrived: List<ReceivedRow>) {
         val built = strip ?: return
-        val strip = UnreadOrder.recount(built, UnreadOrder.badged(watcher.inbox, watcher.feeds, arrived), watcher.feeds.foldUnseen)
-        newHeading?.text = newWords(strip.count)
-        moreTile?.let {
-            look.relabel(it, context.getString(R.string.inbox_new_more, strip.more))
-            it.visibility = if (strip.more > 0) View.VISIBLE else View.INVISIBLE
+        val badged = UnreadOrder.badged(watcher.inbox, watcher.feeds, arrived)
+        val strip = UnreadOrder.arrive(built, badged, watcher.feeds.foldUnseen, filled)
+        this.strip = strip
+        val line = stripLine ?: return
+        if (strip.more == built.more) return
+        newHeading?.text = context.getString(R.string.inbox_new, strip.count)
+        val more = moreTile ?: moreTile(strip.more)
+        look.relabel(more, context.getString(R.string.inbox_new_more, strip.more))
+        val at = strip.moreAt
+        val was = line.getChildAt(at)
+        if (was !== more) {
+            line.removeViewAt(at)
+            line.addView(more, at, was.layoutParams)
+            if (at < built.moreAt) guardUntil = SystemClock.uptimeMillis() + PILL_GUARD_MS
         }
+        while (tiles.size > strip.tiles.size) tiles.removeAt(tiles.lastIndex)
     }
-
-    // The strip's heading: 'New · n', the badge's number, or 'New' once the badge counts none.
-    private fun newWords(count: Int): String =
-        if (count > 0) context.getString(R.string.inbox_new, count) else context.getString(R.string.inbox_new_none)
 
     // A tile's words: how far a report in a band is, else where the item came from, Received's word for it first; then
     // how old it is. Gone from the map, only how long ago, as its row says.
@@ -386,10 +402,11 @@ internal class InboxSheet(
     private fun icon(u: Unread): Drawable? =
         text.icon(u, look.dp(TILE_DP)) ?: context.getDrawable(R.drawable.ic_inbox).takeUnless { u is Unread.Received }
 
-    // '+n': the list scrolls to the first unread row the strip does not show, else to Received; nothing is read.
-    private fun more(skip: Set<String>) {
+    // '+n': the list scrolls to the first unread row no tile shows, else to Received; nothing is read.
+    private fun more() {
         val list = list ?: return
         if (SystemClock.uptimeMillis() < guardUntil) return
+        val skip = strip?.tiles.orEmpty().mapTo(HashSet()) { it.key }
         val unread = UnreadOrder.unread(watcher.inbox, watcher.feeds, watcher.received(settings.orbat())).mapTo(HashSet()) { it.key }
         val first =
             reader.tracked
@@ -462,8 +479,8 @@ internal class InboxSheet(
         return item.view
     }
 
-    // Ages and distances, at most every half minute, of rows and tiles alike; one gone from the Inbox, or a tile turned
-    // stale, greys out where it is, and a tile back and fresh lights again.
+    // Ages and distances, at most every half minute, of rows and tiles alike; a row gone from the Inbox greys out where
+    // it is.
     private fun update() {
         val now = System.currentTimeMillis()
         val orbat = settings.orbat()
@@ -479,18 +496,26 @@ internal class InboxSheet(
         }
         val arrived = watcher.received(orbat)
         feedRows.refresh(arrived, now, orbat)
-        for ((u, tile) in tiles) {
-            val current = UnreadOrder.find(u.key, watcher.inbox, watcher.feeds, arrived)
-            current?.let { look.relabel(tile, label(it, arrived, now)) }
-            val muted = current == null || current.removed || (current is Unread.Received && text.stale(current.row, now))
-            if (tile.isClickable) tile.alpha = if (muted) GONE_ALPHA else 1f // one with nothing to show stays muted
-        }
-        recount(arrived)
+        relight(arrived, now)
         top?.let(::header)
         timelinesRow?.let(timelines::dot)
         pictureBox?.let { box ->
             sectors = picture.near(orbat)
             picture.fill(box, picture.picture(orbat), orbat)
+        }
+    }
+
+    // The strip's tiles as their items are now, with [arrived] Received's rows: their words in place; one whose item is
+    // gone, removed or stale greys where it is, and lights again once back and fresh. One with nothing to show stays muted.
+    private fun relight(
+        arrived: List<ReceivedRow>,
+        now: Long,
+    ) {
+        for ((u, tile) in tiles) {
+            val current = UnreadOrder.find(u.key, watcher.inbox, watcher.feeds, arrived)
+            current?.let { look.relabel(tile, label(it, arrived, now)) }
+            val muted = current == null || current.removed || (current is Unread.Received && text.stale(current.row, now))
+            if (tile.isClickable) tile.alpha = if (muted) GONE_ALPHA else 1f
         }
     }
 
