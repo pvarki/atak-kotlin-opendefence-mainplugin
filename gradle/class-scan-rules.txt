@@ -174,14 +174,3 @@ class com/atakmap/comms/CotStreamListener
 ## ATAK's device profile downloader: ODMain reads its setup through its one TAK client class instead; no exception (a tightening, not yet reviewed; main.jar 5.6.0.18)
 class com/atakmap/net/DeviceProfileClient
 method com/atakmap/android/cot/CotMapComponent addToolProfileRequest
-
-## ATAK main.jar wrappers of the capabilities above (5.6.0.18; sweep again on every ATAK upgrade)
-package org/apache/commons/lang/reflect/
-method org/apache/commons/lang/ClassUtils getClass
-class com/atak/plugins/impl/ClassLoaderHelper
-class org/acra/util/ReflectionHelper
-method androidx/fragment/app/Fragment instantiate
-class com/atakmap/coremap/loader/NativeLoader
-method com/atakmap/coremap/filesystem/FileSystemUtils makeSDCardWritable
-class com/atakmap/android/gui/WebViewer
-method androidx/core/text/HtmlCompat fromHtml

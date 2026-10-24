@@ -1621,12 +1621,9 @@ org/json/JSONArray.<init>
 org/json/JSONArray.length
 org/json/JSONArray.opt
 org/json/JSONArray.optJSONObject
-org/json/JSONArray.optString
 org/json/JSONException
 org/json/JSONObject
 org/json/JSONObject.<init>
 org/json/JSONObject.opt
-org/json/JSONObject.optBoolean
 org/json/JSONObject.optJSONArray
 org/json/JSONObject.optJSONObject
-org/json/JSONObject.optLong

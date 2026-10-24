@@ -48,6 +48,8 @@ internal class ServerWork(
             executor.execute(
                 object : Runnable {
                     override fun run() {
+                        // A job still queued at stop never starts: it would bind a server and build a client.
+                        if (stopped) return
                         val result =
                             try {
                                 job()
@@ -89,7 +91,10 @@ internal class ServerWork(
             TimeUnit.MILLISECONDS,
         )
 
-    /** Ends the worker: a call under way finishes, by its deadline at the latest, but its result is dropped. */
+    /**
+     * Ends the worker: a call under way finishes, by its deadline at the latest, but its result is dropped; a job still
+     * queued never starts.
+     */
     fun stop() {
         stopped = true
         executor.shutdown()
