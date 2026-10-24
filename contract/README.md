@@ -122,12 +122,13 @@ and their own stale hours.
 
 ## `<__odmain>`, kind `req` (request) and `ans` (answer)
 
+Specified, not built: version 1 receivers ignore `req` and `ans`, and ODMain builds them with its first request flow.
+
 A request asks a role to act on a mark; the role answers. A device applies an answer only to a request it sent, and
 only as a legal next state: `snt` → `rcv` → `acc` or `rej`, `acc` → `don` (`rcv` may be skipped).
 
-`req` and `ans` carry ODMain's own topics only, signed by ODMain's `:service` when the first one arrives; until then
-an answer proves nothing about who sent it. A family plugin's topics travel in that plugin's own CoT detail, never in
-`<__odmain>`.
+`req` and `ans` carry ODMain's own topics only. Until a signing service exists, an answer proves nothing about who sent
+it. A family plugin's topics travel in that plugin's own CoT detail, never in `<__odmain>`.
 
 | Attribute | Kind  | Value                                                                    |
 | --------- | ----- | ------------------------------------------------------------------------ |

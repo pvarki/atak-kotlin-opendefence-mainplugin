@@ -42,9 +42,6 @@ internal class ApiBridge(
             state: CallState,
         )
 
-        /** The WORKS WITH rows changed: an offer came, went or changed, or a provider answered again. */
-        fun changed()
-
         /** The thumb bar's family plugin buttons came, went, or changed their badges. */
         fun barChanged()
     }
@@ -57,14 +54,12 @@ internal class ApiBridge(
                 intent: Intent?,
             ) {
                 val message = intent ?: return
-                val before = registry.entries()
                 val buttons = bar.buttons
                 try {
                     handle(message)
                 } catch (_: RuntimeException) {
                     dropped("unreadable messages") // e.g. extras that cannot be read
                 }
-                if (registry.entries() != before) events.changed()
                 if (bar.buttons != buttons) events.barChanged()
                 lookLater()
             }

@@ -18,7 +18,6 @@ import fi.opendefence.atak.main.core.PluginLog
 import fi.opendefence.atak.main.core.Timings
 import fi.opendefence.atak.main.core.handoff.Call
 import fi.opendefence.atak.main.core.handoff.CallState
-import fi.opendefence.atak.main.core.handoff.Entry
 import fi.opendefence.atak.main.core.handoff.HandoffApi
 import fi.opendefence.atak.main.core.handoff.HandoffRegistry
 import fi.opendefence.atak.main.core.handoff.MapMark
@@ -224,8 +223,8 @@ internal class Handoffs(
         }
     }
 
-    /** The WORKS WITH rows: each live provider's offers, then those whose API version does not match ODMain's. */
-    fun entries(): List<Entry> = registry.entries()
+    /** The name [provider] gives itself while it offers, for a mark handed to it. */
+    fun app(provider: String): String? = registry.offers.firstOrNull { it.provider == provider }?.app
 
     /** The offer's label in ODMain's language. */
     fun label(offer: Offer): String = offer.labelIn(finnish())

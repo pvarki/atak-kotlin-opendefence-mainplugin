@@ -112,13 +112,7 @@ class MainPlugin(
         // The family plugins' bus (contract/IN-ATAK.md) has a new nonce at each start, for the hand-off and the bar alike.
         val nonce = newToken()
         val handoffs = handoffs(settings, mine, nonce)
-        summaries.provider = { id ->
-            handoffs
-                .entries()
-                .firstOrNull { it.offer.provider == id }
-                ?.offer
-                ?.app
-        }
+        summaries.provider = handoffs::app
         val cards = CardDock(context, engine, mine, settings, log, busy).also { this.cards = it }
         mine.onChange = {
             summaries.refresh()
@@ -236,7 +230,7 @@ class MainPlugin(
         nonce: String,
     ): Handoffs {
         val registry = HandoffRegistry({ SystemClock.elapsedRealtime() }, { newToken() }, nonce)
-        val refusals = Refusals(log)
+        val refusals = Refusals(log, "hand-off")
         this.refusals = refusals
         return Handoffs(context, engine, registry, settings, mine, log, refusals, busy).also { handoffs = it }
     }
@@ -269,8 +263,6 @@ class MainPlugin(
                     call: Call,
                     state: CallState,
                 ) = handoffs.result(call, state)
-
-                override fun changed() = Unit
 
                 override fun barChanged() {
                     barProviders?.changed()
@@ -402,6 +394,7 @@ class MainPlugin(
         toolbarSlot?.stop()
         toolbarSlot = null
         CotDetailManager.getInstance().unregisterHandler(detailHandler)
+        detailHandler.stop()
         log.info("stopped")
     }
 

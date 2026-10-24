@@ -13,7 +13,6 @@ import fi.opendefence.atak.main.config.Settings
 import fi.opendefence.atak.main.config.SetupSync
 import fi.opendefence.atak.main.config.TemplateFiles
 import fi.opendefence.atak.main.core.config.Setup
-import fi.opendefence.atak.main.core.handoff.Health
 import fi.opendefence.atak.main.core.inbox.InboxPrefs
 import fi.opendefence.atak.main.core.inbox.TimelineHistory
 import fi.opendefence.atak.main.core.orbat.Orbat

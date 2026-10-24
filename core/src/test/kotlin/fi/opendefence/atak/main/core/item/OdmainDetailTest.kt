@@ -45,6 +45,17 @@ class OdmainDetailTest {
     fun `ignores unknown keys`() = assertEquals(full, OdmainDetail.decodeObservation(OdmainDetail.encode(full) + ("future" to "x")))
 
     @Test
+    fun `a request or an answer is told apart, to be ignored quietly`() {
+        listOf(mapOf("k" to "req"), mapOf("v" to "1", "k" to "ans", "id" to "a")).forEach {
+            assertEquals(true, OdmainDetail.isRequestOrAnswer(it), "$it")
+            assertNull(OdmainDetail.decodeObservation(it))
+        }
+        listOf(OdmainDetail.encode(full), mapOf("k" to "REQ"), mapOf("v" to "1"), emptyMap()).forEach {
+            assertEquals(false, OdmainDetail.isRequestOrAnswer(it), "$it")
+        }
+    }
+
+    @Test
     fun `rejects malformed details`() {
         val good = OdmainDetail.encode(full)
         val bad =

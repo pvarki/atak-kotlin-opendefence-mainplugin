@@ -43,20 +43,6 @@ enum class Verdict {
     ABSENT,
 }
 
-/** How a provider stands, as WORKS WITH says it. */
-enum class Health {
-    READY,
-    NOT_ANSWERING,
-    UPDATE_PROVIDER,
-    UPDATE_ODMAIN,
-}
-
-/** One WORKS WITH row. */
-data class Entry(
-    val offer: Offer,
-    val health: Health,
-)
-
 /**
  * The live offers and the hand-offs in flight (`contract/IN-ATAK.md`). An offer only ever adds an entry to ODMain's
  * UI. Not thread-safe: use it on the thread ATAK delivers broadcasts on.
@@ -71,7 +57,6 @@ class HandoffRegistry(
     private val versions: IntRange = HandoffApi.VERSION_MIN..HandoffApi.VERSION,
 ) {
     private val live = mutableListOf<Offer>()
-    private val outdated = mutableMapOf<String, Offer>()
     private val reportedVersions = mutableSetOf<Int>()
     private val rates = Rates(MAX_OFFERS_PER_MINUTE)
     private val misses = mutableMapOf<String, Int>()
@@ -109,7 +94,7 @@ class HandoffRegistry(
         // A provider answers every DISCOVER with all its topics, so a repeat of an offer held costs nothing.
         if (offer in live) return Verdict.TAKEN
         rates.note(offer.provider, clock())?.let { return it }
-        if (offer.version !in versions) return outdated(offer)
+        if (offer.version !in versions) return if (reportedVersions.add(offer.version)) Verdict.VERSION else Verdict.DROPPED
         val same = live.indexOfFirst { it.provider == offer.provider && it.topic == offer.topic }
         if (same >= 0) {
             val first = live[same]
@@ -121,7 +106,6 @@ class HandoffRegistry(
         val providers = live.map { it.provider }.toSet().size
         if ((held == 0 && providers >= MAX_PROVIDERS) || held >= MAX_TOPICS || live.size >= MAX_OFFERS) return Verdict.FULL
         live += offer
-        outdated.remove(offer.provider)
         return Verdict.TAKEN
     }
 
@@ -134,10 +118,7 @@ class HandoffRegistry(
         live.removeAll { withdraw.covers(it.provider, it.topic) }
         // Its calls in flight end with the offer, so they cannot count against the one a later OFFER brings back.
         calls.values.filter { withdraw.covers(it.call.provider, it.call.topic) }.forEach { it.orphaned = true }
-        if (live.none { it.provider == withdraw.provider }) {
-            misses.remove(withdraw.provider)
-            outdated.remove(withdraw.provider)
-        }
+        if (live.none { it.provider == withdraw.provider }) misses.remove(withdraw.provider)
         return Verdict.TAKEN
     }
 
@@ -213,11 +194,6 @@ class HandoffRegistry(
         return pending.call
     }
 
-    /** The WORKS WITH rows: the live offers, then those outside the versions ODMain speaks. */
-    fun entries(): List<Entry> =
-        live.map { Entry(it, if (it.provider in misses) Health.NOT_ANSWERING else Health.READY) } +
-            outdated.values.map { Entry(it, if (it.version < versions.first) Health.UPDATE_PROVIDER else Health.UPDATE_ODMAIN) }
-
     private fun Offer.shownTo(role: String?): Boolean = roles.isEmpty() || (role != null && role in roles)
 
     private fun forged(echo: String?): Boolean {
@@ -230,12 +206,6 @@ class HandoffRegistry(
         provider: String,
         topic: Topic,
     ): Boolean = provider == this.provider && (this.topic == null || topic == this.topic)
-
-    private fun outdated(offer: Offer): Verdict {
-        val room = offer.provider in outdated || outdated.size < MAX_PROVIDERS
-        if (room && live.none { it.provider == offer.provider }) outdated[offer.provider] = offer
-        return if (reportedVersions.add(offer.version)) Verdict.VERSION else Verdict.DROPPED
-    }
 
     // Three misses in a row drop the provider's offers; any result clears the count, and a later OFFER restores them.
     private fun miss(pending: Pending) {

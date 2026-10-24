@@ -95,6 +95,12 @@ object OdmainDetail {
             "s" to answer.state.wire,
         )
 
+    /**
+     * Whether [attributes] name a request or an answer, which version 1 receivers ignore, quietly: they are specified,
+     * not built, so one is neither an observation nor malformed.
+     */
+    fun isRequestOrAnswer(attributes: Map<String, String>): Boolean = attributes["k"] == REQUEST || attributes["k"] == ANSWER
+
     fun decodeRequest(attributes: Map<String, String>): Request? {
         if (!wellFormed(attributes, REQUEST)) return null
         val id = attributes["id"]?.takeIf(ConfigText::isId) ?: return null

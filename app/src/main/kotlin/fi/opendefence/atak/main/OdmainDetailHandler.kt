@@ -1,5 +1,6 @@
 package fi.opendefence.atak.main
 
+import fi.opendefence.atak.main.api.Refusals
 import fi.opendefence.atak.main.core.PluginLog
 import fi.opendefence.atak.main.core.item.MetaKeys
 import fi.opendefence.atak.main.core.item.OdmainDetail
@@ -10,14 +11,22 @@ import gov.tak.api.util.AttributeSet
 
 /**
  * Reads and writes the `__odmain` detail through `:core`'s allow-list. Only re-encoded, validated values reach the
- * item's metadata, under `odmain.` keys; a malformed detail is dropped and audited, never copied. The roles a copy says
- * it was sent to are this copy's, kept for its map label under a local key and never written back out; a malformed `r`
- * is dropped and audited alone. The placing time `t` is the mark's: kept, the mark's age counted from it, and written
- * back out on every copy, someone else's mark too; a malformed one is dropped and audited alone.
+ * item's metadata, under `odmain.` keys; a malformed detail is dropped and audited, never copied, and a request or an
+ * answer, not built yet, is ignored without a word. The roles a copy says it was sent to are this copy's, kept for its
+ * map label under a local key and never written back out; a malformed `r` is dropped and audited alone. The placing
+ * time `t` is the mark's: kept, the mark's age counted from it, and written back out on every copy, someone else's mark
+ * too; a malformed one is dropped and audited alone.
  */
 internal class OdmainDetailHandler(
-    private val log: PluginLog,
+    log: PluginLog,
 ) : ICotDetailHandler2 {
+    // Any peer can send a malformed detail, and an older phone gets one from a newer detail version on every copy, so
+    // the AUDIT log gets a count a minute, not a line each.
+    private val refusals = Refusals(log, OdmainDetail.NAME)
+
+    /** Tells the counts still held. */
+    fun stop() = refusals.stop()
+
     override fun getDetailNames(): Set<String> = setOf(OdmainDetail.NAME)
 
     override fun isSupported(
@@ -35,26 +44,29 @@ internal class OdmainDetailHandler(
         event: CotEvent,
         detail: CotDetail,
     ): gov.tak.api.cot.detail.ICotDetailHandler.ImportResult {
+        val before = MetaKeys.observation { item.getStringAttribute(it, null) }
         MetaKeys.OBSERVATION.forEach { item.removeAttribute(it) }
         item.removeAttribute(MetaKeys.PLACED)
         item.removeAttribute(MetaKeys.ROLES)
         val attributes = detail.attributes.associate { it.name to it.value }
+        if (OdmainDetail.isRequestOrAnswer(attributes)) return gov.tak.api.cot.detail.ICotDetailHandler.ImportResult.IGNORE
         val observation = OdmainDetail.decodeObservation(attributes)
         if (observation == null) {
-            log.audit("dropped a malformed ${OdmainDetail.NAME} detail")
+            refusals.note("malformed details")
             return gov.tak.api.cot.detail.ICotDetailHandler.ImportResult.IGNORE
         }
-        OdmainDetail.encode(observation).forEach { (k, v) -> item.setAttribute(MetaKeys.ODMAIN + k, v) }
+        val encoded = OdmainDetail.encode(observation)
+        encoded.forEach { (k, v) -> item.setAttribute(MetaKeys.ODMAIN + k, v) }
         attributes[OdmainDetail.ROLES]?.let { text ->
             when (val roles = OdmainDetail.decodeRoles(text)) {
-                null -> log.audit("dropped a malformed ${OdmainDetail.NAME} r")
+                null -> refusals.note("malformed r")
                 else -> item.setAttribute(MetaKeys.ROLES, OdmainDetail.encodeRoles(roles))
             }
         }
         val time = event.time?.milliseconds
         val text = attributes[OdmainDetail.PLACED]
         val placed = text?.let { time?.let { OdmainDetail.decodePlaced(text, it) } }
-        if (text != null && placed == null) log.audit("dropped a malformed ${OdmainDetail.NAME} t")
+        if (text != null && placed == null) refusals.note("malformed t")
         placed?.let { item.setAttribute(MetaKeys.PLACED, OdmainDetail.encodePlaced(it)) }
         // When it was seen, for its age on the map, Stale, the Inbox and a hand-off: this device's own note, never sent
         // on. Its placing time when the copy has one; else ATAK's start or time, which ATAK stamps as it makes the copy
@@ -63,8 +75,9 @@ internal class OdmainDetailHandler(
         // The CoT time alone, for the field timings' network leg.
         time?.let { item.setAttribute(MetaKeys.SENT, it.toString()) }
         // ATAK redraws a point symbol only when "milsym" or "modifierVersion" changes, not when an update changes its
-        // modifiers (count, direction). Bumping the version makes every ODMain device redraw it. An int, as ATAK keeps it.
-        item.setAttribute(MODIFIER_VERSION, modifierVersion(item) + 1)
+        // modifiers (count, direction). Bumping the version makes every ODMain device redraw it, only when they changed:
+        // a re-send of an unchanged mark redraws nothing. An int, as ATAK keeps it.
+        if (encoded != before) item.setAttribute(MODIFIER_VERSION, modifierVersion(item) + 1)
         return gov.tak.api.cot.detail.ICotDetailHandler.ImportResult.SUCCESS
     }
 

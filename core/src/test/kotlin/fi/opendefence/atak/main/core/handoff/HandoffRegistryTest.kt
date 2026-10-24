@@ -41,6 +41,22 @@ class HandoffRegistryTest {
         state: CallState,
     ) = registry.result(CallResult(call.id, state, call.key))
 
+    // A call to [offer] that times out: one miss.
+    private fun miss(
+        offer: Offer,
+        mark: String = "odmain-miss",
+    ) {
+        val call = assertNotNull(registry.begin(mark, offer))
+        now += HandoffRegistry.OPEN_TIMEOUT_MS
+        assertTrue(registry.overdue(call.id))
+    }
+
+    // Whether [offer]'s provider has no misses counted: two more keep its offers, a third takes them.
+    private fun cleanCount(offer: Offer): Boolean {
+        repeat(HandoffRegistry.MAX_MISSES - 1) { miss(offer) }
+        return offer in registry.offers
+    }
+
     @Test
     fun `takes offers and their repeats, and withdraws one topic or all`() {
         val a = offer()
@@ -64,7 +80,7 @@ class HandoffRegistryTest {
         assertEquals(Verdict.FORGED, registry.offer(a, null), "no nonce")
         assertEquals(Verdict.FORGED, registry.offer(a, OTHER), "another nonce")
         assertEquals(Verdict.FORGED, registry.offer(offer(provider = "fi.example.new", version = 2), OTHER), "before the version")
-        assertEquals(emptyList(), registry.entries(), "so no forged OFFER names a provider in works-with")
+        assertEquals(emptyList(), registry.offers, "so no forged OFFER takes a provider's room")
         val flood =
             (1..HandoffRegistry.MAX_OFFERS_PER_MINUTE + 1).map { offer(topic = "t$it") } +
                 (1..20).map { offer(provider = "fi.example.p$it") }
@@ -161,7 +177,7 @@ class HandoffRegistryTest {
     }
 
     @Test
-    fun `offers outside the versions are ignored and named in works-with`() {
+    fun `offers outside the versions are ignored, each version reported once`() {
         val registry = HandoffRegistry({ now }, { nextId() }, NONCE, versions = 2..3)
         assertEquals(Verdict.TAKEN, registry.offer(offer(version = 2)), "v-1 still works")
         val old = offer(provider = "fi.example.old", version = 1)
@@ -170,14 +186,9 @@ class HandoffRegistryTest {
         assertEquals(Verdict.DROPPED, registry.offer(old.copy(provider = "fi.example.old2")), "reported once per version")
         assertEquals(Verdict.VERSION, registry.offer(new))
         assertEquals(Verdict.TAKEN, registry.offer(offer(version = 3)), "a provider moves to another version ODMain speaks")
-        assertEquals(
-            listOf(Health.READY, Health.UPDATE_PROVIDER, Health.UPDATE_PROVIDER, Health.UPDATE_ODMAIN),
-            registry.entries().map { it.health },
-        )
-        assertEquals(Verdict.TAKEN, registry.offer(old.copy(version = 3)), "an update clears the row")
-        val providers = registry.entries().map { it.offer.provider }
-        assertEquals(listOf("fi.example.atak.drone", "fi.example.old", "fi.example.old2", "fi.example.new"), providers)
-        assertEquals(Health.READY, registry.entries()[1].health)
+        assertEquals(listOf("fi.example.atak.drone"), registry.offers.map { it.provider }, "none outside them held")
+        assertEquals(Verdict.TAKEN, registry.offer(old.copy(version = 3)), "an update takes the offer")
+        assertEquals(listOf("fi.example.atak.drone", "fi.example.old"), registry.offers.map { it.provider })
     }
 
     @Test
@@ -230,10 +241,10 @@ class HandoffRegistryTest {
         assertEquals(Verdict.TAKEN, registry.offer(row))
         assertEquals(Verdict.TAKEN, registry.withdraw(Withdraw(row.provider)))
         assertEquals(emptyList(), registry.destinations(null))
-        assertEquals(emptyList(), registry.entries())
+        assertEquals(emptyList(), registry.offers)
         assertEquals(Verdict.TAKEN, registry.offer(row))
         assertEquals(listOf(row), registry.destinations(null))
-        assertEquals(listOf(Entry(row, Health.READY)), registry.entries(), "no changed-offer state")
+        assertEquals(listOf(row), registry.offers, "no changed-offer state")
         assertEquals(0, registry.forged)
     }
 
@@ -318,9 +329,8 @@ class HandoffRegistryTest {
         now += HandoffRegistry.OPEN_TIMEOUT_MS
         assertTrue(registry.overdue(call.id))
         assertFalse(registry.overdue(call.id), "counted once")
-        assertEquals(Health.NOT_ANSWERING, registry.entries().single().health)
         assertEquals(call, result(call, CallState.OPEN), "a late open counts")
-        assertEquals(Health.READY, registry.entries().single().health)
+        assertTrue(cleanCount(a), "and clears the count")
     }
 
     @Test
@@ -341,7 +351,7 @@ class HandoffRegistryTest {
         assertFalse(registry.holds(a.provider), "so the app sends no DISCOVER that would bring it straight back")
         assertNull(registry.begin("odmain-9", a))
         assertEquals(Verdict.TAKEN, registry.offer(a))
-        assertEquals(Health.READY, registry.entries().single().health)
+        assertTrue(cleanCount(a))
     }
 
     @Test
@@ -359,8 +369,8 @@ class HandoffRegistryTest {
         assertTrue(registry.overdue(x.id))
         assertEquals(emptyList(), registry.offers)
         registry.offer(a)
-        assertNotNull(registry.begin("odmain-z", a), "odmain-y ended with the drop and is not a miss")
-        assertEquals(Health.READY, registry.entries().single().health)
+        assertTrue(cleanCount(a), "odmain-y ended with the drop and is not a miss")
+        assertNotNull(registry.begin("odmain-z", a))
     }
 
     @Test
@@ -378,7 +388,6 @@ class HandoffRegistryTest {
         assertNull(registry.begin("odmain-z", a), "odmain-x is the third miss")
         assertEquals(emptyList(), registry.offers)
         registry.offer(a)
-        assertEquals(Health.READY, registry.entries().single().health, "odmain-y is not a miss")
         repeat(2) {
             val call = assertNotNull(registry.begin("odmain-$it", a))
             now += HandoffRegistry.OPEN_TIMEOUT_MS
@@ -405,7 +414,7 @@ class HandoffRegistryTest {
         now += HandoffRegistry.OPEN_TIMEOUT_MS
         assertFalse(registry.overdue(toA.id))
         assertFalse(registry.overdue(toB.id))
-        assertEquals(Health.READY, registry.entries().single().health)
+        assertTrue(cleanCount(a))
         assertNotNull(registry.begin("odmain-1", a), "the mark is free")
     }
 
@@ -444,8 +453,12 @@ class HandoffRegistryTest {
         registry.offer(a)
         assertNotNull(registry.begin("odmain-1", a))
         now += HandoffRegistry.OPEN_TIMEOUT_MS
-        assertNotNull(registry.begin("odmain-1", a))
-        assertEquals(Health.NOT_ANSWERING, registry.entries().single().health)
+        assertNotNull(registry.begin("odmain-1", a), "its sweep counts the first call: one miss")
+        now += HandoffRegistry.OPEN_TIMEOUT_MS
+        assertNotNull(registry.begin("odmain-1", a), "two")
+        now += HandoffRegistry.OPEN_TIMEOUT_MS
+        assertNull(registry.begin("odmain-1", a), "the third in a row drops the provider")
+        assertEquals(emptyList(), registry.offers)
     }
 
     @Test
@@ -457,7 +470,7 @@ class HandoffRegistryTest {
         registry.overdue(first.id)
         registry.withdraw(Withdraw(a.provider))
         registry.offer(a)
-        assertEquals(Health.READY, registry.entries().single().health)
+        assertTrue(cleanCount(a))
         (1..16).forEach { assertNotNull(registry.begin("odmain-$it", a)) }
         assertNull(result(first, CallState.OPEN), "the oldest of 17 calls is gone")
     }
