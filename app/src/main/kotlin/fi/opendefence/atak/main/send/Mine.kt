@@ -60,6 +60,31 @@ internal class Mine(
     // Copies of my marks from the network that came before the change notice saying who, by uid: when and their title.
     private val waiting = LinkedHashMap<String, Pair<Long, String?>>()
 
+    // The map-thread work the event threads posted and that has not run yet: [stop] runs it, so no removal of a mark of
+    // mine is lost, and none runs after.
+    private val pending = LinkedHashSet<Later>()
+
+    @Volatile private var stopped = false
+
+    private inner class Later(
+        private val work: () -> Unit,
+    ) : Runnable {
+        override fun run() {
+            if (synchronized(pending) { pending.remove(this) }) work()
+        }
+    }
+
+    // Runs [work] on the map's thread after [delayMs]; never once stopped.
+    private fun later(
+        delayMs: Long,
+        work: () -> Unit,
+    ) {
+        if (stopped) return
+        val later = Later(work)
+        synchronized(pending) { pending.add(later) }
+        MapView.getMapView()?.postDelayed(later, delayMs)
+    }
+
     // Map events can come on other threads: each goes to the map's thread before my marks are read.
     private val removals =
         object : MapEventDispatcher.MapEventDispatchListener {
@@ -68,12 +93,7 @@ internal class Mine(
                 val uid = item.uid?.takeIf { it in uids } ?: return
                 val title = item.title
                 // A little later, so a change notice that came with the removal is read first, whichever ATAK ran first.
-                MapView.getMapView()?.postDelayed(
-                    object : Runnable {
-                        override fun run() = gone(uid, title)
-                    },
-                    ATTRIBUTE_MS,
-                )
+                later(ATTRIBUTE_MS) { gone(uid, title) }
             }
         }
 
@@ -85,15 +105,12 @@ internal class Mine(
                 val uid = item.uid?.takeIf { it in uids } ?: return
                 val from = event.extras?.getString(ImportFrom.KEY)?.takeIf { ImportFrom.isNetwork(it, uid) } ?: return
                 val title = item.title
-                MapView.getMapView()?.post(
-                    object : Runnable {
-                        override fun run() = imported(uid, ImportFrom.isCatchUp(from, uid), title)
-                    },
-                )
+                later(0) { imported(uid, ImportFrom.isCatchUp(from, uid), title) }
             }
         }
 
     fun start() {
+        stopped = false
         val parsed = MyMarksText.parse(settings.myMarks())
         marks = parsed.value
         if (parsed.skipped > 0) log.audit("skipped ${parsed.skipped} malformed or surplus lines of my marks")
@@ -111,6 +128,13 @@ internal class Mine(
         }
         onChange = null
         onNotice = null
+        // What is still waiting runs now, its changes saved; nothing posted runs after.
+        val waiting = synchronized(pending) { pending.toList() }
+        waiting.forEach {
+            MapView.getMapView()?.removeCallbacks(it)
+            it.run()
+        }
+        stopped = true
     }
 
     // My mark [uid], called [title], left the map, not by ODMain's Undo: gone from its group to another is not gone.

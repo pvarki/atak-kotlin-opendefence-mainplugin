@@ -26,12 +26,26 @@ internal class MapDimmer {
     private var scale = 0.0
     private var tilt = 0.0
 
+    // ATAK tells of each move on its render thread: the veil follows on the main thread, where every field here is
+    // touched, once per turn of it however many moves came.
+    @Volatile private var queued = false
+    private val relay =
+        object : Runnable {
+            override fun run() {
+                queued = false
+                cover(force = false)
+            }
+        }
     private val follow =
         object : AtakMapView.OnMapMovedListener {
             override fun onMapMoved(
                 view: AtakMapView,
                 animate: Boolean,
-            ) = cover(force = false)
+            ) {
+                if (queued) return
+                queued = true
+                if (MapView.getMapView()?.post(relay) != true) queued = false
+            }
         }
 
     /** [percent] white over the map, 0 to switch it off. */
@@ -46,9 +60,9 @@ internal class MapDimmer {
                 it.setClickable(false)
                 it.setZOrder(UNDER_EVERYTHING)
                 it.setMetaBoolean("addToObjList", false) // not a mark
+                veil = it
                 map.rootGroup.addItem(it)
                 map.addOnMapMovedListener(follow)
-                veil = it
             }
         shape.fillColor = Color.argb(this.percent * OPAQUE / MAX, OPAQUE, OPAQUE, OPAQUE)
         cover(force = true)
@@ -57,7 +71,11 @@ internal class MapDimmer {
     fun stop() {
         val shape = veil ?: return
         veil = null
-        MapView.getMapView()?.removeOnMapMovedListener(follow)
+        MapView.getMapView()?.apply {
+            removeOnMapMovedListener(follow)
+            removeCallbacks(relay)
+        }
+        queued = false
         shape.removeFromGroup()
     }
 

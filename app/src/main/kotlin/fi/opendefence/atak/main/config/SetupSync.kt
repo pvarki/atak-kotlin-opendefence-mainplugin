@@ -58,6 +58,7 @@ internal class SetupSync(
         MapView.getMapView()?.removeCallbacks(first)
         applied = null
         arrived = null
+        fetched = null
     }
 
     /** Asks the server again if the last ask is older than 15 minutes: Friendly or Enemy is opening. */
