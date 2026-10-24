@@ -81,7 +81,7 @@ internal class LaneView(
     private val access = Access()
     private var axis: TimelineAxis? = null
     private var xs = emptyList<Float>()
-    private var tails = emptyList<Words>()
+    private var measured: List<Words>? = null // each mark's words, measured once: a zoom moves them, never changes them
     private var slots = emptyList<Slot>()
     private var shown = 0 // its rows of marks, as many as it keeps; none, a thin line
     private var downX = 0f
@@ -100,6 +100,9 @@ internal class LaneView(
         marks.filter { it.became == Became.REMOVED }.forEach { it.icon?.mutate()?.alpha = Ink.MUTED_SYMBOL }
     }
 
+    // Each mark's words, measured the first time they are placed.
+    private fun words(): List<Words> = measured ?: marks.map(ink::words).also { measured = it }
+
     // Whether [members] are all hours' files' changes, so their mark is a files' chip, not a pill.
     private fun allFiles(members: List<Int>): Boolean = members.all { marks[it].became == Became.FILES }
 
@@ -114,7 +117,6 @@ internal class LaneView(
             requestLayout()
             return
         }
-        tails = marks.map(ink::words)
         need = if (xs.isEmpty()) 0 else place(Int.MAX_VALUE).maxOf { it.row } + 1
         slots = emptyList()
         requestLayout()
@@ -158,7 +160,7 @@ internal class LaneView(
 
     private fun place(maxRows: Int): List<Slot> {
         val axis = axis ?: return emptyList()
-        return TimelineAxis.place(xs, tails, ink.symbol, axis.x(axis.now) - ink.rule, ink.space, maxRows, ::counted)
+        return TimelineAxis.place(xs, words(), ink.symbol, axis.x(axis.now) - ink.rule, ink.space, maxRows, ::counted)
     }
 
     // A count mark's words: '5 files' for files' changes alone, else its face's name and '+4'.

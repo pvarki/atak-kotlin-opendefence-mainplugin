@@ -70,10 +70,6 @@ internal class InboxText(
     // ODMain's own language, as its strings give it: Finnish writes 1,4 km.
     private val locale: Locale = Locale.forLanguageTag(context.getString(R.string.handoff_language))
 
-    // Drawn icons by kind, size and code, the least used dropped first: drawing a symbol is slow, and a flood of
-    // reports shares a handful of codes. Each view gets its own drawable of the shared picture.
-    private val pictures = LinkedHashMap<String, Drawable.ConstantState?>(ICONS, LOAD, true)
-
     // My marks whose delete Remove from HQ too sent to the role phones: their chip dims, here or anywhere else.
     private val told = HashSet<String>()
 
@@ -211,25 +207,12 @@ internal class InboxText(
     private fun symbol(
         sidc: String,
         size: Int,
-    ) = cached("i$size|$sidc") { engine.icon(sidc, size) }
+    ) = engine.icon(sidc, size)
 
     private fun preview(
         sidc: String,
         size: Int,
-    ) = cached("p$size|$sidc") { engine.preview(sidc, size) }
-
-    // [key]'s picture, drawn once; a code too long for any symbol is drawn every time and never kept.
-    private fun cached(
-        key: String,
-        draw: () -> Drawable?,
-    ): Drawable? {
-        if (key.length > MAX_KEY) return draw()
-        if (!pictures.containsKey(key)) {
-            pictures[key] = draw()?.constantState
-            if (pictures.size > ICONS) pictures.remove(pictures.keys.first())
-        }
-        return pictures[key]?.newDrawable(context.resources)
-    }
+    ) = engine.preview(sidc, size)
 
     /** [metres] from me, or 'Here' on or inside it ([bearing] null); empty without a fix. */
     fun distance(
@@ -276,34 +259,47 @@ internal class InboxText(
         feed: String? = null,
         by: Author? = null,
     ): String {
+        val reporter = orbat.unit(r.sighting.reporterUnit)?.let(orbat::label)
+        val seen = by?.let(::seenBy)
+        val between =
+            listOfNotNull(
+                near?.let { context.getString(R.string.inbox_near, it) },
+                seen ?: reporter?.let { context.getString(R.string.inbox_seen_by, it) },
+                reporter.takeIf { seen != null },
+            )
+        // The feed a change notice named, a hint, last.
+        return words(r, now, reporter, age(r.time, now), between, feed).joinToString(SEPARATOR)
+    }
+
+    // A report's words, a dot apart in its caption: what became of it, its [age], if given, and for a live one whether
+    // it was destroyed, whether it is ageing and how far it moved, then [between], its activity and [last].
+    private fun words(
+        r: Report,
+        now: Long,
+        reporter: String?,
+        age: String?,
+        between: List<String>,
+        last: String?,
+    ): List<String> {
         val s = r.sighting
-        val reporter = orbat.unit(s.reporterUnit)?.let(orbat::label)
-        val parts =
-            when (r.standing) {
-                Standing.REMOVED -> {
-                    listOf(removed(r.goneAt, now))
-                }
-
-                Standing.TURNED -> {
-                    listOf(turned(reporter), age(r.time, now))
-                }
-
-                Standing.LIVE -> {
-                    val seen = by?.let(::seenBy)
-                    listOfNotNull(
-                        context.getString(R.string.status_destroyed).takeIf { s.status == Status.DESTROYED },
-                        age(r.time, now),
-                        context.getString(R.string.inbox_ageing).takeIf { r.freshness == Freshness.AGING },
-                        r.moved?.let { context.getString(R.string.inbox_moved, Display.distance(it, locale)) },
-                        near?.let { context.getString(R.string.inbox_near, it) },
-                        seen ?: reporter?.let { context.getString(R.string.inbox_seen_by, it) },
-                        reporter.takeIf { seen != null },
-                        s.activity?.let(labels::activity),
-                        feed, // the feed a change notice named, a hint
-                    )
-                }
+        return when (r.standing) {
+            Standing.REMOVED -> {
+                listOf(removed(r.goneAt, now))
             }
-        return parts.joinToString(SEPARATOR)
+
+            Standing.TURNED -> {
+                listOfNotNull(turned(reporter), age)
+            }
+
+            Standing.LIVE -> {
+                listOfNotNull(
+                    context.getString(R.string.status_destroyed).takeIf { s.status == Status.DESTROYED },
+                    age,
+                    context.getString(R.string.inbox_ageing).takeIf { r.freshness == Freshness.AGING },
+                    r.moved?.let { context.getString(R.string.inbox_moved, Display.distance(it, locale)) },
+                ) + between + listOfNotNull(s.activity?.let(labels::activity), last)
+            }
+        }
     }
 
     // The person who reported a report, as [a] names them: 'seen by ALFA-2', 'published by HQ', or 'seen by you' for
@@ -503,32 +499,12 @@ internal class InboxText(
         return words.joinToString(SEPARATOR).ifEmpty { null }
     }
 
-    // A report's status words, as its caption says them.
+    // A report's status words, as its caption says them, without its age and who saw it.
     private fun status(
         r: Report,
         now: Long,
         orbat: Orbat,
-    ): List<String> {
-        val s = r.sighting
-        return when (r.standing) {
-            Standing.REMOVED -> {
-                listOf(removed(r.goneAt, now))
-            }
-
-            Standing.TURNED -> {
-                listOf(turned(orbat.unit(s.reporterUnit)?.let(orbat::label)))
-            }
-
-            Standing.LIVE -> {
-                listOfNotNull(
-                    context.getString(R.string.status_destroyed).takeIf { s.status == Status.DESTROYED },
-                    context.getString(R.string.inbox_ageing).takeIf { r.freshness == Freshness.AGING },
-                    r.moved?.let { context.getString(R.string.inbox_moved, Display.distance(it, locale)) },
-                    s.activity?.let(labels::activity),
-                )
-            }
-        }
-    }
+    ): List<String> = words(r, now, orbat.unit(r.sighting.reporterUnit)?.let(orbat::label), null, emptyList(), null)
 
     /** Metres, as the Inbox shows them: "420 m", "1.4 km", "1,4 km" in Finnish. */
     fun metres(metres: Double): String = Display.distance(metres, locale)
@@ -684,9 +660,6 @@ internal class InboxText(
         const val FRAME = "000000" // a land unit with no entity: the identity's plain frame
         const val SEPARATOR = " · "
         const val ARROW = "↑"
-        const val ICONS = 32
-        const val LOAD = 0.75f
-        const val MAX_KEY = 40 // a 30-digit code, its kind and size
         const val MAX_CALLSIGN = 32 // shown, ellipsised
         const val MAX_FEED = 16 // a feed's name in a caption, ellipsised
         const val GONE = 0.5f

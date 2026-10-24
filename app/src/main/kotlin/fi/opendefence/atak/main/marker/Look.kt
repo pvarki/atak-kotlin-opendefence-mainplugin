@@ -1701,6 +1701,24 @@ private class WordFitText(
             override fun run() = fit()
         }
 
+    // TextView sets its text while it is built, before this class's fields are: no refit is posted then.
+    private var built = false
+
+    init {
+        built = true
+    }
+
+    // A new text, as an age a tile relabels, fits again from the size set: a word may now fit, or need less room.
+    override fun onTextChanged(
+        text: CharSequence?,
+        start: Int,
+        lengthBefore: Int,
+        lengthAfter: Int,
+    ) {
+        super.onTextChanged(text, start, lengthBefore, lengthAfter)
+        if (built) post(refit)
+    }
+
     override fun setTextSize(
         unit: Int,
         size: Float,

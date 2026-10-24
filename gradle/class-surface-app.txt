@@ -562,6 +562,7 @@ android/widget/TextView.getText
 android/widget/TextView.getVisibility
 android/widget/TextView.measure
 android/widget/TextView.onSizeChanged
+android/widget/TextView.onTextChanged
 android/widget/TextView.setBackground
 android/widget/TextView.setEllipsize
 android/widget/TextView.setGravity

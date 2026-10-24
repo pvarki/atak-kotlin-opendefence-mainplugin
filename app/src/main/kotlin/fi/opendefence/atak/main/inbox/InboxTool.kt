@@ -3,6 +3,7 @@ package fi.opendefence.atak.main.inbox
 import android.content.Context
 import android.graphics.drawable.Drawable
 import android.os.SystemClock
+import com.atakmap.android.maps.MapView
 import com.atakmap.android.navigation.NavButtonManager
 import fi.opendefence.atak.main.R
 import fi.opendefence.atak.main.config.Settings
@@ -115,6 +116,8 @@ internal class InboxTool(
     /** Takes the badge, the sheet, the card and the listeners off: nothing of a stopped plugin stays. */
     fun stop() {
         watcher.listener = null
+        MapView.getMapView()?.removeCallbacks(refresh)
+        refreshing = false
         alerts.stop()
         timelines.stop()
         received.stop()
@@ -199,7 +202,25 @@ internal class InboxTool(
             card.removeFromRoles = value
         }
 
+    // Every change rebuilds Received's rows, which a busy track source asks for many times a second: at most once each
+    // [REFRESH_MS], never starved by a steady stream, as a debounce would be. An alert stays immediate ([raised]).
+    private var refreshing = false
+    private val refresh =
+        object : Runnable {
+            override fun run() {
+                refreshing = false
+                refreshNow()
+            }
+        }
+
     override fun changed() {
+        if (refreshing) return
+        val map = MapView.getMapView() ?: return refreshNow()
+        refreshing = map.postDelayed(refresh, REFRESH_MS)
+        if (!refreshing) refreshNow()
+    }
+
+    private fun refreshNow() {
         val rows = watcher.received(settings.orbat())
         badge(rows)
         sheet.changed(rows)
@@ -253,6 +274,7 @@ internal class InboxTool(
         /** The Inbox's toolbar reference. */
         const val IDENTIFIER = "fi.opendefence.atak.main.inbox"
         private const val MS_PER_S = 1_000L
+        private const val REFRESH_MS = 250L
 
         // The badge's pictures, by what they show.
         private fun pictures(context: Context): Map<BadgeImage, Drawable?> =

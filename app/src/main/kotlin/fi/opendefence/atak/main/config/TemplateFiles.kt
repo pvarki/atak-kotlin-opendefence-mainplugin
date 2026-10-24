@@ -15,14 +15,16 @@ import java.io.IOException
  * UTF-8 and as strict as any setup.
  */
 internal object TemplateFiles {
-    /** The text files in ATAK's export folder, newest first. */
+    /** The text files in ATAK's export folder, newest first; each file's time is read once, not per comparison. */
     fun candidates(): List<File> =
         folder()
             .listFiles()
             ?.filter { it.isFile && it.name.endsWith(TXT, ignoreCase = true) && it.length() <= OwnProfile.MAX_SETUP }
             .orEmpty()
-            .sortedByDescending { it.lastModified() }
+            .map { it to it.lastModified() }
+            .sortedByDescending { it.second }
             .take(MAX_LISTED)
+            .map { it.first }
 
     /**
      * Writes [setup], without its meta, as a template named for [stamp] in ATAK's export folder; the file, or null. It is

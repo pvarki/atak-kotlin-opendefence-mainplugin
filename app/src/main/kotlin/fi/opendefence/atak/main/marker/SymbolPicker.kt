@@ -9,6 +9,7 @@ import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import com.atakmap.android.maps.MapView
 import fi.opendefence.atak.main.R
 import fi.opendefence.atak.main.core.palette.Favourite
 import fi.opendefence.atak.main.core.symbol.Echelon
@@ -98,11 +99,20 @@ internal class SymbolPicker(
                 }
             results.addView(look.grid(tiles, COLUMNS))
         }
+        // A search draws up to [MAX_RESULTS] symbols: it runs once typing pauses for [SEARCH_MS], not per keystroke.
+        val searchLater =
+            object : Runnable {
+                override fun run() {
+                    val query = searchBox.text.toString().trim()
+                    fill(if (query.length < 2) initial else search(query))
+                }
+            }
         searchBox.addTextChangedListener(
             object : TextWatcher {
                 override fun afterTextChanged(text: Editable) {
-                    val query = text.toString().trim()
-                    fill(if (query.length < 2) initial else search(query))
+                    val map = MapView.getMapView() ?: return searchLater.run()
+                    map.removeCallbacks(searchLater)
+                    map.postDelayed(searchLater, SEARCH_MS)
                 }
 
                 override fun beforeTextChanged(
@@ -143,6 +153,7 @@ internal class SymbolPicker(
         const val TILE_DP = 40
         const val COLUMNS = 4
         const val MAX_RESULTS = 24
+        const val SEARCH_MS = 250L
         const val PLAIN_UNIT = "10031000000000000000" // any APP-6D code finds the APP-6D provider
     }
 }

@@ -497,8 +497,40 @@ internal class MarkerEngine(
         return GeoPoint(point.latitude, point.longitude, hae)
     }
 
-    /** The APP-6D symbol as ATAK draws it, [size] pixels. */
+    // Drawn pictures by kind, size and code, the least used dropped first: drawing a symbol is slow, and the Inbox's
+    // reports and the symbol search share a handful of codes. Each caller gets its own drawable of the shared picture.
+    private val pictures = LinkedHashMap<String, Drawable.ConstantState?>(PICTURES, LOAD, true)
+
+    /** The APP-6D symbol as ATAK draws it, [size] pixels, drawn once and kept a while. */
     fun icon(
+        sidc: String,
+        size: Int,
+    ): Drawable? = cached("i$size|$sidc") { drawIcon(sidc, size) }
+
+    /**
+     * The symbol table's picture of a line or an area, which has no icon, in white as ATAK's own palette shows it, [size]
+     * pixels square like [icon], drawn once and kept a while.
+     */
+    fun preview(
+        sidc: String,
+        size: Int,
+    ): Drawable? = cached("p$size|$sidc") { drawPreview(sidc, size) }
+
+    // [key]'s picture, drawn once; a code too long for any symbol is drawn every time and never kept.
+    @Synchronized
+    private fun cached(
+        key: String,
+        draw: () -> Drawable?,
+    ): Drawable? {
+        if (key.length > MAX_KEY) return draw()
+        if (!pictures.containsKey(key)) {
+            pictures[key] = draw()?.constantState
+            if (pictures.size > PICTURES) pictures.remove(pictures.keys.first())
+        }
+        return pictures[key]?.newDrawable(context.resources)
+    }
+
+    private fun drawIcon(
         sidc: String,
         size: Int,
     ): Drawable? {
@@ -508,11 +540,7 @@ internal class MarkerEngine(
         return BitmapDrawable(context.resources, bitmap)
     }
 
-    /**
-     * The symbol table's picture of a line or an area, which has no icon, in white as ATAK's own palette shows it, [size]
-     * pixels square like [icon].
-     */
-    fun preview(
+    private fun drawPreview(
         sidc: String,
         size: Int,
     ): Drawable? {
@@ -636,6 +664,9 @@ internal class MarkerEngine(
     }
 
     private companion object {
+        const val PICTURES = 64
+        const val LOAD = 0.75f
+        const val MAX_KEY = 40 // a 30-digit code, its kind and size
         const val STROKE_WEIGHT = 4.0
         const val EYE_HEIGHT = 2.0 // metres: someone standing in the position
         val FRIENDLY = Color.rgb(0x0A, 0x84, 0xFF)
