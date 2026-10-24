@@ -6,7 +6,6 @@ android/app/Dialog.cancel
 android/app/Dialog.dismiss
 android/app/Dialog.getWindow
 android/app/Dialog.hide
-android/app/Dialog.isShowing
 android/app/Dialog.requestWindowFeature
 android/app/Dialog.setContentView
 android/app/Dialog.setOnDismissListener
@@ -166,6 +165,13 @@ android/graphics/drawable/InsetDrawable
 android/graphics/drawable/InsetDrawable.<init>
 android/graphics/drawable/RippleDrawable
 android/graphics/drawable/RippleDrawable.<init>
+android/media/AudioAttributes
+android/media/AudioAttributes$Builder
+android/media/AudioAttributes$Builder.<init>
+android/media/AudioAttributes$Builder.build
+android/media/AudioAttributes$Builder.setUsage
+android/media/AudioManager
+android/media/AudioManager.getRingerMode
 android/os/Build
 android/os/Build$VERSION
 android/os/Build$VERSION.SDK_INT
@@ -179,6 +185,8 @@ android/os/PowerManager.isInteractive
 android/os/SystemClock
 android/os/SystemClock.elapsedRealtime
 android/os/SystemClock.uptimeMillis
+android/os/VibrationAttributes
+android/os/VibrationAttributes.createForUsage
 android/os/VibrationEffect
 android/os/VibrationEffect.createWaveform
 android/os/Vibrator

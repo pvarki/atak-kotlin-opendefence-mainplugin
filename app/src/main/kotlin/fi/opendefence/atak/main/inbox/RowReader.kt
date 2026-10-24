@@ -11,8 +11,8 @@ import fi.opendefence.atak.main.core.inbox.Dwell
 
 /**
  * Reads the rows of one sheet by looking: an unread row at least half on screen for 1.5 s, while its sheet has focus
- * and the screen is on, is read. A row scrolled away, a pocket open or a dark screen starts its count again. What it
- * read is [looked]: those rows keep their dots until the sheet closes.
+ * and the screen is on, is read. A row scrolled away, a pocket open, a dark screen or a sheet hidden under another
+ * starts its count again. What it read is [looked]: those rows keep their dots until the sheet closes.
  */
 internal class RowReader(
     private val watcher: SightingWatcher,
@@ -25,7 +25,8 @@ internal class RowReader(
     private val tick =
         object : Runnable {
             override fun run() {
-                val dialog = sheet?.takeIf { it.isShowing } ?: return
+                // A sheet hidden under one opened alone (Timelines) has no focus and waits; it ends as it closes.
+                val dialog = sheet?.takeIf { it.window?.decorView?.isAttachedToWindow == true } ?: return
                 val visible = if (dialog.window?.decorView?.hasWindowFocus() == true && interactive()) visible() else emptySet()
                 val read = dwell.seen(visible, SystemClock.uptimeMillis())
                 if (read.isNotEmpty()) watcher.markRead(read)

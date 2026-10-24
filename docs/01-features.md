@@ -73,6 +73,7 @@ nav_order: 2
 - **Enemy near me:** what the Inbox counts as near, 1 km, 10 km or a value of your own from 1 to 50 km, set per phone
   in the admin pane. It is 1 km until set.
 - **Alerts:** a banner for new arrivals, with No buzz to silence them for a while. The badge marks a close enemy.
+  A close enemy also buzzes, long-short-long, through Do Not Disturb; a phone set to silent stays still.
   The banner sits under ATAK's toolbar and never covers ATAK's compass, lock and zoom buttons: it starts right of
   them, or, where that leaves it too narrow, sits below them. Where below them it would cover the thumb bar, as on
   its side with a wide ATAK pane open, it stays beside them, narrower.
