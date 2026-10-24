@@ -58,16 +58,18 @@ provider's data, and sends no CoT for a hand-off. A provider's rows in ODMain's 
 | token     | 32 lower-case hex characters from a cryptographic random source, e.g. a UUIDv4 without dashes |
 | call      | token, new for every hand-off and every tap on a bar button                                   |
 | ver       | `[0-9.+]{1,16}`, e.g. `1.0.0+261016`                                                          |
-| bar label | 1–12 characters, by the rule below the table                                                  |
+| text      | 1–24 characters, by the rule below the table                                                  |
+| bar label | a text of 1–12 characters                                                                     |
 | icon      | provider, or provider and further `.`-separated `[a-z0-9_]+` parts; at most 64 characters     |
 | count     | `0`–`99` in ASCII digits, no leading zero                                                     |
 
-A bar label is 1–12 characters of the Basic Multilingual Plane, so no emoji. It has no `|`, control, format, line or
+A text is made of characters of the Basic Multilingual Plane, so no emoji. It has no `|`, control, format, line or
 paragraph separator, private-use, unassigned (by the phone's Unicode tables) or noncharacter code point, and no
 character that draws nothing: the combining grapheme joiner, the Hangul fillers, the Khmer inherent vowels, the
 variation selectors, the blank Braille pattern or the object replacement. It has at most 2 combining marks in a row
 and none first, and at least one character that is neither a space nor a mark. ODMain drops a BAR_OFFER whose `label`
-or `label_fi` breaks this as malformed, without a reply.
+or `label_fi` is not a bar label as malformed, without a reply, and leaves out of a HANDOFF a `name` or an `owner`
+that is not a text.
 
 ## `P.HANDOFF_DISCOVER`, ODMain to all
 
@@ -119,22 +121,22 @@ ignores both new extras, shows the offer as a HAND TO entry for marks of `ids`.
 ODMain sends it only after the user taps its entry, but any app can forge one (Trust). A provider acts only on one
 with its own `provider` and `key`.
 
-| Extra                     | Required | Value                                                                     |
-| ------------------------- | -------- | ------------------------------------------------------------------------- |
-| `v`                       | yes      | the version of the offer it answers                                       |
-| `call`                    | yes      | call, new for every hand-off                                              |
-| `provider`, `topic`       | yes      | from the offer                                                            |
-| `key`                     | yes      | the `key` of the offer                                                    |
-| `uid`                     | yes      | uid of the item                                                           |
-| `type`                    | yes      | its CoT type, `[a-z](-[A-Za-z0-9]+)*`, e.g. `a-h-G-U-C-I`                 |
-| `sidc`                    | no       | its 20-digit APP-6D code, from `<__milicon>`                              |
-| `name`                    | no       | its name, a label                                                         |
-| `lat`, `lon`              | yes      | WGS 84 decimal degrees with 6 places, `-90`–`90` and `-180`–`180`         |
-| `hae`                     | no       | height above the ellipsoid, metres with 1 place, `-100000`–`100000`       |
-| `ce`                      | no       | circular error, metres with 1 place, `0`–`100000`                         |
-| `time`                    | yes      | when the item was observed, epoch milliseconds (below)                    |
-| `own`                     | yes      | `1` if it is one of the marks ODMain placed on this device, else `0`      |
-| `owner`, `unit`, `n`, `a` | no       | `o`, `u`, `n` and `a` of its `<__odmain>` detail, validated (`README.md`) |
+| Extra                     | Required | Value                                                                                     |
+| ------------------------- | -------- | ----------------------------------------------------------------------------------------- |
+| `v`                       | yes      | the version of the offer it answers                                                       |
+| `call`                    | yes      | call, new for every hand-off                                                              |
+| `provider`, `topic`       | yes      | from the offer                                                                            |
+| `key`                     | yes      | the `key` of the offer                                                                    |
+| `uid`                     | yes      | uid of the item                                                                           |
+| `type`                    | yes      | its CoT type, `[a-z](-[A-Za-z0-9]+)*`, e.g. `a-h-G-U-C-I`                                 |
+| `sidc`                    | no       | its 20-digit APP-6D code, from `<__milicon>`                                              |
+| `name`                    | no       | its name, a text                                                                          |
+| `lat`, `lon`              | yes      | WGS 84 decimal degrees with 6 places, `-90`–`90` and `-180`–`180`                         |
+| `hae`                     | no       | height above the ellipsoid, metres with 1 place, `-100000`–`100000`                       |
+| `ce`                      | no       | circular error, metres with 1 place, `0`–`100000`                                         |
+| `time`                    | yes      | when the item was observed, epoch milliseconds (below)                                    |
+| `own`                     | yes      | `1` if it is one of the marks ODMain placed on this device, else `0`                      |
+| `owner`, `unit`, `n`, `a` | no       | `o`, `u`, `n` and `a` of its `<__odmain>` detail, validated (`README.md`); `owner` a text |
 
 This is the item as the user saw it at the tap. Its `time` is when the item was observed, never later than when ATAK
 took it in: the placing time of its `__odmain t` (`README.md`), else, for an item with `__odmain`, when its copy was

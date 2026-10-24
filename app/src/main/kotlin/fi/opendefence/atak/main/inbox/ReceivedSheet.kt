@@ -9,14 +9,15 @@ import android.widget.ScrollView
 import com.atakmap.android.maps.MapView
 import fi.opendefence.atak.main.R
 import fi.opendefence.atak.main.config.Settings
+import fi.opendefence.atak.main.core.inbox.LocalClock
 import fi.opendefence.atak.main.core.inbox.Received
 import fi.opendefence.atak.main.core.inbox.ReceivedKind
 import fi.opendefence.atak.main.core.inbox.ReceivedRow
 import fi.opendefence.atak.main.core.inbox.Section
-import fi.opendefence.atak.main.core.inbox.TimelineHours
 import fi.opendefence.atak.main.core.orbat.Orbat
 import fi.opendefence.atak.main.marker.Look
 import fi.opendefence.atak.main.send.clockOffset
+import fi.opendefence.atak.main.send.wordsLocale
 import java.text.DateFormat
 import java.util.Date
 
@@ -161,12 +162,13 @@ internal class ReceivedSheet(
                 .rows()[Section.CLOSE]
                 .orEmpty()
                 .mapTo(HashSet()) { it.key }
-        val offset = clockOffset(now)
-        val today = TimelineHours.start(now, TimelineHours.DAY_MS, offset)
+        // The phone's clock across the rows shown, so a row near midnight before a summer-time change keeps its day.
+        val clock = LocalClock(::clockOffset, minOf(shown.minOfOrNull { it.since } ?: now, now), now)
+        val today = clock.date(now)
         val lines = ArrayList<PagedLine>()
-        for ((start, dayLines) in Received.days(Received.lines(shown, close), offset)) {
+        for ((start, dayLines) in Received.days(Received.lines(shown, close), clock)) {
             val at = dayLines.first().first().since
-            lines.add(PagedLine(false) { look.heading(day(start, today, at)) })
+            lines.add(PagedLine(false) { look.heading(day(clock.date(start), today, at)) })
             dayLines.forEach { line -> lines.add(PagedLine(true) { rows.line(list, line, now, orbat, close, ::tap) }) }
         }
         look.reveal(list, lines, PAGE, { context.resources.getQuantityString(R.plurals.received_more, it, it) })
@@ -216,17 +218,17 @@ internal class ReceivedSheet(
         orbat: Orbat,
     ): String = orbat.unit(unit)?.let(orbat::label) ?: context.getString(R.string.received_others)
 
-    // The heading of the day that began at [start]: Today or Yesterday, as of [today]'s start; else its date, of the
-    // time [at] in it.
+    // The heading of the local day [date], counted from 1970-01-01: Today or Yesterday, as of [today]; else its date, of
+    // the time [at] in it.
     private fun day(
-        start: Long,
+        date: Long,
         today: Long,
         at: Long,
     ): String =
-        when (start) {
+        when (date) {
             today -> context.getString(R.string.received_today)
-            today - TimelineHours.DAY_MS -> context.getString(R.string.received_yesterday)
-            else -> DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(at))
+            today - 1 -> context.getString(R.string.received_yesterday)
+            else -> DateFormat.getDateInstance(DateFormat.MEDIUM, wordsLocale(context)).format(Date(at))
         }
 
     // [✓ n]: the unread rows the filters let through are read, never a band's enemy ([Received.toMark]), and its place

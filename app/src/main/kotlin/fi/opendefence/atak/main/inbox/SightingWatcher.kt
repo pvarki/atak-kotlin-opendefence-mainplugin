@@ -152,7 +152,7 @@ internal class SightingWatcher(
         read = parsedRead.value
         sent = parsedSent.value
         savedRead = readText.orEmpty()
-        own = OwnSends(sent)
+        own = OwnSends(sent, mine)
         inbox = Inbox(read)
     }
 

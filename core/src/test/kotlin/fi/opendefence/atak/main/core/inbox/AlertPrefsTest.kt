@@ -15,9 +15,6 @@ class AlertPrefsTest {
         )
         assertEquals(Delivery.BANNER, prefs.feed("PLAN FRAGO3"), "a feed seen for the first time")
         assertFalse(prefs.closeOff)
-        assertEquals(Level.CLOSE, Category.CLOSE.level)
-        assertEquals(Level.URGENT, Category.REQUESTS.level)
-        assertEquals(Level.FEED, Category.DIRECT.level, "Direct alerts as a feed does")
     }
 
     @Test
@@ -87,5 +84,11 @@ class AlertPrefsTest {
             AlertPrefs.feedRows(listOf("OBS"), listOf("obs", "PLAN", mixed), listOf("Plan ", "OBS ", mixed)),
             "lookalikes and mixed scripts are left out",
         )
+    }
+
+    @Test
+    fun `the sheet offers Requests only once a source can post`() {
+        assertEquals(Category.entries - Category.REQUESTS, Category.offered())
+        assertEquals(Category.entries, Category.offered(TEST_SOURCES))
     }
 }

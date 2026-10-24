@@ -50,4 +50,14 @@ class OwnSendsTest {
         own.sent("odmain-1", 1_800_000_000_000L, 2_000)
         assertEquals(Origin.MINE, origin("odmain-1", 6_500), "a send again restarts its window")
     }
+
+    @Test
+    fun `one of my marks is mine though the sent set let it go`() {
+        val marks = setOf("odmain-old")
+        val own = OwnSends(SentSet(), { it in marks })
+        assertEquals(Origin.MINE, own.origin("odmain-old", 10_000, imported = false, held = false, fromMap = true))
+        assertEquals(Origin.LOCAL, own.origin("odmain-old", 10_000, imported = false, held = false), "an edit here")
+        assertEquals(Origin.THEIRS, own.origin("odmain-old", 10_000, imported = true, held = false), "an update from the network")
+        assertEquals(Origin.THEIRS, own.origin("odmain-other", 10_000, imported = false, held = false, fromMap = true))
+    }
 }

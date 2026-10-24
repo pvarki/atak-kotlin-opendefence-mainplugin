@@ -28,8 +28,8 @@ class GroundTest {
             )
         val ground = Ground.of(items, company, "k")
         val area = ground.area!!
-        assertTrue(area.contains(point(east = 1_000.0, north = 1_000.0)))
-        assertFalse(area.contains(squadMark), "a drawn area replaces the reach around the marks")
+        assertEquals(0.0, area.outside(point(east = 1_000.0, north = 1_000.0)))
+        assertEquals(0.0, area.outside(squadMark), "a drawn area keeps the reach around the marks")
         assertEquals(listOf(squadMark), ground.marksByChild["k-j1"], "a squad's mark is its platoon's ground")
         assertEquals(listOf(otherPlatoon), ground.marksByChild["k-j2"])
         assertEquals(1, ground.areasByChild["k-j3"]?.size)
@@ -41,10 +41,10 @@ class GroundTest {
     fun `without a drawn area my unit's area reaches around the marks of my unit and the units under it`() {
         val ground = Ground.of(listOf(Friendly("k-j1-r1", squadMark), Friendly("k-j2", otherPlatoon)), company, "k-j1")
         val area = ground.area!!
-        assertTrue(area.contains(point(east = 10_900.0)))
-        assertFalse(area.contains(otherPlatoon), "another platoon's mark is not my unit's")
+        assertEquals(0.0, area.outside(point(east = 10_900.0)))
+        assertTrue(area.outside(otherPlatoon)!! > 0.0, "another platoon's mark is not my unit's")
         assertEquals(listOf(squadMark), ground.marksByChild["k-j1-r1"])
-        assertTrue(Ground.of(emptyList(), company, "k-j1").area!!.isEmpty)
+        assertNull(Ground.of(emptyList(), company, "k-j1").area!!.outside(point()))
     }
 
     @Test

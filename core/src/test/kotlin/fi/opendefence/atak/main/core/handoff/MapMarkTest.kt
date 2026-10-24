@@ -260,6 +260,28 @@ class MapMarkTest {
     }
 
     @Test
+    fun `a name or an owner that would draw blank, break a line or hide is left out`() {
+        listOf(
+            "Two\u2028lines",
+            "Look\u3164here",
+            "Private\uE000",
+            "   ",
+            "a\u0301\u0301\u0301",
+            "\u0301first",
+            "Unassigned\u0378",
+            "Blank\u2800",
+        ).forEach { text ->
+            val odd = mark.copy(title = text, detail = mark.detail + ("o" to text))
+            val snapshot = assertNotNull(odd.snapshot(own = false), text)
+            assertNull(snapshot.name, text)
+            assertNull(snapshot.owner, text)
+            assertFalse(Snapshot.isText(text), text)
+        }
+        assertEquals("KARHU-2", mark.snapshot(own = false)?.owner)
+        assertTrue(Snapshot.isText("Ääkköset ja кириллица"))
+    }
+
+    @Test
     fun `a title too long for a label goes without its stamp`() {
         assertEquals("JALKAVÄKIRYHMÄ-PUOLUSTUS", mark.copy(title = "171023OCT26-JALKAVÄKIRYHMÄ-PUOLUSTUS").snapshot(own = false)?.name)
         assertNull(mark.copy(title = "x".repeat(30)).snapshot(own = false)?.name)

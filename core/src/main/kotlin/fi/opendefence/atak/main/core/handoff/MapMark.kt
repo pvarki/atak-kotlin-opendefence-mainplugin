@@ -1,6 +1,5 @@
 package fi.opendefence.atak.main.core.handoff
 
-import fi.opendefence.atak.main.core.config.ConfigText
 import fi.opendefence.atak.main.core.item.OdmainDetail
 import fi.opendefence.atak.main.core.item.isUid
 import fi.opendefence.atak.main.core.item.splitStamp
@@ -114,18 +113,18 @@ fun HandoffRegistry.offersFor(
 
 /**
  * The mark as the user saw it, to hand on, or null when its uid, type, position or time fail the contract. An optional
- * value that fails is left out, a code, a height and an error are a point's only, and a title too long for a label
+ * value that fails is left out, a code, a height and an error are a point's only, and a title too long for a name
  * goes without its placing stamp. It is this device's [own] only when this device placed it, as its own marks record:
  * its owner and parent are the sender's word.
  */
 fun MapMark.snapshot(own: Boolean): Snapshot? {
     val observation = OdmainDetail.decodeObservation(detail)
-    val owner = observation?.owner
+    val owner = observation?.owner?.takeIf(Snapshot::isText)
     val count = observation?.count
     val rest = title?.let { splitStamp(it).second }
     // An air mark's count before its name, `3× `, may make it too long: the count travels on its own.
     val bare = rest?.takeIf { count != null && titleCount(it) == count }?.let(::withoutCount)
-    val name = title?.takeIf(ConfigText::isLabel) ?: rest?.takeIf(ConfigText::isLabel) ?: bare?.takeIf(ConfigText::isLabel)
+    val name = title?.takeIf(Snapshot::isText) ?: rest?.takeIf(Snapshot::isText) ?: bare?.takeIf(Snapshot::isText)
     return try {
         Snapshot(
             uid = uid,

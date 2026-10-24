@@ -73,7 +73,8 @@ mark no longer uses.
 | `t`       | no       | placed: when the mark was placed, epoch seconds, ASCII digits (see below)                            |
 
 Receivers ignore unknown attributes and reject the whole detail if a known one is malformed, if there are more than
-16 attributes, or if any value is longer than 64 characters.
+16 attributes, or if any value is longer than 64 characters. ODMain hands `o` on (`IN-ATAK.md`) only when it is a text
+by that contract's rule.
 
 `u` on a hostile, unknown or neutral mark is the unit that reported it, the report's origin: the Enemy popup has no
 Unit cell, and ODMain sets it to this device's own unit as set when the mark is placed, none while none is set. It is
@@ -81,18 +82,19 @@ set once: an edit never changes it, Edit a copy places a new report in this devi
 carries it on, someone else's mark too, to a role, to a feed or again after an edit, so a relay, a republish or a later
 change never makes it the relayer's. Earlier ODMain builds could stamp their own unit over a missing or unknown `u`
 when their own mark was saved after an Edit. A leader's Inbox counts reports by it, rolled up to the leader's
-sub-units; one from outside the leader's unit, with a unit the leader's ORBAT does not know, or without `u` counts under
-Others. It is the sender's word, as `o` is: it steers those counts and the Inbox's "seen by", never trust. An ORBAT id
-names a unit within one setup, and setups do not share them: a unit added in the admin pane, from a template or alone,
-gets a random id, `u` and eight of `0-9a-z`; Start over and Import keep the id of a unit whose designation path is the
-same in the list they replace and give every other a random one; and a TAK server holds one operation: a publish keeps
-each id that the setup the phone took from that server, or the newest there, has, and gives every other unit, such as
-one with a built-in id like `k-j1` or one from another server's setup, the id of the newest one's unit with the same
-designation path, else a random one; an admin's draft takes the ids of the setup in use by designation path in the same
-way. Only phones without a setup use the built-in ids, so their reports count under Others once a setup with ids of its
-own is in use. A setup published by an earlier ODMain keeps the ids it has, built-in ones too, as marks carry them: two
-such setups can share ids, and a report from the other's unit then counts as this setup's unit of that id. On a friend's
-mark `u` is the unit the mark belongs to, picked in the Friendly popup.
+sub-units; one from outside the leader's unit, with a unit the leader's ORBAT does not know, without `u`, or from the
+leader's eleventh or a later sub-unit counts under Others. It is the sender's word, as `o` is: it steers those counts
+and the Inbox's "seen by", never trust. An ORBAT id names a unit within one setup, and setups do not share them: a unit
+added in the admin pane, from a template or alone, gets a random id, `u` and eight of `0-9a-z`; Start over and Import
+keep the id of a unit whose designation path is the same in the list they replace and give every other a random one; and
+a TAK server holds one operation: a publish keeps each id that the setup the phone took from that server, or the newest
+there, has, and gives every other unit, such as one with a built-in id like `k-j1` or one from another server's setup,
+the id of the newest one's unit with the same designation path, else a random one; an admin's draft takes the ids of the
+setup in use by designation path in the same way. Only phones without a setup use the built-in ids, so their reports
+count under Others once a setup with ids of its own is in use. A setup published by an earlier ODMain keeps the ids it
+has, built-in ones too, as marks carry them: two such setups can share ids, and a report from the other's unit then
+counts as this setup's unit of that id. On a friend's mark `u` is the unit the mark belongs to, picked in the Friendly
+popup.
 
 `r` (unrelated to `req`'s `r`, its topic) is set only on the copy ODMain sends straight to the phones holding an ATAK
 role, and names every role the mark went to, of `HQ`, `Team Lead`, `Forward Observer`, `RTO`, `Sniper`, `Medic` and
@@ -147,9 +149,10 @@ it. A family plugin's topics travel in that plugin's own CoT detail, never in `<
 
 ## TAK feed change notices (`t-x-m-c`), read only
 
-ODMain reads TAK Server's feed change notice in ATAK's process, only from a configured server, as a display hint: it
-labels Inbox rows with their feed, confirms this device's own feed sends, and names who changed or removed my marks. It
-never alerts by itself: only an item arriving on the map, or a mark of mine leaving it, can alert, and the notice
+ODMain reads TAK Server's feed change notice in ATAK's process, only from a configured server, as a hint: it
+labels Inbox rows with their feed, confirms this device's own feed sends, names who changed or removed my marks, and
+makes a feed on the open feed list one of this device's feeds for a day, read early, so the feed's own items may then
+alert as those of its other feeds do. It never alerts by itself: only an item arriving on the map, or a mark of mine leaving it, can alert, and the notice
 decides whether that offers a silent banner (new in a feed, or my mark changed or removed by another device). A forged
 notice can at most turn such an arrival or removal into a banner, or show my own send as confirmed. It never grants
 trust or editing, and never creates, moves or deletes anything. It is read with an allow-list:

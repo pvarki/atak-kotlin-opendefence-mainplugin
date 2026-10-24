@@ -165,15 +165,34 @@ class OriginsTest : InboxFixture() {
     }
 
     @Test
-    fun `the sheet shows the first ten sub-units, then my unit and Others, in three or four columns`() {
+    fun `the first ten sub-units have a cell, and a later one's reports count under Others`() {
+        val battalion =
+            Orbat.parse(
+                (
+                    listOf("p|1P|10031000161211000000|") + (1..12).map { "c$it|${it}K|10031000151211000000|p" } +
+                        "c11-j1|1J|10031000141211000000|c11"
+                ).joinToString("\n"),
+            )
+        assertEquals(12, battalion.children("p").size)
+        report("tenth", "c10")
+        report("eleventh", "c11-j1", east = 100.0)
+        report("twelfth", "c12", east = 200.0)
+        val picture = picture(battalion, "p")!!
+        val cells = battalion.children("p").take(Picture.MAX_SUB_UNITS) + battalion.unit("p") + null
+        assertEquals(cells, picture.cells.map { it.unit })
+        assertEquals("c10", picture.origins["tenth"])
+        assertNull(picture.origins.getValue("eleventh"))
+        assertNull(picture.origins.getValue("twelfth"))
+        assertEquals(2, picture.cells.last().count)
+        assertEquals(4, picture.columns, "twelve")
+    }
+
+    @Test
+    fun `the grid has three or four columns`() {
         val units = company.units.take(13)
         val mine = company.unit("k")!!
         val cells = units.map { Cell(it, 0, false, null) } + Cell(mine, 1, false, 1L) + Cell(null, 2, true, 1L)
-        val many = Picture(mine, cells, emptyMap())
-        assertEquals(units.take(Picture.MAX_SUB_UNITS) + mine + null, many.shown.map { it.unit })
-        assertEquals(4, many.columns, "twelve")
         val few = Picture(mine, cells.takeLast(3), emptyMap())
-        assertEquals(few.cells, few.shown)
         assertEquals(3, few.columns, "three")
         assertEquals(3, picture()!!.columns, "a company's nine")
         assertEquals(4, picture(unit = "k-j1")!!.columns, "a platoon's seven")

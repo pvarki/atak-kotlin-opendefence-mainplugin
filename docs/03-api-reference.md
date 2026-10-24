@@ -45,18 +45,19 @@ a DISCOVER, and never log a token.
 
 ## Grammars
 
-| Name      | Value                                                                                          |
-| --------- | ---------------------------------------------------------------------------------------------- |
-| provider  | `[a-z][a-z0-9_]*(\.[a-z0-9_]+){2,}`, at most 48 characters, e.g. your package name             |
-| topic     | `[a-z][a-z0-9-]{0,15}`                                                                         |
-| label     | 1–24 characters, with no `\|`, control or format characters                                    |
-| uid       | the CoT uid grammar, `[A-Za-z0-9._:-]{1,64}`                                                   |
-| token     | 32 lower-case hex characters from a cryptographic random source, e.g. a UUIDv4 without dashes  |
-| call      | a token, new for every hand-off and every tap on a bar button                                  |
-| ver       | `[0-9.+]{1,16}`, e.g. `1.0.0+261016`                                                           |
-| bar label | 1–12 characters of the Basic Multilingual Plane, so no emoji, by the contract's bar label rule |
-| icon      | provider, or provider and further `.`-separated `[a-z0-9_]+` parts; at most 64 characters      |
-| count     | `0`–`99` in ASCII digits, no leading zero                                                      |
+| Name      | Value                                                                                                                                         |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| provider  | `[a-z][a-z0-9_]*(\.[a-z0-9_]+){2,}`, at most 48 characters, e.g. your package name                                                            |
+| topic     | `[a-z][a-z0-9-]{0,15}`                                                                                                                        |
+| label     | 1–24 characters, with no `\|`, control or format characters                                                                                   |
+| uid       | the CoT uid grammar, `[A-Za-z0-9._:-]{1,64}`                                                                                                  |
+| token     | 32 lower-case hex characters from a cryptographic random source, e.g. a UUIDv4 without dashes                                                 |
+| call      | a token, new for every hand-off and every tap on a bar button                                                                                 |
+| ver       | `[0-9.+]{1,16}`, e.g. `1.0.0+261016`                                                                                                          |
+| text      | 1–24 characters of the Basic Multilingual Plane, by the contract's text rule: nothing that hides, breaks a line or draws blank, and not blank |
+| bar label | a text of 1–12 characters                                                                                                                     |
+| icon      | provider, or provider and further `.`-separated `[a-z0-9_]+` parts; at most 64 characters                                                     |
+| count     | `0`–`99` in ASCII digits, no leading zero                                                                                                     |
 
 ## Messages
 
@@ -124,22 +125,22 @@ comes without `where=send`.
 
 ODMain sends it only after the user taps your entry. Act only on one with your own `provider` and `key`.
 
-| Extra                     | Required | Value                                                                                                                                 |
-| ------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `v`                       | yes      | the version of the offer it answers                                                                                                   |
-| `call`                    | yes      | call, new for every hand-off                                                                                                          |
-| `provider`, `topic`       | yes      | from your offer                                                                                                                       |
-| `key`                     | yes      | your `key`                                                                                                                            |
-| `uid`                     | yes      | the item's uid                                                                                                                        |
-| `type`                    | yes      | its CoT type, `[a-z](-[A-Za-z0-9]+)*`, e.g. `a-h-G-U-C-I`                                                                             |
-| `sidc`                    | no       | its 20-digit APP-6D code                                                                                                              |
-| `name`                    | no       | its name, a label                                                                                                                     |
-| `lat`, `lon`              | yes      | WGS 84 decimal degrees with 6 places, `-90`–`90` and `-180`–`180`                                                                     |
-| `hae`                     | no       | height above the ellipsoid, metres with 1 place, `-100000`–`100000`                                                                   |
-| `ce`                      | no       | circular error, metres with 1 place, `0`–`100000`                                                                                     |
-| `time`                    | yes      | when the item was observed, epoch milliseconds, never later than when ATAK took it in; an edit keeps it                               |
-| `own`                     | yes      | `1` if ODMain placed it on this device, else `0`; a hint, not proof                                                                   |
-| `owner`, `unit`, `n`, `a` | no       | the mark's owner callsign (a label), ORBAT unit (`[A-Za-z0-9._-]{1,32}`), count (`1`–`999`) and activity (`mov`, `sta`, `dig`, `fir`) |
+| Extra                     | Required | Value                                                                                                                                |
+| ------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `v`                       | yes      | the version of the offer it answers                                                                                                  |
+| `call`                    | yes      | call, new for every hand-off                                                                                                         |
+| `provider`, `topic`       | yes      | from your offer                                                                                                                      |
+| `key`                     | yes      | your `key`                                                                                                                           |
+| `uid`                     | yes      | the item's uid                                                                                                                       |
+| `type`                    | yes      | its CoT type, `[a-z](-[A-Za-z0-9]+)*`, e.g. `a-h-G-U-C-I`                                                                            |
+| `sidc`                    | no       | its 20-digit APP-6D code                                                                                                             |
+| `name`                    | no       | its name, a text                                                                                                                     |
+| `lat`, `lon`              | yes      | WGS 84 decimal degrees with 6 places, `-90`–`90` and `-180`–`180`                                                                    |
+| `hae`                     | no       | height above the ellipsoid, metres with 1 place, `-100000`–`100000`                                                                  |
+| `ce`                      | no       | circular error, metres with 1 place, `0`–`100000`                                                                                    |
+| `time`                    | yes      | when the item was observed, epoch milliseconds, never later than when ATAK took it in; an edit keeps it                              |
+| `own`                     | yes      | `1` if ODMain placed it on this device, else `0`; a hint, not proof                                                                  |
+| `owner`, `unit`, `n`, `a` | no       | the mark's owner callsign (a text), ORBAT unit (`[A-Za-z0-9._-]{1,32}`), count (`1`–`999`) and activity (`mov`, `sta`, `dig`, `fir`) |
 
 It is the item as the user saw it at the tap. ODMain hands an item it reads no identity from, such as most `b-m-p-…`
 points, a drawing, a range and bearing line or a route, only to a `where=send` offer with `any=1`. For an item that is

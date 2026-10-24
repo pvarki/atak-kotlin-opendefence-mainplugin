@@ -36,9 +36,11 @@ data class ContentChange(
 )
 
 /**
- * TAK Server's feed change notice, a `t-x-m-c` CoT, as ODMain reads it: the feed's name, who made the
- * change, and each item's change. A display hint only: it labels Inbox rows and confirms my own sends, and never alerts,
- * grants trust or editing, creates, moves or deletes anything. Any group member can probably forge one.
+ * TAK Server's feed change notice, a `t-x-m-c` CoT, as ODMain reads it: the feed's name, who made the change, and each
+ * item's change. A hint only: it labels Inbox rows, confirms my own sends, and makes a feed on the open feed list one of
+ * my feeds for a day, read early (`MyFeeds.noticed`), so that feed's own items may then alert as my feeds' do. It never
+ * alerts by itself, and never grants trust or editing, creates, moves or deletes anything. Any group member can
+ * probably forge one.
  */
 data class FeedChange(
     val feed: String,

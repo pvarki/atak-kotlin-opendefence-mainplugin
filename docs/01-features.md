@@ -54,8 +54,9 @@ nav_order: 2
 - **Inbox** on the toolbar and the thumb bar, with a badge, showing:
   - arrivals banded by distance, close and near;
   - Reported by your unit: a leader's fresh enemy reports by who first reported them, however they reached the phone,
-    the leader's own included: one count per sub-unit, one for the leader's unit itself, as its HQ (1K HQ), and one
-    for others. Each count opens its reports, each naming the person who reported it and their unit;
+    the leader's own included: one count per sub-unit, the first 10, one for the leader's unit itself, as its HQ (1K
+    HQ), and one for others, a later sub-unit's reports among them. Each count opens its reports, each naming the person
+    who reported it and their unit;
   - a New strip;
   - Received and All received, by original author, CASEVAC requests included;
   - For you;
@@ -141,7 +142,8 @@ nav_order: 2
 
 ## Planned
 
-- **Inbox posts:** family plugins put their own rows in the Inbox. The API is specified but not built yet.
+- **Inbox posts:** family plugins put their own rows in the Inbox, and urgent ones alert as Requests for me. The API
+  is specified; the receiver is not built yet, so the Alerts sheet offers no Requests for me.
 - **Unit from Deploy App:** Deploy App sets each user's unit.
 - **Toolbar per role:** each role gets its own toolbar from Deploy App.
 - **Drone video** on the map.

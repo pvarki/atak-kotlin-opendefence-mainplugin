@@ -101,6 +101,7 @@ data class Snapshot(
     val type: String,
     /** The 20-digit APP-6D code from `<__milicon>`. */
     val sidc: String? = null,
+    /** Its name, a text ([isText]). */
     val name: String? = null,
     val lat: Double,
     val lon: Double,
@@ -112,7 +113,7 @@ data class Snapshot(
     val time: Long,
     /** Whether this device placed it. */
     val own: Boolean,
-    /** The callsign of who keeps it, from a validated `__odmain` detail. */
+    /** The callsign of who keeps it, from a validated `__odmain` detail, a text ([isText]). */
     val owner: String? = null,
     /** The ORBAT unit, from a validated `__odmain` detail. */
     val unit: String? = null,
@@ -123,18 +124,24 @@ data class Snapshot(
         require(isUid(uid)) { "not a uid" }
         require(type.length <= HandoffApi.MAX_VALUE && TYPE.matches(type)) { "not a CoT type" }
         require(sidc == null || isCode(sidc)) { "not a code" }
-        require(name == null || ConfigText.isLabel(name)) { "not a name" }
+        require(name == null || isText(name)) { "not a name" }
         // Range checks also refuse NaN and the infinities.
         require(lat in -90.0..90.0 && lon in -180.0..180.0) { "not a position" }
         require(hae == null || isHeight(hae)) { "height out of range" }
         require(ce == null || isError(ce)) { "error out of range" }
         require(time >= 0) { "not a time" }
-        require(owner == null || ConfigText.isLabel(owner)) { "owner is a callsign" }
+        require(owner == null || isText(owner)) { "owner is a callsign" }
         require(unit == null || ConfigText.isId(unit)) { "unit is an ORBAT id" }
         require(count == null || count in 1..999) { "count out of range" }
     }
 
     internal companion object {
+        /**
+         * A name or an owner a provider may copy into its own header: [NetText.isText], 1 to [ConfigText.MAX_LABEL]
+         * characters, so nothing that draws blank, breaks a line or hides, as the Inbox shows it.
+         */
+        fun isText(text: String): Boolean = NetText.isText(text, ConfigText.MAX_LABEL)
+
         private const val SIDC_LENGTH = 20
         private const val MAX_METRES = 100_000.0
         private val TYPE = Regex("[a-z](-[A-Za-z0-9]+)*")

@@ -47,8 +47,8 @@ data class Ground(
         }
 
         /**
-         * The ground of my unit [myUnitId] in [orbat]: my unit's area is its own drawn areas of operations, else the
-         * reach around every Friendly item of it and the units under it; each sub-unit's ground likewise.
+         * The ground of my unit [myUnitId] in [orbat]: my unit's area is its own drawn areas of operations and the
+         * reach around every Friendly item of it and the units under it ([UnitArea]); each sub-unit's ground likewise.
          */
         fun of(
             items: List<Friendly>,

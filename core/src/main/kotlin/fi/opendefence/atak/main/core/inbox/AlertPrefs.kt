@@ -17,23 +17,31 @@ enum class Delivery(
     LIST("list"),
 }
 
-/** The Alerts sheet's categories, top first, each with its local key, its default and the gate's level. */
+/** The Alerts sheet's categories, top first, each with its local key and its default. */
 enum class Category(
     internal val key: String,
     val default: Delivery,
-    val level: Level,
 ) {
-    CLOSE("close", Delivery.BUZZ, Level.CLOSE),
-    REQUESTS("requests", Delivery.BUZZ, Level.URGENT),
+    CLOSE("close", Delivery.BUZZ),
+
+    /** An urgent post that needs me ([Level.URGENT]). */
+    REQUESTS("requests", Delivery.BUZZ),
 
     /** Enemy near me, or in my unit's area. */
-    NEAR("near", Delivery.BANNER, Level.NEAR),
+    NEAR("near", Delivery.BANNER),
 
     /** My marks changed or removed by someone else. */
-    MY_MARKS("my_marks", Delivery.BANNER, Level.MY_MARK),
+    MY_MARKS("my_marks", Delivery.BANNER),
 
     /** What came directly, in no feed, once its wait for a notice is over; the sheet lists it below the feeds. */
-    DIRECT("direct", Delivery.BANNER, Level.FEED),
+    DIRECT("direct", Delivery.BANNER),
+    ;
+
+    companion object {
+        /** The categories the Alerts sheet offers, top first: Requests only once a source in [sources] can post. */
+        fun offered(sources: Map<String, Source> = InboxPost.SOURCES): List<Category> =
+            entries.filter { it != REQUESTS || sources.isNotEmpty() }
+    }
 }
 
 /**

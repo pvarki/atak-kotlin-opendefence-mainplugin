@@ -233,12 +233,13 @@ object Received {
 
     /**
      * [lines], newest first, under the day of the newest row of each, by the day's start, epoch milliseconds: the
-     * newest day first. `offset` is how far the phone's clock runs ahead of UTC, so the days are the phone's own.
+     * newest day first. [clock] is the phone's, spanning the rows, so each day is the phone's own at that time, across a
+     * summer-time change too.
      */
     fun days(
         lines: List<List<ReceivedRow>>,
-        offset: Long,
-    ): Map<Long, List<List<ReceivedRow>>> = lines.groupBy { TimelineHours.start(it.first().since, TimelineHours.DAY_MS, offset) }
+        clock: LocalClock,
+    ): Map<Long, List<List<ReceivedRow>>> = lines.groupBy { clock.start(it.first().since, TimelineHours.DAY_MS) }
 
     // Who sent a row, and through which feed or directly: a burst's rows share one.
     private data class Source(

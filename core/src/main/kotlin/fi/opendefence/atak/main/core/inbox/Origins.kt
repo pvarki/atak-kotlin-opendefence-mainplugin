@@ -20,19 +20,19 @@ data class Cell(
 data class Picture(
     /** My unit: its own cell holds what it reported itself, through none of its sub-units. */
     val mine: OrbatUnit,
-    /** One cell per direct sub-unit in ORBAT order, then my unit's, then Others. */
+    /**
+     * One cell per direct sub-unit in ORBAT order, the first [MAX_SUB_UNITS] only, so a battalion stays readable; then
+     * my unit's, then Others.
+     */
     val cells: List<Cell>,
     /** Each counted report's cell, by key: a sub-unit's id, my unit's, or null for Others. */
     val origins: Map<String, String?>,
 ) {
-    /** The cells the sheet shows: the first [MAX_SUB_UNITS] sub-units, then my unit's and Others, so a battalion stays readable. */
-    val shown: List<Cell> get() = cells.dropLast(2).take(MAX_SUB_UNITS) + cells.takeLast(2)
-
-    /** The grid's columns for [shown]: four, or three where that leaves fewer empty places in its last row. */
-    val columns: Int get() = if (gaps(shown.size, 3) < gaps(shown.size, 4)) 3 else 4
+    /** The grid's columns for [cells]: four, or three where that leaves fewer empty places in its last row. */
+    val columns: Int get() = if (gaps(cells.size, 3) < gaps(cells.size, 4)) 3 else 4
 
     /** The grid's rows of [columns]. */
-    val rows: Int get() = (shown.size + columns - 1) / columns
+    val rows: Int get() = (cells.size + columns - 1) / columns
 
     /**
      * Whether each cell puts its count beside its name, on one line: on a phone [turned] on its side, where more than
@@ -67,8 +67,9 @@ data class Picture(
  * The enemy picture by who first reported each report: the ORBAT unit its `__odmain` `u` names, set by the device that
  * placed it to its own unit and kept through edits and every copy, rolled up to my direct sub-units. A report counts
  * for the sub-unit it was made in or under, however it reached this device; one made in my unit but in none of its
- * sub-units, for my unit itself; one from outside my unit, from a unit my ORBAT does not know, or with no unit, under
- * Others. The unit is the sender's word, as the owner is: it steers counts, never trust.
+ * sub-units, for my unit itself; one from outside my unit, from a unit my ORBAT does not know, with no unit, or from my
+ * eleventh or a later sub-unit, which has no cell, under Others. The unit is the sender's word, as the owner is: it
+ * steers counts, never trust.
  */
 object Origins {
     /**
@@ -84,9 +85,17 @@ object Origins {
         val mine = orbat.unit(myUnitId) ?: return null
         val children = orbat.children(mine.id).ifEmpty { return null }
         val counted = reports.filter(::counts)
-        val origins = counted.associate { it.key to origin(it.sighting.reporterUnit, mine, children, orbat) }
+        val listed = children.take(Picture.MAX_SUB_UNITS)
+        val cellIds = listed.mapTo(HashSet()) { it.id } + mine.id
+        val origins =
+            counted.associate {
+                it.key to
+                    origin(it.sighting.reporterUnit, mine, children, orbat)?.takeIf { id ->
+                        id in cellIds
+                    }
+            }
         val cells =
-            (children + mine + null).map { unit ->
+            (listed + mine + null).map { unit ->
                 val held = counted.filter { origins[it.key] == unit?.id }
                 Cell(unit, held.size, held.any { it.unread }, held.maxOfOrNull { it.time })
             }

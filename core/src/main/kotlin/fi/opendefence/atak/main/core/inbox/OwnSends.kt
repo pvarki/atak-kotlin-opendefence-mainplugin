@@ -16,7 +16,8 @@ enum class Origin {
 }
 
 /**
- * What makes a copy of a mark mine: its uid is in the [sent] set, and it is the echo of my own send on the map. ATAK
+ * What makes a copy of a mark mine: its uid is in the [sent] set or one of my marks ([mine]), which hold more than
+ * [SentSet]'s cap, and it is the echo of my own send on the map. ATAK
  * puts a mark I send on my map at once, so a copy within [window] of my send is its echo. A later copy is someone
  * else's only when ATAK imported it from the network, or the Inbox already holds the mark: ATAK's own editors refresh
  * a mark on this device too (its colour, type, echelon or a vertex), and that is never someone else's report. When the
@@ -25,6 +26,8 @@ enum class Origin {
  */
 class OwnSends(
     private val sent: SentSet,
+    /** Whether a uid is one of my marks. */
+    private val mine: (String) -> Boolean = { false },
     private val window: Long = WINDOW_MS,
 ) {
     private val at = LinkedHashMap<String, Long>()
@@ -52,7 +55,7 @@ class OwnSends(
         held: Boolean,
         fromMap: Boolean = false,
     ): Origin {
-        if (uid !in sent) return Origin.THEIRS
+        if (uid !in sent && !mine(uid)) return Origin.THEIRS
         if (fromMap || echo(uid, now)) return Origin.MINE
         return if (imported || held) Origin.THEIRS else Origin.LOCAL
     }

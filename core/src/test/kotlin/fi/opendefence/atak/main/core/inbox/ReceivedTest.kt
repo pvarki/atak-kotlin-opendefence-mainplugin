@@ -426,9 +426,30 @@ class ReceivedTest {
                     item("before", since = midnight - day - 1, parent = null),
                 ),
             )
-        val days = Received.days(Received.lines(rows, emptySet()), offset)
+        val days = Received.days(Received.lines(rows, emptySet()), LocalClock({ offset }, midnight - 2 * day, midnight))
         assertEquals(listOf(midnight, midnight - day, midnight - 2 * day), days.keys.toList())
         assertEquals(listOf("yesterday", "yesterday-2"), days.getValue(midnight - day).map { it.single().key })
+    }
+
+    @Test
+    fun `lines stand under the day they fell on, across a summer-time change`() {
+        val hour = 60 * minute
+        val day = 24 * hour
+        val change = TimelineHours.start(t0, day, 0) + 1 * hour // the clock goes from 2 h to 3 h ahead of UTC
+        val clock = LocalClock({ if (it < change) 2 * hour else 3 * hour }, change - 2 * day, change + day)
+        val lastNight = change - 1 * hour - 2 * hour // midnight before the change, at 2 h
+        val rows =
+            rows(
+                listOf(
+                    item("after", since = change + 30 * minute),
+                    item("before-midnight", since = lastNight - 30 * minute, parent = null),
+                    item("after-midnight", since = lastNight + 30 * minute, parent = hq),
+                ),
+            )
+        val days = Received.days(Received.lines(rows, emptySet()), clock)
+        assertEquals(listOf(lastNight, lastNight - day), days.keys.toList())
+        assertEquals(listOf("after", "after-midnight"), days.getValue(lastNight).map { it.single().key })
+        assertEquals(listOf("before-midnight"), days.getValue(lastNight - day).map { it.single().key })
     }
 
     @Test

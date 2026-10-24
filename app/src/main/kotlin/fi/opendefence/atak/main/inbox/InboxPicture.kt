@@ -66,7 +66,7 @@ internal class InboxPicture(
         val screen = MapView.getMapView()?.resources?.configuration
         val oneLine = picture.oneLine(turned = screen != null && screen.screenWidthDp > screen.smallestScreenWidthDp)
         val cells =
-            picture.shown.map { cell ->
+            picture.cells.map { cell ->
                 val open = { sector(cell, picture, orbat) }
                 val tint = if (cell.count > 0) Look.RED else Look.MUTED
                 val name = picture.name(cell) ?: context.getString(R.string.inbox_others)

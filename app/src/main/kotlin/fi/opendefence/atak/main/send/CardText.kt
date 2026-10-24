@@ -104,6 +104,16 @@ internal fun clock(epochMs: Long): String =
         String.format(Locale.ROOT, "%02d:%02d", get(Calendar.HOUR_OF_DAY), get(Calendar.MINUTE))
     }
 
+/**
+ * The locale dates are written in: the phone's own where it speaks the language ODMain's words are in, else that
+ * language, so an sv-FI phone, which gets ODMain's English, never gets Swedish dates among them.
+ */
+internal fun wordsLocale(context: Context): Locale {
+    val language = if (context.resources.getBoolean(R.bool.labels_in_finnish)) "fi" else "en"
+    val phone = Locale.getDefault()
+    return if (phone.language == language) phone else Locale.forLanguageTag(language)
+}
+
 /** How far the phone's clock runs ahead of UTC at [epochMs], in milliseconds, summer time included. */
 internal fun clockOffset(epochMs: Long): Long =
     Calendar.getInstance().run {
