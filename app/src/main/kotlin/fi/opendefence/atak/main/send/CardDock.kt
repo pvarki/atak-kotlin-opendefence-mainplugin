@@ -19,6 +19,7 @@ import fi.opendefence.atak.main.R
 import fi.opendefence.atak.main.config.Settings
 import fi.opendefence.atak.main.core.PluginLog
 import fi.opendefence.atak.main.core.inbox.Point
+import fi.opendefence.atak.main.core.item.MetaKeys
 import fi.opendefence.atak.main.core.item.Remarks
 import fi.opendefence.atak.main.core.item.titleOf
 import fi.opendefence.atak.main.core.send.Access
@@ -524,7 +525,9 @@ internal class CardDock(
 
     // The mark as the map shows it while it is there, else as it was last seen.
     private fun shown(uid: String): Shown {
-        engine.find(uid)?.let { names[uid] = Shown(titleOf(it.title), it.getMetaString(MILSYM, null), Remarks.oneLine(it.remarks)) }
+        engine.find(uid)?.let {
+            names[uid] = Shown(titleOf(it.title), it.getMetaString(MetaKeys.MILSYM, null), Remarks.oneLine(it.remarks))
+        }
         return names[uid] ?: Shown(titleOf(null), null, "")
     }
 
@@ -535,7 +538,6 @@ internal class CardDock(
         const val TITLE_SP = 15f
         const val SMALL_SP = 13f
         const val FAINT = 0.35f
-        const val MILSYM = "milsym"
         const val TEXT = Color.WHITE
     }
 }

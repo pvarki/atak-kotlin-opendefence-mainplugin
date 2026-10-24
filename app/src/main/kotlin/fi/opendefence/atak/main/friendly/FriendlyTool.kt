@@ -3,9 +3,9 @@ package fi.opendefence.atak.main.friendly
 import android.content.Context
 import fi.opendefence.atak.main.R
 import fi.opendefence.atak.main.config.Settings
+import fi.opendefence.atak.main.core.palette.Favourite
 import fi.opendefence.atak.main.core.symbol.Identity
 import fi.opendefence.atak.main.marker.DrawMode
-import fi.opendefence.atak.main.marker.Favourite
 import fi.opendefence.atak.main.marker.FireEditor
 import fi.opendefence.atak.main.marker.MarkerEngine
 import fi.opendefence.atak.main.marker.MarkerTool

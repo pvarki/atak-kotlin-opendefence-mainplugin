@@ -138,7 +138,31 @@ enum class Graphic(
     /** The APP-6D symbol, or null for a plain line. */
     fun symbol(identity: Identity): MilSymbol? = if (set == null || entity == null) null else MilSymbol(identity, set, entity)
 
+    /**
+     * What it is called without a typed name: [short] and, on our [own] side, its [unit]'s label, e.g. `OP 1R/1J`, so
+     * the map shows whose it is. The enemy's position is not my unit's.
+     */
+    fun name(
+        unit: String?,
+        own: Boolean,
+    ): String = if (own) listOfNotNull(short, unit).joinToString(" ") else short
+
+    /**
+     * What ATAK writes after a [prefixed] graphic's abbreviation: the typed [name], else, on our [own] side, its [unit]'s
+     * label, else nothing; null for the rest, which carry their whole name.
+     */
+    fun designation(
+        name: String?,
+        unit: String?,
+        own: Boolean,
+    ): String? = if (prefixed) (name ?: unit?.takeIf { own }).orEmpty() else null
+
     companion object {
+        /** A firing area's name: its position's after `TULIALUE`, as on a Finnish map. */
+        fun firingAreaName(position: String): String = "$FIRING_AREA $position"
+
+        private const val FIRING_AREA = "TULIALUE"
+
         /** Whether ODMain draws [entity] of the control measures as a point: a position point, not a line or area. */
         internal fun isPoint(entity: String): Boolean =
             entries.any {

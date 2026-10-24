@@ -7,6 +7,7 @@ import com.atakmap.coremap.maps.coords.GeoPoint
 import fi.opendefence.atak.main.R
 import fi.opendefence.atak.main.core.item.ItemFacts
 import fi.opendefence.atak.main.core.item.MarkReader
+import fi.opendefence.atak.main.core.item.MetaKeys
 import fi.opendefence.atak.main.core.item.splitStamp
 import fi.opendefence.atak.main.core.send.Access
 import fi.opendefence.atak.main.core.send.MarkKind
@@ -99,12 +100,14 @@ internal class MarkEdit(
     ) {
         val item = engine.find(uid) ?: return
         val old = item.title?.let { splitStamp(it).second }
-        if (name != null && old != null && item.getMetaString(DESIGNATION, null) == old) item.setMetaString(DESIGNATION, name)
+        if (name != null && old != null && item.getMetaString(MetaKeys.DESIGNATION, null) == old) {
+            item.setMetaString(MetaKeys.DESIGNATION, name)
+        }
         (name ?: old)?.let { item.title = it }
         item.remarks = remarks
         // ATAK drops a graphic's control point, an axis's width, when its code changes: it is put back as it was.
         val control = MILSYM_CP.filter(item::hasMetaValue).associateWith { item.getMetaDouble(it, Double.NaN) }
-        item.getMetaString(MILSYM, null)?.let { MarkReader.withStatus(it, state) }?.let { item.setMetaString(MILSYM, it) }
+        item.getMetaString(MetaKeys.MILSYM, null)?.let { MarkReader.withStatus(it, state) }?.let { item.setMetaString(MetaKeys.MILSYM, it) }
         control.forEach { (k, v) -> item.setMetaDouble(k, v) }
         if (!republish(uid)) {
             engine.persist(uid)
@@ -131,10 +134,5 @@ internal class MarkEdit(
         engine.republish(uid)
         mine.change { it.sending(uid, feed, System.currentTimeMillis()) }
         return true
-    }
-
-    private companion object {
-        const val MILSYM = "milsym"
-        const val DESIGNATION = "milsym.modifier.T"
     }
 }

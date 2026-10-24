@@ -27,12 +27,14 @@ import fi.opendefence.atak.main.core.fire.axisBack
 import fi.opendefence.atak.main.core.fire.normal
 import fi.opendefence.atak.main.core.fire.supportByFire
 import fi.opendefence.atak.main.core.item.Activity
+import fi.opendefence.atak.main.core.item.MarkDraft
 import fi.opendefence.atak.main.core.item.MarkUnit
 import fi.opendefence.atak.main.core.item.Remarks
 import fi.opendefence.atak.main.core.item.Speed
 import fi.opendefence.atak.main.core.item.isMarkName
 import fi.opendefence.atak.main.core.item.parseMgrs
 import fi.opendefence.atak.main.core.orbat.OrbatUnit
+import fi.opendefence.atak.main.core.palette.Favourite
 import fi.opendefence.atak.main.core.relevance.bearingDegrees
 import fi.opendefence.atak.main.core.symbol.Catalogue
 import fi.opendefence.atak.main.core.symbol.Equipment
@@ -45,7 +47,6 @@ import fi.opendefence.atak.main.core.symbol.Modifier
 import fi.opendefence.atak.main.core.symbol.SectorModifier
 import fi.opendefence.atak.main.core.symbol.Sizing
 import fi.opendefence.atak.main.core.symbol.Status
-import fi.opendefence.atak.main.core.symbol.SymbolSet
 import fi.opendefence.atak.main.core.symbol.countOf
 import java.util.Locale
 
@@ -81,11 +82,12 @@ internal class MarkerPopup(
 
     private var kind: Kind = Kind.UNIT
 
-    private val last = tool.lastMade(tool.startIdentity())
-    private var favourite: Favourite? = last?.favourite
-    private var symbol = last?.symbol ?: MilSymbol(tool.startIdentity(), SymbolSet.LAND_UNIT, "000000")
-    private var equipment: Equipment? = last?.equipment
-    private var ownType: String? = last?.ownType
+    // What the mark is: its symbol, the type picked and its equipment.
+    private var draft = tool.lastMade(tool.startIdentity()) ?: MarkDraft.plain(tool.startIdentity())
+    private val symbol: MilSymbol get() = draft.symbol
+    private val favourite: Favourite? get() = draft.favourite
+    private val equipment: Equipment? get() = draft.equipment
+    private val ownType: String? get() = draft.ownType
     private var typedAt: GeoPoint? = null
     private var typedMgrs = ""
 
@@ -100,7 +102,7 @@ internal class MarkerPopup(
 
     // The unit picked for the mark, an ORBAT unit being its own; MarkUnit makes it the unit the mark is filed under, as
     // the popup last showed it, so Place files what the cell said. The owner is me by default.
-    private var pickedUnit: String? = last?.favourite?.unit
+    private var pickedUnit: String? = draft.favourite?.unit
     private var owning = MarkUnit(null, asks = false)
     private val unitId: String? get() = owning.unit?.id
     private var owner: String? = engine.myCallsign()?.takeIf(::isMarkName)
@@ -142,12 +144,11 @@ internal class MarkerPopup(
         val orbat = tool.orbat()
         val unit = orbat.units.firstOrNull { it.markUid == edit.uid }
         kind = Kind.UNIT
-        symbol = f.symbol ?: symbol.copy(identity = edit.identity)
+        val read = f.symbol ?: symbol.copy(identity = edit.identity)
         graphicStatus = f.status ?: Status.PRESENT
         spot = f.colour
-        favourite = Favourite(symbol.type, unit?.let(orbat::label) ?: f.name ?: labels.identity(symbol.identity), edit.uid, unit?.id)
-        equipment = Equipment.entries.firstOrNull { it.type == f.equipmentType && it in Equipment.forSymbol(symbol) }
-        ownType = f.equipmentType.takeIf { equipment == null }
+        val type = Favourite(read.type, unit?.let(orbat::label) ?: f.name ?: labels.identity(read.identity), edit.uid, unit?.id)
+        draft = MarkDraft.of(read, type, f.equipmentType)
         activity = f.observation?.activity
         keptUnit = f.observation?.unit
         // Without the Unit cell, a copy is a new report of mine, in my unit; with it, the copy keeps the mark's unit.
@@ -398,7 +399,7 @@ internal class MarkerPopup(
                 defaultName(),
                 edit.uid,
                 name.ifEmpty { null },
-                equipment?.type ?: ownType,
+                draft.equipmentType,
                 heading,
                 speed,
                 owner,
@@ -418,13 +419,13 @@ internal class MarkerPopup(
         placedAt = CoordinatedTime.currentTimeMillis()
         dtg = engine.dtg(placedAt)
         editing = null
-        favourite = favourite?.copy(uid = null, unit = null)
+        draft = draft.asCopy()
         render()
     }
 
     private fun setStatus(status: Status) =
         set {
-            if (kind.catalogue != null) graphicStatus = status else symbol = symbol.copy(status = status)
+            if (kind.catalogue != null) graphicStatus = status else draft = draft.copy(symbol = symbol.copy(status = status))
         }
 
     /** Modifiers, the symbol and its equipment. */
@@ -570,14 +571,10 @@ internal class MarkerPopup(
      * What a mark is called without a typed name. A position is named by its abbreviation and its unit, e.g.
      * `OP 1R/1J`, so the map shows whose it is; anything else by [label].
      */
-    private fun defaultName(): String {
-        if (kind.catalogue == null) return label()
-        if (!own()) return graphic.short // the enemy's position is not my unit's
-        return listOfNotNull(graphic.short, unitLabel()).joinToString(" ")
-    }
+    private fun defaultName(): String = if (kind.catalogue == null) label() else graphic.name(unitLabel(), own())
 
     /** Whether the mark is our own side's: only then does it carry the unit's name, colours and follow-ups. */
-    private fun own(): Boolean = symbol.identity == Identity.FRIEND
+    private fun own(): Boolean = draft.own
 
     /** The colour [item] is drawn in: a patrol's chosen colour, the side's colour, or null for friendly blue. */
     private fun ink(item: Graphic): Int? = if (own()) colour.takeIf { item.coloured } else labels.lineColour(symbol.identity)
@@ -609,17 +606,7 @@ internal class MarkerPopup(
      * built-in type shows in the user's language; for [data], the recents, it keeps its English label.
      */
     private fun label(data: Boolean = false): String =
-        equipment?.takeIf { changed() }?.let(labels::equipment)
-            ?: favourite?.let { if (data) it.label else labels.favourite(it) }
-            ?: labels.identity(symbol.identity)
-
-    /** The sector modifiers the picked type brought, which are part of what it is, e.g. refugees. */
-    private fun given(): Set<SectorModifier> = favourite?.symbol?.sectors.orEmpty()
-
-    /** The symbol picked, or the plain one. */
-    private fun base(): MilSymbol = favourite?.symbol ?: MilSymbol(symbol.identity, SymbolSet.LAND_UNIT, "000000")
-
-    private fun changed() = symbol.set != base().set || symbol.entity != base().entity
+        draft.label({ labels.equipment(it) }, { if (data) it.label else labels.favourite(it) }, { labels.identity(it) })
 
     private fun set(change: () -> Unit) {
         change()
@@ -629,14 +616,7 @@ internal class MarkerPopup(
 
     private fun setIdentity(identity: Identity) =
         set {
-            symbol = symbol.reidentified(identity, given()) // no enemy's HQ left hidden on an unknown
-            // Equipment the new identity's list lacks, a Shahed on a neutral, stays as a type written in; one that made
-            // the symbol what it is stays as it is.
-            val kit = equipment
-            if (kit != null && kit !in Equipment.forSymbol(symbol) && !changed()) {
-                ownType = kit.type
-                equipment = null
-            }
+            draft = draft.reidentified(identity) // no enemy's HQ left hidden on an unknown
             kind.catalogue?.let { if (!graphic.placeableBy(identity)) graphic = firstOf(it, identity) }
         }
 
@@ -655,13 +635,9 @@ internal class MarkerPopup(
 
     private fun take(picked: Favourite) =
         set {
-            val given = given() // what the type picked before brought
-            favourite = picked
             picked.unit?.let { pickedUnit = it } // an ORBAT unit is its own unit
             // A type keeps the size and modifiers already set, where offered for it; an ORBAT unit brings its own.
-            symbol = symbol.retyped(picked.symbol, given)
-            equipment = null
-            ownType = null
+            draft = draft.took(picked)
         }
 
     /** The mark's unit, picked a level at a time; where the cell asked for mine, the one picked is my unit from now on. */
@@ -718,7 +694,7 @@ internal class MarkerPopup(
             val quick =
                 (listOf(null) + (1..QUICK_COUNTS)).map { n ->
                     val kind = if (n == symbol.count) Look.Kind.STRONG else Look.Kind.PLAIN
-                    look.chip(n?.toString() ?: NONE, { done { symbol = symbol.copy(count = n) } }, kind)
+                    look.chip(n?.toString() ?: NONE, { done { draft = draft.copy(symbol = symbol.copy(count = n)) } }, kind)
                 }
             val typed = if ((symbol.count ?: 0) > QUICK_COUNTS) Look.Kind.STRONG else Look.Kind.PLAIN
             quick +
@@ -732,7 +708,7 @@ internal class MarkerPopup(
         look.ask(context.getString(R.string.count_own), symbol.count?.toString().orEmpty(), digits = true) { text ->
             val count = countOf(text)
             val ok = text.isEmpty() || count != null
-            if (ok) set { symbol = symbol.copy(count = count) } else toast(R.string.bad_count)
+            if (ok) set { draft = draft.copy(symbol = symbol.copy(count = count)) } else toast(R.string.bad_count)
             ok
         }
 
@@ -742,7 +718,7 @@ internal class MarkerPopup(
             labels.sizes.map { echelon ->
                 val sized = symbol.copy(echelon = echelon)
                 look.tile(sized.sidc, labels.sizeName(echelon), SIZE_ICON_DP, selected = echelon == symbol.echelon) {
-                    done { symbol = sized }
+                    done { draft = draft.copy(symbol = sized) }
                 }
             }
         }
@@ -756,13 +732,7 @@ internal class MarkerPopup(
                 options.map { option ->
                     val kind = if (option == equipment && ownType == null) Look.Kind.STRONG else Look.Kind.PLAIN
                     look.chip(option?.let(labels::equipment) ?: "—", {
-                        done {
-                            symbol =
-                                option?.applyTo(symbol)
-                                    ?: if (changed()) base().copy(identity = symbol.identity, status = symbol.status) else symbol
-                            equipment = option
-                            ownType = null
-                        }
+                        done { draft = draft.equipped(option) }
                     }, kind)
                 }
             val own =
@@ -808,16 +778,10 @@ internal class MarkerPopup(
      */
     private fun toggle(modifier: Modifier) =
         set {
-            symbol = symbol.toggled(modifier)
-            val picked = favourite
-            if (editing == null && picked != null && picked.unit == null && !symbol.isOf(picked.symbol)) {
-                val type = symbol.type.copy(sectors = symbol.sectors intersect picked.symbol.sectors)
-                favourite = tool
-                    .favourites(symbol.identity)
-                    .filter { symbol.isOf(it.symbol) }
-                    .maxByOrNull { it.symbol.sectors.size }
-                    ?: Favourite(type, tableSymbol(type.sidc)?.fullName?.takeIf(::isMarkName) ?: labels.identity(symbol.identity))
-            }
+            draft =
+                draft.toggled(modifier, placing = editing == null, { tool.favourites(symbol.identity) }) { type ->
+                    tableSymbol(type.sidc)?.fullName?.takeIf(::isMarkName) ?: labels.identity(type.identity)
+                }
         }
 
     private fun askMgrs() =
@@ -848,16 +812,9 @@ internal class MarkerPopup(
     /** The equipment type written in, for what the list does not have. */
     private fun askType() =
         look.ask(context.getString(R.string.equipment_own), ownType.orEmpty()) { text ->
-            val ok = text.isEmpty() || isMarkName(text)
-            if (ok) {
-                set {
-                    ownType = text.ifEmpty { null }
-                    if (ownType != null) equipment = null
-                }
-            } else {
-                toast(R.string.bad_name)
-            }
-            ok
+            val typed = draft.typed(text)
+            if (typed != null) set { draft = typed } else toast(R.string.bad_name)
+            typed != null
         }
 
     /** A sheet with one field, Cancel and OK; [accept] says whether the text is good enough to close it. */
@@ -872,7 +829,7 @@ internal class MarkerPopup(
                 defaultName(),
                 favourite?.uid ?: engine.newUid(),
                 name.ifEmpty { null },
-                equipment?.type ?: ownType,
+                draft.equipmentType,
                 heading, // an edit's copy keeps where it faced, its own point its colour
                 speed,
                 owner = owner,
@@ -883,7 +840,7 @@ internal class MarkerPopup(
                 placed = placedAt,
             )
         // Recents keep the type and its size, in English, and none of what was set for this sighting alone.
-        val placed = { tool.placed(symbol.remembered(given()), label(data = true), equipment, ownType, favourite?.unit) }
+        val placed = { tool.placed(draft.remembered, label(data = true), equipment, ownType, favourite?.unit) }
         val typed = typedAt
         if (typed != null) {
             engine.place(mark, typed)
@@ -958,7 +915,7 @@ internal class MarkerPopup(
                         item.supportByFire -> reshaped(line) { supportByFire(it, ahead(line)) }
                         else -> line
                     }
-                val designation = if (item.prefixed) (name ?: unit?.takeIf { own }).orEmpty() else null
+                val designation = item.designation(name, unit, own)
                 val identity = this.symbol.identity
                 val control = if (item.axis) reshaped(line) { listOf(axisBack(it)) }.single() else null
                 engine.placeShape(
@@ -1002,7 +959,7 @@ internal class MarkerPopup(
         unit: String? = unitId,
         colour: Int? = null,
     ) {
-        val label = "$AREA $name"
+        val label = Graphic.firingAreaName(name)
         engine.placeShape(
             MarkShape(
                 set.outline,
@@ -1032,7 +989,7 @@ internal class MarkerPopup(
     ) {
         val unit = units.firstOrNull() ?: return
         val name = tool.orbat().label(unit)
-        val label = "${Graphic.FIGHTING_POSITION.short} $name"
+        val label = Graphic.FIGHTING_POSITION.name(name, own = true)
         val style = lineStyle(Graphic.FIGHTING_POSITION)
         tool.pen.start(closed = false, prompt = context.getString(R.string.pen_prompt_unit, name)) { points ->
             tool.fire.start(points, ahead(points)) { set ->
@@ -1079,7 +1036,7 @@ internal class MarkerPopup(
         setId: String,
     ) {
         val symbol = Graphic.GATHERING_POINT.symbol(Identity.FRIEND) ?: return
-        val label = listOfNotNull(Graphic.GATHERING_POINT.short, unit).joinToString(" ")
+        val label = Graphic.GATHERING_POINT.name(unit, own = true)
         tool.drawMode.start(symbol.sidc, airborne = false, speeds = false, prompt = R.string.prompt_gathering) { at, heading, _ ->
             engine.place(
                 Mark(
@@ -1145,7 +1102,6 @@ internal class MarkerPopup(
                 Color.rgb(0x30, 0xB0, 0xC7),
                 Color.WHITE,
             )
-        const val AREA = "TULIALUE" // a firing area's name before its position's, as on a Finnish map
         const val QUARTER = 90.0
         const val RECENT_SHOWN = 4
         const val GRAPHIC_COLUMNS = 3

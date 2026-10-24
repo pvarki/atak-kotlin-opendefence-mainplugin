@@ -12,6 +12,7 @@ import fi.opendefence.atak.main.R
 import fi.opendefence.atak.main.config.Settings
 import fi.opendefence.atak.main.core.inbox.Author
 import fi.opendefence.atak.main.core.inbox.AuthorFacts
+import fi.opendefence.atak.main.core.item.MetaKeys
 import fi.opendefence.atak.main.core.item.OdmainDetail
 import fi.opendefence.atak.main.core.relevance.Age
 import fi.opendefence.atak.main.core.relevance.AgeUnit
@@ -101,11 +102,11 @@ internal class Summaries(
         val lifetime = lifetimeMs(settings?.staleHours() ?: return)
         for ((mark, label) in labels()) {
             val type = mark.type.orEmpty()
-            val seen = mark.getMetaString(SEEN, null)?.toLongOrNull()
-            val since = Summary.since(seen, mark.getMetaLong(UPDATED, 0L).takeIf { it > 0 })
+            val seen = mark.getMetaString(MetaKeys.SEEN, null)?.toLongOrNull()
+            val since = Summary.since(seen, mark.getMetaLong(MetaKeys.UPDATED, 0L).takeIf { it > 0 })
             val state = freshness(type, since, now, lifetime)
             val status = status(mark.uid)
-            val roles = mark.getMetaString(ROLES, null)?.let(OdmainDetail::decodeRoles).orEmpty()
+            val roles = mark.getMetaString(MetaKeys.ROLES, null)?.let(OdmainDetail::decodeRoles).orEmpty()
             val first = (status as? LabelStatus.InFeed)?.feed?.takeUnless { mine(mark.uid) }?.let { adder(it, mark.uid) }
             val facts = authorFacts(mark, mine(mark.uid), status is LabelStatus.InFeed, first)
             val line = Summary.of(status, state, type, Author.of(facts).byName, Author.sender(facts), roles, Author.adder(facts))
@@ -179,21 +180,15 @@ internal class Summaries(
         MapView
             .getMapView()
             ?.rootGroup
-            ?.deepFindItems(KIND, OBSERVATION)
+            ?.deepFindItems(MetaKeys.KIND, OdmainDetail.OBSERVATION)
             .orEmpty()
             .mapNotNull { item ->
-                val plain = !item.hasMetaValue(MILSYM)
+                val plain = !item.hasMetaValue(MetaKeys.MILSYM)
                 val label = item as? Marker ?: (item as? DrawingShape)?.takeIf { it.isClosed && plain }?.shapeMarker
                 label?.let { item to it }
             }
 
     private companion object {
-        const val KIND = "odmain.k"
-        const val OBSERVATION = "obs"
-        const val SEEN = "odmain.local.seen"
-        const val ROLES = "odmain.local.roles" // the roles its copy was sent to, as OdmainDetailHandler stored them
-        const val UPDATED = "lastUpdateTime" // ATAK's own: when it took the mark in
-        const val MILSYM = "milsym" // an APP-6D graphic's symbol
         const val PERIOD_MS = 30_000L
         const val SOON_MS = 500L
         const val SEP = " · "
@@ -212,14 +207,14 @@ internal fun authorFacts(
     fromFeed: Boolean,
     firstAdder: String? = null,
 ): AuthorFacts {
-    val parent = item.getMetaString(PARENT_UID, null)
+    val parent = item.getMetaString(MetaKeys.AUTHOR, null)
     return AuthorFacts(
         point = item is PointMapItem,
         mine = mine,
         fromFeed = fromFeed,
-        owner = item.getMetaString(OWNER, null),
+        owner = item.getMetaString(MetaKeys.OWNER, null),
         parentUid = parent,
-        parentCallsign = item.getMetaString(PARENT_CALLSIGN, null),
+        parentCallsign = item.getMetaString(MetaKeys.AUTHOR_CALLSIGN, null),
         firstAdder = firstAdder,
         contacts = listOfNotNull(parent, firstAdder).mapNotNull { uid -> contactName(uid)?.let { uid to it } }.toMap(),
     )
@@ -232,10 +227,6 @@ private fun contactName(uid: String): String? =
     } else {
         Contacts.getInstance()?.getContactByUuid(uid)?.name
     }
-
-private const val OWNER = "odmain.o"
-private const val PARENT_UID = "parent_uid" // ATAK's author
-private const val PARENT_CALLSIGN = "parent_callsign"
 
 /** Amber: NOT SENT, on the card and as a mark's whole map label, Local as a map label, and what asks for a look. */
 internal val AGING = Color.rgb(0xFF, 0xCC, 0x00)

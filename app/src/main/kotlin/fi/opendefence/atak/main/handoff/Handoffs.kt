@@ -32,6 +32,7 @@ import fi.opendefence.atak.main.core.handoff.offersFor
 import fi.opendefence.atak.main.core.handoff.refusesUid
 import fi.opendefence.atak.main.core.handoff.sendable
 import fi.opendefence.atak.main.core.handoff.snapshot
+import fi.opendefence.atak.main.core.item.MetaKeys
 import fi.opendefence.atak.main.core.relevance.Summary
 import fi.opendefence.atak.main.marker.MapDock
 import fi.opendefence.atak.main.marker.MarkerEngine
@@ -286,8 +287,8 @@ internal class Handoffs(
         return MapMark(
             uid = uid,
             type = item.type.orEmpty(),
-            how = item.getMetaString("how", null),
-            sidc = item.getMetaString("milsym", null),
+            how = item.getMetaString(MetaKeys.HOW, null),
+            sidc = item.getMetaString(MetaKeys.MILSYM, null),
             title = item.title,
             lat = point?.latitude ?: Double.NaN,
             lon = point?.longitude ?: Double.NaN,
@@ -295,18 +296,19 @@ internal class Handoffs(
             ce = point?.ce,
             // When it was seen, as its map label counts it: ODMain's detail's placing time, else when it was sent, never
             // after ATAK took it in; else when ATAK last took an update.
-            time = Summary.since(item.getMetaString(SEEN, null)?.toLongOrNull(), item.getMetaLong(UPDATED, 0L).takeIf { it > 0 }) ?: 0L,
+            time =
+                Summary.since(
+                    item.getMetaString(MetaKeys.SEEN, null)?.toLongOrNull(),
+                    item.getMetaLong(MetaKeys.UPDATED, 0L).takeIf { it > 0 },
+                ) ?: 0L,
             point = marker != null,
             contact = uid == MapView.getDeviceUid() || Contacts.getInstance().getContactByUuid(uid) != null,
-            detail = DETAIL_KEYS.mapNotNull { key -> item.getMetaString("odmain.$key", null)?.let { key to it } }.toMap(),
+            detail = MetaKeys.observation { item.getMetaString(it, null) },
         )
     }
 
     private companion object {
         const val NOTICE_MS = 4_000L
         const val DIDNT_OPEN_MS = 8_000L
-        const val SEEN = "odmain.local.seen"
-        const val UPDATED = "lastUpdateTime" // ATAK's own
-        val DETAIL_KEYS = listOf("v", "k", "n", "a", "h", "o", "u")
     }
 }

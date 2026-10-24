@@ -61,8 +61,16 @@ object OdmainDetail {
      * read apart from the mark like [ROLES], so one outside [decodePlaced]'s window is dropped alone.
      */
     const val PLACED = "t"
+
+    /** `k` of a mark's own detail: an observation. */
+    const val OBSERVATION = "obs"
+
+    /**
+     * The attributes an observation carries for the mark itself, all that [encode] writes and [decodeObservation] reads:
+     * version, kind, count, activity, heading, owner and unit. [ROLES] and [PLACED] are read apart.
+     */
+    val OBSERVATION_KEYS: List<String> = listOf("v", "k", "n", "a", "h", "o", "u")
     private const val VERSION = "1"
-    private const val OBSERVATION = "obs"
     private const val REQUEST = "req"
     private const val ANSWER = "ans"
     private const val MAX_ATTRIBUTES = 16

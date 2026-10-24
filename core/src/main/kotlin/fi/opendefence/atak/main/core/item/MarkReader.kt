@@ -46,40 +46,32 @@ data class MarkFill(
 
 /** Reads an item's metadata into the popup's state (Edit fills the same popup from the mark). It never throws. */
 object MarkReader {
-    private const val MILSYM = "milsym"
     private const val MODIFIER = "milsym.modifier."
     private const val COUNT = MODIFIER + UnitModifiers.COUNT
     private const val INFO = MODIFIER + UnitModifiers.INFO
     private const val TYPE = MODIFIER + UnitModifiers.TYPE
     private const val DIRECTION = "milsym.modifier.Q"
     private const val ICON = "iconsetpath"
-    private const val ODMAIN = "odmain."
-    private val ODMAIN_KEYS = listOf("v", "k", "n", "a", "h", "o", "u")
     private val SPOT = Regex("COT_MAPPING_SPOTMAP/b-m-p-s-m/(-?[0-9]{1,10})")
     private val DEGREES = Regex("[0-9]{1,3}")
     private val CODE = Regex("[0-9]{20}")
     private const val STATUS = 6 // the code's status digit
 
     /** The metadata keys [read] uses: `:app` copies only these. */
-    val KEYS: List<String> = listOf(MILSYM, COUNT, INFO, TYPE, DIRECTION, ICON) + ODMAIN_KEYS.map { ODMAIN + it }
+    val KEYS: List<String> = listOf(MetaKeys.MILSYM, COUNT, INFO, TYPE, DIRECTION, ICON) + MetaKeys.OBSERVATION
 
     fun read(facts: ItemFacts): MarkFill {
         val metas = facts.metas
         val (stamp, rest) = facts.title?.let(::splitStamp) ?: (null to null)
         val (dtg, text) = Remarks.split(facts.remarks)
-        val observation =
-            ODMAIN_KEYS
-                .mapNotNull { key -> metas[ODMAIN + key]?.let { key to it } }
-                .toMap()
-                .takeIf { it.isNotEmpty() }
-                ?.let(OdmainDetail::decodeObservation)
+        val observation = MetaKeys.observation { metas[it] }.takeIf { it.isNotEmpty() }?.let(OdmainDetail::decodeObservation)
         val direction = metas[DIRECTION]?.takeIf(DEGREES::matches)?.toInt()?.takeIf { it in 0..MAX_DEGREES }
         // A count drawn as field C, else the one `__odmain` carries: air has no C.
         val count = metas[COUNT]?.let { OdmainDetail.number(it, COUNTS) } ?: observation?.count
-        val symbol = metas[MILSYM]?.let(::parseSidc)?.let { if (it.set.sizing == Sizing.COUNT) it.copy(count = count) else it }
+        val symbol = metas[MetaKeys.MILSYM]?.let(::parseSidc)?.let { if (it.set.sizing == Sizing.COUNT) it.copy(count = count) else it }
         return MarkFill(
             symbol = symbol,
-            status = metas[MILSYM]?.takeIf(CODE::matches)?.let { code -> Status.entries.firstOrNull { it.sidc == code[STATUS] } },
+            status = metas[MetaKeys.MILSYM]?.takeIf(CODE::matches)?.let { code -> Status.entries.firstOrNull { it.sidc == code[STATUS] } },
             dtg = dtg ?: stamp,
             name = rest?.let { symbol?.untitled(it) ?: it }?.takeIf(::isMarkName),
             remarks = text,

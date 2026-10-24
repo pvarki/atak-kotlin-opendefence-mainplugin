@@ -87,4 +87,21 @@ class GraphicTest {
             assertTrue(Graphic.entries.any { it.catalogue == catalogue && it.placeableBy(Identity.HOSTILE) }, "$catalogue")
         }
     }
+
+    @Test
+    fun `a position is named by its abbreviation and, on our side, its unit`() {
+        assertEquals("OP 1R/1J", Graphic.OBSERVATION_POST.name("1R/1J", own = true))
+        assertEquals("OP", Graphic.OBSERVATION_POST.name(null, own = true), "no unit")
+        assertEquals("AS", Graphic.FIGHTING_POSITION.name("1R/1J", own = false), "the enemy's is not my unit's")
+        assertEquals("TULIALUE AS 1R/1J", Graphic.firingAreaName(Graphic.FIGHTING_POSITION.name("1R/1J", own = true)))
+    }
+
+    @Test
+    fun `a prefixed graphic's designation is its typed name, else our own unit's`() {
+        assertEquals("ALFA", Graphic.OBJECTIVE.designation("ALFA", "1J", own = true))
+        assertEquals("1J", Graphic.OBJECTIVE.designation(null, "1J", own = true))
+        assertEquals("", Graphic.OBJECTIVE.designation(null, "1J", own = false), "never my unit on the enemy's")
+        assertEquals("", Graphic.PHASE_LINE.designation(null, null, own = true))
+        assertNull(Graphic.BOUNDARY.designation("ALFA", "1J", own = true), "not prefixed: its whole name")
+    }
 }

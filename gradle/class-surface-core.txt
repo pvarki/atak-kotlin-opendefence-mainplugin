@@ -40,6 +40,8 @@ java/lang/Enum
 java/lang/Enum.<init>
 java/lang/Enum.name
 java/lang/Enum.valueOf
+java/lang/Exception
+java/lang/Exception.<init>
 java/lang/Float
 java/lang/Float.compare
 java/lang/Float.floatValue
@@ -241,6 +243,8 @@ java/util/zip/ZipEntry.isDirectory
 java/util/zip/ZipInputStream
 java/util/zip/ZipInputStream.<init>
 java/util/zip/ZipInputStream.getNextEntry
+kotlin/KotlinNothingValueException
+kotlin/KotlinNothingValueException.<init>
 kotlin/NoWhenBranchMatchedException
 kotlin/NoWhenBranchMatchedException.<init>
 kotlin/Pair

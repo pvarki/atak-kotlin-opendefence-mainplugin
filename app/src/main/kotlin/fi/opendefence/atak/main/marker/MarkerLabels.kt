@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Color
 import fi.opendefence.atak.main.R
 import fi.opendefence.atak.main.core.item.Activity
+import fi.opendefence.atak.main.core.palette.Favourite
 import fi.opendefence.atak.main.core.palette.Palette
 import fi.opendefence.atak.main.core.palette.PaletteEntry
 import fi.opendefence.atak.main.core.symbol.Echelon

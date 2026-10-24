@@ -10,10 +10,13 @@ import fi.opendefence.atak.main.core.PluginLog
 import fi.opendefence.atak.main.core.Tally
 import fi.opendefence.atak.main.core.config.AdminAnswer
 import fi.opendefence.atak.main.core.config.Capped
-import fi.opendefence.atak.main.core.config.Fit
 import fi.opendefence.atak.main.core.config.OwnProfile
+import fi.opendefence.atak.main.core.config.ProfileApi
 import fi.opendefence.atak.main.core.config.ProfileFacts
+import fi.opendefence.atak.main.core.config.ProfileFile
+import fi.opendefence.atak.main.core.config.ProfileReply
 import fi.opendefence.atak.main.core.config.Published
+import fi.opendefence.atak.main.core.config.SetupPublish
 import fi.opendefence.atak.main.core.item.isUid
 import fi.opendefence.atak.main.core.send.FeedDirectory
 import fi.opendefence.atak.main.core.send.FeedHistory
@@ -41,19 +44,20 @@ import java.net.URLEncoder
  *   Basic header on a request whose base is not https. Only review guards this.
  * - Every request: redirects off, the one-argument execute, a deadline for the whole exchange, the answer read up to
  *   a cap and aborted past it, all closed and shut down.
- * - Writes only in [publish], for an admin, to ODMain's own profile after checking it.
+ * - Writes only for [publish], for an admin, to ODMain's own profile after checking it: its [ProfileApi] operations,
+ *   which need the connection publish opens and which only [SetupPublish] calls, in its order.
  * - Reads feeds, for any user, GET only: the open feed list
  *   ([readableFeeds]), and for a feed that list gave on the bound server its change history ([feedChanges]) and
  *   whether this device subscribes to it ([isSubscribed]). :core checks the answers, which FeedAnswers reads.
  * - Synchronous: on [ServerWork]'s thread only. Nothing it sends or reads is logged, only counts; each write is, as an
- *   AUDIT line with its step, the ids and TAK's status. A listed feed's read TAK refused, and history rows naming
- *   another feed, are AUDIT-counted, at most a line a minute each.
+ *   AUDIT line with its step, the ids and TAK's status, from [SetupPublish]. A listed feed's read TAK refused, and
+ *   history rows naming another feed, are AUDIT-counted, at most a line a minute each.
  */
 internal class TakServerCalls(
     private val bound: BoundServer,
     private val work: ServerWork,
     private val log: PluginLog,
-) {
+) : ProfileApi<TakHttpClient> {
     private val tally = Tally()
 
     /** What TAK says when asked `GET /api/util/isAdmin` with this user's certificate. */
@@ -188,10 +192,10 @@ internal class TakServerCalls(
 
     /**
      * For an admin, [setup] as the newest file of ODMain's own profile on [server], the connect string of the server it
-     * was made from, while it is still the bound one: a setup made from one server's never goes to another. A fresh
-     * isAdmin first; then ODMain's profile by name, created the first time, repaired once if a field is off, and checked
-     * before any write; the upload; ODMain's own older copies deleted, by ids from the profile's own files list; and the
-     * download any phone gets, read back for the caller to confirm.
+     * was made from, while it is still the bound one: a setup made from one server's never goes to another. One
+     * connection, in [SetupPublish]'s order: a fresh isAdmin; then ODMain's profile by name, created the first time,
+     * repaired once if a field is off, and checked before any write; the upload; ODMain's own older copies deleted, by
+     * ids from the profile's own files list; and the download any phone gets, read back for the caller to confirm.
      */
     fun publish(
         setup: ByteArray,
@@ -201,11 +205,8 @@ internal class TakServerCalls(
         val target = bound.target()?.takeIf { it.connectString == server } ?: return Publish(Published.NO_SERVER)
         val client = client(target) ?: return Publish(Published.FAILED)
         return try {
-            write(client, setup, target.connectString)
-        } catch (stop: Stop) {
-            Publish(stop.outcome)
-        } catch (_: IOException) {
-            Publish(Published.FAILED)
+            val done = SetupPublish(this, client, log).run(setup)
+            Publish(done.outcome, target.connectString.takeIf { done.written }, done.readBack)
         } finally {
             client.shutdown()
         }
@@ -218,97 +219,56 @@ internal class TakServerCalls(
         val readBack: ByteArray? = null,
     )
 
-    private fun write(
+    override fun isAdmin(client: TakHttpClient): AdminAnswer = answer { askAdmin(client) } ?: AdminAnswer.UNKNOWN
+
+    override fun profile(client: TakHttpClient): ProfileReply<ProfileFacts>? =
+        answer { send(client, HttpGet(client.getUrl(PROFILE)), OwnProfile.MAX_ANSWER).read(ProfileAnswers::profile) }
+
+    override fun create(client: TakHttpClient): Int? =
+        answer { send(client, HttpPost(client.getUrl(CREATE)), OwnProfile.MAX_ANSWER).status }
+
+    override fun repair(
+        client: TakHttpClient,
+        id: Long,
+    ): Int? =
+        answer {
+            val repair =
+                HttpPut(client.getUrl(PROFILE)).apply {
+                    entity = StringEntity(OwnProfile.putBody(id), UTF_8).apply { setContentType(JSON) }
+                }
+            send(client, repair, OwnProfile.MAX_ANSWER).status
+        }
+
+    override fun upload(
         client: TakHttpClient,
         setup: ByteArray,
-        server: String,
-    ): Publish {
-        when (askAdmin(client)) {
-            AdminAnswer.ADMIN -> Unit
-            AdminAnswer.NOT_ADMIN -> return Publish(Published.NOT_ADMIN)
-            AdminAnswer.UNKNOWN -> return Publish(Published.FAILED)
+    ): ProfileReply<Long>? =
+        answer {
+            val upload = HttpPut(client.getUrl(UPLOAD)).apply { entity = ByteArrayEntity(setup).apply { setContentType(OCTET) } }
+            send(client, upload, OwnProfile.MAX_ANSWER, LONG_MS).read(ProfileAnswers::added)
         }
-        val profile = ownProfile(client)
-        val upload = HttpPut(client.getUrl(UPLOAD)).apply { entity = ByteArrayEntity(setup).apply { setContentType(OCTET) } }
-        val added = send(client, upload, OwnProfile.MAX_ANSWER, LONG_MS)
-        log.audit("setup publish: upload to profile $profile answered ${added.status}")
-        if (added.status != OK) stop(added.status)
-        // Written: phones may take it from now on, so nothing below fails the publish.
-        val newId = ProfileAnswers.added(added.body)
-        val cleaned = newId != null && deleteOlder(client, profile, newId)
-        val readBack =
-            try {
-                fetch(client).takeIf { it.status == OK }?.body
-            } catch (_: IOException) {
-                null
-            }
-        return Publish(if (cleaned) Published.LIVE else Published.LIVE_CLEANUP_PENDING, server, readBack)
-    }
 
-    // ODMain's own profile's id, read by name: created the first time, repaired once if a field is off, and checked.
-    private fun ownProfile(client: TakHttpClient): Long {
-        var reply = send(client, HttpGet(client.getUrl(PROFILE)), OwnProfile.MAX_ANSWER)
-        if (reply.status == NOT_FOUND) {
-            val created = send(client, HttpPost(client.getUrl(CREATE)), OwnProfile.MAX_ANSWER)
-            log.audit("setup publish: create profile answered ${created.status}")
-            if (created.status != OK && created.status != CREATED) stop(created.status)
-            reply = send(client, HttpGet(client.getUrl(PROFILE)), OwnProfile.MAX_ANSWER)
-            if (reply.status == NOT_FOUND) throw Stop(Published.NOT_CREATED)
-        }
-        val found = facts(reply)
-        when (OwnProfile.check(found)) {
-            Fit.OURS -> return found.id
-            Fit.FOREIGN -> throw Stop(Published.NOT_OURS)
-            Fit.REPAIR -> Unit
-        }
-        val repair =
-            HttpPut(client.getUrl(PROFILE)).apply {
-                entity =
-                    StringEntity(OwnProfile.putBody(found.id), UTF_8).apply { setContentType(JSON) }
-            }
-        val repaired = send(client, repair, OwnProfile.MAX_ANSWER)
-        log.audit("setup publish: repair profile ${found.id} answered ${repaired.status}")
-        val after = facts(send(client, HttpGet(client.getUrl(PROFILE)), OwnProfile.MAX_ANSWER))
-        val fit = OwnProfile.check(after)
-        if (repaired.status != OK) log.audit("setup publish: profile ${after.id} after the failed repair: $fit")
-        if (repaired.status != OK) stop(repaired.status)
-        if (fit != Fit.OURS || after.id != found.id) throw Stop(Published.NOT_OURS)
-        return after.id
-    }
+    override fun files(client: TakHttpClient): ProfileReply<List<ProfileFile>>? =
+        answer { send(client, HttpGet(client.getUrl(FILES)), OwnProfile.MAX_ANSWER).read(ProfileAnswers::files) }
 
-    // Deletes ODMain's own copies older than [newId], by ids from the profile's own files list; whether all went.
-    private fun deleteOlder(
+    override fun delete(
         client: TakHttpClient,
-        profile: Long,
-        newId: Long,
-    ): Boolean =
+        id: Long,
+    ): Int? = answer { send(client, HttpDelete(client.getUrl("$FILE/$id")), OwnProfile.MAX_ANSWER).status }
+
+    override fun download(client: TakHttpClient): ProfileReply<ByteArray>? = answer { fetch(client).read { it } }
+
+    // [call]'s value, or null when no answer came: the deadline aborted it, or the link failed.
+    private inline fun <T> answer(call: () -> T): T? =
         try {
-            val listed = send(client, HttpGet(client.getUrl(FILES)), OwnProfile.MAX_ANSWER)
-            val files = ProfileAnswers.files(listed.body.takeIf { listed.status == OK })
-            files != null &&
-                OwnProfile
-                    .staleFileIds(files, newId)
-                    .map { id ->
-                        val deleted = send(client, HttpDelete(client.getUrl("$FILE/$id")), OwnProfile.MAX_ANSWER)
-                        log.audit("setup publish: delete file $id of profile $profile answered ${deleted.status}")
-                        deleted.status == OK
-                    }.all { it }
+            call()
         } catch (_: IOException) {
-            false
+            null
         }
 
-    private fun facts(reply: Reply): ProfileFacts {
-        if (reply.status != OK) stop(reply.status)
-        return ProfileAnswers.profile(reply.body) ?: throw Stop(Published.FAILED)
-    }
-
-    // A refusal ends the publish: 401 or 403 means TAK does not take this user for an admin; anything else, try again.
-    private fun stop(status: Int): Nothing =
-        throw Stop(if (status == UNAUTHORIZED || status == FORBIDDEN) Published.NOT_ADMIN else Published.FAILED)
-
-    private class Stop(
-        val outcome: Published,
-    ) : Exception()
+    // The status, and [parse]'s value of a 200's body.
+    private inline fun <T> Reply.read(parse: (ByteArray?) -> T?): ProfileReply<T> =
+        ProfileReply(status, if (status == OK) parse(body) else null)
 
     private fun fetch(client: TakHttpClient): Reply {
         val uid = URLEncoder.encode(MapView.getDeviceUid().orEmpty(), UTF_8)
@@ -374,10 +334,6 @@ internal class TakServerCalls(
         const val OCTET = "application/octet-stream"
         const val JSON = "application/json"
         const val OK = 200
-        const val CREATED = 201
-        const val UNAUTHORIZED = 401
-        const val FORBIDDEN = 403
-        const val NOT_FOUND = 404
 
         // After the client's https://<host>:<ATAK's API port>/Marti.
         const val IS_ADMIN = "/api/util/isAdmin"

@@ -4,7 +4,9 @@ import android.content.Context
 import android.graphics.drawable.Drawable
 import fi.opendefence.atak.main.config.Settings
 import fi.opendefence.atak.main.core.Timings
+import fi.opendefence.atak.main.core.item.MarkDraft
 import fi.opendefence.atak.main.core.orbat.Orbat
+import fi.opendefence.atak.main.core.palette.Favourite
 import fi.opendefence.atak.main.core.palette.PaletteEntry
 import fi.opendefence.atak.main.core.palette.Recent
 import fi.opendefence.atak.main.core.symbol.Equipment
@@ -71,35 +73,16 @@ internal abstract class MarkerTool(
         unit: String?,
     ) = settings.recordUse(Recent(PaletteEntry(symbol, label), unit), equipment, ownType)
 
-    /** What was placed last for an identity: its favourite, the whole symbol with its size, and its equipment. */
-    internal data class Made(
-        val favourite: Favourite,
-        val symbol: MilSymbol,
-        val equipment: Equipment?,
-        val ownType: String?,
-    )
-
-    /** The unit mark placed last for [identity], or null before the first; positions keep their own list. */
-    internal fun lastMade(identity: Identity): Made? {
-        val recent = settings.recentMarks(identity).firstOrNull { !it.entry.symbol.isControl } ?: return null
-        val last = recent.entry
-        // An ORBAT unit comes back as itself, found by its id, so placing it again moves its one mark; in its type now.
-        val orbat = orbat()
-        val unit = orbat.unit(recent.unit)?.takeIf { picksUnits }
-        val favourite =
-            unit?.let { Favourite(it.symbol, orbat.label(it), it.markUid, it.id) }
-                ?: favourites(identity).firstOrNull { it.label == last.label && it.symbol.type == last.symbol.type }
-                ?: Favourite(last.symbol.type, last.label)
-        // An ORBAT unit keeps the size the ORBAT gives it, whatever size was last placed.
-        val symbol =
-            when {
-                unit == null -> last.symbol
-                unit.symbol.type != last.symbol.type -> unit.symbol
-                else -> last.symbol.copy(echelon = unit.symbol.echelon)
-            }
-        val equipment = settings.lastEquipment(identity)?.takeIf { it in Equipment.forSymbol(symbol) }
-        return Made(favourite, symbol, equipment, settings.lastOwnType(identity))
-    }
+    /** The unit mark placed last for [identity], or null before the first ([MarkDraft.last]). */
+    internal fun lastMade(identity: Identity): MarkDraft? =
+        MarkDraft.last(
+            settings.recentMarks(identity),
+            orbat(),
+            picksUnits,
+            { favourites(identity) },
+            settings.lastEquipment(identity),
+            settings.lastOwnType(identity),
+        )
 
     fun stop() {
         popup?.dismiss()

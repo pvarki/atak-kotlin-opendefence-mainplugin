@@ -7,6 +7,7 @@ import fi.opendefence.atak.main.core.send.Roles
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 
 class OdmainDetailTest {
@@ -30,6 +31,14 @@ class OdmainDetailTest {
                 assertEquals(it, OdmainDetail.decodeObservation(OdmainDetail.encode(it)))
             }
         }
+    }
+
+    @Test
+    fun `the observation keys are exactly what encode writes and decode reads`() {
+        val encoded = OdmainDetail.encode(full)
+        assertEquals(OdmainDetail.OBSERVATION_KEYS, encoded.keys.toList())
+        OdmainDetail.OBSERVATION_KEYS.forEach { assertNotEquals(full, OdmainDetail.decodeObservation(encoded - it), it) }
+        assertEquals(OdmainDetail.OBSERVATION, encoded["k"])
     }
 
     @Test

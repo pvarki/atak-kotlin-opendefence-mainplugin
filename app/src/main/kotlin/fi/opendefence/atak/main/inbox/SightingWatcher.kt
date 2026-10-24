@@ -42,6 +42,7 @@ import fi.opendefence.atak.main.core.inbox.Sighting
 import fi.opendefence.atak.main.core.inbox.Situation
 import fi.opendefence.atak.main.core.inbox.Standing
 import fi.opendefence.atak.main.core.item.ImportFrom
+import fi.opendefence.atak.main.core.item.MetaKeys
 import fi.opendefence.atak.main.core.item.Observation
 import fi.opendefence.atak.main.core.item.OdmainDetail
 import fi.opendefence.atak.main.core.orbat.Orbat
@@ -169,7 +170,7 @@ internal class SightingWatcher(
                 // put-back of a mark the seen log holds, what Data Sync fetched after offline time, and marks from the
                 // network not found to be a device's go on.
                 val type = item.type.orEmpty()
-                val mark = imported && uid !in notMarks && Incoming.isMark(type, item.getMetaString(HOW, null))
+                val mark = imported && uid !in notMarks && Incoming.isMark(type, item.getMetaString(MetaKeys.HOW, null))
                 val back = restored && uid in logged
                 if (uid !in known && !back && (removed || !(catchUp || mark || Sighting.isCandidate(type)))) return
                 MapView.getMapView()?.post(
@@ -338,7 +339,7 @@ internal class SightingWatcher(
             var result = feeds.tagged(uid, now)
             if (result == Change.IGNORED && item != null) {
                 // Taken in just now, it is live; on the map since before, it was copied or caught up: quiet.
-                val fresh = now - item.getMetaLong(UPDATED, 0L) in 0 until FeedInbox.PENDING_MS
+                val fresh = now - item.getMetaLong(MetaKeys.UPDATED, 0L) in 0 until FeedInbox.PENDING_MS
                 result = read(item, now, mine = false)?.let { feeds.seen(it, item.remarks, true, !fresh, now, facts(item)) } ?: result
             }
             changes[uid] = result
@@ -374,7 +375,7 @@ internal class SightingWatcher(
         val self = MapView.getMapView()?.selfMarker ?: return null
         val point = self.point ?: return null
         if (!point.isValid || (point.latitude == 0.0 && point.longitude == 0.0)) return null
-        return Fix(point.latitude, point.longitude, SystemClock.elapsedRealtime(), noGps = self.getMetaString(HOW, null) == NO_GPS)
+        return Fix(point.latitude, point.longitude, SystemClock.elapsedRealtime(), noGps = self.getMetaString(MetaKeys.HOW, null) == NO_GPS)
     }
 
     // A copy from an event: [imported] when ATAK took it in from the network, [catchUp] when Data Sync fetched it,
@@ -433,7 +434,7 @@ internal class SightingWatcher(
         val at = CoordinatedTime.currentTimeMillis()
         val change = feeds.seen(s, item.remarks, false, catchUp, now, facts(item))
         // Timed only once the feeds hold it, so a copy they refuse is never a first copy again.
-        if (first && uid in feeds) item.getMetaString(SENT, null)?.toLongOrNull()?.let { timings.arrived(s.identity, it, at) }
+        if (first && uid in feeds) item.getMetaString(MetaKeys.SENT, null)?.toLongOrNull()?.let { timings.arrived(s.identity, it, at) }
         if (after(mapOf(uid to change), feed = true)) listener?.changed()
     }
 
@@ -459,7 +460,7 @@ internal class SightingWatcher(
     // Whether [item] is a mark someone placed ([Incoming]), not a device's position: ATAK's contacts tell, and a device
     // found goes into [notMarks], so its next positions stop on the event thread.
     private fun isMark(item: MapItem): Boolean {
-        if (!Incoming.isMark(item.type.orEmpty(), item.getMetaString(HOW, null))) return false
+        if (!Incoming.isMark(item.type.orEmpty(), item.getMetaString(MetaKeys.HOW, null))) return false
         if (Contacts.getInstance()?.getContactByUuid(item.uid) == null) return true
         notMarks.add(item.uid)
         return false
@@ -558,9 +559,9 @@ internal class SightingWatcher(
         val uid = item.uid ?: return null
         val type = item.type ?: return null
         val points = points(item) ?: return null
-        val sidc = item.getMetaString(MILSYM, null)
+        val sidc = item.getMetaString(MetaKeys.MILSYM, null)
         val detail = detail(item)
-        val updated = item.getMetaLong(UPDATED, 0L).takeIf { it > 0 }
+        val updated = item.getMetaLong(MetaKeys.UPDATED, 0L).takeIf { it > 0 }
         val received = if (fromMap) updated ?: now else now
         return Sighting(
             uid = uid,
@@ -570,7 +571,7 @@ internal class SightingWatcher(
             points = points,
             closed = closed(item),
             // When its sender saw it, as ODMain's detail recorded it; else when ATAK took it in.
-            observedAt = item.getMetaString(SEEN, null)?.toLongOrNull() ?: updated ?: received,
+            observedAt = item.getMetaString(MetaKeys.SEEN, null)?.toLongOrNull() ?: updated ?: received,
             receivedAt = received,
             status = Sighting.statusOf(sidc),
             count = detail?.count,
@@ -587,17 +588,16 @@ internal class SightingWatcher(
         item: MapItem,
         type: String,
     ): Friendly? {
-        if (!item.hasMetaValue(ODMAIN + "u")) return null
+        if (!item.hasMetaValue(MetaKeys.UNIT)) return null
         val unit = detail(item)?.unit ?: return null
-        val sidc = item.getMetaString(MILSYM, null)
+        val sidc = item.getMetaString(MetaKeys.MILSYM, null)
         if (!Ground.isFriendly(Identity.fromCotType(type, sidc))) return null
         val points = points(item) ?: return null
         return Friendly(unit, Shape(points, closed(item)), Ground.isAreaOfOperations(sidc))
     }
 
     // ODMain's detail as OdmainDetailHandler stored it, decoded again through `:core`'s allow-list.
-    private fun detail(item: MapItem): Observation? =
-        OdmainDetail.decodeObservation(DETAIL_KEYS.mapNotNull { k -> item.getMetaString(ODMAIN + k, null)?.let { k to it } }.toMap())
+    private fun detail(item: MapItem): Observation? = OdmainDetail.decodeObservation(MetaKeys.observation { item.getMetaString(it, null) })
 
     private fun closed(item: MapItem) = item is MapShape && (item.style and Polyline.STYLE_CLOSED_MASK) != 0
 
@@ -631,13 +631,6 @@ internal class SightingWatcher(
         const val TICK_MS = 15_000L
         val EVENTS = listOf(MapEvent.ITEM_ADDED, MapEvent.ITEM_REFRESH, MapEvent.ITEM_IMPORTED, MapEvent.ITEM_REMOVED)
 
-        const val MILSYM = "milsym"
-        const val ODMAIN = "odmain."
-        const val SEEN = "odmain.local.seen"
-        const val SENT = "odmain.local.sent" // its CoT time, as OdmainDetailHandler stored it
-        const val UPDATED = "lastUpdateTime" // ATAK's own
-        const val HOW = "how"
         const val NO_GPS = "h-e" // ATAK's self marker, placed by hand or kept since GPS was lost
-        val DETAIL_KEYS = listOf("v", "k", "n", "a", "h", "o", "u")
     }
 }

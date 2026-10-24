@@ -48,8 +48,8 @@ from the unreleased harness branch.
 - Do not copy: the ATAK SDK samples (SDK licence section 6), the GPL-3.0 atak-civ examples, or XVoice build files.
 - Tripwire: `git grep -nE '^import (androidx?|dalvik|com\.atak|com\.atakmap|gov\.tak)\.' -- core/` prints nothing.
 - TAK server calls: `server/TakServerCalls` alone, through its one scan exception: constant paths, the bound
-  ssl server, writes only in Publish. The setup comes only from TAK's `odmain-setup` tool profile, never from ATAK's
-  preferences; template files fill an admin's draft only.
+  ssl server, writes only in `publish`, in the order `:core`'s `SetupPublish` keeps and tests. The setup comes only
+  from TAK's `odmain-setup` tool profile, never from ATAK's preferences; template files fill an admin's draft only.
 - ODMain never reads another plugin's files or databases: not Data Sync's `tools/datasync/` or
   `Databases/datasync2.sqlite`, nor any other plugin's directory. No scan rule can enforce this, so review does.
 - Fires stay out: a provider plugin owns fire procedures through the hand-off (`contract/IN-ATAK.md`), and the

@@ -34,7 +34,6 @@ import com.atakmap.coremap.maps.time.CoordinatedTime
 import com.atakmap.map.elevation.ElevationManager
 import com.atakmap.map.elevation.ElevationSource
 import com.atakmap.math.PointD
-import fi.opendefence.atak.main.OdmainDetailHandler
 import fi.opendefence.atak.main.R
 import fi.opendefence.atak.main.config.Settings
 import fi.opendefence.atak.main.core.PluginLog
@@ -43,6 +42,7 @@ import fi.opendefence.atak.main.core.fire.Grid
 import fi.opendefence.atak.main.core.fire.Plane
 import fi.opendefence.atak.main.core.inbox.Point
 import fi.opendefence.atak.main.core.item.Activity
+import fi.opendefence.atak.main.core.item.MetaKeys
 import fi.opendefence.atak.main.core.item.Observation
 import fi.opendefence.atak.main.core.item.OdmainDetail
 import fi.opendefence.atak.main.core.item.Remarks
@@ -192,7 +192,7 @@ internal class MarkerEngine(
         val held = find(mark.uid)
         val previous = (held as? PointMapItem)?.point?.let { Point(it.latitude, it.longitude) }?.takeIf { it.valid }
         onSent?.invoke(mark.uid)
-        CotMapComponent.getInternalDispatcher().dispatch(event(mark, at, authored = held?.hasMetaValue(PARENT_UID) != true))
+        CotMapComponent.getInternalDispatcher().dispatch(event(mark, at, authored = held?.hasMetaValue(MetaKeys.AUTHOR) != true))
         log.info("mark placed")
         onPlaced?.invoke(Placing(mark.uid, setId, MarkKind.POINT, mark.symbol.identity, previous, mark.symbol))
     }
@@ -216,8 +216,8 @@ internal class MarkerEngine(
         // ATAK's default fill is opaque white. A plain outline, a firing area, is left clear: its seen ground fills it.
         drawing.fillColor = if (shape.symbol == null) Color.TRANSPARENT else tint(shape.colour ?: FRIENDLY)
         shape.symbol?.let { symbol ->
-            drawing.setMetaString("milsym", symbol.sidc)
-            drawing.setMetaString("milsym.modifier.T", shape.designation ?: shape.name ?: shape.label) // shown on the graphic
+            drawing.setMetaString(MetaKeys.MILSYM, symbol.sidc)
+            drawing.setMetaString(MetaKeys.DESIGNATION, shape.designation ?: shape.name ?: shape.label) // shown on the graphic
         }
         shape.control?.let { at ->
             MILSYM_CP.zip(listOf(at.latitude, at.longitude, at.altitude)).forEach { (k, v) -> drawing.setMetaDouble(k, v) }
@@ -226,8 +226,8 @@ internal class MarkerEngine(
         drawing.remarks = shape.remarks
         if (shape.symbol == null && !shape.closed) drawing.toggleMetaData("labels_on", true) // a plain line's name along it
         val observation = Observation(owner = shape.owner, unit = shape.unit)
-        OdmainDetail.encode(observation).forEach { (k, v) -> drawing.setMetaString("odmain.$k", v) }
-        drawing.setMetaString(OdmainDetailHandler.PLACED, OdmainDetail.encodePlaced(shape.placed))
+        OdmainDetail.encode(observation).forEach { (k, v) -> drawing.setMetaString(MetaKeys.ODMAIN + k, v) }
+        drawing.setMetaString(MetaKeys.PLACED, OdmainDetail.encodePlaced(shape.placed))
         ATAKUtilities.setAuthorInformation(drawing) // this device, as ATAK's own drawing tools stamp a new shape
         // ponytail: ATAK draws the APP-6D graphic on its next camera move, here and on receivers; until then the outline.
         val event = CotEventFactory.createCotEvent(drawing)
@@ -257,8 +257,8 @@ internal class MarkerEngine(
         route.setRouteMethod(Route.RouteMethod.Walking.name)
         route.setMetaBoolean("archive", true)
         route.remarks = remarks
-        OdmainDetail.encode(Observation(owner = owner, unit = unit)).forEach { (k, v) -> route.setMetaString("odmain.$k", v) }
-        route.setMetaString(OdmainDetailHandler.PLACED, OdmainDetail.encodePlaced(placed))
+        OdmainDetail.encode(Observation(owner = owner, unit = unit)).forEach { (k, v) -> route.setMetaString(MetaKeys.ODMAIN + k, v) }
+        route.setMetaString(MetaKeys.PLACED, OdmainDetail.encodePlaced(placed))
         ATAKUtilities.setAuthorInformation(route) // this device, as ATAK's own route tool stamps a new route
         onSent?.invoke(uid)
         RouteMapReceiver.getInstance().routeGroup.addItem(route)
@@ -316,7 +316,7 @@ internal class MarkerEngine(
         val item = find(uid) ?: return false
         val event = CotEventFactory.createCotEvent(item) ?: return false
         event.detail?.getFirstChildByName(0, OdmainDetail.NAME)?.setAttribute(OdmainDetail.ROLES, OdmainDetail.encodeRoles(roles))
-        val seen = item.getMetaString(OdmainDetailHandler.SEEN, null)?.toLongOrNull()
+        val seen = item.getMetaString(MetaKeys.SEEN, null)?.toLongOrNull()
         seen?.let { event.stale = CoordinatedTime(staleAt(it, event.type, staleHours())) }
         CotMapComponent.getExternalDispatcher().dispatch(event, Bundle().apply { putStringArray(TO_UIDS, to.toTypedArray()) })
         log.info("mark sent to ${to.size} phones")
@@ -536,7 +536,7 @@ internal class MarkerEngine(
         val now = CoordinatedTime()
         val placed =
             mark.placed
-                ?: find(mark.uid)?.getMetaString(OdmainDetailHandler.PLACED, null)?.let { OdmainDetail.carried(it, now.milliseconds) }
+                ?: find(mark.uid)?.getMetaString(MetaKeys.PLACED, null)?.let { OdmainDetail.carried(it, now.milliseconds) }
         val activity = mark.activity ?: mark.speed?.let { if (it.moving) Activity.MOVING else Activity.STATIONARY }
         val detail =
             CotDetail("detail").apply {
@@ -652,7 +652,6 @@ internal class MarkerEngine(
         const val TO_UIDS = "toUIDs" // ATAK's dispatch extra: the contacts it goes to
         const val DELETE = "t-x-d-d"
         const val ANY_TYPE = "a-u-G"
-        const val PARENT_UID = "parent_uid" // ATAK's meta for an item's author
         const val DEVICE_TYPE = "a-f-G" // ATAK's default deviceType
     }
 }

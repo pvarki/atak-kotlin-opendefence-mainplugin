@@ -9,9 +9,9 @@ import fi.opendefence.atak.main.R
 import fi.opendefence.atak.main.config.Settings
 import fi.opendefence.atak.main.core.orbat.Orbat
 import fi.opendefence.atak.main.core.orbat.Template
+import fi.opendefence.atak.main.core.palette.Favourite
 import fi.opendefence.atak.main.core.symbol.Echelon
 import fi.opendefence.atak.main.core.symbol.UnitType
-import fi.opendefence.atak.main.marker.Favourite
 import fi.opendefence.atak.main.marker.Look
 import fi.opendefence.atak.main.marker.MarkerLabels
 import fi.opendefence.atak.main.marker.SymbolPicker

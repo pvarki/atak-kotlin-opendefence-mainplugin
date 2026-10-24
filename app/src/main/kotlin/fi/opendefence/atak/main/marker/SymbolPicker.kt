@@ -10,26 +10,14 @@ import android.view.inputmethod.EditorInfo
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import fi.opendefence.atak.main.R
+import fi.opendefence.atak.main.core.palette.Favourite
 import fi.opendefence.atak.main.core.symbol.Echelon
 import fi.opendefence.atak.main.core.symbol.Identity
-import fi.opendefence.atak.main.core.symbol.MilSymbol
 import fi.opendefence.atak.main.core.symbol.UnitType
 import fi.opendefence.atak.main.core.symbol.fromSymbolTable
 import gov.tak.api.symbology.ShapeType
 import gov.tak.platform.symbology.SymbologyProvider
 import java.util.EnumSet
-
-/**
- * A symbol the picker offers, with its label. An ORBAT unit also has its own mark uid, so placing it again moves it,
- * and its ORBAT id; one of ODMain's unit types has its [type].
- */
-internal data class Favourite(
-    val symbol: MilSymbol,
-    val label: String,
-    val uid: String? = null,
-    val unit: String? = null,
-    val type: UnitType? = null,
-)
 
 /**
  * What tapping the marker opens: the favourites as tiles, and a search over every point symbol ATAK knows. For an
