@@ -8,7 +8,7 @@ nav_order: 4
 ODMain's in-ATAK API, version 1, for family plugins in the same ATAK. It is unreleased and may still change.
 
 This page is a summary. The contract is `contract/IN-ATAK.md` in the ODMain repo, and `:core`'s tests are its
-executable fixtures (`HandoffApiTest`, `HandoffRegistryTest`, `MapMarkTest`). If this page and the contract differ,
+executable fixtures (`HandoffApiTest`, `HandoffRegistryTest`, `MapMarkTest`, `BarApiTest`, `BarRegistryTest`). If this page and the contract differ,
 the contract wins.
 
 ## Transport
@@ -33,11 +33,11 @@ Every message carries `v`, the API version, `1` to `999` in ASCII digits with no
 Nothing on the bus identifies its sender, so assume any message may be forged. Two tokens let each side drop what it
 did not ask for:
 
-| Token   | Made by      | New           | Echoed in                                  |
-| ------- | ------------ | ------------- | ------------------------------------------ |
-| `nonce` | ODMain       | at each start | `P.HANDOFF_OFFER` and `P.HANDOFF_WITHDRAW` |
-| `key`   | the provider | at each start | `P.HANDOFF` and `P.HANDOFF.result`         |
-| `call`  | ODMain       | each hand-off | `P.HANDOFF.result`                         |
+| Token   | Made by      | New                       | Echoed in                                                                               |
+| ------- | ------------ | ------------------------- | --------------------------------------------------------------------------------------- |
+| `nonce` | ODMain       | at each start             | `P.HANDOFF_OFFER`, `P.HANDOFF_WITHDRAW`, `P.BAR_OFFER`, `P.BAR_WITHDRAW`, `P.BAR_BADGE` |
+| `key`   | the provider | at each start             | `P.HANDOFF`, `P.HANDOFF.result` and `P.BAR_TAP`                                         |
+| `call`  | ODMain       | each hand-off and bar tap | `P.HANDOFF.result`                                                                      |
 
 A token proves only that its sender reads the bus, which only code in ATAK's process can do. It never tells one plugin
 from another, so it is not a secret from them. Take a `nonce` only from the reply to your own latest PING, never from
@@ -45,15 +45,18 @@ a DISCOVER, and never log a token.
 
 ## Grammars
 
-| Name     | Value                                                                                         |
-| -------- | --------------------------------------------------------------------------------------------- |
-| provider | `[a-z][a-z0-9_]*(\.[a-z0-9_]+){2,}`, at most 48 characters, e.g. your package name            |
-| topic    | `[a-z][a-z0-9-]{0,15}`                                                                        |
-| label    | 1–24 characters, with no `\|`, control or format characters                                   |
-| uid      | the CoT uid grammar, `[A-Za-z0-9._:-]{1,64}`                                                  |
-| token    | 32 lower-case hex characters from a cryptographic random source, e.g. a UUIDv4 without dashes |
-| call     | a token, new for every hand-off                                                               |
-| ver      | `[0-9.+]{1,16}`, e.g. `1.0.0+261016`                                                          |
+| Name      | Value                                                                                          |
+| --------- | ---------------------------------------------------------------------------------------------- |
+| provider  | `[a-z][a-z0-9_]*(\.[a-z0-9_]+){2,}`, at most 48 characters, e.g. your package name             |
+| topic     | `[a-z][a-z0-9-]{0,15}`                                                                         |
+| label     | 1–24 characters, with no `\|`, control or format characters                                    |
+| uid       | the CoT uid grammar, `[A-Za-z0-9._:-]{1,64}`                                                   |
+| token     | 32 lower-case hex characters from a cryptographic random source, e.g. a UUIDv4 without dashes  |
+| call      | a token, new for every hand-off and every tap on a bar button                                  |
+| ver       | `[0-9.+]{1,16}`, e.g. `1.0.0+261016`                                                           |
+| bar label | 1–12 characters of the Basic Multilingual Plane, so no emoji, by the contract's bar label rule |
+| icon      | provider, or provider and further `.`-separated `[a-z0-9_]+` parts; at most 64 characters      |
+| count     | `0`–`99` in ASCII digits, no leading zero                                                      |
 
 ## Messages
 
@@ -66,6 +69,10 @@ a DISCOVER, and never log a token.
 | `P.HANDOFF_WITHDRAW` | provider → ODMain   | Withdraws one topic, or all of them   |
 | `P.HANDOFF`          | ODMain → providers  | Hands over the item the user tapped   |
 | `P.HANDOFF.result`   | provider → ODMain   | Reports the hand-off's state          |
+| `P.BAR_OFFER`        | provider → ODMain   | Offers one thumb bar button           |
+| `P.BAR_WITHDRAW`     | provider → ODMain   | Takes its button off the bar          |
+| `P.BAR_BADGE`        | provider → ODMain   | Sets the button's badge count         |
+| `P.BAR_TAP`          | ODMain → provider   | Tells it the user tapped its button   |
 
 ### PING
 
@@ -78,9 +85,10 @@ answered.
 
 ### HANDOFF_DISCOVER
 
-ODMain sends `v`, `vmin` and `nonce` when it starts, when the ODMain menu (its settings pane) opens, and after a
-missed `open` that keeps the offer; the third miss in a row drops the offers and sends none. It is only a
-cue: if its `nonce` is the one you hold, offer; else PING, and offer with the `nonce` of the reply.
+ODMain sends `v`, `vmin` and `nonce` when it starts, when the ODMain menu (its settings pane) opens, after a missed
+`open` that keeps the offer (the third miss in a row drops the offers and sends none), and with every tap on a bar
+button. It is only a cue: if its `nonce` is the one you hold, offer and bar-offer; else PING, and offer with the
+`nonce` of the reply.
 
 ### HANDOFF_OFFER
 
@@ -100,7 +108,7 @@ One message per topic.
 | `ver`      | yes      | your version                                                                                                                                                                             |
 | `nonce`    | yes      | ODMain's `nonce`, from the reply to your latest PING                                                                                                                                     |
 | `key`      | yes      | your `key`, new at each start                                                                                                                                                            |
-| `where`    | no       | `send`: a row in Send to…; without it, a HAND TO card                                                                                                                                    |
+| `where`    | no       | `send`: a row in Send to…; without it, a HAND TO entry                                                                                                                                   |
 | `any`      | no       | `1`, only with `where=send`: every item Send to… lists, not only marks of `ids`                                                                                                          |
 
 A Send to… row reads `<label> · <app>`, e.g. `To Element · ODMatrix`.
@@ -129,7 +137,7 @@ ODMain sends it only after the user taps your entry. Act only on one with your o
 | `lat`, `lon`              | yes      | WGS 84 decimal degrees with 6 places, `-90`–`90` and `-180`–`180`                                                                     |
 | `hae`                     | no       | height above the ellipsoid, metres with 1 place, `-100000`–`100000`                                                                   |
 | `ce`                      | no       | circular error, metres with 1 place, `0`–`100000`                                                                                     |
-| `time`                    | yes      | when the item was last updated, epoch milliseconds                                                                                    |
+| `time`                    | yes      | when the item was observed, epoch milliseconds, never later than when ATAK took it in; an edit keeps it                               |
 | `own`                     | yes      | `1` if ODMain placed it on this device, else `0`; a hint, not proof                                                                   |
 | `owner`, `unit`, `n`, `a` | no       | the mark's owner callsign (a label), ORBAT unit (`[A-Za-z0-9._-]{1,32}`), count (`1`–`999`) and activity (`mov`, `sta`, `dig`, `fir`) |
 
@@ -152,30 +160,76 @@ ODMain takes each state once per call. `cancel`, `sent` and `refused` end the ca
 `open`. A `sent` on a `where=send` row is a share: ODMain does not record the item as handed on. ODMain tells the user
 when you reply `refused`, or when your offer goes before `open`.
 
+### BAR_OFFER
+
+One button per provider, on ODMain's thumb bar. ODMain draws the picture ATAK already holds for your own toolbar item,
+tinted white; you never send an image. So add your toolbar item before you offer, and keep it while the offer is live.
+
+| Extra      | Required | Value                                                                            |
+| ---------- | -------- | -------------------------------------------------------------------------------- |
+| `v`        | yes      | the version you speak                                                            |
+| `provider` | yes      | provider                                                                         |
+| `topic`    | yes      | topic, naming the button in BAR_WITHDRAW, BAR_BADGE and BAR_TAP                  |
+| `label`    | yes      | bar label, shown under the icon, e.g. `Chat`                                     |
+| `label_fi` | no       | the bar label in Finnish; ODMain shows the one matching its language             |
+| `app`      | yes      | as in HANDOFF_OFFER                                                              |
+| `icon`     | yes      | icon: the identifier of your own ATAK toolbar item (`ToolbarItem.setIdentifier`) |
+| `ver`      | yes      | your version                                                                     |
+| `nonce`    | yes      | ODMain's `nonce`, from the reply to your latest PING                             |
+| `key`      | yes      | your `key`, as in HANDOFF_OFFER; ODMain echoes it in every BAR_TAP               |
+
+ODMain refuses a button whose `label` or `label_fi` reads as one of ODMain's own names (Friendly, Omat, Observations,
+Havainnot, Inbox, Saapuneet, Markers, Merkit, Enemy, Vihollinen, ODMain, OpenDefence Main), compared as `app` is; whose
+`icon` is one of ODMain's toolbar items, or one ATAK still holds no picture for 3 s after the offer; and one of a
+provider that already has a button, or when 2 are on the bar.
+
+### BAR_WITHDRAW
+
+`v`, `provider`, `nonce`, and `topic`. Without `topic`, it takes every button of the provider off the bar.
+
+### BAR_BADGE
+
+`v`, `provider`, `topic`, `nonce` and `count`, the number in the button's red badge, `0` for none. Send it after each
+BAR_OFFER if it is not `0`, and whenever it changes, at most once a second. ODMain keeps no count across a
+BAR_WITHDRAW or its own restart.
+
+### BAR_TAP
+
+ODMain sends `v`, the version of the offer, `provider`, `topic`, `key` and `call` when the user taps your button. It
+carries nothing of the map and needs no reply. Act only on one with your own `provider` and `key`, then open your own
+UI. With each tap ODMain also sends a DISCOVER: answer it with your BAR_OFFER at once, never debounced. A tap with no
+BAR_OFFER or BAR_BADGE of the button within 3 s is a miss, and 3 in a row take the button off the bar until you offer
+again.
+
 ## What ODMain shows, and when
 
-- **HAND TO card:** on a point mark with a valid uid that is not the user's own marker or a TAK contact, for a live offer without
-  `where` whose `ids` take the mark's identity.
+- **HAND TO entry:** in Send to… and on the Inbox's card, for a point mark with a valid uid that is not the user's own
+  marker or a TAK contact, for a live offer without `where` whose `ids` take the mark's identity.
 - **Send to… row:** on an item with a valid uid that is a point (`a-…`, `b-m-p-…`), a drawing (`u-d-…`), a range and
   bearing line (`u-rb-a`) or a route (`b-m-r`), never on the user's own marker, a TAK contact or a machine's track (an
   `a-…` whose `how` starts `m-`). An offer with `any=1` is a row on
   every such item; one without it only on point marks whose identity its `ids` take.
-- **Both:** only when `roles`, if given, hold this device's role, and never while ODMain's draw mode or pen is active.
-  ODMain never acts on an offer without a tap.
+- **Both:** only when `roles`, if given, hold this device's role, and never while ODMain's draw mode, pen, firing-area
+  editor or one of its sheets is up. ODMain never acts on an offer without a tap.
 
 ## Limits
 
-| Limit           | Value                                                                                                   |
-| --------------- | ------------------------------------------------------------------------------------------------------- |
-| Providers       | 4                                                                                                       |
-| Topics          | 4 per provider, 8 in all                                                                                |
-| Offer rate      | more than 10 new or changed OFFERs a minute from one provider are ignored for the rest of that minute   |
-| Fixed per topic | `label`, `label_fi` and `symbol` hold until WITHDRAW                                                    |
-| Calls in flight | one per mark, until `open`, a final state or 3 s                                                        |
-| Missed `open`   | after 3 in a row, ODMain drops the provider's offers until it offers again; any result clears the count |
+| Limit            | Value                                                                                                     |
+| ---------------- | --------------------------------------------------------------------------------------------------------- |
+| Providers        | 4                                                                                                         |
+| Topics           | 4 per provider, 8 in all                                                                                  |
+| Offer rate       | more than 10 new or changed OFFERs a minute from one provider are ignored for the rest of that minute     |
+| Fixed per topic  | `label`, `label_fi` and `symbol` hold until WITHDRAW                                                      |
+| Calls in flight  | one per mark, until `open`, a final state or 3 s                                                          |
+| Missed `open`    | after 3 in a row, ODMain drops the provider's offers until it offers again; any result clears the count   |
+| Bar buttons      | 2, one per provider                                                                                       |
+| Bar offer rate   | more than 10 new or changed BAR_OFFERs a minute from one provider are ignored for the rest of that minute |
+| Badge rate       | more than 60 changes of count a minute are ignored for the rest of that minute                            |
+| Fixed per button | `label`, `label_fi` and `icon` hold until BAR_WITHDRAW                                                    |
+| Missed taps      | after 3 in a row, ODMain takes the button off the bar until it offers again                               |
 
-ODMain drops an OFFER or WITHDRAW without this start's `nonce`, and a result without its call's `key`, and counts each
-as forged in its AUDIT log, without content. It checks the `nonce` before any limit, so a forged offer takes no room.
+ODMain drops an OFFER, WITHDRAW, BAR_OFFER, BAR_WITHDRAW or BAR_BADGE without this start's `nonce`, and a result
+without its call's `key`, and counts each as forged in its AUDIT log, without content. It checks the `nonce` before any limit, so a forged offer takes no room.
 An offer outside ODMain's `vmin`–`v` is ignored and counted in the AUDIT log, without content; the user is not told.
 
 ## Coming later: Inbox posts

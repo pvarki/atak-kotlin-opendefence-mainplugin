@@ -123,8 +123,9 @@ class HandoffRegistry(
     }
 
     /**
-     * The HAND TO offers for a mark of [identity] on a device in ATAK [role]: the chooser's rows and the dock's chips,
-     * the one used last ([Offer.id], from settings; a stale or bad value matches nothing) first, then in arrival order.
+     * The HAND TO offers for a mark of [identity] on a device in ATAK [role]: Send to…'s and the chooser's rows, and
+     * the Inbox card's chip, the one used last ([Offer.id], from settings; a stale or bad value matches nothing) first,
+     * then in arrival order.
      */
     fun offersFor(
         identity: Identity,

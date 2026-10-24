@@ -27,7 +27,7 @@ class MyMarksTest {
 
     private fun state(uid: String = "odmain-1") = marks[uid]?.state
 
-    // A provider's `sent`, its key checked: to a HAND TO card, or to a Send to… row ([send]).
+    // A provider's `sent`, its key checked: to a HAND TO entry, or to a Send to… row ([send]).
     private fun sent(
         uid: String = "odmain-1",
         provider: String = "fi.example.fires",

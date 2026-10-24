@@ -20,7 +20,6 @@ import fi.opendefence.atak.main.core.inbox.AlertGate
 import fi.opendefence.atak.main.core.inbox.AlertPrefs
 import fi.opendefence.atak.main.core.inbox.Band
 import fi.opendefence.atak.main.core.inbox.Category
-import fi.opendefence.atak.main.core.inbox.Delivery
 import fi.opendefence.atak.main.core.inbox.FeedEdit
 import fi.opendefence.atak.main.core.inbox.FeedTally
 import fi.opendefence.atak.main.core.inbox.Level
@@ -297,8 +296,8 @@ internal class InboxAlerts(
         return card(text.mine(one), line, null, null) { open(one.uid) }
     }
 
-    // A map card under the toolbar: the body flies or opens, ✕ hides it and leaves the badge. Taps within half a
-    // second of it appearing are not for it.
+    // A map card under the toolbar: the body flies or opens, ✕ hides it and leaves the badge. Taps within [GUARD_MS]
+    // of it appearing are not for it.
     private fun card(
         title: String,
         line: String,

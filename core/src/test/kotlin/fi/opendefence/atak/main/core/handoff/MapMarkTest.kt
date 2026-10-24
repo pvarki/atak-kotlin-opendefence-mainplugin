@@ -90,7 +90,7 @@ class MapMarkTest {
     }
 
     @Test
-    fun `Send to rows are the Send to offers that take the item, apart from HAND TO cards`() {
+    fun `Send to rows are the Send to offers that take the item, apart from HAND TO entries`() {
         val hostiles = offer("hostiles").copy(send = true)
         val card = offer()
         listOf(element, hostiles, card).forEach(registry::offer)
@@ -108,7 +108,7 @@ class MapMarkTest {
     }
 
     @Test
-    fun `a tap finds the live offer again, a HAND TO card or a Send to row, only while it takes the item`() {
+    fun `a tap finds the live offer again, a HAND TO entry or a Send to row, only while it takes the item`() {
         val card = offer()
         listOf(element, card).forEach(registry::offer)
         assertEquals(element, registry.offerFor(route, null, element.id))

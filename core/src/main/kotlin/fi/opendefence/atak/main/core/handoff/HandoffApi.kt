@@ -96,7 +96,7 @@ object HandoffApi {
         }
     }
 
-    /** A provider's OFFER, echoing the [nonce] of the latest DISCOVER it received. */
+    /** A provider's OFFER, echoing the [nonce] of the reply to its own PING. */
     fun encode(
         offer: Offer,
         nonce: String,
@@ -128,7 +128,7 @@ object HandoffApi {
         return Echoed(Withdraw(provider, topic), extras["nonce"])
     }
 
-    /** A provider's WITHDRAW, echoing the [nonce] of the latest DISCOVER it received. */
+    /** A provider's WITHDRAW, echoing the [nonce] of the reply to its own PING. */
     fun encode(
         withdraw: Withdraw,
         nonce: String,

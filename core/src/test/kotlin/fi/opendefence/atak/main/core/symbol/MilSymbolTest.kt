@@ -11,7 +11,7 @@ class MilSymbolTest {
     private val tank = MilSymbol(Identity.HOSTILE, SymbolSet.LAND_EQUIPMENT, "120200")
 
     @Test
-    fun `hostile infantry platoon matches the code ATAK drew in spike S0-2`() {
+    fun `hostile infantry platoon matches the code ATAK drew for it`() {
         assertEquals("10061000141211000000", infantry.sidc)
         assertEquals("a-h-G-U-C-I", infantry.cotType)
     }

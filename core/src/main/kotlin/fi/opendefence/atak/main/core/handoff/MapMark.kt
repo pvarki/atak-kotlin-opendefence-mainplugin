@@ -29,7 +29,7 @@ data class MapMark(
     val hae: Double? = null,
     /** Circular error, metres, when ATAK has one. */
     val ce: Double? = null,
-    /** When it was last updated, epoch milliseconds. */
+    /** When it was observed, epoch milliseconds, never later than when ATAK took it in; an edit keeps it. */
     val time: Long,
     /** A point marker, not a line, an area or a route. */
     val point: Boolean,
@@ -96,7 +96,7 @@ fun HandoffRegistry.destinationsFor(
 ): List<Offer> = if (isUid(mark.uid)) destinations(role).filter { it.takes(mark) } else emptyList()
 
 /**
- * The live offer [id], a HAND TO card or a Send to… row, when it takes [mark] on a device in ATAK [role]: what a tap
+ * The live offer [id], a HAND TO entry or a Send to… row, when it takes [mark] on a device in ATAK [role]: what a tap
  * hands the item to, checked again at the tap. Null when it went or no longer takes the item.
  */
 fun HandoffRegistry.offerFor(

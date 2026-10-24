@@ -3,8 +3,8 @@
 ODMain is an ATAK 5.6 plugin: the infantry battlegroup's map tools, one APK. `docs/` says what it does and
 `contract/` is its interface. Keep this file small.
 
-TODO(owner): the pvarki agent standard block arrives with harness 1.0.0 (template plan, D8). Nothing is copied
-from the unreleased harness branch.
+TODO(owner): the pvarki agent standard block arrives with harness 1.0.0. Nothing is copied from the unreleased
+harness branch.
 
 ## Commands
 
@@ -37,7 +37,7 @@ from the unreleased harness branch.
 
 ## Architecture & boundaries
 
-- Layers: core `core/` (plain Kotlin, no Android or ATAK types; today `PluginLog`); edge `app/` (the ATAK
+- Layers: core `core/` (plain Kotlin, no Android or ATAK types: the rules, codecs and layouts); edge `app/` (the ATAK
   plugin; ATAK's `main.jar` is compileOnly); composition `MainPlugin`, the single root, entered only through
   `app/src/main/assets/plugin.xml`. Debug builds alone add `EchoPlugin`, the hand-off test provider, through
   `app/src/civDebug/assets/plugin.xml`; that file replaces main's, so change the two together.
@@ -57,18 +57,30 @@ from the unreleased harness branch.
 
 ## Crown jewels
 
-TODO(owner): confirm with `pvarki-crown-jewels`.
+TODO(owner): confirm with `pvarki-crown-jewels`, J5 and J6 included.
 
-- J1, ATAK's process (TAK credentials, certificates, positions): plugin code runs there. Guarded by the deny scan
-  (the hard stop) and the surface lock (reviewed) of everything that gets dexed, review, no runtime dependencies,
-  the compileOnly stdlib, `no-java-sources` and the ATAK-ships guard. CODEOWNERS, at harness adoption, owns
-  `gradle/class-scan-rules.txt`, `gradle/class-scan-exceptions-*.txt`, `gradle/class-surface-core.txt` and `gradle/class-surface-app.txt`.
+TODO(owner): the security review of `gradle/class-scan-exceptions-app.txt`, TakServerCalls' lift of
+`com/atakmap/comms/http/`, is due before the first push or tag; then its heading names who reviewed it and when.
+
+- J1, ATAK's process (TAK credentials, certificates, positions): plugin code runs there. Guarded by the deny scan (the
+  hard stop) and the surface lock (reviewed) of everything that gets dexed, review, no runtime dependencies, the
+  compileOnly stdlib, `no-java-sources` and the ATAK-ships guard. The `:app` scan and lock need the ATAK SDK, so only
+  the full local gate runs them; CI's `sdk-free` job checks `:core` alone (MAINTAINING.md). CODEOWNERS, at harness
+  adoption, owns `gradle/class-scan-rules.txt`, `gradle/class-scan-exceptions-*.txt`, `gradle/class-surface-core.txt`
+  and `gradle/class-surface-app.txt`.
 - J2, release and signing: release builds are unsigned and TPP signs them; the debug key loads only in developer
   ATAK; the TPP zip comes from `git archive` of a tag on reviewed `main`, and `v*` tags cannot move.
 - J3, the build supply chain: wrapper sha256, strict dependency verification, the takdev sha256 pin, exact
   versions, the `gradle-*` and `no-groovy-scripts` fences and actions pinned by SHA.
 - J4, SDK licence material: the `no-binaries` and `ci-sealed` fences and the ignored `espresso/`; every file here
   is written fresh.
+- J5, the setup's integrity: what an admin publishes to TAK's `odmain-setup` tool profile reaches every phone of the
+  operation. Guarded by TAK's isAdmin before every write, `:core`'s `SetupPublish` (check before write, one same-id
+  repair, deletes only from a parsed files list), `server/TakServerCalls` alone with its constant paths, and the setup
+  parser, which refuses the whole setup on any unknown key or malformed value.
+- J6, the in-ATAK API boundary (`contract/IN-ATAK.md`): any app on the device can put a message on ATAK's bus. Guarded
+  by the bus tokens, checked before any limit, fixed caps and rates, decoders that read only the listed String extras
+  and never throw, and the contract fixtures in `:core`'s tests.
 
 ## Gotchas
 
@@ -87,8 +99,7 @@ TODO(owner): confirm with `pvarki-crown-jewels`.
 - Never use `android.R.style.Theme_Holo` in code: it is deprecated and fails the build. Use `R.style.PluginTheme`.
 - The plugin description is one line. Versions come from `gradle.properties`, never takdev's git-based ones,
   because TPP builds have no `.git`.
-- takdev's lint runs in release builds only, and its repackage check never fires for this layout: only the
-  rename check in the template's README catches a template name left behind.
+- takdev's lint runs in release builds only, and its repackage check never fires for this layout.
 - `:core` is bounded to the JDK 17 API, but no lint checks Android's API level there: review `:core` changes
   against the plugin's minSdk.
 - Never set `takrepo.requireMavenLocal` or `requireMavenLocal`; the build refuses both.

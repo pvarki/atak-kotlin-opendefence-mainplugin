@@ -16,7 +16,6 @@ import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.widget.FrameLayout
-import android.widget.RelativeLayout
 import com.atakmap.android.dropdown.DropDownManager
 import com.atakmap.android.maps.MapView
 import com.atakmap.android.toolbar.widgets.TextContainer

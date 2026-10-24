@@ -44,7 +44,8 @@ nav_order: 2
   - your favourite destination;
   - an ATAK role, such as HQ or Medic;
   - a family plugin, such as To Element through ODMatrix.
-- **HAND TO cards** on a mark, for family plugins that act on marks of that identity, such as fires on enemy marks.
+- **HAND TO** entries for a mark, in Send to… and on the Inbox's card, for family plugins that act on marks of that
+  identity, such as fires on enemy marks.
 - **Standard CoT:** every item is standard CoT with an APP-6D code, so any TAK client draws it. New items carry ATAK's
   own author stamp, set the way ATAK's own tools set it.
 
@@ -129,7 +130,8 @@ nav_order: 2
   - the quick-select favourites per identity;
   - the ORBAT, up to 500 units;
   - the feeds of each unit;
-  - the time after which a mark is stale, 6 hours to 7 days.
+  - the time after which a mark is stale: the admin picks 6 or 12 hours, 1, 2 or 7 days, and a setup from a template
+    may hold any value from an hour to 30 days.
 - **My unit:** each user picks their own unit in ODMain. A new setup says so in a card on the map, which asks for the
   unit again when the setup no longer has it.
 - **Feeds to follow:** the admin lists, per unit, the feeds its users should follow. Each phone checks its unit's

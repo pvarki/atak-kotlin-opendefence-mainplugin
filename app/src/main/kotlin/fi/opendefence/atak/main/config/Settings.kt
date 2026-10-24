@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.SharedPreferences
 import com.atakmap.android.maps.MapView
 import com.atakmap.android.navigation.views.loadout.LoadoutManager
-import fi.opendefence.atak.main.core.PluginLog
 import fi.opendefence.atak.main.core.bar.BarLayout
 import fi.opendefence.atak.main.core.config.Setup
 import fi.opendefence.atak.main.core.inbox.AlertPrefs

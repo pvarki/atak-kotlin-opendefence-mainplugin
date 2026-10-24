@@ -53,7 +53,7 @@ internal class Handoffs(
     private val log: PluginLog,
     /** The refusals counted for the AUDIT log. */
     val refusals: Refusals,
-    /** Whether draw mode, the pen or an ODMain sheet has the screen: then nothing is offered. */
+    /** Whether draw mode, the pen, the firing-area editor or an ODMain sheet is up: then nothing is offered. */
     val busy: () -> Boolean,
 ) {
     private val dock = engine.dock
@@ -112,10 +112,10 @@ internal class Handoffs(
     }
 
     /**
-     * Hands the item [uid] to [offer], a HAND TO card or a Send to… row: looks it up again, checks that the offer still
-     * takes it, as the provider offers it now, and snapshots it. An offer still held that no longer takes the item means
-     * the item changed: for a card, no longer an enemy mark; for a row, one the provider cannot take. Any other offer
-     * that no longer takes it is not available: gone by a WITHDRAW or a third miss, or not for this role.
+     * Hands the item [uid] to [offer], a HAND TO entry or a Send to… row: looks it up again, checks that the offer
+     * still takes it, as the provider offers it now, and snapshots it. An offer still held that no longer takes the
+     * item means the item changed: for an entry, no longer an enemy mark; for a row, one the provider cannot take. Any
+     * other offer that no longer takes it is not available: gone by a WITHDRAW or a third miss, or not for this role.
      */
     fun start(
         uid: String,

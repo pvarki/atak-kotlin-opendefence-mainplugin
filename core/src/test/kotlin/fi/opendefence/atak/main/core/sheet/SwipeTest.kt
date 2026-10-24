@@ -33,6 +33,6 @@ class SwipeTest {
 
     @Test
     fun `a long pull closes, even flicked back up`() {
-        assertTrue(swipeDismisses(150f, 300f, -2000f), "D2: the distance alone decides")
+        assertTrue(swipeDismisses(150f, 300f, -2000f), "the distance alone decides")
     }
 }

@@ -55,7 +55,8 @@ that needs no backend of its own. The other plugins, the **family**, can plug in
 buttons. ODMatrix is built this way (unreleased):
 
 1. A family plugin **offers** an action, such as "To Element".
-2. ODMain shows the offer where the user already is: as a row in **Send to…**, or as a **HAND TO** card on a mark.
+2. ODMain shows the offer where the user already is: as a row in **Send to…**, or as a **HAND TO** entry for a mark, in
+   Send to… and on the Inbox's card.
 3. The user taps it, and ODMain **hands over** the item as the user saw it. Everything after that is the plugin's:
    its screen, its send, its backend.
 

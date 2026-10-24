@@ -15,9 +15,7 @@ import fi.opendefence.atak.main.config.TemplateFiles
 import fi.opendefence.atak.main.core.config.Setup
 import fi.opendefence.atak.main.core.inbox.InboxPrefs
 import fi.opendefence.atak.main.core.inbox.TimelineHistory
-import fi.opendefence.atak.main.core.orbat.Orbat
 import fi.opendefence.atak.main.core.orbat.changeCount
-import fi.opendefence.atak.main.core.palette.Palette
 import fi.opendefence.atak.main.core.relevance.staleAge
 import fi.opendefence.atak.main.core.relevance.staleChoices
 import fi.opendefence.atak.main.core.send.FeedDirectory

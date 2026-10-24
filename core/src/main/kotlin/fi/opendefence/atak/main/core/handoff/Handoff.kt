@@ -9,7 +9,7 @@ import fi.opendefence.atak.main.core.symbol.Identity
 import fi.opendefence.atak.main.core.symbol.MilSymbol
 
 /**
- * A family plugin's offer to act on marks under one [topic]: what ODMain shows as a HAND TO card or a Send to… row
+ * A family plugin's offer to act on marks under one [topic]: what ODMain shows as a HAND TO entry or a Send to… row
  * ([send]), and in WORKS WITH. It only ever adds an entry to ODMain's own UI; nothing happens without the user's tap.
  */
 data class Offer(
@@ -31,7 +31,7 @@ data class Offer(
     val appVersion: String,
     /** The provider's `key`, a token: every HANDOFF to this offer carries it, and its results must echo it. */
     val key: String,
-    /** A destination row in Send to… (`where=send`), not a HAND TO card. */
+    /** A destination row in Send to… (`where=send`), not a HAND TO entry. */
     val send: Boolean = false,
     /** It takes every item Send to… shows (`any=1`), not only marks of [accepts]. Only with [send]. */
     val anyItem: Boolean = false,
@@ -108,7 +108,7 @@ data class Snapshot(
     val hae: Double? = null,
     /** Circular error, metres. */
     val ce: Double? = null,
-    /** When the mark was last updated, epoch milliseconds. */
+    /** When the mark was observed, epoch milliseconds, never later than when ATAK took it in; an edit keeps it. */
     val time: Long,
     /** Whether this device placed it. */
     val own: Boolean,

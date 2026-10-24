@@ -3,7 +3,7 @@
 What ODMain sends and accepts over TAK, for anyone building against it in any language: drone adapters, sensor
 gateways, the mission keeper. Version 1, unreleased. `:core`'s tests are the executable fixtures
 (`core/src/test/kotlin/…/item/OdmainDetailTest.kt`, `…/item/RequestTest.kt`, `…/symbol/MilSymbolTest.kt`). The
-in-ATAK API for family plugins is in `IN-ATAK.md`.
+in-ATAK API for family plugins is in `IN-ATAK.md`, and the setup an admin publishes in `setup.md`.
 
 ## Rule one: standard CoT first
 
@@ -45,6 +45,13 @@ ODMain reads and writes only these, and refuses a code with anything else (`MilS
 | `11` land civilian  | echelon           | none                  | `09` refugees, `14` aid organisation                    | `01` leader                                         |
 | `15` land equipment | `00`              | dummy                 | `16` armoured                                           | `05` tracked, `08` wheeled                          |
 | `01` air            | `00`              | dummy                 | `01` attack, `18` reconnaissance                        | none                                                |
+| `25` control point  | `00`              | none                  | none                                                    | none                                                |
+
+Digit 7 is the status, on every set: `0` present, `1` anticipated, drawn with a dashed frame, and `4` destroyed. Set
+`25` carries only the control points ODMain places, under CoT type `b-m-p-s-m`: `131400` gathering point, `160100`
+observation post, `160204` listening post, `160202` forward observer, `250100` firing position, `160300` cover point,
+`130300` checkpoint, `131100` meeting point, `160205` guard post, and `131600` and `131500`, the start and arrival
+thresholds of a march (`…/symbol/GraphicTest.kt`).
 
 Text fields go in `<unitmodifier code='…'>` children of `<__milicon>`: the equipment type in `H` on sets `10` and
 `11`, where ATAK draws no `V`, and in `V` on the others; a count, `1`–`999`, in `C` on set `15`. Air has no `C`, so

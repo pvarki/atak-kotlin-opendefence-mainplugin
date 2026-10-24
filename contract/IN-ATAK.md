@@ -1,7 +1,8 @@
 # ODMain in-ATAK API
 
-How a family plugin in the same ATAK works with ODMain: it offers to act on a mark, as a HAND TO card, or on a map
-item, as a row in Send to…, and ODMain hands it the item when the user taps. It may also put a button on ODMain's thumb
+How a family plugin in the same ATAK works with ODMain: it offers to act on a mark, as a HAND TO entry in Send to… and
+on the Inbox's card, or on a map item, as a destination row in Send to…, and ODMain hands it the item when the user
+taps. It may also put a button on ODMain's thumb
 bar (The thumb bar). Version 1, unreleased. `:core`'s tests are the executable fixtures
 (`core/src/test/kotlin/…/handoff/HandoffApiTest.kt`, `…/handoff/HandoffRegistryTest.kt`, `…/handoff/MapMarkTest.kt`,
 `…/handoff/BarApiTest.kt`, `…/handoff/BarRegistryTest.kt`).
@@ -16,7 +17,7 @@ provider's data, and sends no CoT for a hand-off. A provider's rows in ODMain's 
   `fi.opendefence.atak.main.api.`, written `P.` below; a reply goes to `<action>.result`.
 - Every extra is a String of at most 64 characters, with no control or format (bidi) characters. A sender puts at
   most 16 extras in a message, and at most 20 in `P.HANDOFF`.
-- Every message carries `v`, the API version: `1` to `999` in ASCII digits.
+- Every message carries `v`, the API version: `1` to `999` in ASCII digits, with no leading zero.
 - A receiver reads only the extras listed for the message, with `getStringExtra`. It never reads a Parcelable or
   Serializable extra and never walks the Bundle, so it ignores any other extra. A message with a listed extra
   missing or malformed is dropped whole, never half-applied.
@@ -96,7 +97,7 @@ One message per topic.
 | `ver`      | yes      | the provider's version                                                                   |
 | `nonce`    | yes      | ODMain's `nonce`, from the reply to the provider's own PING                              |
 | `key`      | yes      | token: the provider's own, new at each start; ODMain echoes it in every HANDOFF          |
-| `where`    | no       | `send`: a destination row in Send to…; without it, a HAND TO card                        |
+| `where`    | no       | `send`: a destination row in Send to…; without it, a HAND TO entry                       |
 | `any`      | no       | `1`, only with `where=send`: it takes every item Send to… shows, not only marks of `ids` |
 
 `ids` names each identity once: `h` hostile, `u` unknown, `n` neutral, `f` friend. `roles` names each role once, as
@@ -107,7 +108,7 @@ for an O, or lookalike letters, compared whole (`ODMain Maps` is allowed).
 
 Send to… is ODMain's menu on the radial and on the after-place card. A `where=send` row shows `app` beside the label,
 e.g. `To Element · ODMatrix`. `symbol` and `ids` stay required with `where=send`: an ODMain from before `where`, which
-ignores both new extras, shows the offer as a HAND TO card for marks of `ids`.
+ignores both new extras, shows the offer as a HAND TO entry for marks of `ids`.
 
 ## `P.HANDOFF_WITHDRAW`, provider to ODMain
 
@@ -170,14 +171,15 @@ to… lists and gives it the `nonce` that OFFER and WITHDRAW echo, and the provi
 
 ## What ODMain does
 
-- It shows a HAND TO card only for a point mark with a valid uid that is neither this device's own marker nor a TAK
-  contact, and only for a live offer without `where` whose `ids` take the mark's identity.
+- It shows a HAND TO entry, in Send to… and on the Inbox's card, only for a point mark with a valid uid that is neither
+  this device's own marker nor a TAK contact, and only for a live offer without `where` whose `ids` take the mark's
+  identity.
 - It shows Send to… only on an item with a valid uid that is a point (`a-…`, `b-m-p-…`), a drawing (`u-d-…`), a
   range and bearing line (`u-rb-a`) or a route (`b-m-r`), and never on this device's own marker, a TAK contact or a
   machine's track (an `a-…` whose `how` starts `m-`). A live `where=send` offer is a row there for every such item
   with `any=1`, else only for a point mark whose identity its `ids` take.
-- Either way, only for an offer whose `roles`, if any, hold this device's role. Nothing is offered while draw mode or
-  the pen is active.
+- Either way, only for an offer whose `roles`, if any, hold this device's role. Nothing is offered while draw mode, the
+  pen, the firing-area editor or one of ODMain's sheets is up.
 - It never acts on an offer without a tap.
 - It keeps at most 4 providers, 4 topics each and 8 in all. A repeat of an offer it holds is free; it ignores more
   than 10 other OFFERs a minute from one provider for the rest of that minute. The `label`, `label_fi` and `symbol`

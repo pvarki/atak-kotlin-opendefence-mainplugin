@@ -13,7 +13,6 @@ import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.Space
 import android.widget.TextView
 import com.atakmap.android.maps.MapView
 import fi.opendefence.atak.main.R
@@ -158,8 +157,6 @@ internal class InboxSheet(
             postDelayed(ager, AGE_TICK_MS)
         }
     }
-
-    val showing: Boolean get() = sheet != null
 
     fun stop() {
         sheet?.dismiss()

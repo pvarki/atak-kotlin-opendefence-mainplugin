@@ -188,8 +188,8 @@ internal class ApiBridge(
 }
 
 /**
- * Asks every provider to offer again, with [registry]'s nonce: at start, when the menu opens and after a miss. Never in
- * answer to a provider's message, so no exchange with one loops.
+ * Asks every provider to offer again, with [registry]'s nonce: at start, when the menu opens, after a miss and with
+ * every tap on a bar button. Never in answer to a provider's message, so no exchange with one loops.
  */
 internal fun discover(registry: HandoffRegistry) = broadcast(HandoffApi.DISCOVER, registry.discovery())
 

@@ -211,7 +211,7 @@ class HandoffRegistryTest {
     }
 
     @Test
-    fun `Send to offers are destination rows, never HAND TO cards`() {
+    fun `Send to offers are destination rows, never HAND TO entries`() {
         val card = offer(provider = "fi.example.a")
         val row = offer(provider = "fi.example.b").copy(send = true, anyItem = true)
         val hq = offer(provider = "fi.example.c", roles = setOf("HQ")).copy(send = true)

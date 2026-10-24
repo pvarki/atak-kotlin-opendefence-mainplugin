@@ -173,7 +173,7 @@ private fun offer() {
 ```
 
 `symbol` and `ids` are required even with `where=send`: an older ODMain that does not know `where` shows the offer as
-a HAND TO card on the marks of `ids` instead.
+a HAND TO entry for the marks of `ids` instead.
 
 ## Step 4: Take the hand-off
 
@@ -237,9 +237,10 @@ fun stop() {
   keys or message content in an extra: the only tokens on the bus are `nonce`, `key` and `call`. Never log a token,
   and never copy the bus out of ATAK's process.
 
-## HAND TO cards
+## HAND TO entries
 
-An offer without `where` is a HAND TO card on the point marks whose identity is in `ids`, such as `h` for hostile.
+An offer without `where` is a HAND TO entry, in Send to… and on the Inbox's card, for the point marks whose identity
+is in `ids`, such as `h` for hostile.
 It suits an action that starts a task about a mark, rather than a share. Its sheet has stricter rules:
 
 - show the snapshot's target block first, in the same layout and words as ODMain's chooser, and act on the snapshot;
@@ -263,6 +264,6 @@ It suits an action that starts a task about a mark, rather than a share. Its she
 | Symptom                        | Likely cause                                                                                                                                                                                                                                                                                                                                                |
 | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Your row never shows           | ODMain dropped the offer: its `nonce` is not from the reply to your latest PING; an extra is missing or malformed; `where` is not `send`, `any` is not `1`, or `any=1` comes without `where=send`; your `v` is outside ODMain's `vmin`–`v`; `app` reads as ODMain; ODMain cannot draw `symbol`; or you are over 4 providers, 4 topics, 8 offers or the rate |
-| Your row is missing on an item | Without `any=1`, the item's identity is not in `ids`; `roles` leaves out this device; the item is the user's own marker, a TAK contact or a machine's track, or has an invalid uid; or ODMain's draw mode or pen is active                                                                                                                                  |
+| Your row is missing on an item | Without `any=1`, the item's identity is not in `ids`; `roles` leaves out this device; the item is the user's own marker, a TAK contact or a machine's track, or has an invalid uid; or ODMain's draw mode, pen, firing-area editor or one of its sheets is up                                                                                               |
 | Your row goes away             | ODMain restarted (re-offer on its DISCOVER), or you missed `open` three times in a row (offer again)                                                                                                                                                                                                                                                        |
 | A changed label does not show  | `label`, `label_fi` and `symbol` hold until you WITHDRAW. Withdraw, then offer                                                                                                                                                                                                                                                                              |
