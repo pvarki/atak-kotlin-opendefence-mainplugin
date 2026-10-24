@@ -42,6 +42,12 @@ internal class InboxPicture(
     /** A cell's list closed: its reads show in the cells. */
     private val closed: () -> Unit,
 ) {
+    /** Whether the phone is on its side now, which [fill] lays the cells out for. */
+    fun turned(): Boolean {
+        val screen = MapView.getMapView()?.resources?.configuration
+        return screen != null && screen.screenWidthDp > screen.smallestScreenWidthDp
+    }
+
     /** The picture as the Inbox and this phone's own reports stand now, or null for a fighter. */
     fun picture(orbat: Orbat): Picture? = Origins.group(watcher.inbox.pictured(), orbat, settings.myUnitId())
 
@@ -63,8 +69,7 @@ internal class InboxPicture(
         box.removeAllViews()
         picture ?: return
         box.addView(look.heading(context.getString(R.string.inbox_picture)), look.rowParams())
-        val screen = MapView.getMapView()?.resources?.configuration
-        val oneLine = picture.oneLine(turned = screen != null && screen.screenWidthDp > screen.smallestScreenWidthDp)
+        val oneLine = picture.oneLine(turned())
         val cells =
             picture.cells.map { cell ->
                 val open = { sector(cell, picture, orbat) }

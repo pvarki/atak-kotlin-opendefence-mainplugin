@@ -147,7 +147,7 @@ internal class SightingWatcher(
         val parsedRead = ReadSet.parse(readText)
         val parsedSent = SentSet.parse(settings.inboxSent())
         if (parsedRead.skipped + parsedSent.skipped > 0) {
-            log.audit("inbox skipped ${parsedRead.skipped} read and ${parsedSent.skipped} sent lines in local preferences")
+            log.audit("inbox skipped ${parsedRead.skipped} read and ${parsedSent.skipped} sent lines it had kept")
         }
         read = parsedRead.value
         sent = parsedSent.value

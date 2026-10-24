@@ -18,11 +18,13 @@ import fi.opendefence.atak.main.core.palette.Recent
 import fi.opendefence.atak.main.core.palette.formatRecents
 import fi.opendefence.atak.main.core.palette.parseRecents
 import fi.opendefence.atak.main.core.palette.withUse
+import fi.opendefence.atak.main.core.send.MyMarksText
 import fi.opendefence.atak.main.core.symbol.Echelon
 import fi.opendefence.atak.main.core.symbol.Equipment
 import fi.opendefence.atak.main.core.symbol.Graphic
 import fi.opendefence.atak.main.core.symbol.Identity
 import fi.opendefence.atak.main.core.symbol.UnitType
+import java.io.IOException
 
 /**
  * ODMain's settings: the setup an admin published, which comes only from the TAK server ([SetupStore]), and, in ATAK's
@@ -171,15 +173,42 @@ internal class Settings(
 
     fun setInboxRead(text: String) = prefs.edit().putString(INBOX_READ, text).apply()
 
-    /** The uids this device sent, as `:core`'s SentSet writes them: what makes a mark mine. */
-    fun inboxSent(): String? = string(INBOX_SENT)
+    /**
+     * The uids this device sent, as `:core`'s SentSet writes them: what makes a mark mine. In ATAK's private files, where
+     * a preference import cannot write, as my marks are.
+     */
+    fun inboxSent(): String? = privateText(INBOX_SENT, SENT_FILE, SENT_BYTES)
 
-    fun setInboxSent(text: String) = prefs.edit().putString(INBOX_SENT, text).apply()
+    fun setInboxSent(text: String) = writeWhole(privateFile(SENT_FILE), text.toByteArray(Charsets.UTF_8))
 
-    /** My marks and where each went, as `:core`'s MyMarksText writes them; never sent anywhere. */
-    fun myMarks(): String? = string(MY_MARKS)
+    /**
+     * My marks and where each went, as `:core`'s MyMarksText writes them; never sent anywhere. In ATAK's private files,
+     * where a preference import cannot write: a planted list would aim a Remove at other phones.
+     */
+    fun myMarks(): String? = privateText(MY_MARKS, MY_MARKS_FILE, MY_MARKS_BYTES)
 
-    fun setMyMarks(text: String) = prefs.edit().putString(MY_MARKS, text).apply()
+    fun setMyMarks(text: String) = writeWhole(privateFile(MY_MARKS_FILE), text.toByteArray(Charsets.UTF_8))
+
+    // The text of the private file [name], at most [max] bytes, or null when it cannot be read. The first read after an
+    // older build moves the value that build kept under the preference [key] there, empty for none, and removes the key,
+    // so a later preference import has nowhere to plant one.
+    private fun privateText(
+        key: String,
+        name: String,
+        max: Int,
+    ): String? {
+        val file = privateFile(name)
+        if (!file.isFile) {
+            val old = string(key)
+            if (writeWhole(file, old.orEmpty().toByteArray(Charsets.UTF_8))) prefs.edit().remove(key).apply()
+            return old
+        }
+        return try {
+            readCapped(file, max)
+        } catch (_: IOException) {
+            null
+        }
+    }
 
     /** How each alert reaches me, by its local key, as `:core`'s AlertPrefs writes them: this device's own choice. */
     fun alertValues(): Map<String, String?> = AlertPrefs.KEYS.associateWith { string(it) }
@@ -249,9 +278,13 @@ internal class Settings(
         const val INBOX_QUIET_UNTIL = "${LOCAL}inbox_quiet_until"
         const val INBOX_QUIET_LAST = "${LOCAL}inbox_quiet_last"
         const val INBOX_READ = "${LOCAL}inbox_read"
-        const val INBOX_SENT = "${LOCAL}inbox_sent"
+        const val INBOX_SENT = "${LOCAL}inbox_sent" // an older build's; moved to [SENT_FILE]
+        const val SENT_FILE = "inbox_sent.txt"
+        const val SENT_BYTES = 64 * 1024 // SentSet reads 16 Ki characters at most
         const val INBOX_ON_TOOLBAR = "${LOCAL}inbox_on_toolbar" // not inbox_pinned: earlier builds set that on a full toolbar too
-        const val MY_MARKS = "${LOCAL}my_marks"
+        const val MY_MARKS = "${LOCAL}my_marks" // an older build's; moved to [MY_MARKS_FILE]
+        const val MY_MARKS_FILE = "my_marks.txt"
+        const val MY_MARKS_BYTES = 4 * MyMarksText.MAX_TEXT // MyMarksText reads its cap in characters
         const val LAST_USED = "${LOCAL}send_last"
         const val TIMELINE_OPEN = "${LOCAL}timeline_open"
         const val TIMELINE_HISTORY = "${LOCAL}timeline_history"

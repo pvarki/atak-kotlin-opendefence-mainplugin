@@ -346,7 +346,13 @@ internal class Look(
                 setCompoundDrawablesRelativeWithIntrinsicBounds(it, null, null, null)
                 compoundDrawablePadding = dp(8)
             }
-            if (enabled) setOnClickListener(click(onClick)) else alpha = DISABLED
+            isSelected = selected // TalkBack says so; nothing draws differently
+            if (enabled) {
+                setOnClickListener(click(onClick))
+            } else {
+                alpha = DISABLED
+                isEnabled = false // TalkBack says it is off, not a button to press
+            }
         }
 
     /** [onClick] on a tap of [view], guarded as every ODMain control's tap is: e.g. a drawn view that hit-tests its own taps. */
@@ -601,6 +607,7 @@ internal class Look(
                     textSize = 20f // sp
                     gravity = Gravity.CENTER
                     setTextColor(TEXT)
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO // a sign; the title says it
                 }
             addView(mark, LinearLayout.LayoutParams(dp(ROW_ICON_DP + 8), ViewGroup.LayoutParams.WRAP_CONTENT))
             val words =
@@ -875,6 +882,7 @@ internal class Look(
         ) {
             count.text = text.orEmpty()
             count.visibility = if (text == null) View.GONE else View.VISIBLE
+            view.contentDescription = listOfNotNull(name.text, text).joinToString(", ") // TalkBack reads the count too
             picture.setImageDrawable(image)
             picture.visibility = if (image == null) View.GONE else View.VISIBLE
         }
@@ -1094,7 +1102,13 @@ internal class Look(
                     minHeight = dp(38)
                     setTextColor(if (on) Color.BLACK else MUTED)
                     if (on) background = rounded(colour, 10)
-                    if (enabled(index)) setOnClickListener(click { if (!on || toggles) onSelect(index) }) else alpha = DISABLED
+                    isSelected = on // TalkBack says which is picked
+                    if (enabled(index)) {
+                        setOnClickListener(click { if (!on || toggles) onSelect(index) })
+                    } else {
+                        alpha = DISABLED
+                        isEnabled = false
+                    }
                 }
             track.addView(knob, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         }

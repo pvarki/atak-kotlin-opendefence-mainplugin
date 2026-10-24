@@ -394,6 +394,7 @@ android/widget/Button.setCompoundDrawablesRelativeWithIntrinsicBounds
 android/widget/Button.setContentDescription
 android/widget/Button.setElevation
 android/widget/Button.setEllipsize
+android/widget/Button.setEnabled
 android/widget/Button.setGravity
 android/widget/Button.setLayoutParams
 android/widget/Button.setMaxLines
@@ -403,6 +404,7 @@ android/widget/Button.setMinimumHeight
 android/widget/Button.setMinimumWidth
 android/widget/Button.setOnClickListener
 android/widget/Button.setPadding
+android/widget/Button.setSelected
 android/widget/Button.setStateListAnimator
 android/widget/Button.setText
 android/widget/Button.setTextColor
@@ -519,6 +521,7 @@ android/widget/LinearLayout.removeCallbacks
 android/widget/LinearLayout.removeView
 android/widget/LinearLayout.removeViewAt
 android/widget/LinearLayout.requestLayout
+android/widget/LinearLayout.setAccessibilityLiveRegion
 android/widget/LinearLayout.setAlpha
 android/widget/LinearLayout.setBackground
 android/widget/LinearLayout.setBaselineAligned
@@ -566,6 +569,7 @@ android/widget/TextView.onTextChanged
 android/widget/TextView.setBackground
 android/widget/TextView.setEllipsize
 android/widget/TextView.setGravity
+android/widget/TextView.setImportantForAccessibility
 android/widget/TextView.setIncludeFontPadding
 android/widget/TextView.setLayoutParams
 android/widget/TextView.setLines

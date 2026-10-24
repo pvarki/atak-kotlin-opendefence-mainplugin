@@ -22,6 +22,7 @@ import fi.opendefence.atak.main.core.inbox.Display
 import fi.opendefence.atak.main.core.inbox.InboxPrefs
 import fi.opendefence.atak.main.core.inbox.InboxStatus
 import fi.opendefence.atak.main.core.inbox.Notice
+import fi.opendefence.atak.main.core.inbox.Picture
 import fi.opendefence.atak.main.core.inbox.ReceivedRow
 import fi.opendefence.atak.main.core.inbox.Report
 import fi.opendefence.atak.main.core.inbox.Row
@@ -86,7 +87,9 @@ internal class InboxSheet(
     private var sheet: Dialog? = null
     private var list: LinearLayout? = null
     private var top: LinearLayout? = null
+    private var quietLeft: TextView? = null // No buzz's minutes left, while it is on
     private var pictureBox: LinearLayout? = null
+    private var drawnPicture: Pair<Picture?, Boolean>? = null // what the picture's cells were drawn from, and turned
     private var timelinesRow: Look.ItemRow? = null
     private var sectors: Map<String, String> = emptyMap()
     private var scroll: ScrollView? = null
@@ -208,7 +211,9 @@ internal class InboxSheet(
         sheet = null
         list = null
         top = null
+        quietLeft = null
         pictureBox = null
+        drawnPicture = null
         timelinesRow = null
         scroll = null
         pill = null
@@ -268,7 +273,7 @@ internal class InboxSheet(
             }.apply { orientation = LinearLayout.VERTICAL }
         pictureBox = box
         sectors = picture.near(orbat)
-        picture.fill(box, picture.picture(orbat), orbat)
+        drawnPicture = (picture.picture(orbat) to picture.turned()).also { picture.fill(box, it.first, orbat) }
         list.addView(box)
         val live = rows.filterKeys { it != Section.OLDER }
         // FOR YOU's notices about my marks head its section, before the posts.
@@ -494,11 +499,14 @@ internal class InboxSheet(
         val arrived = watcher.received(orbat)
         feedRows.refresh(arrived, now, orbat)
         relight(arrived, now)
-        top?.let(::header)
+        top?.let(::refreshHeader)
         timelinesRow?.let(timelines::dot)
+        // The picture and the header change in place, or are built again only when they changed: a rebuild every half
+        // minute would drop a press under a finger and TalkBack's place.
         pictureBox?.let { box ->
             sectors = picture.near(orbat)
-            picture.fill(box, picture.picture(orbat), orbat)
+            val next = picture.picture(orbat) to picture.turned()
+            if (next != drawnPicture) drawnPicture = next.also { picture.fill(box, it.first, orbat) }
         }
     }
 
@@ -548,11 +556,9 @@ internal class InboxSheet(
     // The Alerts sheet over the Inbox; the Inbox reads its settings again when it closes.
     private fun alerts() = alerts.show(prefs()) { list?.let(::fill) }
 
-    // No buzz, while it is on: how long is left, and Buzz on.
-    private fun header(top: LinearLayout) {
-        top.removeAllViews()
-        val now = System.currentTimeMillis()
-        val until = settings.inboxQuietUntil(now) ?: return
+    // No buzz's line, while it is on, at [now]: how long is left; null while it is off.
+    private fun quiet(now: Long): String? {
+        val until = settings.inboxQuietUntil(now) ?: return null
         val left = (until - now) / MINUTE_MS
         val time =
             if (left >= MINUTES_PER_HOUR) {
@@ -560,13 +566,30 @@ internal class InboxSheet(
             } else {
                 context.getString(R.string.inbox_minutes, maxOf(1L, left))
             }
+        return context.getString(R.string.inbox_quiet, time)
+    }
+
+    // The header as No buzz stands now: its minutes left in place, built again only when No buzz went on or off.
+    private fun refreshHeader(top: LinearLayout) {
+        val text = quiet(System.currentTimeMillis())
+        val shown = quietLeft
+        if (text != null && shown != null) {
+            shown.text = text
+        } else if ((text == null) != (shown == null)) {
+            header(top)
+        }
+    }
+
+    // No buzz, while it is on: how long is left, and Buzz on.
+    private fun header(top: LinearLayout) {
+        top.removeAllViews()
+        quietLeft = null
+        val text = quiet(System.currentTimeMillis()) ?: return
+        val caption = look.caption(text).also { quietLeft = it }
         val line =
             LinearLayout(context).apply {
                 gravity = Gravity.CENTER_VERTICAL
-                addView(
-                    look.caption(context.getString(R.string.inbox_quiet, time)),
-                    LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
-                )
+                addView(caption, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
                 addView(
                     look.chip(context.getString(R.string.inbox_buzz_on), {
                         settings.setInboxQuiet(null, System.currentTimeMillis())

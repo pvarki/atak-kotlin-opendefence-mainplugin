@@ -31,9 +31,9 @@ internal data class Placing(
 )
 
 /**
- * The marks this phone placed and where each went (`:core`'s [MyMarks]): what makes a mark mine. Kept in the local
- * preference `odmain_local_my_marks`, which a data package can set, so it is read strictly and a skipped line is counted
- * in AUDIT. On the map's thread only; saved after every change. A mark of mine that leaves the map other than by
+ * The marks this phone placed and where each went (`:core`'s [MyMarks]): what makes a mark mine. Kept in ATAK's
+ * private files, `odmain/my_marks.txt`, where a preference import cannot write; still read strictly, a skipped line
+ * counted in AUDIT. On the map's thread only; saved after every change. A mark of mine that leaves the map other than by
  * ODMain's Undo is kept as removed: by the feed's owner when a fresh change notice from another device says so, else
  * by anyone (ATAK's own trash, a remote delete). FOR YOU hears of it, and of a change another device made in a feed.
  * One that never went to a feed stops being mine once another device's live copy replaces it.

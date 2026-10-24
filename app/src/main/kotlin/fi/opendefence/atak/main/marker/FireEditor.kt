@@ -412,11 +412,27 @@ internal class FireEditor(
             path.rewind()
             for (ring in rings) {
                 ring.forEachIndexed { i, p ->
-                    val s = screen(p)
-                    if (i == 0) path.moveTo(s.x, s.y) else path.lineTo(s.x, s.y)
+                    // ATAK's forward makes a point of its own; no second one each vertex, each frame.
+                    val s = map.forward(plane.lat(p), plane.lon(p))
+                    if (i == 0) path.moveTo(s.x + shift.x, s.y + shift.y) else path.lineTo(s.x + shift.x, s.y + shift.y)
                 }
                 if (closed) path.close()
             }
+        }
+
+        // The handles' words, read once, and the range's as last drawn: each frame draws them, and builds none.
+        private val leftLabel = context.getString(R.string.limit_left)
+        private val rightLabel = context.getString(R.string.limit_right)
+        private val rangeWord = context.getString(R.string.range)
+        private var rangeDrawn = -1
+        private var rangeText = ""
+
+        private fun rangeLabel(metres: Int): String {
+            if (metres != rangeDrawn) {
+                rangeDrawn = metres
+                rangeText = context.getString(R.string.metres, metres)
+            }
+            return rangeText
         }
 
         private fun drawHandle(
@@ -426,9 +442,9 @@ internal class FireEditor(
             val p = screen(handleAt(handle))
             val label =
                 when (handle) {
-                    Handle.LEFT -> context.getString(R.string.limit_left)
-                    Handle.RIGHT -> context.getString(R.string.limit_right)
-                    Handle.RANGE -> range?.let { context.getString(R.string.metres, it.toInt()) } ?: context.getString(R.string.range)
+                    Handle.LEFT -> leftLabel
+                    Handle.RIGHT -> rightLabel
+                    Handle.RANGE -> range?.let { rangeLabel(it.toInt()) } ?: rangeWord
                 }
             val radius = look.dp(KNOB_DP).toFloat()
             val width = maxOf(radius * 2, knobText.measureText(label) + radius)

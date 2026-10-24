@@ -318,6 +318,7 @@ internal class InboxAlerts(
         val close = look.cross({ guard(::hideNow) }, Look.Kind.PLAIN)
         return LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE // TalkBack reads a new alert as it comes
             background = look.card()
             setPadding(look.dp(12), look.dp(8), look.dp(4), look.dp(8))
             if (icon !=
