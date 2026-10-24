@@ -360,8 +360,8 @@ class FeedInbox(
         const val PENDING_MS = 30_000L
 
         /**
-         * Whether an item ATAK took in at [updated], epoch milliseconds, is live at [now]: taken in within [PENDING_MS],
-         * not on the map since before, as when a feed is copied or caught up.
+         * Whether an item ATAK took in at [updated], epoch milliseconds, is live at [now]: taken in within
+         * [PENDING_MS], not on the map since before, as when a feed is copied or caught up.
          */
         fun isFresh(
             updated: Long,

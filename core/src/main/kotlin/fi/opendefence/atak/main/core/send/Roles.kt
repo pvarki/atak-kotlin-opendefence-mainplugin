@@ -26,7 +26,7 @@ object Roles {
         before: Collection<String> = emptyList(),
     ): List<String> = online.filter { it in before } + online.filter { it !in before }.take(maxOf(0, MAX_RECIPIENTS - before.size))
 
-    /** Whether the contact [uid] can get a role send: a well-formed uid, not this phone's ([me]), and seen lately ([current]). */
+    /** Whether the contact [uid] gets a role send: well formed, not [me], this phone, and seen lately ([current]). */
     fun isReachable(
         uid: String,
         me: String?,

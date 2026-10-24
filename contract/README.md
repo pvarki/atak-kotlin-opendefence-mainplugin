@@ -149,14 +149,14 @@ it. A family plugin's topics travel in that plugin's own CoT detail, never in `<
 
 ## TAK feed change notices (`t-x-m-c`), read only
 
-ODMain reads TAK Server's feed change notice in ATAK's process, only from a configured server, as a hint: it
-labels Inbox rows with their feed, confirms this device's own feed sends, names who changed or removed my marks, and
-makes a feed on the open feed list one of this device's feeds for a day, read early, so the feed's own items may then
-alert as those of its other feeds do. It never alerts by itself: only an item arriving on the map, or a mark of mine leaving it, can alert, and the notice
-decides whether that offers a silent banner (new in a feed, or my mark changed or removed by another device). A forged
-notice can at most turn such an arrival or removal into a banner, or show my own send as confirmed. It never grants
-trust or editing, and never creates, moves or deletes anything. It is read with an allow-list:
-`<mission type='CHANGE' tool='public'>` with a name of 1 to 64 characters and nothing hidden, holding one
+ODMain reads TAK Server's feed change notice in ATAK's process, only from a configured server, as a hint: it labels
+Inbox rows with their feed, confirms this device's own feed sends, names who changed or removed my marks, and makes a
+feed on the open feed list one of this device's feeds for a day, read early, so the feed's own items may then alert as
+those of its other feeds do. It never alerts by itself: only an item arriving on the map, or a mark of mine leaving it,
+can alert, and the notice decides whether that offers a silent banner (new in a feed, or my mark changed or removed by
+another device). A forged notice can at most turn such an arrival or removal into a banner, or show my own send as
+confirmed. It never grants trust or editing, and never creates, moves or deletes anything. It is read with an
+allow-list: `<mission type='CHANGE' tool='public'>` with a name of 1 to 64 characters and nothing hidden, holding one
 `<MissionChanges>` of 1 to 50 `ADD_CONTENT` or `REMOVE_CONTENT` changes of map item uids or of files. A file's change
 (`<contentResource>`, no `<contentUid>`) is skipped and never read: no file name, hash or submitter. The notice keeps
 its map item changes. `contract/feed-change/` holds the notices a receiver must accept and those it must drop whole

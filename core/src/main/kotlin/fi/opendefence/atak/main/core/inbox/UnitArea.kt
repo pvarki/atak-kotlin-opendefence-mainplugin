@@ -13,7 +13,7 @@ class UnitArea(
     private val drawn = areas.filter { it.valid && it.area }
     private val reached = marks.filter { it.valid }
 
-    /** Metres the valid [shape] lies outside the area, 0 inside it; null when no area is drawn and my unit has no marks. */
+    /** Metres the valid [shape] lies outside the area, 0 inside it; null with no area drawn and no mark of my unit. */
     fun outside(shape: Shape): Double? =
         (drawn.map { gap(shape, it) } + reached.map { (gap(shape, it) - MARK_REACH).coerceAtLeast(0.0) }).minOrNull()
 

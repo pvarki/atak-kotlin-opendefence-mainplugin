@@ -233,8 +233,8 @@ object Received {
 
     /**
      * [lines], newest first, under the day of the newest row of each, by the day's start, epoch milliseconds: the
-     * newest day first. [clock] is the phone's, spanning the rows, so each day is the phone's own at that time, across a
-     * summer-time change too.
+     * newest day first. [clock] is the phone's, spanning the rows, so each day is the phone's own at that time, across
+     * a summer-time change too.
      */
     fun days(
         lines: List<List<ReceivedRow>>,

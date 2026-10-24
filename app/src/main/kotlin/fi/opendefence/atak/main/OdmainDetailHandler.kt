@@ -75,8 +75,8 @@ internal class OdmainDetailHandler(
         // The CoT time alone, for the field timings' network leg.
         time?.let { item.setAttribute(MetaKeys.SENT, it.toString()) }
         // ATAK redraws a point symbol only when "milsym" or "modifierVersion" changes, not when an update changes its
-        // modifiers (count, direction). Bumping the version makes every ODMain device redraw it, only when they changed:
-        // a re-send of an unchanged mark redraws nothing. An int, as ATAK keeps it.
+        // modifiers (count, direction). Bumping the version makes every ODMain device redraw it, only when they
+        // changed: a re-send of an unchanged mark redraws nothing. An int, as ATAK keeps it.
         if (encoded != before) item.setAttribute(MODIFIER_VERSION, modifierVersion(item) + 1)
         return gov.tak.api.cot.detail.ICotDetailHandler.ImportResult.SUCCESS
     }

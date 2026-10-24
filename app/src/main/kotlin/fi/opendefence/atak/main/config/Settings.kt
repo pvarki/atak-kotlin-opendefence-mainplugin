@@ -174,8 +174,8 @@ internal class Settings(
     fun setInboxRead(text: String) = prefs.edit().putString(INBOX_READ, text).apply()
 
     /**
-     * The uids this device sent, as `:core`'s SentSet writes them: what makes a mark mine. In ATAK's private files, where
-     * a preference import cannot write, as my marks are.
+     * The uids this device sent, as `:core`'s SentSet writes them: what makes a mark mine. In ATAK's private files,
+     * where a preference import cannot write, as my marks are.
      */
     fun inboxSent(): String? = privateText(INBOX_SENT, SENT_FILE, SENT_BYTES)
 
@@ -190,8 +190,8 @@ internal class Settings(
     fun setMyMarks(text: String) = writeWhole(privateFile(MY_MARKS_FILE), text.toByteArray(Charsets.UTF_8))
 
     // The text of the private file [name], at most [max] bytes, or null when it cannot be read. The first read after an
-    // older build moves the value that build kept under the preference [key] there, empty for none, and removes the key,
-    // so a later preference import has nowhere to plant one.
+    // older build moves the value that build kept under the preference [key] there, empty for none, and removes the
+    // key, so a later preference import has nowhere to plant one.
     private fun privateText(
         key: String,
         name: String,

@@ -508,8 +508,8 @@ internal class MarkerEngine(
     ): Drawable? = cached("i$size|$sidc") { drawIcon(sidc, size) }
 
     /**
-     * The symbol table's picture of a line or an area, which has no icon, in white as ATAK's own palette shows it, [size]
-     * pixels square like [icon], drawn once and kept a while.
+     * The symbol table's picture of a line or an area, which has no icon, in white as ATAK's own palette shows it,
+     * [size] pixels square like [icon], drawn once and kept a while.
      */
     fun preview(
         sidc: String,

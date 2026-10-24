@@ -7,9 +7,9 @@ nav_order: 4
 
 ODMain's in-ATAK API, version 1, for family plugins in the same ATAK. It is unreleased and may still change.
 
-This page is a summary. The contract is `contract/IN-ATAK.md` in the ODMain repo, and `:core`'s tests are its
-executable fixtures (`HandoffApiTest`, `HandoffRegistryTest`, `MapMarkTest`, `BarApiTest`, `BarRegistryTest`). If this page and the contract differ,
-the contract wins.
+This page is a summary. The contract is `contract/IN-ATAK.md` in the ODMain repo, and `:core`'s tests are its executable
+fixtures (`HandoffApiTest`, `HandoffRegistryTest`, `MapMarkTest`, `BarApiTest`, `BarRegistryTest`). If this page and the
+contract differ, the contract wins.
 
 ## Transport
 
@@ -229,9 +229,10 @@ again.
 | Fixed per button | `label`, `label_fi` and `icon` hold until BAR_WITHDRAW                                                    |
 | Missed taps      | after 3 in a row, ODMain takes the button off the bar until it offers again                               |
 
-ODMain drops an OFFER, WITHDRAW, BAR_OFFER, BAR_WITHDRAW or BAR_BADGE without this start's `nonce`, and a result
-without its call's `key`, and counts each as forged in its AUDIT log, without content. It checks the `nonce` before any limit, so a forged offer takes no room.
-An offer outside ODMain's `vmin`–`v` is ignored and counted in the AUDIT log, without content; the user is not told.
+ODMain drops an OFFER, WITHDRAW, BAR_OFFER, BAR_WITHDRAW or BAR_BADGE without this start's `nonce`, and a result without
+its call's `key`, and counts each as forged in its AUDIT log, without content. It checks the `nonce` before any limit,
+so a forged offer takes no room. An offer outside ODMain's `vmin`–`v` is ignored and counted in the AUDIT log, without
+content; the user is not told.
 
 ## Coming later: Inbox posts
 

@@ -218,8 +218,8 @@ internal class ReceivedSheet(
         orbat: Orbat,
     ): String = orbat.unit(unit)?.let(orbat::label) ?: context.getString(R.string.received_others)
 
-    // The heading of the local day [date], counted from 1970-01-01: Today or Yesterday, as of [today]; else its date, of
-    // the time [at] in it.
+    // The heading of the local day [date], counted from 1970-01-01: Today or Yesterday, as of [today]; else its date,
+    // of the time [at] in it.
     private fun day(
         date: Long,
         today: Long,
