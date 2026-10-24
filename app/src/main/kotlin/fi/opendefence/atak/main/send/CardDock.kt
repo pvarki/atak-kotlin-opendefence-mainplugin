@@ -70,7 +70,7 @@ internal class CardDock(
 
     // Marks whose removal from a feed was asked while Data Sync still asked: if its 'never remove' turns that off, say so.
     private val asked = HashSet<String>()
-    private var drawn: String? = null
+    private var drawn: List<Any?>? = null // what the card shown was drawn from
     private var started = false
 
     /** Opens Send to… on marks: the card's and those placed with it. */
@@ -206,7 +206,8 @@ internal class CardDock(
         val line = text.line(mark, access == Access.LOCKED, overdue)
         val putBack = chips.any { it.chip == Chip.PUT_BACK } || (card.putBack && held.isNotEmpty())
         val row = chips.filter(::offered)
-        val key = listOf(mark, heading, line, live, putBack, row, usual).joinToString("|")
+        // Compared part by part, never joined into one text each time.
+        val key = listOf(mark, heading, line, live, putBack, row, usual)
         draw(key) { cardView(mark, heading, line, row, usual, putBack, live) }
         if (!live) {
             MapView.getMapView()?.apply {
@@ -228,7 +229,7 @@ internal class CardDock(
         }
 
     private fun draw(
-        key: String,
+        key: List<Any?>,
         build: () -> View,
     ) {
         if (key == drawn && dock.holds(MapDock.Slot.MARK)) return

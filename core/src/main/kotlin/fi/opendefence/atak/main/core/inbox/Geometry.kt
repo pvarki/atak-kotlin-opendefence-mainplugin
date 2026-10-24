@@ -2,6 +2,7 @@ package fi.opendefence.atak.main.core.inbox
 
 import fi.opendefence.atak.main.core.fire.Plane
 import fi.opendefence.atak.main.core.fire.Xy
+import fi.opendefence.atak.main.core.fire.inside
 import fi.opendefence.atak.main.core.relevance.bearingDegrees
 import fi.opendefence.atak.main.core.relevance.distanceMeters
 
@@ -123,19 +124,3 @@ private fun segments(
         closed -> points.indices.map { Segment(points[it], points[(it + 1) % points.size]) }
         else -> points.zipWithNext { a, b -> Segment(a, b) }
     }
-
-// Even-odd ray casting.
-private fun inside(
-    p: Xy,
-    ring: List<Xy>,
-): Boolean {
-    var inside = false
-    var j = ring.lastIndex
-    for (i in ring.indices) {
-        val a = ring[i]
-        val b = ring[j]
-        if ((a.y > p.y) != (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x) inside = !inside
-        j = i
-    }
-    return inside
-}

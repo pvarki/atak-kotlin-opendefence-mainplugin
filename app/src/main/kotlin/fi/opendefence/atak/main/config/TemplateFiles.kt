@@ -1,12 +1,9 @@
 package fi.opendefence.atak.main.config
 
 import com.atakmap.coremap.filesystem.FileSystemUtils
-import fi.opendefence.atak.main.core.config.Capped
 import fi.opendefence.atak.main.core.config.OwnProfile
 import fi.opendefence.atak.main.core.config.Setup
 import java.io.File
-import java.io.FileInputStream
-import java.io.FileOutputStream
 import java.io.IOException
 
 /**
@@ -36,27 +33,13 @@ internal object TemplateFiles {
     ): File? {
         val folder = folder().apply { mkdirs() }
         val file = File(folder, "ODMain_Setup_$stamp$TXT")
-        val temp = File(folder, file.name + TEMP)
-        val written =
-            try {
-                FileOutputStream(temp).use { out ->
-                    out.write(setup.copy(meta = null).format().toByteArray(Charsets.UTF_8))
-                    out.fd.sync()
-                }
-                temp.renameTo(file)
-            } catch (_: IOException) {
-                false
-            }
-        if (!written) temp.delete()
-        return file.takeIf { written }
+        return file.takeIf { writeWhole(it, setup.copy(meta = null).format().toByteArray(Charsets.UTF_8)) }
     }
 
     /** The setup in [file], or null unless it is a template ODMain can read: one final line break is fine. */
     fun read(file: File): Setup? =
         try {
-            FileInputStream(file)
-                .use { Capped.read(it, OwnProfile.MAX_SETUP) }
-                ?.let(Capped::utf8)
+            readCapped(file, OwnProfile.MAX_SETUP)
                 ?.removeSuffix("\n")
                 ?.let(Setup::parse)
                 ?.takeIf { it.meta == null }
@@ -67,6 +50,5 @@ internal object TemplateFiles {
     private fun folder(): File = FileSystemUtils.getItem(FileSystemUtils.EXPORT_DIRECTORY)
 
     private const val TXT = ".txt"
-    private const val TEMP = ".tmp"
     private const val MAX_LISTED = 30
 }

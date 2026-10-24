@@ -119,11 +119,7 @@ internal class SpotMark(
     private fun stroke(
         colour: Int,
         widthDp: Float,
-    ) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = colour
-        style = Paint.Style.STROKE
-        strokeWidth = dp(widthDp)
-    }
+    ) = strokePaint(colour, dp(widthDp))
 
     private companion object {
         const val HELD_DP = 19f

@@ -24,12 +24,14 @@ object MyMarksText {
 
     fun format(marks: MyMarks): String {
         val lines = marks.all.associate { it.uid to line(it) }
+        // The most valuable first, while their lines and a newline each still fit.
+        val kept = HashSet<String>()
         var size = -1
-        val kept =
-            marks
-                .byValue()
-                .takeWhile { (size + lines.getValue(it.uid).length + 1).also { total -> size = total } <= MAX_TEXT }
-                .mapTo(HashSet()) { it.uid }
+        for (mark in marks.byValue()) {
+            size += lines.getValue(mark.uid).length + 1
+            if (size > MAX_TEXT) break
+            kept += mark.uid
+        }
         return marks.all.filter { it.uid in kept }.joinToString("\n") { lines.getValue(it.uid) }
     }
 

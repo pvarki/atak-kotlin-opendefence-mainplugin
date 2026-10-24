@@ -125,11 +125,11 @@ internal class Ink(
     val strike = stroke(Look.MUTED, 1f)
     val chipEdge = stroke(Look.HAIRLINE, 1f)
     val glyph = stroke(Look.MUTED, GLYPH_DP)
-    val fill = solid(Look.SURFACE)
-    val faint = solid(seeThrough(Look.SURFACE, FAINT_ALPHA))
-    val focus = solid(seeThrough(Look.ACCENT, FOCUS_ALPHA))
-    val press = solid(Look.RIPPLE)
-    val hollow = solid(Look.MUTED)
+    val fill = solidPaint(Look.SURFACE)
+    val faint = solidPaint(seeThrough(Look.SURFACE, FAINT_ALPHA))
+    val focus = solidPaint(seeThrough(Look.ACCENT, FOCUS_ALPHA))
+    val press = solidPaint(Look.RIPPLE)
+    val hollow = solidPaint(Look.MUTED)
     val chevronInk =
         stroke(Look.MUTED, CHEVRON_STROKE_DP).apply {
             strokeCap = Paint.Cap.ROUND
@@ -137,18 +137,18 @@ internal class Ink(
         }
     val infoRing = stroke(Look.MUTED, INFO_STROKE_DP)
     val infoInk = stroke(Look.MUTED, INFO_STEM_DP).apply { strokeCap = Paint.Cap.ROUND }
-    val infoFill = solid(Look.MUTED)
-    val tickRead = solid(seeThrough(Color.WHITE, TICK_ALPHA))
-    val tickUnread = solid(Look.ACCENT)
-    val tickQuiet = solid(seeThrough(Look.MUTED, QUIET_ALPHA))
+    val infoFill = solidPaint(Look.MUTED)
+    val tickRead = solidPaint(seeThrough(Color.WHITE, TICK_ALPHA))
+    val tickUnread = solidPaint(Look.ACCENT)
+    val tickQuiet = solidPaint(seeThrough(Look.MUTED, QUIET_ALPHA))
 
     /** Time no change is known of: faint hatching, [hatch] apart. */
     val hatch = dp(HATCH_DP)
     val hatchInk = stroke(seeThrough(Look.MUTED, HATCH_ALPHA), 1f)
 
     /** What became of an item, on its symbol's corner: a new one's small accent dot, a removed one's grey disc and '−'. */
-    val added = solid(Look.ACCENT)
-    val removed = solid(Look.MUTED)
+    val added = solidPaint(Look.ACCENT)
+    val removed = solidPaint(Look.MUTED)
     val sign = stroke(Color.WHITE, SIGN_DP).apply { strokeCap = Paint.Cap.ROUND }
     val disc = dp(DISC_DP) / 2
     val fresh = dp(FRESH_DP) / 2
@@ -255,34 +255,18 @@ internal class Ink(
         path.lineTo(x + w, y - h + f)
     }
 
-    // [colour] at [alpha], 0 to 255.
-    private fun seeThrough(
-        colour: Int,
-        alpha: Int,
-    ) = (alpha shl ALPHA_SHIFT) or (colour and RGB)
-
     private fun dp(value: Int) = dp(value.toFloat())
 
     private fun text(
         sp: Float,
         colour: Int,
         face: Typeface? = null,
-    ) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        textSize = sp(sp)
-        color = colour
-        face?.let { typeface = it }
-    }
+    ) = textPaint(sp(sp), colour, face)
 
     private fun stroke(
         colour: Int,
         widthDp: Float,
-    ) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = colour
-        style = Paint.Style.STROKE
-        strokeWidth = maxOf(1f, dp(widthDp))
-    }
-
-    private fun solid(colour: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = colour }
+    ) = strokePaint(colour, dp(widthDp))
 
     companion object {
         const val ELLIPSIS = "…"
@@ -354,7 +338,5 @@ internal class Ink(
         private const val MINOR_ALPHA = 0x80
         private const val FOCUS_ALPHA = 0x59
         private const val FAINT_ALPHA = 0x80
-        private const val ALPHA_SHIFT = 24
-        private const val RGB = 0xFFFFFF
     }
 }

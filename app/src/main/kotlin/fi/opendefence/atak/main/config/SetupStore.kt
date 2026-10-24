@@ -1,13 +1,8 @@
 package fi.opendefence.atak.main.config
 
-import com.atakmap.android.maps.MapView
 import fi.opendefence.atak.main.core.PluginLog
-import fi.opendefence.atak.main.core.config.Capped
 import fi.opendefence.atak.main.core.config.OwnProfile
 import fi.opendefence.atak.main.core.config.Setup
-import java.io.File
-import java.io.FileInputStream
-import java.io.FileOutputStream
 import java.io.IOException
 
 /**
@@ -18,8 +13,7 @@ import java.io.IOException
 internal class SetupStore(
     private val log: PluginLog,
 ) {
-    private val folder = File(MapView.getMapView().context.filesDir, FOLDER)
-    private val file = File(folder, NAME)
+    private val file = privateFile(NAME)
     private var stored: Pair<String, Setup>? = read()
 
     /** The setup in use. */
@@ -34,21 +28,7 @@ internal class SetupStore(
         setup: Setup,
     ): Boolean {
         stored = server to setup
-        val bytes = "$server\n${setup.format()}".toByteArray(Charsets.UTF_8)
-        val temp = File(folder, NAME + TEMP)
-        val saved =
-            try {
-                folder.mkdirs()
-                FileOutputStream(temp).use { out ->
-                    out.write(bytes)
-                    out.fd.sync()
-                }
-                temp.renameTo(file)
-            } catch (_: IOException) {
-                false
-            }
-        if (!saved) temp.delete()
-        return saved
+        return writeWhole(file, "$server\n${setup.format()}".toByteArray(Charsets.UTF_8))
     }
 
     // The server's connect string on the first line, then a published setup; anything else is no setup.
@@ -56,7 +36,7 @@ internal class SetupStore(
         if (!file.isFile) return null
         val text =
             try {
-                FileInputStream(file).use { Capped.read(it, MAX_BYTES) }?.let(Capped::utf8)
+                readCapped(file, MAX_BYTES)
             } catch (_: IOException) {
                 null
             }
@@ -67,9 +47,7 @@ internal class SetupStore(
     }
 
     private companion object {
-        const val FOLDER = "odmain"
         const val NAME = "setup.txt"
-        const val TEMP = ".tmp"
         const val MAX_SERVER = 256
         const val MAX_BYTES = OwnProfile.MAX_SETUP + MAX_SERVER + 1
     }

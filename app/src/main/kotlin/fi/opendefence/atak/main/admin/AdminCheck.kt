@@ -1,14 +1,13 @@
 package fi.opendefence.atak.main.admin
 
-import com.atakmap.android.maps.MapView
+import fi.opendefence.atak.main.config.privateFile
+import fi.opendefence.atak.main.config.readCapped
+import fi.opendefence.atak.main.config.writeWhole
 import fi.opendefence.atak.main.core.PluginLog
 import fi.opendefence.atak.main.core.config.AdminAnswer
 import fi.opendefence.atak.main.core.config.AdminGate
 import fi.opendefence.atak.main.server.ServerWork
 import fi.opendefence.atak.main.server.TakServerCalls
-import java.io.File
-import java.io.FileInputStream
-import java.io.FileOutputStream
 import java.io.IOException
 
 /**
@@ -21,7 +20,7 @@ internal class AdminCheck(
     private val calls: TakServerCalls,
     private val work: ServerWork,
 ) {
-    private val file = File(File(MapView.getMapView().context.filesDir, FOLDER), NAME)
+    private val file = privateFile(NAME)
     private var gate = AdminGate.parse(read())
     private var asking = false
 
@@ -56,32 +55,18 @@ internal class AdminCheck(
 
     private fun read(): String? =
         try {
-            if (!file.isFile || file.length() > MAX_BYTES) null else FileInputStream(file).use { String(it.readBytes(), Charsets.UTF_8) }
+            if (file.isFile) readCapped(file, MAX_BYTES) else null
         } catch (_: IOException) {
             null
         }
 
     // Aside, then renamed into place: never half a file.
     private fun write(text: String) {
-        val temp = File(file.parentFile, NAME + TEMP)
-        val saved =
-            try {
-                file.parentFile?.mkdirs()
-                FileOutputStream(temp).use { out ->
-                    out.write(text.toByteArray(Charsets.UTF_8))
-                    out.fd.sync()
-                }
-                temp.renameTo(file)
-            } catch (_: IOException) {
-                false
-            }
-        if (!saved) temp.delete()
+        writeWhole(file, text.toByteArray(Charsets.UTF_8))
     }
 
     private companion object {
-        const val FOLDER = "odmain"
         const val NAME = "admin.txt"
-        const val TEMP = ".tmp"
-        const val MAX_BYTES = 64L
+        const val MAX_BYTES = 64
     }
 }

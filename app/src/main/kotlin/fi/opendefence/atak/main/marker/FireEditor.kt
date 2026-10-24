@@ -16,6 +16,7 @@ import com.atakmap.android.toolbar.widgets.TextContainer
 import com.atakmap.coremap.maps.coords.GeoPoint
 import com.atakmap.map.AtakMapView
 import fi.opendefence.atak.main.R
+import fi.opendefence.atak.main.core.bar.BarLayout
 import fi.opendefence.atak.main.core.fire.FiringArea
 import fi.opendefence.atak.main.core.fire.Grid
 import fi.opendefence.atak.main.core.fire.Plane
@@ -348,7 +349,7 @@ internal class FireEditor(
             distance: Double,
         ): Xy {
             val edge = look.dp(KNOB_DP * 2).toFloat()
-            val top = shift.y + maxOf(map.maxActionBarHeight, look.dp(TOOLBAR_DP)) + look.dp(KNOB_DP)
+            val top = shift.y + maxOf(map.maxActionBarHeight, look.dp(BarLayout.TOOLBAR_DP)) + look.dp(KNOB_DP)
             val bottom = height - look.dp(BUTTONS_DP).toFloat()
             var d = distance
             repeat(FIT_TRIES) {
@@ -451,7 +452,6 @@ internal class FireEditor(
         const val TOUCH_DP = 36
         const val KNOB_DP = 16
         const val BUTTONS_DP = 148 // the two button rows at the bottom
-        const val TOOLBAR_DP = 72 // ATAK's toolbar, where ATAK does not say
         const val FIT_TRIES = 12
         const val FIT_SHRINK = 0.8
 

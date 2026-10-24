@@ -86,7 +86,7 @@ internal class LaneView(
     private var shown = 0 // its rows of marks, as many as it keeps; none, a thin line
     private var downX = 0f
     private var downY = 0f
-    private var pressed: Any? = null // a slot, LINE_TARGET or INFO_TARGET
+    private var pressed: Any? = null // a Slot or a Part
     private var pending: (() -> Unit)? = null
 
     /** The rows its marks would take with no cap; 0 when it has none. */
@@ -239,7 +239,7 @@ internal class LaneView(
         }
         lineRight = x
         info(canvas, middle)
-        if (pressed === LINE_TARGET) {
+        if (pressed === Part.LINE) {
             line(rect)
             canvas.drawRoundRect(rect, ink.radius, ink.radius, ink.press)
         }
@@ -322,7 +322,7 @@ internal class LaneView(
         middle: Float,
     ) {
         val cx = port.right - ink.target / 2
-        if (pressed === INFO_TARGET) canvas.drawCircle(cx, middle, minOf(ink.target / 2 - ink.inset, middle), ink.press)
+        if (pressed === Part.INFO) canvas.drawCircle(cx, middle, minOf(ink.target / 2 - ink.inset, middle), ink.press)
         canvas.drawCircle(cx, middle, ink.info, ink.infoRing)
         val stem = ink.info * INFO_STEM
         canvas.drawLine(cx, middle - stem / 3, cx, middle + stem, ink.infoInk)
@@ -605,9 +605,9 @@ internal class LaneView(
     ): Any? {
         targets().entries.firstOrNull { it.value.contains(x, y) }?.let { return it.key.takeIf(::opens) }
         infoBox(rect)
-        if (rect.contains(x, y)) return INFO_TARGET
+        if (rect.contains(x, y)) return Part.INFO
         line(rect)
-        return LINE_TARGET.takeIf { foldable && rect.contains(x, y) }
+        return Part.LINE.takeIf { foldable && rect.contains(x, y) }
     }
 
     private fun opens(s: Slot): Boolean = s.merged || marks[s.newest].tap != null
@@ -643,7 +643,7 @@ internal class LaneView(
 
     // What a tap on [target] opens.
     private fun action(target: Any): () -> Unit {
-        if (target === LINE_TARGET) return fold
+        if (target === Part.LINE) return fold
         if (target !is Slot) return lane.info
         if (target.merged) return { group(target.members.map { marks[it] }) }
         return marks[target.newest].tap ?: lane.info
@@ -731,7 +731,7 @@ internal class LaneView(
             info.isVisibleToUser = true
             info.isEnabled = true
             info.isFocusable = true
-            val clicks = target !== LINE_TARGET || foldable
+            val clicks = target !== Part.LINE || foldable
             info.isClickable = clicks
             if (clicks) info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK)
             info.isAccessibilityFocused = focused == id
@@ -766,7 +766,7 @@ internal class LaneView(
                 }
 
                 AccessibilityNodeInfo.ACTION_CLICK -> {
-                    if (target === LINE_TARGET && !foldable) return false
+                    if (target === Part.LINE && !foldable) return false
                     pending = action(target)
                     performClick()
                     send(id, AccessibilityEvent.TYPE_VIEW_CLICKED)
@@ -782,8 +782,8 @@ internal class LaneView(
         // The lane's line, its ⓘ or a slot, by id.
         private fun target(id: Int): Any? =
             when (id) {
-                LINE_ID -> LINE_TARGET
-                INFO_ID -> INFO_TARGET
+                LINE_ID -> Part.LINE
+                INFO_ID -> Part.INFO
                 else -> slots.getOrNull(id - 1)
             }
 
@@ -793,12 +793,12 @@ internal class LaneView(
             into: RectF,
         ): Boolean {
             if (target is Slot) return targets()[target]?.let { into.set(it) } != null
-            if (target === INFO_TARGET) infoBox(into) else line(into)
+            if (target === Part.INFO) infoBox(into) else line(into)
             return true
         }
 
         private fun describe(target: Any): String {
-            if (target === INFO_TARGET) return words.info(lane)
+            if (target === Part.INFO) return words.info(lane)
             if (target !is Slot) {
                 val shown = inView().map { marks[it] }
                 val unknown = lane.unknown?.takeIf { closed && shown.isEmpty() && hatched() }
@@ -832,10 +832,17 @@ internal class LaneView(
         const val SIGN_ARM = 0.5f // how far a sign's arms reach from its middle, of the disc's radius
         const val DOT_DP = 6f
         const val ROUNDING = 0.5f // a measure's sum a hair over the room it was made for
-        val LINE_TARGET = Any() // a lane's line, under a finger
-        val INFO_TARGET = Any() // its ⓘ
         const val INFO_STEM = 0.45f // how far the ⓘ's stem and dot reach from its middle, of its radius
         const val LANE_SEPARATOR = "  ·  "
         const val UNREAD_DOT = "●"
     }
+}
+
+// What a tap on a lane may land on besides a mark's slot.
+private enum class Part {
+    /** The lane's line, under a finger. */
+    LINE,
+
+    /** Its ⓘ. */
+    INFO,
 }

@@ -1,6 +1,7 @@
 package fi.opendefence.atak.main.config
 
 import com.atakmap.android.maps.MapView
+import fi.opendefence.atak.main.core.config.Capped
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -10,26 +11,13 @@ import java.io.IOException
 internal fun privateFile(name: String): File = File(File(MapView.getMapView().context.filesDir, FOLDER), name)
 
 /**
- * [file]'s text, or null when it has more than [max] bytes: it is never read past its cap, even when it grows while
- * read. Throws [IOException] when it cannot be read.
+ * [file]'s text, or null when it has more than [max] bytes or is not UTF-8: it is never read past its cap, even when it
+ * grows while read ([Capped]). Throws [IOException] when it cannot be read.
  */
 internal fun readCapped(
     file: File,
     max: Int,
-): String? {
-    val size = file.length()
-    if (size > max) return null
-    return FileInputStream(file).use { input ->
-        val bytes = ByteArray(size.toInt() + 1)
-        var total = 0
-        while (total < bytes.size) {
-            val read = input.read(bytes, total, bytes.size - total)
-            if (read < 0) break
-            total += read
-        }
-        if (total > size) null else String(bytes, 0, total, Charsets.UTF_8)
-    }
-}
+): String? = FileInputStream(file).use { Capped.read(it, max) }?.let(Capped::utf8)
 
 /**
  * Writes [bytes] aside, synced to disk, and renames them over [file] when whole, so a crash or a flat battery leaves the

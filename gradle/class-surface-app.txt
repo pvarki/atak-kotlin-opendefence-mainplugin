@@ -1068,7 +1068,6 @@ java/io/FileDescriptor
 java/io/FileDescriptor.sync
 java/io/FileInputStream
 java/io/FileInputStream.<init>
-java/io/FileInputStream.read
 java/io/FileOutputStream
 java/io/FileOutputStream.<init>
 java/io/FileOutputStream.getFD
@@ -1163,7 +1162,6 @@ java/lang/Object.toString
 java/lang/Runnable
 java/lang/RuntimeException
 java/lang/String
-java/lang/String.<init>
 java/lang/String.charAt
 java/lang/String.codePointAt
 java/lang/String.equals
@@ -1484,8 +1482,6 @@ kotlin/enums/EnumEntries.iterator
 kotlin/enums/EnumEntries.size
 kotlin/enums/EnumEntriesKt
 kotlin/enums/EnumEntriesKt.enumEntries
-kotlin/io/ByteStreamsKt
-kotlin/io/ByteStreamsKt.readBytes
 kotlin/io/CloseableKt
 kotlin/io/CloseableKt.closeFinally
 kotlin/jvm/functions/Function0

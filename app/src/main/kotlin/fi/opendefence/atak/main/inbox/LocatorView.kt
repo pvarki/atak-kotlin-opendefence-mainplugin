@@ -5,7 +5,6 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.DashPathEffect
-import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.drawable.Drawable
@@ -46,21 +45,21 @@ internal class LocatorView(
     private var placed = emptyList<Pair<RingLabel, String>>() // each ring's distance shown, and its words
     private val box = RectF()
     private val path = Path()
-    private val back = solid(Look.SURFACE)
+    private val back = solidPaint(Look.SURFACE)
     private val rings = stroke(seeThrough(Look.MUTED, RING_ALPHA), 1f)
     private val label = text(LABEL_SP, Look.MUTED)
     private val northInk = text(LABEL_SP, Color.WHITE).apply { typeface = Look.MEDIUM }
-    private val arrow = solid(Color.WHITE)
+    private val arrow = solidPaint(Color.WHITE)
     private val toward =
         stroke(seeThrough(Look.MUTED, TOWARD_ALPHA), TOWARD_DP).apply {
             pathEffect = DashPathEffect(floatArrayOf(dp(DASH_DP), dp(DASH_DP)), 0f)
         }
     private val outline = stroke(seeThrough(colour ?: Color.WHITE, if (muted) MUTED_ALPHA else OUTLINE_ALPHA), SHAPE_DP)
-    private val area = solid(seeThrough(colour ?: Color.WHITE, AREA_ALPHA))
-    private val halo = solid(seeThrough(Look.ACCENT, HALO_ALPHA))
-    private val dot = solid(Look.ACCENT)
-    private val rim = solid(Color.WHITE)
-    private val bare = solid(seeThrough(Color.WHITE, if (muted) MUTED_ALPHA else OUTLINE_ALPHA))
+    private val area = solidPaint(seeThrough(colour ?: Color.WHITE, AREA_ALPHA))
+    private val halo = solidPaint(seeThrough(Look.ACCENT, HALO_ALPHA))
+    private val dot = solidPaint(Look.ACCENT)
+    private val rim = solidPaint(Color.WHITE)
+    private val bare = solidPaint(seeThrough(Color.WHITE, if (muted) MUTED_ALPHA else OUTLINE_ALPHA))
     private val bareRing = stroke(seeThrough(Color.WHITE, if (muted) MUTED_ALPHA else OUTLINE_ALPHA), BARE_RING_DP)
 
     init {
@@ -203,27 +202,12 @@ internal class LocatorView(
     private fun text(
         sp: Float,
         colour: Int,
-    ) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp, resources.displayMetrics)
-        color = colour
-    }
+    ) = textPaint(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp, resources.displayMetrics), colour)
 
     private fun stroke(
         colour: Int,
         widthDp: Float,
-    ) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = colour
-        style = Paint.Style.STROKE
-        strokeWidth = maxOf(1f, dp(widthDp))
-    }
-
-    private fun solid(colour: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = colour }
-
-    // [colour] at [alpha], 0 to 255.
-    private fun seeThrough(
-        colour: Int,
-        alpha: Int,
-    ) = (alpha shl ALPHA_SHIFT) or (colour and RGB)
+    ) = strokePaint(colour, dp(widthDp))
 
     private companion object {
         const val MARGIN_DP = 8f
@@ -252,7 +236,5 @@ internal class LocatorView(
         const val AREA_ALPHA = 0x1F
         const val HALO_ALPHA = 0x40
         const val OPAQUE = 0xFF
-        const val ALPHA_SHIFT = 24
-        const val RGB = 0xFFFFFF
     }
 }

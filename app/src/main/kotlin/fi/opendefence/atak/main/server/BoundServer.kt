@@ -1,12 +1,11 @@
 package fi.opendefence.atak.main.server
 
 import com.atakmap.android.cot.CotMapComponent
-import com.atakmap.android.maps.MapView
 import com.atakmap.comms.NetConnectString
+import fi.opendefence.atak.main.config.privateFile
+import fi.opendefence.atak.main.config.readCapped
+import fi.opendefence.atak.main.config.writeWhole
 import fi.opendefence.atak.main.core.PluginLog
-import java.io.File
-import java.io.FileInputStream
-import java.io.FileOutputStream
 import java.io.IOException
 
 /**
@@ -24,7 +23,7 @@ internal class BoundServer(
         val connectString: String,
     )
 
-    private val file = File(File(MapView.getMapView().context.filesDir, FOLDER), NAME)
+    private val file = privateFile(NAME)
     private var bound: String? = read()
     private var waiting: String? = null
 
@@ -100,37 +99,19 @@ internal class BoundServer(
 
     private fun read(): String? =
         try {
-            if (!file.isFile || file.length() > MAX_BYTES) {
-                null
-            } else {
-                FileInputStream(file).use { String(it.readBytes(), Charsets.UTF_8) }.trim().takeIf { host(it) != null }
-            }
+            if (file.isFile) readCapped(file, MAX_BYTES)?.trim()?.takeIf { host(it) != null } else null
         } catch (_: IOException) {
             null
         }
 
     // Aside, then renamed into place: never half a file.
     private fun write(text: String) {
-        val temp = File(file.parentFile, NAME + TEMP)
-        val saved =
-            try {
-                file.parentFile?.mkdirs()
-                FileOutputStream(temp).use { out ->
-                    out.write(text.toByteArray(Charsets.UTF_8))
-                    out.fd.sync()
-                }
-                temp.renameTo(file)
-            } catch (_: IOException) {
-                false
-            }
-        if (!saved) temp.delete()
+        writeWhole(file, text.toByteArray(Charsets.UTF_8))
     }
 
     private companion object {
         const val SSL = "ssl"
-        const val FOLDER = "odmain"
         const val NAME = "server.txt"
-        const val TEMP = ".tmp"
-        const val MAX_BYTES = 512L
+        const val MAX_BYTES = 512
     }
 }
