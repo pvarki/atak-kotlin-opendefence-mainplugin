@@ -409,6 +409,7 @@ kotlin/text/StringsKt.endsWith
 kotlin/text/StringsKt.equals
 kotlin/text/StringsKt.indexOf$default
 kotlin/text/StringsKt.isBlank
+kotlin/text/StringsKt.lastIndexOf$default
 kotlin/text/StringsKt.lineSequence
 kotlin/text/StringsKt.removePrefix
 kotlin/text/StringsKt.removeSuffix

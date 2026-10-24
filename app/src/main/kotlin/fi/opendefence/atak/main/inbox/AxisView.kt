@@ -18,10 +18,10 @@ import kotlin.math.ceil
  * change a dashed line under its words, every one named. The day the view begins in is named at the left edge, each
  * later day just after its midnight, Yesterday or its weekday; today's midnight shows its time. Where that time would
  * crowd now's label, and zoomed out to days, where the days alone are named, the right end names today in accent in
- * place of now. A day's name that would be cut at an edge, or crowd the right end's words or another day's, gives way
- * to its weekday, then to the day of its month ([TimelineAxis.dayNames]); only where even that has no room is it left
- * out with its dashed line, as an hour's label that would is with its tick. The lanes dash the day changes it names
- * ([laneDashes]).
+ * place of now. A day's name that would be cut at an edge, crowd another day's, or come within an em of the right
+ * end's words, gives way to its weekday, then to the day of its month ([TimelineAxis.dayNames]); only where even that
+ * has no room is it left out with its dashed line, as an hour's label that would is with its tick. The lanes dash the
+ * day changes it names ([laneDashes]).
  */
 @SuppressLint("ViewConstructor") // the chart builds it with its shared ink; never inflated from XML
 internal class AxisView(
@@ -107,8 +107,8 @@ internal class AxisView(
     }
 
     // The right end's words, now's or today's name, and the days' as they go in the view, each day by the widest of its
-    // names that shows, then the hours' [labels] if asked for; which show, each whole and clear of those before it, the
-    // right end's first.
+    // names that shows, an em clear of the right end's, then the hours' [labels] if asked for; which show, each whole
+    // and clear of those before it, the right end's first.
     private fun placed(labels: Boolean): Placed? {
         val axis = axis ?: return null
         val time = time
@@ -128,6 +128,7 @@ internal class AxisView(
                 port.right,
                 ink.inset,
                 gap,
+                ink.day.textSize, // an em
             )
         val placed = named.words
         val chosen = names.mapIndexed { d, n -> n[named.names[d]] }
@@ -135,8 +136,11 @@ internal class AxisView(
         spans.clear()
         spans.add(placed.end to placed.end + ink.now.measureText(end))
         placed.days.forEach { d -> spans.add(d.left to d.left + (d.day?.let { widths[it][named.names[it]] } ?: timeWidth ?: 0f)) }
+        val words = named.shown
+        val kept = spans.filterIndexed { i, _ -> words[i] }
         if (labels) this.labels.forEach { spans.add(it.left to it.right) }
-        return Placed(placed, end, chosen, TimelineAxis.shown(spans, ink.dp(LABEL_GAP_DP), port.left, port.right))
+        val hours = TimelineAxis.shown(kept + spans.drop(words.size), ink.dp(LABEL_GAP_DP), port.left, port.right).drop(kept.size)
+        return Placed(placed, end, chosen, words + hours)
     }
 
     // Where the day changes it names are, those whose words show.

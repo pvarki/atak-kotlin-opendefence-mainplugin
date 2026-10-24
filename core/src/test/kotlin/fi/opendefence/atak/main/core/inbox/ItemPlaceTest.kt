@@ -197,6 +197,83 @@ class ItemPlaceTest {
         assertTrue(camera.centre.lat <= 90.0)
     }
 
+    // Upright, ATAK's toolbar and side buttons off the map, the card's top where its last layout put it, and a marker's
+    // margin; the room above the card.
+    private val open = MapArea(135f, 202f, 945f, 1977f)
+    private val card = MapArea(30f, 950f, 1050f, 1977f)
+    private val clear = 112f
+    private val above = MapArea(open.left, open.top, open.right, card.top)
+
+    // How far [p] is inside [a], at its nearest edge.
+    private fun depth(
+        p: Px,
+        a: MapArea,
+    ) = minOf(p.x - a.left, a.right - p.x, p.y - a.top, a.bottom - p.y)
+
+    @Test
+    fun `an alert's item and I stay a marker's margin clear of the card and the edges, zoomed out no further`() {
+        // A banner's enemy 800 m north-east of me, and a tall area by me: each marker at least the margin inside the
+        // room, the nearest just that, and the area's outline inside it.
+        val near = listOf(at(566.0, 566.0))
+        val tall = listOf(at(0.0, 300.0), at(3_000.0, 300.0), at(3_000.0, 900.0))
+        for (rotation in listOf(0.0, 90.0, 225.0)) {
+            for (item in listOf(near, tall)) {
+                val points = MapFit.withMe(item, me)
+                val marks = MapFit.marks(item, me)
+                val camera = MapFit.camera(points, open, card, middle, rotation, clear, marks)!!
+                for (p in points) assertTrue(inside(landed(camera, p, middle, rotation), above), "$p at $rotation")
+                val depths = marks.map { depth(landed(camera, it, middle, rotation), above) }
+                assertTrue(depths.all { it >= clear - 2f }, "$depths at $rotation")
+                if (camera != MapFit.camera(points, open, card, middle, rotation)) assertEquals(clear, depths.min(), 2f, "at $rotation")
+            }
+        }
+    }
+
+    @Test
+    fun `a marker the fit already keeps clear of the edges is not zoomed out`() {
+        val points = MapFit.withMe(listOf(at(566.0, 566.0)), me)
+        val marks = MapFit.marks(listOf(at(566.0, 566.0)), me)
+        val bare = MapFit.camera(points, open, card, middle, 0.0)!!
+        assertEquals(bare, MapFit.camera(points, open, card, middle, 0.0, 10f, marks))
+        assertTrue(bare.gsd < MapFit.camera(points, open, card, middle, 0.0, clear, marks)!!.gsd)
+        val tiny = MapArea(0f, 0f, 100f, 100f)
+        assertEquals(MapFit.camera(points, tiny, null, Px(50f, 50f), 0.0), MapFit.camera(points, tiny, null, Px(50f, 50f), 0.0, 60f, marks))
+    }
+
+    @Test
+    fun `a lone point, a line and an area fly as large as without a margin`() {
+        val point = listOf(at(1_000.0))
+        val line = listOf(at(0.0, -10_000.0), at(500.0, 0.0), at(0.0, 10_000.0))
+        val area = listOf(at(0.0), at(0.0, 10_000.0), at(3_000.0, 10_000.0), at(3_000.0))
+        val turnedCard = MapArea(610f, 270f, 1730f, 650f)
+        for (item in listOf(point, line, area)) {
+            val marks = MapFit.marks(item, null)
+            for (rotation in listOf(0.0, 90.0)) {
+                assertEquals(
+                    MapFit.camera(item, open, card, middle, rotation),
+                    MapFit.camera(item, open, card, middle, rotation, clear, marks),
+                )
+                assertEquals(
+                    MapFit.camera(item, turned, turnedCard, turnedMiddle, rotation),
+                    MapFit.camera(item, turned, turnedCard, turnedMiddle, rotation, clear, marks),
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `a lone point and I are markers, a line's or an area's outline never`() {
+        val point = at(1_000.0)
+        val area = listOf(at(0.0, 300.0), at(3_000.0, 300.0), at(3_000.0, 900.0))
+        assertEquals(listOf(point), MapFit.marks(listOf(point), null))
+        assertEquals(listOf(point, me), MapFit.marks(listOf(point), me))
+        assertEquals(listOf(me), MapFit.marks(area, me))
+        assertEquals(emptyList(), MapFit.marks(area, null))
+        assertEquals(listOf(point), MapFit.marks(listOf(point, Point(Double.NaN, 0.0)), Point(Double.NaN, 0.0)))
+        assertEquals(listOf(at(6_000.0)), MapFit.marks(listOf(at(6_000.0)), me), "I am too far to be kept in view")
+        assertEquals(emptyList(), MapFit.marks(emptyList(), me))
+    }
+
     @Test
     fun `an alert's item keeps me in view only when I am near`() {
         val near = listOf(at(4_000.0))

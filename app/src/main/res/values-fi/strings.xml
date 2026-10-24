@@ -361,17 +361,18 @@
         <item quantity="other">Poistetaanko %1$s ja sen alla olevat %2$d yksikköä?</item>
     </plurals>
     <string name="age_now">nyt</string>
+    <!-- An age: its number and unit joined by a no-break space, so a line never breaks between them. -->
     <plurals name="age_minutes">
-        <item quantity="one">%1$d min</item>
-        <item quantity="other">%1$d min</item>
+        <item quantity="one">%1$d\u00A0min</item>
+        <item quantity="other">%1$d\u00A0min</item>
     </plurals>
     <plurals name="age_hours">
-        <item quantity="one">%1$d h</item>
-        <item quantity="other">%1$d h</item>
+        <item quantity="one">%1$d\u00A0h</item>
+        <item quantity="other">%1$d\u00A0h</item>
     </plurals>
     <plurals name="age_days">
-        <item quantity="one">%1$d vrk</item>
-        <item quantity="other">%1$d vrk</item>
+        <item quantity="one">%1$d\u00A0vrk</item>
+        <item quantity="other">%1$d\u00A0vrk</item>
     </plurals>
     <string name="not_sent">EI LÄHETETTY</string>
     <!-- Merkin toinen nimirivi kartalla, "12 min sitten · Vanhentunut · Paikallinen · KILO-4 lähetti roolille HQ". -->
@@ -456,7 +457,8 @@
     <string name="inbox_card_new">uusi %1$s</string>
     <string name="inbox_card_changed">muuttunut %1$s</string>
     <string name="inbox_card_removed">poistettu %1$s</string>
-    <string name="inbox_card_not_on_map">ei kartallasi</string>
+    <!-- Joined by a no-break space, so a caption never breaks inside it. -->
+    <string name="inbox_card_not_on_map">ei\u00A0kartallasi</string>
     <string name="inbox_card_description_hidden">Kuvausta ei näytetä tässä</string>
     <string name="inbox_sent_by">lähettäjä: %1$s</string>
     <string name="inbox_added_by">lisääjä: %1$s</string>
@@ -599,7 +601,8 @@
     <string name="timeline_changed">Muuttunut</string>
     <string name="timeline_changed_times">Muuttunut ×%1$d</string>
     <string name="timeline_removed">Poistettu</string>
-    <string name="timeline_show_where">Näytä sijainti</string>
+    <!-- The card's chip for an item not on the map: one short word, so it fits a third of the card upright. -->
+    <string name="timeline_show_where">Paikanna</string>
     <string name="timeline_direct">Suoraan · tällä puhelimella nähdyt</string>
     <!-- ODMain ei ollut käynnissä: "ATAK kiinni 09.50–12.15". -->
     <string name="timeline_atak_off">ATAK kiinni %1$s</string>

@@ -629,12 +629,14 @@ internal class Look(
 
     /**
      * A row for one item in a list, the whole row its target: a read dot, its [icon], a one-line title over a muted
-     * caption, and where given who added it, small and muted on a line of its own, then an arrow and a distance.
-     * [outline] draws its edge in that colour, e.g. a close enemy's red. No chevron, no swipe and no long press.
+     * caption, and where given who added it, small and muted on a line of its own, then an arrow and a distance; where
+     * [besideTitle], the arrow and the distance end the title's line, so the caption and who added it have the row's
+     * width. [outline] draws its edge in that colour, e.g. a close enemy's red. No chevron, no swipe and no long press.
      */
     fun itemRow(
         icon: Drawable?,
         outline: Int?,
+        besideTitle: Boolean = false,
         onClick: () -> Unit,
     ): ItemRow {
         val dot =
@@ -652,10 +654,22 @@ internal class Look(
         val by = line(12f, MUTED, null).apply { visibility = View.GONE }
         val arrow = line(17f, TEXT, MEDIUM).apply { gravity = Gravity.CENTER }
         val distance = line(15f, TEXT, MEDIUM)
+        val arrowParams = LinearLayout.LayoutParams(dp(20), ViewGroup.LayoutParams.WRAP_CONTENT)
         val text =
             LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
-                addView(title)
+                if (besideTitle) {
+                    val line =
+                        LinearLayout(context).apply {
+                            gravity = Gravity.CENTER_VERTICAL
+                            addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                            addView(arrow, arrowParams)
+                            addView(distance)
+                        }
+                    addView(line)
+                } else {
+                    addView(title)
+                }
                 addView(caption)
                 addView(by)
             }
@@ -669,8 +683,10 @@ internal class Look(
                 addView(dot, LinearLayout.LayoutParams(dp(8), dp(8)).apply { marginEnd = dp(6) })
                 addView(image, LinearLayout.LayoutParams(dp(ROW_ICON_DP), dp(ROW_ICON_DP)))
                 addView(text, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(12) })
-                addView(arrow, LinearLayout.LayoutParams(dp(20), ViewGroup.LayoutParams.WRAP_CONTENT))
-                addView(distance)
+                if (!besideTitle) {
+                    addView(arrow, arrowParams)
+                    addView(distance)
+                }
             }
         return ItemRow(view, title, caption, arrow, distance, dot, by)
     }

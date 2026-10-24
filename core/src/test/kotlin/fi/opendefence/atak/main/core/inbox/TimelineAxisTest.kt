@@ -653,6 +653,25 @@ class TimelineAxisTest {
     }
 
     @Test
+    fun `two days' names keep an em apart, else the day before is named by its weekday`() {
+        // About 4 days upright, 218 px a day: Yesterday, 170 wide, starts 22 px after its midnight and ends 25 px
+        // before Today, named at the axis's end; an em is 42 px.
+        val names = listOf(listOf(62f, 45f), listOf(74f, 45f), listOf(63f, 45f), listOf(170f, 62f, 45f), listOf(105f, 65f, 45f))
+        val midnights = listOf(142f, 360f, 578f, 796f)
+
+        fun named(clear: Float) = TimelineAxis.dayNames(midnights, names, 218f, null, 880f, 76f, 900f, 0f, 930f, 8f, 22f, clear)
+        val tight = named(22f)
+        assertTrue(tight.words.today)
+        assertEquals(0, tight.names[3], "25 px clear the gap's 22: Yesterday")
+        val em = named(42f)
+        assertEquals(listOf(0, 0, 0, 1, 0), em.names, "Fri, as Yesterday would come within an em of Today")
+        assertTrue(em.shown.all { it }, "${em.words}")
+        val fri = em.words.days.first { it.day == 3 }
+        assertTrue(fri.left + 62f + 42f <= em.words.end, "an em clear of Today")
+        assertEquals(TimelineAxis.dayNames(midnights, names, 218f, null, 880f, 76f, 900f, 0f, 930f, 8f, 22f), tight)
+    }
+
+    @Test
     fun `zoomed out to the week, each day keeps its weekday while it ends before the next day change`() {
         // 113 px a day: Mon and Wed, 72 and 75 wide, end 22 px after their midnights' and before the next; Today does not.
         val week = List(7) { 247f + 113f * it }
@@ -662,6 +681,14 @@ class TimelineAxisTest {
         val words = TimelineAxis.dayNames(week, names, 113f, null, 1_000f, 76f, 1_040f, 0f, 1_040f, pad = 8f, gap = 22f)
         assertEquals(listOf(0, 0, 0, 0, 0, 0, 1, 1), words.names, "every weekday; Fri for Yesterday and Sat for Today")
         assertTrue(words.shown.all { it }, "${words.words}")
+        val em = TimelineAxis.dayNames(week, names, 113f, null, 1_000f, 76f, 1_040f, 0f, 1_040f, pad = 8f, gap = 22f, clear = 42f)
+        assertEquals(words, em, "weekdays less than an em apart keep their names: each day change's rhythm sets them apart")
+        // In Finnish, Eilen, 85 wide, would end 28 px before la, today's at the end: it takes its weekday, pe.
+        val finnish = names.dropLast(2) + listOf(listOf(85f, 30f, 30f), listOf(30f, 30f))
+        val fi = TimelineAxis.dayNames(week, finnish, 113f, null, 1_000f, 76f, 1_040f, 0f, 1_040f, 8f, 22f, 38f)
+        assertEquals(1, fi.names[6], "pe, not Eilen")
+        assertTrue(fi.shown.all { it }, "${fi.words}")
+        assertEquals(0, TimelineAxis.dayNames(week, finnish, 113f, null, 1_000f, 76f, 1_040f, 0f, 1_040f, 8f, 22f).names[6])
     }
 
     @Test

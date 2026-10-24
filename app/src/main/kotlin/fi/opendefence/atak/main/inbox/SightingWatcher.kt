@@ -252,7 +252,7 @@ internal class SightingWatcher(
         from: FeedState?,
     ): ReceivedRow? {
         val feeds = (history.feeds + listOfNotNull(from)).distinctBy { it.feed.guid }
-        return Received.find(uid, feeds, fix()?.point, ::contact, ::mineOrSent)
+        return Received.find(uid, feeds, fix()?.point, ::contact, ::mineOrSent, MapView.getDeviceUid())
     }
 
     /**
@@ -272,7 +272,10 @@ internal class SightingWatcher(
     fun authors(
         received: List<ReceivedRow>,
         states: List<FeedState>,
-    ): (String) -> Author? = Received.authors(received, (history.feeds + states).distinctBy { it.feed.guid }, ::contact, ::mineOrSent)
+    ): (String) -> Author? {
+        val feeds = (history.feeds + states).distinctBy { it.feed.guid }
+        return Received.authors(received, feeds, ::contact, ::mineOrSent, MapView.getDeviceUid())
+    }
 
     /** The item [uid]'s shape on the map now, as the Inbox reads it, untrusted; none when it is not there. */
     fun shape(uid: String): Shape? =

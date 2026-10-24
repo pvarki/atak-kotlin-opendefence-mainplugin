@@ -83,4 +83,28 @@ class ItemCardTest {
         val text = ItemCard.description("171305OCT26\nsecret", null).toString()
         assertTrue("secret" !in text && "171305" !in text, text)
     }
+
+    @Test
+    fun `a caption short of room gives up whole lines, its last too where the row needs it`() {
+        assertEquals(3, ItemCard.captionLines(3, 0, 53))
+        assertEquals(3, ItemCard.captionLines(3, -40, 53))
+        assertEquals(2, ItemCard.captionLines(3, 1, 53), "a pixel over costs a whole line")
+        assertEquals(2, ItemCard.captionLines(3, 53, 53))
+        assertEquals(1, ItemCard.captionLines(3, 54, 53))
+        assertEquals(1, ItemCard.captionLines(3, 106, 53))
+        assertEquals(0, ItemCard.captionLines(3, 107, 53), "the last too, so the name and who wrote it show")
+        assertEquals(0, ItemCard.captionLines(3, 500, 53))
+        assertEquals(3, ItemCard.captionLines(3, 20, 0))
+    }
+
+    @Test
+    fun `a card's title may break just after its date-time group`() {
+        assertEquals("162308OCT26-\u200BTUKIKOHTA\u00A01K", ItemCard.title("162308OCT26-TUKIKOHTA 1K"))
+        assertEquals("161605oct26 \u200BPANSSARI", ItemCard.title("161605oct26 PANSSARI"), "its space is the stamp's")
+        assertEquals("TUKIKOHTA\u00A01K", ItemCard.title("TUKIKOHTA 1K"))
+        assertEquals("MSR ORANSSI", ItemCard.title("MSR ORANSSI"), "a long last word may break from the one before")
+        assertEquals("162308OCT26", ItemCard.title("162308OCT26"), "a stamp alone stays whole")
+        assertEquals("1K", ItemCard.title("1K"))
+        assertEquals("162244OCT26 \u200BTA", ItemCard.title("162244OCT26 TA"), "the stamp's space is never glued")
+    }
 }

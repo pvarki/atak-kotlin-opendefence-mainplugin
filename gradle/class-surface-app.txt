@@ -153,6 +153,7 @@ android/graphics/drawable/Drawable.getIntrinsicWidth
 android/graphics/drawable/Drawable.mutate
 android/graphics/drawable/Drawable.setAlpha
 android/graphics/drawable/Drawable.setBounds
+android/graphics/drawable/Drawable.setTint
 android/graphics/drawable/GradientDrawable
 android/graphics/drawable/GradientDrawable.<init>
 android/graphics/drawable/GradientDrawable.setColor
@@ -285,7 +286,9 @@ android/view/View.setBackground
 android/view/View.setClickable
 android/view/View.setContentDescription
 android/view/View.setLayoutParams
+android/view/View.setMinimumHeight
 android/view/View.setOnClickListener
+android/view/View.setPadding
 android/view/View.setTranslationY
 android/view/View.setVisibility
 android/view/ViewConfiguration
@@ -477,10 +480,12 @@ android/widget/LinearLayout$LayoutParams
 android/widget/LinearLayout$LayoutParams.<init>
 android/widget/LinearLayout$LayoutParams.bottomMargin
 android/widget/LinearLayout$LayoutParams.gravity
+android/widget/LinearLayout$LayoutParams.height
 android/widget/LinearLayout$LayoutParams.setMarginEnd
 android/widget/LinearLayout$LayoutParams.setMarginStart
 android/widget/LinearLayout$LayoutParams.setMargins
 android/widget/LinearLayout$LayoutParams.topMargin
+android/widget/LinearLayout$LayoutParams.weight
 android/widget/LinearLayout.<init>
 android/widget/LinearLayout.addView
 android/widget/LinearLayout.dispatchDraw
@@ -539,6 +544,8 @@ android/widget/TextView$OnEditorActionListener
 android/widget/TextView.<init>
 android/widget/TextView.getBaseline
 android/widget/TextView.getLayoutParams
+android/widget/TextView.getLineCount
+android/widget/TextView.getLineHeight
 android/widget/TextView.getMeasuredHeight
 android/widget/TextView.getMeasuredWidth
 android/widget/TextView.getPaddingLeft
@@ -734,6 +741,7 @@ com/atakmap/android/maps/RootMapGroup.deepForEachItem
 com/atakmap/android/maps/Shape
 com/atakmap/android/maps/Shape.getBounds
 com/atakmap/android/maps/Shape.getPoints
+com/atakmap/android/maps/Shape.getStrokeColor
 com/atakmap/android/maps/Shape.getStyle
 com/atakmap/android/menu/MapMenuButtonWidget
 com/atakmap/android/menu/MapMenuButtonWidget.<init>
@@ -1560,6 +1568,7 @@ kotlin/text/StringsKt.equals
 kotlin/text/StringsKt.indexOf$default
 kotlin/text/StringsKt.isBlank
 kotlin/text/StringsKt.last
+kotlin/text/StringsKt.lastIndexOf$default
 kotlin/text/StringsKt.lineSequence
 kotlin/text/StringsKt.removePrefix
 kotlin/text/StringsKt.removeSuffix

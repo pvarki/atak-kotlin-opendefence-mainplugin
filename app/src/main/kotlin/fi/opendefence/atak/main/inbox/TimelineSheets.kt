@@ -846,13 +846,14 @@ internal class TimelineSheets(
         card(uid, state)
     }
 
-    // An item's symbol as the Inbox shows it: its copy's, else the frame its CoT [type] gives. A new picture each time.
+    // An item's symbol as the Inbox shows it: its copy's, else the frame its CoT [type] gives, or a line's or an area's
+    // plain glyph. A new picture each time.
     private fun icon(
         uid: String?,
         type: String?,
     ): Drawable? {
         val size = look.dp(ICON_DP)
-        return uid?.let { watcher.feeds[it] }?.let { text.icon(it.sighting, size) } ?: text.frame(type, size)
+        return uid?.let { watcher.feeds[it] }?.let { text.icon(it.sighting, size) } ?: text.frame(type, size, uid)
     }
 
     // A count mark of [lane], tapped: its [marks], newest first, on a sheet over the timelines, each opening as its mark

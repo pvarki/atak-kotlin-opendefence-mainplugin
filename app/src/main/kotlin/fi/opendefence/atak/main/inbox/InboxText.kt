@@ -7,6 +7,7 @@ import android.os.SystemClock
 import android.view.View
 import com.atakmap.android.contact.Contacts
 import com.atakmap.android.maps.MapView
+import com.atakmap.android.maps.Polyline
 import fi.opendefence.atak.main.R
 import fi.opendefence.atak.main.core.inbox.Author
 import fi.opendefence.atak.main.core.inbox.Display
@@ -24,6 +25,7 @@ import fi.opendefence.atak.main.core.inbox.Report
 import fi.opendefence.atak.main.core.inbox.Row
 import fi.opendefence.atak.main.core.inbox.Section
 import fi.opendefence.atak.main.core.inbox.SeenEntry
+import fi.opendefence.atak.main.core.inbox.ShapeGlyph
 import fi.opendefence.atak.main.core.inbox.Sighting
 import fi.opendefence.atak.main.core.inbox.Standing
 import fi.opendefence.atak.main.core.inbox.Unread
@@ -46,6 +48,7 @@ import fi.opendefence.atak.main.marker.MarkerLabels
 import fi.opendefence.atak.main.marker.told
 import fi.opendefence.atak.main.send.clock
 import java.util.Locale
+import com.atakmap.android.maps.Shape as MapShape
 import fi.opendefence.atak.main.core.relevance.age as ageOf
 
 /**
@@ -83,8 +86,8 @@ internal class InboxText(
     fun feed(name: String?): String? = feeds.shown(name, SystemClock.elapsedRealtime())
 
     /**
-     * The mark's own symbol, the symbol table's picture of a line or an area, or else its identity's plain frame; none
-     * for a plain drawing, route or map point, which has neither.
+     * The mark's own symbol, the symbol table's picture of a line or an area, or else its identity's plain frame; a
+     * plain drawing, route or map point, which has neither, its plain glyph ([glyph]).
      */
     fun icon(
         s: Sighting,
@@ -92,6 +95,7 @@ internal class InboxText(
     ): Drawable? {
         val drawn = s.sidc?.let { if (s.points.size == 1) symbol(it, size) else preview(it, size) }
         return drawn ?: s.identity?.let { symbol(MilSymbol(it, SymbolSet.LAND_UNIT, FRAME).sidc, size) }
+            ?: glyph(s.cotType, s.closed, s.uid)
     }
 
     fun icon(
@@ -99,17 +103,51 @@ internal class InboxText(
         size: Int,
     ): Drawable? = n.post.sidc?.let { symbol(it, size) }
 
-    /** A feed change's icon: the plain frame of the identity its CoT [type] gives; none for a drawing or a route. */
+    /**
+     * A feed change's icon: the plain frame of the identity its CoT [type] gives, else its plain glyph, coloured as
+     * the item [uid] is on the map ([glyph]).
+     */
     fun frame(
         type: String?,
         size: Int,
-    ): Drawable? = type?.let { Identity.fromCotType(it) }?.let { symbol(MilSymbol(it, SymbolSet.LAND_UNIT, FRAME).sidc, size) }
+        uid: String? = null,
+    ): Drawable? =
+        type?.let { Identity.fromCotType(it) }?.let { symbol(MilSymbol(it, SymbolSet.LAND_UNIT, FRAME).sidc, size) }
+            ?: glyph(type, null, uid)
+
+    /**
+     * The plain glyph of an item of CoT [type] with no symbol ([ShapeGlyph]): a line, an area, [closed] where known,
+     * else as the item [uid] is on the map, or a point; in the colour of its line or area on the map, else white. A new
+     * picture each time.
+     */
+    fun glyph(
+        type: String?,
+        closed: Boolean?,
+        uid: String?,
+    ): Drawable? {
+        val shape = shape(uid)
+        val id =
+            when (ShapeGlyph.of(type, closed ?: shape?.let { (it.style and Polyline.STYLE_CLOSED_MASK) != 0 }) ?: return null) {
+                ShapeGlyph.LINE -> R.drawable.ic_shape_line
+                ShapeGlyph.AREA -> R.drawable.ic_shape_area
+                ShapeGlyph.POINT -> R.drawable.ic_shape_point
+            }
+        val glyph = context.getDrawable(id)?.mutate() ?: return null
+        shape?.let { ShapeGlyph.colour(it.strokeColor) }?.let { glyph.setTint(it) }
+        return glyph
+    }
+
+    /** The colour of the line or area [uid] on the map, where it is there and reads on the dark card ([ShapeGlyph]). */
+    fun colour(uid: String?): Int? = shape(uid)?.let { ShapeGlyph.colour(it.strokeColor) }
+
+    // The line or area [uid] on the map, if it is there.
+    private fun shape(uid: String?): MapShape? = uid?.let { MapView.getMapView()?.rootGroup?.deepFindUID(it) } as? MapShape
 
     /** A row of Received's icon: its copy's symbol, else the frame its history's type gives. */
     fun icon(
         r: ReceivedRow,
         size: Int,
-    ): Drawable? = r.item?.let { icon(it.sighting, size) } ?: frame(r.change?.change?.type, size)
+    ): Drawable? = r.item?.let { icon(it.sighting, size) } ?: frame(r.change?.change?.type, size, r.key)
 
     /** Any Inbox item's icon: a report's or a post's symbol, or Received's ([icon]); none for FOR YOU's notices. */
     fun icon(
@@ -132,6 +170,34 @@ internal class InboxText(
                 null
             }
         }
+
+    /**
+     * The APP-6 fill of [u]'s identity, as its symbol's frame has it: its copy's, else the one its history's CoT type
+     * gives; null where neither tells, as for a drawing or a route.
+     */
+    fun fill(u: Unread): Int? {
+        val identity =
+            when (u) {
+                is Unread.Listed -> {
+                    (u.row as? Report)?.sighting?.identity
+                }
+
+                is Unread.Received -> {
+                    val type =
+                        u.row.change
+                            ?.change
+                            ?.type
+                    u.row.item
+                        ?.sighting
+                        ?.identity ?: type?.let { Identity.fromCotType(it) }
+                }
+
+                is Unread.ForYou -> {
+                    null
+                }
+            }
+        return identity?.let(labels::colour)
+    }
 
     /** A feed change's title: the item's callsign as TAK kept it, else its identity in words. */
     fun title(change: ContentChange): String = change.callsign ?: identity(change.type)
@@ -485,7 +551,7 @@ internal class InboxText(
     /** Whether a tap on [r] has something to show: its item on the map, or a place its history gives. */
     fun shows(r: ReceivedRow): Boolean = r.item != null || r.where != null || onMap(r.key)
 
-    /** Where [r]'s card flies, and Show where pans, while its item is not on the map: the place its history last gave. */
+    /** Where [r]'s card flies, and Locate pans, while its item is not on the map: the place its history last gave. */
     fun where(r: ReceivedRow): Point? = r.where.takeUnless { r.item != null || onMap(r.key) }
 
     /**

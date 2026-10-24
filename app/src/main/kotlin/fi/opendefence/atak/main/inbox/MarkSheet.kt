@@ -16,6 +16,7 @@ import fi.opendefence.atak.main.R
 import fi.opendefence.atak.main.config.Settings
 import fi.opendefence.atak.main.core.inbox.Compass
 import fi.opendefence.atak.main.core.inbox.FeedState
+import fi.opendefence.atak.main.core.inbox.ItemCard
 import fi.opendefence.atak.main.core.inbox.Locator
 import fi.opendefence.atak.main.core.inbox.MarkBy
 import fi.opendefence.atak.main.core.inbox.MarkDetails
@@ -170,7 +171,8 @@ internal class MarkSheet(
             is Unread.ForYou, null -> null
         }
 
-    // The header: the item's symbol, its whole name in up to two lines, and under it, muted, its lane and the change.
+    // The header: the item's symbol, its whole name in up to two lines, broken after its date-time group, and under it,
+    // muted, its lane and the change.
     private fun header(item: MarkItem): View {
         val icon =
             ImageView(context).apply {
@@ -180,7 +182,7 @@ internal class MarkSheet(
         val words =
             LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
-                addView(look.line(TITLE_SP, Color.WHITE, Look.MEDIUM, item.title, TITLE_LINES))
+                addView(look.line(TITLE_SP, Color.WHITE, Look.MEDIUM, ItemCard.title(item.title), TITLE_LINES))
                 addView(look.line(CAPTION_SP, Look.MUTED, null, listOf(item.source, item.change).joinToString(SEPARATOR), CAPTION_LINES))
             }
         return LinearLayout(context).apply {
@@ -201,7 +203,8 @@ internal class MarkSheet(
         removed: Boolean,
     ): View {
         val icon = item.icon?.constantState?.newDrawable(context.resources)
-        return LocatorView(context, shape, me, icon, removed, context.getString(R.string.mark_north), text::ring).apply {
+        val colour = text.colour(item.uid)
+        return LocatorView(context, shape, me, icon, colour, removed, context.getString(R.string.mark_north), text::ring).apply {
             contentDescription =
                 if (place.compass != null) {
                     context.getString(R.string.mark_map, fromMe(place))

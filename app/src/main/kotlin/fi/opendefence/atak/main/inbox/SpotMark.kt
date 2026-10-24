@@ -6,6 +6,7 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.drawable.Drawable
 import android.os.Build
 import android.os.SystemClock
 import android.view.View
@@ -13,31 +14,36 @@ import android.view.ViewGroup
 import com.atakmap.android.maps.MapView
 import com.atakmap.coremap.maps.coords.GeoPoint
 import fi.opendefence.atak.main.core.inbox.SpotPulse
-import fi.opendefence.atak.main.marker.Look
+import kotlin.math.roundToInt
 
 /**
  * A brief mark over the [map] at [spot], where an item not on the map last was, so the eye finds the place a fly landed
- * on: an accent ring held there and rings spreading from it ([SpotPulse]), for a few seconds, then it takes itself off.
- * Drawn on a view laid over the map just above it, under ODMain's cards, following the map as it moves; it takes no
- * touch and TalkBack passes it by, as the card says the item is not on the map. It adds nothing to the map, ATAK's or
- * any plugin's, so there is nothing to share, save or send.
+ * on: the item's [symbol] on a dark disc, ringed in its identity's [colour] (hostile red, friendly cyan, unknown
+ * yellow, neutral green; white where it has none, as a drawing), never my position's blue and white, held there with
+ * rings spreading from it ([SpotPulse]), for a few seconds, then it takes itself off. Drawn on a view laid over the map
+ * just above it, under ODMain's cards, following the map as it moves; it takes no touch and TalkBack passes it by, as
+ * the card says the item is not on the map. It adds nothing to the map, ATAK's or any plugin's, so there is nothing to
+ * share, save or send.
  */
 @SuppressLint("ViewConstructor") // built in code for one spot; never inflated from XML
 internal class SpotMark(
     context: Context,
     private val map: MapView,
     private val spot: GeoPoint,
+    colour: Int?,
+    symbol: Drawable?,
 ) : View(context) {
+    private val symbol = symbol?.mutate() // its own alpha, not the shared picture's
     private val density = context.resources.displayMetrics.density
     private val start = SystemClock.uptimeMillis()
     private val moving = Build.VERSION.SDK_INT < Build.VERSION_CODES.O || ValueAnimator.areAnimatorsEnabled()
     private val mapAt = IntArray(2)
     private val at = IntArray(2)
-    private val outline = stroke(Color.BLACK, EDGE_DP + 2 * SHADE_DP)
-    private val edge = stroke(Color.WHITE, EDGE_DP)
-    private val ring = stroke(Look.ACCENT, RING_DP)
+    private val disc = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK }
+    private val outline = stroke(Color.BLACK, RING_DP + 2 * SHADE_DP)
+    private val ring = stroke(colour ?: Color.WHITE, RING_DP)
     private val shade = stroke(Color.BLACK, WAVE_DP + 2 * SHADE_DP)
-    private val wave = stroke(Color.WHITE, WAVE_DP)
+    private val wave = stroke(colour ?: Color.WHITE, WAVE_DP)
 
     init {
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -80,12 +86,32 @@ internal class SpotMark(
             canvas.drawCircle(x, y, r, wave)
         }
         val fade = SpotPulse.held(elapsed)
-        outline.alpha = (fade * SHADE_ALPHA).toInt()
-        edge.alpha = (fade * OPAQUE).toInt()
+        disc.alpha = (fade * DISC_ALPHA).toInt()
+        outline.alpha = (fade * EDGE_ALPHA).toInt()
         ring.alpha = (fade * OPAQUE).toInt()
+        canvas.drawCircle(x, y, held, disc)
         canvas.drawCircle(x, y, held, outline)
-        canvas.drawCircle(x, y, held, edge)
         canvas.drawCircle(x, y, held, ring)
+        symbol?.let { draw(canvas, it, x, y, (fade * OPAQUE).toInt()) }
+    }
+
+    // [symbol] fitted in a square [SYMBOL_DP] wide centred on [x], [y], at [alpha].
+    private fun draw(
+        canvas: Canvas,
+        symbol: Drawable,
+        x: Float,
+        y: Float,
+        alpha: Int,
+    ) {
+        val size = dp(SYMBOL_DP)
+        val w = symbol.intrinsicWidth.takeIf { it > 0 }?.toFloat() ?: size
+        val h = symbol.intrinsicHeight.takeIf { it > 0 }?.toFloat() ?: size
+        val scale = minOf(size / w, size / h)
+        val hw = w * scale / 2
+        val hh = h * scale / 2
+        symbol.setBounds((x - hw).roundToInt(), (y - hh).roundToInt(), (x + hw).roundToInt(), (y + hh).roundToInt())
+        symbol.alpha = alpha
+        symbol.draw(canvas)
     }
 
     private fun dp(value: Float) = value * density
@@ -100,14 +126,16 @@ internal class SpotMark(
     }
 
     private companion object {
-        const val HELD_DP = 14f
-        const val WIDEST_DP = 48f
+        const val HELD_DP = 19f
+        const val SYMBOL_DP = 24f // inside the held ring
+        const val WIDEST_DP = 56f
         const val RING_DP = 3.5f
-        const val EDGE_DP = 6.5f // white either side of the accent ring
         const val WAVE_DP = 2.5f
-        const val SHADE_DP = 1f // a dark edge either side of each ring, so it reads over light imagery and blue alike
+        const val SHADE_DP = 1.2f // a dark edge either side of each ring, so it reads over light imagery and blue alike
         const val WAVE_ALPHA = 230
         const val SHADE_ALPHA = 110
+        const val EDGE_ALPHA = 170
+        const val DISC_ALPHA = 140 // under the symbol, so it reads over any imagery
         const val OPAQUE = 255
     }
 }

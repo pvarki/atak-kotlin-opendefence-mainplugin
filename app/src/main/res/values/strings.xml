@@ -364,17 +364,18 @@
         <item quantity="other">Delete %1$s and the %2$d units under it?</item>
     </plurals>
     <string name="age_now">now</string>
+    <!-- An age: its number and unit joined by a no-break space, so a line never breaks between them. -->
     <plurals name="age_minutes">
-        <item quantity="one">%1$d min</item>
-        <item quantity="other">%1$d min</item>
+        <item quantity="one">%1$d\u00A0min</item>
+        <item quantity="other">%1$d\u00A0min</item>
     </plurals>
     <plurals name="age_hours">
-        <item quantity="one">%1$d h</item>
-        <item quantity="other">%1$d h</item>
+        <item quantity="one">%1$d\u00A0h</item>
+        <item quantity="other">%1$d\u00A0h</item>
     </plurals>
     <plurals name="age_days">
-        <item quantity="one">%1$d d</item>
-        <item quantity="other">%1$d d</item>
+        <item quantity="one">%1$d\u00A0d</item>
+        <item quantity="other">%1$d\u00A0d</item>
     </plurals>
     <string name="not_sent">NOT SENT</string>
     <!-- A mark's second label line on the map, "12 min ago · Stale · Local · sent to HQ by KILO-4"; "by" is R.string.by. -->
@@ -462,7 +463,8 @@
     <string name="inbox_card_new">new %1$s</string>
     <string name="inbox_card_changed">changed %1$s</string>
     <string name="inbox_card_removed">removed %1$s</string>
-    <string name="inbox_card_not_on_map">not on your map</string>
+    <!-- Joined by no-break spaces, so a caption never breaks inside it. -->
+    <string name="inbox_card_not_on_map">not\u00A0on\u00A0your\u00A0map</string>
     <!-- In place of a description with characters the Inbox does not show. -->
     <string name="inbox_card_description_hidden">Description not shown here</string>
     <string name="inbox_sent_by">sent by %1$s</string>
@@ -641,7 +643,8 @@
     <string name="timeline_changed">Changed</string>
     <string name="timeline_changed_times">Changed ×%1$d</string>
     <string name="timeline_removed">Removed</string>
-    <string name="timeline_show_where">Show where</string>
+    <!-- The card's chip for an item not on the map: one short word, so it fits a third of the card upright. -->
+    <string name="timeline_show_where">Locate</string>
     <string name="timeline_direct">Direct · seen by this phone</string>
     <!-- ODMain did not run then: "ATAK off 09:50–12:15", a timeline_span. -->
     <string name="timeline_atak_off">ATAK off %1$s</string>

@@ -3,6 +3,7 @@ package fi.opendefence.atak.main.core.inbox
 import fi.opendefence.atak.main.core.fire.Plane
 import fi.opendefence.atak.main.core.fire.Xy
 import fi.opendefence.atak.main.core.fire.normal
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -80,7 +81,9 @@ data class MapCamera(
  * Where the map flies so an item fills a sensible part of what the card leaves of it: its whole shape with a little
  * room around it, the shape [ROOM] of that each way, and at least [MIN_SPAN_M] across each way, so a point is zoomed in
  * on with its surroundings and a large area is shown whole; in the part of the map clear of the card that shows it
- * largest, the middle of that part. An alert's item keeps me in view where I am within [NEAR_M] of it.
+ * largest, the middle of that part. A point drawn as a marker that this would leave within a margin of that part's edge
+ * is kept the margin inside, zoomed out only as far as that takes, so the marker shows whole; a line's or an area's
+ * outline is left to [ROOM]. An alert's item keeps me in view where I am within [NEAR_M] of it.
  */
 object MapFit {
     /** The least the view spans each way: a point's surroundings, a few hundred metres on each side. */
@@ -95,9 +98,10 @@ object MapFit {
     private const val MAX_LAT = 90.0
 
     /**
-     * The camera that shows the valid [points] in the part of [open], the map clear of ATAK's toolbar, that the [card], if
-     * any, leaves above, beside or below it, whichever shows them largest; for a map turned [rotation] degrees, the
-     * bearing the screen's top faces, with its [focus], the pixel the camera's centre is at. None when no point is valid.
+     * The camera that shows the valid [points] in the part of [open], the map clear of ATAK's toolbar, that the [card],
+     * if any, leaves above, beside or below it, whichever shows them largest, each of [marks], those of them drawn as
+     * markers, at least [clear] px inside it; for a map turned [rotation] degrees, the bearing the screen's top faces,
+     * with its [focus], the pixel the camera's centre is at. None when no point is valid.
      */
     fun camera(
         points: List<Point>,
@@ -105,6 +109,8 @@ object MapFit {
         card: MapArea?,
         focus: Px,
         rotation: Double,
+        clear: Float = 0f,
+        marks: List<Point> = emptyList(),
     ): MapCamera? {
         val valid = points.filter { it.valid }
         if (valid.isEmpty() || open.width <= 0f || open.height <= 0f) return null
@@ -112,13 +118,16 @@ object MapFit {
         val turn = Math.toRadians(rotation)
         val cos = cos(turn)
         val sin = sin(turn)
-        // Each point as the screen holds it: metres right of and up from the first.
-        val shown = valid.map { plane.xy(it.lat, it.lon) }.map { Xy(it.x * cos - it.y * sin, it.x * sin + it.y * cos) }
-        val bounds = Bounds.of(shown)
+        // A point as the screen holds it: metres right of and up from the first.
+        val shown = { p: Point -> plane.xy(p.lat, p.lon).let { Xy(it.x * cos - it.y * sin, it.x * sin + it.y * cos) } }
+        val bounds = Bounds.of(valid.map(shown))
         val wide = maxOf(bounds.width / ROOM, MIN_SPAN_M)
         val high = maxOf(bounds.height / ROOM, MIN_SPAN_M)
-        val room = rooms(open, card).maxByOrNull { minOf(it.width / wide, it.height / high) } ?: open
-        val gsd = maxOf(wide / room.width, high / room.height)
+        // Each marker's metres right of and up from the shape's middle, which goes to the room's middle.
+        val offsets = marks.filter { it.valid }.map(shown).map { Xy(it.x - bounds.middle.x, it.y - bounds.middle.y) }
+        val (room, gsd) =
+            rooms(open, card).mapNotNull { r -> gsd(r, wide, high, offsets, clear)?.let { r to it } }.minByOrNull { it.second }
+                ?: (open to maxOf(wide / open.width, high / open.height))
         // The shape's middle at the room's middle: the camera's centre as far from it as the focus is from there.
         val x = bounds.middle.x + (focus.x - (room.left + room.right) / 2) * gsd
         val y = bounds.middle.y - (focus.y - (room.top + room.bottom) / 2) * gsd
@@ -130,11 +139,42 @@ object MapFit {
     fun withMe(
         points: List<Point>,
         me: Point?,
-    ): List<Point> {
-        val from = me?.takeIf { it.valid } ?: return points
+    ): List<Point> = near(points, me)?.let { points + it } ?: points
+
+    /**
+     * Which points of a fly to an item's [points], with [me] where [withMe] keeps me in view, are drawn as markers, for
+     * [camera]'s margin: a lone point, and me; never a line's or an area's outline.
+     */
+    fun marks(
+        points: List<Point>,
+        me: Point?,
+    ): List<Point> = points.filter { it.valid }.takeIf { it.size == 1 }.orEmpty() + listOfNotNull(near(points, me))
+
+    // [me] where I am within [NEAR_M] of the valid [points]; none without a valid fix.
+    private fun near(
+        points: List<Point>,
+        me: Point?,
+    ): Point? {
+        val from = me?.takeIf { it.valid } ?: return null
         val shape = Shape(points.filter { it.valid })
-        if (!shape.valid || gap(Shape(listOf(from)), shape) > NEAR_M) return points
-        return points + from
+        return from.takeIf { shape.valid && gap(Shape(listOf(from)), shape) <= NEAR_M }
+    }
+
+    // The metres a pixel that shows [wide] by [high] metres in [room], zoomed out only as far as each marker at
+    // [offsets] from its middle needs to stay [clear] px inside it; none where a marker cannot.
+    private fun gsd(
+        room: MapArea,
+        wide: Double,
+        high: Double,
+        offsets: List<Xy>,
+        clear: Float,
+    ): Double? {
+        val fit = maxOf(wide / room.width, high / room.height)
+        if (offsets.isEmpty()) return fit
+        val across = room.width / 2.0 - clear
+        val down = room.height / 2.0 - clear
+        if (across <= 0.0 || down <= 0.0) return null
+        return maxOf(fit, offsets.maxOf { maxOf(abs(it.x) / across, abs(it.y) / down) })
     }
 
     // The parts of [open] that [card] leaves above, right of, left of and below it, in that order; [open] whole where the

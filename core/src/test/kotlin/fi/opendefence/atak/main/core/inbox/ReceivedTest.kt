@@ -152,7 +152,7 @@ class ReceivedTest {
                     unread = setOf(added),
                 ),
             )
-        val find = { uid: String -> Received.find(uid, history, HOME, names::get) { it == "mine-1" } }
+        val find = { uid: String -> Received.find(uid, history, HOME, names::get, { it == "mine-1" }, me) }
         val mine = find("mine-1") ?: error("mine-1")
         assertEquals(Author(How.YOU), mine.author)
         assertEquals(FeedEdit.CHANGED, mine.edit)
@@ -167,7 +167,7 @@ class ReceivedTest {
         assertEquals(FeedEdit.REMOVED, removal.edit)
         assertEquals(How.NONE, removal.author.how, "no add, so no first adder")
         assertNull(find("absent"))
-        assertNull(Received.find("mine-1", history, Point(91.0, 0.0), names::get) { false }?.distance, "a bad fix is none")
+        assertNull(Received.find("mine-1", history, Point(91.0, 0.0), names::get, { false }, me)?.distance, "a bad fix is none")
     }
 
     @Test
@@ -180,8 +180,8 @@ class ReceivedTest {
         val asked = ArrayList<String>()
         val contact = { uid: String -> names[uid].also { asked.add(uid) } }
         val received = rows(listOf(item("item-1", direct = false)), history, mine = setOf("mine-1"))
-        val authors = Received.authors(received, history, contact) { it == "mine-1" }
-        val find = { uid: String -> Received.find(uid, history, HOME, names::get) { it == "mine-1" }?.author }
+        val authors = Received.authors(received, history, contact, { it == "mine-1" }, me)
+        val find = { uid: String -> Received.find(uid, history, HOME, names::get, { it == "mine-1" }, me)?.author }
         assertEquals(received.first { it.key == "item-1" }.author, authors("item-1"), "a row's author")
         for (uid in listOf("mine-1", "both", "only-removal")) assertEquals(find(uid), authors(uid), uid)
         assertEquals(Who("HQ"), authors("both")?.by, "first added in RECON, the oldest")

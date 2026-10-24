@@ -24,7 +24,8 @@ import kotlin.math.roundToInt
  * A small picture of where an item is, ODMain's own, drawn here from [Locator], north up: me in the middle as a blue dot,
  * range rings about me with their distances along a diagonal away from the item, never over the north mark, my dot or
  * the item's symbol ([Locator.labels]), and a faint dashed line to the item at its true bearing and distance: a point
- * as its [icon], a line or an area as its [shape], with a ringed dot at its middle where it is too small to see;
+ * as its [icon], a line or an area as its [shape], in its [colour] where known, else white, with a ringed dot at its
+ * middle where it is too small to see; one known only by a place, as its icon, its plain glyph for a line or an area;
  * without a fix ([me] null), a line or an area in the middle and the rings about it. A removed item is [muted].
  * [north] is north's letter in the user's language, and [ring] words a ring's distance. It reads nothing from ATAK's
  * map.
@@ -35,6 +36,7 @@ internal class LocatorView(
     private val shape: Shape,
     private val me: Point?,
     private val icon: Drawable?,
+    private val colour: Int?,
     private val muted: Boolean,
     private val north: String,
     private val ring: (Double) -> String,
@@ -53,8 +55,8 @@ internal class LocatorView(
         stroke(seeThrough(Look.MUTED, TOWARD_ALPHA), TOWARD_DP).apply {
             pathEffect = DashPathEffect(floatArrayOf(dp(DASH_DP), dp(DASH_DP)), 0f)
         }
-    private val outline = stroke(seeThrough(Color.WHITE, if (muted) MUTED_ALPHA else OUTLINE_ALPHA), SHAPE_DP)
-    private val area = solid(seeThrough(Color.WHITE, AREA_ALPHA))
+    private val outline = stroke(seeThrough(colour ?: Color.WHITE, if (muted) MUTED_ALPHA else OUTLINE_ALPHA), SHAPE_DP)
+    private val area = solid(seeThrough(colour ?: Color.WHITE, AREA_ALPHA))
     private val halo = solid(seeThrough(Look.ACCENT, HALO_ALPHA))
     private val dot = solid(Look.ACCENT)
     private val rim = solid(Color.WHITE)
@@ -133,8 +135,9 @@ internal class LocatorView(
         return l.labels(widths, height, northBox(), halo, symbol, pad).map { it to words[it.ring] }
     }
 
-    // The item: a line or an area as itself, a ringed dot at its middle too where it is too small to see; a point as its
-    // symbol, or where it has none a ringed dot. A shape's symbol, a drawing tool's, would hide it.
+    // The item: a line or an area as itself, a ringed dot at its middle too where it is too small to see; a point, or a
+    // line or an area known only by a place, as its symbol or plain glyph, or where it has none a ringed dot. A shape's
+    // symbol, a drawing tool's, would hide it.
     private fun item(
         canvas: Canvas,
         l: Locator,

@@ -59,7 +59,7 @@ data class ChangeFacts(
 
 /**
  * One item row of a feed's history: the [change], the server's time of it, epoch milliseconds, and [where] the item
- * was as the server kept it with that change, for "Show where". Memory only: [toString] holds no uid, name or position.
+ * was as the server kept it with that change, for "Locate". Memory only: [toString] holds no uid, name or position.
  */
 data class HistoryRow(
     val change: ContentChange,

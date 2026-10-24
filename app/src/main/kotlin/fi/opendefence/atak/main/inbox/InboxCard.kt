@@ -47,20 +47,26 @@ import com.atakmap.android.maps.Shape as MapShape
 
 /**
  * The card at the bottom of the map after a row, tile, timeline change or banner tap, for an item of any kind: its
- * row's words, a Received item's source, what became of it and when; who wrote it, and who sent it, first added it to
- * its feed and changed it last; its description, the DTG muted, [ItemCard.LINES] lines until a tap shows all, plain
- * text with no links; and the feed history this phone holds of it, which opens that timeline at it. Where the card
- * would not fit the map, its row's words and what is under them scroll under its ✕ and its chips stay. Once the card is
- * in place, the map flies to the item and zooms so it, or its whole shape, fills a sensible part of the map clear of
- * the card ([MapFit]); one only my feeds' history holds by where that history last put it, and Show where flies back
- * there, each time marking the place for a few seconds ([SpotMark]); one gone leaves the map where it is. An alert's
- * item keeps me in view where I am near it. ‹ Back goes to the view I had before the first jump, Next to the next
- * unread item of any kind ([UnreadOrder]), in fixed places; a chip that does not apply leaves its gap. Below them, a
- * feed item still in its feed offers Data Sync's timeline at it, where Data Sync is loaded, never on developer ATAK. It
- * stays until ✕, Back, Next or another fly, never closing on a pan, a map tap or a timeout, and ignores taps for its
- * first half second after it appears or changes. A family plugin's action on the mark gets the row below, and FOR
- * YOU's mark removed here only offers Remove from HQ too. ODMain never opens ATAK's radial menu, and the camera only
- * moves: draw mode and the pen stay armed. Words from the network pass NetText.
+ * row's words, its name in up to two lines broken after its date-time group ([ItemCard.title]), its arrow and distance
+ * at the end of its name's line, a Received item's source, what became of it and when; who wrote it, on a small line of
+ * its own, and who sent it, first added it to its feed and changed it last; its description, the DTG muted,
+ * [ItemCard.LINES] lines until a tap shows all, plain text with no links; and the feed history this phone holds of it,
+ * which opens that timeline at it. Where the card would not fit the map, who wrote it joins the caption's end where the
+ * caption still shows whole, then the caption gives up whole lines, never the name's date-time group: the name shows
+ * whole in every step, no line is cut through and who wrote it always shows; what is under them scrolls
+ * under its ✕, ending at a whole line with its scroll bar showing, and its chips stay. Once the card is in place, as
+ * tall as it stays with a family plugin's action, the map flies to the item and zooms so it, or its whole shape, fills
+ * a sensible part of the map clear of the card, a marker kept a margin inside it ([MapFit]); one only my feeds' history
+ * holds by where that history last put it, and Locate flies back there, each time marking the place for a few
+ * seconds ([SpotMark]); one gone leaves the map where it is. An alert's item keeps me in view where I am near it.
+ * ‹ Back goes to the view I had before the first jump, Next to the next unread item of any kind ([UnreadOrder]), in
+ * fixed places; a chip that does not apply leaves its gap. Below them, a feed item still in its feed offers Data Sync's
+ * timeline at it, where Data Sync is loaded, never on developer ATAK. It stays until ✕, Back, Next or another fly,
+ * never closing on a pan, a map tap or a timeout, and ignores taps for its first half second after it appears or
+ * changes. A family plugin's action on the mark gets the row below, or on a short map, as on its side, the place in the
+ * chips' row Locate would take, which never applies to a live mark; and FOR YOU's mark removed here only offers
+ * Remove from HQ too. ODMain never opens ATAK's radial menu, and the camera only moves: draw mode and the pen stay
+ * armed. Words from the network pass NetText.
  */
 internal class InboxCard(
     private val context: Context,
@@ -92,16 +98,133 @@ internal class InboxCard(
 
     private class Parts(
         val card: View,
+        val top: View,
+        val words: View,
         val row: Look.ItemRow,
         val more: LinearLayout,
         val next: Button,
         val where: Button,
+        val third: FrameLayout,
         val dataSync: View,
         val actions: LinearLayout,
     ) {
         var extras: Extras? = null // what [more] shows
-        var place: Point? = null // where Show where pans
+        var place: Point? = null // where Locate pans
         var feed: String? = null // the feed Data Sync's timeline opens at
+        var entry: Unread? = null // what it shows
+        var name: String = "" // its whole name
+        var status: String = "" // the caption's own words: what became of it and when
+        var by: String? = null // who wrote it
+        var form = Form.FULL // how its row's words go
+        var lines = CAPTION_LINES // the caption's most lines
+    }
+
+    // How the row's words go, fullest first: who wrote it on a line of its own, else [inline] at the caption's end. The
+    // name is always whole, in up to two lines broken after its date-time group.
+    private enum class Form(
+        val inline: Boolean,
+    ) {
+        FULL(false),
+        JOINED(true),
+        LEAST(false),
+    }
+
+    // The card's column. Where the map leaves too little room for its row's words, they take the next [Form], measured
+    // again, until they fit, who wrote it at the caption's end only where the caption shows all of it; at the least,
+    // who wrote it on one line of its own and the caption giving up whole lines, cut with an ellipsis, all of them
+    // where the name needs it ([ItemCard.captionLines]). So no line is ever cut through, and the whole name and who
+    // wrote it always show. Once for each room, width and words. What scrolls under the row ends at a whole line too
+    // ([whole]).
+    private inner class Column(
+        context: Context,
+    ) : LinearLayout(context) {
+        private var fitted: List<Any?>? = null
+
+        override fun onMeasure(
+            widthMeasureSpec: Int,
+            heightMeasureSpec: Int,
+        ) {
+            val parts = this@InboxCard.view?.takeIf { it.card === this }
+            val top = parts?.top?.layoutParams as? LayoutParams
+            top?.height = ViewGroup.LayoutParams.WRAP_CONTENT
+            top?.weight = 1f
+            val room = MeasureSpec.getSize(heightMeasureSpec).takeIf { MeasureSpec.getMode(heightMeasureSpec) != MeasureSpec.UNSPECIFIED }
+            val key = listOf(room, MeasureSpec.getSize(widthMeasureSpec), parts?.name, parts?.status, parts?.by)
+            if (parts == null || room == null || key == fitted) {
+                super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+            } else {
+                // The row's words in the fullest form that fits the room. A joined caption may take a line more, so
+                // the measure tells whether it shows whole.
+                fitted = key
+                val caption = parts.row.caption
+                for (form in Form.entries) {
+                    words(parts, form, if (form.inline) CAPTION_LINES + 1 else CAPTION_LINES)
+                    super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+                    val over = over(parts, room)
+                    if (form == Form.LEAST && over > 0) {
+                        words(parts, form, ItemCard.captionLines(minOf(caption.lineCount, CAPTION_LINES), over, caption.lineHeight))
+                        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+                    }
+                    if (form == Form.LEAST || (over <= 0 && caption.lineCount <= CAPTION_LINES)) break
+                }
+            }
+            if (parts == null || top == null) return
+            val whole = whole(parts) ?: return
+            top.height = whole
+            top.weight = 0f
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        }
+
+        // Where what scrolls under the row would be cut through, as just measured: the height that ends after the last
+        // part under the row that shows whole, the row at least. Null where all of it shows, or it already ends so.
+        private fun whole(parts: Parts): Int? {
+            val shown = parts.top.measuredHeight
+            if (parts.words.measuredHeight <= shown) return null
+            var keep = parts.row.view.measuredHeight
+            for (i in 0 until parts.more.childCount) {
+                val child = parts.more.getChildAt(i)
+                val margins = child.layoutParams as? MarginLayoutParams
+                val tall = child.measuredHeight + (margins?.topMargin ?: 0) + (margins?.bottomMargin ?: 0)
+                if (keep + tall > shown) break
+                keep += tall
+            }
+            return keep.takeIf { it < shown }
+        }
+
+        // How much taller than its [room] the card is with its row's words whole, as just measured.
+        private fun over(
+            parts: Parts,
+            room: Int,
+        ) = measuredHeight - parts.top.measuredHeight + parts.row.view.measuredHeight - room
+    }
+
+    // The row's words in [form]: its name; the caption's own words and who wrote it, at its end, the callsign never
+    // broken across lines, or on a line of its own; the caption in [lines] lines at most.
+    private fun words(
+        parts: Parts,
+        form: Form,
+        lines: Int,
+    ) {
+        parts.form = form
+        parts.lines = lines
+        val row = parts.row
+        val by = parts.by
+        row.title.text = ItemCard.title(parts.name)
+        row.title.maxLines = TITLE_LINES
+        row.caption.text =
+            if (form.inline && by != null) {
+                val head = parts.status + SEPARATOR
+                SpannableString(head + by.replace(' ', NO_BREAK)).apply {
+                    setSpan(ForegroundColorSpan(Look.MUTED), head.length, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                }
+            } else {
+                parts.status
+            }
+        row.caption.maxLines = maxOf(lines, 1)
+        row.caption.visibility = if (lines > 0) View.VISIBLE else View.GONE
+        row.by.text = by.orEmpty()
+        row.by.maxLines = if (form == Form.LEAST) 1 else BY_LINES
+        row.by.visibility = if (by != null && !form.inline) View.VISIBLE else View.GONE
     }
 
     // What the card shows under its row's words, built again only when it changes: the description; the feed history
@@ -137,8 +260,7 @@ internal class InboxCard(
         if (key != this.key) whole = false
         this.key = key
         this.from = from
-        render(entry, received)
-        view?.let { parts -> placed(parts) { fly(entry, withMe) } }
+        render(entry, received) { fly(entry, withMe) }
     }
 
     /** Updates the card in place, with [received] Received's rows now: its age, distance and Next; never a tap guard. */
@@ -168,12 +290,15 @@ internal class InboxCard(
         received: List<ReceivedRow>,
     ): Unread? = UnreadOrder.find(key, watcher.inbox, watcher.feeds, received) ?: watcher.held(key, from)?.let { Unread.Received(it) }
 
-    // [action] once the card [parts] is laid out where the dock puts it, unless another card took its place first.
+    // [action] once the card [parts] is laid out where the dock puts it, at once where it is and nothing was [added]
+    // since, unless another card took its place first.
     private fun placed(
         parts: Parts,
+        added: Boolean,
         action: () -> Unit,
     ) {
         val card = parts.card
+        if (!added && card.isAttachedToWindow && card.height > 0) return action()
         card.viewTreeObserver.addOnGlobalLayoutListener(
             object : ViewTreeObserver.OnGlobalLayoutListener {
                 override fun onGlobalLayout() {
@@ -212,16 +337,21 @@ internal class InboxCard(
             }
         if (there.isEmpty()) return
         val points = there.filter { it.isValid }.map { Point(it.latitude, it.longitude) }
-        place(if (withMe) MapFit.withMe(points, watcher.fix()?.point) else points)
+        val me = watcher.fix()?.point?.takeIf { withMe }
+        place(MapFit.withMe(points, me), MapFit.marks(points, me))
         view?.place?.let(::mark)
     }
 
-    // A brief mark at [place], where an item not on the map last was: drawn over the map, nothing placed on it.
+    // A brief mark at [place], where an item not on the map last was, in its identity's colour with its symbol: drawn
+    // over the map, nothing placed on it.
     private fun mark(place: Point) {
         unmark()
         val map = MapView.getMapView() ?: return
         val host = look.mapHost() ?: return
-        spot = SpotMark(context, map, geo(place)).also { it.show(host) }
+        val entry = view?.entry
+        val colour = entry?.let(text::fill)
+        val symbol = entry?.let { text.icon(it, look.dp(SPOT_DP)) }
+        spot = SpotMark(context, map, geo(place), colour, symbol).also { it.show(host) }
     }
 
     private fun unmark() {
@@ -231,11 +361,16 @@ internal class InboxCard(
 
     /**
      * Moves the camera only, so [points] fill a sensible part of the map clear of ATAK's toolbar and of the card, if it
-     * is on the map: zoomed in on a lone point and its surroundings, a large area shown whole ([MapFit]).
+     * is on the map: zoomed in on a lone point and its surroundings, a large area shown whole, each point a marker
+     * ([MapFit]).
      */
-    fun fit(points: List<GeoPoint>) = place(points.filter { it.isValid }.map { Point(it.latitude, it.longitude) })
+    fun fit(points: List<GeoPoint>) = points.filter { it.isValid }.map { Point(it.latitude, it.longitude) }.let { place(it, it) }
 
-    private fun place(points: List<Point>) {
+    // The camera to [points], those drawn as markers, [marks], kept a margin inside the room ([MapFit]).
+    private fun place(
+        points: List<Point>,
+        marks: List<Point>,
+    ) {
         val map = MapView.getMapView() ?: return
         if (map.width <= 0 || map.height <= 0) return
         val side = look.dp(SIDE_DP).toFloat()
@@ -244,7 +379,7 @@ internal class InboxCard(
         val centre = map.forward(map.centerPoint.get())
         val inside = centre != null && centre.x in 0f..map.width.toFloat() && centre.y in 0f..map.height.toFloat()
         val focus = if (inside) Px(centre.x, centre.y) else Px(map.width / 2f, map.height / 2f)
-        val camera = MapFit.camera(points, open, card, focus, map.mapRotation) ?: return
+        val camera = MapFit.camera(points, open, card, focus, map.mapRotation, look.dp(MARK_DP).toFloat(), marks) ?: return
         CameraController.Programmatic.panTo(map.renderer3, geo(camera.centre), false)
         CameraController.Programmatic.zoomTo(map.renderer3, camera.gsd, false) // its gsd, not a map scale
     }
@@ -271,15 +406,21 @@ internal class InboxCard(
 
     private fun geo(p: Point) = GeoPoint(p.lat, p.lon)
 
+    // [entry]'s card, in place of any other; then [placed], once it is laid out as it stays, a family plugin's action
+    // and all.
     private fun render(
         entry: Unread,
         received: List<ReceivedRow>,
+        placed: () -> Unit,
     ) {
         view?.let { dock.clear(MapDock.Slot.ITEM, it.card) }
-        val item = look.itemRow(text.icon(entry, look.dp(ICON_DP)), null) {}
+        val item = look.itemRow(text.icon(entry, look.dp(ICON_DP)), null, besideTitle = true) {}
         item.view.isClickable = false
         item.view.background = null
-        item.caption.maxLines = CAPTION_LINES
+        // Within the card's own padding: no row's height or padding of its own, and no read dot.
+        item.view.minimumHeight = 0
+        item.view.setPadding(look.dp(ROW_START_DP), 0, look.dp(ROW_END_DP), 0)
+        item.dot.visibility = View.GONE
         val close = look.cross(guard(::stop), Look.Kind.PLAIN)
         val more = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         // The row's words clear of the ✕, then what is under them, scrolling under the ✕ where the map lacks room.
@@ -294,7 +435,12 @@ internal class InboxCard(
         val corner = FrameLayout.LayoutParams(wrap, wrap, Gravity.TOP or Gravity.END)
         val top =
             FrameLayout(context).apply {
-                addView(ScrollView(context).apply { addView(words) })
+                addView(
+                    ScrollView(context).apply {
+                        isScrollbarFadingEnabled = false // where more scrolls under the row, its bar says so
+                        addView(words)
+                    },
+                )
                 addView(close, corner)
             }
         // As tall as what it holds, less what the map lacks: the chips stay.
@@ -302,15 +448,16 @@ internal class InboxCard(
         val next = look.chip("", guard(::next))
         val back = look.chip(context.getString(R.string.inbox_back), guard(::back))
         val where = look.chip(context.getString(R.string.timeline_show_where), guard(::showWhere)).apply { visibility = View.INVISIBLE }
+        val third = FrameLayout(context).apply { addView(where) }
         val chips =
             look.grid(
-                listOf(back, FrameLayout(context).apply { addView(next) }, FrameLayout(context).apply { addView(where) }),
+                listOf(back, FrameLayout(context).apply { addView(next) }, third),
                 CHIPS,
             )
         val dataSync = look.chip(context.getString(R.string.inbox_card_data_sync), guard(::openDataSync)).apply { visibility = View.GONE }
         val actions = LinearLayout(context)
         val card =
-            LinearLayout(context).apply {
+            Column(context).apply {
                 orientation = LinearLayout.VERTICAL
                 background = look.card()
                 val pad = look.dp(8)
@@ -320,16 +467,17 @@ internal class InboxCard(
                 addView(dataSync, look.rowParams())
                 addView(actions)
             }
-        val parts = Parts(card, item, more, next, where, dataSync, actions)
+        val parts = Parts(card, top, words, item, more, next, where, third, dataSync, actions)
         view = parts
         put(parts, entry, received)
         shownAt = SystemClock.uptimeMillis()
         dock.show(MapDock.Slot.ITEM, card, wide = true)
         // After the sheet's dismissal has gone through: a family plugin offers nothing while an ODMain sheet is up.
+        // Only then is the card as tall as it stays, so the fly fits the room it leaves.
         MapView.getMapView()?.post(
             object : Runnable {
                 override fun run() {
-                    if (view === parts) offer(parts, entry)
+                    if (view === parts) placed(parts, offer(parts, entry), placed)
                 }
             },
         )
@@ -342,16 +490,18 @@ internal class InboxCard(
     ) {
         val now = System.currentTimeMillis()
         val orbat = settings.orbat()
+        parts.entry = entry
         val row = (entry as? Unread.Received)?.row
         if (row != null) text.card(parts.row, row, now, orbat) else text.fill(parts.row, entry, now, orbat)
-        // Who wrote it, muted, on the caption's next line.
-        by(entry, received, orbat)?.let { by ->
-            val status = parts.row.caption.text
-            parts.row.caption.text =
-                SpannableString("$status\n$by").apply {
-                    setSpan(ForegroundColorSpan(Look.MUTED), status.length + 1, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                }
-        }
+        // Who wrote it, muted, on a line of its own under the caption, or at its end where the map is short.
+        parts.name =
+            parts.row.title.text
+                .toString()
+        parts.status =
+            parts.row.caption.text
+                .toString()
+        parts.by = by(entry, received, orbat)
+        words(parts, parts.form, parts.lines)
         val extras = extras(entry)
         if (extras != parts.extras) {
             parts.extras = extras
@@ -489,7 +639,7 @@ internal class InboxCard(
         box.addView(shown, look.rowParams().apply { if (d.dtg != null) topMargin = 0 })
     }
 
-    // Show where: the place my feeds' history last gave an item the map does not have, flown to and marked; nothing is
+    // Locate: the place my feeds' history last gave an item the map does not have, flown to and marked; nothing is
     // placed.
     private fun showWhere() {
         val place = view?.place ?: return
@@ -500,20 +650,29 @@ internal class InboxCard(
     // Every unread item of any kind, close enemies first, then the newest: what Next steps through.
     private fun unread(received: List<ReceivedRow>): List<Unread> = UnreadOrder.unread(watcher.inbox, watcher.feeds, received)
 
-    // A family plugin's action on a live enemy mark, as its offer names it; two or more open the chooser.
+    // A family plugin's action on a live enemy mark, as its offer names it; two or more open the chooser. Whether one
+    // was added.
     private fun offer(
         parts: Parts,
         entry: Unread,
-    ) {
-        val handoffs = handoffs ?: return
-        val uid = ((entry as? Unread.Listed)?.row as? Report)?.takeIf { it.standing == Standing.LIVE }?.key ?: return
-        val item = MapView.getMapView()?.rootGroup?.deepFindUID(uid) ?: return
+    ): Boolean {
+        val handoffs = handoffs ?: return false
+        val uid = ((entry as? Unread.Listed)?.row as? Report)?.takeIf { it.standing == Standing.LIVE }?.key ?: return false
+        val item = MapView.getMapView()?.rootGroup?.deepFindUID(uid) ?: return false
         val offers = handoffs.offersFor(item)
-        if (offers.isEmpty()) return
+        if (offers.isEmpty()) return false
         val label = if (offers.size == 1) handoffs.label(offers[0]) else context.getString(R.string.handoff_request)
         val chip = look.chip(label, guard { handoffs.tapped(uid, offers) }, glyph = context.getDrawable(R.drawable.ic_handoff))
-        parts.actions.addView(chip, look.rowParams())
+        // On a short map, as on its side, in the chips' row, in Locate's place: never shown for a live mark.
+        val map = MapView.getMapView()
+        if (map != null && map.width > map.height) {
+            val cell = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            parts.third.addView(chip, cell)
+        } else {
+            parts.actions.addView(chip, look.rowParams())
+        }
         shownAt = SystemClock.uptimeMillis()
+        return true
     }
 
     private fun next() {
@@ -543,11 +702,19 @@ internal class InboxCard(
     private companion object {
         const val GUARD_MS = 500L
         const val ICON_DP = 32
+        const val SPOT_DP = 24 // the symbol in the spot's ring
         const val SIDE_DP = 48 // ATAK's buttons at the map's left edge, and as much on the right
         const val EDGE_DP = 8
+        const val MARK_DP = 40 // a marker and its label, mine too: what a fly keeps clear of the card and edges
         const val CLOSE_DP = 44 // the ✕, which the row's words keep clear of
         const val CHIPS = 3
-        const val CAPTION_LINES = 4 // what became of it and when, then who wrote it, each in up to two lines
+        const val TITLE_LINES = 2 // its whole name, as long as it is
+        const val CAPTION_LINES = 3 // what became of it and when
+        const val BY_LINES = 2 // who wrote it
+        const val ROW_START_DP = 8
+        const val ROW_END_DP = 12
+        const val SEPARATOR = " · "
+        const val NO_BREAK = '\u00A0'
         const val DESCRIPTION_SP = 15f
         const val SIDE_PAD_DP = 12 // a caption's, so the text lines up with its DTG
     }

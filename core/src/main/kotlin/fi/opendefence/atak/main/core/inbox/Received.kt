@@ -1,5 +1,6 @@
 package fi.opendefence.atak.main.core.inbox
 
+import fi.opendefence.atak.main.core.item.isUid
 import fi.opendefence.atak.main.core.send.ContentKind
 import fi.opendefence.atak.main.core.send.FeedTags
 import fi.opendefence.atak.main.core.send.HistoryRow
@@ -104,8 +105,8 @@ object Received {
 
     /**
      * The row of [uid] as my feeds' [history] holds it, for its card when no list has it: [mine], first added by this
-     * device, a device's or removed by its newest change too; as [rows] measures and names it. Null when no feed holds
-     * it.
+     * device, a device's or removed by its newest change too; as [rows] measures and names it, but by you where it is
+     * [mine] or this device ([self]) first added it. Null when no feed holds it.
      */
     fun find(
         uid: String,
@@ -113,6 +114,7 @@ object Received {
         me: Point?,
         contact: (String) -> String?,
         mine: (String) -> Boolean,
+        self: String?,
     ): ReceivedRow? {
         val changes =
             history.flatMap { state ->
@@ -124,19 +126,22 @@ object Received {
             }
         if (changes.isEmpty()) return null
         val unread = history.any { state -> state.timeline?.unread?.any { it.change.uid == uid } == true }
-        return history(uid, changes.sortedBy { it.second.serverTime }, unread, me?.takeIf { it.valid }, contact, mine(uid))
+        val sorted = changes.sortedBy { it.second.serverTime }
+        return history(uid, sorted, unread, me?.takeIf { it.valid }, contact, own(uid, sorted, mine, self))
     }
 
     /**
      * Who added each item, as the Inbox gives it, to look up many at once, e.g. for a Timelines build: its row of
-     * [received]'s author, else the author of the row [find] gives an item my feeds' [history] holds, named by [contact]
-     * and [mine] as there. One pass over the history's rows; each item's author is worked out once, when first asked.
+     * [received]'s author, else the author of the row [find] gives an item my feeds' [history] holds, named by
+     * [contact], [mine] and [self] as there. One pass over the history's rows; each item's author is worked out once,
+     * when first asked.
      */
     fun authors(
         received: List<ReceivedRow>,
         history: List<FeedState>,
         contact: (String) -> String?,
         mine: (String) -> Boolean,
+        self: String?,
     ): (String) -> Author? {
         val rows = HashMap<String, Author>()
         for (row in received) rows.getOrPut(row.key) { row.author }
@@ -144,7 +149,10 @@ object Received {
         val found = HashMap<String, Author>()
         return { uid ->
             rows[uid] ?: changes[uid]?.let { list ->
-                found.getOrPut(uid) { Author.of(facts(list.sortedBy { it.second.serverTime }, contact, mine(uid))) }
+                found.getOrPut(uid) {
+                    val sorted = list.sortedBy { it.second.serverTime }
+                    Author.of(facts(sorted, contact, own(uid, sorted, mine, self)))
+                }
             }
         }
     }
@@ -315,6 +323,15 @@ object Received {
             ?.second
             ?.change
             ?.type
+
+    // Whether [uid], as its [changes] oldest first, each with its feed, show it, is one of mine: [mine], or first added
+    // by this device ([self]), as its feed's timeline counts a change this device made as read.
+    private fun own(
+        uid: String,
+        changes: List<Pair<String, HistoryRow>>,
+        mine: (String) -> Boolean,
+        self: String?,
+    ): Boolean = mine(uid) || (self != null && isUid(self) && first(changes) == self)
 
     // Who first added it, of [changes] oldest first; none when they hold only its removal.
     private fun first(changes: List<Pair<String, HistoryRow>>): String? =

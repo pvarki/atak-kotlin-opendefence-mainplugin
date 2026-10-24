@@ -709,8 +709,9 @@ class TimelineAxis(
          * named by the first of its [names] that fits: their widths, widest first, e.g. its name, its weekday, then the
          * day of its month. A day starts at the first that ends within its day, [day] pixels wide, after the [gap] its
          * words start at, so it never reaches the next day change; where its words do not show whole in the view, clear
-         * by [gap] of the right end's words and of those named before it ([shown]), it takes its next name, until each
-         * day the view names shows, or has no narrower name. Its other arguments are [dayMarks]'s.
+         * by [gap] of those named before it, and by [clear], an em, of the right end's words, which no day change's
+         * rhythm sets apart from the day before, so the two never read as one ([apart]), it takes its next name, until
+         * each day the view names shows, or has no narrower name. Its other arguments are [dayMarks]'s.
          */
         fun dayNames(
             midnights: List<Float>,
@@ -724,6 +725,7 @@ class TimelineAxis(
             right: Float,
             pad: Float,
             gap: Float,
+            clear: Float = gap,
         ): DayNames {
             require(names.size == midnights.size + 1 && names.all { it.isNotEmpty() }) { "names for each day" }
             val chosen = names.map { n -> n.indexOfFirst { it + gap <= day }.takeIf { it >= 0 } ?: n.lastIndex }.toMutableList()
@@ -733,10 +735,32 @@ class TimelineAxis(
                 val spans =
                     listOf(words.end to words.end + if (words.today) widths.last() else nowWidth) +
                         words.days.map { d -> d.left to d.left + (d.day?.let(widths::get) ?: timeWidth ?: 0f) }
-                val shown = shown(spans, gap, left, right)
+                val named = listOf(true) + words.days.map { it.day != null }
+                val shown = apart(spans, named, gap, maxOf(gap, clear), left, right)
                 val narrower = unnamed(words, shown, midnights, left, right).filter { chosen[it] < names[it].lastIndex }
                 if (narrower.isEmpty()) return DayNames(words, chosen, shown)
                 narrower.forEach { chosen[it]++ }
+            }
+        }
+
+        // Which of [spans] show, as [shown] does, each clear by [gap] of those shown before it, but the right end's
+        // words, the first, and a [named] day's by [clear].
+        private fun apart(
+            spans: List<Pair<Float, Float>>,
+            named: List<Boolean>,
+            gap: Float,
+            clear: Float,
+            left: Float,
+            right: Float,
+        ): List<Boolean> {
+            val kept = ArrayList<Int>()
+            return spans.indices.map { i ->
+                val (l, r) = spans[i]
+                val clearOf = { k: Int -> if (named[i] && named[k] && (i == 0 || k == 0)) clear else gap }
+                val shows =
+                    l >= left && r <= right && kept.none { k -> l < spans[k].second + clearOf(k) && spans[k].first < r + clearOf(k) }
+                if (shows) kept.add(i)
+                shows
             }
         }
 
