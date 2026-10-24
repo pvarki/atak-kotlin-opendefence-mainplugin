@@ -116,11 +116,13 @@ data class BarPlace(
  * bottom stays map. The same, upright or on its side.
  *
  * It covers ATAK's scale bar in the map's bottom-left corner. It never covers ATAK's widgets in the bottom-right corner,
- * the handle of an ATAK pane open under the map, nor ATAK's location-source line: it keeps a small gap beside them,
- * where its buttons may get narrower, each by the same amount but none so far that its name gets smaller, so a row keeps
- * one text size; only where they cannot does it sit just above them, in one row, the Inbox at its left end. It has one
- * row too while an ATAK pane is open, and where the Inbox's tile would reach into ATAK's zoom buttons above it, as on a
- * map the phone on its side makes short: a tap there would zoom the map. The cards keep their centred place, and lift
+ * nor the other boxes it is given: the handle of an ATAK pane open under the map and ATAK's location-source line, which
+ * the caller passes only on its side, as it does the zoom buttons. It keeps a small gap beside them, where its buttons
+ * may get narrower, each by the same amount but none so far that its name gets smaller, so a row keeps one text size.
+ * Where two rows cannot sit flush beside them it has one row, the Inbox at its left end, beside them where that row
+ * fits and else just above them. It has one row too while it is given a pane's handle, and where the Inbox's tile would
+ * reach into the zoom buttons it is given above it, as on a map the phone on its side makes short: a tap there would
+ * zoom the map. The cards keep their centred place, and lift
  * above a row or a caption of the bar only when they would overlap it.
  *
  * Measured on a phone profile (1080 × 2340, 450 dpi, font 1.15) and an emulator (1080 × 2400, 420 dpi):

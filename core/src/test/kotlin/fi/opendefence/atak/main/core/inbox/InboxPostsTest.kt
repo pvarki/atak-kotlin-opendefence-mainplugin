@@ -1,5 +1,6 @@
 package fi.opendefence.atak.main.core.inbox
 
+import fi.opendefence.atak.main.core.handoff.Echoed
 import fi.opendefence.atak.main.core.item.RequestState
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -121,5 +122,22 @@ class InboxPostsTest : InboxFixture() {
         assertEquals(Change.IGNORED, send(post("over", from = "fi.opendefence.atak.f1")))
         now -= 1
         assertEquals(Change.RAISED, send(post("again", from = "fi.opendefence.atak.f1")))
+    }
+
+    @Test
+    fun `a source's post or clear without this start's nonce is forged, and takes no room or rate`() {
+        val wrong = "a5".repeat(16)
+        repeat(Inbox.MAX_POSTS_PER_SECOND * 2) {
+            assertEquals(Change.IGNORED, inbox.post(Echoed(post("f$it"), wrong), TEST_NONCE, now))
+        }
+        assertEquals(Change.IGNORED, inbox.post(Echoed(post("none"), null), TEST_NONCE, now))
+        assertEquals(Inbox.MAX_POSTS_PER_SECOND * 2 + 1, inbox.forged)
+        assertFalse(inbox.has("$source:f0"))
+        assertEquals(Change.RAISED, inbox.post(Echoed(post(), TEST_NONCE), TEST_NONCE, now), "no rate used up")
+        assertEquals(Change.IGNORED, inbox.clear(Echoed(PostClear(source, "p1"), wrong), TEST_NONCE))
+        assertTrue(inbox.has("$source:p1"))
+        assertEquals(Inbox.MAX_POSTS_PER_SECOND * 2 + 2, inbox.forged)
+        assertEquals(Change.REMOVED, inbox.clear(Echoed(PostClear(source, "p1"), TEST_NONCE), TEST_NONCE))
+        assertEquals(Inbox.MAX_POSTS_PER_SECOND * 2 + 2, inbox.forged)
     }
 }

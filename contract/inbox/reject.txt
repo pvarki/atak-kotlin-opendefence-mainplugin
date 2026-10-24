@@ -1,12 +1,14 @@
 # Inbox post, contract v1: posts a receiver must drop whole.
 #
-# Format as in accept.txt. Each block is a valid post with one thing wrong.
+# Format, sources and nonce as in accept.txt. Each block is a valid post with one thing wrong. The last two are
+# well formed: a receiver drops them as forged.
 
 ## no version
 source=fi.opendefence.atak.example
 id=x
 kind=info
 title=No version
+nonce=5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a
 
 ## a later version
 v=2
@@ -14,6 +16,7 @@ source=fi.opendefence.atak.example
 id=x
 kind=info
 title=Later
+nonce=5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a
 
 ## a source outside the compiled table
 v=1
@@ -21,6 +24,7 @@ source=fi.opendefence.atak.unknown
 id=x
 kind=info
 title=Stranger
+nonce=5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a
 
 ## ODMain itself as the source
 v=1
@@ -28,12 +32,14 @@ source=fi.opendefence.atak.main
 id=x
 kind=info
 title=Impostor
+nonce=5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a
 
 ## no source
 v=1
 id=x
 kind=info
 title=Nobody
+nonce=5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a
 
 ## an id with a space
 v=1
@@ -41,6 +47,7 @@ source=fi.opendefence.atak.example
 id=a b
 kind=info
 title=Bad id
+nonce=5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a
 
 ## an id of 33 characters
 v=1
@@ -48,6 +55,7 @@ source=fi.opendefence.atak.example
 id=iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
 kind=info
 title=Long id
+nonce=5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a
 
 ## an unknown kind
 v=1
@@ -55,6 +63,7 @@ source=fi.opendefence.atak.example
 id=x
 kind=order
 title=Unknown kind
+nonce=5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a
 
 ## a request I sent without its state
 v=1
@@ -62,6 +71,7 @@ source=fi.opendefence.atak.example
 id=x
 kind=sent
 title=Stateless
+nonce=5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a
 
 ## an unknown state
 v=1
@@ -70,12 +80,14 @@ id=x
 kind=sent
 state=ok
 title=Bad state
+nonce=5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a
 
 ## no title
 v=1
 source=fi.opendefence.atak.example
 id=x
 kind=info
+nonce=5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a
 
 ## an empty title
 v=1
@@ -83,6 +95,7 @@ source=fi.opendefence.atak.example
 id=x
 kind=info
 title=
+nonce=5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a
 
 ## a title of 33 characters
 v=1
@@ -90,6 +103,7 @@ source=fi.opendefence.atak.example
 id=x
 kind=info
 title=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+nonce=5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a
 
 ## a bidi override in the title
 v=1
@@ -97,6 +111,7 @@ source=fi.opendefence.atak.example
 id=x
 kind=info
 title=Tank ‮knat
+nonce=5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a
 
 ## a bidi isolate in the line
 v=1
@@ -105,6 +120,7 @@ id=x
 kind=info
 title=Isolate
 line=a⁧b
+nonce=5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a
 
 ## a zero-width joiner in the line
 v=1
@@ -113,6 +129,7 @@ id=x
 kind=info
 title=Joiner
 line=a‍b
+nonce=5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a
 
 ## a control character in the title
 v=1
@@ -120,6 +137,7 @@ source=fi.opendefence.atak.example
 id=x
 kind=info
 title=Bell\u0007
+nonce=5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a
 
 ## a line break in the title
 v=1
@@ -127,6 +145,7 @@ source=fi.opendefence.atak.example
 id=x
 kind=info
 title=Two\u000Alines
+nonce=5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a
 
 ## a line separator in the title
 v=1
@@ -134,6 +153,7 @@ source=fi.opendefence.atak.example
 id=x
 kind=info
 title=Two\u2028lines
+nonce=5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a
 
 ## a hidden filler in the line
 v=1
@@ -142,6 +162,7 @@ id=x
 kind=info
 title=Filler
 line=Look\u3164here
+nonce=5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a
 
 ## a separator in the title
 v=1
@@ -149,6 +170,7 @@ source=fi.opendefence.atak.example
 id=x
 kind=info
 title=A|B
+nonce=5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a
 
 ## an emoji in the title
 v=1
@@ -156,6 +178,7 @@ source=fi.opendefence.atak.example
 id=x
 kind=info
 title=Smile 😀
+nonce=5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a
 
 ## a line of 49 characters
 v=1
@@ -164,6 +187,7 @@ id=x
 kind=info
 title=Long line
 line=BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB
+nonce=5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a
 
 ## a code ODMain cannot draw
 v=1
@@ -172,6 +196,7 @@ id=x
 kind=info
 title=Bad icon
 sidc=1006100000121100000
+nonce=5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a
 
 ## a target that is not a uid
 v=1
@@ -180,6 +205,7 @@ id=x
 kind=needs
 title=Bad target
 target=odmain 1
+nonce=5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a
 
 ## a target of 65 characters
 v=1
@@ -188,6 +214,7 @@ id=x
 kind=needs
 title=Long target
 target=uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu
+nonce=5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a
 
 ## urgent as a word
 v=1
@@ -196,6 +223,7 @@ id=x
 kind=needs
 title=Urgent word
 urgent=yes
+nonce=5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a
 
 ## a lifetime of nothing
 v=1
@@ -204,6 +232,7 @@ id=x
 kind=info
 title=Zero
 ttl=0
+nonce=5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a
 
 ## a negative lifetime
 v=1
@@ -212,6 +241,7 @@ id=x
 kind=info
 title=Negative
 ttl=-5
+nonce=5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a
 
 ## a lifetime with a unit
 v=1
@@ -220,6 +250,7 @@ id=x
 kind=info
 title=Unit
 ttl=1h
+nonce=5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a
 
 ## a lifetime of ten digits
 v=1
@@ -228,3 +259,19 @@ id=x
 kind=info
 title=Ten digits
 ttl=1000000000
+nonce=5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a
+
+## no nonce
+v=1
+source=fi.opendefence.atak.example
+id=x
+kind=info
+title=No nonce
+
+## a nonce of another start
+v=1
+source=fi.opendefence.atak.example
+id=x
+kind=info
+title=Old nonce
+nonce=a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5

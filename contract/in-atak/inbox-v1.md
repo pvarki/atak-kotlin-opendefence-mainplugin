@@ -19,8 +19,9 @@ with a listed extra missing or malformed is dropped whole and counted in ODMain'
 
 ## `P.INBOX_READY`, ODMain to all
 
-`v`, the version ODMain speaks. Sent when ODMain starts: a provider posts again whatever is still open, since ODMain
-keeps no post across a restart.
+`v`, the version ODMain speaks. Sent when ODMain starts: a provider PINGs, then posts again whatever is still open, with
+the `nonce` of the reply, since ODMain keeps no post across a restart. Any app can forge a READY (`IN-ATAK.md`, Trust),
+so a provider takes it only as a cue, as it takes a DISCOVER.
 
 ## `P.INBOX_POST`, provider to ODMain
 
@@ -37,6 +38,7 @@ keeps no post across a restart.
 | `target` | no         | the CoT uid grammar `[A-Za-z0-9._:-]{1,64}`: a mark to fly to                          |
 | `urgent` | no         | `1` or `0`; `1` on a `needs` post interrupts, as a close enemy does                    |
 | `ttl`    | no         | seconds it lives unless cleared, `1` to `999999999`; more than a day counts as a day   |
+| `nonce`  | yes        | ODMain's `nonce`, from the reply to the provider's own PING (`IN-ATAK.md`, Trust)      |
 
 Text, in `title` and `line`: no `|`, control, format, surrogate, line or paragraph separator, private-use, unassigned
 or blank-drawing character, at most 2 combining marks in a row and none first, and not blank (ODMain's NetText).
@@ -46,7 +48,7 @@ a change of `kind` or `state` makes it unread once.
 
 ## `P.INBOX_CLEAR`, provider to ODMain
 
-`v`, `source` and `id`: the row leaves the Inbox and the badge.
+`v`, `source`, `id` and `nonce` as in POST: the row leaves the Inbox and the badge.
 
 ## `P.INBOX_OPEN`, ODMain to the source
 
@@ -67,20 +69,26 @@ it, and ODMain never sends an action string taken from a post.
 - The title and the line are shown as the source wrote them, as plain text, never HTML.
 - `needs` rows sit under FOR YOU and count on the badge until their source clears them or they lapse; `info` rows
   sit under FOR YOU and never count; `sent` rows sit under SENT, with their state in ODMain's generic words.
+- It drops a well-formed POST or CLEAR without this start's `nonce` and counts it for the AUDIT log as forged, without
+  content. It checks the `nonce` before any quota, so a forged post takes no source's room or rate. After ODMain
+  restarts, a POST or CLEAR of the run before is forged.
 - Quotas cap only the clutter: at most 50 rows held per source, 4 sources, and 10 posts a second from each. Over a
   quota a post is dropped.
 - An urgent `needs` post goes through the same gate as a close enemy: at most one banner every 10 s, none in
-  ODMain's first 20 s, and no buzz while the user has No buzz on.
+  ODMain's first 20 s, and no buzz while the user has No buzz on or the phone is set to silent.
 - Posts are never persisted. A source's rows vanish when they lapse, or when ODMain restarts.
 - Reading and opening a row, and the read state, stay on the device: nothing about them is sent.
 
 ## What a source must do
 
-- Post again on every READY; clear a row once it no longer needs the user.
+- At start, and on every READY, PING ODMain and echo the `nonce` of the reply in every POST and CLEAR; take a `nonce`
+  only from the reply to its own latest PING (`IN-ATAK.md`). Post again on every READY; clear a row once it no longer
+  needs the user.
 - Keep `title` and `line` short and free of secrets, keys and message content: other code in ATAK's process can read
   every broadcast.
 - Open its own sheet on OPEN, for its own `source` only, and treat the `id` as untrusted.
-- Validate every message from ODMain as ODMain validates the source's: any code in ATAK's process can send them.
+- Validate every message from ODMain as ODMain validates the source's: any app on the device can send them.
 
-Any plugin in ATAK's process can already do everything this contract allows. The quotas cap clutter; they are not
-access control.
+Any app on the device can put a message on the bus (`IN-ATAK.md`, Trust). The `nonce` proves only that a POST or CLEAR
+comes from code in ATAK's process, never which plugin sent it: any plugin there can do everything this contract
+allows. The quotas cap clutter; they are not access control.

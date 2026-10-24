@@ -2,7 +2,8 @@
 #
 # One post per block: a "## name" line, then one extra per line as key=value, split at the first '='. In a value,
 # \uXXXX is one UTF-16 code unit and \\ is a backslash; nothing else is escaped. Blank lines separate blocks.
-# The receiver's compiled table holds the sources fi.opendefence.atak.example and fi.opendefence.atak.other.
+# The receiver's compiled table holds the sources fi.opendefence.atak.example and fi.opendefence.atak.other, and its
+# nonce for this start is 5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a.
 
 ## needs me, every field
 v=1
@@ -16,6 +17,7 @@ sidc=10061000001211000000
 target=odmain-0a1b2c3d
 urgent=1
 ttl=600
+nonce=5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a
 
 ## information, the fewest fields
 v=1
@@ -23,6 +25,7 @@ source=fi.opendefence.atak.other
 id=a
 kind=info
 title=Huom
+nonce=5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a
 
 ## a request I sent, accepted
 v=1
@@ -31,6 +34,7 @@ id=req.2_b
 kind=sent
 state=acc
 title=Request 2
+nonce=5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a
 
 ## the longest title and line
 v=1
@@ -39,6 +43,7 @@ id=long
 kind=info
 title=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
 line=BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB
+nonce=5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a
 
 ## a uid of 64 characters to fly to
 v=1
@@ -47,6 +52,7 @@ id=t64
 kind=needs
 title=Target
 target=uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu
+nonce=5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a
 
 ## a lifetime over a day, clamped to a day
 v=1
@@ -55,6 +61,7 @@ id=day
 kind=info
 title=Long lived
 ttl=999999999
+nonce=5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a
 
 ## not urgent, said so
 v=1
@@ -63,6 +70,7 @@ id=calm
 kind=needs
 title=Calm
 urgent=0
+nonce=5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a
 
 ## letters of any script
 v=1
@@ -71,6 +79,7 @@ id=abc
 kind=info
 title=Ääkköset ja кириллица
 line=Ελληνικά
+nonce=5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a
 
 ## an extra no receiver knows is ignored, however long
 v=1
@@ -79,3 +88,4 @@ id=newer
 kind=info
 title=From a newer sender
 colour=‮red and a value much longer than sixty-four characters, which nobody reads
+nonce=5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a

@@ -176,7 +176,7 @@ when you reply `refused`, or when your offer goes before `open`.
 
 ODMain drops an OFFER or WITHDRAW without this start's `nonce`, and a result without its call's `key`, and counts each
 as forged in its AUDIT log, without content. It checks the `nonce` before any limit, so a forged offer takes no room.
-An offer outside ODMain's `vmin`–`v` is ignored, and the user is told which side needs an update.
+An offer outside ODMain's `vmin`–`v` is ignored and counted in the AUDIT log, without content; the user is not told.
 
 ## Coming later: Inbox posts
 

@@ -1,5 +1,6 @@
 package fi.opendefence.atak.main.core.inbox
 
+import fi.opendefence.atak.main.core.handoff.Echoed
 import fi.opendefence.atak.main.core.item.Activity
 import fi.opendefence.atak.main.core.item.isUid
 import fi.opendefence.atak.main.core.relevance.Freshness
@@ -35,6 +36,10 @@ class Inbox(
 
     /** Rows dropped over [MAX_ROWS], for the AUDIT count. */
     var dropped: Int = 0
+        private set
+
+    /** Posts and clears refused as forged since ODMain started, for the AUDIT count: without this start's nonce. */
+    var forged: Int = 0
         private set
 
     // A report, where it was first seen here, when it last changed materially, to order rows of one moment, the
@@ -260,8 +265,8 @@ class Inbox(
     }
 
     /**
-     * Takes a post: from the bridge after [InboxPost.parse], or from ODMain itself. Its key is source:id, so sources
-     * never collide. Quotas cap UI spam: [MAX_POSTS_PER_SOURCE] held per source, [MAX_SOURCES] sources, and
+     * Takes a post: ODMain's own, or a source's once its nonce is checked (the overload below). Its key is source:id,
+     * so sources never collide. Quotas cap UI spam: [MAX_POSTS_PER_SOURCE] held per source, [MAX_SOURCES] sources, and
      * [MAX_POSTS_PER_SECOND] a second from each. A change of state or kind is unread once; posts are never persisted.
      */
     fun post(
@@ -286,11 +291,36 @@ class Inbox(
         return Change.SILENT
     }
 
+    /**
+     * A source's post from the bridge, after [InboxPost.parse], if it echoes this start's [nonce]: checked before any
+     * quota, so a forged post takes no source's room or rate.
+     */
+    fun post(
+        echoed: Echoed<Post>,
+        nonce: String,
+        now: Long,
+    ): Change = if (forged(echoed.nonce, nonce)) Change.IGNORED else post(echoed.message, now)
+
     /** Its source closed the post [id]: it leaves the Inbox and the badge. */
     fun clear(
         source: String,
         id: String,
     ): Change = if (notices.remove("$source:$id") != null) Change.REMOVED else Change.IGNORED
+
+    /** A source's clear from the bridge, after [InboxPost.parseClear], if it echoes this start's [nonce]. */
+    fun clear(
+        echoed: Echoed<PostClear>,
+        nonce: String,
+    ): Change = if (forged(echoed.nonce, nonce)) Change.IGNORED else clear(echoed.message.source, echoed.message.id)
+
+    private fun forged(
+        echo: String?,
+        nonce: String,
+    ): Boolean {
+        if (echo == nonce) return false
+        forged++
+        return true
+    }
 
     // At most [MAX_POSTS_PER_SECOND] a second from one source, in at most [MAX_WINDOWS] windows at a time.
     private fun rate(

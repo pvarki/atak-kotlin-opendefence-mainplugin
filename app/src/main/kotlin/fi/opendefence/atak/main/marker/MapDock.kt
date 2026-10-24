@@ -20,10 +20,10 @@ import java.lang.ref.WeakReference
  * One column of chips and cards at the bottom centre of the map, above ATAK's own bottom corners, in [Slot] order and
  * 8 dp apart, and the banner at the top, under ATAK's toolbar and clear of ATAK's column of compass, lock-on-self and
  * zoom buttons at the map's left edge, where [BannerLayout] places it. The thumb bar goes in the map's bottom-left
- * corner, where [BarLayout] places it, clear of what ATAK lays out there as it is now; while it is on the map, shown or
- * hidden, the column stacks just above it where they would overlap, so nothing moves as it hides. The layer around them
- * lets every other touch through to the map, so pans and zooms leave them in place. Each slot holds one view at a time;
- * the layer is on the map only while one does, or the bar is.
+ * corner, where [BarLayout] places it, clear of the ATAK views passed to it as they are now; while it is on the map,
+ * shown or hidden, the column stacks just above it where they would overlap, so nothing moves as it hides. The layer
+ * around them lets every other touch through to the map, so pans and zooms leave them in place. Each slot holds one
+ * view at a time; the layer is on the map only while one does, or the bar is.
  */
 internal class MapDock(
     private val context: Context,
@@ -196,9 +196,10 @@ internal class MapDock(
     private fun layout(atak: List<Box?>): BarPlace {
         val host = look.mapHost()
         column?.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
-        // Upright the bar stays flush in its corner, in two rows, whatever ATAK shows around it: an open pane's handle,
-        // the location-source line in ATAK's bottom strip. Only on its side, where the map is short, does it step over
-        // the handle and the line and keep under the zoom buttons.
+        // Upright the bar keeps clear only of ATAK's widgets in the bottom-right corner, in one row where two cannot
+        // sit beside them, and stays where it is over an open pane's handle and the location-source line in ATAK's
+        // bottom strip. Only on its side, where the map is short, does it keep clear of the handle and the line too,
+        // and keep under the zoom buttons.
         val turned = host != null && host.width > host.height
         return BarLayout.place(
             host?.width ?: 0,

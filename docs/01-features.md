@@ -11,14 +11,15 @@ nav_order: 2
   Neutral, from a slider at its top. The admin's favourite types for that identity, up to 12, and this phone's recent
   marks come first.
 - **Thumb bar:** buttons fixed to the map's bottom-left corner, within a thumb's reach, flush on ATAK's bottom bar and
-  only as wide as they are, upright or on its side, in two rows: the Inbox alone above; below, up to 2 family plugin
-  buttons, ordered by provider id, each with the plugin's own icon and label, then the Markers group, Enemy and
-  Friendly, with "Markers" centred over the two and a thin grey bracket down to them. Where the group starts the row,
-  the Inbox sits just above the caption. Each is an icon over its name, and no name gets smaller to fit. The bar never
-  covers ATAK's bottom readout. Upright it stays flush in its corner, in two rows, whatever ATAK shows around it, an
-  open pane included. On a phone on its side, where the map is short, it never covers an ATAK pane's handle, ATAK's
-  "Network Signal Derived" line or its zoom buttons: where it would reach them it has one row, the Inbox at its left
-  end, just above whatever is in the way. It hides while a sheet, draw mode, the pen or the firing-area editor is up.
+  only as wide as they are, in two rows: the Inbox alone above; below, up to 2 family plugin buttons, ordered by
+  provider id, each with the plugin's own icon and label, then the Markers group, Enemy and Friendly, with "Markers"
+  centred over the two and a thin grey bracket down to them. Where the group starts the row, the Inbox sits just above
+  the caption. Each is an icon over its name, and no name gets smaller to fit. The bar never covers ATAK's bottom
+  readout: where two rows cannot sit beside it, as upright in Finnish with Chat and Voice on the bar, it has one row,
+  the Inbox at its left end, beside the readout where that row fits and else just above it. Upright it stays where it
+  is over an open pane's handle and ATAK's "Network Signal Derived" line. On a phone on its side, where the map is
+  short, it never covers them or ATAK's zoom buttons either: it has one row while a pane is open or where the Inbox
+  would reach the zoom buttons. It hides while a sheet, draw mode, the pen or the firing-area editor is up.
 - **Popups:** no title while placing. Upright, the first slider sits beside ✕ at the top: Neutral, Unknown and Enemy
   in the Enemy popup, the marker kinds in Friendly. Edit keeps its header.
 - **Symbol details:** size and echelon, modifiers such as armoured or tracked, a count, HQ, task force or dummy, and

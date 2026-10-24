@@ -189,7 +189,7 @@ to… lists and gives it the `nonce` that OFFER and WITHDRAW echo, and the provi
   sends no DISCOVER; any result clears the count, and any later OFFER brings the offer back, such as the reply to the
   DISCOVER sent when the menu opens.
 - It tells the user when a provider replies `refused`, or loses the offer before `open`.
-- It ignores an offer outside `vmin`–`v`, and tells the user which side needs an update.
+- It ignores an offer outside `vmin`–`v` and counts it for the AUDIT log, without content; it tells the user nothing.
 - It drops a well-formed OFFER or WITHDRAW without this start's `nonce`, and a result without its call's `key`, and
   counts each for the AUDIT log as forged, without content. It checks the `nonce` before any limit, so a forged OFFER
   takes no provider's room or rate. After ODMain restarts, an OFFER or WITHDRAW of the run before is forged.
@@ -229,10 +229,12 @@ ODMain's thumb bar is fixed to the map's bottom-left corner in two rows, as wide
 the Inbox, above the bottom row's first button. The bottom row starts with at most 2 family plugins' buttons, e.g.
 ODMatrix's Chat, ordered by provider id, so the order never depends on which offer came first. ODMain's groups follow,
 each with its caption centred above it, if it has one: Markers (Enemy, then Friendly). A provider's button belongs to
-no group and gets no caption; an offer names no group. Upright it stays in two rows, whatever ATAK shows around it. On
-its side, while an ATAK pane is open or where two rows cannot sit flush clear of ATAK's own controls, it has one row,
-the Inbox at its left end. Each button is an icon with its label
-under it and an optional red badge with a count; a label never gets smaller to fit. A tap on a provider's button only
+no group and gets no caption; an offer names no group. Where two rows cannot sit flush beside ATAK's widgets in the
+map's bottom-right corner, such as its self box, the bar has one row, the Inbox at its left end, beside them where that
+row fits and else just above them. Upright it keeps clear of nothing else: it stays where it is over an open pane's
+handle and ATAK's location-source line. On its side it keeps clear of those too, and has one row while an ATAK pane is
+open or where the Inbox would reach ATAK's zoom buttons. Each button is an icon with its label under it and an optional
+red badge with a count; a label never gets smaller to fit. A tap on a provider's button only
 tells the provider, which opens its own UI. A provider that answers PING keeps its own ATAK toolbar button as it wishes:
 the bar is extra.
 

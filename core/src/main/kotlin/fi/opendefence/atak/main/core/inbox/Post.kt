@@ -1,6 +1,7 @@
 package fi.opendefence.atak.main.core.inbox
 
 import fi.opendefence.atak.main.core.config.ConfigText
+import fi.opendefence.atak.main.core.handoff.Echoed
 import fi.opendefence.atak.main.core.handoff.Offer
 import fi.opendefence.atak.main.core.item.NetText
 import fi.opendefence.atak.main.core.item.Request
@@ -71,11 +72,18 @@ data class Post(
     val key: String get() = "$source:$id"
 }
 
+/** A source takes its post [id] out of the Inbox. */
+data class PostClear(
+    val source: String,
+    val id: String,
+)
+
 /**
  * The Inbox post, contract v1 (`contract/inbox/`), as a plain extras map: the bridge, built with the first provider,
- * copies only [KEYS] with `getStringExtra`, so `:core` never sees an Intent. A missing or malformed field, an over-long
- * value, a title or line [NetText] refuses, or a source outside the compiled table drops the whole post with null; any
- * other key is ignored. It never throws.
+ * copies only [KEYS] or [CLEAR_KEYS] with `getStringExtra`, so `:core` never sees an Intent. A missing or malformed
+ * field, an over-long value, a title or line [NetText] refuses, or a source outside the compiled table drops the whole
+ * message with null; any other key is ignored. The echoed `nonce` is the exception: decoding passes it on as it came,
+ * missing or wrong, for [Inbox] to refuse as forged before any quota. It never throws.
  */
 object InboxPost {
     const val VERSION = "1"
@@ -85,7 +93,8 @@ object InboxPost {
     private const val TTL_MAX_S = 24 * 60 * 60L
     const val TTL_MAX_MS = TTL_MAX_S * 1_000
 
-    val KEYS = setOf("v", "source", "id", "kind", "state", "title", "line", "sidc", "target", "urgent", "ttl")
+    val KEYS = setOf("v", "source", "id", "kind", "state", "title", "line", "sidc", "target", "urgent", "ttl", "nonce")
+    val CLEAR_KEYS = setOf("v", "source", "id", "nonce")
 
     /** ODMain's own requests' source: never accepted from a post. */
     const val ODMAIN = "fi.opendefence.atak.main"
@@ -95,13 +104,13 @@ object InboxPost {
 
     private val TTL = Regex("[0-9]{1,9}")
 
+    /** The post and the nonce it echoes; a missing or wrong nonce is the Inbox's to refuse, as forged. */
     fun parse(
         extras: Map<String, String>,
         sources: Map<String, Source> = SOURCES,
-    ): Post? {
-        if (KEYS.any { key -> extras[key]?.let { it.length > MAX_VALUE || it.any(::isHidden) } == true }) return null
-        if (extras["v"] != VERSION) return null
-        val source = extras["source"]?.takeIf { it in sources && it != ODMAIN } ?: return null
+    ): Echoed<Post>? {
+        if (!wellFormed(extras, KEYS)) return null
+        val source = source(extras, sources) ?: return null
         val id = extras["id"]?.takeIf(ConfigText::isId) ?: return null
         val kind = PostKind.entries.firstOrNull { it.wire == extras["kind"] } ?: return null
         val state = extras["state"]?.let { wire -> RequestState.entries.firstOrNull { it.wire == wire } ?: return null }
@@ -117,11 +126,34 @@ object InboxPost {
             }
         val ttl = extras["ttl"]?.let { it.takeIf(TTL::matches)?.toLong()?.takeIf { s -> s > 0 } ?: return null } ?: TTL_MAX_S
         return try {
-            Post(source, id, kind, title, line, state, sidc, target, urgent, minOf(ttl, TTL_MAX_S) * 1_000)
+            Echoed(Post(source, id, kind, title, line, state, sidc, target, urgent, minOf(ttl, TTL_MAX_S) * 1_000), extras["nonce"])
         } catch (e: IllegalArgumentException) {
             null
         }
     }
+
+    /** The clear and the nonce it echoes, as [parse]. */
+    fun parseClear(
+        extras: Map<String, String>,
+        sources: Map<String, Source> = SOURCES,
+    ): Echoed<PostClear>? {
+        if (!wellFormed(extras, CLEAR_KEYS)) return null
+        val source = source(extras, sources) ?: return null
+        val id = extras["id"]?.takeIf(ConfigText::isId) ?: return null
+        return Echoed(PostClear(source, id), extras["nonce"])
+    }
+
+    // Every listed value short and visible, and this version.
+    private fun wellFormed(
+        extras: Map<String, String>,
+        keys: Set<String>,
+    ): Boolean = keys.none { key -> extras[key]?.let { it.length > MAX_VALUE || it.any(::isHidden) } == true } && extras["v"] == VERSION
+
+    // A source in the compiled table, never ODMain itself.
+    private fun source(
+        extras: Map<String, String>,
+        sources: Map<String, Source>,
+    ): String? = extras["source"]?.takeIf { it in sources && it != ODMAIN }
 
     /** ODMain's own [request], sent from this device, as a SENT row in [state]. */
     fun of(

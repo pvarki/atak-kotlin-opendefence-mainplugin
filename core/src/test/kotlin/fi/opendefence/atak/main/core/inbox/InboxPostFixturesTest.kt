@@ -4,7 +4,6 @@ import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** The executable side of the fixtures in `contract/inbox/`, which other languages read too. */
@@ -36,18 +35,36 @@ class InboxPostFixturesTest {
             }
         }
 
+    // What an Inbox of this start makes of [extras] as a post: parsed, then the nonce checked before any quota.
+    private fun receive(
+        inbox: Inbox,
+        extras: Map<String, String>,
+    ): Change = InboxPost.parse(extras, TEST_SOURCES)?.let { inbox.post(it, TEST_NONCE, 0) } ?: Change.IGNORED
+
     @Test
     fun `accepts every accept fixture`() {
         val accepted = fixtures("accept.txt")
         assertTrue(accepted.size >= 9)
-        accepted.forEach { (name, extras) -> assertNotNull(InboxPost.parse(extras, TEST_SOURCES), name) }
+        accepted.forEach { (name, extras) -> assertEquals(Change.RAISED, receive(Inbox(), extras), name) }
     }
 
     @Test
     fun `drops every reject fixture`() {
         val rejected = fixtures("reject.txt")
-        assertTrue(rejected.size >= 29)
-        rejected.forEach { (name, extras) -> assertNull(InboxPost.parse(extras, TEST_SOURCES), name) }
+        assertTrue(rejected.size >= 31)
+        rejected.forEach { (name, extras) -> assertEquals(Change.IGNORED, receive(Inbox(), extras), name) }
+    }
+
+    @Test
+    fun `a post without this start's nonce is forged, and only that`() {
+        val rejected = fixtures("reject.txt")
+        val forged = setOf("no nonce", "a nonce of another start")
+        rejected.forEach { (name, extras) ->
+            val inbox = Inbox()
+            receive(inbox, extras)
+            assertEquals(if (name in forged) 1 else 0, inbox.forged, name)
+        }
+        forged.forEach { assertNotNull(InboxPost.parse(rejected.getValue(it), TEST_SOURCES), "well formed: $it") }
     }
 
     @Test

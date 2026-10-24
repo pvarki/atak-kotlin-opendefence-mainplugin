@@ -17,6 +17,9 @@ val TEST_SOURCES =
         Source("fi.opendefence.atak.other", "Other", "Muu"),
     ).associateBy { it.id }
 
+/** ODMain's nonce for this start, as the fixtures in `contract/inbox/` expect. */
+val TEST_NONCE = "5a".repeat(16)
+
 class InboxPostTest {
     private val every =
         mapOf(
@@ -31,10 +34,11 @@ class InboxPostTest {
             "target" to "odmain-0a1b2c3d",
             "urgent" to "1",
             "ttl" to "600",
+            "nonce" to TEST_NONCE,
         )
     private val least = mapOf("v" to "1", "source" to "fi.opendefence.atak.other", "id" to "a", "kind" to "info", "title" to "Huom")
 
-    private fun parse(extras: Map<String, String>) = InboxPost.parse(extras, TEST_SOURCES)
+    private fun parse(extras: Map<String, String>) = InboxPost.parse(extras, TEST_SOURCES)?.message
 
     @Test
     fun `reads every field of a post`() {
@@ -100,7 +104,32 @@ class InboxPostTest {
         val odmain = Source(InboxPost.ODMAIN, "ODMain", "ODMain")
         assertNull(InboxPost.parse(least + ("source" to InboxPost.ODMAIN), TEST_SOURCES + (odmain.id to odmain)))
         assertNull(InboxPost.parse(least))
+        assertNull(InboxPost.parseClear(clear + ("source" to InboxPost.ODMAIN), TEST_SOURCES + (odmain.id to odmain)))
+        assertNull(InboxPost.parseClear(clear))
         assertTrue(InboxPost.SOURCES.isEmpty())
+    }
+
+    @Test
+    fun `the echoed nonce passes on as it came, for the Inbox to refuse as forged`() {
+        assertEquals(TEST_NONCE, InboxPost.parse(every, TEST_SOURCES)?.nonce)
+        assertEquals(null, InboxPost.parse(least, TEST_SOURCES)?.nonce)
+        assertEquals("wrong", InboxPost.parse(least + ("nonce" to "wrong"), TEST_SOURCES)?.nonce)
+        assertNull(parse(every + ("nonce" to "n".repeat(65))), "over-long, it is malformed")
+        assertNull(parse(every + ("nonce" to "a\u202Eb")), "with a bidi override, it is malformed")
+    }
+
+    private val clear = mapOf("v" to "1", "source" to "fi.opendefence.atak.example", "id" to "req-1", "nonce" to TEST_NONCE)
+
+    @Test
+    fun `reads a clear and the nonce it echoes`() {
+        val cleared = InboxPost.parseClear(clear, TEST_SOURCES)
+        assertEquals(PostClear("fi.opendefence.atak.example", "req-1"), cleared?.message)
+        assertEquals(TEST_NONCE, cleared?.nonce)
+        assertEquals(null, InboxPost.parseClear(clear - "nonce", TEST_SOURCES)?.nonce)
+        listOf("v" to "2", "source" to "fi.opendefence.atak.unknown", "id" to "a b", "nonce" to "n".repeat(65)).forEach {
+            assertNull(InboxPost.parseClear(clear + it, TEST_SOURCES), "$it")
+        }
+        listOf("v", "source", "id").forEach { assertNull(InboxPost.parseClear(clear - it, TEST_SOURCES), "no $it") }
     }
 
     @Test
