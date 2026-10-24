@@ -77,13 +77,6 @@ class Orbat private constructor(
     /** The units below [id], depth first, in order. */
     fun subordinates(id: String): List<OrbatUnit> = children(id).flatMap { child -> listOf(child) + subordinates(child.id) }
 
-    /** For the Friendly picker: my unit, then the units under it, then everyone else, each in order. */
-    fun forPicker(myId: String?): List<OrbatUnit> {
-        val mine = unit(myId) ?: return units
-        val top = listOf(mine) + subordinates(mine.id)
-        return top + units.filter { it !in top }
-    }
-
     /**
      * As admin config text, which [parse] reads back to the same ORBAT: parents first, as [parse] drops a unit listed
      * before its parent.

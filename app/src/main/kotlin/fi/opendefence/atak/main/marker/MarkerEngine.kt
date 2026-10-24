@@ -193,7 +193,7 @@ internal class MarkerEngine(
         onSent?.invoke(mark.uid)
         CotMapComponent.getInternalDispatcher().dispatch(event(mark, at, authored = held?.hasMetaValue(MetaKeys.AUTHOR) != true))
         log.info("mark placed")
-        onPlaced?.invoke(Placing(mark.uid, setId, MarkKind.POINT, mark.symbol.identity, previous, mark.symbol))
+        onPlaced?.invoke(Placing(mark.uid, setId, MarkKind.POINT, mark.symbol.identity, previous))
     }
 
     /**
@@ -233,7 +233,7 @@ internal class MarkerEngine(
         onSent?.invoke(shape.uid)
         CotMapComponent.getInternalDispatcher().dispatch(event)
         log.info("shape placed")
-        onPlaced?.invoke(Placing(shape.uid, setId, MarkKind.SHAPE, shape.identity, null, null))
+        onPlaced?.invoke(Placing(shape.uid, setId, MarkKind.SHAPE, shape.identity, null))
     }
 
     /**
@@ -263,7 +263,7 @@ internal class MarkerEngine(
         RouteMapReceiver.getInstance().routeGroup.addItem(route)
         route.persist(map.mapEventDispatcher, null, javaClass) // no extras: archived, and nothing sent
         log.info("route placed")
-        onPlaced?.invoke(Placing(uid, setId, MarkKind.ROUTE, Identity.FRIEND, null, null))
+        onPlaced?.invoke(Placing(uid, setId, MarkKind.ROUTE, Identity.FRIEND, null))
     }
 
     /** Changes the point [mark] to this, at [at], on this map only: its uid, placing time and DTG, and author stay. */

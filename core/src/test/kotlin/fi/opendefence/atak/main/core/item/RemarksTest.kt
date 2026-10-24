@@ -20,14 +20,11 @@ class RemarksTest {
     }
 
     @Test
-    fun `it is cut at 500, never inside a character, and a cut paste says so`() {
+    fun `it is cut at 500, never inside a character`() {
         assertEquals(Remarks.MAX, Remarks.clean("x".repeat(600)).length)
-        assertTrue(Remarks.cut("x".repeat(501)))
-        assertFalse(Remarks.cut("x".repeat(500)))
-        assertFalse(Remarks.cut("x".repeat(500) + "\u200B\u200B"), "only hidden characters past the cap")
+        assertEquals(Remarks.MAX, Remarks.clean("x".repeat(500) + "\u200B\u200B").length, "only hidden characters past the cap")
         val emoji = "x".repeat(499) + "\uD83D\uDE00" + "y"
         assertEquals("x".repeat(499), Remarks.clean(emoji), "nothing after a character that does not fit")
-        assertTrue(Remarks.cut(emoji))
     }
 
     @Test

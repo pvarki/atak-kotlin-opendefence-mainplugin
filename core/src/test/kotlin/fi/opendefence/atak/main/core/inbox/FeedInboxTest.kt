@@ -441,4 +441,13 @@ class FeedInboxTest {
         assertEquals(Change.IGNORED, feeds.tagged("odmain-p0", t0), "the oldest waiting copy is forgotten")
         assertEquals(Change.RAISED, feeds.tagged("odmain-p64", t0))
     }
+
+    @Test
+    fun `an item is fresh for 30 s after ATAK took it in`() {
+        assertTrue(FeedInbox.isFresh(1_000, 1_000))
+        assertTrue(FeedInbox.isFresh(1_000, 1_000 + FeedInbox.PENDING_MS - 1))
+        assertFalse(FeedInbox.isFresh(1_000, 1_000 + FeedInbox.PENDING_MS), "on the map since before")
+        assertFalse(FeedInbox.isFresh(1_000, 999), "a clock set back")
+        assertFalse(FeedInbox.isFresh(0, 1_800_000_000_000L), "no time taken in")
+    }
 }

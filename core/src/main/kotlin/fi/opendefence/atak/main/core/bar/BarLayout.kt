@@ -84,8 +84,6 @@ data class BarPlace(
     val width: Int,
     /** From the map's bottom edge to the cards' column. */
     val cards: Int,
-    /** A wide card's width: 400 dp, or the map less 12 dp each side. */
-    val card: Int,
     /** Each button's width on the bottom row, left to right: the Inbox's first in one row. */
     val widths: List<Int> = emptyList(),
     /** Each group's caption, centred over its buttons; null for a group with none. */
@@ -189,9 +187,8 @@ object BarLayout {
     ): BarPlace {
         fun px(dp: Int) = (dp * density).toInt() // as the screen turns a dp into px
 
-        val card = card(width, density)
         val groups = parts?.groups.orEmpty()
-        if (parts == null || width <= 0 || groups.all { it.buttons.isEmpty() }) return BarPlace(0, 0, px(CARDS_DP), card)
+        if (parts == null || width <= 0 || groups.all { it.buttons.isEmpty() }) return BarPlace(0, 0, px(CARDS_DP))
         val inset = px(INSET_DP)
         val lift = handle?.let { (it.top - it.bottom) / 2 } ?: 0
         val corner = if (selfBoxInCorner) px(SELF_BOX_WIDE_DP) to px(SELF_BOX_DP) else px(SERVER_DP) to px(SERVER_DP)
@@ -252,7 +249,6 @@ object BarLayout {
             bottom,
             barWidth,
             cards,
-            card,
             widths,
             labels,
             if (oneRow) brackets.drop(1) else brackets,

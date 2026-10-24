@@ -59,24 +59,24 @@ class FiringAreaTest {
         val edge = area.outline()
         near(o.toward(330.0, 500.0), edge.first())
         near(o, edge.last())
-        assertTrue(area.contains(Xy(0.0, 400.0)))
-        assertFalse(area.contains(Xy(0.0, 600.0)), "beyond its range")
-        assertFalse(area.contains(Xy(300.0, 100.0)), "right of its right limit")
-        assertFalse(area.contains(Xy(0.0, -100.0)), "behind it")
+        assertTrue(inside(Xy(0.0, 400.0), area.outline()))
+        assertFalse(inside(Xy(0.0, 600.0), area.outline()), "beyond its range")
+        assertFalse(inside(Xy(300.0, 100.0), area.outline()), "right of its right limit")
+        assertFalse(inside(Xy(0.0, -100.0), area.outline()), "behind it")
     }
 
     @Test
     fun `without a range it reaches as far as ODMain looks`() {
         val area = FiringArea(listOf(o), 0.0, 90.0)
         assertEquals(FiringArea.SIGHT, area.reach)
-        assertTrue(area.contains(Xy(1000.0, 1000.0)))
+        assertTrue(inside(Xy(1000.0, 1000.0), area.outline()))
     }
 
     @Test
     fun `equal limits are the whole circle`() {
         val area = FiringArea(listOf(o), 45.0, 45.0, 100.0)
         assertEquals(360.0, area.spread)
-        listOf(0.0, 90.0, 180.0, 270.0).forEach { assertTrue(area.contains(o.toward(it + 10, 50.0)), "at $it") }
+        listOf(0.0, 90.0, 180.0, 270.0).forEach { assertTrue(inside(o.toward(it + 10, 50.0), area.outline()), "at $it") }
         assertTrue(area.outline().none { it.distanceTo(o) < 1.0 }, "a circle, no spoke")
     }
 
@@ -87,9 +87,9 @@ class FiringAreaTest {
         val edge = area.outline()
         near(line.first().toward(340.0, 300.0), edge.first())
         near(line.last().toward(20.0, 300.0), edge[edge.size - 3])
-        assertTrue(area.contains(Xy(-95.0, 250.0)), "ahead of the left end")
-        assertTrue(area.contains(Xy(0.0, 250.0)))
-        assertFalse(area.contains(Xy(0.0, -10.0)), "behind the line")
+        assertTrue(inside(Xy(-95.0, 250.0), area.outline()), "ahead of the left end")
+        assertTrue(inside(Xy(0.0, 250.0), area.outline()))
+        assertFalse(inside(Xy(0.0, -10.0), area.outline()), "behind the line")
     }
 
     @Test

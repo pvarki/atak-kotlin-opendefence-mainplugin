@@ -27,10 +27,13 @@ dependencies {
     probe.compileOnlyConfigurationName(libs.kotlin.stdlib)
 }
 
-// The tests read the contract's fixtures, so a change to them runs the tests again.
+// The tests read the contract's fixtures, so a change to them runs the tests again. They run in one locale, so a
+// machine whose own writes other digits (fa-IR, ar-EG) fails none of them falsely.
 tasks.test {
     inputs.dir(rootProject.file("contract/inbox"))
     inputs.dir(rootProject.file("contract/feed-change"))
+    systemProperty("user.language", "en")
+    systemProperty("user.country", "US")
 }
 
 tasks.jacocoTestCoverageVerification {

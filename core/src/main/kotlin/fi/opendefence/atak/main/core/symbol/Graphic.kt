@@ -158,6 +158,20 @@ enum class Graphic(
     ): String? = if (prefixed) (name ?: unit?.takeIf { own }).orEmpty() else null
 
     companion object {
+        /** The positions placed most recently, newest first, as [formatRecent] writes them; unknown names left out. */
+        fun parseRecent(text: String?): List<Graphic> =
+            text.orEmpty().split(',').mapNotNull { name -> entries.firstOrNull { it.name == name } }
+
+        /** As text, which [parseRecent] reads back. */
+        fun formatRecent(recent: List<Graphic>): String = recent.joinToString(",") { it.name }
+
+        /** [recent] once [graphic] is placed: it first, then the others, newest first; at most [max]. */
+        fun withUse(
+            recent: List<Graphic>,
+            graphic: Graphic,
+            max: Int,
+        ): List<Graphic> = (listOf(graphic) + recent.filter { it != graphic }).take(max)
+
         /** A firing area's name: its position's after `TULIALUE`, as on a Finnish map. */
         fun firingAreaName(position: String): String = "$FIRING_AREA $position"
 

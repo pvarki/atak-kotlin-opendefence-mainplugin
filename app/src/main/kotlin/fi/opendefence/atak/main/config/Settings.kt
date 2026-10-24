@@ -17,11 +17,11 @@ import fi.opendefence.atak.main.core.palette.PaletteEntry
 import fi.opendefence.atak.main.core.palette.Recent
 import fi.opendefence.atak.main.core.palette.formatRecents
 import fi.opendefence.atak.main.core.palette.parseRecents
+import fi.opendefence.atak.main.core.palette.withUse
 import fi.opendefence.atak.main.core.symbol.Echelon
 import fi.opendefence.atak.main.core.symbol.Equipment
 import fi.opendefence.atak.main.core.symbol.Graphic
 import fi.opendefence.atak.main.core.symbol.Identity
-import fi.opendefence.atak.main.core.symbol.Status
 import fi.opendefence.atak.main.core.symbol.UnitType
 
 /**
@@ -65,10 +65,8 @@ internal class Settings(
         equipment: Equipment?,
         ownType: String?,
     ) {
-        val entry = recent.entry
-        val used = recent.copy(entry = entry.copy(symbol = entry.symbol.copy(status = Status.PRESENT), label = entry.label.take(LABEL_MAX)))
-        val identity = entry.symbol.identity
-        val after = (listOf(used) + recentMarks(identity).filter { it.entry.symbol.type != entry.symbol.type }).take(RECENTS)
+        val identity = recent.entry.symbol.identity
+        val after = withUse(recentMarks(identity), recent, RECENTS)
         prefs
             .edit()
             .putString(recentKey(identity), formatRecents(after))
@@ -78,16 +76,10 @@ internal class Settings(
     }
 
     /** The positions this device placed most recently, newest first, at most [RECENTS]. */
-    fun recentGraphics(): List<Graphic> =
-        string(POSITIONS)
-            .orEmpty()
-            .split(',')
-            .mapNotNull { name -> Graphic.entries.firstOrNull { it.name == name } }
-            .take(RECENTS)
+    fun recentGraphics(): List<Graphic> = Graphic.parseRecent(string(POSITIONS)).take(RECENTS)
 
     fun recordGraphic(graphic: Graphic) {
-        val after = (listOf(graphic) + recentGraphics().filter { it != graphic }).take(RECENTS)
-        prefs.edit().putString(POSITIONS, after.joinToString(",") { it.name }).apply()
+        prefs.edit().putString(POSITIONS, Graphic.formatRecent(Graphic.withUse(recentGraphics(), graphic, RECENTS))).apply()
     }
 
     /** The equipment type written in for the mark placed last for an identity, if it had one. */
@@ -248,7 +240,6 @@ internal class Settings(
         const val PINNED = "${LOCAL}pinned"
         const val POSITIONS = "${LOCAL}recent_positions"
         const val RECENTS = 8 // units and positions share them
-        const val LABEL_MAX = 24
         const val DIM = "${LOCAL}dim"
         const val BUILDER_LEVEL = "${LOCAL}builder_level"
         const val LAST_START = "${LOCAL}last_start"

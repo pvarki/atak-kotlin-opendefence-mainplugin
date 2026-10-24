@@ -17,8 +17,6 @@ import fi.opendefence.atak.main.core.symbol.Status
 class Inbox(
     /** The read state, restored from the local preference and kept up to date here. */
     private val read: ReadSet = ReadSet(),
-    /** Reports in my unit's area count on the badge, not only in the picture. */
-    private val areaOnBadge: Boolean = true,
 ) {
     private val reports = LinkedHashMap<String, Held>()
 
@@ -432,7 +430,7 @@ class Inbox(
             r.standing == Standing.LIVE &&
             r.freshness != Freshness.STALE &&
             r.sighting.status != Status.DESTROYED &&
-            (r.band == Band.CLOSE || r.band == Band.NEAR || (r.band == Band.AREA && areaOnBadge))
+            (r.band == Band.CLOSE || r.band == Band.NEAR || r.band == Band.AREA)
 
     // Stale goes to Older, unless it lies outside every band while I have a fix; without a fix, CLOSE and NEAR pause
     // and every fresh report outside my unit's area is listed without distances.

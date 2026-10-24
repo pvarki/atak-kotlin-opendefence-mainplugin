@@ -43,9 +43,6 @@ data class FiringArea(
         return if (from.size == 1 && spread == FULL_CIRCLE) far.dropLast(1) else far + from.reversed()
     }
 
-    /** Whether [p] is inside it. */
-    fun contains(p: Xy): Boolean = inside(p, outline())
-
     companion object {
         /** How far a firing area reaches without a range, and how far ODMain looks: metres. */
         const val SIGHT = 2_000.0

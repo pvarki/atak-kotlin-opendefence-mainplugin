@@ -104,4 +104,14 @@ class GraphicTest {
         assertEquals("", Graphic.PHASE_LINE.designation(null, null, own = true))
         assertNull(Graphic.BOUNDARY.designation("ALFA", "1J", own = true), "not prefixed: its whole name")
     }
+
+    @Test
+    fun `recent positions read back as written, newest first, once each`() {
+        val recent = Graphic.withUse(listOf(Graphic.CHECKPOINT, Graphic.OBSERVATION_POST), Graphic.OBSERVATION_POST, 8)
+        assertEquals(listOf(Graphic.OBSERVATION_POST, Graphic.CHECKPOINT), recent)
+        assertEquals(recent, Graphic.parseRecent(Graphic.formatRecent(recent)))
+        assertEquals(listOf(Graphic.CHECKPOINT), Graphic.parseRecent("NOT_ONE,CHECKPOINT,"))
+        assertEquals(emptyList(), Graphic.parseRecent(null))
+        assertEquals(listOf(Graphic.GUARD_POST), Graphic.withUse(recent, Graphic.GUARD_POST, 1))
+    }
 }

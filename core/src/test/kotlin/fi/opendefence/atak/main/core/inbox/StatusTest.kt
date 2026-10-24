@@ -7,13 +7,13 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class StatusTest {
-    private val fix = Fix(HOME.lat, HOME.lon, 0)
+    private val fix = Fix(HOME.lat, HOME.lon)
 
     @Test
     fun `a status line shows only while it is true`() {
         assertEquals(emptyList(), InboxStatus.lines(fix, offline = false), "all fine: no line")
         assertEquals(listOf(StatusLine.NO_FIX), InboxStatus.lines(null, offline = false))
-        assertEquals(listOf(StatusLine.NO_FIX), InboxStatus.lines(Fix(Double.NaN, 0.0, 0, noGps = true), offline = false))
+        assertEquals(listOf(StatusLine.NO_FIX), InboxStatus.lines(Fix(Double.NaN, 0.0, noGps = true), offline = false))
         assertEquals(listOf(StatusLine.NO_GPS, StatusLine.OFFLINE), InboxStatus.lines(fix.copy(noGps = true), offline = true))
     }
 
@@ -22,7 +22,7 @@ class StatusTest {
         assertTrue(InboxStatus.checked(fix))
         assertFalse(InboxStatus.checked(fix.copy(noGps = true)), "set by hand, or kept since GPS was lost")
         assertFalse(InboxStatus.checked(null))
-        assertFalse(InboxStatus.checked(Fix(Double.NaN, 0.0, 0)))
+        assertFalse(InboxStatus.checked(Fix(Double.NaN, 0.0)))
     }
 
     @Test

@@ -35,7 +35,7 @@ class OriginsTest : InboxFixture() {
         val names = picture.cells.map { it.unit?.designation }
         assertEquals(listOf("KNTOJ", "1J", "2J", "3J", "4J", "KRHJ", "HUOLJ", "1K", null), names)
         assertEquals("k", picture.mine.id)
-        assertTrue(picture.cells.all { it.count == 0 && !it.unread && it.newest == null })
+        assertTrue(picture.cells.all { it.count == 0 && !it.unread })
     }
 
     @Test
@@ -92,7 +92,7 @@ class OriginsTest : InboxFixture() {
         observe(enemy("mine-as-1j", 0.0, 100.0, mine = true).copy(reporterUnit = "k-j1"))
         assertTrue(inbox.rows().isEmpty(), "never a row")
         val own = picture()!!.cells.single { it.unit?.id == "k" }
-        assertEquals(Cell(company.unit("k"), 1, false, now), own)
+        assertEquals(Cell(company.unit("k"), 1, false), own)
         assertEquals(1, count("k-j1"), "placed while my unit was 1J")
     }
 
@@ -120,7 +120,7 @@ class OriginsTest : InboxFixture() {
     }
 
     @Test
-    fun `cells count fresh present reports of any distance, with the dot and the newest`() {
+    fun `cells count fresh present reports of any distance, with the dot`() {
         report("new", "k-j1", east = 10_000.0)
         report("read", "k-j1", east = 10_100.0)
         observe(enemy("older", 0.0, 10_200.0, time = now - 10 * minute).copy(reporterUnit = "k-j1-r1"))
@@ -132,7 +132,7 @@ class OriginsTest : InboxFixture() {
         observe(enemy("turned", 0.0, 10_600.0, identity = Identity.NEUTRAL).copy(reporterUnit = "k-j1"))
         inbox.markRead(listOf("new", "read", "older"))
         val cell = picture()!!.cells.single { it.unit?.id == "k-j1" }
-        assertEquals(Cell(company.unit("k-j1"), 3, false, now), cell)
+        assertEquals(Cell(company.unit("k-j1"), 3, false), cell)
         report("unread", "k-j1", east = 10_700.0)
         assertTrue(picture()!!.cells.single { it.unit?.id == "k-j1" }.unread)
         assertEquals(4, picture()!!.origins.size)
@@ -191,7 +191,7 @@ class OriginsTest : InboxFixture() {
     fun `the grid has three or four columns`() {
         val units = company.units.take(13)
         val mine = company.unit("k")!!
-        val cells = units.map { Cell(it, 0, false, null) } + Cell(mine, 1, false, 1L) + Cell(null, 2, true, 1L)
+        val cells = units.map { Cell(it, 0, false) } + Cell(mine, 1, false) + Cell(null, 2, true)
         val few = Picture(mine, cells.takeLast(3), emptyMap())
         assertEquals(3, few.columns, "three")
         assertEquals(3, picture()!!.columns, "a company's nine")

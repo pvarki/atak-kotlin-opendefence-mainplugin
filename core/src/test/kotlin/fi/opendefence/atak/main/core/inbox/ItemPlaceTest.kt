@@ -40,7 +40,6 @@ class ItemPlaceTest {
         val w = Whereabouts.of(Shape(listOf(at(1_000.0))), me)!!
         assertEquals(at(1_000.0), w.centre)
         assertEquals(1_000.0, w.metres!!, 5.0)
-        assertEquals(0, w.bearing)
         assertEquals(Compass.N, w.compass)
     }
 
@@ -49,7 +48,6 @@ class ItemPlaceTest {
         val w = Whereabouts.of(Shape(listOf(at(1_000.0))), null)!!
         assertEquals(at(1_000.0), w.centre)
         assertNull(w.metres)
-        assertNull(w.bearing)
         assertNull(w.compass)
         assertNull(Whereabouts.of(Shape(listOf(at(1_000.0))), Point(Double.NaN, 0.0))!!.metres)
     }
@@ -59,7 +57,6 @@ class ItemPlaceTest {
         val area = Shape(listOf(at(-500.0, -500.0), at(-500.0, 500.0), at(500.0, 500.0), at(500.0, -500.0)), closed = true)
         val w = Whereabouts.of(area, me)!!
         assertEquals(0.0, w.metres)
-        assertNull(w.bearing)
         assertNull(w.compass)
         assertEquals(0.0, metres(me, w.centre), 5.0)
     }

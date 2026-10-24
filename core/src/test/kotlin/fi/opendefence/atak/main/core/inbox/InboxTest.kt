@@ -16,7 +16,7 @@ open class InboxFixture {
     val minute = 60_000L
     val hour = 60 * minute
     var now = 1_800_000_000_000L
-    var me: Fix? = Fix(HOME.lat, HOME.lon, 0)
+    var me: Fix? = Fix(HOME.lat, HOME.lon)
     var area: UnitArea? = null
     var radius = 2_000
     var inbox = Inbox()
@@ -95,17 +95,12 @@ class InboxTest : InboxFixture() {
     }
 
     @Test
-    fun `my unit's area counts on the badge unless the owner says otherwise`() {
+    fun `my unit's area counts on the badge`() {
         area = UnitArea(listOf(square(5_000.0, 5_000.0, 2_000.0)), emptyList())
         assertEquals(Change.RAISED, observe(enemy(north = 6_000.0, east = 6_000.0)))
         assertEquals(listOf("u1"), keys(Section.AREA))
         assertEquals(1, inbox.badged().size)
         assertEquals(Level.NEAR, inbox.alert("u1", Change.RAISED), "in my unit's area")
-        inbox = Inbox(areaOnBadge = false)
-        observe(enemy(north = 6_000.0, east = 6_000.0))
-        assertEquals(0, inbox.badged().size)
-        assertNull(inbox.alert("u1", Change.RAISED), "off the badge: no alert either")
-        assertEquals(1, inbox.unread().size)
     }
 
     @Test

@@ -18,7 +18,6 @@ import fi.opendefence.atak.main.core.send.MyMarks
 import fi.opendefence.atak.main.core.send.MyMarksText
 import fi.opendefence.atak.main.core.send.RemovedBy
 import fi.opendefence.atak.main.core.symbol.Identity
-import fi.opendefence.atak.main.core.symbol.MilSymbol
 
 /** A mark, line, area or route the user put on this map: what [Mine] records. */
 internal data class Placing(
@@ -29,8 +28,6 @@ internal data class Placing(
     val identity: Identity,
     /** Where it was before, when its uid was on the map already: an ORBAT unit placed again. */
     val previous: Point?,
-    /** A point's symbol. */
-    val symbol: MilSymbol?,
 )
 
 /**

@@ -9,7 +9,6 @@ import fi.opendefence.atak.main.core.PluginLog
 import fi.opendefence.atak.main.core.Timings.Via
 import fi.opendefence.atak.main.core.handoff.MapMark
 import fi.opendefence.atak.main.core.handoff.handoffIdentity
-import fi.opendefence.atak.main.core.item.isUid
 import fi.opendefence.atak.main.core.relevance.LabelStatus
 import fi.opendefence.atak.main.core.send.Feed
 import fi.opendefence.atak.main.core.send.FeedTags
@@ -114,7 +113,7 @@ internal class Sends(
                 row.mute != null || feedOf(mark.uid) != null || engine.find(mark.uid) == null -> false
                 feed != null -> (feed in DataSyncFeeds.writable()).also { if (it) DataSyncFeeds.send(feed, listOf(mark.uid)) }
                 row.target.kind != TargetKind.ROLE || !Roles.isRole(role) || !connected() -> false
-                else -> engine.sendTo(mark.uid, phones(role).take(Roles.MAX_RECIPIENTS), listOf(role))
+                else -> engine.sendTo(mark.uid, Roles.recipients(phones(role)), listOf(role))
             }
         if (!went) return 0
         feed?.let { tags.sent(mark.uid, it.name) }
@@ -174,8 +173,7 @@ internal class Sends(
         val now = System.currentTimeMillis()
         val sent = mutableListOf<String>()
         for (mark in uids.mapNotNull { mine[it] }.filter { it.canSendToRoles && engine.find(it.uid) != null }) {
-            val before = mark.roles?.uids.orEmpty()
-            val to = phones.filter { it in before } + phones.filter { it !in before }.take(Roles.MAX_RECIPIENTS - before.size)
+            val to = Roles.recipients(phones, mark.roles?.uids.orEmpty())
             if (to.isEmpty() || !mine.change { it.sentToRoles(mark.uid, listOf(role), to, now) }) continue
             val roles = mine[mark.uid]?.roles?.roles ?: continue
             if (engine.sendTo(mark.uid, to, roles)) sent += mark.uid
@@ -212,7 +210,7 @@ internal class Sends(
         val contacts = Contacts.getInstance() ?: return emptyList()
         val me = MapView.getDeviceUid()
         return uids.distinct().filter { uid ->
-            uid != me && isUid(uid) && contacts.getContactByUuid(uid)?.updateStatus == Contact.UpdateStatus.CURRENT
+            Roles.isReachable(uid, me, contacts.getContactByUuid(uid)?.updateStatus == Contact.UpdateStatus.CURRENT)
         }
     }
 

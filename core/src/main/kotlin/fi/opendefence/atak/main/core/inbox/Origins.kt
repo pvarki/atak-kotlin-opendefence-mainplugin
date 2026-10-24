@@ -12,8 +12,6 @@ data class Cell(
     val count: Int,
     /** One of them is unread: the cell's dot. */
     val unread: Boolean,
-    /** The newest one's time, epoch milliseconds. */
-    val newest: Long?,
 )
 
 /** The enemy picture by who first reported it, on top of a leader's Inbox. */
@@ -97,7 +95,7 @@ object Origins {
         val cells =
             (listed + mine + null).map { unit ->
                 val held = counted.filter { origins[it.key] == unit?.id }
-                Cell(unit, held.size, held.any { it.unread }, held.maxOfOrNull { it.time })
+                Cell(unit, held.size, held.any { it.unread })
             }
         return Picture(mine, cells, origins)
     }

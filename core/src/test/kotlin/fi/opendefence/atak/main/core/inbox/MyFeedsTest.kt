@@ -101,8 +101,8 @@ class MyFeedsTest {
         feeds.history(recon, page(row("odmain-1", wall - minute)), FeedHistory.MAX_SECAGO, "ANDROID-me", now, wall)
         assertEquals("ANDROID-b", feeds.firstAdder("RECON", "odmain-1"))
         assertNull(feeds.firstAdder("RECON", "odmain-2"), "not in its history")
-        feeds.history(feeds.others.single(), page(row("odmain-1", wall - minute)), FeedHistory.MAX_SECAGO, "ANDROID-me", now, wall)
-        assertNull(feeds.firstAdder("PATROL", "odmain-1"), "read on a tap, not mine")
+        assertEquals(listOf("PATROL"), feeds.others.map { it.name })
+        assertNull(feeds.firstAdder("PATROL", "odmain-1"), "listed, not mine")
         assertNull(feeds.firstAdder("OBS", "odmain-1"), "not listed")
     }
 

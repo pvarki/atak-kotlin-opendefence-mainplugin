@@ -71,10 +71,5 @@ class GeometryTest {
     }
 
     @Test
-    fun `a fix is old after two minutes`() {
-        val fix = Fix(HOME.lat, HOME.lon, at = 1_000)
-        assertEquals(HOME, fix.point)
-        assertFalse(fix.isOld(1_000 + Fix.OLD_MS))
-        assertTrue(fix.isOld(1_001 + Fix.OLD_MS))
-    }
+    fun `a fix is its point`() = assertEquals(HOME, Fix(HOME.lat, HOME.lon).point)
 }

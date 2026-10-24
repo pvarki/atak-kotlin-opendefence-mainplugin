@@ -11,7 +11,7 @@ import kotlin.test.assertTrue
 
 class InboxTickTest : InboxFixture() {
     private fun walk(north: Double) {
-        me = Fix(HOME.at(north = north).lat, HOME.lon, 0)
+        me = Fix(HOME.at(north = north).lat, HOME.lon)
     }
 
     private fun tick() = inbox.tick(at())

@@ -169,10 +169,10 @@ internal class SightingWatcher(
                 // A flood of positions stops here, before anything is copied: only enemy candidates, items held, ATAK's
                 // put-back of a mark the seen log holds, what Data Sync fetched after offline time, and marks from the
                 // network not found to be a device's go on.
-                val type = item.type.orEmpty()
-                val mark = imported && uid !in notMarks && Incoming.isMark(type, item.getMetaString(MetaKeys.HOW, null))
+                val held = uid in known
                 val back = restored && uid in logged
-                if (uid !in known && !back && (removed || !(catchUp || mark || Sighting.isCandidate(type)))) return
+                val how = item.getMetaString(MetaKeys.HOW, null)
+                if (!Incoming.passes(item.type.orEmpty(), how, held, back, removed, catchUp, imported, uid in notMarks)) return
                 MapView.getMapView()?.post(
                     object : Runnable {
                         override fun run() = if (removed) gone(uid) else seen(item, imported, catchUp, restored)
@@ -339,7 +339,7 @@ internal class SightingWatcher(
             var result = feeds.tagged(uid, now)
             if (result == Change.IGNORED && item != null) {
                 // Taken in just now, it is live; on the map since before, it was copied or caught up: quiet.
-                val fresh = now - item.getMetaLong(MetaKeys.UPDATED, 0L) in 0 until FeedInbox.PENDING_MS
+                val fresh = FeedInbox.isFresh(item.getMetaLong(MetaKeys.UPDATED, 0L), now)
                 result = read(item, now, mine = false)?.let { feeds.seen(it, item.remarks, true, !fresh, now, facts(item)) } ?: result
             }
             changes[uid] = result
@@ -375,7 +375,7 @@ internal class SightingWatcher(
         val self = MapView.getMapView()?.selfMarker ?: return null
         val point = self.point ?: return null
         if (!point.isValid || (point.latitude == 0.0 && point.longitude == 0.0)) return null
-        return Fix(point.latitude, point.longitude, SystemClock.elapsedRealtime(), noGps = self.getMetaString(MetaKeys.HOW, null) == NO_GPS)
+        return Fix(point.latitude, point.longitude, noGps = self.getMetaString(MetaKeys.HOW, null) == NO_GPS)
     }
 
     // A copy from an event: [imported] when ATAK took it in from the network, [catchUp] when Data Sync fetched it,

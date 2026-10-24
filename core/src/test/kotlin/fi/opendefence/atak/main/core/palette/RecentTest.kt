@@ -4,6 +4,7 @@ import fi.opendefence.atak.main.core.symbol.Echelon
 import fi.opendefence.atak.main.core.symbol.Identity
 import fi.opendefence.atak.main.core.symbol.MilSymbol
 import fi.opendefence.atak.main.core.symbol.SectorModifier
+import fi.opendefence.atak.main.core.symbol.Status
 import fi.opendefence.atak.main.core.symbol.SymbolSet
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -49,5 +50,14 @@ class RecentTest {
             )
         assertEquals(listOf(Recent(PaletteEntry(squad, "Good"), "u1")), parseRecents(lines.joinToString("\n"), Identity.FRIEND))
         assertEquals(emptyList(), parseRecents(null, Identity.FRIEND))
+    }
+
+    @Test
+    fun `a placed type goes first, present and its label cut, once among at most the cap`() {
+        val anticipated = mortar.copy(status = Status.ANTICIPATED)
+        val recents = listOf(Recent(PaletteEntry(squad, "1R/1J"), "k-j1-r1"), Recent(PaletteEntry(mortar, "Mortar")))
+        val after = withUse(recents, Recent(PaletteEntry(anticipated, "M".repeat(30))), 8)
+        assertEquals(listOf(Recent(PaletteEntry(mortar, "M".repeat(24))), recents[0]), after)
+        assertEquals(1, withUse(recents, Recent(PaletteEntry(squad, "Inf")), 1).size)
     }
 }

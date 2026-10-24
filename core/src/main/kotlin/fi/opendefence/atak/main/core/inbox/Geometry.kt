@@ -35,18 +35,10 @@ data class Shape(
 data class Fix(
     val lat: Double,
     val lon: Double,
-    val at: Long,
     /** Not from GPS: set by hand, or the last point kept since GPS was lost. ATAK marks both alike. */
     val noGps: Boolean = false,
 ) {
     val point: Point get() = Point(lat, lon)
-
-    /** Older than [OLD_MS] at [now], elapsedRealtime: the sheet says so, and distances still show. */
-    fun isOld(now: Long): Boolean = now - at > OLD_MS
-
-    companion object {
-        const val OLD_MS = 2 * 60_000L
-    }
 }
 
 /**

@@ -244,13 +244,6 @@ class OrbatTest {
         assertEquals(listOf("coy2-p1", "coy2-p1-s1", "coy2-p2"), orbat.subordinates("coy2").map { it.id })
 
     @Test
-    fun `puts my unit and its subordinates first`() {
-        assertEquals(listOf("coy2-p1", "coy2-p1-s1", "coy2", "coy2-p2", "coy3"), orbat.forPicker("coy2-p1").map { it.id })
-        assertEquals(orbat.units, orbat.forPicker(null))
-        assertEquals(orbat.units, orbat.forPicker("nobody"))
-    }
-
-    @Test
     fun `skips and counts invalid units`() {
         val bad =
             listOf(

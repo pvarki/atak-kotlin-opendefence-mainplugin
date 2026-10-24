@@ -142,7 +142,6 @@ class BarLayoutTest {
         // 64 short: each button 16 narrower; the caption centred over Enemy and Friendly.
         assertEquals(listOf(32, 32, 36, 46), place.widths)
         assertEquals(listOf(null, BarLabel((66 + 148 - 49) / 2, -1)), place.captions)
-        assertEquals(126, place.card)
     }
 
     @Test
@@ -152,7 +151,6 @@ class BarLayoutTest {
         assertEquals(0, echo.bottom)
         assertFalse(echo.oneRow)
         assertEquals(96, echo.cards)
-        assertEquals(400, echo.card)
         assertEquals(96, place(788, listOf(two, markers), true, 400).cards, "the bottom row, under it")
     }
 
@@ -284,10 +282,10 @@ class BarLayoutTest {
 
     @Test
     fun `with no bar, or a map not laid out yet, the cards keep their place`() {
-        assertEquals(BarPlace(0, 0, 96, 387), BarLayout.place(411, null, 387, true))
-        assertEquals(BarPlace(0, 0, 96, 387), place(411, listOf(BarGroup(emptyList(), emptyList(), caption)), true, 387))
-        assertEquals(BarPlace(0, 0, 96, 400), place(0, listOf(markers), true, 0))
-        assertEquals(BarPlace(0, 0, 270, 1125), BarLayout.place(0, null, 0, true, density = 2.8125f))
+        assertEquals(BarPlace(0, 0, 96), BarLayout.place(411, null, 387, true))
+        assertEquals(BarPlace(0, 0, 96), place(411, listOf(BarGroup(emptyList(), emptyList(), caption)), true, 387))
+        assertEquals(BarPlace(0, 0, 96), place(0, listOf(markers), true, 0))
+        assertEquals(BarPlace(0, 0, 270), BarLayout.place(0, null, 0, true, density = 2.8125f))
     }
 
     @Test
@@ -296,7 +294,6 @@ class BarLayoutTest {
         assertEquals(387, BarLayout.card(411))
         assertEquals(0, BarLayout.card(20))
         assertEquals(1080 - 67, BarLayout.card(1080, 2.8125f))
-        assertEquals(387, place(411, listOf(markers), true, 387).card)
     }
 
     @Test

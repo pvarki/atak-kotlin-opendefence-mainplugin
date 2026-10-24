@@ -23,6 +23,24 @@ object Incoming {
             }
 
     private const val CASEVAC = "b-r-f-h-c"
+
+    /**
+     * Whether a map event of an item of CoT [type], made [how], goes on to the map's thread, decided on ATAK's event
+     * thread so that a flood of positions stops before anything is copied: an item the Inbox [held], ATAK's put-back of
+     * one the seen log holds ([back]), and, unless it was [removed], what Data Sync fetched after offline time
+     * ([catchUp]), a mark [imported] from the network that is not a known [device], and an enemy candidate
+     * ([Sighting.isCandidate]).
+     */
+    fun passes(
+        type: String,
+        how: String?,
+        held: Boolean,
+        back: Boolean,
+        removed: Boolean,
+        catchUp: Boolean,
+        imported: Boolean,
+        device: Boolean,
+    ): Boolean = held || back || (!removed && (catchUp || (imported && !device && isMark(type, how)) || Sighting.isCandidate(type)))
 }
 
 /**

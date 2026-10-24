@@ -33,12 +33,11 @@ class InboxInvariantsTest {
         val start = 1_000_000L
         var elapsed = start
         var now = 1_800_000_000_000L
-        var me: Fix? = Fix(HOME.lat, HOME.lon, start)
+        var me: Fix? = Fix(HOME.lat, HOME.lon)
         var area: UnitArea? = null
         var radius = InboxPrefs.RADIUS_DEFAULT
         var quiet = false
-        val countsArea = random.nextBoolean()
-        val inbox = Inbox(ReadSet(), countsArea)
+        val inbox = Inbox(ReadSet())
         val gate = AlertGate(start)
         val fired = mutableListOf<Long>()
 
@@ -127,7 +126,7 @@ class InboxInvariantsTest {
                 if (random.nextInt(10) == 0) {
                     null
                 } else {
-                    HOME.at(random.nextDouble(-4_000.0, 4_000.0), random.nextDouble(-4_000.0, 4_000.0)).let { Fix(it.lat, it.lon, elapsed) }
+                    HOME.at(random.nextDouble(-4_000.0, 4_000.0), random.nextDouble(-4_000.0, 4_000.0)).let { Fix(it.lat, it.lon) }
                 }
             radius = (InboxPrefs.RADII + 2_500).random(random)
             area = if (random.nextBoolean()) UnitArea(emptyList(), listOf(point(east = 5_000.0))) else null
@@ -184,7 +183,7 @@ class InboxInvariantsTest {
                         it.standing == Standing.LIVE &&
                         it.freshness != Freshness.STALE &&
                         it.sighting.status != Status.DESTROYED &&
-                        (it.band == Band.CLOSE || it.band == Band.NEAR || (it.band == Band.AREA && countsArea))
+                        (it.band == Band.CLOSE || it.band == Band.NEAR || it.band == Band.AREA)
                 }
             val needs = notices.count { it.post.kind == PostKind.NEEDS }
             assertEquals(

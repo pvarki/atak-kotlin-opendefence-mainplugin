@@ -358,6 +358,16 @@ class FeedInbox(
         const val MAX_PENDING = 64
         const val MAX_AWAITED = 2_000
         const val PENDING_MS = 30_000L
+
+        /**
+         * Whether an item ATAK took in at [updated], epoch milliseconds, is live at [now]: taken in within [PENDING_MS],
+         * not on the map since before, as when a feed is copied or caught up.
+         */
+        fun isFresh(
+            updated: Long,
+            now: Long,
+        ): Boolean = now - updated in 0 until PENDING_MS
+
         const val KEEP_GONE_MS = 10 * 60_000L
         const val MINE_MS = 24 * 60 * 60_000L
 

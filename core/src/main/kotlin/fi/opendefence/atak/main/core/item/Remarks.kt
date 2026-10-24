@@ -40,9 +40,6 @@ object Remarks {
         return if (DTG.matches(first)) first to value(remarks.orEmpty().substringAfter('\n', "")) else null to value(remarks)
     }
 
-    /** Whether [clean] cut [text] for length: a paste over the cap, and the counter turns amber. */
-    fun cut(text: String): Boolean = strip(text, MAX + 1).length > MAX
-
     /** The characters left once [length] is in the last [COUNTER]; otherwise null, and no counter shows. */
     fun left(length: Int): Int? = (MAX - length).takeIf { it < COUNTER }?.coerceAtLeast(0)
 

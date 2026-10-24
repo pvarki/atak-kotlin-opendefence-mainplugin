@@ -179,6 +179,22 @@ class OwnIdsTest {
     }
 
     @Test
+    fun `a new unit never takes by its path an id another unit of the draft has`() {
+        val (v1, _) = publish(Draft(0, Setup.BUILT_IN), seed = 30)
+        val oneJ = idOf(v1, "1J")
+        // Version 1's 1J renamed 9J, keeping its id, and a new 1J beside it, at the path the old one had.
+        val renamed = v1.orbat.ok { it.rename(oneJ, "9J") }
+        val withNew = Orbat.parse(renamed.format() + "\nfresh001|1J|${company.unit("k-j1")!!.symbol.sidc}|${idOf(v1, "1K")}")
+        val draft = Draft(0, Setup(withNew, emptyMap(), null))
+        val ids = draft.ownIds(Setup.BUILT_IN, v1, Random(31))
+        assertEquals(setOf("fresh001"), ids.keys, "only the new unit's id is renewed")
+        assertTrue(ids.getValue("fresh001") != oneJ, "9J keeps that id")
+        val out = draft.toPublish(Setup.BUILT_IN, v1, 300, "OMEGA", "new12345", ids)!!
+        assertEquals(ids(out).size, ids(out).toSet().size, "no id twice")
+        assertEquals(oneJ, idOf(out, "9J"))
+    }
+
+    @Test
     fun `units with ids of the server's setups keep them`() {
         val own = own(withLines, random = Random(5))
         val draft = Draft(0, own)

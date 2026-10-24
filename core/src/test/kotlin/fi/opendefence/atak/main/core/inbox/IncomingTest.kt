@@ -51,4 +51,28 @@ class IncomingTest {
         assertTrue("ANDROID-1" in devices && "ANDROID-new" in devices)
         assertFalse("odmain-1" in devices)
     }
+
+    @Test
+    fun `the event gate lets through what the Inbox holds or may take, and stops the rest early`() {
+        fun passes(
+            type: String = "a-f-G",
+            how: String? = "h-g-i-g-o",
+            held: Boolean = false,
+            back: Boolean = false,
+            removed: Boolean = false,
+            catchUp: Boolean = false,
+            imported: Boolean = false,
+            device: Boolean = false,
+        ) = Incoming.passes(type, how, held, back, removed, catchUp, imported, device)
+        assertFalse(passes(), "a friendly point of this phone's")
+        assertTrue(passes(imported = true), "a mark someone placed")
+        assertFalse(passes(imported = true, device = true), "a device's position")
+        assertFalse(passes(imported = true, how = "m-g"), "a machine's track")
+        assertTrue(passes(catchUp = true), "what Data Sync fetched after offline time")
+        assertTrue(passes(type = "a-h-G"), "an enemy candidate, from anywhere")
+        assertTrue(passes(held = true, removed = true), "an item held, even removed")
+        assertTrue(passes(back = true), "ATAK's put-back of one the seen log holds")
+        assertFalse(passes(type = "a-h-G", removed = true), "a removal of an item not held")
+        assertFalse(passes(type = "b-t-f", imported = true), "chat")
+    }
 }

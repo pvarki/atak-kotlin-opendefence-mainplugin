@@ -29,13 +29,11 @@ enum class Compass {
 
 /**
  * Where an item is, as its details say it: [centre], the middle of its shape, for its MGRS; and from me, [metres] to its
- * nearest point, 0 on or inside it, then [bearing] degrees true and the [compass] point to it, none on or inside it. All
- * three are null without a fix.
+ * nearest point, 0 on or inside it, then the [compass] point to it, none on or inside it. Both are null without a fix.
  */
 data class Whereabouts(
     val centre: Point,
     val metres: Double?,
-    val bearing: Int?,
     val compass: Compass?,
 ) {
     companion object {
@@ -46,9 +44,9 @@ data class Whereabouts(
         ): Whereabouts? {
             if (!shape.valid) return null
             val centre = centre(shape)
-            val from = me?.takeIf { it.valid } ?: return Whereabouts(centre, null, null, null)
+            val from = me?.takeIf { it.valid } ?: return Whereabouts(centre, null, null)
             val bearing = bearing(from, shape)
-            return Whereabouts(centre, gap(Shape(listOf(from)), shape), bearing, bearing?.let(Compass::of))
+            return Whereabouts(centre, gap(Shape(listOf(from)), shape), bearing?.let(Compass::of))
         }
 
         /** The middle of the valid [shape]'s bounds, on a plane about its first point, so it holds across the antimeridian. */
