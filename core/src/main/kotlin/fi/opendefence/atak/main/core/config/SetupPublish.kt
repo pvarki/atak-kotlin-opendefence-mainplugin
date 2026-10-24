@@ -104,9 +104,9 @@ class SetupPublish<C>(
         }
         val found = facts(reply)
         when (OwnProfile.check(found)) {
-            Fit.OURS -> return found.id
-            Fit.FOREIGN -> throw Stop(Published.NOT_OURS)
-            Fit.REPAIR -> Unit
+            ProfileFit.OURS -> return found.id
+            ProfileFit.FOREIGN -> throw Stop(Published.NOT_OURS)
+            ProfileFit.REPAIR -> Unit
         }
         val repaired = answered(api.repair(client, found.id))
         log.audit("setup publish: repair profile ${found.id} answered $repaired")
@@ -114,7 +114,7 @@ class SetupPublish<C>(
         val fit = OwnProfile.check(after)
         if (repaired != OK) log.audit("setup publish: profile ${after.id} after the failed repair: $fit")
         if (repaired != OK) stop(repaired)
-        if (fit != Fit.OURS || after.id != found.id) throw Stop(Published.NOT_OURS)
+        if (fit != ProfileFit.OURS || after.id != found.id) throw Stop(Published.NOT_OURS)
         return after.id
     }
 

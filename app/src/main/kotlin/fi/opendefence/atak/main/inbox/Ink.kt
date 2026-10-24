@@ -159,7 +159,7 @@ internal class Ink(
      * them where that is wider; cut, down to the least a cut name keeps, '×3' and all, who added it cut to the same room.
      * An hour's files' words are never cut.
      */
-    fun words(m: Mark): Words =
+    fun words(m: LaneMark): Words =
         when (m.became) {
             Became.FILES -> Words(reach(files.measureText(m.name)))
             else -> Words(reach(maxOf(name.measureText(m.name) + times(m), byWidth(m.by))), reach(least(m.name) + times(m)))
@@ -220,7 +220,7 @@ internal class Ink(
     private fun reach(width: Float) = gap + width + end - start
 
     // How wide '×3' is after a mark changed 3 times; 0 for one change.
-    private fun times(m: Mark): Float = if (m.count > 1 && m.became == Became.CHANGED) times.measureText(times(m.count)) else 0f
+    private fun times(m: LaneMark): Float = if (m.count > 1 && m.became == Became.CHANGED) times.measureText(times(m.count)) else 0f
 
     /** [text] cut with an ellipsis to fit [room] pixels in [paint]. */
     fun fit(

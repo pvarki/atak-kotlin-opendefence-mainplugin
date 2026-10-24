@@ -61,7 +61,8 @@ data class SetupMeta(
                 .trim()
                 .ifEmpty { "ODMain" }
 
-        internal const val MAX_NUMBER = 999_999_999_999_999_999L // 18 digits: a version plus Inbox.MAX_AHEAD never overflows
+        // 18 digits: a version plus SetupInbox.MAX_AHEAD never overflows.
+        internal const val MAX_NUMBER = 999_999_999_999_999_999L
         internal val NUMBER = Regex("0|[1-9][0-9]{0,17}")
         internal val SETUP_ID = Regex("[a-z0-9]{8}")
     }

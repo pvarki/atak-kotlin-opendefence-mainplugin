@@ -119,8 +119,8 @@ class Draft private constructor(
      * draft itself left as it is: one version past the draft's base, [inUse] (the setup this device took from the
      * server, else [Setup.BUILT_IN]) and [newest] (the newest on the server), keeping the newer one's setup id, else
      * [newSetupId]: a server is one operation, so another server's never goes out. Null when phones that use [inUse]
-     * would refuse it as more than [Inbox.MAX_AHEAD] versions ahead, or when it would pass the last version: a far-ahead
-     * [newest] is never built on.
+     * would refuse it as more than [SetupInbox.MAX_AHEAD] versions ahead, or when it would pass the last version: a
+     * far-ahead [newest] is never built on.
      */
     fun toPublish(
         inUse: Setup,
@@ -132,7 +132,7 @@ class Draft private constructor(
     ): Setup? {
         val metas = listOfNotNull(inUse.meta, newest?.meta)
         val version = (metas.map { it.version } + baseVersion).max() + 1
-        val limit = inUse.meta?.let { it.version + Inbox.MAX_AHEAD } ?: SetupMeta.MAX_NUMBER
+        val limit = inUse.meta?.let { it.version + SetupInbox.MAX_AHEAD } ?: SetupMeta.MAX_NUMBER
         if (version > minOf(limit, SetupMeta.MAX_NUMBER)) return null
         val id = metas.maxByOrNull { it.version }?.setupId ?: newSetupId
         return setup.withIds(ids).copy(meta = SetupMeta(version, published, publisher, id))

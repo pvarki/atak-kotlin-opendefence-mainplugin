@@ -143,7 +143,7 @@ internal class Summaries(
         val colour =
             when (line.tone) {
                 Tone.AMBER -> AGING
-                Tone.GREY -> GREY
+                Tone.GREY -> Look.MUTED
                 Tone.WHITE -> Color.WHITE
             }
         val priority =
@@ -192,7 +192,6 @@ internal class Summaries(
         const val PERIOD_MS = 30_000L
         const val SOON_MS = 500L
         const val SEP = " · "
-        val GREY = Color.rgb(0x8E, 0x8E, 0x93)
     }
 }
 

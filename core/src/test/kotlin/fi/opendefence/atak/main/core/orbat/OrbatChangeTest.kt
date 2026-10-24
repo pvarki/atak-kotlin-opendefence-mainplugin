@@ -1,6 +1,6 @@
 package fi.opendefence.atak.main.core.orbat
 
-import fi.opendefence.atak.main.core.orbat.Change.Kind
+import fi.opendefence.atak.main.core.orbat.OrbatChange.Kind
 import fi.opendefence.atak.main.core.symbol.Echelon
 import fi.opendefence.atak.main.core.symbol.UnitType
 import kotlin.random.Random
@@ -8,7 +8,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-class ChangeTest {
+class OrbatChangeTest {
     private val company = Orbat.FINNISH_RIFLE_COMPANY
 
     private fun Orbat.adding(parentId: String) = addFilled(parentId, proposal(parentId)!!, Random(1))
@@ -36,25 +36,25 @@ class ChangeTest {
     fun `a unit added or removed comes with the count under it`() {
         val edit = company.adding("k")
         val id = (edit as Edit.Ok).id
-        assertEquals(listOf(Change(Kind.ADDED, id, "5J", 5)), edit.orbat.diff(company))
-        assertEquals(listOf(Change(Kind.REMOVED, "k-j4", "4J", 5)), company.remove("k-j4").diff(company))
-        assertEquals(listOf(Change(Kind.REMOVED, "k-j4-r1", "1R/4J", 0)), company.remove("k-j4-r1").diff(company))
+        assertEquals(listOf(OrbatChange(Kind.ADDED, id, "5J", 5)), edit.orbat.diff(company))
+        assertEquals(listOf(OrbatChange(Kind.REMOVED, "k-j4", "4J", 5)), company.remove("k-j4").diff(company))
+        assertEquals(listOf(OrbatChange(Kind.REMOVED, "k-j4-r1", "1R/4J", 0)), company.remove("k-j4-r1").diff(company))
     }
 
     @Test
     fun `a unit moved, renamed, retyped or resized says what it was`() {
         assertEquals(
-            listOf(Change(Kind.MOVED, "k-knto-pst", "PSTR/2J", 0, was = "PSTR/KNTOJ")),
+            listOf(OrbatChange(Kind.MOVED, "k-knto-pst", "PSTR/2J", 0, was = "PSTR/KNTOJ")),
             company.move("k-knto-pst", "k-j2").ok().diff(company),
         )
-        assertEquals(listOf(Change(Kind.RENAMED, "k-j2", "6J", 5, was = "2J")), company.rename("k-j2", "6J").ok().diff(company))
+        assertEquals(listOf(OrbatChange(Kind.RENAMED, "k-j2", "6J", 5, was = "2J")), company.rename("k-j2", "6J").ok().diff(company))
         val recon = UnitType.RECONNAISSANCE.symbol(Echelon.SECTION)
-        assertEquals(listOf(Change(Kind.RETYPED, "k-j1-r1", "1R/1J", 0)), company.retype("k-j1-r1", recon).ok().diff(company))
-        assertEquals(listOf(Change(Kind.RESIZED, "k-j1", "1J", 5)), company.resize("k-j1", Echelon.COMPANY).ok().diff(company))
+        assertEquals(listOf(OrbatChange(Kind.RETYPED, "k-j1-r1", "1R/1J", 0)), company.retype("k-j1-r1", recon).ok().diff(company))
+        assertEquals(listOf(OrbatChange(Kind.RESIZED, "k-j1", "1J", 5)), company.resize("k-j1", Echelon.COMPANY).ok().diff(company))
         val both = company.retype("k-j1-r1", UnitType.RECONNAISSANCE.symbol(Echelon.SQUAD)).ok().diff(company)
         assertEquals(listOf(Kind.RETYPED, Kind.RESIZED), both.map { it.kind }, "type and size, each a line")
         assertEquals(
-            listOf(Change(Kind.MOVED, "k-j1-r1", "4R/2J", 0, "1R/1J"), Change(Kind.RENAMED, "k-j1-r1", "4R/2J", 0, "1R/1J")),
+            listOf(OrbatChange(Kind.MOVED, "k-j1-r1", "4R/2J", 0, "1R/1J"), OrbatChange(Kind.RENAMED, "k-j1-r1", "4R/2J", 0, "1R/1J")),
             company.move("k-j1-r1", "k-j2").ok().diff(company),
             "renumbered where it went",
         )
@@ -66,13 +66,13 @@ class ChangeTest {
         val five = added.children("k").single { it.designation == "5J" }.id
         val attached = added.move("k-knto-pst", five).ok()
         assertEquals(
-            listOf(Change(Kind.ADDED, five, "5J", 5), Change(Kind.MOVED, "k-knto-pst", "PSTR/5J", 0, "PSTR/KNTOJ")),
+            listOf(OrbatChange(Kind.ADDED, five, "5J", 5), OrbatChange(Kind.MOVED, "k-knto-pst", "PSTR/5J", 0, "PSTR/KNTOJ")),
             attached.diff(company),
             "PSTR was not added",
         )
         val saved = company.move("k-j4-r1", "k-knto").ok().remove("k-j4")
         assertEquals(
-            listOf(Change(Kind.REMOVED, "k-j4", "4J", 4), Change(Kind.MOVED, "k-j4-r1", "1R/KNTOJ", 0, "1R/4J")),
+            listOf(OrbatChange(Kind.REMOVED, "k-j4", "4J", 4), OrbatChange(Kind.MOVED, "k-j4-r1", "1R/KNTOJ", 0, "1R/4J")),
             saved.diff(company),
             "its 1R left first",
         )

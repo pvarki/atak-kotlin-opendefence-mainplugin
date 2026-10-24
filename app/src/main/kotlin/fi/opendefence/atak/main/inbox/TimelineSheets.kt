@@ -359,8 +359,8 @@ internal class TimelineSheets(
         val busy =
             own.map { (_, lane) ->
                 TimelineLanes.count(
-                    lane.marks.map(Mark::at),
-                    lane.marks.map(Mark::count),
+                    lane.marks.map(LaneMark::at),
+                    lane.marks.map(LaneMark::count),
                     now - TimelineHours.DAY_MS,
                     now,
                 )
@@ -387,7 +387,7 @@ internal class TimelineSheets(
         body.removeCallbacks(pin)
         body.removeAllViews()
         body.layoutParams?.let { body.layoutParams = it.apply { height = ViewGroup.LayoutParams.WRAP_CONTENT } }
-        val span = this.chart?.span ?: span ?: TimelineAxis.span(lanes.flatMap { it.marks.map(Mark::at) }, now)
+        val span = this.chart?.span ?: span ?: TimelineAxis.span(lanes.flatMap { it.marks.map(LaneMark::at) }, now)
         this.span = span
         notice?.visibility = if (newest() == newest) View.GONE else View.VISIBLE
         val chart =
@@ -481,7 +481,7 @@ internal class TimelineSheets(
     // what it does not know, [unknown], as its line says it over a hatch.
     private fun line(
         lane: Lane,
-        shown: List<Mark>,
+        shown: List<LaneMark>,
         folded: Boolean?,
         unknown: String?,
     ): String {
@@ -542,13 +542,13 @@ internal class TimelineSheets(
 
     // A mark in words, once: its whole name without its date-time group, what became of it and when, and who added it,
     // 'T-72 · New · 14:49 · By ALFA-2'; an hour's files' changes, '2 files changed · 14:49'.
-    private fun spoken(m: Mark): String {
+    private fun spoken(m: LaneMark): String {
         val name = TimelineAxis.short(m.title, Int.MAX_VALUE).takeIf { m.became != Became.FILES }
         return listOfNotNull(name, m.what, stamp(m.at), m.by).joinToString(SEPARATOR)
     }
 
     // A count mark's changes in words: '10 changes · 14:49–14:56', a mark changed 3 times as 3.
-    private fun spanned(marks: List<Mark>): String {
+    private fun spanned(marks: List<LaneMark>): String {
         val n = marks.sumOf { it.count }
         return context.resources.getQuantityString(R.plurals.timeline_changes_span, n, n, span(marks.first().at, marks.last().at))
     }
@@ -559,7 +559,7 @@ internal class TimelineSheets(
     // says that.
     private fun summary(
         lane: Lane,
-        shown: List<Mark>,
+        shown: List<LaneMark>,
         unknown: String?,
     ): String {
         val name = if (lane.unread) context.getString(R.string.timeline_lane_unread, lane.name) else lane.name
@@ -695,7 +695,7 @@ internal class TimelineSheets(
         state: FeedState,
         focused: String?,
         there: Boolean,
-    ): Mark {
+    ): LaneMark {
         val e = requireNotNull(m.entry)
         val change = e.row.change
         val removed = e.kind == EntryKind.REMOVED
@@ -718,7 +718,7 @@ internal class TimelineSheets(
                 opens = there || e.where != null,
             )
         }
-        return Mark(
+        return LaneMark(
             m.at,
             icon(change.uid, change.type),
             TimelineAxis.short(title),
@@ -736,10 +736,10 @@ internal class TimelineSheets(
     }
 
     // An hour's files' changes: counted, never named, one small muted mark at the newest that opens nothing.
-    private fun files(m: FeedMark): Mark {
+    private fun files(m: FeedMark): LaneMark {
         val words = context.resources.getQuantityString(R.plurals.timeline_files, m.files, m.files)
         val short = context.resources.getQuantityString(R.plurals.timeline_files_short, m.files, m.files)
-        return Mark(m.at, null, short, words, Became.FILES, words, count = m.files)
+        return LaneMark(m.at, null, short, words, Became.FILES, words, count = m.files)
     }
 
     // Direct's lane: what came straight to this phone in the time the axis reaches, as the seen log holds it; its info
@@ -768,7 +768,7 @@ internal class TimelineSheets(
     private fun unseen() = TimelineLanes.unseen(seen, now, TimelineLanes.MIN_UNSEEN_MS, TimelineLanes.JOIN_UNSEEN_MS, history.ms)
 
     // One entry of Direct's lane: its details open on a tap, and a mark still a row of Received offers its card.
-    private fun seenMark(e: SeenEntry): Mark {
+    private fun seenMark(e: SeenEntry): LaneMark {
         val live = e.kind != SeenKind.REMOVED && watcher.feeds[e.uid]?.let { it.edit != FeedEdit.REMOVED } == true
         val key = "${e.uid}@${e.at}"
         if (!e.read) outlined.add(key)
@@ -780,7 +780,7 @@ internal class TimelineSheets(
         val item = {
             MarkItem(e.uid, title, icon(e.uid, e.cotType), became, changed(what, e.at), e.at, direct, null, null, e.author, opens = live)
         }
-        return Mark(
+        return LaneMark(
             e.at,
             icon(e.uid, e.cotType),
             TimelineAxis.short(title),
@@ -860,7 +860,7 @@ internal class TimelineSheets(
     // does.
     private fun group(
         lane: Lane,
-        marks: List<Mark>,
+        marks: List<LaneMark>,
     ) {
         val rows = marks.asReversed().map { m -> markRow(m) }
         info(lane.name, listOf(spanned(marks)), null, rows)
@@ -868,7 +868,7 @@ internal class TimelineSheets(
 
     // One mark of a count mark's list: its symbol and whole name, what became of it and when, and who added it on a small
     // line of its own, so the callsign is never what an ellipsis cuts; its details open on a tap.
-    private fun markRow(m: Mark): View {
+    private fun markRow(m: LaneMark): View {
         val item = look.itemRow(icon(m.uid, m.type), Look.ACCENT.takeIf { m.focused }) { m.tap?.invoke() }
         item.dot.visibility = if (m.unread) View.VISIBLE else View.INVISIBLE
         item.title.text = m.title

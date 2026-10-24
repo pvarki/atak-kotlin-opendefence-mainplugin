@@ -82,7 +82,7 @@ internal class Look(
     enum class Kind { PLAIN, STRONG, QUIET, DESTRUCTIVE, DANGER, CANCEL }
 
     /** What a line's sample shows besides its stroke: a fighting position's teeth, an arrowhead, a route's ends. */
-    enum class Mark { NONE, TEETH, ARROW, ENDS }
+    enum class LineEnd { NONE, TEETH, ARROW, ENDS }
 
     fun dp(value: Int): Int = (value * density).toInt()
 
@@ -1031,7 +1031,7 @@ internal class Look(
         hero: Boolean = false,
         selected: Boolean = false,
         colour: Int = ACCENT,
-        mark: Mark = Mark.NONE,
+        mark: LineEnd = LineEnd.NONE,
         onClick: () -> Unit,
     ): View =
         LinearLayout(context).apply {
@@ -1785,7 +1785,7 @@ private class StrokeSample(
     context: Context,
 ) : View(context) {
     var area = false
-    var mark = Look.Mark.NONE
+    var mark = Look.LineEnd.NONE
     private val path = Path()
     private val ink =
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -1820,7 +1820,7 @@ private class StrokeSample(
             path.lineTo(w * 0.85f, h * 0.7f)
             path.lineTo(w * 0.3f, h * 0.8f)
             path.close()
-        } else if (mark == Look.Mark.TEETH) { // teeth ahead, and a stroke at each end along its limits
+        } else if (mark == Look.LineEnd.TEETH) { // teeth ahead, and a stroke at each end along its limits
             path.moveTo(w * 0.05f, h * 0.2f)
             path.lineTo(w * 0.15f, h * 0.75f)
             for (i in 0 until TEETH) {
@@ -1831,7 +1831,7 @@ private class StrokeSample(
             }
             path.lineTo(w * 0.85f, h * 0.75f)
             path.lineTo(w * 0.95f, h * 0.2f)
-        } else if (mark == Look.Mark.ARROW) {
+        } else if (mark == Look.LineEnd.ARROW) {
             path.moveTo(w * 0.1f, h * 0.75f)
             path.lineTo(w * 0.88f, h * 0.3f)
             path.lineTo(w * 0.66f, h * 0.3f)
@@ -1842,7 +1842,7 @@ private class StrokeSample(
             path.cubicTo(w * 0.35f, h * 0.25f, w * 0.6f, h * 0.85f, w * 0.9f, h * 0.4f)
         }
         canvas.drawPath(path, ink)
-        if (mark == Look.Mark.ENDS) { // a route's start and end points
+        if (mark == Look.LineEnd.ENDS) { // a route's start and end points
             canvas.drawCircle(w * 0.1f, h * 0.65f, ink.strokeWidth * 1.6f, ink)
             canvas.drawCircle(w * 0.9f, h * 0.4f, ink.strokeWidth * 1.6f, ink)
         }

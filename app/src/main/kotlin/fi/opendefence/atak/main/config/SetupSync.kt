@@ -7,20 +7,19 @@ import fi.opendefence.atak.main.core.config.Arrival
 import fi.opendefence.atak.main.core.config.Card
 import fi.opendefence.atak.main.core.config.Decision
 import fi.opendefence.atak.main.core.config.Download
-import fi.opendefence.atak.main.core.config.Inbox
 import fi.opendefence.atak.main.core.config.KeepReason
 import fi.opendefence.atak.main.core.config.Setup
 import fi.opendefence.atak.main.core.config.SetupBundle
+import fi.opendefence.atak.main.core.config.SetupInbox
 import fi.opendefence.atak.main.server.ServerWork
 import fi.opendefence.atak.main.server.TakServerCalls
 
 /**
- * Brings the setup an admin published to this phone: from ODMain's tool profile on the bound TAK server, shortly
- * after ODMain starts, when the menu opens, and when Friendly or Enemy opens if the last ask is older than 15 minutes,
- * when the ORBAT and favourites are about to be used. No timer and no server listener: ATAK hands its listeners a
- * server's stored passwords. A setup replaces the one in
- * use only when [Inbox] takes it: a newer one, or the server's copy of the same version. Offline, or on any error, the
- * one in use stays.
+ * Brings the setup an admin published to this phone: from ODMain's tool profile on the bound TAK server, shortly after
+ * ODMain starts, when the menu opens, and when Friendly or Enemy opens if the last ask is older than 15 minutes, when
+ * the ORBAT and favourites are about to be used. No timer and no server listener: ATAK hands its listeners a server's
+ * stored passwords. A setup replaces the one in use only when [SetupInbox] takes it: a newer one, or the server's copy
+ * of the same version. Offline, or on any error, the one in use stays.
  */
 internal class SetupSync(
     private val calls: TakServerCalls,
@@ -93,12 +92,15 @@ internal class SetupSync(
     /** The setup this phone accepted from [server], or null: none yet, or the one in use came from another server. */
     fun accepted(server: String): Setup? = store.accepted(server)
 
-    /** [setup], which [server] holds, in use if [Inbox] takes it over the one accepted from there. Whether it is in use. */
+    /**
+     * [setup], which [server] holds, in use if [SetupInbox] takes it over the one accepted from there. Whether it is in
+     * use.
+     */
     fun offer(
         server: String,
         setup: Setup,
     ): Boolean =
-        when (val decision = Inbox.decide(setup, store.accepted(server))) {
+        when (val decision = SetupInbox.decide(setup, store.accepted(server))) {
             is Decision.Accept -> {
                 accept(server, decision.setup)
                 true

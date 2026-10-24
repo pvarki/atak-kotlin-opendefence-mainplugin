@@ -20,8 +20,8 @@ object SetupBundle {
     private val ENTRY = Regex("file[0-9]{1,9}/" + Regex.escape(OwnProfile.FILE))
 
     /**
-     * The setup in [zip] that [Inbox.ORDER] puts first, or null when the zip breaks a cap or is damaged. Bytes with no
-     * zip entry in them hold no setup.
+     * The setup in [zip] that [SetupInbox.ORDER] puts first, or null when the zip breaks a cap or is damaged. Bytes with
+     * no zip entry in them hold no setup.
      */
     fun pick(zip: ByteArray): Download? {
         if (zip.size > OwnProfile.MAX_ZIP) return null
@@ -47,6 +47,6 @@ object SetupBundle {
         } catch (_: IllegalArgumentException) {
             return null // an entry name that is not UTF-8
         }
-        return Download(found.maxWithOrNull(Inbox.ORDER), unreadable)
+        return Download(found.maxWithOrNull(SetupInbox.ORDER), unreadable)
     }
 }

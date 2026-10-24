@@ -9,7 +9,7 @@ class OwnProfileTest {
 
     @Test
     fun `only ODMain's own tool profile in the default group is written to`() {
-        assertEquals(Fit.OURS, OwnProfile.check(ours))
+        assertEquals(ProfileFit.OURS, OwnProfile.check(ours))
         listOf(
             ours.copy(name = "Default-ATAK"),
             ours.copy(name = "odmain-setup "),
@@ -17,7 +17,7 @@ class OwnProfileTest {
             ours.copy(name = null),
             ours.copy(id = 0),
             ours.copy(id = -1),
-        ).forEach { assertEquals(Fit.FOREIGN, OwnProfile.check(it), "$it") }
+        ).forEach { assertEquals(ProfileFit.FOREIGN, OwnProfile.check(it), "$it") }
     }
 
     @Test
@@ -31,7 +31,7 @@ class OwnProfileTest {
             ours.copy(groups = emptyList()),
             ours.copy(groups = listOf("default", "__ANON__")),
             ours.copy(groups = listOf("admins")),
-        ).forEach { assertEquals(Fit.REPAIR, OwnProfile.check(it), "$it") }
+        ).forEach { assertEquals(ProfileFit.REPAIR, OwnProfile.check(it), "$it") }
     }
 
     @Test

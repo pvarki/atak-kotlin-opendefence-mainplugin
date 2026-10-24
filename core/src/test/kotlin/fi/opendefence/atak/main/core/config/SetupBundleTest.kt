@@ -42,7 +42,7 @@ class SetupBundleTest {
     fun `the newest setup in the download is the one every phone takes`() {
         val picked = SetupBundle.pick(zip(file(0, setup(14)), file(1, setup(15)), file(2, setup(13))))
         assertEquals(Download(setup(15), 0), picked)
-        val tie = listOf(setup(15, "2K"), setup(15)).maxWith(Inbox.ORDER)
+        val tie = listOf(setup(15, "2K"), setup(15)).maxWith(SetupInbox.ORDER)
         assertEquals(tie, SetupBundle.pick(zip(file(0, setup(15, "2K")), file(1, setup(15))))?.setup, "a tie")
         assertEquals(tie, SetupBundle.pick(zip(file(0, setup(15)), file(1, setup(15, "2K"))))?.setup, "in either order")
         assertEquals(Download(null, 0), SetupBundle.pick(zip()), "nothing published")

@@ -505,10 +505,10 @@ internal class MarkerPopup(
                 selected,
                 ink,
                 when {
-                    item.hasGatheringPoint -> Look.Mark.TEETH
-                    item.arrow -> Look.Mark.ARROW
-                    item.navigable -> Look.Mark.ENDS
-                    else -> Look.Mark.NONE
+                    item.hasGatheringPoint -> Look.LineEnd.TEETH
+                    item.arrow -> Look.LineEnd.ARROW
+                    item.navigable -> Look.LineEnd.ENDS
+                    else -> Look.LineEnd.NONE
                 },
                 onClick,
             )

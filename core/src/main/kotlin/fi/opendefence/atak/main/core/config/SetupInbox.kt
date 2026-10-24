@@ -11,7 +11,7 @@ enum class KeepReason {
     /** The accepted setup itself, sent again. */
     SAME,
 
-    /** More than [Inbox.MAX_AHEAD] versions ahead of the accepted one: forged, or from a wrong counter. */
+    /** More than [SetupInbox.MAX_AHEAD] versions ahead of the accepted one: forged, or from a wrong counter. */
     TOO_FAR_AHEAD,
 }
 
@@ -32,7 +32,7 @@ sealed interface Decision {
  * publish at once both make one version, and the copy the server keeps wins on every phone, whichever came first.
  * Versions are counters, so a phone with a wrong clock cannot win or freeze the setup.
  */
-object Inbox {
+object SetupInbox {
     /** How far ahead of the accepted version a setup may be. A phone's first setup may carry any version. */
     const val MAX_AHEAD = 1000L
 

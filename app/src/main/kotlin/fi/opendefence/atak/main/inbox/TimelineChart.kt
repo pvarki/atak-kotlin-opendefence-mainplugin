@@ -19,7 +19,7 @@ import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
-/** What became of an item, as its mark shows it; [FILES] is an hour's files' changes, [Mark.count] of them. */
+/** What became of an item, as its mark shows it; [FILES] is an hour's files' changes, [LaneMark.count] of them. */
 internal enum class Became { NEW, CHANGED, REMOVED, FILES }
 
 /**
@@ -28,7 +28,7 @@ internal enum class Became { NEW, CHANGED, REMOVED, FILES }
  * its own picture by the item's [uid] and CoT [type]; [by] says who added it, if known. Outlined while [unread], filled
  * in accent when [focused]. A tap is [tap], if any: none for an hour's files' changes. Memory only.
  */
-internal class Mark(
+internal class LaneMark(
     val at: Long,
     val icon: Drawable?,
     val name: String,
@@ -58,7 +58,7 @@ internal class Lane(
     val name: String,
     val unread: Boolean,
     val status: String?,
-    val marks: List<Mark>,
+    val marks: List<LaneMark>,
     val read: (() -> Unit)? = null,
     val brief: String? = null,
     val known: Long? = null,
@@ -78,10 +78,10 @@ internal class ChartWords(
     val day: (AxisDay) -> List<String>,
     val files: (Int) -> String,
     val changes: (Int) -> String,
-    val line: (Lane, List<Mark>, Boolean?, String?) -> String,
+    val line: (Lane, List<LaneMark>, Boolean?, String?) -> String,
     val info: (Lane) -> String,
-    val mark: (Mark) -> String,
-    val group: (List<Mark>) -> String,
+    val mark: (LaneMark) -> String,
+    val group: (List<LaneMark>) -> String,
 )
 
 /**
@@ -114,7 +114,7 @@ internal class TimelineChart(
     look: Look,
     folded: (Lane) -> Boolean,
     fold: (Lane) -> Unit,
-    group: (Lane, List<Mark>) -> Unit,
+    group: (Lane, List<LaneMark>) -> Unit,
     private val zoomed: () -> Unit,
     private val viewed: (Long) -> Unit,
     private val laidOut: () -> Unit,

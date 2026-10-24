@@ -62,7 +62,7 @@ internal class LaneView(
     private val ruled: Boolean,
     folded: Boolean,
     private val fold: () -> Unit,
-    private val group: (List<Mark>) -> Unit,
+    private val group: (List<LaneMark>) -> Unit,
 ) : View(context) {
     private var lane = lane // as it stands: its line, its ⓘ and its hatch
     private val marks = lane.marks // as built
@@ -72,7 +72,7 @@ internal class LaneView(
 
     /** Whether it is folded, one line with its strip: its marks are not shown, so not read. */
     val closed = folded && foldable
-    private val times = marks.map(Mark::at)
+    private val times = marks.map(LaneMark::at)
     private var strip = emptyList<StripTick>()
     private var lineRight = 0f // where its line's words end, as last drawn
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
@@ -112,7 +112,7 @@ internal class LaneView(
         xs = marks.map { axis.x(it.at) }
         if (closed) {
             val quiet = marks.map { it.became == Became.REMOVED || it.became == Became.FILES }
-            strip = TimelineAxis.strip(xs, marks.map(Mark::unread), quiet, ink.stripTick, ink.stripGap)
+            strip = TimelineAxis.strip(xs, marks.map(LaneMark::unread), quiet, ink.stripTick, ink.stripGap)
             need = 0
             requestLayout()
             return
@@ -464,7 +464,7 @@ internal class LaneView(
     // where it has no room for all of it, and who added it under them. A removed one's name muted and struck through.
     private fun words(
         canvas: Canvas,
-        m: Mark,
+        m: LaneMark,
         start: Float,
         room: Float,
         middle: Float,
@@ -500,7 +500,7 @@ internal class LaneView(
     private fun count(
         canvas: Canvas,
         s: Slot,
-        m: Mark,
+        m: LaneMark,
         start: Float,
         room: Float,
         middle: Float,

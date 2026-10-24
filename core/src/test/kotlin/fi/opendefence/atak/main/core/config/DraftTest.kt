@@ -244,7 +244,7 @@ class DraftTest {
         val edited = draft.edit(state("2K"))
         val furthest = edited.next(accepted, server(1004))
         assertEquals(1005L, furthest?.meta?.version, "phones on version 5 take up to 1005")
-        assertEquals(Decision.Accept(furthest!!), Inbox.decide(furthest, accepted))
+        assertEquals(Decision.Accept(furthest!!), SetupInbox.decide(furthest, accepted))
         assertNull(edited.next(accepted, server(1005)), "1006 is too far ahead")
         assertNull(edited.next(accepted, server(SetupMeta.MAX_NUMBER)), "and the last version has no next")
         // Before its first setup, a device takes any version: only the last one has no next.

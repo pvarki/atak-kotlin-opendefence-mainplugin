@@ -17,7 +17,7 @@ data class ProfileFile(
 )
 
 /** How a profile TAK found by ODMain's name fits ODMain's rules. */
-enum class Fit {
+enum class ProfileFit {
     /** ODMain's own tool profile, as it must be: ODMain may write to it. */
     OURS,
 
@@ -90,11 +90,11 @@ object OwnProfile {
     /** The largest JSON answer read from TAK's profile API. */
     const val MAX_ANSWER = 64 * 1024
 
-    fun check(facts: ProfileFacts): Fit =
+    fun check(facts: ProfileFacts): ProfileFit =
         when {
-            facts.name != NAME || facts.id <= 0 -> Fit.FOREIGN
-            facts.type == TYPE && facts.tool == TOOL && facts.active && facts.groups == listOf(GROUP) -> Fit.OURS
-            else -> Fit.REPAIR
+            facts.name != NAME || facts.id <= 0 -> ProfileFit.FOREIGN
+            facts.type == TYPE && facts.tool == TOOL && facts.active && facts.groups == listOf(GROUP) -> ProfileFit.OURS
+            else -> ProfileFit.REPAIR
         }
 
     /** The body of the one PUT that repairs ODMain's profile [id]: TAK picks the profile by this id. */
