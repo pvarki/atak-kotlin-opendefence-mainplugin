@@ -82,6 +82,30 @@ class BarApiTest {
     }
 
     @Test
+    fun `an offer sent in the turn its provider adds its toolbar item is held, then shown, and one never added refused`() {
+        var now = 0L
+        val atak = mutableSetOf<String>()
+        val registry = BarRegistry({ now }, { CALL }, NONCE, emptySet()) { it in atak }
+        val (sent, nonce) = assertNotNull(BarApi.decodeOffer(offerExtras))
+        assertEquals(Verdict.HELD, registry.offer(sent, nonce), "ATAK holds no picture for the item yet")
+        assertEquals(0L, registry.nextLook())
+        atak += sent.icon // ATAK takes the toolbar item in on a later turn
+        assertEquals(0, registry.look())
+        assertEquals(listOf(BarButton(sent)), registry.buttons, "shown without a DISCOVER")
+        registry.withdraw(Withdraw(sent.provider), NONCE)
+        atak.clear()
+        assertEquals(Verdict.HELD, registry.offer(sent, nonce))
+        var refused = 0
+        while (true) { // looking whenever nextLook says, as `:app` does
+            now += registry.nextLook() ?: break
+            refused += registry.look()
+        }
+        assertEquals(1, refused, "refused once the window ends")
+        assertEquals(BarRegistry.HOLD_MS, now)
+        assertEquals(emptyList(), registry.buttons)
+    }
+
+    @Test
     fun `passes on a missing or wrong nonce for the registry to refuse as forged`() {
         assertEquals(Echoed(offer, null), BarApi.decodeOffer(offerExtras - "nonce"))
         assertEquals(Echoed(offer, "x"), BarApi.decodeOffer(offerExtras + ("nonce" to "x")))

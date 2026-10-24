@@ -279,7 +279,8 @@ class MainPlugin(
         val buttons = BarRegistry({ SystemClock.elapsedRealtime() }, { newToken() }, nonce, ownItems) { BarProviders.knows(it) }
         barButtons = buttons
         bridge =
-            ApiBridge(handoffs.registry, buttons, context.getString(R.string.plugin_version), handoffs.refusals, events).also { it.start() }
+            ApiBridge(handoffs.registry, buttons, context.getString(R.string.plugin_version), handoffs.refusals, events, log)
+                .also { it.start() }
     }
 
     // What is near me and in my unit's area: built from the map now, kept up to date by its events and a tick.

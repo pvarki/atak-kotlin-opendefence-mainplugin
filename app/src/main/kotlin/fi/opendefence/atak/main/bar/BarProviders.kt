@@ -116,12 +116,19 @@ internal class BarProviders(
         // After a tap's time is up, so its sweep counts it.
         private const val SLACK_MS = 100L
 
-        /** Whether ATAK holds a picture for the toolbar item [reference], one ODMain can copy. */
+        /**
+         * Whether ATAK holds a picture for the toolbar item [reference], one ODMain can copy. A lookup that fails is
+         * none, as it also runs from a timer.
+         */
         fun knows(reference: String): Boolean =
-            NavButtonManager
-                .getInstance()
-                ?.getModelByReference(reference)
-                ?.image
-                ?.constantState != null
+            try {
+                NavButtonManager
+                    .getInstance()
+                    ?.getModelByReference(reference)
+                    ?.image
+                    ?.constantState != null
+            } catch (_: RuntimeException) {
+                false
+            }
     }
 }

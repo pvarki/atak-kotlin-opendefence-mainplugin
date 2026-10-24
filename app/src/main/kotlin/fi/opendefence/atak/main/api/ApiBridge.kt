@@ -4,6 +4,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import com.atakmap.android.ipc.AtakBroadcast
+import com.atakmap.android.maps.MapView
+import fi.opendefence.atak.main.core.PluginLog
 import fi.opendefence.atak.main.core.handoff.BarApi
 import fi.opendefence.atak.main.core.handoff.BarRegistry
 import fi.opendefence.atak.main.core.handoff.Call
@@ -19,7 +21,8 @@ import java.util.UUID
  * to decode: it never reads a Parcelable or Serializable extra and never walks the Bundle. Each message is handled on
  * its own, and one that fails is dropped whole. Every refusal is counted for the AUDIT log, by kind, never with
  * content. Any app on the device can put a message on this bus, so an OFFER, WITHDRAW or thumb bar message without this
- * start's nonce, or a result without its call's key, counts as forged.
+ * start's nonce, or a result without its call's key, counts as forged. A bar offer held for its icon's picture is
+ * looked at again when [BarRegistry.nextLook] says, sending nothing.
  */
 internal class ApiBridge(
     private val registry: HandoffRegistry,
@@ -29,6 +32,7 @@ internal class ApiBridge(
     version: String,
     private val refusals: Refusals,
     private val events: Events,
+    private val log: PluginLog,
 ) {
     /** What the bridge tells the rest of ODMain, on the thread ATAK delivers broadcasts on. */
     interface Events {
@@ -62,6 +66,20 @@ internal class ApiBridge(
                 }
                 if (registry.entries() != before) events.changed()
                 if (bar.buttons != buttons) events.barChanged()
+                lookLater()
+            }
+        }
+
+    private val looker =
+        object : Runnable {
+            override fun run() {
+                val buttons = bar.buttons
+                repeat(bar.look()) { refused(Verdict.UNKNOWN, "bar offers") }
+                if (bar.buttons != buttons) {
+                    log.info("a held bar offer is on the bar now")
+                    events.barChanged()
+                }
+                lookLater()
             }
         }
 
@@ -80,7 +98,21 @@ internal class ApiBridge(
         discover(registry)
     }
 
-    fun stop() = AtakBroadcast.getInstance().unregisterReceiver(receiver)
+    /**
+     * Stops taking messages and looking for the pictures of the bar offers held. The offers held go with this start's
+     * [BarRegistry], which ODMain drops on stopping.
+     */
+    fun stop() {
+        AtakBroadcast.getInstance().unregisterReceiver(receiver)
+        MapView.getMapView()?.removeCallbacks(looker)
+    }
+
+    // The next look for the pictures of the bar offers held, if any, in place of one already due.
+    private fun lookLater() {
+        val map = MapView.getMapView() ?: return
+        map.removeCallbacks(looker)
+        bar.nextLook()?.let { map.postDelayed(looker, it) }
+    }
 
     private fun handle(intent: Intent) {
         when (intent.action) {
@@ -145,7 +177,7 @@ internal class ApiBridge(
     ) {
         val kind =
             when (verdict) {
-                Verdict.TAKEN -> return
+                Verdict.TAKEN, Verdict.HELD -> return
                 Verdict.FORGED -> "forged $what"
                 Verdict.DROPPED -> "further $what"
                 Verdict.VERSION -> "$what of another version"

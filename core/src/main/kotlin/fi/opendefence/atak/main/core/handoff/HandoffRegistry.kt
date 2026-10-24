@@ -33,8 +33,11 @@ enum class Verdict {
     /** A bar button named as one of ODMain's, or drawn with one of ODMain's icons. */
     RESERVED,
 
-    /** A bar button whose icon names a toolbar item ATAK does not hold. */
+    /** A bar offer whose icon names a toolbar item ATAK holds no picture for, still, once [BarRegistry.HOLD_MS] end. */
     UNKNOWN,
+
+    /** A bar offer held while ATAK holds no picture for its icon yet: not shown, not refused ([BarRegistry.look]). */
+    HELD,
 
     /** A badge for a bar button ODMain does not hold. */
     ABSENT,

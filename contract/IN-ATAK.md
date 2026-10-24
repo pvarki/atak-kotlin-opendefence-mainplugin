@@ -229,8 +229,9 @@ ODMain's thumb bar is fixed to the map's bottom-left corner in two rows, as wide
 the Inbox, above the bottom row's first button. The bottom row starts with at most 2 family plugins' buttons, e.g.
 ODMatrix's Chat, ordered by provider id, so the order never depends on which offer came first. ODMain's groups follow,
 each with its caption centred above it, if it has one: Markers (Enemy, then Friendly). A provider's button belongs to
-no group and gets no caption; an offer names no group. While an ATAK pane is open, and where two rows cannot sit flush
-clear of ATAK's own controls, the bar has one row, the Inbox at its left end. Each button is an icon with its label
+no group and gets no caption; an offer names no group. Upright it stays in two rows, whatever ATAK shows around it. On
+its side, while an ATAK pane is open or where two rows cannot sit flush clear of ATAK's own controls, it has one row,
+the Inbox at its left end. Each button is an icon with its label
 under it and an optional red badge with a count; a label never gets smaller to fit. A tap on a provider's button only
 tells the provider, which opens its own UI. A provider that answers PING keeps its own ATAK toolbar button as it wishes:
 the bar is extra.
@@ -257,14 +258,23 @@ scaled into the bar's icon box at a fixed size and tinted white: the picture ATA
 never sends an image, and ODMain never loads another package's resources or code. So the provider adds its toolbar
 item before it offers, and keeps it while the offer is live; ODMain keeps the picture it copied.
 
+ATAK may hold the picture of a toolbar item only a moment after the provider adds it. So ODMain holds an offer that
+passes every check but this one, briefly: it looks for the picture again on its next two turns and a few times more
+up to 3 s after the offer, shows the button as soon as the picture is there, and refuses the offer only once every
+look has run without it: 3 s after the offer, or a few turns later if ATAK's main thread stalled. A held offer counts
+as a button under the limits below, so it never pushes a live one off; ODMain keeps a BAR_BADGE for it to show with
+the button, sends it no BAR_TAP, and drops it at a BAR_WITHDRAW or when ODMain stops. A newer BAR_OFFER from its
+provider that ODMain takes or holds replaces it; one ODMain refuses leaves it held.
+
 ODMain refuses a button:
 
 - whose `label` or `label_fi` reads as Friendly, Omat, Observations, Havainnot, Inbox, Saapuneet, Markers, Merkit,
   Enemy, Vihollinen, ODMain or OpenDefence Main, compared as OFFER compares `app` with ODMain's name (`Inb0x`, `In box`
   and a Cyrillic `Іnbox` read as Inbox; `Inboxes` is allowed);
-- whose `icon` is one of ODMain's own toolbar items, or one ATAK holds no picture for;
-- of a provider that already has one, or when 2 are on the bar. Further offers are refused without a warning to the
-  user.
+- whose `icon` is one of ODMain's own toolbar items, or one ATAK still holds no picture for at the last of those
+  looks;
+- of a provider that already has one, or when 2 are on the bar, held offers counted. Further offers are refused
+  without a warning to the user.
 
 ### `P.BAR_WITHDRAW`, provider to ODMain
 
@@ -286,8 +296,8 @@ one with its own `provider` and `key`, and then opens its own UI. A tap needs no
 - It shows a button only while its offer is live, at the start of the bottom row, ordered by provider id.
 - A repeat of a button it holds is free; it ignores more than 10 other BAR_OFFERs a minute from one provider, and more
   than 60 changes of count a minute, for the rest of that minute. A count it already shows is free. The `label`,
-  `label_fi` and `icon` hold until BAR_WITHDRAW: a BAR_OFFER that changes them is refused, and any other change updates
-  the button in place.
+  `label_fi` and `icon` of a button on the bar hold until BAR_WITHDRAW: a BAR_OFFER that changes them is refused, and
+  any other change updates the button in place.
 - With each tap it sends a DISCOVER. A tap after which no BAR_OFFER or BAR_BADGE of the button comes within 3 s is a
   miss, and 3 misses in a row take the button off the bar; either message resets the misses, and a later BAR_OFFER
   brings the button back, such as the reply to the DISCOVER sent when the menu opens.

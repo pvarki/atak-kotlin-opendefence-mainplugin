@@ -98,12 +98,150 @@ class BarRegistryTest {
         assertEquals(Verdict.TAKEN, registry.offer(button(label = "Inboxes")))
     }
 
+    // Calls look whenever nextLook says, as `:app` does, until nothing is held: the waits it took and the refusals.
+    private fun lookUntilDone(): Pair<List<Long>, Int> {
+        val waits = mutableListOf<Long>()
+        var refused = 0
+        while (true) {
+            val wait = registry.nextLook() ?: return waits to refused
+            waits += wait
+            now += wait
+            refused += registry.look()
+        }
+    }
+
     @Test
-    fun `refuses an icon ATAK holds no picture for`() {
-        assertEquals(Verdict.UNKNOWN, registry.offer(button(icon = "fi.example.atak.chat.gone")))
+    fun `holds an offer whose icon ATAK holds no picture for yet, and shows it as soon as ATAK does`() {
+        val late = button(icon = "fi.example.atak.chat.late")
+        assertNull(registry.nextLook(), "nothing held")
+        assertEquals(Verdict.HELD, registry.offer(late), "held, not refused")
+        assertEquals(emptyList(), registry.buttons, "not on the bar yet")
+        assertEquals(0L, registry.nextLook(), "the next main-loop turn")
+        assertEquals(0, registry.look())
+        assertEquals(0L, registry.nextLook(), "and the one after")
+        atak += late.icon // ATAK adds the provider's toolbar item a turn after its offer
+        assertEquals(0, registry.look())
+        assertEquals(listOf(BarButton(late)), registry.buttons, "shown at the look that finds the picture")
+        assertNull(registry.nextLook(), "nothing held any more")
+        assertEquals(Verdict.TAKEN, registry.offer(late), "a repeat of a button shown")
+    }
+
+    @Test
+    fun `refuses a held offer only when its wait ends without the picture`() {
+        assertEquals(Verdict.HELD, registry.offer(button(icon = "fi.example.atak.chat.gone")))
+        val start = now
+        val (waits, refused) = lookUntilDone()
+        assertEquals(listOf(0L, 0L, 250L, 750L, 2_000L), waits, "two turns, then 250 ms, 1 s and 3 s after the offer")
+        assertEquals(BarRegistry.HOLD_MS, now - start)
+        assertEquals(1, refused, "one refusal, of an icon ATAK lacks, as the window ends")
         assertEquals(emptyList(), registry.buttons)
+        assertEquals(3_000L, BarRegistry.HOLD_MS)
         atak += "fi.example.atak.chat.gone"
-        assertEquals(Verdict.TAKEN, registry.offer(button(icon = "fi.example.atak.chat.gone")), "once ATAK holds it")
+        assertEquals(Verdict.TAKEN, registry.offer(button(icon = "fi.example.atak.chat.gone")), "a later offer, once ATAK holds it")
+    }
+
+    @Test
+    fun `a picture found late shows the button, and a look that comes late ends the wait after the looks due`() {
+        val late = button(icon = "fi.example.atak.chat.late")
+        registry.offer(late)
+        now += BarRegistry.HOLD_MS - 1
+        assertEquals(0, registry.look(), "still within the window")
+        atak += late.icon
+        now += 1
+        assertEquals(0, registry.look(), "found at the last look")
+        assertEquals(listOf(BarButton(late)), registry.buttons)
+        registry.withdraw(Withdraw(late.provider))
+        atak -= late.icon
+        registry.offer(late)
+        now += 60_000 // a timer that fired late
+        assertEquals(0, registry.look(), "one look, of five")
+        assertEquals(listOf(0L, 0L, 0L, 0L) to 1, lookUntilDone(), "the other four on the next turns, then refused")
+    }
+
+    @Test
+    fun `after a stall before the first look, the looks catch up and find a picture ATAK adds behind it`() {
+        val late = button(icon = "fi.example.atak.chat.late")
+        assertEquals(Verdict.HELD, registry.offer(late))
+        now += 3_500 // ATAK's main loop stalls past the window before the first look
+        assertEquals(0, registry.look(), "the first look, late, refuses nothing")
+        assertEquals(0L, registry.nextLook(), "the looks due meanwhile follow on the next turns")
+        assertEquals(0, registry.look())
+        atak += late.icon // ATAK takes the toolbar item in on a turn it queued during the stall
+        assertEquals(0, registry.look())
+        assertEquals(listOf(BarButton(late)), registry.buttons, "shown at a catch-up look")
+        assertNull(registry.nextLook())
+    }
+
+    @Test
+    fun `a repeat of a held offer is free, looks again at once, and keeps its window`() {
+        val late = button(icon = "fi.example.atak.chat.late")
+        registry.offer(late)
+        repeat(BarRegistry.MAX_OFFERS_PER_MINUTE + 1) { assertEquals(Verdict.HELD, registry.offer(late), "free") }
+        now += BarRegistry.HOLD_MS
+        assertEquals(Verdict.HELD, registry.offer(late), "a repeat does not start the wait again")
+        assertEquals(listOf(0L, 0L, 0L, 0L, 0L) to 1, lookUntilDone(), "every look due now, none later")
+        assertEquals(Verdict.HELD, registry.offer(late))
+        atak += late.icon
+        assertEquals(Verdict.TAKEN, registry.offer(late), "shown at the repeat that finds the picture")
+        assertEquals(listOf(BarButton(late)), registry.buttons)
+        assertNull(registry.nextLook())
+    }
+
+    @Test
+    fun `a held offer takes its place under the limits, so it never pushes a live button off`() {
+        val chat = button()
+        val late = voice.copy(icon = "fi.example.atak.voice.late")
+        val third = button(provider = "fi.example.atak.third", label = "Third")
+        assertEquals(Verdict.HELD, registry.offer(late))
+        assertEquals(Verdict.TAKEN, registry.offer(chat))
+        assertEquals(Verdict.FULL, registry.offer(third), "one live and one held are two")
+        assertEquals(Verdict.FULL, registry.offer(button(topic = "second", label = "Second")), "one per provider")
+        atak += late.icon
+        registry.look()
+        assertEquals(listOf(chat, late), registry.buttons.map { it.offer })
+        assertEquals(Verdict.FULL, registry.offer(third.copy(icon = "fi.example.atak.third.late")), "none held past the caps")
+        assertNull(registry.nextLook())
+    }
+
+    @Test
+    fun `a BAR_WITHDRAW or a newer offer of its provider drops a held offer, a forged one nothing`() {
+        val late = voice.copy(icon = "fi.example.atak.voice.late")
+        registry.offer(late)
+        assertEquals(Verdict.FORGED, registry.withdraw(Withdraw(late.provider), OTHER))
+        assertEquals(Verdict.FORGED, registry.offer(voice, OTHER))
+        assertEquals(0L, registry.nextLook(), "still held")
+        registry.withdraw(Withdraw(late.provider, late.topic))
+        assertNull(registry.nextLook(), "withdrawn")
+        atak += late.icon
+        assertEquals(0, registry.look())
+        assertEquals(emptyList(), registry.buttons, "never shown")
+        atak -= late.icon
+        registry.offer(late)
+        val renamed = late.copy(label = "Talk")
+        assertEquals(Verdict.HELD, registry.offer(renamed), "a newer offer of the button is no claim: it takes the place")
+        val other = voice.copy(topic = Topic("other"))
+        assertEquals(Verdict.TAKEN, registry.offer(other), "a newer offer of another topic, with a picture")
+        assertNull(registry.nextLook(), "the held one went")
+        atak += late.icon
+        registry.look()
+        assertEquals(listOf(other), registry.buttons.map { it.offer })
+        registry.withdraw(Withdraw(voice.provider))
+        atak -= late.icon
+        registry.offer(late)
+        assertEquals(Verdict.RESERVED, registry.offer(late.copy(topic = Topic("x"), label = "Inbox")))
+        assertEquals(0L, registry.nextLook(), "a refused offer drops nothing")
+    }
+
+    @Test
+    fun `a held offer keeps its badge for when it shows, and takes no tap`() {
+        val late = button(icon = "fi.example.atak.chat.late")
+        registry.offer(late)
+        assertEquals(Verdict.TAKEN, registry.badge(badge(3, late)))
+        assertNull(registry.tap(late.id), "not on the bar")
+        atak += late.icon
+        registry.look()
+        assertEquals(listOf(BarButton(late, 3)), registry.buttons)
+        assertNotNull(registry.tap(late.id))
     }
 
     @Test
