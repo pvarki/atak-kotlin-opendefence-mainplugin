@@ -32,11 +32,11 @@ import fi.opendefence.atak.main.marker.MarkerEngine
 
 /**
  * What interrupts, as the Alerts sheet sets each category and feed (Buzz, Banner or List only), and only through the
- * gate, at most once per 10 s, nothing in the first 20 s: a close enemy and a request that needs me buzz by default;
- * a new enemy near me or in my unit's area, something new in a feed or directly and a change to my marks are banners.
- * A buzz is the long-short-long vibration, through Do Not Disturb, unless No buzz is on or the phone is set to silent
- * ([Buzz]), with a silent banner under the toolbar, which waits while a sheet, draw mode, the pen or the firing-area
- * editor has the screen. Never a sound, an Android notification or a screen wake.
+ * gate, at most once per 10 s, nothing in the first 20 s: a close enemy and a request that needs me buzz by default; a
+ * new enemy near me or in my unit's area, something new in a feed or directly and a change to my marks are banners. A
+ * buzz is the long-short-long vibration, a close enemy's alone through Do Not Disturb, unless No buzz is on or the
+ * phone is set to silent ([Buzz]), with a silent banner under the toolbar, which waits while a sheet, draw mode, the
+ * pen or the firing-area editor has the screen. Never a sound, an Android notification or a screen wake.
  */
 internal class InboxAlerts(
     private val context: Context,
@@ -133,7 +133,7 @@ internal class InboxAlerts(
 
     private fun act(alert: Alert) {
         if (alert.action == Action.NONE) return
-        if (alert.action == Action.BUZZ_AND_BANNER && buzz.buzz()) log.info("inbox vibrated") // never waits for the screen
+        if (alert.action == Action.BUZZ_AND_BANNER && buzz.buzz(alert.alarm)) log.info("inbox vibrated") // never waits for the screen
         if (busy()) {
             held = alert to SystemClock.elapsedRealtime()
             schedule()

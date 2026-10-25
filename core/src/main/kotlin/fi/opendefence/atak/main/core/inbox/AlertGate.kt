@@ -24,16 +24,21 @@ enum class Action {
     NONE,
 }
 
-/** What the gate lets through: [action], for the strongest [level] offered, covering [count] offers (0 when held). */
+/**
+ * What the gate lets through: [action], for the strongest [level] offered, covering [count] offers (0 when held);
+ * [alarm] when its buzz is a close enemy's, which vibrates through Do Not Disturb.
+ */
 data class Alert(
     val action: Action,
     val level: Level,
     val count: Int,
+    val alarm: Boolean = false,
 )
 
 /**
  * Keeps interruptions rare. At most one per [WINDOW_MS]: offers within a window are held, the strongest winning, and
- * fire as one merged alert ('3 close enemy') once [due] at its end; it buzzes when any offer held asked for a buzz.
+ * fire as one merged alert ('3 close enemy') once [due] at its end; it buzzes when any offer held asked for a buzz,
+ * as an alarm only when a close enemy asked.
  * Nothing for [GRACE_MS] after start-up, while a sync fills the map; then at most one alert for all of it, a banner
  * without a buzz. No buzz turns a buzz into a banner. Times are monotonic milliseconds (elapsedRealtime), so changing
  * the clock changes nothing. Not thread-safe.
@@ -47,6 +52,7 @@ class AlertGate(
     private var count = 0
     private var fromGrace = false
     private var buzz = false
+    private var alarm = false
 
     /** Offers an alert of [level] at [now]; [quiet] while No buzz is on; [banner] when it asks for no buzz. */
     fun offer(
@@ -57,7 +63,10 @@ class AlertGate(
     ): Alert {
         held = held?.let { maxOf(it, level) } ?: level
         count++
-        if (!banner) buzz = true
+        if (!banner) {
+            buzz = true
+            if (level == Level.CLOSE) alarm = true
+        }
         if (grace(now)) fromGrace = true
         return due(now, quiet) ?: Alert(Action.NONE, level, 0)
     }
@@ -77,12 +86,14 @@ class AlertGate(
     ): Alert? {
         val level = held ?: return null
         if (grace(now) || windowEnd?.let { now < it } == true) return null
-        val alert = Alert(if (quiet || fromGrace || !buzz) Action.BANNER_ONLY else Action.BUZZ_AND_BANNER, level, count)
+        val buzzes = !quiet && !fromGrace && buzz
+        val alert = Alert(if (buzzes) Action.BUZZ_AND_BANNER else Action.BANNER_ONLY, level, count, buzzes && alarm)
         windowEnd = now + WINDOW_MS
         held = null
         count = 0
         fromGrace = false
         buzz = false
+        alarm = false
         return alert
     }
 

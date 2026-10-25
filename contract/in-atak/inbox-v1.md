@@ -75,7 +75,8 @@ it, and ODMain never sends an action string taken from a post.
 - Quotas cap only the clutter: at most 50 rows held per source, 4 sources, and 10 posts a second from each. Over a
   quota a post is dropped.
 - An urgent `needs` post goes through the same gate as a close enemy: at most one banner every 10 s, none in
-  ODMain's first 20 s, and no buzz while the user has No buzz on or the phone is set to silent.
+  ODMain's first 20 s, and no buzz while the user has No buzz on or the phone is set to silent. Unlike a close
+  enemy's, its buzz never breaks through Do Not Disturb.
 - Posts are never persisted. A source's rows vanish when they lapse, or when ODMain restarts.
 - Reading and opening a row, and the read state, stay on the device: nothing about them is sent.
 

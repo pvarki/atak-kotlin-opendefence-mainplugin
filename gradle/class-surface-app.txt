@@ -13,6 +13,7 @@ android/app/Dialog.show
 android/content/BroadcastReceiver
 android/content/BroadcastReceiver.<init>
 android/content/Context
+android/content/Context.getContentResolver
 android/content/Context.getDrawable
 android/content/Context.getFilesDir
 android/content/Context.getPackageName
@@ -170,8 +171,6 @@ android/media/AudioAttributes$Builder
 android/media/AudioAttributes$Builder.<init>
 android/media/AudioAttributes$Builder.build
 android/media/AudioAttributes$Builder.setUsage
-android/media/AudioManager
-android/media/AudioManager.getRingerMode
 android/os/Build
 android/os/Build$VERSION
 android/os/Build$VERSION.SDK_INT
@@ -192,6 +191,9 @@ android/os/VibrationEffect.createWaveform
 android/os/Vibrator
 android/os/Vibrator.hasVibrator
 android/os/Vibrator.vibrate
+android/provider/Settings
+android/provider/Settings$Global
+android/provider/Settings$Global.getInt
 android/text/Editable
 android/text/Editable.length
 android/text/InputFilter
@@ -1165,6 +1167,7 @@ java/lang/Object.hashCode
 java/lang/Object.toString
 java/lang/Runnable
 java/lang/RuntimeException
+java/lang/SecurityException
 java/lang/String
 java/lang/String.charAt
 java/lang/String.codePointAt
