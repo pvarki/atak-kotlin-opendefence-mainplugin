@@ -9,6 +9,7 @@ import android.view.ViewTreeObserver
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.atakmap.android.maps.MapView
 import fi.opendefence.atak.main.core.bar.BannerLayout
 import fi.opendefence.atak.main.core.bar.BarLayout
 import fi.opendefence.atak.main.core.bar.BarParts
@@ -199,8 +200,10 @@ internal class MapDock(
         // Upright the bar keeps clear only of ATAK's widgets in the bottom-right corner, in one row where two cannot
         // sit beside them, and stays where it is over an open pane's handle and the location-source line in ATAK's
         // bottom strip. Only on its side, where the map is short, does it keep clear of the handle and the line too,
-        // and keep under the zoom buttons.
-        val turned = host != null && host.width > host.height
+        // and keep under the zoom buttons. On its side is the phone's, not the map's: a pane open upright leaves the map
+        // wider than tall.
+        val screen = MapView.getMapView()?.resources?.configuration
+        val turned = screen != null && screen.screenWidthDp > screen.smallestScreenWidthDp
         return BarLayout.place(
             host?.width ?: 0,
             bar?.parts?.invoke(),
