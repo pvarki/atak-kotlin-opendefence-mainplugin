@@ -130,7 +130,8 @@ internal class SymbolPicker(
                 ) = Unit
             },
         )
-        sheet = look.sheet(body, WIDTH_DP, hint, keyboard) // the hint stays above the field once there is text
+        // The hint stays above the field once there is text. A search still waiting never runs once the sheet closes.
+        sheet = look.sheet(body, WIDTH_DP, hint, keyboard, onClose = { MapView.getMapView()?.removeCallbacks(searchLater) })
         fill(initial)
     }
 

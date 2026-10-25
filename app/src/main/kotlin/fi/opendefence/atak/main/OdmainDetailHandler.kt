@@ -2,6 +2,7 @@ package fi.opendefence.atak.main
 
 import fi.opendefence.atak.main.api.Refusals
 import fi.opendefence.atak.main.core.PluginLog
+import fi.opendefence.atak.main.core.item.Drawn
 import fi.opendefence.atak.main.core.item.MetaKeys
 import fi.opendefence.atak.main.core.item.OdmainDetail
 import gov.tak.api.cot.detail.ICotDetailHandler2
@@ -15,7 +16,8 @@ import gov.tak.api.util.AttributeSet
  * answer, not built yet, is ignored without a word. The roles a copy says it was sent to are this copy's, kept for its
  * map label under a local key and never written back out; a malformed `r` is dropped and audited alone. The placing
  * time `t` is the mark's: kept, the mark's age counted from it, and written back out on every copy, someone else's mark
- * too; a malformed one is dropped and audited alone.
+ * too; a malformed one is dropped and audited alone. It bumps the item's `modifierVersion`, so ATAK redraws the mark,
+ * when what ATAK draws of it changed.
  */
 internal class OdmainDetailHandler(
     log: PluginLog,
@@ -44,10 +46,11 @@ internal class OdmainDetailHandler(
         event: CotEvent,
         detail: CotDetail,
     ): gov.tak.api.cot.detail.ICotDetailHandler.ImportResult {
-        val before = MetaKeys.observation { item.getStringAttribute(it, null) }
+        val drawnBefore = item.getStringAttribute(MetaKeys.DRAWN, null)
         MetaKeys.OBSERVATION.forEach { item.removeAttribute(it) }
         item.removeAttribute(MetaKeys.PLACED)
         item.removeAttribute(MetaKeys.ROLES)
+        item.removeAttribute(MetaKeys.DRAWN) // gone after a copy dropped, so the next one redraws
         val attributes = detail.attributes.associate { it.name to it.value }
         if (OdmainDetail.isRequestOrAnswer(attributes)) return gov.tak.api.cot.detail.ICotDetailHandler.ImportResult.IGNORE
         val observation = OdmainDetail.decodeObservation(attributes)
@@ -75,11 +78,22 @@ internal class OdmainDetailHandler(
         // The CoT time alone, for the field timings' network leg.
         time?.let { item.setAttribute(MetaKeys.SENT, it.toString()) }
         // ATAK redraws a point symbol only when "milsym" or "modifierVersion" changes, not when an update changes its
-        // modifiers (count, direction). Bumping the version makes every ODMain device redraw it, only when they
-        // changed: a re-send of an unchanged mark redraws nothing. An int, as ATAK keeps it.
-        if (encoded != before) item.setAttribute(MODIFIER_VERSION, modifierVersion(item) + 1)
+        // fields (count, equipment type, direction). Bumping the version makes every ODMain device redraw it, only when
+        // what ATAK draws changed ([Drawn]): a re-send of an unchanged mark redraws nothing. An int, as ATAK keeps it.
+        val drawn = Drawn.of(encoded, modifiers(event))
+        item.setAttribute(MetaKeys.DRAWN, drawn)
+        if (drawn != drawnBefore) item.setAttribute(MODIFIER_VERSION, modifierVersion(item) + 1)
         return gov.tak.api.cot.detail.ICotDetailHandler.ImportResult.SUCCESS
     }
+
+    // The copy's `<unitmodifier>` fields, code and text, read off the event: ATAK's handler of `__milicon` may already
+    // have put them on the item, or not, as handlers run in no set order.
+    private fun modifiers(event: CotEvent): List<Pair<String?, String?>> =
+        event.detail
+            ?.getFirstChildByName(MILICON)
+            ?.getChildrenByName(MODIFIER)
+            .orEmpty()
+            .map { it.getAttribute(CODE) to it.innerText }
 
     /** The item's modifier version, or 0 if it has none or an older ODMain stored it as text. */
     private fun modifierVersion(item: AttributeSet): Int =
@@ -111,5 +125,8 @@ internal class OdmainDetailHandler(
 
     private companion object {
         const val MODIFIER_VERSION = "modifierVersion"
+        const val MILICON = "__milicon"
+        const val MODIFIER = "unitmodifier"
+        const val CODE = "code"
     }
 }

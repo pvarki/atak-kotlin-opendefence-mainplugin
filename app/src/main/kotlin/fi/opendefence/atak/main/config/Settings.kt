@@ -33,6 +33,8 @@ import java.io.IOException
  */
 internal class Settings(
     private val setups: SetupStore,
+    /** Writes my marks and the sent set off the map's thread. */
+    private val files: PrivateWriter,
 ) {
     private val prefs: SharedPreferences =
         MapView.getMapView().context.let { it.getSharedPreferences("${it.packageName}_preferences", Context.MODE_PRIVATE) }
@@ -179,7 +181,7 @@ internal class Settings(
      */
     fun inboxSent(): String? = privateText(INBOX_SENT, SENT_FILE, SENT_BYTES)
 
-    fun setInboxSent(text: String) = writeWhole(privateFile(SENT_FILE), text.toByteArray(Charsets.UTF_8))
+    fun setInboxSent(text: String) = files.write(privateFile(SENT_FILE), text.toByteArray(Charsets.UTF_8))
 
     /**
      * My marks and where each went, as `:core`'s MyMarksText writes them; never sent anywhere. In ATAK's private files,
@@ -187,7 +189,7 @@ internal class Settings(
      */
     fun myMarks(): String? = privateText(MY_MARKS, MY_MARKS_FILE, MY_MARKS_BYTES)
 
-    fun setMyMarks(text: String) = writeWhole(privateFile(MY_MARKS_FILE), text.toByteArray(Charsets.UTF_8))
+    fun setMyMarks(text: String) = files.write(privateFile(MY_MARKS_FILE), text.toByteArray(Charsets.UTF_8))
 
     // The text of the private file [name], at most [max] bytes, or null when it cannot be read. The first read after an
     // older build moves the value that build kept under the preference [key] there, empty for none, and removes the

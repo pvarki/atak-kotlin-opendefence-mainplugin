@@ -33,6 +33,9 @@ object MetaKeys {
     /** The roles this copy says it was sent to (`__odmain r`), for its map label. */
     const val ROLES = ODMAIN + "local.roles"
 
+    /** The fingerprint of what ATAK drew of the mark at its last copy ([Drawn]): a change redraws it. */
+    const val DRAWN = ODMAIN + "local.drawn"
+
     /** ATAK's: a mark's APP-6D code. */
     const val MILSYM = "milsym"
 

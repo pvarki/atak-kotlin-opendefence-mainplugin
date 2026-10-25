@@ -973,9 +973,14 @@ gov/tak/api/cot/event/CotAttribute.getValue
 gov/tak/api/cot/event/CotDetail
 gov/tak/api/cot/event/CotDetail.<init>
 gov/tak/api/cot/event/CotDetail.addChild
+gov/tak/api/cot/event/CotDetail.getAttribute
 gov/tak/api/cot/event/CotDetail.getAttributes
+gov/tak/api/cot/event/CotDetail.getChildrenByName
+gov/tak/api/cot/event/CotDetail.getFirstChildByName
+gov/tak/api/cot/event/CotDetail.getInnerText
 gov/tak/api/cot/event/CotDetail.setAttribute
 gov/tak/api/cot/event/CotEvent
+gov/tak/api/cot/event/CotEvent.getDetail
 gov/tak/api/cot/event/CotEvent.getStart
 gov/tak/api/cot/event/CotEvent.getTime
 gov/tak/api/engine/map/IMapRendererEnums
@@ -1260,6 +1265,7 @@ java/util/HashMap.clear
 java/util/HashMap.entrySet
 java/util/HashMap.get
 java/util/HashMap.keySet
+java/util/HashMap.put
 java/util/HashMap.remove
 java/util/HashMap.size
 java/util/HashMap.values

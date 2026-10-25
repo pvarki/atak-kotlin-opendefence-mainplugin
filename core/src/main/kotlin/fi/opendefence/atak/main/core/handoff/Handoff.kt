@@ -10,7 +10,7 @@ import fi.opendefence.atak.main.core.symbol.MilSymbol
 
 /**
  * A family plugin's offer to act on marks under one [topic]: what ODMain shows as a HAND TO entry or a Send to… row
- * ([send]), and in WORKS WITH. It only ever adds an entry to ODMain's own UI; nothing happens without the user's tap.
+ * ([send]). It only ever adds an entry to ODMain's own UI; nothing happens without the user's tap.
  */
 data class Offer(
     /** The provider's id, e.g. its package name. */
@@ -18,7 +18,10 @@ data class Offer(
     val topic: Topic,
     val label: String,
     val labelFi: String? = null,
-    /** The provider's name as WORKS WITH and its Send to… rows show it, never one that reads as ODMain's own. */
+    /**
+     * The provider's name as its Send to… rows and a mark's hand-off summary show it, never one that reads as ODMain's
+     * own.
+     */
     val app: String,
     val symbol: MilSymbol,
     /** The identities of the marks it takes. */

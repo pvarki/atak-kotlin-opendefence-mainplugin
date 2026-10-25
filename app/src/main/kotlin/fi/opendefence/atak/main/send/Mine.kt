@@ -61,11 +61,11 @@ internal class Mine(
     private val waiting = LinkedHashMap<String, Pair<Long, String?>>()
 
     // The map-thread work the event threads posted and that has not run yet: [stop] runs it, so no removal of a mark of
-    // mine is lost, and none runs after.
+    // mine is lost, and none runs after. [stopped] is set and read under its lock, so none is added once stop took it.
     private val pending = LinkedHashSet<Later>()
+    private var stopped = false
 
-    @Volatile private var stopped = false
-
+    // Its work runs once, from the map's queue or from [stop], whichever takes it out of [pending] first.
     private inner class Later(
         private val work: () -> Unit,
     ) : Runnable {
@@ -79,9 +79,11 @@ internal class Mine(
         delayMs: Long,
         work: () -> Unit,
     ) {
-        if (stopped) return
         val later = Later(work)
-        synchronized(pending) { pending.add(later) }
+        synchronized(pending) {
+            if (stopped) return
+            pending.add(later)
+        }
         MapView.getMapView()?.postDelayed(later, delayMs)
     }
 
@@ -110,7 +112,7 @@ internal class Mine(
         }
 
     fun start() {
-        stopped = false
+        synchronized(pending) { stopped = false }
         val parsed = MyMarksText.parse(settings.myMarks())
         marks = parsed.value
         if (parsed.skipped > 0) log.audit("skipped ${parsed.skipped} malformed or surplus lines of my marks")
@@ -128,13 +130,17 @@ internal class Mine(
         }
         onChange = null
         onNotice = null
-        // What is still waiting runs now, its changes saved; nothing posted runs after.
-        val waiting = synchronized(pending) { pending.toList() }
+        // What is still waiting runs now, its changes saved; nothing posted runs after: one an event thread posts once
+        // this has taken them finds itself out of [pending], and does nothing.
+        val waiting =
+            synchronized(pending) {
+                stopped = true
+                pending.toList()
+            }
         waiting.forEach {
             MapView.getMapView()?.removeCallbacks(it)
             it.run()
         }
-        stopped = true
     }
 
     // My mark [uid], called [title], left the map, not by ODMain's Undo: gone from its group to another is not gone.

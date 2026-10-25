@@ -13,6 +13,7 @@ import fi.opendefence.atak.main.api.newToken
 import fi.opendefence.atak.main.bar.BarProviders
 import fi.opendefence.atak.main.bar.ThumbBar
 import fi.opendefence.atak.main.config.DraftStore
+import fi.opendefence.atak.main.config.PrivateWriter
 import fi.opendefence.atak.main.config.Settings
 import fi.opendefence.atak.main.config.SetupCard
 import fi.opendefence.atak.main.config.SetupStore
@@ -98,12 +99,14 @@ class MainPlugin(
     private var barButtons: BarRegistry? = null
     private var barProviders: BarProviders? = null
     private var feeds: FeedsSheet? = null
+    private var files: PrivateWriter? = null
 
     override fun onStart() {
         CotDetailManager.getInstance().registerHandler(detailHandler)
         // Built here, not in the constructor: they read ATAK's map and preferences, which exist once ATAK starts us.
         val setups = SetupStore(log)
-        val settings = Settings(setups)
+        val files = PrivateWriter(log).also { this.files = it }
+        val settings = Settings(setups, files)
         engine.start(settings)
         val mine = Mine(settings, log, tags).also { it.start() }
         this.mine = mine
@@ -395,6 +398,8 @@ class MainPlugin(
         toolbarSlot = null
         CotDetailManager.getInstance().unregisterHandler(detailHandler)
         detailHandler.stop()
+        files?.stop() // last: what stopped before it may have saved
+        files = null
         log.info("stopped")
     }
 

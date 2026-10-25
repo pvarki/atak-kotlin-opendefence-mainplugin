@@ -16,7 +16,7 @@ class MetaKeysTest {
 
     @Test
     fun `the placing time and this device's notes are ODMain's, apart from the observation`() {
-        val own = listOf(MetaKeys.PLACED, MetaKeys.SEEN, MetaKeys.SENT, MetaKeys.ROLES)
+        val own = listOf(MetaKeys.PLACED, MetaKeys.SEEN, MetaKeys.SENT, MetaKeys.ROLES, MetaKeys.DRAWN)
         assertEquals("odmain.t", MetaKeys.PLACED)
         assertTrue(own.all { it.startsWith(MetaKeys.ODMAIN) && it !in MetaKeys.OBSERVATION })
         assertEquals(own.size, own.distinct().size)
