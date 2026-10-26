@@ -42,8 +42,8 @@ path is below; [AGENTS.md](AGENTS.md#commands) lists every command.
   that SDK. A checkout inside another SDK or an ATAK source tree fails, because takdev would take that `main.jar`.
 
   Do not copy the SDK guide's `local.properties`. Its `takrepo.*` settings switch takdev, the SDK's Gradle plugin, to
-  devkit mode, which fails dependency verification until its hashes are recorded, and the build refuses its
-  `takdev.plugin`: takdev comes from the SDK folder.
+  devkit mode, TPP's build from artifacts.tak.gov ([TPP and dependency verification](#tpp-and-dependency-verification)),
+  and the build refuses its `takdev.plugin`: takdev comes from the SDK folder.
 
 ### Build and test
 
@@ -66,6 +66,15 @@ adb install -r app/build/outputs/apk/civ/debug/app-civ-debug.apk
 Debug builds carry the SDK's development key and load only in developer ATAK: put them on test devices only, never
 on an operational one. Release builds are unsigned; TAK.gov's Third-Party Pipeline (TPP) builds and signs them
 ([MAINTAINING.md](MAINTAINING.md)).
+
+### TPP and dependency verification
+
+TPP fetches takdev and the SDK from artifacts.tak.gov, which only US government personnel can reach, so nobody here
+can record their hashes. `gradle/verification-metadata.xml` trusts exactly those coordinates at each line's pinned
+versions instead (5.6.0.18 with takdev 3.5.3, 5.8.0.7 with takdev 3.6.0), and the build takes `com.atakmap` from the
+TAK repo only. Everything else stays hash-verified. A new SDK release or takdev for a line needs its own trust lines,
+which move with the line table in `app/build.gradle.kts`; the `gradle-verification-strict` hook accepts no other
+trust.
 
 ### Hooks
 

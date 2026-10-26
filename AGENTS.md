@@ -97,7 +97,8 @@ and when.
   it by merging `main` (MAINTAINING.md). Code compiles and behaves on both lines through the API both main.jars share:
   no reflection, no version checks, no code on `atak-5.8` alone.
 - A new line adds an entry to the line table in `app/build.gradle.kts`: its SDK release, the sha256 of that SDK's
-  `main.jar` and `atak-gradle-takdev.jar`, and takdev's version. The lines share the catalog's `kotlinStdlib`, the
+  `main.jar` and `atak-gradle-takdev.jar`, and takdev's version. Its `com.atakmap` trust lines in
+  `gradle/verification-metadata.xml` move together with the entry. The lines share the catalog's `kotlinStdlib`, the
   ATAK-ships list in the root `build.gradle.kts`, the first part of `proguard-rules.pro`, `minSdk` and both surface
   locks: check each against the new SDK's `docs/dependencies.txt` and `proguard-release-keep.txt`. Shared library
   versions follow the oldest line: `kotlinStdlib` and every compileOnly version are no newer than any line ships
@@ -127,9 +128,11 @@ and when.
   against the plugin's minSdk.
 - Never set `takrepo.requireMavenLocal` or `requireMavenLocal`; the build refuses both.
 - TPP builds in devkit mode (`-Ptakrepo.force`, `.url`, `.user`, `.password`): takdev and the SDK
-  (`com.atakmap.app.civ.common:api` and `:javadoc`, `com.atakmap.app.civ.odk:coreRules`) come from
-  artifacts.tak.gov, pinned to the line's takdev version and SDK release in the line table, and from that repo only.
-  Dependency verification has no hashes for them yet, so a TPP build fails until they are recorded.
+  (`com.atakmap.app.civ.common:api` and `:javadoc`, `com.atakmap.app.civ.odk:coreRules`, `:mapping` and `:apk`) come
+  from artifacts.tak.gov, pinned to the line's takdev version and SDK release in the line table, and from that repo
+  only. Only US government personnel can reach that repo, so nobody here can hash them: `verification-metadata.xml`
+  trusts exactly each line's pins (README, TPP and dependency verification), and the fence accepts no other trust. A
+  new SDK release needs its own pins.
 - ATAK rules get probes through stand-ins under main.jar's names in `core/src/probe/kotlin/com/atakmap/`; nothing
   there is ATAK's, and none of it reaches `:core`'s main classes or `:app`.
 - Debug (SDK-key) builds go on test devices only. A signer change needs an uninstall.
