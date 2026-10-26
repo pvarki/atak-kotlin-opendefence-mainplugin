@@ -205,13 +205,15 @@ class ClassScanRules(
     private val descriptorType = Regex("L([^;]+);")
     private val internalName = Regex("[\\w/\$]*") // java/lang/String; a tab or a dot fails to parse
 
-    // The rules no edit of the file may drop, and no exception may lift: dynamic code, the members of ATAK's TAK client
-    // that stay refused where the client is lifted, and ATAK's stored TAK server passwords.
+    // The rules no edit of the file may drop, and no exception may lift: dynamic code, the members of ATAK's TAK clients
+    // that stay refused where the clients are lifted, and ATAK's stored TAK server passwords.
     val pinned =
         listOf("package java/lang/reflect/", "package dalvik/system/", "class java/lang/ClassLoader") +
             listOf("addBasicAuthentication", "AddBasicAuthentication", "setGlobalHttpPermissiveMode", "GetHttpClient")
                 .map { "method com/atakmap/comms/http/ $it" } +
-            listOf("get", "getGZip", "head").map { "method com/atakmap/comms/http/TakHttpClient $it" } +
+            listOf("TakHttpClient", "TakHttpClient2").flatMap { client ->
+                listOf("get", "getGZip", "head").map { "method com/atakmap/comms/http/$client $it" }
+            } +
             listOf("setSecureServerApiPort", "setUnsecureServerApiPort", "setCertEnrollmentApiPort")
                 .map { "method com/atakmap/comms/SslNetCotPort $it" } +
             listOf("getPassword", "getData").map { "method com/atakmap/comms/TAKServer $it" } +
