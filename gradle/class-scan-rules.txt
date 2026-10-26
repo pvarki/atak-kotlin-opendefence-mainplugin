@@ -134,6 +134,35 @@ package com/atakmap/android/http/rest/
 class com/atakmap/android/network/TakServerHttpsProtocolHandler
 method com/atakmap/io/UriFactory open
 
+## ATAK 5.8's second key-carrying socket factory, its getter and its TLSUtils factory (main.jar 5.8.0.7; security review pending)
+# ATAK 5.8 adds a second key-carrying factory beside the first, not a subtype of it, and a second getter.
+class com/atakmap/net/CertificateManager$ExtendedSSLSocketFactory2
+method com/atakmap/net/CertificateManager getSockFactory2
+method com/atakmap/comms/app/TLSUtils createSSLSocketFactory2
+
+## ATAK importers that install settings, certificates, apps, product lists or packages, or fetch remote files (main.jar 5.6.0.18; security review pending)
+# The resolvers that replace the sorts extend gov/tak/api/importfiles/ImportResolver, not the sorts, so the class
+# rules on the sorts do not reach them: each is named.
+class com/atakmap/android/importfiles/sort/ImportPrefSort
+class com/atakmap/android/importfiles/sort/ImportJSONPrefSort
+class com/atakmap/android/importfiles/sort/ImportCertSort
+class com/atakmap/android/importfiles/sort/ImportAPKSort
+class com/atakmap/android/importfiles/sort/ImportINFZSort
+class com/atakmap/android/importfiles/sort/ImportMissionPackageSort
+class com/atakmap/android/importfiles/sort/ImportKMZPackageSort
+class com/atakmap/android/importfiles/sort/ImportSupportInfoSort
+class com/atakmap/android/importfiles/sort/ImportPrefResolver
+class com/atakmap/android/importfiles/sort/ImportJSONPrefResolver
+class com/atakmap/android/importfiles/sort/ImportCertResolver
+class com/atakmap/android/importfiles/sort/ImportAPKResolver
+class com/atakmap/android/importfiles/sort/ImportINFZResolver
+class gov/tak/api/importfiles/ImportMissionPackageResolver
+class com/atakmap/android/importfiles/sort/ImportKMZPackageResolver
+class com/atakmap/android/importfiles/sort/ImportSupportInfoResolver
+class com/atakmap/android/maps/ImportFileActivity
+package com/atakmap/android/importfiles/task/
+package com/atakmap/android/missionpackage/
+
 ## Pinned, so refused even where com/atakmap/comms/http/ is lifted: the direct stored-credential calls, the process-wide plain-HTTP switch and API ports, raw clients and the redirect-following GET shortcuts (main.jar 5.6.0.18)
 # No barrier to the stored credentials on its own: inside main.jar, which is not scanned, the one-argument execute
 # sets ATAK's stored server password as a Basic Authorization header on a request whose base is not https, and
