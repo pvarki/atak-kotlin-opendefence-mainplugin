@@ -34,16 +34,10 @@ The APK checks need the Android SDK's `cmdline-tools;latest` (apkanalyzer).
    under one root folder, `OpenDefenceMain/`, with `atakVersion` set to the line, plus `POINT_OF_CONTACT.txt`
    (contact@opendefence.fi). If the run warns that the version was already released, stop: the tag was not made by
    CI. The push that creates `main` is never released.
-3. Open a pull request from `main` into `atak-5.8` and merge it with a merge commit. Run
-   `git fetch origin atak-5.8 --tags` and check that `git diff v<version> origin/atak-5.8` shows only the
-   `atakVersion` line, then tag `origin/atak-5.8` as `v<version>-atak5.8` and push the tag. CI attaches
-   `OpenDefenceMain-<version>-atak5.8.zip`, the 5.8 TPP submission made the same way from that tag, to the
-   `v<version>` release. It refuses a tag that is not on `atak-5.8`, or whose `gradle.properties` names another
-   version or another ATAK line.
-4. A maintainer with a TAK.gov account downloads each zip from the `v<version>` release and submits it to the
+3. A maintainer with a TAK.gov account downloads each zip from the `v<version>` release and submits it to the
    Third-Party Pipeline, which builds it in devkit mode ([AGENTS.md](AGENTS.md#gotchas)) and signs it. TPP names the
    APK after the root folder.
-5. Optional, before submitting: unpack a copy of each, add `local.properties` with that line's SDK as `sdk.path`, and
+4. Optional, before submitting: unpack a copy of each, add `local.properties` with that line's SDK as `sdk.path`, and
    build `./gradlew assembleCivRelease` on JDK 17. Check each APK: one exported component and only the
    `android.permission.VIBRATE` permission (`apkanalyzer manifest print`), no `kotlin` package
    (`apkanalyzer dex packages --defined-only`).
