@@ -193,6 +193,8 @@ android {
         // What ODMain answers a family plugin's PING with (contract/IN-ATAK.md).
         resValue("string", "plugin_version", pluginVersion)
     }
+    // Code that only one ATAK line needs: src/atak<major.minor>/kotlin, built only when atakVersion names that line.
+    sourceSets["main"].kotlin.srcDir("src/atak${atakVersion.substringBeforeLast('.')}/kotlin")
     flavorDimensions += "application"
     productFlavors {
         create("civ") {
