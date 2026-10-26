@@ -19,7 +19,8 @@ creates `atak-5.8` once, from `main`, with the commit that sets `atakVersion=5.8
 `app/build.gradle.kts` pins each line's SDK release, its `main.jar` and its takdev, so no other setting differs.
 
 A line's first release tag waits for a reviewed sweep of its main.jar into the deny rules
-([AGENTS.md](AGENTS.md#kotlin-rules)). The rules are swept against 5.6 only, so `atak-5.8` gets no tag yet.
+([AGENTS.md](AGENTS.md#kotlin-rules)). Both lines' sweeps are in, and 5.8's is reviewed, so `atak-5.8` is tagged as
+[Release](#release) says.
 
 ## Release
 
@@ -33,10 +34,10 @@ The APK checks need the Android SDK's `cmdline-tools;latest` (apkanalyzer).
    version was already released, stop: the tag was not made by CI. The push that creates `main` is never released.
 3. Open a pull request from `main` into `atak-5.8` and merge it with a merge commit. Run
    `git fetch origin atak-5.8 --tags` and check that `git diff v<version> origin/atak-5.8` shows only the
-   `atakVersion` line, then tag `origin/atak-5.8` as `v<version>-atak5.8` and push the tag, once 5.8's sweep is
-   reviewed ([ATAK lines](#atak-lines)). CI attaches `OpenDefenceMain-<version>-atak5.8.zip`, the 5.8 TPP
-   submission made the same way from that tag, to the `v<version>` release. It refuses a tag that is not on
-   `atak-5.8`, or whose `gradle.properties` names another version or another ATAK line.
+   `atakVersion` line, then tag `origin/atak-5.8` as `v<version>-atak5.8` and push the tag. CI attaches
+   `OpenDefenceMain-<version>-atak5.8.zip`, the 5.8 TPP submission made the same way from that tag, to the
+   `v<version>` release. It refuses a tag that is not on `atak-5.8`, or whose `gradle.properties` names another
+   version or another ATAK line.
 4. A maintainer with a TAK.gov account downloads each zip from the `v<version>` release and submits it to the
    Third-Party Pipeline, which builds it in devkit mode ([AGENTS.md](AGENTS.md#gotchas)) and signs it. TPP names the
    APK after the root folder.

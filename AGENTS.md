@@ -172,12 +172,12 @@ pvarki/markdown-pvarki-best_practises has no Kotlin guide; these rules stand in 
   ceiling: a field or method a plugin class inherits, used through a plugin-typed receiver (`this` included), has
   the plugin class as its owner and is left out of the lock; review sees only the supertype's class line.
 - Both ATAK lines check against one rules file and one pair of surface locks, and a line needs a reviewed sweep of
-  its main.jar into the rules before its first tag. The ATAK rules are swept against main.jar 5.6.0.18 only: 5.8 adds
-  equivalents they do not name, such as `TakHttpClient2` and `com/atakmap/comms/authflow/`, and code that compiles on
-  5.6 reaches some 5.8 stores through APIs both lines share.
-  A name that only 5.8 has fails the 5.6 local gate and the 5.6 release build, and a lock line that only a 5.8 build
-  writes shows in review. CI compiles `:core` alone, and the lock has no descriptors, so a 5.8-only overload of a
-  member both lines have adds no lock line; the deny scan matches by name and still holds there.
+  its main.jar into the rules before its first tag. The ATAK rules are swept against main.jar 5.6.0.18 and 5.8.0.7,
+  and the 5.8 sweep is reviewed: 5.8's own names, such as `TakHttpClient2` and `com/atakmap/comms/authflow/`, and the
+  `KeyStore` behind its encrypted preferences have their own sections. A name that only 5.8 has fails the 5.6 local
+  gate and the 5.6 release build, and a lock line that only a 5.8 build writes shows in review. CI compiles `:core`
+  alone, and the lock has no descriptors, so a 5.8-only overload of a member both lines have adds no lock line; the
+  deny scan matches by name and still holds there.
 
 ## Related repos
 
