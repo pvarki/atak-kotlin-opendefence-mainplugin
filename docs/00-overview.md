@@ -9,8 +9,6 @@ permalink: /
 ODMain is an ATAK plugin that makes ATAK fast for soldiers, and the host that the other OpenDefence plugins plug
 into.
 
-> **Status:** in development. Nothing here is released yet, and API version 1 may still change.
-
 ## The problem
 
 ATAK (Android Team Awareness Kit) is the Android map app that TAK users share positions and marks on. Its tools are

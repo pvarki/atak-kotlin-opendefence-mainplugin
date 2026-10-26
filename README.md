@@ -3,8 +3,6 @@
 ODMain is an ATAK plugin that makes ATAK fast for soldiers, and the host that the other OpenDefence plugins plug
 into.
 
-> **Status:** in development. Nothing here is released yet, and API version 1 may still change.
-
 What problem it solves, what it does, how it fits with ATAK, TAK Server and the family plugins, and the words used
 here: [Overview](docs/00-overview.md), which the developer docs open with.
 
