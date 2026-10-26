@@ -1,7 +1,7 @@
 # OpenDefence Main plugin (ODMain)
 
-ODMain is an ATAK plugin: a battlegroup's map tools for its soldiers, one APK per ATAK line, 5.6 on `main` and 5.8 on
-`atak-5.8`. `docs/` says what it does and `contract/` is its interface. Keep this file small.
+ODMain is an ATAK plugin: a battlegroup's map tools for its soldiers, one APK per ATAK line, 5.6 and 5.8, both from
+`main`. `docs/` says what it does and `contract/` is its interface. Keep this file small.
 
 ## Commands
 
@@ -90,10 +90,9 @@ and when.
 ## Gotchas
 
 - The ATAK SDK may not be redistributed: never in git, CI caches, artifacts or zips.
-- One build per ATAK line (major.minor), from one source tree. `main` builds 5.6, the line Google Play ships, and
-  `atak-5.8` is `main` with `atakVersion=5.8.0` and nothing else: every change lands on `main`, and `atak-5.8` takes
-  it by merging `main` (MAINTAINING.md). Code compiles and behaves on both lines through the API both main.jars share:
-  no reflection, no version checks, no code on `atak-5.8` alone.
+- One build per ATAK line (major.minor), from one source tree. `gradle.properties` names 5.6, the line Google Play
+  ships, and `-PatakVersion` builds another (Commands, MAINTAINING.md). Code compiles and behaves on both lines
+  through the API both main.jars share: no reflection, no version checks.
 - A new line adds an entry to the line table in `app/build.gradle.kts`: its SDK release, the sha256 of that SDK's
   `main.jar` and `atak-gradle-takdev.jar`, and takdev's version. Its `com.atakmap` trust lines in
   `gradle/verification-metadata.xml` move together with the entry. The lines share the catalog's `kotlinStdlib`, the
@@ -101,7 +100,8 @@ and when.
   locks: check each against the new SDK's `docs/dependencies.txt` and `proguard-release-keep.txt`. Shared library
   versions follow the oldest line: `kotlinStdlib` and every compileOnly version are no newer than any line ships
   (5.6 ships kotlin-stdlib 2.2.0, 5.8 ships 2.2.21). A line that needs other values cannot share `main`. Add it to the
-  README support table, and sweep its main.jar into the deny rules before its first tag (Kotlin rules).
+  README support table, and sweep its main.jar into the deny rules before it joins `LINES` in `push_to_main.yml`
+  (Kotlin rules).
 - takdev reads `sdk.path` from `local.properties` before `-P` or anything the build sets, and takes `main.jar` from an
   ATAK source tree or the SDK two folders up before any `sdk.path`. So the build resolves one SDK folder and takes
   takdev from it. It refuses `takdev.plugin`, and a `local.properties` `sdk.path` or a checkout layout that would give
@@ -173,7 +173,7 @@ pvarki/markdown-pvarki-best_practises has no Kotlin guide; these rules stand in 
   ceiling: a field or method a plugin class inherits, used through a plugin-typed receiver (`this` included), has
   the plugin class as its owner and is left out of the lock; review sees only the supertype's class line.
 - Both ATAK lines check against one rules file and one pair of surface locks, and a line needs a reviewed sweep of
-  its main.jar into the rules before its first tag. The ATAK rules are swept against main.jar 5.6.0.18 and 5.8.0.7,
+  its main.jar into the rules before it joins `LINES`. The ATAK rules are swept against main.jar 5.6.0.18 and 5.8.0.7,
   and the 5.8 sweep is reviewed: 5.8's own names, such as `TakHttpClient2` and `com/atakmap/comms/authflow/`, have
   their own sections. Code that compiles on 5.6 still reaches 5.8's encrypted preferences: on 5.8,
   `AtakPreferences.get`, which both lines share, decrypts any `encrypted::` key, and no rule names it. The `KeyStore`

@@ -8,19 +8,18 @@ Releases, versions and the repository settings. [README.md](README.md#build-and-
 ODMain ships one APK per ATAK line (major.minor), from one source tree. TPP builds the line that `atakVersion` in
 `gradle.properties` names.
 
-| Line | Branch     | `atakVersion` | Release tag          |
-| ---- | ---------- | ------------- | -------------------- |
-| 5.6  | `main`     | `5.6.0`       | `v<version>`         |
-| 5.8  | `atak-5.8` | `5.8.0`       | `v<version>-atak5.8` |
+| Line | `atakVersion` |
+| ---- | ------------- |
+| 5.6  | `5.6.0`       |
+| 5.8  | `5.8.0`       |
 
-5.6 is the main line because Google Play ships it. `atak-5.8` differs from `main` in `atakVersion=5.8.0` alone and
-never gets a change of its own: every change lands on `main` first. A maintainer with admin rights on the repository
-creates `atak-5.8` once, from `main`, with the commit that sets `atakVersion=5.8.0`. The line table in
-`app/build.gradle.kts` pins each line's SDK release, its `main.jar` and its takdev, so no other setting differs.
+Every supported line builds from `main`, and every change runs the full gate on each line
+([AGENTS.md](AGENTS.md#commands)). 5.6 is the line `gradle.properties` names, because Google Play ships it; CI sets
+`atakVersion` for each other line's TPP zip ([Release](#release)). The line table in `app/build.gradle.kts` pins each
+line's SDK release, its `main.jar` and its takdev, so no other setting differs.
 
-A line's first release tag waits for a reviewed sweep of its main.jar into the deny rules
-([AGENTS.md](AGENTS.md#kotlin-rules)). Both lines' sweeps are in, and 5.8's is reviewed, so `atak-5.8` is tagged as
-[Release](#release) says.
+A line joins `LINES` in `push_to_main.yml`, and so the release, only after a reviewed sweep of its main.jar into the
+deny rules ([AGENTS.md](AGENTS.md#kotlin-rules)). Both lines' sweeps are in, and 5.8's is reviewed.
 
 ## Release
 
@@ -57,6 +56,4 @@ device.
   (turn off squash merging in the repo settings), no force-push, deletion or bypass, and these required checks:
   `general-check / Run Pre-Commit Checks using Prek`, `general-check / Validate .bumpversion.toml` and
   `sdk-free`.
-- `atak-5.8`: as `main`, but without linear history and with merge commits as the only allowed merge method,
-  because it takes `main` by merging. The repo settings allow merge commits for it.
 - `refs/tags/v*`: block updates and deletions, with no bypass. Creation stays open, so the release job can tag.

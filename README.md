@@ -19,8 +19,8 @@ path is below; [AGENTS.md](AGENTS.md#commands) lists every command.
 
 - A JDK 17 to 24: Gradle 8.14 does not run on JDK 25. Android Studio's bundled JDK 21 works; CI uses Temurin 17.
 - The Android SDK with `platforms;android-36` and `build-tools;35.0.0`. The build never downloads SDK packages.
-- The ATAK CIV (civilian) SDK from TAK.gov for each ATAK line you build: 5.6.0.18 for 5.6 (`main`) and 5.8.0.7 for
-  5.8 (`atak-5.8`, [MAINTAINING.md](MAINTAINING.md#atak-lines)). It may not be redistributed, so it is never in
+- The ATAK CIV (civilian) SDK from TAK.gov for each ATAK line you build: 5.6.0.18 for 5.6 and 5.8.0.7 for 5.8, both
+  built from `main` ([MAINTAINING.md](MAINTAINING.md#atak-lines)). It may not be redistributed, so it is never in
   this repo.
 - `local.properties` (gitignored), with the SDK's own development key for debug builds:
 
@@ -50,9 +50,10 @@ path is below; [AGENTS.md](AGENTS.md#commands) lists every command.
 - Without the SDK: `./gradlew -PsdkFree=true check` builds and tests `:core`, with its coverage floor, and runs the
   checks that need no SDK. CI runs the same.
 - With the SDK, the full gate: `./gradlew check :app:assembleCivDebug :app:assembleCivRelease`. It builds the line
-  that `atakVersion` in `gradle.properties` names: 5.6 on `main`.
+  that `atakVersion` in `gradle.properties` names: 5.6.
 - The 5.8 line from the same checkout, with `sdk.path.5.8` in `local.properties` or `-Psdk.path=<5.8 SDK folder>`:
-  `./gradlew -PatakVersion=5.8.0 check :app:assembleCivDebug :app:assembleCivRelease`.
+  `./gradlew -PatakVersion=5.8.0 check :app:assembleCivDebug :app:assembleCivRelease`. Run the gate on both lines
+  before a pull request.
 
 ### Run on a test device
 
