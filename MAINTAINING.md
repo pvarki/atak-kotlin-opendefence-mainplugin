@@ -29,9 +29,11 @@ The APK checks need the Android SDK's `cmdline-tools;latest` (apkanalyzer).
 1. Check that no heading in `gradle/class-scan-*.txt` says "security review pending": each one blocks the release
    until it names who reviewed it and when ([AGENTS.md](AGENTS.md#crown-jewels)).
 2. Merge to `main`, with the version bumped ([Versioning](#versioning)). CI tags `v<version>`, writes the release
-   notes and attaches `OpenDefenceMain-<version>.zip`, the 5.6 TPP submission: `git archive` of the tag under one
-   root folder, `OpenDefenceMain/`, plus `POINT_OF_CONTACT.txt` (contact@opendefence.fi). If the run warns that the
-   version was already released, stop: the tag was not made by CI. The push that creates `main` is never released.
+   notes and attaches one TPP submission per ATAK line in `LINES` (`push_to_main.yml`),
+   `OpenDefenceMain-<version>-atak5.6.zip` and `OpenDefenceMain-<version>-atak5.8.zip`: `git archive` of the tag
+   under one root folder, `OpenDefenceMain/`, with `atakVersion` set to the line, plus `POINT_OF_CONTACT.txt`
+   (contact@opendefence.fi). If the run warns that the version was already released, stop: the tag was not made by
+   CI. The push that creates `main` is never released.
 3. Open a pull request from `main` into `atak-5.8` and merge it with a merge commit. Run
    `git fetch origin atak-5.8 --tags` and check that `git diff v<version> origin/atak-5.8` shows only the
    `atakVersion` line, then tag `origin/atak-5.8` as `v<version>-atak5.8` and push the tag. CI attaches

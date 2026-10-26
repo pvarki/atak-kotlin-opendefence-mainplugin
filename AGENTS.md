@@ -31,11 +31,9 @@ ODMain is an ATAK plugin: a battlegroup's map tools for its soldiers, one APK pe
   `./gradlew --write-verification-metadata sha256 --rerun-tasks -PsdkFree=true check`, then each line's full gate
   the same way. Add the other OS's `aapt2-<version>-{linux,osx}.jar` sha256 by hand, after checking its sha1 against
   Google Maven's. Review the diff.
-- TPP (TAK.gov's Third-Party Pipeline) zip: CI attaches one per line to the `v<version>` release, under the root
-  folder `OpenDefenceMain/` that names the signed APK: `OpenDefenceMain-<version>.zip` from the tag it makes on `main`
-  (`push_to_main.yml`), and `OpenDefenceMain-<version>-atak5.8.zip` from the `v<version>-atak5.8` tag a maintainer
-  pushes on `atak-5.8` (`push_atak58_tag.yml`). TPP builds the line that the tag's `gradle.properties` names
-  (MAINTAINING.md, Release).
+- TPP (TAK.gov's Third-Party Pipeline) zips: CI attaches `OpenDefenceMain-<version>-atak<line>.zip` per ATAK line to
+  each release (`LINES` in `push_to_main.yml`), under the root folder `OpenDefenceMain/` that names the signed APK.
+  TPP builds the line that the zip's `gradle.properties` names (MAINTAINING.md, Release).
 
 - Agent sandbox: add `--gradle-user-home .gradle-home --no-daemon` to Gradle runs.
 
@@ -74,7 +72,8 @@ and when.
   `gradle/class-scan-rules.txt`, `gradle/class-scan-exceptions-*.txt`, `gradle/class-surface-core.txt` or
   `gradle/class-surface-app.txt` needs a maintainer's review.
 - J2, release and signing: release builds are unsigned and TPP signs them; the debug key loads only in developer
-  ATAK; the TPP zip comes from `git archive` of a tag on reviewed `main` or `atak-5.8`, and `v*` tags cannot move.
+  ATAK; each TPP zip comes from `git archive` of a tag on reviewed `main`, with only `atakVersion` set per line,
+  and `v*` tags cannot move.
 - J3, the build supply chain: wrapper sha256, strict dependency verification, the sha256 pins of each ATAK line's
   takdev (the SDK's Gradle plugin) and main.jar, exact versions, the `gradle-*` and `no-groovy-scripts` fences
   (pre-commit hooks in `.pre-commit-config.yaml`) and actions pinned by SHA.
