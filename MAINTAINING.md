@@ -60,22 +60,7 @@ device.
 - `main`: a PR with one approval and last-push approval, linear history, rebase as the only allowed merge method
   (turn off squash merging in the repo settings), no force-push, deletion or bypass, and these required checks:
   `general-check / Run Pre-Commit Checks using Prek`, `general-check / Validate .bumpversion.toml` and
-  `sdk-free`. Require code-owner review once CODEOWNERS exists.
+  `sdk-free`.
 - `atak-5.8`: as `main`, but without linear history and with merge commits as the only allowed merge method,
   because it takes `main` by merging. The repo settings allow merge commits for it.
 - `refs/tags/v*`: block updates and deletions, with no bypass. Creation stays open, so the release job can tag.
-
-## Left out on purpose, and when to add it
-
-| Left out                                             | Add when                                                                                       |
-| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `gradlew.bat`                                        | Never: CRLF conflicts with `forbid-crlf`; Windows works through WSL2                           |
-| build-logic, convention plugins                      | Four or more modules                                                                           |
-| detekt, Spotless, Kover, JUnit 5, MockK, Robolectric | Only with a proof that it can fail                                                             |
-| androidx.test, Espresso in ATAK                      | Android logic that unit tests cannot reach                                                     |
-| Compose, more styles                                 | A move to Compose, or a second theme                                                           |
-| Native code, mil or gov flavors, App Bundle files    | The first native library, a mil or gov order, AAB distribution                                 |
-| A plugin CI job with the SDK                         | CI can fetch the ATAK SDK without redistributing it; a skipped job is a check that cannot fail |
-| CI cache, SBOM, PGP verification                     | CI time hurts, or TPP or a customer asks                                                       |
-| CODEOWNERS                                           | The maintainers are named by GitHub handle; then require code-owner review                     |
-| A styles repository                                  | Two shipped plugins share real UI code beyond one theme                                        |

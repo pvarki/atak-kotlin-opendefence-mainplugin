@@ -69,8 +69,8 @@ on an operational one. Release builds are unsigned; TAK.gov's Third-Party Pipeli
 
 ### TPP and dependency verification
 
-TPP fetches takdev and the SDK from artifacts.tak.gov, which only US government personnel can reach, so nobody here
-can record their hashes. `gradle/verification-metadata.xml` trusts exactly those coordinates at each line's pinned
+TPP fetches takdev and the SDK from artifacts.tak.gov, which only US government personnel can reach, so their hashes
+cannot be recorded. `gradle/verification-metadata.xml` trusts exactly those coordinates at each line's pinned
 versions instead (5.6.0.18 with takdev 3.5.3, 5.8.0.7 with takdev 3.6.0), and the build takes `com.atakmap` from the
 TAK repo only. Everything else stays hash-verified. A new SDK release or takdev for a line needs its own trust lines,
 which move with the line table in `app/build.gradle.kts`. The `gradle-verification-strict` hook refuses any other
@@ -90,9 +90,3 @@ Once per clone, with prek installed per user (`uv tool install prek`):
 | ----------- | ------ | -------- | --- |
 | 5.6.0 (CIV) | 21     | Not yet  | –   |
 | 5.8.0 (CIV) | 21     | Not yet  | –   |
-
-## Origin
-
-Made from the OpenDefence ATAK plugin template,
-[pvarki/atak-kotlin-opendefence-plugin-template](https://github.com/pvarki/atak-kotlin-opendefence-plugin-template).
-A commit that brings in a template change names it in its body: `Port of template <sha>`.

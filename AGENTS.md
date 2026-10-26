@@ -67,13 +67,12 @@ The assets whose compromise would do the most harm, and what guards each. A rule
 `gradle/class-scan-*.txt` says "security review pending" blocks a release tag until its heading names who reviewed it
 and when.
 
-- J0, the OpenDefence ATAK plugin template this repo was made from (README, Origin): its own repository guards it.
 - J1, ATAK's process (TAK credentials, certificates, positions): plugin code runs there. Guarded by the deny scan (the
   hard stop) and the surface lock (reviewed) of everything that gets dexed, review, no runtime dependencies, the
   compileOnly stdlib, `no-java-sources` and the ATAK-ships guard. The `:app` scan and lock need the ATAK SDK, so only
-  the full local gate runs them; CI's `sdk-free` job checks `:core` alone (MAINTAINING.md). CODEOWNERS, once it
-  exists (MAINTAINING.md), owns `gradle/class-scan-rules.txt`, `gradle/class-scan-exceptions-*.txt`,
-  `gradle/class-surface-core.txt` and `gradle/class-surface-app.txt`.
+  the full local gate runs them; CI's `sdk-free` job checks `:core` alone (MAINTAINING.md). A change to
+  `gradle/class-scan-rules.txt`, `gradle/class-scan-exceptions-*.txt`, `gradle/class-surface-core.txt` or
+  `gradle/class-surface-app.txt` needs a maintainer's review.
 - J2, release and signing: release builds are unsigned and TPP signs them; the debug key loads only in developer
   ATAK; the TPP zip comes from `git archive` of a tag on reviewed `main` or `atak-5.8`, and `v*` tags cannot move.
 - J3, the build supply chain: wrapper sha256, strict dependency verification, the sha256 pins of each ATAK line's
@@ -130,12 +129,12 @@ and when.
 - TPP builds in devkit mode (`-Ptakrepo.force`, `.url`, `.user`, `.password`): takdev and the SDK
   (`com.atakmap.app.civ.common:api` and `:javadoc`, `com.atakmap.app.civ.odk:coreRules`, `:mapping` and `:apk`) come
   from artifacts.tak.gov, pinned to the line's takdev version and SDK release in the line table, and from that repo
-  only. Only US government personnel can reach that repo, so nobody here can hash them: `verification-metadata.xml`
-  trusts exactly each line's pins (README, TPP and dependency verification). The fence refuses any other trust: it
-  accepts takdev at a three-part version, `atak-connected-test`, `api` and `javadoc` at a four-part one, and `apk`,
-  `coreRules` and `mapping` at one escaped four-part version with an optional `.` or `-` suffix. It does not check
-  that a version is the line's pin, so review checks each trust line against the line table. A new SDK release needs
-  its own pins.
+  only. Only US government personnel can reach that repo, so their hashes cannot be recorded:
+  `verification-metadata.xml` trusts exactly each line's pins (README, TPP and dependency verification). The fence
+  refuses any other trust: it accepts takdev at a three-part version, `atak-connected-test`, `api` and `javadoc` at a
+  four-part one, and `apk`, `coreRules` and `mapping` at one escaped four-part version with an optional `.` or `-`
+  suffix. It does not check that a version is the line's pin, so review checks each trust line against the line table. A
+  new SDK release needs its own pins.
 - ATAK rules get probes through stand-ins under main.jar's names in `core/src/probe/kotlin/com/atakmap/`; nothing
   there is ATAK's, and none of it reaches `:core`'s main classes or `:app`.
 - Debug (SDK-key) builds go on test devices only. A signer change needs an uninstall.
@@ -187,5 +186,5 @@ pvarki/markdown-pvarki-best_practises has no Kotlin guide; these rules stand in 
 ## Related repos
 
 - pvarki/config-ci-library: the pre-commit config, `general-check`, `tag-release` and `release-notes`.
-- pvarki/markdown-pvarki-best_practises: the standards and the agent harness; copy from its releases only, never
+- pvarki/markdown-pvarki-best_practises: the coding standards; copy from its releases only, never
   from an unreleased branch.
