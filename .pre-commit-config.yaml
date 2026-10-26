@@ -102,15 +102,15 @@ repos:
       # One trust-all or PGP-trust line must not hide in a large generated diff, even split across lines. Beyond
       # javadoc and sources, it allows trust only in the com.atakmap artifacts TPP's devkit build takes from the
       # TAK repo, by name: takdev at a three-part version, atak-connected-test at a four-part one, and api,
-      # javadoc, apk, coreRules and mapping at one line's escaped patch releases (5\.8\.0\.[0-9]+) with an
-      # optional "." or "-" suffix. It does not check that a version is the line's: review checks each line
-      # against the line table. It also allows single POM files, by exact coordinates, that TPP's mirror
-      # rewrites (it strips their repositories); jars stay pinned.
+      # javadoc, and apk, coreRules and mapping from the odk, release or sdk group, at one line's escaped patch
+      # releases (5\.8\.0\.[0-9]+) with an optional "." or "-" suffix. It does not check that a version is the
+      # line's: review checks each line against the line table. It also allows single POM files, by exact
+      # coordinates, that TPP's mirror rewrites (it strips their repositories); jars stay pinned.
       - id: gradle-verification-strict
         name: Dependency verification stays strict
         language: pygrep
         stages: [pre-commit]
-        entry: '<trust\s(?!file="\.\*-(javadoc|sources)\[\.\]jar" regex="true"/>|group="com\.atakmap\.gradle" name="atak-gradle-takdev" version="[0-9]+\.[0-9]+\.[0-9]+"/>|group="com\.atakmap\.gradle" name="atak-connected-test" version="[0-9]+(\.[0-9]+){3}"/>|group="com\\\.atakmap\\\.app\\\.civ\\\.common" name="(api|javadoc)" version="[0-9]+\\\.[0-9]+\\\.[0-9]+\\\.\[0-9\]\+\(\[\.-\]\.\*\)\?" regex="true"/>|group="com\\\.atakmap\\\.app\\\.civ\\\.odk" name="(apk|coreRules|mapping)" version="[0-9]+\\\.[0-9]+\\\.[0-9]+\\\.\[0-9\]\+\(\[\.-\]\.\*\)\?" regex="true"/>|group="[A-Za-z0-9_.-]+" name="(?P<n>[A-Za-z0-9_.-]+)" version="(?P<v>[A-Za-z0-9_.-]+)" file="(?P=n)-(?P=v)\.pom" reason="TPP mirror strips its repositories"/>)|<verify-metadata>\s*false|<verify-signatures>\s*true|<trusted-key\b|org\.gradle\.dependency\.verification'
+        entry: '<trust\s(?!file="\.\*-(javadoc|sources)\[\.\]jar" regex="true"/>|group="com\.atakmap\.gradle" name="atak-gradle-takdev" version="[0-9]+\.[0-9]+\.[0-9]+"/>|group="com\.atakmap\.gradle" name="atak-connected-test" version="[0-9]+(\.[0-9]+){3}"/>|group="com\\\.atakmap\\\.app\\\.civ\\\.common" name="(api|javadoc)" version="[0-9]+\\\.[0-9]+\\\.[0-9]+\\\.\[0-9\]\+\(\[\.-\]\.\*\)\?" regex="true"/>|group="com\\\.atakmap\\\.app\\\.civ\\\.odk" name="(apk|coreRules|mapping)" version="[0-9]+\\\.[0-9]+\\\.[0-9]+\\\.\[0-9\]\+\(\[\.-\]\.\*\)\?" regex="true"/>|group="com\\\.atakmap\\\.app\\\.civ\\\.(release|sdk)" name="(apk|coreRules|mapping)" version="[0-9]+\\\.[0-9]+\\\.[0-9]+\\\.\[0-9\]\+\(\[\.-\]\.\*\)\?" regex="true"/>|group="[A-Za-z0-9_.-]+" name="(?P<n>[A-Za-z0-9_.-]+)" version="(?P<v>[A-Za-z0-9_.-]+)" file="(?P=n)-(?P=v)\.pom" reason="TPP mirror strips its repositories"/>)|<verify-metadata>\s*false|<verify-signatures>\s*true|<trusted-key\b|org\.gradle\.dependency\.verification'
         args: [--multiline]
         files: '^gradle/verification-metadata\.xml$|^gradle\.properties$'
       # TPP's build host writes its own settings into gradle.properties. A committed one must not set them first:
