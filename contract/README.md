@@ -23,7 +23,7 @@ Every item is an ordinary CoT event that plain ATAK, WinTAK and iTAK draw correc
   gets `<creator uid type callsign time/>`. A uid that already has an author keeps it, and Data Sync rewrites a
   point's author to its last publisher. Receivers take the author as the sender's word, a hint and never proof.
 
-## Land unit codes (Enemy palette)
+## Land unit codes (marker palette)
 
 `100` + identity + `1000` + echelon + entity + sector 1 + sector 2 (`0000` for none, see below), 20 digits:
 
@@ -76,8 +76,8 @@ Receivers ignore unknown attributes and reject the whole detail if a known one i
 16 attributes, or if any value is longer than 64 characters. ODMain hands `o` on (`IN-ATAK.md`) only when it is a text
 by that contract's rule.
 
-`u` on a hostile, unknown or neutral mark is the unit that reported it, the report's origin: the Enemy popup has no
-Unit cell, and ODMain sets it to this device's own unit as set when the mark is placed, none while none is set. It is
+`u` on a hostile, unknown or neutral mark is the unit that reported it, the report's origin: the marker popup has no
+Unit cell for these, and ODMain sets it to this device's own unit as set at placing, none while none is set. It is
 set once: an edit never changes it, Edit a copy places a new report in this device's unit, and every copy ODMain makes
 carries it on, someone else's mark too, to a role, to a feed or again after an edit, so a relay, a republish or a later
 change never makes it the relayer's. Earlier ODMain builds could stamp their own unit over a missing or unknown `u`
@@ -93,8 +93,8 @@ the id of the newest one's unit with the same designation path, else a random on
 setup in use by designation path in the same way. Only phones without a setup use the built-in ids, so their reports
 count under Others once a setup with ids of its own is in use. A setup published by an earlier ODMain keeps the ids it
 has, built-in ones too, as marks carry them: two such setups can share ids, and a report from the other's unit then
-counts as this setup's unit of that id. On a friend's mark `u` is the unit the mark belongs to, picked in the Friendly
-popup.
+counts as this setup's unit of that id. On a friend's mark `u` is the unit the mark belongs to, picked in the marker
+popup's Unit cell.
 
 `r` (unrelated to `req`'s `r`, its topic) is set only on the copy ODMain sends straight to the phones holding an ATAK
 role, and names every role the mark went to, of `HQ`, `Team Lead`, `Forward Observer`, `RTO`, `Sniper`, `Medic` and

@@ -16,7 +16,7 @@ import fi.opendefence.atak.main.server.TakServerCalls
 
 /**
  * Brings the setup an admin published to this phone: from ODMain's tool profile on the bound TAK server, shortly after
- * ODMain starts, when the menu opens, and when Friendly or Enemy opens if the last ask is older than 15 minutes, when
+ * ODMain starts, when the menu opens, and when Markers opens if the last ask is older than 15 minutes, when
  * the ORBAT and favourites are about to be used. No timer and no server listener: ATAK hands its listeners a server's
  * stored passwords. A setup replaces the one in use only when [SetupInbox] takes it: a newer one, or the server's copy
  * of the same version. Offline, or on any error, the one in use stays.
@@ -60,7 +60,7 @@ internal class SetupSync(
         fetched = null
     }
 
-    /** Asks the server again if the last ask is older than 15 minutes: Friendly or Enemy is opening. */
+    /** Asks the server again if the last ask is older than 15 minutes: Markers is opening. */
     fun fetchIfStale() {
         if (SystemClock.elapsedRealtime() - askedAt >= STALE_MS) fetch()
     }

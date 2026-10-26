@@ -15,6 +15,7 @@ import kotlin.test.assertTrue
 class PaletteTest {
     private val infPlatoon = MilSymbol(Identity.HOSTILE, SymbolSet.LAND_UNIT, "121100", Echelon.PLATOON)
     private val tankCompany = MilSymbol(Identity.HOSTILE, SymbolSet.LAND_UNIT, "120500", Echelon.COMPANY)
+    private val drone = MilSymbol(Identity.HOSTILE, SymbolSet.LAND_UNIT, "121900")
 
     @Test
     fun `parses admin lines in order`() {
@@ -68,6 +69,20 @@ class PaletteTest {
         val squad = infPlatoon.copy(echelon = Echelon.SECTION, status = Status.DESTROYED, indicators = setOf(HqTfDummy.HEADQUARTERS))
         val palette = Palette(listOf(PaletteEntry(infPlatoon, "Jv"), PaletteEntry(squad, "Jv-ryhmä"), PaletteEntry(tankCompany, "Pv")))
         assertEquals(listOf(PaletteEntry(infPlatoon.type, "Jv"), PaletteEntry(tankCompany.type, "Pv")), palette.types())
+    }
+
+    @Test
+    fun `a contact is offered the admin's types, then this device's recent ones, our own side the admin's alone`() {
+        val admin = Palette(listOf(PaletteEntry(infPlatoon, "Jv"), PaletteEntry(tankCompany, "Pv")))
+        val recents = listOf(PaletteEntry(infPlatoon.copy(echelon = Echelon.SECTION), "Jv-ryhmä"), PaletteEntry(drone, "Drone"))
+        assertEquals(
+            listOf(Favourite(infPlatoon.type, "Jv"), Favourite(tankCompany.type, "Pv"), Favourite(drone.type, "Drone")),
+            admin.offered(Identity.HOSTILE, recents),
+            "each type once, under its first label",
+        )
+        val friendly = MilSymbol(Identity.FRIEND, SymbolSet.LAND_UNIT, "121100", Echelon.PLATOON)
+        val own = Palette(listOf(PaletteEntry(friendly, "Jv")))
+        assertEquals(listOf(Favourite(friendly.type, "Jv")), own.offered(Identity.FRIEND, listOf(PaletteEntry(friendly.type, "Recent"))))
     }
 
     @Test

@@ -201,6 +201,15 @@ internal class MarkerLabels(
             Identity.HOSTILE -> Color.rgb(0xFF, 0x80, 0x80)
         }
 
+    /** The APP-6 frame of each identity, a drawable outlined in white for [Look.segmented] to tint. */
+    fun frame(identity: Identity): Int =
+        when (identity) {
+            Identity.UNKNOWN -> R.drawable.frame_unknown
+            Identity.NEUTRAL -> R.drawable.frame_neutral
+            Identity.FRIEND -> R.drawable.frame_friend
+            Identity.HOSTILE -> R.drawable.frame_hostile
+        }
+
     /**
      * The colour a line or an area of [identity] is drawn in, strong enough to read on a map: null for our own, which
      * ODMain draws in its friendly blue.

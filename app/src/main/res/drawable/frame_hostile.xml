@@ -1,0 +1,11 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="18dp"
+    android:height="18dp"
+    android:viewportWidth="172"
+    android:viewportHeight="172">
+    <!-- The APP-6 hostile frame, a diamond, on the side slider's scale; tinted to the side's colour or black. -->
+    <path
+        android:pathData="M86,14L158,86L86,158L14,86Z"
+        android:strokeWidth="15.5"
+        android:strokeColor="#FFFFFFFF" />
+</vector>

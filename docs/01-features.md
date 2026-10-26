@@ -7,21 +7,23 @@ nav_order: 2
 
 ## Marking
 
-- **Two tools on the toolbar:** Friendly and Enemy. Pick an APP-6D symbol, tap the map. Enemy also marks Unknown and
-  Neutral, from a slider at its top. The admin's favourite types for that identity, up to 12, and this phone's recent
-  marks come first.
+- **Markers on the toolbar:** one tool for every side. A slider at its top picks Friendly, Neutral, Unknown or Enemy,
+  each side's APP-6 frame over its word, and it opens on Unknown every time. Pick an APP-6D symbol, tap the map. The
+  admin's favourite types for that identity, up to 12, and this phone's recent marks come first. Friendly shows the
+  mark's unit and owner where a contact's activity is, and brings back the friendly mark placed last; back on a contact
+  side, the contact is as it was left. Edit moves a contact only among the contact sides, and an own mark not at all.
 - **Thumb bar:** buttons fixed to the map's bottom-left corner, within a thumb's reach, flush on ATAK's bottom bar and
   only as wide as they are, in two rows: the Inbox alone above; below, up to 2 family plugin buttons, ordered by
-  provider id, each with the plugin's own icon and label, then the Markers group, Enemy and Friendly, with "Markers"
-  centred over the two and a thin grey bracket down to them. Where the group starts the row, the Inbox sits just above
-  the caption. Each is an icon over its name, and no name gets smaller to fit. The bar never covers ATAK's bottom
-  readout: where two rows cannot sit beside it, as upright in Finnish with Chat and Voice on the bar, it has one row,
-  the Inbox at its left end, beside the readout where that row fits and else just above it. Upright it stays where it
-  is over an open pane's handle and ATAK's "Network Signal Derived" line. On a phone on its side, where the map is
-  short, it never covers them or ATAK's zoom buttons either: it has one row while a pane is open or where the Inbox
-  would reach the zoom buttons. It hides while a sheet, draw mode, the pen or the firing-area editor is up.
-- **Popups:** no title while placing. Upright, the first slider sits beside ✕ at the top: Neutral, Unknown and Enemy
-  in the Enemy popup, the marker kinds in Friendly. Edit keeps its header.
+  provider id, each with the plugin's own icon and label, then Markers. Each is an icon over its name, and no name gets
+  smaller to fit. The bar never covers ATAK's bottom readout: where two rows cannot sit beside it, as upright in Finnish
+  with Chat and Voice on the bar, it has one row, the Inbox at its left end, beside the readout where that row fits and
+  else just above it. Upright it stays where it is over an open pane's handle and ATAK's "Network Signal Derived" line.
+  On a phone on its side, where the map is short, it never covers them or ATAK's zoom buttons either: it has one row
+  while a pane is open or where the Inbox would reach the zoom buttons. It hides while a sheet, draw mode, the pen or
+  the firing-area editor is up.
+- **Popup:** no title while placing. The side slider sits in the header beside ✕, as tall as ✕ so each frame fits
+  over its word, each word on one line, smaller where it is too long. A side change keeps the popup's top where it is,
+  so the slider stays under the finger. Edit keeps its header.
 - **Symbol details:** size and echelon, modifiers such as armoured or tracked, a count, HQ, task force or dummy, and
   the equipment type.
 - **Marker kinds:**
@@ -34,8 +36,8 @@ nav_order: 2
 - **After placing:** a card with Undo, Edit and Send to…. A mark you have not sent says NOT SENT in yellow.
 - **Map labels:** a second line under each mark with its age, Stale, where it went (NOT SENT, Sent to a role, Local
   or Feed) and who made it.
-- **Landscape:** the Friendly and Enemy popups keep every control at full size, in two columns, with Cancel,
-  MGRS and Place in their header.
+- **Landscape:** the marker popup keeps every control at full size, in two columns, with the side slider, Cancel,
+  MGRS and Place in its header.
 
 ## Sharing
 
@@ -128,7 +130,7 @@ nav_order: 2
 - **Admins from Deploy App:** the admins are the users Deploy App promoted, which TAK Server knows them as. ODMain
   asks TAK Server for admins.
 - **Admin setup:** an admin sets up the operation in ODMain's admin pane and publishes it from their phone to TAK
-  Server. Every phone fetches it shortly after start, when the ODMain menu opens, and when Friendly or Enemy
+  Server. Every phone fetches it shortly after start, when the ODMain menu opens, and when Markers
   opens if the last fetch is more than 15 minutes old. It holds:
   - the quick-select favourites per identity;
   - the ORBAT, up to 500 units;

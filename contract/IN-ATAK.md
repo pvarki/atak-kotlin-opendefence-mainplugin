@@ -231,16 +231,15 @@ to… lists and gives it the `nonce` that OFFER and WITHDRAW echo, and the provi
 
 ODMain's thumb bar is fixed to the map's bottom-left corner in two rows, as wide as its buttons. The top row holds only
 the Inbox, above the bottom row's first button. The bottom row starts with at most 2 family plugins' buttons, e.g.
-ODMatrix's Chat, ordered by provider id, so the order never depends on which offer came first. ODMain's groups follow,
-each with its caption centred above it, if it has one: Markers (Enemy, then Friendly). A provider's button belongs to
-no group and gets no caption; an offer names no group. Where two rows cannot sit flush beside ATAK's widgets in the
-map's bottom-right corner, such as its self box, the bar has one row, the Inbox at its left end, beside them where that
-row fits and else just above them. Upright it keeps clear of nothing else: it stays where it is over an open pane's
-handle and ATAK's location-source line. On its side it keeps clear of those too, and has one row while an ATAK pane is
-open or where the Inbox would reach ATAK's zoom buttons. Each button is an icon with its label under it and an optional
-red badge with a count; a label never gets smaller to fit. A tap on a provider's button only
-tells the provider, which opens its own UI. A provider that answers PING keeps its own ATAK toolbar button as it wishes:
-the bar is extra.
+ODMatrix's Chat, ordered by provider id, so the order never depends on which offer came first. ODMain's Markers follows,
+without a caption. A provider's button belongs to no group and gets no caption; an offer names no group. Where two rows
+cannot sit flush beside ATAK's widgets in the map's bottom-right corner, such as its self box, the bar has one row, the
+Inbox at its left end, beside them where that row fits and else just above them. Upright it keeps clear of nothing else:
+it stays where it is over an open pane's handle and ATAK's location-source line. On its side it keeps clear of those
+too, and has one row while an ATAK pane is open or where the Inbox would reach ATAK's zoom buttons. Each button is an
+icon with its label under it and an optional red badge with a count; a label never gets smaller to fit. A tap on a
+provider's button only tells the provider, which opens its own UI. A provider that answers PING keeps its own ATAK
+toolbar button as it wishes: the bar is extra.
 
 ### `P.BAR_OFFER`, provider to ODMain
 

@@ -1,0 +1,11 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="18dp"
+    android:height="18dp"
+    android:viewportWidth="172"
+    android:viewportHeight="172">
+    <!-- The APP-6 unknown frame, a quatrefoil, on the side slider's scale; tinted to the side's colour or black. -->
+    <path
+        android:pathData="M49,49C49,6 123,6 123,49C166,49 166,123 123,123C123,166 49,166 49,123C6,123 6,49 49,49Z"
+        android:strokeWidth="15.5"
+        android:strokeColor="#FFFFFFFF" />
+</vector>

@@ -30,6 +30,8 @@ import fi.opendefence.atak.main.core.item.Activity
 import fi.opendefence.atak.main.core.item.MarkDraft
 import fi.opendefence.atak.main.core.item.MarkUnit
 import fi.opendefence.atak.main.core.item.Remarks
+import fi.opendefence.atak.main.core.item.SideDraft
+import fi.opendefence.atak.main.core.item.SideDrafts
 import fi.opendefence.atak.main.core.item.Speed
 import fi.opendefence.atak.main.core.item.isMarkName
 import fi.opendefence.atak.main.core.item.parseMgrs
@@ -45,16 +47,18 @@ import fi.opendefence.atak.main.core.symbol.LineStyle
 import fi.opendefence.atak.main.core.symbol.MilSymbol
 import fi.opendefence.atak.main.core.symbol.Modifier
 import fi.opendefence.atak.main.core.symbol.SectorModifier
+import fi.opendefence.atak.main.core.symbol.Sides
 import fi.opendefence.atak.main.core.symbol.Sizing
 import fi.opendefence.atak.main.core.symbol.Status
 import fi.opendefence.atak.main.core.symbol.countOf
 import java.util.Locale
 
 /**
- * The marker popup, like symbols.army but simpler: the affiliation slider; the name above the marker; the marker in
- * the middle (tap it for favourites or search), its size mark above it, modifiers left, equipment right, state below;
- * then Cancel, MGRS and Place. Only what fits the symbol is shown. It opens on the type placed last, if there is one.
- * Place goes to draw mode, or straight onto a typed MGRS. [editing] opens it on a mark of mine instead, with Save.
+ * The marker popup, like symbols.army but simpler: the side slider, Friendly, Neutral, Unknown and Enemy; the name
+ * above the marker; the marker in the middle (tap it for favourites or search), its size mark above it, modifiers left,
+ * equipment right, state below; then Cancel, MGRS and Place. Only what fits the symbol is shown. It opens on Unknown,
+ * on the type placed last there, if there is one. Place goes to draw mode, or straight onto a typed MGRS. [editing]
+ * opens it on a mark of mine instead, with Save.
  */
 internal class MarkerPopup(
     private val tool: MarkerTool,
@@ -76,14 +80,24 @@ internal class MarkerPopup(
             addView(side)
         }
     private val actions = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-    private val top = LinearLayout(context).apply { isBaselineAligned = false }
+    private val top =
+        LinearLayout(context).apply {
+            isBaselineAligned = false
+            gravity = Gravity.CENTER_VERTICAL
+        }
     private val content = look.pinned(columns, actions)
     private var dialog: Dialog? = null
 
     private var kind: Kind = Kind.UNIT
 
-    // What the mark is: its symbol, the type picked and its equipment.
-    private var draft = tool.lastMade(tool.startIdentity()) ?: MarkDraft.plain(tool.startIdentity())
+    // The sides the slider offers, as the popup opens: Edit a copy keeps the mark's, as Edit does.
+    private val sides = Sides.offered(editing?.identity)
+
+    // What the mark is: its symbol, the type picked and its equipment; whose it is, below. The other side's mark, our own
+    // or a contact, waits [away] as it was left.
+    private val opened = opening(Sides.START)
+    private var draft = opened.draft
+    private var away: SideDraft? = null
     private val symbol: MilSymbol get() = draft.symbol
     private val favourite: Favourite? get() = draft.favourite
     private val equipment: Equipment? get() = draft.equipment
@@ -102,10 +116,10 @@ internal class MarkerPopup(
 
     // The unit picked for the mark, an ORBAT unit being its own; MarkUnit makes it the unit the mark is filed under, as
     // the popup last showed it, so Place files what the cell said. The owner is me by default.
-    private var pickedUnit: String? = draft.favourite?.unit
+    private var pickedUnit: String? = opened.unit
     private var owning = MarkUnit(null, asks = false)
     private val unitId: String? get() = owning.unit?.id
-    private var owner: String? = engine.myCallsign()?.takeIf(::isMarkName)
+    private var owner: String? = opened.owner
 
     // Edit: the mark's own unit as it came, which Save keeps where the popup shows no Unit cell, as on an enemy report.
     private var keptUnit: String? = null
@@ -152,7 +166,7 @@ internal class MarkerPopup(
         activity = f.observation?.activity
         keptUnit = f.observation?.unit
         // Without the Unit cell, a copy is a new report of mine, in my unit; with it, the copy keeps the mark's unit.
-        if (tool.showsOwnership) pickedUnit = f.observation?.unit ?: unit?.id
+        if (own()) pickedUnit = f.observation?.unit ?: unit?.id
         f.observation?.owner?.let { owner = it }
         heading = f.heading
         remarks = f.remarks.orEmpty()
@@ -168,7 +182,7 @@ internal class MarkerPopup(
                 keyboard = WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN, // keyboard only for Name
                 wideDp = WIDE_DP,
                 top = top,
-                onTurn = ::render,
+                onTurn = { render() },
                 mayCancel = ::mayLeave,
                 onClose = { gone = true },
             )
@@ -207,13 +221,17 @@ internal class MarkerPopup(
     // The CoT remarks: the DTG, then [text], the description by default.
     private fun sent(text: String? = remarks): String = Remarks.sent(dtg, text)
 
-    // Edit's header while it edits a mark; none while placing, so Edit a copy has none again. On its
-    // side an empty title still holds the header's left half; upright there is none at all.
-    private fun title(wide: Boolean): String? = editing?.header ?: if (wide) "" else null
+    // Edit's header while it edits a mark; none while placing, so Edit a copy has none again.
+    private fun title(): String? = editing?.header
 
-    private fun render() {
+    // [keepTop] keeps the sheet's top where it is, so the slider just tapped stays under the finger; anything else
+    // centres it again, as the phone turning does.
+    private fun render(keepTop: Boolean = false) {
         val wide = look.wide(WIDTH_DP, WIDE_DP)
-        dialog?.let { look.retitle(it, title(wide)) }
+        dialog?.let {
+            look.retitle(it, title())
+            look.keepTop(it, keepTop)
+        }
         rows.removeAllViews()
         side.removeAllViews()
         top.removeAllViews()
@@ -221,40 +239,31 @@ internal class MarkerPopup(
         if (edit?.shape == true) return renderShape(edit, wide)
         val orbat = tool.orbat()
         owning = MarkUnit.of(orbat, tool.settings.myUnitId(), pickedUnit, own = favourite?.unit?.takeIf { kind.catalogue == null })
-        if (tool.identities.size > 1) {
-            val options = tool.identities.map { labels.identity(it) to labels.colour(it) }
-            rows.addView(look.segmented(options, tool.identities.indexOf(symbol.identity)) { setIdentity(tool.identities[it]) })
+        if (sides.isNotEmpty()) {
+            val options = sides.map { labels.identity(it) to labels.colour(it) }
+            rows.addView(
+                look.segmented(options, sides.indexOf(symbol.identity), frames = sides.map(labels::frame)) { setIdentity(sides[it]) },
+            )
         }
         if (edit == null) {
             val options = Kind.entries.map { context.getString(it.label) to Look.LIGHT }
             // Apart from the slider above it: a different question, what kind of mark, not whose.
             rows.addView(
                 look.segmented(options, Kind.entries.indexOf(kind), enabled = { Kind.entries[it].built }) { switchKind(Kind.entries[it]) },
-                look.rowParams().apply { if (tool.identities.size > 1) topMargin = look.dp(KIND_GAP_DP) },
+                look.rowParams().apply { if (sides.isNotEmpty()) topMargin = look.dp(KIND_GAP_DP) },
             )
         }
         // Above the marker, as on the map: its name; then its description, after its fixed DTG.
         (nameRow.parent as? ViewGroup)?.removeView(nameRow)
         rows.addView(nameRow, look.rowParams())
         rows.addView(descriptionRow(context, look, dtg, remarks, ::describe), look.rowParams())
-        // Upright, while placing, there is no title: the first slider has the header's row, beside ✕.
-        // The header's margin below it is part of the next row's gap, so every gap stays as it was.
-        if (!wide && edit == null) {
-            val first = rows.getChildAt(0)
-            rows.removeView(first)
-            top.addView(first, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        // While placing there is no title: the first slider goes in the header ([arrange]). The header's margin below it
+        // is part of the next row's gap, so every gap stays as it was.
+        val lead = rows.getChildAt(0).takeIf { edit == null }
+        lead?.let {
+            rows.removeView(it)
             val next = rows.getChildAt(0).layoutParams as ViewGroup.MarginLayoutParams
             next.topMargin -= (top.layoutParams as ViewGroup.MarginLayoutParams).bottomMargin
-        }
-        if (tool.showsOwnership) {
-            // Without my unit, the cell asks for it, outlined, rather than guess one.
-            val unitValue = if (owning.asks) context.getString(R.string.pick_your_unit) else owning.unit?.let(orbat::label) ?: NONE
-            val cells =
-                listOf(
-                    look.cell(context.getString(R.string.owning_unit), unitValue, ::chooseUnit, selected = owning.asks),
-                    look.cell(context.getString(R.string.owner), owner ?: NONE, ::chooseOwner),
-                )
-            rows.addView(look.grid(cells, cells.size))
         }
 
         // The size mark sits right above the symbol, as APP-6 draws it: an echelon, or how many on equipment and air.
@@ -288,9 +297,20 @@ internal class MarkerPopup(
         val status = if (kind.catalogue != null) graphicStatus else symbol.status
         val states = Status.entries.map { labels.status(it) to Look.LIGHT }
         side.addView(look.segmented(states, Status.entries.indexOf(status)) { setStatus(Status.entries[it]) }, look.rowParams())
-        // Wide, what the mark is doing and where it is go left, under its description, so the columns end about level.
+        // Wide, what the mark is doing, or whose it is, and where it is go left, under its description, so the columns end
+        // about level. Our own mark's unit and owner take the slot a contact's activity has, as tall, so a side change
+        // never resizes the popup.
         val lower = if (wide) rows else side
-        if (kind == Kind.UNIT && !own() && !symbol.isControl) { // units, people, vehicles and drones
+        if (own()) {
+            // Without my unit, the cell asks for it, outlined, rather than guess one.
+            val unitValue = if (owning.asks) context.getString(R.string.pick_your_unit) else owning.unit?.let(orbat::label) ?: NONE
+            val cells =
+                listOf(
+                    look.cell(context.getString(R.string.owning_unit), unitValue, ::chooseUnit, selected = owning.asks, slim = true),
+                    look.cell(context.getString(R.string.owner), owner ?: NONE, ::chooseOwner, slim = true),
+                )
+            lower.addView(look.grid(cells, cells.size))
+        } else if (kind == Kind.UNIT && !symbol.isControl) { // units, people, vehicles and drones
             val doing = Activity.entries.map { labels.activity(it) to Look.LIGHT }
             val chosen = Activity.entries.indexOf(activity)
             lower.addView(
@@ -313,18 +333,28 @@ internal class MarkerPopup(
                     look.chip(context.getString(R.string.save), ::save, Look.Kind.STRONG)
                 },
             )
-        arrange(buttons, edit?.caption, wide)
+        arrange(buttons, edit?.caption, wide, lead)
     }
 
     // [buttons] below the rows, with Edit's [caption] under them; or, [wide], in the header, and the caption atop the
-    // right-hand column, under them still.
+    // right-hand column, under them still. [lead], a slider, has the header's row beside ✕; on its side, the half a
+    // title would have, the buttons the other half.
     private fun arrange(
         buttons: List<View>,
         caption: String?,
         wide: Boolean,
+        lead: View? = null,
     ) {
         actions.removeAllViews()
-        if (wide) buttons.forEach { top.addView(it, look.cellParams(1f)) } else actions.addView(look.grid(buttons, buttons.size))
+        val half = { LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f) }
+        lead?.let { top.addView(it, half()) }
+        if (wide) {
+            val row = LinearLayout(context).apply { isBaselineAligned = false }
+            buttons.forEach { row.addView(it, look.cellParams(1f)) }
+            top.addView(row, half())
+        } else {
+            actions.addView(look.grid(buttons, buttons.size))
+        }
         top.visibility = if (top.childCount > 0) View.VISIBLE else View.GONE
         caption?.let {
             val line = look.caption(it).apply { gravity = Gravity.CENTER }
@@ -403,7 +433,7 @@ internal class MarkerPopup(
                 heading,
                 speed,
                 owner,
-                owning.saved(tool.showsOwnership, keptUnit),
+                owning.saved(own(), keptUnit),
                 spot,
                 activity.takeIf { !own() },
                 remarks = sent(),
@@ -608,24 +638,41 @@ internal class MarkerPopup(
     private fun label(data: Boolean = false): String =
         draft.label({ labels.equipment(it) }, { if (data) it.label else labels.favourite(it) }, { labels.identity(it) })
 
-    private fun set(change: () -> Unit) {
+    private fun set(
+        keepTop: Boolean = false,
+        change: () -> Unit,
+    ) {
         change()
         dirty = true
-        render()
+        render(keepTop)
     }
 
+    // Among the contacts, the mark re-identified: no enemy's HQ left hidden on an unknown. To or from Friendly, the other
+    // side's mark: the name, the description, the kind and the state stay as they are. The popup grows or shrinks
+    // downward, the slider under the finger.
     private fun setIdentity(identity: Identity) =
-        set {
-            draft = draft.reidentified(identity) // no enemy's HQ left hidden on an unknown
+        set(keepTop = true) {
+            val next = SideDrafts(SideDraft(draft, pickedUnit, owner), away).picked(identity, ::opening)
+            draft = next.shown.draft
+            pickedUnit = next.shown.unit
+            owner = next.shown.owner
+            away = next.away
             kind.catalogue?.let { if (!graphic.placeableBy(identity)) graphic = firstOf(it, identity) }
         }
+
+    // A side's mark before anything is picked for it: the unit mark placed last there, else a plain one, with my unit
+    // and me.
+    private fun opening(identity: Identity): SideDraft {
+        val draft = tool.lastMade(identity) ?: MarkDraft.plain(identity)
+        return SideDraft(draft, draft.favourite?.unit, engine.myCallsign()?.takeIf(::isMarkName))
+    }
 
     /** A friendly unit mark is nearly always an ORBAT unit: the tree first, other types a row away. */
     private fun pickSymbol() {
         if (editing != null && (symbol.isControl || spot != null)) return // a position or a unit's own point stays what it is
         if (kind.catalogue != null) return chooseGraphic()
         val orbat = tool.orbat()
-        if (!tool.picksUnits || orbat.units.isEmpty()) return pickType()
+        if (!Sides.picksUnits(symbol.identity) || orbat.units.isEmpty()) return pickType()
         UnitPicker(context, look).show(orbat, favourite?.unit ?: unitId, context.getString(R.string.other_type) to ::pickType) { unit ->
             take(Favourite(unit.symbol, orbat.label(unit), unit.markUid, unit.id))
         }
@@ -1074,7 +1121,7 @@ internal class MarkerPopup(
         lateinit var sheet: Dialog
         val done: (() -> Unit) -> Unit = { change ->
             sheet.dismiss()
-            set(change)
+            set(change = change)
         }
         // A long list, such as a whole company's units, scrolls inside the sheet.
         sheet =

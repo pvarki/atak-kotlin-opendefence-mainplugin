@@ -1,0 +1,11 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="18dp"
+    android:height="18dp"
+    android:viewportWidth="172"
+    android:viewportHeight="172">
+    <!-- The APP-6 neutral frame, a square, on the side slider's scale; tinted to the side's colour or black. -->
+    <path
+        android:pathData="M31,31L141,31L141,141L31,141Z"
+        android:strokeWidth="15.5"
+        android:strokeColor="#FFFFFFFF" />
+</vector>

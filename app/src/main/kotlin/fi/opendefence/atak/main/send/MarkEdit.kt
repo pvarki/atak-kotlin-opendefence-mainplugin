@@ -21,15 +21,15 @@ import fi.opendefence.atak.main.marker.MarkerTool
 
 /**
  * Edit on a mark of mine (only my own marks, and only while Data Sync lists its feed as writable,
- * read at the tap and again at Save, never cached). The popup of the tool for its identity opens on the mark as it is
- * now, a feed owner's changes included. Save changes it here; in a feed, Data Sync re-publishes it there; sent only to
+ * read at the tap and again at Save, never cached). The marker popup opens on the mark as it is now, on its side, a
+ * feed owner's changes included. Save changes it here; in a feed, Data Sync re-publishes it there; sent only to
  * role phones, it goes again to those recorded, which reaches those online now.
  */
 internal class MarkEdit(
     private val context: Context,
     private val engine: MarkerEngine,
     private val mine: Mine,
-    private val tools: List<MarkerTool>,
+    private val tool: MarkerTool,
 ) {
     /** Edit on my mark [uid], or the lock sheet when its feed no longer takes my changes. */
     fun open(uid: String) = start(uid, copy = false)
@@ -71,7 +71,7 @@ internal class MarkEdit(
             }, { mark, to -> save(uid, mark, to) }, { name, remarks, state ->
                 saveShape(uid, name, remarks, state)
             })
-        tools.firstOrNull { my.identity in it.identities }?.edit(editing, copy)
+        tool.edit(editing, copy)
     }
 
     // The feed of my mark [uid] that Data Sync no longer lists as writable, read now; null while I may change it.

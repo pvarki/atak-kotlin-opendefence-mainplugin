@@ -91,8 +91,9 @@ object BarApi {
     private val PARTS = Regex("[a-z0-9_]+(\\.[a-z0-9_]+)*")
     private val COUNT = Regex("0|[1-9][0-9]?")
 
-    // The names a provider's button never takes, as reserved names compare: ODMain's own buttons and captions in English
-    // and Finnish, its Enemy tool's earlier name, and ODMain's own names.
+    // The names a provider's button never takes, as reserved names compare: ODMain's own buttons in English and Finnish;
+    // Friendly and Enemy, the side slider's words, which also named ODMain's earlier tools; Observations, Enemy's earlier
+    // name; and ODMain's own names.
     private val RESERVED_NAMES =
         setOf("Friendly", "Omat", "Observations", "Havainnot", "Inbox", "Saapuneet", "Markers", "Merkit", "Enemy", "Vihollinen")
             .mapTo(HashSet(Offer.OWN_NAMES), NetText::reserved)

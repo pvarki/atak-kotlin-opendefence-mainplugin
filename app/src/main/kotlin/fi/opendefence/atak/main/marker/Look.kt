@@ -66,6 +66,7 @@ internal class Look(
     private val sheets = mutableListOf<Dialog>()
     private val open = mutableListOf<View>()
     private val titles = HashMap<Dialog, TextView>()
+    private val frames = HashMap<Dialog, SwipeFrame>()
 
     // Views outside a sheet whose taps are guarded as a sheet's are: a pane whose page changes under the finger.
     private val guarded = mutableListOf<View>()
@@ -173,11 +174,13 @@ internal class Look(
         open.add(cover)
         sheets.add(dialog)
         titles[dialog] = titled
+        frames[dialog] = frame
         dialog.setOnDismissListener(
             object : DialogInterface.OnDismissListener {
                 override fun onDismiss(closed: DialogInterface) {
                     sheets.remove(dialog)
                     titles.remove(dialog)
+                    frames.remove(dialog)
                     open.remove(cover)
                     open.lastOrNull()?.visibility = View.GONE
                     // Back, unless it closed too: a hidden dialog is never isShowing, but its window stays until it closes.
@@ -210,6 +213,17 @@ internal class Look(
             text = title.orEmpty()
             visibility = if (title == null) View.GONE else View.VISIBLE
         }
+    }
+
+    /**
+     * Keeps [sheet]'s top where it is, while [keep], as what it shows grows or shrinks, e.g. under the finger on the
+     * slider that changed it; it grows downward, as far as the screen lets it. Else it lies in the middle again.
+     */
+    fun keepTop(
+        sheet: Dialog,
+        keep: Boolean,
+    ) {
+        frames[sheet]?.keepTop(keep)
     }
 
     // A sheet's header: a grabber to pull it down by, then [title], [top] and ✕, which [close]s it as Back does.
@@ -366,7 +380,8 @@ internal class Look(
 
     /**
      * A setting in a popup, like an iOS cell: a small grey [caption], as written, over its [value], in up to [lines]
-     * lines. [selected] outlines it, when the value is set.
+     * lines. [selected] outlines it, when the value is set. [slim], it is as tall as a segmented control, to take one's
+     * place.
      */
     fun cell(
         caption: String,
@@ -376,13 +391,15 @@ internal class Look(
         tint: Int = TEXT,
         dot: Boolean = false, // an unread dot after the caption, the same as on rows
         lines: Int = 1,
+        slim: Boolean = false,
     ): View =
         LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            minimumHeight = dp(64)
+            minimumHeight = dp(if (slim) KNOB_DP + 2 * TRACK_PAD_DP else 64)
             background = pressable(SURFACE, 14, outlined = selected)
-            setPadding(dp(10), dp(8), dp(10), dp(8))
+            val pad = dp(if (slim) 2 else 8)
+            setPadding(dp(10), pad, dp(10), pad)
             setOnClickListener(click(onClick))
             addView(
                 TextView(context).apply {
@@ -391,6 +408,7 @@ internal class Look(
                     setTextColor(MUTED)
                     gravity = Gravity.CENTER
                     maxLines = 1
+                    includeFontPadding = !slim // both lines fit a slim cell, at a larger font scale too
                 },
             )
             addView(
@@ -403,6 +421,7 @@ internal class Look(
                     gravity = Gravity.CENTER
                     maxLines = lines
                     ellipsize = TextUtils.TruncateAt.END
+                    includeFontPadding = !slim
                 },
                 LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT),
             )
@@ -987,34 +1006,6 @@ internal class Look(
         return BarButton(view, image, label, count, picture, ::sized).also { it.size(size) }
     }
 
-    /**
-     * A caption over a group of the thumb bar's buttons: plain grey text in a tight dark halo, which keeps it readable on
-     * a light map as on a dark one, with room round it for the halo. Its letters, not its box, go where the bar puts it.
-     */
-    fun barCaption(text: String): TextView =
-        TextView(context).apply {
-            this.text = text
-            textSize = 11f // sp
-            setTextColor(CAPTION)
-            maxLines = 1
-            includeFontPadding = false
-            setPadding(dp(CAPTION_PAD_DP), dp(1), dp(CAPTION_PAD_DP), dp(1))
-            setShadowLayer(HALO_DP * density, 0f, 0f, HALO)
-        }
-
-    /**
-     * The thumb bar's thin lines over the map, as a caption's bracket: the caption's grey, thinner than its text, with
-     * round ends; or, drawn first under it, its [halo], a wider soft dark stroke that keeps it readable on a light map as
-     * the caption's letters are. A stroke rather than a shadow, which a line drawn in hardware gets only from Android 9.
-     */
-    fun barLine(halo: Boolean = false): Paint =
-        Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeWidth = (BAR_LINE_DP + if (halo) 2 * HALO_LINE_DP else 0f) * density
-            strokeCap = Paint.Cap.ROUND
-            color = if (halo) HALO_LINE else CAPTION
-        }
-
     // The thumb bar's text over the map, or over its see-through tile: a soft shadow close under its strokes keeps it
     // readable on a light map and on imagery.
     private fun TextView.barShadow() = setShadowLayer(SHADOW_DP * density, 0f, SHADOW_DROP_DP * density, SHADOW)
@@ -1077,21 +1068,31 @@ internal class Look(
             }
         }
 
-    /** A segmented control, like iOS: the selected option is the knob, filled with its colour. [enabled] greys the rest. */
+    /**
+     * A segmented control, like iOS: the selected option is the knob, filled with its colour. [enabled] greys the rest.
+     * With [frames], drawables, each option's is above its word, in the option's colour, or in black on the knob, and
+     * the knobs are 44 dp tall rather than 38; each word, one line, keeps clear of its knob's edges.
+     */
     fun segmented(
         options: List<Pair<String, Int>>,
         selected: Int,
         enabled: (Int) -> Boolean = { true },
         toggles: Boolean = false, // a tap on the selected option clears it: an optional choice
+        frames: List<Int> = emptyList(),
         onSelect: (Int) -> Unit,
     ): View {
         val track =
             LinearLayout(context).apply {
                 background = rounded(SURFACE, 12)
-                setPadding(dp(3), dp(3), dp(3), dp(3))
+                setPadding(dp(TRACK_PAD_DP), dp(TRACK_PAD_DP), dp(TRACK_PAD_DP), dp(TRACK_PAD_DP))
+                // By their boxes, not their text: a smaller word never moves its knob.
+                isBaselineAligned = false
+                gravity = Gravity.CENTER_VERTICAL
             }
         options.forEachIndexed { index, (label, colour) ->
             val on = index == selected
+            val frame = frames.getOrNull(index)?.let { context.getDrawable(it)?.mutate() }
+            frame?.setTint(if (on) Color.BLACK else colour)
             // A word too wide for its segment gets smaller rather than break, e.g. "Tuntematon" among four.
             val knob =
                 WordFitText(context).apply {
@@ -1099,7 +1100,20 @@ internal class Look(
                     textSize = 15f // sp
                     typeface = MEDIUM
                     gravity = Gravity.CENTER
-                    minHeight = dp(38)
+                    minHeight = dp(if (frame == null) KNOB_DP else FRAMED_DP)
+                    keepsHeight = false // as tall as set here, whatever size its word fits at
+                    frame?.let {
+                        // Above the word, the two in the middle of the knob: a top drawable is drawn at the padding. The
+                        // word stays on one line, so the knob never grows, and may get smaller than elsewhere.
+                        whole = true
+                        maxLines = 1
+                        smallest = FRAMED_SMALLEST
+                        includeFontPadding = false
+                        compoundDrawablePadding = dp(FRAME_GAP_DP)
+                        setCompoundDrawablesRelativeWithIntrinsicBounds(null, it, null, null)
+                        val pad = ((dp(FRAMED_DP) - it.intrinsicHeight - compoundDrawablePadding - lineHeight) / 2).coerceAtLeast(0)
+                        setPadding(dp(FRAMED_INSET_DP), pad, dp(FRAMED_INSET_DP), pad)
+                    }
                     setTextColor(if (on) Color.BLACK else MUTED)
                     if (on) background = rounded(colour, 10)
                     isSelected = on // TalkBack says which is picked
@@ -1388,7 +1402,8 @@ internal class Look(
      * pull, which springs back. A touch beside the sheet tells [onBeside], with when it went down. The sheet is [widthDp]
      * wide, or in its [wide] form [wideDp] wide and without a margin above and below, at most the window less a margin;
      * it lies in the middle of the screen, as clear of a cutout on one side as of the other, whether the window begins
-     * beside the cutout or over it. Turning the phone fits it again, and tells [onTurn] when that changes its form.
+     * beside the cutout or over it, unless told to keep its top ([keepTop]). Turning the phone fits it again, and tells
+     * [onTurn] when that changes its form.
      */
     private inner class SwipeFrame(
         private val sheet: View,
@@ -1411,6 +1426,7 @@ internal class Look(
         private var speed: VelocityTracker? = null
         private var wide = wide(widthDp, wideDp)
         private var outside = 0 to 0 // what [sides] gave as it last measured
+        private var kept: Int? = null // where the sheet's top stays, from the frame's
         private val at = IntArray(2)
 
         override fun onMeasure(
@@ -1440,7 +1456,19 @@ internal class Look(
             b: Int,
         ) {
             super.onLayout(changed, l, t, r, b)
+            kept?.let {
+                val margins = sheet.layoutParams as MarginLayoutParams
+                val top = minOf(it, height - margins.bottomMargin - sheet.height).coerceAtLeast(margins.topMargin)
+                sheet.offsetTopAndBottom(top - sheet.top)
+            }
             if (sides(r - l) != outside) requestLayout() // the window moved since it measured, e.g. as the phone turned
+        }
+
+        /** Keeps the sheet's top where it first was while [keep], through every layout until told otherwise. */
+        fun keepTop(keep: Boolean) {
+            val was = kept
+            kept = if (keep) was ?: sheet.top.takeIf { sheet.height > 0 } else null
+            if (kept != was) requestLayout()
         }
 
         // How far the screen reaches past the frame, [frame] pixels wide, on its left and on its right: e.g. a window that
@@ -1624,6 +1652,12 @@ internal class Look(
         val MEDIUM: Typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         private const val DIM = 0.45f
         private const val DISABLED = 0.35f
+        private const val KNOB_DP = 38 // a segmented control's knob
+        private const val TRACK_PAD_DP = 3 // around its knobs
+        private const val FRAMED_DP = 44 // with a frame above its word, as tall as ✕
+        private const val FRAME_GAP_DP = 2 // between the frame and its word
+        private const val FRAMED_INSET_DP = 4 // between a word and its knob's edges
+        private const val FRAMED_SMALLEST = 0.6f // "Tuntematon" among four, at a large font
         private const val ICON_BOX_PERCENT = 135 // room for the size mark above the frame
         private const val ROW_ICON_DP = 32
         private const val ITEM_ROW_DP = 72
@@ -1655,16 +1689,9 @@ internal class Look(
         /** The Inbox in its tile above the bar: a 24 dp icon over an 11 sp name, a little lighter than the bottom row. */
         val BAR_TILE = BarSize(icon = 24, name = 11f, above = 0, below = 1, badge = 16, count = 10f, reach = 10, rise = 1, picture = 10)
         private val SEE_THROUGH = Color.argb(0x99, 0x1C, 0x1C, 0x1E) // the sheet at 60 %
-        private val CAPTION = Color.rgb(0xAE, 0xAE, 0xB2) // the muted grey a step lighter, readable over imagery
         private val SHADOW = Color.argb(0xCC, 0, 0, 0)
         private const val SHADOW_DP = 1f
         private const val SHADOW_DROP_DP = 0.5f
-        private const val CAPTION_PAD_DP = 3 // past the halo's reach
-        private val HALO = Color.BLACK // round a caption's letters: a rim close round them, darker than a soft shadow
-        private const val HALO_DP = 1f
-        private val HALO_LINE = Color.argb(0x73, 0, 0, 0) // round a bracket's line, soft
-        private const val HALO_LINE_DP = 1f // each side
-        private const val BAR_LINE_DP = 1.25f // a caption's bracket
         private const val BAR_PAD_DP = 6 // beside a bar button's name
         private const val BADGE_PAD_DP = 4 // beside the pill's count
         private const val PICTURE_REACH_DP = 4 // how far the picture reaches past the icon's right edge
@@ -1697,14 +1724,20 @@ private class Cover(
 
 /**
  * Text that never breaks inside a word: once laid out, when its widest word is wider than it is, it gets smaller, down to
- * [SMALLEST] of the size set, until that word fits; a word wider still breaks as in any text. [whole] fits the whole text
- * instead, for one line. Its width must not follow its text, e.g. match its parent's, and it has no padding.
+ * [smallest] of the size set, until that word fits; a word wider still breaks as in any text. [whole] fits the whole text
+ * instead, for one line. Its width must not follow its text, e.g. match its parent's; the word keeps within its padding.
  */
 private class WordFitText(
     context: Context,
 ) : TextView(context) {
     /** Fits the whole text, on one line, rather than its widest word. */
     var whole = false
+
+    /** Stays as tall as at the size set once smaller, so tiles in a row keep one height; else as tall as its text. */
+    var keepsHeight = true
+
+    /** The least of the size set it gets. */
+    var smallest = SMALLEST
 
     private var size = textSize // the size set, in pixels; textSize is what fits
     private val probe = Paint() // measures at a size of its own, whatever size the text has now
@@ -1744,7 +1777,7 @@ private class WordFitText(
     /** Sets the text's size to [sp], and fits it again to the width it has. */
     fun resize(sp: Float) {
         textSize = sp
-        minHeight = 0 // as tall as the new size needs, until a fit
+        if (keepsHeight) minHeight = 0 // as tall as the new size needs, until a fit
         post(refit)
     }
 
@@ -1766,10 +1799,10 @@ private class WordFitText(
         var fit = size
         repeat(TRIES) {
             probe.textSize = fit
-            fit = wordFitSize(fit, size * SMALLEST, units.maxOf { probe.measureText(it) }, width - SLACK_PX)
+            fit = wordFitSize(fit, size * smallest, units.maxOf { probe.measureText(it) }, width - paddingLeft - paddingRight - SLACK_PX)
         }
         if (fit == textSize) return
-        minHeight = height // as tall as at the size set, so tiles in a row keep one height
+        if (keepsHeight) minHeight = height
         super.setTextSize(TypedValue.COMPLEX_UNIT_PX, fit)
     }
 

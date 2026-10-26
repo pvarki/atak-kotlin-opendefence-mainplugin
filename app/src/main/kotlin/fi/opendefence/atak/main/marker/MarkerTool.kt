@@ -2,8 +2,8 @@ package fi.opendefence.atak.main.marker
 
 import android.content.Context
 import android.graphics.drawable.Drawable
+import fi.opendefence.atak.main.R
 import fi.opendefence.atak.main.config.Settings
-import fi.opendefence.atak.main.core.Timings
 import fi.opendefence.atak.main.core.item.MarkDraft
 import fi.opendefence.atak.main.core.orbat.Orbat
 import fi.opendefence.atak.main.core.palette.Favourite
@@ -12,35 +12,40 @@ import fi.opendefence.atak.main.core.palette.Recent
 import fi.opendefence.atak.main.core.symbol.Equipment
 import fi.opendefence.atak.main.core.symbol.Identity
 import fi.opendefence.atak.main.core.symbol.MilSymbol
+import fi.opendefence.atak.main.core.symbol.Sides
 import gov.tak.api.commons.graphics.Bitmap
 import gov.tak.api.ui.ToolbarItem
 import gov.tak.api.ui.ToolbarItemAdapter
 import gov.tak.platform.marshal.MarshalManager
 
 /**
- * A toolbar button that opens the marker popup. A tool only decides which identities its slider offers and which
- * favourites it shows; the popup and draw mode are the same everywhere.
+ * Markers: one toolbar button that opens the marker popup for every side, Friendly, Neutral, Unknown and Enemy, on one
+ * slider, always on Unknown. Friendly marks are our own side's: each belongs to the ORBAT unit picked for it, else to
+ * mine, else to none, and has an owner, who drew it and keeps it (me by default). Units come from the ORBAT (the
+ * admin's, else the built-in Finnish rifle company), labelled APP-6 style, e.g. 1R/1J, and each keeps one mark, so
+ * placing it again moves it. The others are contacts, each side with its own favourites: the admin's, then this
+ * device's most used.
  */
-internal abstract class MarkerTool(
+internal class MarkerTool(
     internal val context: Context,
     internal val engine: MarkerEngine,
     internal val drawMode: DrawMode,
     internal val pen: Pen,
     internal val fire: FireEditor,
     internal val settings: Settings,
-    /** The tool's name, a string resource, on ATAK's toolbar and the thumb bar. */
-    val name: Int,
-    /** The tool's icon, a drawable resource, on ATAK's toolbar and the thumb bar. */
-    val icon: Int,
-    /** The tool's toolbar reference, what admin loadouts name it by. */
-    val identifier: String,
 ) {
     private var popup: MarkerPopup? = null
+
+    /** The tool's name, a string resource, on ATAK's toolbar and the thumb bar. */
+    val name = R.string.markers
+
+    /** The tool's icon, a drawable resource, on ATAK's toolbar and the thumb bar. */
+    val icon = R.drawable.ic_marker
 
     val toolbarItem: ToolbarItem =
         ToolbarItem
             .Builder(context.getString(name), MarshalManager.marshal(context.getDrawable(icon), Drawable::class.java, Bitmap::class.java))
-            .setIdentifier(identifier)
+            .setIdentifier(IDENTIFIER)
             .setListener(
                 // An object, not a SAM lambda: lambdas break in release builds.
                 object : ToolbarItemAdapter() {
@@ -48,23 +53,13 @@ internal abstract class MarkerTool(
                 },
             ).build()
 
-    /** The identities the slider offers, left to right; with one, there is no slider. */
-    internal abstract val identities: List<Identity>
-
-    /** What the symbol picker offers for [identity], in order. */
-    internal abstract fun favourites(identity: Identity): List<Favourite>
-
-    internal open fun startIdentity(): Identity = identities.first()
-
-    /** Whether tapping the symbol opens the ORBAT first, for a tool whose marks are mostly own units. */
-    internal open val picksUnits: Boolean = false
-
-    /** Whether the popup shows the mark's unit and owner, so they can change; hidden, they are my unit, if any, and me. */
-    internal open val showsOwnership: Boolean = false
+    /** What the symbol picker offers for [identity], in order, types only, the size being picked in the popup. */
+    internal fun favourites(identity: Identity): List<Favourite> =
+        settings.favourites(identity).offered(identity, settings.recents(identity))
 
     internal fun orbat(): Orbat = settings.orbat()
 
-    /** A mark was placed, as [unit] if it was an ORBAT unit: it is what this tool offers first next time. */
+    /** A mark was placed, as [unit] if it was an ORBAT unit: it is what this side offers first next time. */
     internal fun placed(
         symbol: MilSymbol,
         label: String,
@@ -78,7 +73,7 @@ internal abstract class MarkerTool(
         MarkDraft.last(
             settings.recentMarks(identity),
             orbat(),
-            picksUnits,
+            Sides.picksUnits(identity),
             { favourites(identity) },
             settings.lastEquipment(identity),
             settings.lastOwnType(identity),
@@ -115,10 +110,14 @@ internal abstract class MarkerTool(
     /** The toolbar's tap, and the thumb bar's: opens the popup, unless one asks first. */
     fun open() {
         if (popup?.mayReopen() == false) return
-        // A toolbar or thumb bar tap: a round of the side the tool marks.
-        engine.timings.start(if (Identity.FRIEND in identities) Timings.Kind.FRIENDLY else Timings.Kind.ENEMY)
+        engine.timings.start() // a toolbar or thumb bar tap: a round, of the side placed
         stop()
         opening?.invoke()
         popup = MarkerPopup(this).also { it.show() }
+    }
+
+    companion object {
+        /** The tool's toolbar reference, what admin loadouts name it by. */
+        const val IDENTIFIER = "fi.opendefence.atak.main.marker"
     }
 }

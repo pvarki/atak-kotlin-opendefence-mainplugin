@@ -105,7 +105,6 @@ android/graphics/Path.close
 android/graphics/Path.cubicTo
 android/graphics/Path.lineTo
 android/graphics/Path.moveTo
-android/graphics/Path.quadTo
 android/graphics/Path.reset
 android/graphics/Path.rewind
 android/graphics/Path.setFillType
@@ -120,10 +119,7 @@ android/graphics/PointF.y
 android/graphics/Rect
 android/graphics/Rect.<init>
 android/graphics/Rect.height
-android/graphics/Rect.left
-android/graphics/Rect.right
 android/graphics/Rect.set
-android/graphics/Rect.top
 android/graphics/Rect.width
 android/graphics/RectF
 android/graphics/RectF.<init>
@@ -206,7 +202,6 @@ android/text/SpannableString.setSpan
 android/text/Spanned
 android/text/Spanned.length
 android/text/TextPaint
-android/text/TextPaint.getTextBounds
 android/text/TextPaint.measureText
 android/text/TextUtils
 android/text/TextUtils$TruncateAt
@@ -286,6 +281,7 @@ android/view/View.isAttachedToWindow
 android/view/View.isClickable
 android/view/View.isShown
 android/view/View.measure
+android/view/View.offsetTopAndBottom
 android/view/View.onMeasure
 android/view/View.onSizeChanged
 android/view/View.performClick
@@ -500,7 +496,6 @@ android/widget/LinearLayout$LayoutParams.topMargin
 android/widget/LinearLayout$LayoutParams.weight
 android/widget/LinearLayout.<init>
 android/widget/LinearLayout.addView
-android/widget/LinearLayout.dispatchDraw
 android/widget/LinearLayout.dispatchTouchEvent
 android/widget/LinearLayout.getChildAt
 android/widget/LinearLayout.getChildCount
@@ -512,6 +507,7 @@ android/widget/LinearLayout.getMeasuredWidth
 android/widget/LinearLayout.getPaddingBottom
 android/widget/LinearLayout.getPaddingTop
 android/widget/LinearLayout.getParent
+android/widget/LinearLayout.getVisibility
 android/widget/LinearLayout.indexOfChild
 android/widget/LinearLayout.measure
 android/widget/LinearLayout.onConfigurationChanged
@@ -555,17 +551,9 @@ android/widget/Space.<init>
 android/widget/TextView
 android/widget/TextView$OnEditorActionListener
 android/widget/TextView.<init>
-android/widget/TextView.getBaseline
-android/widget/TextView.getLayoutParams
 android/widget/TextView.getLineCount
 android/widget/TextView.getLineHeight
-android/widget/TextView.getMeasuredHeight
-android/widget/TextView.getMeasuredWidth
-android/widget/TextView.getPaddingLeft
-android/widget/TextView.getPaint
 android/widget/TextView.getText
-android/widget/TextView.getVisibility
-android/widget/TextView.measure
 android/widget/TextView.onSizeChanged
 android/widget/TextView.onTextChanged
 android/widget/TextView.setBackground
@@ -1198,8 +1186,6 @@ java/lang/Thread.currentThread
 java/lang/Thread.interrupt
 java/lang/Thread.start
 java/lang/Throwable
-java/lang/UnsupportedOperationException
-java/lang/UnsupportedOperationException.<init>
 java/lang/Void
 java/lang/ref/WeakReference
 java/lang/ref/WeakReference.<init>

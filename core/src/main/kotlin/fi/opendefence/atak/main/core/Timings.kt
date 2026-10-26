@@ -7,11 +7,11 @@ import fi.opendefence.atak.main.core.symbol.Identity
  * The field test's timings, as lines told to [tell]: a kind, counts, milliseconds and the via word only, never a uid,
  * callsign, name, position, symbol or text. Nothing is shown to the user.
  *
- * - **Placing.** A round starts at the toolbar tap that opens the Enemy or Friendly popup ([start]), that tap its first,
- *   and counts each [tap] on ODMain's controls and the map tap that places. The round's first new mark logs
- *   `timing placed kind=enemy taps=3 ms=4200` ([placed]); that mark's first send logs
- *   `timing sent kind=enemy taps=4 ms=6100 via=favourite` ([sent]) and ends the round. An [edit] before placing and
- *   [undone] end it with nothing more.
+ * - **Placing.** A round starts at the toolbar or thumb bar tap that opens the marker popup ([start]), that tap its
+ *   first, and counts each [tap] on ODMain's controls and the map tap that places. The round's first new mark logs
+ *   `timing placed kind=enemy taps=3 ms=4200` ([placed]), its kind the side of the identity it was placed as; that
+ *   mark's first send logs `timing sent kind=enemy taps=4 ms=6100 via=favourite` ([sent]) and ends the round. An [edit]
+ *   before placing and [undone] end it with nothing more.
  * - **Arriving.** The first copy of someone else's ODMain mark logs `timing arrived kind=enemy ms=850` ([arrived]): when
  *   it arrived less the CoT `time` its sender's ATAK stamped as it sent, clamped to [MIN_MS]..[MAX_MS], with `skew=1`
  *   below 0, as phone clocks differ. A flood logs at most one line a period, `dropped=n` telling how many it left out
@@ -23,21 +23,20 @@ class Timings(
     private val clock: () -> Long,
     private val tell: (String) -> Unit,
 ) {
-    /** The tool a round started from; for an arrival, the side its identity is on. */
-    enum class Kind { ENEMY, FRIENDLY }
+    /** The side a mark's identity is on: a round's mark, or an arrival. */
+    private enum class Kind { ENEMY, FRIENDLY }
 
     /** How a mark first went: a feed or a role picked in Send to…, the usual target in one tap, or a provider plugin. */
     enum class Via { FEED, ROLE, FAVOURITE, PROVIDER }
 
-    private var kind: Kind? = null
-    private var opened = 0L
+    private var opened: Long? = null // while a round is on
     private var taps = 0
     private var mark: String? = null
+    private var kind = Kind.ENEMY // the round's mark's, once placed
     private val flood = Tally(SECOND_MS)
 
-    /** The toolbar tap that opens [kind]'s popup: a new round, with that tap counted. */
-    fun start(kind: Kind) {
-        this.kind = kind
+    /** The tap that opens the marker popup: a new round, with that tap counted. */
+    fun start() {
         opened = clock()
         taps = 1
         mark = null
@@ -48,12 +47,16 @@ class Timings(
         taps++
     }
 
-    /** The new mark [uid] is on the map: the round's first is told, and its first send will be. */
-    fun placed(uid: String) {
-        val kind = kind ?: return
+    /** The new mark [uid], placed as [identity], is on the map: the round's first is told, and its first send will be. */
+    fun placed(
+        uid: String,
+        identity: Identity,
+    ) {
+        val opened = opened ?: return
         if (mark != null) return
         mark = uid
-        tell("timing placed ${counts(kind)}")
+        kind = side(identity)
+        tell("timing placed ${counts(opened)}")
     }
 
     /** My marks [uids] went [via]: the round's mark among them is told, and the round ends. */
@@ -61,10 +64,10 @@ class Timings(
         uids: Collection<String>,
         via: Via,
     ) {
-        val kind = kind ?: return
+        val opened = opened ?: return
         val mark = mark ?: return
         if (mark !in uids) return
-        tell("timing sent ${counts(kind)} via=${via.word}")
+        tell("timing sent ${counts(opened)} via=${via.word}")
         end()
     }
 
@@ -92,10 +95,9 @@ class Timings(
     ) {
         val count = flood.note(ARRIVED, clock()) ?: return
         val ms = (now - sentAt).coerceIn(MIN_MS, MAX_MS)
-        val kind = if (Ground.isFriendly(identity)) Kind.FRIENDLY else Kind.ENEMY
         val skew = if (ms < 0) " skew=1" else ""
         val dropped = if (count > 1) " dropped=${count - 1}" else ""
-        tell("timing arrived kind=${kind.word} ms=$ms$skew$dropped")
+        tell("timing arrived kind=${side(identity).word} ms=$ms$skew$dropped")
     }
 
     /** Tells the arrivals a flood left out, once its period is over. */
@@ -104,11 +106,13 @@ class Timings(
     }
 
     private fun end() {
-        kind = null
+        opened = null
         mark = null
     }
 
-    private fun counts(kind: Kind) = "kind=${kind.word} taps=$taps ms=${clock() - opened}"
+    private fun side(identity: Identity?) = if (Ground.isFriendly(identity)) Kind.FRIENDLY else Kind.ENEMY
+
+    private fun counts(opened: Long) = "kind=${kind.word} taps=$taps ms=${clock() - opened}"
 
     private val Enum<*>.word: String get() = name.lowercase()
 

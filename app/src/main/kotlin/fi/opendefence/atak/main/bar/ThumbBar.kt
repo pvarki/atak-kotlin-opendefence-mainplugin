@@ -1,9 +1,6 @@
 package fi.opendefence.atak.main.bar
 
 import android.content.Context
-import android.graphics.Canvas
-import android.graphics.Path
-import android.graphics.Rect
 import android.graphics.drawable.Drawable
 import android.os.SystemClock
 import android.view.Gravity
@@ -11,10 +8,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.LinearLayout
-import android.widget.TextView
-import fi.opendefence.atak.main.core.bar.BarArm
-import fi.opendefence.atak.main.core.bar.BarBracket
-import fi.opendefence.atak.main.core.bar.BarCaption
 import fi.opendefence.atak.main.core.bar.BarGroup
 import fi.opendefence.atak.main.core.bar.BarLayout
 import fi.opendefence.atak.main.core.bar.BarParts
@@ -28,9 +21,9 @@ import fi.opendefence.atak.main.marker.MarkerEngine
  * in ATAK's toolbar style, each an icon over its name. It is on the map at all times, except while draw mode, the pen,
  * the fire editor or a sheet has the screen ([busy]). Each button does what its toolbar button does, and the one whose
  * tool is open on the map shows in the accent colour. The Inbox is alone on the top row, on a see-through tile and a
- * little smaller ([INBOX]); the bottom row starts with the family plugins' buttons ([providers]), then ODMain's groups,
- * each under its caption, if it has one, which a thin bracket joins to the group's buttons. Where the bar cannot sit
- * flush, the Inbox joins the bottom row's left end, at its size. The dock places it; it reads nothing and sends nothing.
+ * little smaller ([INBOX]); the bottom row starts with the family plugins' buttons ([providers]), then ODMain's own.
+ * Where the bar cannot sit flush, the Inbox joins the bottom row's left end, at its size. The dock places it; it reads
+ * nothing and sends nothing.
  */
 internal class ThumbBar(
     context: Context,
@@ -60,18 +53,15 @@ internal class ThumbBar(
         internal fun tint() = parts.accent(showing())
     }
 
-    /** Buttons on the bottom row, left to right, with their [caption] above them, if any. */
-    inner class Group(
-        caption: String?,
+    /** Buttons on the bottom row, left to right. */
+    class Group(
         internal val buttons: List<Button>,
-    ) {
-        internal val label = caption?.let(engine.look::barCaption)
-    }
+    )
 
     private val inset = engine.look.dp(BarLayout.INSET_DP)
 
     // The bottom row and the Inbox's tile: a modern bar takes every touch on them, their edges too, so none reaches the
-    // map under them. The rest of the top row, its captions included, is map and takes none.
+    // map under them. The rest of the top row is map and takes none.
     private val row =
         LinearLayout(context).apply {
             background = engine.look.bar()
@@ -86,21 +76,12 @@ internal class ThumbBar(
             setPadding(inset, inset, inset, inset)
         }
     private val upper = FrameLayout(context)
-    private val brackets = Brackets(engine.look)
     private val box =
-        object : LinearLayout(context) {
-            // The brackets over the rows, from the captions down to their buttons.
-            override fun dispatchDraw(canvas: Canvas) {
-                super.dispatchDraw(canvas)
-                brackets.draw(canvas, row)
-            }
-        }.apply {
+        LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            // As wide as the wider row: a caption may reach past the bottom row's end.
             addView(upper, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             addView(row)
         }
-    private val ink = Rect()
     private var inbox: Button? = null
     private var own: List<Group> = emptyList()
     private var providers: List<Button> = emptyList()
@@ -128,7 +109,7 @@ internal class ThumbBar(
         fill()
     }
 
-    /** The family plugins' [buttons], ordered by provider id: they start the bottom row, as a group with no caption. */
+    /** The family plugins' [buttons], ordered by provider id: they start the bottom row, as a group of their own. */
     fun providers(buttons: List<Button>) {
         providers = buttons
         if (started) fill()
@@ -152,16 +133,12 @@ internal class ThumbBar(
     // Each button as wide as it needs, the Inbox measured at both its sizes; laid out by the dock.
     private fun fill() {
         val inbox = inbox ?: return
-        groups = (listOf(Group(null, providers)) + own).filter { it.buttons.isNotEmpty() }
+        groups = (listOf(Group(providers)) + own).filter { it.buttons.isNotEmpty() }
         buttons = listOf(inbox) + groups.flatMap { it.buttons }
         row.removeAllViews()
         upper.removeAllViews()
         upper.addView(tile, corner().apply { bottomMargin = engine.look.dp(BarLayout.TILE_GAP_DP) })
-        groups.forEach { group ->
-            group.buttons.forEach { row.addView(it.parts.view, cell()) }
-            group.label?.let { label -> upper.addView(label, corner().apply { bottomMargin = engine.look.dp(BarLayout.CAPTION_RISE_DP) }) }
-        }
-        brackets.lines = emptyList()
+        groups.forEach { group -> group.buttons.forEach { row.addView(it.parts.view, cell()) } }
         sizes = measure(inbox)
         refresh()
         engine.dock.bar(MapDock.Bar(box, ::parts, selfBoxInCorner, ::placed))
@@ -185,7 +162,7 @@ internal class ThumbBar(
     }
 
     // The bar's parts in px as they measure now, for BarLayout: the bottom row's buttons as wide as they need, and the
-    // narrowest each gets with its name at its full size; each caption's letters.
+    // narrowest each gets with its name at its full size.
     private fun parts(): BarParts? {
         val sizes = sizes ?: return null
 
@@ -193,24 +170,13 @@ internal class ThumbBar(
         val shown =
             groups.map { group ->
                 val views = group.buttons.map { measured(it.parts.view) }
-                BarGroup(views.map { it.measuredWidth }, views.map { it.minimumWidth }, group.label?.let(::letters))
+                BarGroup(views.map { it.measuredWidth }, views.map { it.minimumWidth })
             }
         val height = groups.flatMap { it.buttons }.maxOfOrNull { it.parts.view.measuredHeight } ?: 0
-        val icons = row.paddingTop + engine.look.dp(Look.BAR_ROW.above) // every button on the row at its size
-        return BarParts(sizes.tile, sizes.row, shown, height + row.paddingTop + row.paddingBottom, sizes.height, icons)
+        return BarParts(sizes.tile, sizes.row, shown, height + row.paddingTop + row.paddingBottom, sizes.height)
     }
 
-    // A caption's view as it measures, and its letters' ink in it.
-    private fun letters(caption: TextView): BarCaption {
-        caption.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
-        val text = caption.text.toString()
-        caption.paint.getTextBounds(text, 0, text.length, ink)
-        val baseline = caption.baseline
-        val left = caption.paddingLeft
-        return BarCaption(caption.measuredWidth, caption.measuredHeight, left + ink.left, baseline + ink.top, left + ink.right, baseline)
-    }
-
-    // Lays the bar out where BarLayout [place]d its parts, then shows which button is open and draws the brackets anew.
+    // Lays the bar out where BarLayout [place]d its parts, then shows which button is open.
     private fun placed(place: BarPlace) {
         rows(place.oneRow, place.column, place.rise)
         if (row.layoutParams?.width != place.width) {
@@ -221,19 +187,7 @@ internal class ThumbBar(
             val view = button.parts.view
             if (view.layoutParams?.width != width) view.layoutParams = cell(width)
         }
-        groups.zip(place.captions).forEach { (group, label) ->
-            val caption = group.label ?: return@forEach
-            caption.visibility = if (label == null) View.GONE else View.VISIBLE
-            val params = caption.layoutParams as? FrameLayout.LayoutParams ?: return@forEach
-            if (label != null && (params.marginStart != label.left || params.bottomMargin != label.rise)) {
-                params.marginStart = label.left
-                params.bottomMargin = label.rise
-                caption.layoutParams = params
-            }
-        }
-        brackets.lines = groups.zip(place.brackets).mapNotNull { (group, bracket) -> group.label?.let { it to bracket } }
         tint()
-        box.invalidate()
     }
 
     // The Inbox alone in its tile on the top row, [rise] px above the bottom row and [column] px wide, as the bottom
@@ -272,43 +226,5 @@ internal class ThumbBar(
     private companion object {
         /** The Inbox's size in its tile above the bar; the bottom row's is [Look.BAR_ROW]. */
         val INBOX = Look.BAR_TILE
-    }
-}
-
-/**
- * The brackets that join each caption to its group's buttons, where [BarLayout] put them: two thin curved lines from
- * beside the caption's letters out and down over the group's first and last buttons, just above their icons, each over a
- * wider dark line as its halo. Drawn over the bar; a drawing, it takes no touch. None while a caption is hidden.
- */
-private class Brackets(
-    look: Look,
-) {
-    /** Each caption with its bracket, if it has one. */
-    var lines: List<Pair<TextView, BarBracket?>> = emptyList()
-
-    private val halo = look.barLine(halo = true)
-    private val line = look.barLine()
-    private val path = Path()
-
-    /** Draws the brackets on [canvas], the bar's, from its bottom [row]'s top-left corner. */
-    fun draw(
-        canvas: Canvas,
-        row: View,
-    ) {
-        path.reset()
-        val x = row.left.toFloat()
-        val y = row.top.toFloat()
-
-        fun arm(arm: BarArm) {
-            path.moveTo(x + arm.start.x, y + arm.start.y)
-            path.quadTo(x + arm.bend.x, y + arm.bend.y, x + arm.end.x, y + arm.end.y)
-        }
-        for ((caption, bracket) in lines) {
-            if (bracket == null || caption.visibility != View.VISIBLE) continue
-            arm(bracket.left)
-            arm(bracket.right)
-        }
-        canvas.drawPath(path, halo)
-        canvas.drawPath(path, line)
     }
 }

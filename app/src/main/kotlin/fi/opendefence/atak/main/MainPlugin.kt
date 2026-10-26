@@ -25,8 +25,6 @@ import fi.opendefence.atak.main.core.handoff.Call
 import fi.opendefence.atak.main.core.handoff.CallState
 import fi.opendefence.atak.main.core.handoff.HandoffRegistry
 import fi.opendefence.atak.main.core.send.FeedTags
-import fi.opendefence.atak.main.enemy.EnemyTool
-import fi.opendefence.atak.main.friendly.FriendlyTool
 import fi.opendefence.atak.main.handoff.HandoffMenu
 import fi.opendefence.atak.main.handoff.Handoffs
 import fi.opendefence.atak.main.inbox.FeedsSheet
@@ -77,7 +75,7 @@ class MainPlugin(
 
     // Whether draw mode, the pen, the firing-area editor or an ODMain sheet has the screen.
     private val busy: () -> Boolean = { drawMode.active || pen.active || fire.active || engine.look.showing }
-    private var tools: List<MarkerTool> = emptyList()
+    private var tool: MarkerTool? = null
     private var menu: ConfigMenu? = null
     private var toolbarSlot: ToolbarSlot? = null
     private var handoffs: Handoffs? = null
@@ -140,11 +138,9 @@ class MainPlugin(
                 }
                 it.start()
             }
-        val enemy = EnemyTool(context, engine, drawMode, pen, fire, settings)
-        val friendly = FriendlyTool(context, engine, drawMode, pen, fire, settings)
-        tools = listOf(enemy, friendly)
-        tools.forEach { ui?.addToolbarItem(it.toolbarItem) }
-        val edits = MarkEdit(context, engine, mine, tools)
+        val tool = MarkerTool(context, engine, drawMode, pen, fire, settings).also { this.tool = it }
+        ui?.addToolbarItem(tool.toolbarItem)
+        val edits = MarkEdit(context, engine, mine, tool)
         cards.edit = edits::open
         cards.copy = edits::copy
         // In ATAK's menu.
@@ -201,7 +197,7 @@ class MainPlugin(
                 ui?.addToolbarItem(it.toolbarItem)
             }
         sync.start()
-        tools.forEach { it.opening = sync::fetchIfStale }
+        tool.opening = sync::fetchIfStale
         // What came directly in the last 7 days, read back from ATAK's private files: the Inbox's rows come back, and
         // what my feeds changed since ODMain last ran arrives unread.
         val seen = SeenStore(log)
@@ -214,14 +210,14 @@ class MainPlugin(
             }
         this.reader = reader
         summaries.adder = reader.mine::firstAdder
-        val items = tools.map { it.identifier } + ConfigMenu.IDENTIFIER // ODMain's toolbar items, the Inbox's aside
+        val items = listOf(MarkerTool.IDENTIFIER, ConfigMenu.IDENTIFIER) // ODMain's toolbar items, the Inbox's aside
         toolbarSlot = ToolbarSlot(items, InboxTool.IDENTIFIER, settings, log)
         dimmer.set(settings.dim())
         summaries.start(settings)
         startHandoffs(handoffs, mine, cards, sendTo, nonce, (items + InboxTool.IDENTIFIER).toSet())
         startInbox(settings, handoffs, reader, seen, feeds)
         toolbarSlot?.start() // once the Inbox is on the toolbar too
-        startBar(settings, friendly, enemy)
+        startBar(settings, tool)
         log.info("started")
     }
 
@@ -253,7 +249,7 @@ class MainPlugin(
         engine.onPlaced = { placing ->
             mine.placed(placing)
             cards.placed(placing)
-            if (placing.previous == null) engine.timings.placed(placing.uid) // new, not an ORBAT unit placed again
+            if (placing.previous == null) engine.timings.placed(placing.uid, placing.identity) // new, not an ORBAT unit placed again
         }
         engine.onBusy = {
             cards.busyChanged()
@@ -307,19 +303,17 @@ class MainPlugin(
         watcher.start()
     }
 
-    // The thumb bar: the Inbox above, with its badge; below, the family plugins' buttons (contract/IN-ATAK.md), then the
-    // Markers group, Enemy and Friendly. Each of ODMain's is named and drawn as its toolbar button and does what it
-    // does.
+    // The thumb bar: the Inbox above, with its badge; below, the family plugins' buttons (contract/IN-ATAK.md), then
+    // Markers. Each of ODMain's is named and drawn as its toolbar button and does what it does.
     private fun startBar(
         settings: Settings,
-        friendly: MarkerTool,
-        enemy: MarkerTool,
+        tool: MarkerTool,
     ) {
         val inbox = inbox ?: return
         val bar = ThumbBar(context, engine, busy, settings::selfBoxInCorner).also { this.bar = it }
-        val marks = listOf(enemy, friendly).map { bar.Button(context.getString(it.name), context.getDrawable(it.icon), tap = it::open) }
+        val markers = bar.Button(context.getString(tool.name), context.getDrawable(tool.icon), tap = tool::open)
         val tray = bar.Button(context.getString(inbox.name), context.getDrawable(inbox.icon), { inbox.showing }, inbox::show)
-        bar.start(tray, listOf(bar.Group(context.getString(R.string.markers), marks)))
+        bar.start(tray, listOf(ThumbBar.Group(listOf(markers))))
         inbox.badged = tray::badge
         inbox.badge()
         val buttons = barButtons ?: return
@@ -372,11 +366,11 @@ class MainPlugin(
         handoffs = null
         refusals?.stop()
         refusals = null
-        tools.forEach {
+        tool?.let {
             it.stop()
             ui?.removeToolbarItem(it.toolbarItem)
         }
-        tools = emptyList()
+        tool = null
         menu?.let {
             it.stop()
             ui?.removeToolbarItem(it.toolbarItem)

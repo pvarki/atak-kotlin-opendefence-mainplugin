@@ -4,6 +4,7 @@ import fi.opendefence.atak.main.core.config.ConfigText
 import fi.opendefence.atak.main.core.symbol.Identity
 import fi.opendefence.atak.main.core.symbol.MilSymbol
 import fi.opendefence.atak.main.core.symbol.SectorModifier
+import fi.opendefence.atak.main.core.symbol.Sides
 import fi.opendefence.atak.main.core.symbol.SymbolSet
 import fi.opendefence.atak.main.core.symbol.parseSidc
 
@@ -24,6 +25,18 @@ data class Palette(
      * modifiers stay, so "refugees" and "civilian group" are two.
      */
     fun types(): List<PaletteEntry> = entries.map { it.copy(symbol = it.symbol.type) }.distinctBy { it.symbol }
+
+    /**
+     * What the symbol picker offers from these, the admin's, for [identity], as types, in order: for a contact, then this
+     * device's [recents] of it; for our own side, these alone, its units being picked from the ORBAT ([Sides.picksUnits]).
+     */
+    fun offered(
+        identity: Identity,
+        recents: List<PaletteEntry>,
+    ): List<Favourite> {
+        val listed = if (Sides.picksUnits(identity)) this else Palette(entries + recents)
+        return listed.types().map { Favourite(it.symbol, it.label) }
+    }
 
     /** As admin config text, which [parse] reads back to the same entries. */
     fun format(): String = entries.joinToString("\n") { "${it.symbol.sidc}|${it.label}" }

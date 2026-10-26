@@ -11,32 +11,17 @@ data class Box(
 )
 
 /**
- * A caption's view, [width] × [height] px, and its text's ink in it, the pixels its letters cover: from [inkLeft] to
- * [inkRight] of the view's left edge, from [inkTop] below its top edge down to the text's [baseline].
- */
-data class BarCaption(
-    val width: Int,
-    val height: Int,
-    val inkLeft: Int,
-    val inkTop: Int,
-    val inkRight: Int,
-    val baseline: Int,
-)
-
-/**
- * A group of buttons on the thumb bar's bottom row, in px: its [buttons] as wide as they need, the narrowest each may
- * get with its name still at its full size ([least]), and its [caption] on the line above the row, if it has one.
+ * A group of buttons on the thumb bar's bottom row, in px: its [buttons] as wide as they need, and the narrowest each may
+ * get with its name still at its full size ([least]).
  */
 data class BarGroup(
     val buttons: List<Int>,
     val least: List<Int>,
-    val caption: BarCaption? = null,
 )
 
 /**
  * The thumb bar's parts as they measure, in px: the [inbox] in its tile, [tile] tall with the tile's edges, and at the
- * bottom row's size ([inboxInRow]); the [groups] of the bottom row, which is [row] tall with its edges, its buttons'
- * icons [icons] below its top edge.
+ * bottom row's size ([inboxInRow]); the [groups] of the bottom row, which is [row] tall with its edges.
  */
 data class BarParts(
     val inbox: BarGroup,
@@ -44,32 +29,6 @@ data class BarParts(
     val groups: List<BarGroup>,
     val row: Int,
     val tile: Int,
-    val icons: Int,
-)
-
-/** A point on the bar in px, from the bottom row's top-left corner: [y] is negative above the row. */
-data class BarPoint(
-    val x: Int,
-    val y: Int,
-)
-
-/** One line of a caption's bracket: from [start], beside the caption's text, along to [bend] and curving down to [end]. */
-data class BarArm(
-    val start: BarPoint,
-    val bend: BarPoint,
-    val end: BarPoint,
-)
-
-/** The bracket that joins a caption to its group's buttons: a [left] line out to the first and a [right] to the last. */
-data class BarBracket(
-    val left: BarArm,
-    val right: BarArm,
-)
-
-/** A caption's place, in px: its view's [left] edge from the bar's, and its bottom edge [rise] above the bottom row's. */
-data class BarLabel(
-    val left: Int,
-    val rise: Int,
 )
 
 /**
@@ -86,10 +45,6 @@ data class BarPlace(
     val cards: Int,
     /** Each button's width on the bottom row, left to right: the Inbox's first in one row. */
     val widths: List<Int> = emptyList(),
-    /** Each group's caption, centred over its buttons; null for a group with none. */
-    val captions: List<BarLabel?> = emptyList(),
-    /** Each group's bracket, from its caption to its first and last buttons; null where none fits or shows. */
-    val brackets: List<BarBracket?> = emptyList(),
     /** Whether the bar has one row, the Inbox at its left end: where two rows cannot sit flush. */
     val oneRow: Boolean = false,
     /**
@@ -97,21 +52,16 @@ data class BarPlace(
      * axis; 0 in one row, or with no bar.
      */
     val column: Int = 0,
-    /**
-     * In two rows, from the bottom row's top edge to the Inbox's tile: a small gap, or just past a caption the tile would
-     * cover; 0 in one row, or with no bar.
-     */
+    /** In two rows, from the bottom row's top edge to the Inbox's tile, a small gap; 0 in one row, or with no bar. */
     val rise: Int = 0,
 )
 
 /**
  * The thumb bar's layout, in px as the screen lays it out, so nothing is rounded twice. The bar is fixed to the bottom
  * of the map, flush on its bottom edge and on ATAK's own bottom bar where ATAK shows one, and packed from its left edge,
- * in two rows. The bottom row holds the groups of buttons, left to right, as wide as they need, each group's caption
- * centred over it, just above the row, with a bracket from the caption down to the group's first and last buttons; the
- * top row holds only the Inbox's tile, over the bottom row's first button, the two as wide as the wider. The tile sits
- * just above the bottom row, or, where it would cover a caption, just above the caption's letters. The rest of the
- * bottom stays map. The same, upright or on its side.
+ * in two rows. The bottom row holds the groups of buttons, left to right, as wide as they need; the top row holds only
+ * the Inbox's tile, over the bottom row's first button, the two as wide as the wider. The tile sits just above the bottom
+ * row. The rest of the bottom stays map. The same, upright or on its side.
  *
  * It covers ATAK's scale bar in the map's bottom-left corner. It never covers ATAK's widgets in the bottom-right corner,
  * nor the other boxes it is given: the handle of an ATAK pane open under the map and ATAK's location-source line, which
@@ -120,8 +70,7 @@ data class BarPlace(
  * Where two rows cannot sit flush beside them it has one row, the Inbox at its left end, beside them where that row
  * fits and else just above them. It has one row too while it is given a pane's handle, and where the Inbox's tile would
  * reach into the zoom buttons it is given above it, as on a map the phone on its side makes short: a tap there would
- * zoom the map. The cards keep their centred place, and lift
- * above a row or a caption of the bar only when they would overlap it.
+ * zoom the map. The cards keep their centred place, and lift above a row of the bar only when they would overlap it.
  *
  * Measured on a phone profile (1080 × 2340, 450 dpi, font 1.15) and an emulator (1080 × 2400, 420 dpi):
  * - ATAK's self box in the corner, `bottom_right` (ATAK's default), is 58 dp tall with its 4 lines, and with an MGRS
@@ -147,14 +96,8 @@ object BarLayout {
     /** Between the bar's edge and its buttons. */
     const val INSET_DP = 2
 
-    /** Between the Inbox's tile and the bottom row under it, with no caption in the way. */
+    /** Between the Inbox's tile and the bottom row under it. */
     const val TILE_GAP_DP = 4
-
-    /** Between a caption's letters and the bottom row under them. */
-    const val CAPTION_RISE_DP = 3
-
-    /** Between a caption's letters and the Inbox's tile lifted over them, as under them. */
-    const val CAPTION_CLEAR_DP = CAPTION_RISE_DP
 
     // ATAK's self box in the map's bottom-right corner, `bottom_right`; `bottom_bar` and `none` keep it off the map.
     private const val SELF_BOX_DP = 58
@@ -162,9 +105,6 @@ object BarLayout {
     private const val SERVER_DP = 20 // ATAK's server icon in the bottom-right corner, with the self box off the map
     private const val CLEAR_DP = 6 // above and beside them
     private const val CARD_GAP_DP = 8
-    private const val CAPTION_GAP_DP = 4 // between the Inbox's tile and a caption beside it
-    private const val BRACKET_GAP_DP = 2 // between a caption's letters and its bracket's lines
-    private const val BRACKET_RUN_DP = 4 // the least a bracket's line reaches across, so it reads as a curve
     private const val CARD_DP = 400
     private const val EDGES_DP = 24 // beside a card, both sides together
     private val OFF_THE_MAP = setOf("bottom_bar", "none")
@@ -214,48 +154,32 @@ object BarLayout {
         }
 
         // Two rows where they sit flush, with no pane open and under ATAK's zoom buttons: the bottom row's first button
-        // as wide as the Inbox, if that is wider, and the tile just above the row, or above a caption it would cover, as
-        // the row lies at its full width. Else one row.
+        // as wide as the Inbox, if that is wider, and the tile just above the row, as the row lies at its full width.
+        // Else one row.
         val under = groups.flatMap { it.buttons }
         val wide = listOf(maxOf(under.first(), parts.inbox.buttons.sum())) + under.drop(1)
         val wideLeast = groups.flatMap { it.least }.let { listOf(maxOf(it.first(), parts.inbox.least.sum())) + it.drop(1) }
-        val full = labels(groups, wide, inset, density)
-        val high = parts.row + rise(groups, full, wide.first() + 2 * inset, density) + parts.tile
+        val gap = px(TILE_GAP_DP)
+        val high = parts.row + gap + parts.tile
         val two = fit(wide, wideLeast, high)
         val underZoom = zoom != null && zoom.left < wide.first() + 2 * inset && zoom.bottom < high
         val oneRow = handle != null || two.first > 0 || underZoom
         val row = if (oneRow) listOf(parts.inboxInRow) + groups else groups
         val (bottom, widths) = if (oneRow) fit(row.flatMap { it.buttons }, row.flatMap { it.least }, parts.row) else two
-        val labels = labels(row, widths, inset, density).let { if (oneRow) it.drop(1) else it }
         val columnWidth = if (oneRow) 0 else widths.first()
-        val rise = if (oneRow) 0 else rise(groups, labels, columnWidth + 2 * inset, density)
-        val brackets = brackets(row, widths, labels.let { if (oneRow) listOf(null) + it else it }, inset, parts.icons, density)
+        val rise = if (oneRow) 0 else gap
 
-        // The top of each part of the bar the cards' column would overlap: the bottom row, the tile and the captions.
+        // The top of each part of the bar the cards' column would overlap: the bottom row and the tile.
         val barWidth = widths.sum() + 2 * inset
         val edge = (width - column) / 2
         val rowTop = bottom + parts.row
-        val captions = groups.zip(labels).mapNotNull { (group, label) -> group.caption?.let { caption -> label?.to(caption) } }
         val tops =
             listOfNotNull(
                 rowTop.takeIf { barWidth > edge },
                 (rowTop + rise + parts.tile).takeIf { !oneRow && columnWidth + 2 * inset > edge },
-                captions
-                    .filter { (label, caption) -> label.left + caption.width > edge }
-                    .maxOfOrNull { (label, caption) -> rowTop + label.rise + caption.height },
             )
         val cards = maxOf(px(CARDS_DP), (tops.maxOrNull() ?: 0) + px(CARD_GAP_DP))
-        return BarPlace(
-            bottom,
-            barWidth,
-            cards,
-            widths,
-            labels,
-            if (oneRow) brackets.drop(1) else brackets,
-            oneRow,
-            columnWidth,
-            rise,
-        )
+        return BarPlace(bottom, barWidth, cards, widths, oneRow, columnWidth, rise)
     }
 
     /** A wide card's width on a map [width] px wide, at [density] px to the dp: 400 dp, or the map less 12 dp each side. */
@@ -265,108 +189,6 @@ object BarLayout {
     ): Int {
         val most = (CARD_DP * density).toInt()
         return if (width <= 0) most else (width - (EDGES_DP * density).toInt()).coerceIn(0, most)
-    }
-
-    // Each group's caption on a bottom row of buttons these [widths]: its letters centred over the group's buttons, but
-    // never past the bar's left edge, and just above the row; null for a group with none.
-    private fun labels(
-        row: List<BarGroup>,
-        widths: List<Int>,
-        inset: Int,
-        density: Float,
-    ): List<BarLabel?> {
-        var before = 0
-        return row.map { group ->
-            val start = inset + widths.take(before).sum()
-            val end = start + widths.subList(before, before + group.buttons.size).sum()
-            before += group.buttons.size
-            group.caption?.takeIf { group.buttons.isNotEmpty() }?.let { caption ->
-                val left = maxOf(0, (start + end - caption.inkLeft - caption.inkRight) / 2)
-                BarLabel(left, (CAPTION_RISE_DP * density).toInt() - (caption.height - caption.baseline))
-            }
-        }
-    }
-
-    // From the bottom row's top edge to the Inbox's tile, [tile] wide: just past the letters of a caption it would
-    // cover, else a small gap.
-    private fun rise(
-        groups: List<BarGroup>,
-        labels: List<BarLabel?>,
-        tile: Int,
-        density: Float,
-    ): Int {
-        val covered =
-            groups.zip(labels).mapNotNull { (group, label) ->
-                group.caption?.takeIf { label != null && label.left + it.inkLeft < tile + (CAPTION_GAP_DP * density).toInt() }
-            }
-        val letters = covered.maxOfOrNull { it.baseline - it.inkTop } ?: return (TILE_GAP_DP * density).toInt()
-        return (CAPTION_RISE_DP * density).toInt() + letters + (CAPTION_CLEAR_DP * density).toInt()
-    }
-
-    // Each group's bracket on a bottom row of buttons these [widths], under its caption at [labels]; the buttons' icons
-    // [icons] below the row's top edge.
-    private fun brackets(
-        row: List<BarGroup>,
-        widths: List<Int>,
-        labels: List<BarLabel?>,
-        inset: Int,
-        icons: Int,
-        density: Float,
-    ): List<BarBracket?> {
-        var before = 0
-        return row.zip(labels).map { (group, label) ->
-            val first = before
-            before += group.buttons.size
-            val caption = group.caption
-            if (caption == null || label == null || group.buttons.isEmpty()) return@map null
-
-            fun span(index: Int) = (inset + widths.take(index).sum()).let { it until it + widths[index] }
-            val top = -(label.rise + caption.height)
-            bracket(
-                label.left + caption.inkLeft..label.left + caption.inkRight,
-                top + (caption.inkTop + caption.baseline) / 2,
-                span(first),
-                span(before - 1),
-                icons,
-                (BRACKET_GAP_DP * density).toInt(),
-                (BRACKET_RUN_DP * density).toInt(),
-            )
-        }
-    }
-
-    /**
-     * The bracket of a caption whose letters span [text] across, their middle at [middle] down, over its group's [first]
-     * and [last] buttons, whose icons start at [icons] down. Each line starts [gap] beside the letters and runs along
-     * their middle, then curves down to just above its button's icon. The two end alike far from the caption's centre:
-     * as far as the nearer of the two buttons' centres, but at least [run] past their start, and within the middle half
-     * of each button. None where that cannot be, as under a caption wider than its buttons. In one unit, down from the
-     * row's top edge and across from one edge.
-     */
-    fun bracket(
-        text: IntRange,
-        middle: Int,
-        first: IntRange,
-        last: IntRange,
-        icons: Int,
-        gap: Int,
-        run: Int,
-    ): BarBracket? {
-        val centre = (text.first + text.last) / 2
-        val half = (text.last - text.first) / 2 + gap
-
-        fun quarter(button: IntRange) = (button.last - button.first) / 4
-        val nearer = minOf(centre - (first.first + first.last) / 2, (last.first + last.last) / 2 - centre)
-        val least = maxOf(half + run, centre - (first.last - quarter(first)), last.first + quarter(last) - centre)
-        val most = minOf(centre - (first.first + quarter(first)), last.last - quarter(last) - centre)
-        val reach = maxOf(nearer, least).takeIf { it <= most } ?: return null
-
-        fun arm(side: Int) =
-            BarArm(
-                BarPoint(centre + side * half, middle),
-                BarPoint(centre + side * reach, middle),
-                BarPoint(centre + side * reach, icons),
-            )
-        return BarBracket(arm(-1), arm(1))
     }
 
     // The buttons narrower alike, the first ones by a pixel more, as a row of buttons of one weight shares a shortfall,

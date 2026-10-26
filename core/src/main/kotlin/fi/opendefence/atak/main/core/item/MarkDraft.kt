@@ -121,7 +121,7 @@ data class MarkDraft(
 
         /**
          * The unit mark placed last, from this device's [recents] of an identity, newest first; null before the first.
-         * Positions keep their own list. An ORBAT unit, where the tool [picksUnits], comes back as itself, found in
+         * Positions keep their own list. An ORBAT unit, for our own side ([picksUnits]), comes back as itself, found in
          * [orbat] by its id, so placing it again moves its one mark: in its type now, at the size the ORBAT gives it.
          * Another type comes back as the [offered] favourite of its label and type, else as itself; the last
          * [equipment] where it fits, and the last [ownType].
