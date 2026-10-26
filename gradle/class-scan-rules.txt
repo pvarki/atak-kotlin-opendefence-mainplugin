@@ -235,6 +235,6 @@ class com/atakmap/comms/CotServiceRemote$OutputsChangedListener
 class com/atakmap/comms/CotServiceRemote$ConnectionListener
 class com/atakmap/comms/CotStreamListener
 
-## ATAK's device profile downloader: ODMain reads its setup through its one TAK client class instead; no exception (security review pending; main.jar 5.6.0.18)
+## ATAK's device profile downloader: ODMain reads its setup through its one TAK client class instead; no exception (security review: benjamsf, 2026-10-26; main.jar 5.6.0.18)
 class com/atakmap/net/DeviceProfileClient
 method com/atakmap/android/cot/CotMapComponent addToolProfileRequest
