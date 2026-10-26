@@ -1,22 +1,25 @@
 # ODMain wire contract
 
-What ODMain sends and accepts over TAK, for anyone building against it in any language: drone adapters, sensor
-gateways, the mission keeper. Version 1, unreleased. `:core`'s tests are the executable fixtures
-(`core/src/test/kotlin/…/item/OdmainDetailTest.kt`, `…/item/RequestTest.kt`, `…/symbol/MilSymbolTest.kt`). The
-in-ATAK API for family plugins is in `IN-ATAK.md`, and the setup an admin publishes in `setup.md`.
+What ODMain (OpenDefence Main, the ATAK plugin in this repo) sends and accepts over TAK, for anyone building against it
+in any language: drone adapters, sensor gateways, a server-side TAK client that files items into feeds. Version 1,
+unreleased. `:core`'s tests are the executable fixtures (`core/src/test/kotlin/…/item/OdmainDetailTest.kt`,
+`…/item/RequestTest.kt`, `…/symbol/MilSymbolTest.kt`). The in-ATAK API for family plugins (the other OpenDefence ATAK
+plugins) is in `IN-ATAK.md`, and the setup an admin publishes, with its ORBAT (order of battle: the operation's units),
+in `setup.md`. CoT (Cursor on Target), Data Sync feed and the other terms used here are defined in
+[the overview](../docs/00-overview.md#words-used-here).
 
 ## Rule one: standard CoT first
 
 Every item is an ordinary CoT event that plain ATAK, WinTAK and iTAK draw correctly:
 
-- the CoT `type` is the 2525C-derived type ATAK itself maps the symbol to, e.g. `a-h-G-U-C-I`;
-- points carry the APP-6D (2525D) code in `<__milicon id='…'/>`; lines and areas in `<__milsym id='…'/>`, with
+- the CoT `type` is the MIL-STD-2525C-derived type ATAK itself maps the symbol to, e.g. `a-h-G-U-C-I`;
+- points carry the APP-6D (MIL-STD-2525D) code in `<__milicon id='…'/>`; lines and areas in `<__milsym id='…'/>`, with
   `<unitmodifier code='T'>…</unitmodifier>` children for names and designations;
 - ODMain's own fields go in one `<__odmain …/>` detail. A client that does not know it loses nothing it could draw;
-- the name is the user's, or the type's, with no stamp; `<remarks>` starts with the placing date-time group
+- the name is the user's, or the type's, with no stamp; `<remarks>` starts with the placing date-time group (DTG)
   `DDHHMMMONYY` (local time, e.g. `181423OCT26`) on a line of its own, then the user's description, if any, on the
-  next line (`…/item/RemarksTest.kt`). A title that starts with `DDHHMMMONYY-`, as an older ODMain named a mark, is
-  read as that stamp and the name after it;
+  next line (`…/item/RemarksTest.kt`). A title that starts with `DDHHMMMONYY-` is read as that stamp and the name
+  after it;
 - a new item carries ATAK's own author, set once when ODMain creates it and never by an edit, as ATAK's own tools do.
   A point gets `<link relation='p-p'/>` with `uid` this device's uid, `type` its device type (ATAK's `deviceType`),
   `parent_callsign` and `production_time`, which ATAK sends on as `<link>` and `<creator>`; a line, an area or a route
@@ -33,7 +36,8 @@ Every item is an ordinary CoT event that plain ATAK, WinTAK and iTAK draw correc
 | echelon  | `00` none, `11` team, `12` squad, `13` section, `14` platoon, `15` company, `16` battalion, `17` regiment, `18` brigade                                                                        |
 | entity   | `000000` unspecified, `121100` infantry, `121102` mechanised infantry, `120500` armour, `120400` anti-armour, `130300` field artillery, `130800` mortar, `121300` reconnaissance, `121900` UAS |
 
-Finnish units follow the SML: a ryhmä (squad, two dots) is `13`, and a partio (patrol, one dot) is `12`.
+Finnish units follow SML, the Finnish military symbol reference: a ryhmä (squad, two dots) is `13`, and a partio
+(patrol, one dot) is `12`.
 
 ## What a point carries besides its type
 
@@ -77,24 +81,33 @@ Receivers ignore unknown attributes and reject the whole detail if a known one i
 by that contract's rule.
 
 `u` on a hostile, unknown or neutral mark is the unit that reported it, the report's origin: the marker popup has no
-Unit cell for these, and ODMain sets it to this device's own unit as set at placing, none while none is set. It is
-set once: an edit never changes it, Edit a copy places a new report in this device's unit, and every copy ODMain makes
-carries it on, someone else's mark too, to a role, to a feed or again after an edit, so a relay, a republish or a later
-change never makes it the relayer's. Earlier ODMain builds could stamp their own unit over a missing or unknown `u`
-when their own mark was saved after an Edit. A leader's Inbox counts reports by it, rolled up to the leader's
-sub-units; one from outside the leader's unit, with a unit the leader's ORBAT does not know, without `u`, or from the
-leader's eleventh or a later sub-unit counts under Others. It is the sender's word, as `o` is: it steers those counts
-and the Inbox's "seen by", never trust. An ORBAT id names a unit within one setup, and setups do not share them: a unit
-added in the admin pane, from a template or alone, gets a random id, `u` and eight of `0-9a-z`; Start over and Import
-keep the id of a unit whose designation path is the same in the list they replace and give every other a random one; and
-a TAK server holds one operation: a publish keeps each id that the setup the phone took from that server, or the newest
-there, has, and gives every other unit, such as one with a built-in id like `k-j1` or one from another server's setup,
-the id of the newest one's unit with the same designation path, else a random one; an admin's draft takes the ids of the
-setup in use by designation path in the same way. Only phones without a setup use the built-in ids, so their reports
-count under Others once a setup with ids of its own is in use. A setup published by an earlier ODMain keeps the ids it
-has, built-in ones too, as marks carry them: two such setups can share ids, and a report from the other's unit then
-counts as this setup's unit of that id. On a friend's mark `u` is the unit the mark belongs to, picked in the marker
-popup's Unit cell.
+Unit cell for these, and ODMain sets it to this device's own unit (My unit, the ORBAT unit the user picked) as set at
+placing, none while none is set. It is set once: an edit never changes it, Edit a copy (the marker popup's action that
+places a new mark from the one edited) places a new report in this device's unit, and every copy ODMain makes carries
+it on, someone else's mark too, to a role, to a feed or again after an edit, so a relay, a republish or a later change
+never makes it the relayer's.
+
+A leader, a user whose unit has sub-units, sees the reports counted by `u` at the top of the Inbox, rolled up to the
+leader's sub-units; one from outside the leader's unit, with a unit the leader's ORBAT does not know, without `u`, or
+from the leader's eleventh or a later sub-unit counts under Others. It is the sender's word, as `o` is: it steers those
+counts and the Inbox's "seen by" line, which names who reported a report and their unit, never trust.
+
+An ORBAT id names a unit within one setup (`setup.md`), and setups do not share them. A unit's designation path is its
+designation with those of the units above it, e.g. `1R/1J`.
+
+- A unit the admin adds in the admin pane, from a template or alone, gets a random id: `u` and eight of `0-9a-z`.
+- Start over and Import, which replace the admin's ORBAT with a built-in template or with a template file, keep the id
+  of a unit whose designation path is the same in the list they replace, and give every other a random one.
+- A TAK server holds one operation: a publish keeps each id that the setup the phone took from that server, or the
+  newest there, has, and gives every other unit, such as one with a built-in id or one from another server's setup,
+  the id of the newest one's unit with the same designation path, else a random one. An admin's draft takes the ids
+  of the setup in use by designation path in the same way.
+- The built-in ids, such as `k-j1`, are those of the built-in ORBAT (`setup.md`, What a phone does). Only phones
+  without a setup use them, so their reports count under Others once a setup with ids of its own is in use. Built-in
+  ids that a server's setup already holds stay through every publish, as marks carry them: two setups that hold them
+  can share ids, and a report from the other's unit then counts as this setup's unit of that id.
+
+On a friend's mark `u` is the unit the mark belongs to, picked in the marker popup's Unit cell.
 
 `r` (unrelated to `req`'s `r`, its topic) is set only on the copy ODMain sends straight to the phones holding an ATAK
 role, and names every role the mark went to, of `HQ`, `Team Lead`, `Forward Observer`, `RTO`, `Sniper`, `Medic` and
@@ -116,11 +129,12 @@ digits within 30 days before the copy's CoT `time` to 60 s after it; within the 
 alone and audited, without content, and the mark's age counts from its CoT `start`, else its `time`, as without `t`. A
 sender never lets `t` fall out of that window: once the mark is older, its copies carry 30 days less a minute before
 their CoT `time`, which stays valid through a relay that stamps a later CoT `time`, as TAK Server does, and reads stale
-under any stale hours (under 720 h, the most a setup may set, a minute after the send). Additive, so `v` stays `1`; a
-receiver built before it ignores it. Fixtures for a CoT `time` of 2026-10-20T10:00:00Z: `1792490400`, `1789898400` (30
-days before), `1792490460` (60 s after) and `01792490400` are accepted; an empty value, `1789898399`, `1792490461`,
-`1792490400000` (milliseconds), `-1792490400`, `+1792490400`, ` 1792490400`, `1792490400.0`, `1.79249e9`, `0x6AD73BA0`,
-non-ASCII digits and an ISO date are dropped. A mark placed at `1789812000` (31 days before) is sent as `1789898460`.
+under any stale hours (under 720 h, the most a setup may set, a minute after the send). `t` is optional and leaves `v`
+at `1`: a receiver that does not know it ignores it. Fixtures for a CoT `time` of 2026-10-20T10:00:00Z: `1792490400`,
+`1789898400` (30 days before), `1792490460` (60 s after) and `01792490400` are accepted; an empty value,
+`1789898399`, `1792490461`, `1792490400000` (milliseconds), `-1792490400`, `+1792490400`, ` 1792490400`,
+`1792490400.0`, `1.79249e9`, `0x6AD73BA0`, non-ASCII digits and an ISO date are dropped. A mark placed at
+`1789812000` (31 days before) is sent as `1789898460`.
 
 A copy ODMain sends to a role carries a CoT `stale` counted, as placing counts it, from its observation time (`t`, else
 when its copy was sent): plus the sender's stale hours at the send for a hostile, unknown or neutral mark, else a year
@@ -131,13 +145,13 @@ and their own stale hours.
 
 ## `<__odmain>`, kind `req` (request) and `ans` (answer)
 
-Specified, not built: version 1 receivers ignore `req` and `ans`, and ODMain builds them with its first request flow.
+Specified, not implemented: ODMain sends neither `req` nor `ans`, and version 1 receivers ignore both.
 
 A request asks a role to act on a mark; the role answers. A device applies an answer only to a request it sent, and
 only as a legal next state: `snt` → `rcv` → `acc` or `rej`, `acc` → `don` (`rcv` may be skipped).
 
-`req` and `ans` carry ODMain's own topics only. Until a signing service exists, an answer proves nothing about who sent
-it. A family plugin's topics travel in that plugin's own CoT detail, never in `<__odmain>`.
+`req` and `ans` carry ODMain's own topics only. They are unsigned: an answer proves nothing about who sent it. A family
+plugin's topics travel in that plugin's own CoT detail, never in `<__odmain>`.
 
 | Attribute | Kind  | Value                                                                    |
 | --------- | ----- | ------------------------------------------------------------------------ |
@@ -151,12 +165,14 @@ it. A family plugin's topics travel in that plugin's own CoT detail, never in `<
 
 ODMain reads TAK Server's feed change notice in ATAK's process, only from a configured server, as a hint: it labels
 Inbox rows with their feed, confirms this device's own feed sends, names who changed or removed my marks, and makes a
-feed on the open feed list one of this device's feeds for a day, read early, so the feed's own items may then alert as
-those of its other feeds do. It never alerts by itself: only an item arriving on the map, or a mark of mine leaving it,
-can alert, and the notice decides whether that offers a silent banner (new in a feed, or my mark changed or removed by
-another device). A forged notice can at most turn such an arrival or removal into a banner, or show my own send as
-confirmed. It never grants trust or editing, and never creates, moves or deletes anything. It is read with an
-allow-list: `<mission type='CHANGE' tool='public'>` with a name of 1 to 64 characters and nothing hidden, holding one
+feed on the open feed list (TAK Server's list of public feeds without a password,
+`/Marti/api/missions?passwordProtected=false&defaultRole=true&tool=public`) one of this device's feeds for a day, its
+history read sooner than the regular interval, so the feed's own items may then alert as those of its other feeds do. It
+never alerts by itself: only an item arriving on the map, or a mark of mine leaving it, can alert, and the notice
+decides whether that offers a silent banner (new in a feed, or my mark changed or removed by another device). A forged
+notice can at most turn such an arrival or removal into a banner, or show my own send as confirmed. It never grants
+trust or editing, and never creates, moves or deletes anything. It is read with an allow-list:
+`<mission type='CHANGE' tool='public'>` with a name of 1 to 64 characters and nothing hidden, holding one
 `<MissionChanges>` of 1 to 50 `ADD_CONTENT` or `REMOVE_CONTENT` changes of map item uids or of files. A file's change
 (`<contentResource>`, no `<contentUid>`) is skipped and never read: no file name, hash or submitter. The notice keeps
 its map item changes. `contract/feed-change/` holds the notices a receiver must accept and those it must drop whole

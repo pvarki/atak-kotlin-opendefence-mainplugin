@@ -79,11 +79,12 @@ data class PostClear(
 )
 
 /**
- * The Inbox post, contract v1 (`contract/inbox/`), as a plain extras map: the bridge, built with the first provider,
- * copies only [KEYS] or [CLEAR_KEYS] with `getStringExtra`, so `:core` never sees an Intent. A missing or malformed
- * field, an over-long value, a title or line [NetText] refuses, or a source outside the compiled table drops the whole
- * message with null; any other key is ignored. The echoed `nonce` is the exception: decoding passes it on as it came,
- * missing or wrong, for [Inbox] to refuse as forged before any quota. It never throws.
+ * The Inbox post of `contract/in-atak/inbox-v1.md`, version 1 (fixtures in `contract/inbox/`), as a plain extras map.
+ * `:app` has no receiver for it, and [SOURCES] is empty, so no plugin can post; a receiver copies only [KEYS] or
+ * [CLEAR_KEYS] with `getStringExtra`, so `:core` never sees an Intent. A missing or malformed field, an over-long value,
+ * a title or line [NetText] refuses, or a source outside the compiled table drops the whole message with null; any
+ * other key is ignored. The echoed `nonce` is the exception: decoding passes it on as it came, missing or wrong, for
+ * [Inbox] to refuse as forged before any quota. It never throws.
  */
 object InboxPost {
     const val VERSION = "1"
@@ -99,7 +100,7 @@ object InboxPost {
     /** ODMain's own requests' source: never accepted from a post. */
     const val ODMAIN = "fi.opendefence.atak.main"
 
-    /** The sources that may post, compiled in. Empty until the first provider, whose row comes with its review. */
+    /** The sources that may post, compiled in, so only a code change adds one. Empty: no source may post. */
     val SOURCES: Map<String, Source> = emptyMap()
 
     private val TTL = Regex("[0-9]{1,9}")

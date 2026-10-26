@@ -5,22 +5,25 @@ nav_order: 2
 
 # Features
 
+What ODMain does, and what is planned. The [Overview](00-overview.md#words-used-here) explains the words used here.
+
 ## Marking
 
 - **Markers on the toolbar:** one tool for every side. A slider at its top picks Friendly, Neutral, Unknown or Enemy,
   each side's APP-6 frame over its word, and it opens on Unknown every time. Pick an APP-6D symbol, tap the map. The
   admin's favourite types for that identity, up to 12, and this phone's recent marks come first. Friendly shows the
   mark's unit and owner where a contact's activity is, and brings back the friendly mark placed last; back on a contact
-  side, the contact is as it was left. Edit moves a contact only among the contact sides, and an own mark not at all.
+  side, the contact is as it was left. Edit moves a contact only among the contact sides, and a Friendly mark not at
+  all.
 - **Thumb bar:** buttons fixed to the map's bottom-left corner, within a thumb's reach, flush on ATAK's bottom bar and
   only as wide as they are, in two rows: the Inbox alone above; below, up to 2 family plugin buttons, ordered by
   provider id, each with the plugin's own icon and label, then Markers. Each is an icon over its name, and no name gets
-  smaller to fit. The bar never covers ATAK's bottom readout: where two rows cannot sit beside it, as upright in Finnish
-  with Chat and Voice on the bar, it has one row, the Inbox at its left end, beside the readout where that row fits and
-  else just above it. Upright it stays where it is over an open pane's handle and ATAK's "Network Signal Derived" line.
-  On a phone on its side, where the map is short, it never covers them or ATAK's zoom buttons either: it has one row
-  while a pane is open or where the Inbox would reach the zoom buttons. It hides while a sheet, draw mode, the pen or
-  the firing-area editor is up.
+  smaller to fit. The bar never covers ATAK's bottom readout: where two rows cannot sit beside it, as upright with
+  Finnish labels and two family plugin buttons on the bar (such as ODMatrix's Chat and ODVoice's Voice), it has one row,
+  the Inbox at its left end, beside the readout where that row fits and else just above it. Upright it stays where it is
+  over an open pane's handle and ATAK's "Network Signal Derived" line. On a phone on its side, where the map is short,
+  it never covers them or ATAK's zoom buttons either: it has one row while a pane is open or where the Inbox would reach
+  the zoom buttons. It hides while a sheet, draw mode, the pen or the firing-area editor is up.
 - **Popup:** no title while placing. The side slider sits in the header beside ✕, as tall as ✕ so each frame fits
   over its word, each word on one line, smaller where it is too long. A side change keeps the popup's top where it is,
   so the slider stays under the finger. Edit keeps its header.
@@ -43,22 +46,22 @@ nav_order: 2
 
 - **Send to…** on the radial menu and on the after-place card, with every destination in one list:
   - a Data Sync feed;
-  - your favourite destination;
+  - your unit's usual target;
   - an ATAK role, such as HQ or Medic;
   - a family plugin, such as To Element through ODMatrix.
 - **HAND TO** entries for a mark, in Send to… and on the Inbox's card, for family plugins that act on marks of that
   identity, such as fires on enemy marks.
-- **Standard CoT:** every item is standard CoT with an APP-6D code, so any TAK client draws it. New items carry ATAK's
-  own author stamp, set the way ATAK's own tools set it.
+- **Standard CoT:** every item is standard CoT with an APP-6D code, so any TAK client draws it. Items ODMain creates
+  carry ATAK's own author stamp, set the way ATAK's own tools set it.
 
 ## Reading
 
 - **Inbox** on the toolbar and the thumb bar, with a badge, showing:
   - arrivals banded by distance, close and near;
-  - Reported by your unit: a leader's fresh enemy reports by who first reported them, however they reached the phone,
-    the leader's own included: one count per sub-unit, the first 10, one for the leader's unit itself, as its HQ (1K
-    HQ), and one for others, a later sub-unit's reports among them. Each count opens its reports, each naming the person
-    who reported it and their unit;
+  - Reported by your unit, for a leader: the enemy reports that are not stale, counted by who first reported them,
+    however they reached the phone, the leader's own included: one count per sub-unit, the first 10, one for the
+    leader's unit itself, named as its HQ (`1K HQ` for company `1K`), and one for others, a later sub-unit's reports
+    among them. Each count opens its reports, each naming the person who reported it and their unit;
   - a New strip;
   - Received and All received, by original author, CASEVAC requests included;
   - For you;
@@ -97,20 +100,20 @@ nav_order: 2
   change in view there its line says so after its status: Not loaded yet (Offline · Not loaded yet), Older not shown, or
   for Direct when it began, Nothing seen before Tue 13:07. A lane kept unfolded always keeps its fold arrow. Unfolded,
   each change is one pill at its time, its symbol (its plain glyph where it has none) and short name, the name before
-  the symbol where there is room only there, and under the name, very small, who added it (By ALFA-2, By you; Merk.
-  ALFA-2, Oma merkintä), for a line, an area or a route known only from its feed's history who first added it, you
-  where this phone first added it; a small dot on a new item's symbol, a − on a removed one's, up to 2 rows a lane
-  upright and 3 on its side. Older marks that
-  crowd give up their names first, and only changes whose symbols would touch merge into a count mark: its newest item
-  that was not removed, its name where it fits, and always +4. It lists them, each with who added it on a small line of
-  its own. Lanes keep their height as they scroll and zoom. A tap on a change, or on a row of a count mark's list, opens
-  its details over Timelines: who added it, when it was observed, its MGRS and how far and which way it is from you, its
-  status, and a small picture of where it is from you, north up, a square beside the facts upright, its rings' distances
-  clear of the north mark, your dot and the item: a point as its symbol, a line or an area as itself, in its map colour,
-  or by its plain glyph where only its place is known, left out where it would measure nothing, without a position fix.
-  ODMain draws it itself: ATAK's only picture of an area, its imagery capture, reads imagery files on a background
-  thread and shows no marks. Close and go to closes Timelines, flies the map to the item and opens its card. It takes
-  the Inbox's place while open and keeps still: a change that arrives shows Update, which brings it up to now:
+  the symbol where there is room only there, and under the name, very small, who added it (By ALFA-2, By you; in
+  Finnish, Merk. ALFA-2, Oma merkintä), for a line, an area or a route known only from its feed's history who first
+  added it, you where this phone first added it; a small dot on a new item's symbol, a − on a removed one's, up to 2
+  rows a lane upright and 3 on its side. Older marks that crowd give up their names first, and only changes whose
+  symbols would touch merge into a count mark: its newest item that was not removed, its name where it fits, and always
+  +4. It lists them, each with who added it on a small line of its own. Lanes keep their height as they scroll and zoom.
+  A tap on a change, or on a row of a count mark's list, opens its details over Timelines: who added it, when it was
+  observed, its MGRS and how far and which way it is from you, its status, and a small picture of where it is from you,
+  north up, a square beside the facts upright, its rings' distances clear of the north mark, your dot and the item: a
+  point as its symbol, a line or an area as itself, in its map colour, or by its plain glyph where only its place is
+  known, left out where it would measure nothing, without a position fix. ODMain draws it itself: ATAK's only picture of
+  an area, its imagery capture, reads imagery files on a background thread and shows no marks. Close and go to closes
+  Timelines, flies the map to the item and opens its card. It takes the Inbox's place while open and keeps still: a
+  change that arrives shows Update, which brings it up to now:
   - a feed's history, read from TAK Server, read only. The reads in the background, at every start and every 2
     minutes, ask for the last day at most, and an hour after an answer too large to read. A lane reads further back,
     as far as Timeline history reaches, only as you unfold it or scroll or zoom back past what was read, once each time
@@ -122,23 +125,24 @@ nav_order: 2
     newer one that comes with them still waits for Update. The Inbox lists the last day;
   - a Direct timeline of what reached you directly, kept for 7 days across restarts and shown as far back as Timeline
     history reaches;
-  - Data Sync's own timeline, opened from a feed or a feed item, where Data Sync is loaded. Built, not yet checked on
-    a device.
+  - Data Sync's own timeline, opened from a feed or a feed item, where Data Sync is loaded.
 
 ## Setup and admin
 
-- **Admins from Deploy App:** the admins are the users Deploy App promoted, which TAK Server knows them as. ODMain
-  asks TAK Server for admins.
+- **Admins from Deploy App:** the admins are the users Deploy App promoted to admin. ODMain asks TAK Server, which
+  knows them as admins.
 - **Admin setup:** an admin sets up the operation in ODMain's admin pane and publishes it from their phone to TAK
   Server. Every phone fetches it shortly after start, when the ODMain menu opens, and when Markers
   opens if the last fetch is more than 15 minutes old. It holds:
   - the quick-select favourites per identity;
   - the ORBAT, up to 500 units;
+  - each unit's usual targets, the first its one-tap target in Send to… and the next its alternative;
   - the feeds of each unit;
   - the time after which a mark is stale: the admin picks 6 or 12 hours, 1, 2 or 7 days, and a setup from a template
     may hold any value from an hour to 30 days.
-- **My unit:** each user picks their own unit in ODMain. A new setup says so in a card on the map, which asks for the
-  unit again when the setup no longer has it.
+- **My unit:** each user picks their own unit in ODMain. When the phone takes a new setup, a card on the map says so
+  and names the user's unit in it, or who published it when someone else did before; when the new setup does not hold
+  the user's unit, the card asks them to pick it again.
 - **Feeds to follow:** the admin lists, per unit, the feeds its users should follow. Each phone checks its unit's
   feeds and, when one is missing, the Inbox says so and opens Data Sync, where the user subscribes. ODMain itself
   never subscribes.
@@ -151,6 +155,10 @@ nav_order: 2
 - **Unit from Deploy App:** Deploy App sets each user's unit.
 - **Toolbar per role:** each role gets its own toolbar from Deploy App.
 - **Drone video** on the map.
+
+## Known limitations
+
+- Opening Data Sync's own timeline from a feed or a feed item has not been tested on a device.
 
 ## Not in ODMain
 

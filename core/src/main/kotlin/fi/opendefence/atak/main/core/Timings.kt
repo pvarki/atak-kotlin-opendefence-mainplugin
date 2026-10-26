@@ -4,14 +4,16 @@ import fi.opendefence.atak.main.core.inbox.Ground
 import fi.opendefence.atak.main.core.symbol.Identity
 
 /**
- * The field test's timings, as lines told to [tell]: a kind, counts, milliseconds and the via word only, never a uid,
- * callsign, name, position, symbol or text. Nothing is shown to the user.
+ * How long placing, sending and arriving take, for measuring ODMain in the field, as lines told to [tell]: a kind,
+ * counts, milliseconds and the via word only, never a uid, callsign, name, position, symbol or text. Nothing is shown
+ * to the user.
  *
  * - **Placing.** A round starts at the toolbar or thumb bar tap that opens the marker popup ([start]), that tap its
  *   first, and counts each [tap] on ODMain's controls and the map tap that places. The round's first new mark logs
- *   `timing placed kind=enemy taps=3 ms=4200` ([placed]), its kind the side of the identity it was placed as; that
- *   mark's first send logs `timing sent kind=enemy taps=4 ms=6100 via=favourite` ([sent]) and ends the round. An [edit]
- *   before placing and [undone] end it with nothing more.
+ *   `timing placed kind=enemy taps=3 ms=4200` ([placed]), its kind `friendly` for our own side and `enemy` for any
+ *   contact side, hostile, unknown or neutral; that mark's first send logs
+ *   `timing sent kind=enemy taps=4 ms=6100 via=favourite` ([sent]) and ends the round. An [edit] before placing and
+ *   [undone] end it with nothing more.
  * - **Arriving.** The first copy of someone else's ODMain mark logs `timing arrived kind=enemy ms=850` ([arrived]): when
  *   it arrived less the CoT `time` its sender's ATAK stamped as it sent, clamped to [MIN_MS]..[MAX_MS], with `skew=1`
  *   below 0, as phone clocks differ. A flood logs at most one line a period, `dropped=n` telling how many it left out

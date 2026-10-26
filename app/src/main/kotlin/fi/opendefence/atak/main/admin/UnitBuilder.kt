@@ -15,7 +15,8 @@ import fi.opendefence.atak.main.marker.Look
 import fi.opendefence.atak.main.marker.UnitLevel
 
 /**
- * The ORBAT builder: the unit picker everyone knows, on the admin's private draft, a level at a time.
+ * The ORBAT (order of battle) builder: the same level-by-level unit list as ODMain's unit picker ([UnitLevel]), on the
+ * admin's private draft.
  * - The dashed row adds the next unit, filled like its highest-numbered sibling or from a Finnish template; its ⋯
  *   adds something else.
  * - A row with › goes in; a row without one, and the card on top, open the unit's sheet.

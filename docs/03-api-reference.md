@@ -5,11 +5,12 @@ nav_order: 4
 
 # API reference
 
-ODMain's in-ATAK API, version 1, for family plugins in the same ATAK. It is unreleased and may still change.
+ODMain's in-ATAK API, version 1, for family plugins in the same ATAK. It is unreleased and may still change. The
+[Overview](00-overview.md#words-used-here) explains the words used here.
 
-This page is a summary. The contract is `contract/IN-ATAK.md` in the ODMain repo, and `:core`'s tests are its executable
-fixtures (`HandoffApiTest`, `HandoffRegistryTest`, `MapMarkTest`, `BarApiTest`, `BarRegistryTest`). If this page and the
-contract differ, the contract wins.
+This page is a summary. The contract is [`contract/IN-ATAK.md`](../contract/IN-ATAK.md), in the same repository as
+these docs, and `:core`'s tests are its executable fixtures (`HandoffApiTest`, `HandoffRegistryTest`, `MapMarkTest`,
+`BarApiTest`, `BarRegistryTest`). If this page and the contract differ, the contract wins.
 
 ## Transport
 
@@ -26,7 +27,8 @@ Every message carries `v`, the API version, `1` to `999` in ASCII digits with no
 
 - A new optional extra keeps `v`, since receivers ignore extras they do not know.
 - A changed meaning bumps `v`.
-- ODMain accepts `v` and `v`−1 for one release train. `P.PING.result` tells you its `vmin` and `v`.
+- After a release bumps `v`, ODMain also accepts `v`−1 until its next minor version (`X.Y`). `P.PING.result` tells you
+  its `vmin` and `v`.
 
 ## Tokens
 
@@ -179,7 +181,7 @@ tinted white; you never send an image. So add your toolbar item before you offer
 | `nonce`    | yes      | ODMain's `nonce`, from the reply to your latest PING                             |
 | `key`      | yes      | your `key`, as in HANDOFF_OFFER; ODMain echoes it in every BAR_TAP               |
 
-ODMain refuses a button whose `label` or `label_fi` reads as one of ODMain's own names (Friendly, Omat, Observations,
+ODMain refuses a button whose `label` or `label_fi` reads as a name ODMain reserves (Friendly, Omat, Observations,
 Havainnot, Inbox, Saapuneet, Markers, Merkit, Enemy, Vihollinen, ODMain, OpenDefence Main), compared as `app` is; whose
 `icon` is one of ODMain's toolbar items, or one ATAK still holds no picture for 3 s after the offer; and one of a
 provider that already has a button, or when 2 are on the bar.
@@ -237,4 +239,5 @@ content; the user is not told.
 ## Coming later: Inbox posts
 
 Family plugins will put their own rows in ODMain's Inbox with `P.INBOX_POST` and `P.INBOX_CLEAR`. It is specified in
-`contract/in-atak/inbox-v1.md` but not built: ODMain opens it with its first Inbox provider.
+[`contract/in-atak/inbox-v1.md`](../contract/in-atak/inbox-v1.md) but not built: ODMain's compiled table of sources is
+empty, and ODMain registers no receiver for these messages, so it ignores them.

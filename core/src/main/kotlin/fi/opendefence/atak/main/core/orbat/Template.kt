@@ -36,7 +36,7 @@ enum class Template(
             echelon: Echelon,
         ): Orbat = of(type.entity, echelon)?.orbat ?: Orbat.lone("1${Orbat.letter(echelon)}", type.symbol(echelon))
 
-        /** What Start over offers ready-made, the hero first: the rifle company and a rifle platoon. */
+        /** What Start over offers ready-made: the rifle company, on its large first tile, and a rifle platoon. */
         val PRESETS: List<Template> = listOf(RIFLE_COMPANY, RIFLE_PLATOON)
 
         /** A start from More…, as text for this device to remember: `<type>|<size>`, which [lastStart] reads back. */

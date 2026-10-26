@@ -22,8 +22,8 @@ internal class MarkerLabels(
     private val context: Context,
 ) {
     /**
-     * What the size choice offers, smallest first: every size, as the Finnish SML draws them, a partio one dot and a
-     * ryhmä two. APP-6D has no mark for one person: an individual has none.
+     * What the size choice offers, smallest first: every size, as Finnish military symbols (the SML) draw them, a
+     * partio (patrol) one dot and a ryhmä (squad) two. APP-6D has no mark for one person: an individual has none.
      */
     val sizes: List<Echelon> = Echelon.entries
 

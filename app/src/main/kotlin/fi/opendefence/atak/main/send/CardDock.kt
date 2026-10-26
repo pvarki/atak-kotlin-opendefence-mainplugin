@@ -38,11 +38,10 @@ import fi.opendefence.atak.main.marker.MapDock
 import fi.opendefence.atak.main.marker.MarkerEngine
 
 /**
- * The card after Place, in the dock's MARK slot, where the hand-off chip was: it follows the mark placed last, shows its
- * title and description, then a small amber NOT SENT while it is not sent, or where it stands, and offers Undo · Edit ·
- * Send to…, always in that order, with the usual target last. ✕ only closes it, and never discards anything. It hides
- * while a sheet, the popup, draw mode or ATAK's radial on another mark is up. `:core`'s MarkCard decides; this draws it
- * and runs it.
+ * The card after Place, in the dock's MARK slot: it follows the mark placed last, shows its title and description,
+ * then a small amber NOT SENT while it is not sent, or where it stands, and offers Undo · Edit · Send to…, always in
+ * that order, with the usual target last. ✕ only closes it, and never discards anything. It hides while a sheet, the
+ * popup, draw mode or ATAK's radial on another mark is up. `:core`'s MarkCard decides; this draws it and runs it.
  */
 internal class CardDock(
     private val context: Context,
@@ -217,7 +216,7 @@ internal class CardDock(
         }
     }
 
-    // The chips this build runs; Put back sits on the first row.
+    // The chips whose action is set here; Put back sits on the first row instead.
     private fun offered(chip: ChipState): Boolean =
         when (chip.chip) {
             Chip.UNDO -> true

@@ -290,7 +290,7 @@ class Inbox(
     }
 
     /**
-     * A source's post from the bridge, after [InboxPost.parse], if it echoes this start's [nonce]: checked before any
+     * A source's post, after [InboxPost.parse], if it echoes this start's [nonce]: checked before any
      * quota, so a forged post takes no source's room or rate.
      */
     fun post(
@@ -305,7 +305,7 @@ class Inbox(
         id: String,
     ): Change = if (notices.remove("$source:$id") != null) Change.REMOVED else Change.IGNORED
 
-    /** A source's clear from the bridge, after [InboxPost.parseClear], if it echoes this start's [nonce]. */
+    /** A source's clear, after [InboxPost.parseClear], if it echoes this start's [nonce]. */
     fun clear(
         echoed: Echoed<PostClear>,
         nonce: String,
@@ -374,7 +374,7 @@ class Inbox(
     /** What the picture counts from: [reports] and [own], newest first. */
     fun pictured(): List<Report> = (reports() + own.values).sortedByDescending { it.since }
 
-    /** The keys of the rows listed outside Older: FROM FEEDS leaves these marks out, so each is listed once. */
+    /** The keys of the rows listed outside Older: Received leaves these marks out, so each is listed once. */
     fun listed(): Set<String> =
         reports.values
             .filter { section(it.report).let { s -> s != null && s != Section.OLDER } }

@@ -1,10 +1,12 @@
 # ODMain Inbox posts, version 1
 
-How a family plugin in the same ATAK puts a row in ODMain's Inbox: a request that needs the user, information, or
-the state of a request the user sent. Specified now; ODMain builds the receiver together with its first provider, so
-ODMain opens no entry point before then. Version 1, unreleased. `:core`'s tests are the executable fixtures
+How a family plugin (another OpenDefence ATAK plugin) in the same ATAK puts a row in ODMain's Inbox: a request that
+needs the user, information, or the state of a request the user sent. Specified, not enabled: `:core` reads and
+checks posts, but ODMain's compiled table of sources is empty, and ODMain registers no receiver for these messages and
+sends none of them. Version 1, unreleased. `:core`'s tests are the executable fixtures
 (`core/src/test/kotlin/…/inbox/InboxPostFixturesTest.kt` over `contract/inbox/accept.txt` and `reject.txt`, and
-`…/inbox/InboxPostsTest.kt`).
+`…/inbox/InboxPostsTest.kt`). ODMain (OpenDefence Main) is the ATAK plugin in this repo; provider, AtakBroadcast and the
+other terms used here are defined in [the overview](../../docs/00-overview.md#words-used-here).
 
 ODMain shows a provider's row and hands control back on a tap. Everything else is the provider's: its sheet, its
 words, its states, its wire format and its audience. ODMain holds none of a provider's vocabulary, stores no post and
@@ -41,7 +43,8 @@ so a provider takes it only as a cue, as it takes a DISCOVER.
 | `nonce`  | yes        | ODMain's `nonce`, from the reply to the provider's own PING (`IN-ATAK.md`, Trust)      |
 
 Text, in `title` and `line`: no `|`, control, format, surrogate, line or paragraph separator, private-use, unassigned
-or blank-drawing character, at most 2 combining marks in a row and none first, and not blank (ODMain's NetText).
+or blank-drawing character, at most 2 combining marks in a row and none first, and not blank (the text rule of
+`IN-ATAK.md`, Grammars).
 
 A row is named `source:id`, so two sources never collide. A post with a key ODMain holds replaces that row in place;
 a change of `kind` or `state` makes it unread once.
@@ -58,9 +61,9 @@ that is not its own. A missing `target` means OPEN without a fly.
 
 ## An action on a mark
 
-The Inbox's map card offers one family plugin's action on an enemy mark through the hand-off of `IN-ATAK.md`: the
-offers that take the mark, the same chip and chooser, the same `P.HANDOFF`. There is no separate Inbox message for
-it, and ODMain never sends an action string taken from a post.
+The Inbox's map card offers one family plugin's action on an enemy mark through the hand-off of `IN-ATAK.md`: the offers
+that take the mark, the same chip and chooser (`IN-ATAK.md`, The chooser and its target block), the same `P.HANDOFF`.
+There is no separate Inbox message for it, and ODMain never sends an action string taken from a post.
 
 ## What ODMain does
 

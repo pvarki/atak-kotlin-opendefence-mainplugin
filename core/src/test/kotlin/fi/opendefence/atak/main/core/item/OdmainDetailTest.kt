@@ -10,6 +10,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 
+/** Fixtures for the `<__odmain>` detail in the wire contract, `contract/README.md`. */
 class OdmainDetailTest {
     private val full = Observation(count = 12, activity = Activity.DIGGING_IN, heading = 270, owner = "OMEGA", unit = "coy2-p1")
 

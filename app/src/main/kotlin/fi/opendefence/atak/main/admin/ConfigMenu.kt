@@ -51,7 +51,7 @@ import java.util.Locale
 internal class ConfigMenu(
     private val context: Context,
     ui: IHostUIService?,
-    /** Whether draw mode, the pen, the fire editor or a sheet has the screen: Back is theirs then. */
+    /** Whether draw mode, the pen, the firing-area editor or a sheet has the screen: Back is theirs then. */
     busy: () -> Boolean,
     private val engine: MarkerEngine,
     private val settings: Settings,

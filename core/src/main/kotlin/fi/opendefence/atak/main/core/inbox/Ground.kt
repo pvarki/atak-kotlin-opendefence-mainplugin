@@ -5,8 +5,8 @@ import fi.opendefence.atak.main.core.symbol.Graphic
 import fi.opendefence.atak.main.core.symbol.Identity
 
 /**
- * A Friendly item on the map, copied by `:app`: the ORBAT [unit] its `__odmain` `u` files it under, its [shape], and
- * whether it is an area of operations.
+ * A Friendly item on the map, copied by `:app`: the ORBAT (order of battle) [unit] its `__odmain` `u` files it under,
+ * its [shape], and whether it is an area of operations.
  */
 data class Friendly(
     val unit: String,

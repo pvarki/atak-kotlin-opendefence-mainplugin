@@ -83,11 +83,17 @@ internal data class Mark(
     val owner: String? = null,
     /** The ORBAT unit it belongs to: its id. */
     val unit: String? = null,
-    /** Set for a plain coloured point in place of the APP-6D symbol, e.g. a unit's own purple peitepiste. */
+    /** Set for a plain coloured point in place of the APP-6D symbol, e.g. a unit's own purple cover point (peitepiste). */
     val colour: Int? = null,
-    /** What it is doing (quick SALUTE), when the user said; otherwise a swipe's speed says moving or stationary. */
+    /**
+     * What it is doing, the Activity of a SALUTE report (size, activity, location, unit, time, equipment), when the
+     * user said; otherwise a swipe's speed says moving or stationary.
+     */
     val activity: Activity? = null,
-    /** Its CoT remarks: its placing DTG, then its description ([Remarks.sent]); empty clears an edited mark's. */
+    /**
+     * Its CoT remarks: its placing DTG (date-time group), then its description ([Remarks.sent]); empty clears an edited
+     * mark's.
+     */
     val remarks: String,
     /** When it was placed, epoch milliseconds, the instant of its DTG; null for an edit, which keeps the mark's own. */
     val placed: Long? = null,
@@ -134,7 +140,10 @@ internal class MarkerEngine(
     /** The chips and cards at the bottom of the map. */
     val dock = MapDock(context, look)
 
-    /** The field test's timings, on the monotonic clock: counts and milliseconds only. */
+    /**
+     * The field timings ([Timings]) of placing, sending and receiving marks, on the monotonic clock: counts and
+     * milliseconds only.
+     */
     val timings = Timings({ SystemClock.elapsedRealtime() }, log::info)
 
     private var settings: Settings? = null
@@ -228,7 +237,7 @@ internal class MarkerEngine(
         OdmainDetail.encode(observation).forEach { (k, v) -> drawing.setMetaString(MetaKeys.ODMAIN + k, v) }
         drawing.setMetaString(MetaKeys.PLACED, OdmainDetail.encodePlaced(shape.placed))
         ATAKUtilities.setAuthorInformation(drawing) // this device, as ATAK's own drawing tools stamp a new shape
-        // ponytail: ATAK draws the APP-6D graphic on its next camera move, here and on receivers; until then the outline.
+        // ATAK draws the APP-6D graphic on its next camera move, here and on receivers; until then, the outline.
         val event = CotEventFactory.createCotEvent(drawing)
         onSent?.invoke(shape.uid)
         CotMapComponent.getInternalDispatcher().dispatch(event)
@@ -238,7 +247,7 @@ internal class MarkerEngine(
 
     /**
      * Puts [points] on this map only as a real ATAK route named [name], with its CoT [remarks]: ATAK draws, edits,
-     * shares and navigates it as its own. On foot, as infantry moves; a user can change that in ATAK.
+     * shares and navigates it as its own. On foot, as soldiers move; a user can change that in ATAK.
      */
     fun placeRoute(
         points: List<GeoPoint>,
@@ -553,8 +562,8 @@ internal class MarkerEngine(
         return BitmapDrawable(context.resources, bitmap)
     }
 
-    // [mark] as CoT; [authored] adds this device as its author. An edit keeps the mark's placing time: none on a mark
-    // placed before ODMain set one.
+    // [mark] as CoT; [authored] adds this device as its author. An edit keeps the mark's placing time, or has none when
+    // the mark carries none.
     private fun event(
         mark: Mark,
         at: GeoPoint,

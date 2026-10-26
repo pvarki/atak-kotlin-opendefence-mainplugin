@@ -1,10 +1,12 @@
 # ODMain setup text
 
-What an admin publishes to every phone of the operation, and what template files hold: the ORBAT, each side's
+What an admin publishes to every phone of the operation that runs ODMain (OpenDefence Main, the ATAK plugin in this
+repo), and what template files hold: the ORBAT (order of battle: the operation's units and how they nest), each side's
 favourites, the stale hours, each unit's usual targets and the feeds each unit follows. Version 1, unreleased. `:core`'s
 tests are the executable fixtures (`core/src/test/kotlin/…/config/SetupTest.kt`, `…/config/SetupBundleTest.kt`,
-`…/config/InboxTest.kt`, `…/orbat/OrbatTest.kt`, `…/palette/PaletteTest.kt`, `…/send/TargetTest.kt`,
-`…/send/FollowTest.kt`).
+`…/config/SetupInboxTest.kt`, `…/orbat/OrbatTest.kt`, `…/palette/PaletteTest.kt`, `…/send/TargetTest.kt`,
+`…/send/FollowTest.kt`). TAK Server, Data Sync feed and the other terms used here are defined in
+[the overview](../docs/00-overview.md#words-used-here).
 
 ## Where it lives
 
@@ -48,10 +50,15 @@ After the meta line come the sections, each a key on a line of its own and then 
 | `odmain_feeds`            | no       | `<unit id or *>\|<feed name>`, up to 64                                    |
 
 - A unit's `id` is `[A-Za-z0-9._-]{1,32}`, its designation a label without `/`, its code a friendly land unit ODMain
-  draws (`README.md`), and its parent a unit listed before it, or empty for the top.
+  draws ([the wire contract's land unit codes](README.md#land-unit-codes-marker-palette)), and its parent a unit listed
+  before it, or empty for the top.
 - A favourite's code has its section's identity, and its label is a label.
-- `*` is every unit. A role is one of ATAK's roles that Send to… records; a feed name is one Send to… accepts. No two
-  feeds to follow fold alike, and none looks like a usual target's feed without being it.
+- `*` is every unit. A role is one of ATAK's roles that Send to… records; a feed name is one Send to… accepts.
+- A unit's usual targets are its `odmain_send_to` lines: the first is its one-tap target in Send to…, the next its
+  alternative. A unit without lines takes its nearest parent's, else those of `*`.
+- No two feeds to follow fold alike, and none looks like a usual target's feed without being it. Two names fold alike
+  when they are equal after dropping spaces and hidden characters, taking each Cyrillic, Greek, fullwidth or letterlike
+  letter drawn like a Latin one as that letter, and case-folding (`core/src/main/kotlin/…/item/NetText.kt`, `fold`).
 - Every unit id in `odmain_send_to` and `odmain_feeds` is in the ORBAT.
 
 ## What a phone does
@@ -61,12 +68,14 @@ After the meta line come the sections, each a key on a line of its own and then 
 - It takes a published setup only with a meta line, and only when its version is the accepted one's or newer, and at
   most 1000 ahead of it. Of one version, every phone picks the same: the later publish, then the publisher, the setup
   id and the checksum decide. A phone's first setup may carry any version.
-- Until it takes one, a phone uses the built-in setup: the Finnish rifle company and the built-in favourites.
+- Until it takes one, a phone uses the built-in setup: the built-in favourites and the built-in ORBAT, one Finnish
+  rifle company (jääkärikomppania), `1K` with id `k`, and its platoons and squads, such as the rifle platoon `1J` with
+  id `k-j1` (`core/src/main/kotlin/…/orbat/Orbat.kt`, `FINNISH_RIFLE_COMPANY`).
 
 ## Compatibility
 
-A new key goes after the others and is written only when it holds something, so a setup without it reads as before,
-checksum and all. An ODMain that does not know a key refuses the whole setup and keeps the one it has: it never
-applies part of a setup. So an admin's first publish with a new key leaves phones with an older ODMain on their old
-setup, and the admin pane says so (`odmain_feeds`). The format digit changes only when a key or a line changes its
-meaning.
+A new key goes after the others and is written only when it holds something, so a setup that does not use it is
+written, checksum and all, as by an ODMain that does not know the key. An ODMain that does not know a key refuses the
+whole setup and keeps the one it has: it never applies part of a setup. So an admin's first publish with a new key
+leaves phones whose ODMain does not know it on their old setup; before the first publish with `odmain_feeds`, the
+admin pane warns of this. The format digit changes only when a key or a line changes its meaning.

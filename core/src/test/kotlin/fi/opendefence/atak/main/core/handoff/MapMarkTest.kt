@@ -15,6 +15,7 @@ private val NONCE = "5a".repeat(16)
 
 private fun HandoffRegistry.offer(offer: Offer) = offer(offer, NONCE)
 
+/** Fixtures for the map items and snapshots of the in-ATAK API, the contract in `contract/IN-ATAK.md`. */
 class MapMarkTest {
     private val registry = HandoffRegistry({ 0L }, { "0".repeat(32) }, NONCE)
 

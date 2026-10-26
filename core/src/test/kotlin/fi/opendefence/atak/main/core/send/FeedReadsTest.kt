@@ -13,7 +13,7 @@ class FeedReadsTest {
     private val recon = "e2a7764e-4be7-464f-b3d6-2793e85e3ca0"
     private val readOnlyRole = "MISSION_READONLY_SUBSCRIBER"
 
-    // The open feed list the local TAK 5.8 gave, as FeedAnswers reads it.
+    // An open feed list from TAK Server 5.8, as FeedAnswers in `:app` reads it.
     private val listed =
         listOf(
             FeedFacts("ODMAIN-PROBE-20261018T080841Z", probe, "public", false),
@@ -139,7 +139,7 @@ class FeedReadsTest {
     }
 
     @Test
-    fun `T5 finds this device among the subscribers exactly, and refuses a list not as TAK writes it`() {
+    fun `the subscriber list finds this device exactly, and refuses a list not as TAK writes it`() {
         val subscribers = listOf("ODMAINADM-probe", "ODMAINB-probe", "ODMAINC-probe")
         assertEquals(true, FeedSubscribers.has(subscribers, 3, "ODMAINB-probe"))
         assertEquals(false, FeedSubscribers.has(subscribers, 3, "odmainb-probe"), "as TAK compares")

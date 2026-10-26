@@ -6,8 +6,7 @@ import fi.opendefence.atak.main.core.orbat.OrbatUnit
 /**
  * Which of my sub-units each report lies near, by place only, for its row's 'near 3J' in my unit's area: inside a
  * Friendly area of operations drawn for a sub-unit; else the sub-unit with a Friendly mark nearest to it within
- * [MARK_REACH]; else none, whoever reported it. Unit boundaries, once ODMain has them, will come first. The picture on
- * top counts by who reported, not by place: [Origins].
+ * [MARK_REACH]; else none, whoever reported it. The picture on top counts by who reported, not by place: [Origins].
  */
 object Sectors {
     const val MARK_REACH = 3_000.0
@@ -16,7 +15,7 @@ object Sectors {
      * The sub-unit id of each of [reports] that the picture counts ([Origins.counts]), by key; one near none is left
      * out. Empty unless my unit [myUnitId] was set explicitly and has sub-units. [areasByChild] and [marksByChild] hold,
      * by sub-unit id, the Friendly areas and marks of that sub-unit and the units under it; those of a unit gone from
-     * the ORBAT are passed over.
+     * the ORBAT (order of battle) are passed over.
      */
     fun near(
         reports: List<Report>,

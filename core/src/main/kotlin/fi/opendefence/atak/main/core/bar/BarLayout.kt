@@ -34,7 +34,7 @@ data class BarParts(
 /**
  * Where the thumb bar and the cards above it go on the map, in px. The bar sits at the map's left edge, [bottom] above
  * its bottom edge, its bottom row [width] wide; the cards' column is centred, [cards] above it. With no bar, the cards
- * keep the place they had before it.
+ * sit [BarLayout.CARDS_DP] dp above the map's bottom edge.
  */
 data class BarPlace(
     /** From the map's bottom edge to the bar's: 0, flush, unless ATAK keeps something there that the bar would cover. */
@@ -72,7 +72,7 @@ data class BarPlace(
  * reach into the zoom buttons it is given above it, as on a map the phone on its side makes short: a tap there would
  * zoom the map. The cards keep their centred place, and lift above a row of the bar only when they would overlap it.
  *
- * Measured on a phone profile (1080 × 2340, 450 dpi, font 1.15) and an emulator (1080 × 2400, 420 dpi):
+ * Measured on two screens, 1080 × 2340 at 450 dpi with font scale 1.15, and 1080 × 2400 at 420 dpi:
  * - ATAK's self box in the corner, `bottom_right` (ATAK's default), is 58 dp tall with its 4 lines, and with an MGRS
  *   position and a short callsign 118 dp wide, its margin included;
  * - in `bottom_bar` and `none`, the self box is off the map, which ends above ATAK's bottom bar; ATAK's server icon
@@ -90,7 +90,7 @@ object BarLayout {
     /** The band at the top of the map that ATAK's toolbar takes. */
     const val TOOLBAR_DP = 72
 
-    /** Where the cards' column sits with no bar in its way: above the scale bar and the self box, as before the bar. */
+    /** Where the cards' column sits with no bar in its way: above the scale bar and the self box. */
     const val CARDS_DP = 96
 
     /** Between the bar's edge and its buttons. */

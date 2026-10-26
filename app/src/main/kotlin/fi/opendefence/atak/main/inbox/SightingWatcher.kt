@@ -72,7 +72,7 @@ import com.atakmap.android.maps.Shape as MapShape
 internal class SightingWatcher(
     private val settings: Settings,
     private val log: PluginLog,
-    /** The field timings: told of the first copy of each ODMain mark someone else sent. */
+    /** The logged timings ([Timings]): told of the first copy of each ODMain mark someone else sent. */
     private val timings: Timings,
     /**
      * What TAK's change notices last said about each item: which feed it came through, a display hint. The watcher adds

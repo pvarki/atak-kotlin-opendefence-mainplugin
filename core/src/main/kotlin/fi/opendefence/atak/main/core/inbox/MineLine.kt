@@ -12,7 +12,7 @@ enum class MineLine {
     /** It changed, the feed not shown. */
     CHANGED,
 
-    /** Removed here only, its role phones keep it. */
+    /** Removed here only: the phones of the roles it was sent to keep it. */
     HERE_ONLY,
 
     /** The feed's owner removed it. */

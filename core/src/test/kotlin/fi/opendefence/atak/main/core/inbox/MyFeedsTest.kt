@@ -289,7 +289,7 @@ class MyFeedsTest {
         feeds.history(recon, FeedRead(ReadOutcome.NO_ANSWER), FeedPoll.DAY_S, null, now, wall)
         feeds.history(recon, FeedRead(ReadOutcome.NO_ANSWER), FeedPoll.DAY_S, null, now + 1, wall)
         feeds.history(recon, FeedRead(ReadOutcome.NO_ANSWER), FeedPoll.DAY_S, null, now + 2, wall)
-        assertEquals(FeedPoll.DAY_S, feeds.secago(recon, now + 3), "a day, as before")
+        assertEquals(FeedPoll.DAY_S, feeds.secago(recon, now + 3), "still a day")
         feeds.history(recon, page(), FeedPoll.DAY_S, null, now + 3, wall)
         assertEquals(61L, feeds.secago(recon, now + 4))
     }

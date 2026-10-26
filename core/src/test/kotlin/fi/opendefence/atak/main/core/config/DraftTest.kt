@@ -106,7 +106,7 @@ class DraftTest {
     }
 
     @Test
-    fun `a setup id an older ODMain wrote in the header is read past and not written again`() {
+    fun `a setup id in the header's third column is read past and not written again`() {
         val body = draft.edit(state("2K")).format().substringAfter('\n')
         val old = Draft.parse("1|5|ab12cd34|s\n$body")!!
         assertTrue(old.synced)
@@ -154,7 +154,7 @@ class DraftTest {
     }
 
     @Test
-    fun `a draft from before the in-use mark follows once it matches the list in use`() {
+    fun `a draft with a three-column header follows once it matches the list in use`() {
         val body = draft.edit(state("2K")).format().substringAfter('\n')
         val stale = Draft.parse("1|5|ab12cd34\n$body")!!
         assertSame(stale, stale.follow(state("3K")), "it may hold changes of its own")

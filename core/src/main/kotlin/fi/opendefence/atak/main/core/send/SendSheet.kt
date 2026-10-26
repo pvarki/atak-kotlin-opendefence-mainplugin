@@ -45,7 +45,8 @@ data class SheetRow(
 
 /**
  * Send to…'s targets: the usual row with its [alternative], and for its selectors every feed (the admin's for my unit,
- * then the rest) and every role, the usual one too. The family plugins' rows are the hand-off seam's own.
+ * then the rest) and every role, the usual one too. Family plugins' rows come from the in-ATAK API's hand-off registry
+ * (`contract/IN-ATAK.md`), not from here.
  */
 data class SendSheet(
     val feeds: List<SheetRow>,

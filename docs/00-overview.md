@@ -6,7 +6,7 @@ permalink: /
 
 # OpenDefence Main
 
-ODMain is an ATAK plugin that makes ATAK fast for infantry, and the host that the other OpenDefence plugins plug
+ODMain is an ATAK plugin that makes ATAK fast for soldiers, and the host that the other OpenDefence plugins plug
 into.
 
 > **Status:** in development. Nothing here is released yet, and API version 1 may still change.
@@ -19,7 +19,7 @@ under stress, that is too slow.
 
 ## What ODMain does
 
-ODMain is a total conversion: it replaces the stock ATAK tools an infantry unit uses with a few tools that do the
+ODMain is a total conversion: it replaces the stock ATAK tools a unit's soldiers use with a few tools that do the
 common things in two or three taps.
 
 - **Mark:** pick an APP-6 symbol from a palette, tap the map.
@@ -58,9 +58,9 @@ flowchart LR
 
 OpenDefence builds one plugin per backend: chat and calls are ODMatrix, voice is ODVoice. ODMain holds every feature
 that needs no backend of its own. The other plugins, the **family**, can plug into ODMain instead of adding their own
-buttons. ODMatrix is built this way (unreleased):
+buttons:
 
-1. A family plugin **offers** an action, such as "To Element".
+1. A family plugin **offers** an action, such as ODMatrix's "To Element", which shares the item into a Matrix chat.
 2. ODMain shows the offer where the user already is: as a row in **Send to…**, or as a **HAND TO** entry for a mark, in
    Send to… and on the Inbox's card.
 3. The user taps it, and ODMain **hands over** the item as the user saw it. Everything after that is the plugin's:
@@ -90,7 +90,7 @@ works with no family plugin installed.
 
 ## Next
 
-- [Features](01-features.md): what ODMain does today, and what is planned.
+- [Features](01-features.md): what ODMain does, and what is planned.
 - [Integration guide](02-integration-guide.md): add your plugin to Send to… in five steps.
 - [API reference](03-api-reference.md): every message and extra of the in-ATAK API, version 1.
 
@@ -107,3 +107,13 @@ works with no family plugin installed.
 | Family plugin  | Another OpenDefence ATAK plugin, such as ODMatrix, that can plug into ODMain.         |
 | Provider       | A family plugin that offers an action in ODMain.                                      |
 | AtakBroadcast  | ATAK's broadcast bus inside its own process. Plugins in ATAK talk over it.            |
+| ORBAT          | Order of battle: the operation's units, as the admin sets them up in ODMain.          |
+| My unit        | The ORBAT unit a user picks as their own in ODMain.                                   |
+| Leader         | A user whose My unit has sub-units in the ORBAT.                                      |
+| Side           | Friendly, our own side's units, or a contact side: Neutral, Unknown or Enemy.         |
+| Contact        | A mark of a contact side: something observed, not one of our own units.               |
+| TAK contact    | Another TAK user as ATAK shows them, with their callsign and position.                |
+| Stale          | Of a mark: older than the setup's stale time, 24 hours unless the admin sets another. |
+| Usual target   | A unit's one-tap Send to… destination, a feed or a role, set by the admin per unit.   |
+| MGRS           | Military Grid Reference System: a position as a grid reference.                       |
+| CASEVAC        | Casualty evacuation; a CASEVAC request asks for one.                                  |

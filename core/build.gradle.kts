@@ -27,7 +27,7 @@ dependencies {
     probe.compileOnlyConfigurationName(libs.kotlin.stdlib)
 }
 
-// The tests read the contract's fixtures, so a change to them runs the tests again. They run in one locale, so a
+// The tests read the fixtures in contract/, so a change to them runs the tests again. They run in one locale, so a
 // machine whose own writes other digits (fa-IR, ar-EG) fails none of them falsely.
 tasks.test {
     inputs.dir(rootProject.file("contract/inbox"))

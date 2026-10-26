@@ -123,7 +123,7 @@ repos:
         entry: "SDK files and documents, keystores, jars, class files, APKs, native code and local.properties must not be committed"
         files: '\.(?i:jar|aar|apk|aab|dex|class|so|jks|keystore|p12|pfx|pdf|odt|zip)$|(^|/)(android_keystore|mapping\.txt|proguard-release-keep\.txt|preferences\.txt|broadcastlist\.txt|dependencies\.txt|local\.properties|android-formatting\.(xml|prefs))$'
         exclude: '^gradle/wrapper/gradle-wrapper\.jar$'
-      # This is a Kotlin template: Java sources would escape kotlin-forbidden-apis.
+      # Java sources would escape kotlin-forbidden-apis.
       - id: no-java-sources
         name: Sources are Kotlin only
         language: fail
@@ -174,8 +174,10 @@ repos:
         stages: [pre-commit]
         entry: 'actions/(upload-artifact|cache)(/[\w-]+)?@|gradle/actions/setup-gradle@|^\s*cache:|pull_request_target|workflow_run|secrets:\s*inherit|write-all|--scan\b|^\s*image:(?!\s*\S+@sha256:[0-9a-f]{64})'
         files: '^\.github/(workflows|actions)/'
-      # ODMain stays publishable: fire procedures belong to a provider plugin behind the hand-off (contract/IN-ATAK.md).
-      # Direct-fire basics that are public APP-6D or SALUTE (firing areas, Support by fire, Firing) are not matched.
+      # ODMain is published openly, and NATO's fire-support procedures (AArtyP-01, STANAG 2934) are restricted: fire
+      # procedures belong to a provider plugin behind the hand-off (contract/IN-ATAK.md).
+      # Direct-fire basics that are public APP-6D symbols or SALUTE report terms (firing areas, Support by fire, Firing)
+      # are not matched.
       # Identifier spellings count: requestFire, fire_mission, FDCs, fdcLink, toFdc.
       - id: no-fires-terms
         name: ODMain names no fire procedures

@@ -30,7 +30,7 @@ data class Sighting(
     val count: Int? = null,
     val echelon: Echelon? = null,
     val activity: Activity? = null,
-    /** The ORBAT unit of who reported it: a validated `__odmain` `u`. */
+    /** The ORBAT (order of battle) unit of who reported it: a validated `__odmain` `u`. */
     val reporterUnit: String? = null,
     /** Its title on the map, raw. */
     val title: String? = null,

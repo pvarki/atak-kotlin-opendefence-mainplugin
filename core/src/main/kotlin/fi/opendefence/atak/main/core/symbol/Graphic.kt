@@ -95,15 +95,16 @@ enum class Graphic(
     /** Whether it is drawn in a colour the user picks, e.g. one patrol's route apart from another's. */
     val coloured: Boolean get() = this == PATROL_LINE
 
-    /** Whether it is for the unit's own use, such as a peitepiste: a purple point, not an APP-6D symbol. */
+    /** Whether it is for the unit's own use, such as a cover point (peitepiste): a purple point, not APP-6D. */
     val internal: Boolean get() = this == COVER_POINT
 
     /** Which kind offers it. */
     val catalogue: Catalogue get() = group.catalogue
 
     /**
-     * Whether only our own side places it: a Y-piste, a peitepiste and a route to navigate are ours by nature. The
-     * rest also marks what the enemy, an unknown or a neutral side has: their positions, obstacles and movement.
+     * Whether only our own side places it: a gathering point (Y-piste), a cover point (peitepiste) and a route to
+     * navigate are ours by nature. The rest also marks what the enemy, an unknown or a neutral side has: their
+     * positions, obstacles and movement.
      */
     val ownOnly: Boolean get() = this == GATHERING_POINT || this == COVER_POINT || this == ROUTE
 

@@ -19,8 +19,8 @@ data class Picture(
     /** My unit: its own cell holds what it reported itself, through none of its sub-units. */
     val mine: OrbatUnit,
     /**
-     * One cell per direct sub-unit in ORBAT order, the first [MAX_SUB_UNITS] only, so a battalion stays readable; then
-     * my unit's, then Others.
+     * One cell per direct sub-unit in the order of the ORBAT (order of battle), the first [MAX_SUB_UNITS] only, so a
+     * battalion stays readable; then my unit's, then Others.
      */
     val cells: List<Cell>,
     /** Each counted report's cell, by key: a sub-unit's id, my unit's, or null for Others. */

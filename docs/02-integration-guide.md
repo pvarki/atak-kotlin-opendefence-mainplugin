@@ -6,8 +6,8 @@ nav_order: 3
 # Integration guide
 
 Add your plugin to ODMain's Send to… menu. In five steps you build a **provider**: a plugin that offers one
-destination, takes the item when the user taps it, and reports back. ODMatrix's "To Element" is built this way
-(unreleased), and the code below follows it.
+destination, takes the item when the user taps it, and reports back, as ODMatrix's "To Element" does to share an item
+into a Matrix chat.
 
 ## Before you start
 
@@ -172,8 +172,8 @@ private fun offer() {
 }
 ```
 
-`symbol` and `ids` are required even with `where=send`: an older ODMain that does not know `where` shows the offer as
-a HAND TO entry for the marks of `ids` instead.
+`symbol` and `ids` are required even with `where=send`: an ODMain that does not know `where` ignores it, as it ignores
+any extra it does not know, and shows the offer as a HAND TO entry for the marks of `ids` instead.
 
 ## Step 4: Take the hand-off
 
@@ -218,8 +218,8 @@ fun stop() {
 }
 ```
 
-> **Tip:** keep the message checks in plain Kotlin, outside the Android code, and unit-test them. ODMatrix keeps them
-> in its `:core` and passes `intent::getStringExtra` in.
+> **Tip:** keep the message checks in plain Kotlin, outside the Android code, and pass `intent::getStringExtra` in, so
+> that plain unit tests can run them.
 
 ## Rules for every provider
 
@@ -243,7 +243,9 @@ An offer without `where` is a HAND TO entry, in Send to… and on the Inbox's ca
 is in `ids`, such as `h` for hostile.
 It suits an action that starts a task about a mark, rather than a share. Its sheet has stricter rules:
 
-- show the snapshot's target block first, in the same layout and words as ODMain's chooser, and act on the snapshot;
+- show the snapshot's target block first, as ODMain's chooser shows it: the mark's symbol, its name, who added it, how
+  long ago it was seen and its MGRS ([the contract](../contract/IN-ATAK.md#the-chooser-and-its-target-block) has the
+  details); and act on the snapshot;
 - if the live mark has moved more than 50 m since the tap, make the user choose between the two positions;
 - block Send while the mark is gone, or while its identity is no longer one you take;
 - put Send on the right and make it strong, ignore its taps for the first 500 ms, disable it at the first tap, and

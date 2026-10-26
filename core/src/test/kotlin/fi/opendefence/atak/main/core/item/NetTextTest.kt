@@ -44,7 +44,7 @@ class NetTextTest {
     }
 
     @Test
-    fun `the probe cases are refused`() {
+    fun `separators, mark stacks and characters that draw wrongly or not at all are refused`() {
         listOf(
             "T-72${c(0x2028)}by CP-1", // line separator
             "A${c(0x2029)}B", // paragraph separator

@@ -54,11 +54,11 @@ import fi.opendefence.atak.main.core.symbol.countOf
 import java.util.Locale
 
 /**
- * The marker popup, like symbols.army but simpler: the side slider, Friendly, Neutral, Unknown and Enemy; the name
- * above the marker; the marker in the middle (tap it for favourites or search), its size mark above it, modifiers left,
- * equipment right, state below; then Cancel, MGRS and Place. Only what fits the symbol is shown. It opens on Unknown,
- * on the type placed last there, if there is one. Place goes to draw mode, or straight onto a typed MGRS. [editing]
- * opens it on a mark of mine instead, with Save.
+ * The marker popup: the side slider, Friendly, Neutral, Unknown and Enemy; the name above the marker; the marker in the
+ * middle (tap it for favourites or search), its size mark above it, modifiers left, equipment right, state below; then
+ * Cancel, MGRS and Place. Only what fits the symbol is shown. It opens on Unknown, on the type placed last there, if
+ * there is one. Place goes to draw mode, or straight onto a typed MGRS. [editing] opens it on a mark of mine instead,
+ * with Save.
  */
 internal class MarkerPopup(
     private val tool: MarkerTool,
@@ -110,7 +110,8 @@ internal class MarkerPopup(
     private var graphicStatus = Status.PRESENT
     private var sight = true
 
-    // Quick SALUTE for someone else's unit: what it is doing, if the user says; one tap, and optional.
+    // The Activity of a SALUTE report (size, activity, location, unit, time, equipment) for someone else's unit: what it
+    // is doing, if the user says; one tap, and optional.
     private var activity: Activity? = null
     private var colour = PATROL_COLOURS.first() // a patrol line's
 
@@ -864,7 +865,10 @@ internal class MarkerPopup(
             typed != null
         }
 
-    /** A sheet with one field, Cancel and OK; [accept] says whether the text is good enough to close it. */
+    /**
+     * Place: the mark goes on the map at the typed MGRS, or where draw mode puts it, and its type into this side's
+     * recents; a kind with a catalogue goes to [placeGraphic]. A name that cannot be used stops it.
+     */
     private fun place() {
         val name = nameField.text.toString().trim()
         if (name.isNotEmpty() && !isMarkName(name)) return toast(R.string.bad_name)
@@ -902,8 +906,8 @@ internal class MarkerPopup(
 
     /**
      * A point by a tap or MGRS, a line or an area with the pen; a route as ATAK's own. Then a post's view all round, or
-     * a fighting or firing position's firing area, and a fighting position's Y-piste; after a halt or a rest, its
-     * units' fighting positions. Everything one placement puts on the map is one set.
+     * a fighting or firing position's firing area, and a fighting position's Y-piste (gathering point); after a halt or a
+     * rest, its units' fighting positions. Everything one placement puts on the map is one set.
      */
     private fun placeGraphic(name: String?) {
         val item = graphic
@@ -916,7 +920,8 @@ internal class MarkerPopup(
         val own = own()
         val ink = ink(item)
         if (item.geometry == Geometry.POINT && symbol != null) {
-            val spot = if (item.internal) PURPLE else null // a peitepiste: for the unit itself, plainly not a symbol
+            // A cover point (peitepiste): for the unit itself, plainly not a symbol.
+            val spot = if (item.internal) PURPLE else null
             val mark =
                 Mark(
                     symbol,

@@ -17,13 +17,13 @@ import fi.opendefence.atak.main.marker.MapDock
 import fi.opendefence.atak.main.marker.MarkerEngine
 
 /**
- * ODMain's thumb bar: ODMain's tools within a thumb's reach, as a modern app's bottom bar rather than
- * in ATAK's toolbar style, each an icon over its name. It is on the map at all times, except while draw mode, the pen,
- * the fire editor or a sheet has the screen ([busy]). Each button does what its toolbar button does, and the one whose
- * tool is open on the map shows in the accent colour. The Inbox is alone on the top row, on a see-through tile and a
- * little smaller ([INBOX]); the bottom row starts with the family plugins' buttons ([providers]), then ODMain's own.
- * Where the bar cannot sit flush, the Inbox joins the bottom row's left end, at its size. The dock places it; it reads
- * nothing and sends nothing.
+ * ODMain's thumb bar: ODMain's tools within a thumb's reach, as a modern app's bottom bar rather than in ATAK's toolbar
+ * style, each an icon over its name. It is on the map at all times, except while draw mode, the pen, the firing-area
+ * editor or a sheet has the screen ([busy]). Each button does what its toolbar button does, and the one whose tool is
+ * open on the map shows in the accent colour. The Inbox is alone on the top row, on a see-through tile and a little
+ * smaller ([INBOX]); the bottom row starts with the family plugins' buttons ([providers]), then ODMain's own. Where the
+ * bar cannot sit flush, the Inbox joins the bottom row's left end, at its size. The dock places it; it reads nothing
+ * and sends nothing.
  */
 internal class ThumbBar(
     context: Context,

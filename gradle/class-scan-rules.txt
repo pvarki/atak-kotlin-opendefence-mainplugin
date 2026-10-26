@@ -149,7 +149,7 @@ method com/atakmap/comms/SslNetCotPort setSecureServerApiPort
 method com/atakmap/comms/SslNetCotPort setUnsecureServerApiPort
 method com/atakmap/comms/SslNetCotPort setCertEnrollmentApiPort
 
-## Pinned, so no exception lifts them: ATAK's stored TAK server passwords, as its server list hands them out (a tightening; main.jar 5.6.0.18)
+## Pinned, so no exception lifts them: ATAK's stored TAK server passwords, as its server list hands them out (main.jar 5.6.0.18)
 # getPassword is a server's stored password; getData is the server's own Bundle, which holds it and also clientPassword
 # and caPassword, the passwords of the client certificate and the truststore. getAllPortsBundle copies every server's
 # Bundle, and the serializer writes clientPassword and caPassword to JSON. ATAK registers that serializer with
@@ -171,6 +171,6 @@ class com/atakmap/comms/CotServiceRemote$OutputsChangedListener
 class com/atakmap/comms/CotServiceRemote$ConnectionListener
 class com/atakmap/comms/CotStreamListener
 
-## ATAK's device profile downloader: ODMain reads its setup through its one TAK client class instead; no exception (a tightening, not yet reviewed; main.jar 5.6.0.18)
+## ATAK's device profile downloader: ODMain reads its setup through its one TAK client class instead; no exception (security review pending; main.jar 5.6.0.18)
 class com/atakmap/net/DeviceProfileClient
 method com/atakmap/android/cot/CotMapComponent addToolProfileRequest

@@ -140,7 +140,7 @@ class Draft private constructor(
 
     /** As text, which [parse] reads back to the same draft: a header line, then the setup and each undo step. */
     fun format(): String {
-        // The third column held the setup id the draft began from: empty now, so the header and FORMAT stay the same.
+        // The header is FORMAT|base version|setup id|synced; the setup id stays empty, so the header keeps FORMAT 1.
         val header = "$FORMAT|$baseVersion||${if (synced) SYNCED else ""}"
         return (listOf(header, setup.format()) + undos.map { it.format() }).joinToString("\n")
     }
@@ -166,8 +166,8 @@ class Draft private constructor(
         fun parse(text: String?): Draft? {
             if (text == null || text.length > MAX_TEXT) return null
             val lines = text.split('\n')
-            // A header of three columns is from before the draft said whether it was in use. A setup id, which an older
-            // ODMain wrote in the third, is checked and left unread.
+            // A header of three columns is read too, as a draft not in use. A setup id in the third column is checked
+            // and left unread.
             val header = ConfigText.columns(lines.first(), 4) ?: ConfigText.columns(lines.first(), 3)?.plus("") ?: return null
             val (format, base, id, synced) = header
             val valid =

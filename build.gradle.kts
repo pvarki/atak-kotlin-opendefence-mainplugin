@@ -615,7 +615,7 @@ subprojects {
                 .use(scan)
                 .toGet(ScopedArtifact.CLASSES, ScanClasses::jars, ScanClasses::dirs)
             all.configure { dependsOn(scan) }
-            // The variant TPP builds; without it, the surface tasks have no input and fail.
+            // The variant TAK.gov's Third-Party Pipeline (TPP) builds; without it, the surface tasks have no input and fail.
             if (variant.name == "civRelease") {
                 checkSurface.configure { surface = scan.flatMap { it.surface } }
                 writeSurface.configure { surface = scan.flatMap { it.surface } }

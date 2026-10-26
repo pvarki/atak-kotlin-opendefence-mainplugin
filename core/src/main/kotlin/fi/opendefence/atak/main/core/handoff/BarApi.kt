@@ -92,8 +92,8 @@ object BarApi {
     private val COUNT = Regex("0|[1-9][0-9]?")
 
     // The names a provider's button never takes, as reserved names compare: ODMain's own buttons in English and Finnish;
-    // Friendly and Enemy, the side slider's words, which also named ODMain's earlier tools; Observations, Enemy's earlier
-    // name; and ODMain's own names.
+    // Friendly and Enemy, the side slider's ends; Observations, what every mark ODMain places is (`obs`); and ODMain's
+    // own names.
     private val RESERVED_NAMES =
         setOf("Friendly", "Omat", "Observations", "Havainnot", "Inbox", "Saapuneet", "Markers", "Merkit", "Enemy", "Vihollinen")
             .mapTo(HashSet(Offer.OWN_NAMES), NetText::reserved)

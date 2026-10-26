@@ -16,8 +16,8 @@ import fi.opendefence.atak.main.marker.MarkerTool
  * saved form. The first time ever, Markers goes in the slot left of the menu if it is free, else in the first free
  * slot; the [inbox] goes in the first free slot from 1, tried again at each start until it is on the toolbar once.
  * Never over another button, so a full toolbar stays as it is. After that, the toolbar is the user's (or the admin's
- * loadout): a button the user takes off stays off. A toolbar with the Enemy and Friendly buttons of earlier builds gets
- * Markers in Enemy's slot first, once ([OneTool]).
+ * loadout): a button the user takes off stays off. A toolbar that holds the Enemy or Friendly references of
+ * pre-release ODMain builds gets Markers in Enemy's slot first, else Friendly's ([OneTool]).
  */
 internal class ToolbarSlot(
     private val identifiers: List<String>,

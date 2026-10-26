@@ -161,7 +161,7 @@ class SetupTest {
     }
 
     @Test
-    fun `a setup from before stale hours, or at the default, means a day`() {
+    fun `a setup without stale hours, or at the default, means a day`() {
         assertEquals(STALE_HOURS_DEFAULT, Setup.parse(text)!!.staleHours)
         assertEquals(STALE_HOURS_DEFAULT, Setup.BUILT_IN.staleHours)
         assertEquals(text, setup.copy(staleHours = STALE_HOURS_DEFAULT).format(), "the default is not written")
@@ -203,7 +203,7 @@ class SetupTest {
         val both = sending.copy(staleHours = 168).format()
         assertTrue(both.endsWith("\nodmain_settings\nstale_hours|168\nodmain_send_to\nk-j1|feed|OBS\n*|role|HQ"), both)
         assertEquals(168, Setup.parse(both)!!.staleHours)
-        assertEquals(SendTo.NONE, Setup.parse(this.text)!!.sendTo, "a setup from before them has none")
+        assertEquals(SendTo.NONE, Setup.parse(this.text)!!.sendTo, "a setup without them has none")
     }
 
     @Test
@@ -241,7 +241,7 @@ class SetupTest {
         val all = following.copy(staleHours = 168, sendTo = SendTo.parse("k-j1|feed|OBS", orbat)!!).format()
         assertTrue(all.endsWith("\nstale_hours|168\nodmain_send_to\nk-j1|feed|OBS\nodmain_feeds\n*|RECON\nk-j1|1J LOG"), all)
         assertEquals(feeds, Setup.parse(all)!!.feeds)
-        assertEquals(FeedsToFollow.NONE, Setup.parse(this.text)!!.feeds, "a setup from before them has none")
+        assertEquals(FeedsToFollow.NONE, Setup.parse(this.text)!!.feeds, "a setup without them has none")
         assertEquals(this.text, setup.copy(feeds = FeedsToFollow.NONE).format(), "none is not written")
     }
 
@@ -311,7 +311,7 @@ class SetupTest {
     @Test
     fun `a setup knows the first publish with feeds to follow`() {
         val both = setup.copy(feeds = FeedsToFollow.parse("*|RECON", orbat, emptySet())!!)
-        assertTrue(both.firstWithFeeds(setup), "an ODMain from before them refuses it")
+        assertTrue(both.firstWithFeeds(setup), "an ODMain that does not know them refuses it")
         assertFalse(both.firstWithFeeds(both))
         assertFalse(setup.firstWithFeeds(setup))
         assertFalse(setup.firstWithFeeds(both), "taking them all out is no first")

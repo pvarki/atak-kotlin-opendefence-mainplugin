@@ -13,7 +13,7 @@ class SummaryTest {
     private val hostile = "a-h-G-U-C-I"
 
     @Test
-    fun `the owner's rows, each with only the parts that apply`() {
+    fun `each example row shows only the parts that apply`() {
         val line = { status: LabelStatus, f: Freshness, by: String?, sentTo: List<String> ->
             Summary.of(status, f, hostile, by, by, sentTo)
         }
@@ -26,15 +26,15 @@ class SummaryTest {
         assertEquals(SummaryLine(roles, Tone.WHITE, Priority.HIGH), line(roles, Freshness.FRESH, null, emptyList()))
         // 1 h ago · Feed: RECON: mine, in a feed.
         assertEquals(SummaryLine(feed, Tone.WHITE, Priority.HIGH), line(feed, Freshness.FRESH, null, emptyList()))
-        // 12 min ago · Local · sent to HQ by OPEMU1: someone else's, sent to my role, not in a feed.
+        // 12 min ago · Local · sent to HQ by KILO-4: someone else's, sent to my role, not in a feed.
         assertEquals(
-            SummaryLine(LabelStatus.Local, Tone.AMBER, Priority.HIGH, by = "OPEMU1", sentTo = listOf("HQ")),
-            line(LabelStatus.Local, Freshness.FRESH, "OPEMU1", listOf("HQ")),
+            SummaryLine(LabelStatus.Local, Tone.AMBER, Priority.HIGH, by = "KILO-4", sentTo = listOf("HQ")),
+            line(LabelStatus.Local, Freshness.FRESH, "KILO-4", listOf("HQ")),
         )
-        // 3 h ago · Local · by OPEMU1: someone else's, not in a feed, role unknown.
+        // 3 h ago · Local · by KILO-4: someone else's, not in a feed, role unknown.
         assertEquals(
-            SummaryLine(LabelStatus.Local, Tone.AMBER, Priority.HIGH, by = "OPEMU1"),
-            line(LabelStatus.Local, Freshness.AGING, "OPEMU1", emptyList()),
+            SummaryLine(LabelStatus.Local, Tone.AMBER, Priority.HIGH, by = "KILO-4"),
+            line(LabelStatus.Local, Freshness.AGING, "KILO-4", emptyList()),
         )
         // 40 min ago · Feed: RECON · by ALFA-2, added by CP-1: someone else's, in a feed.
         assertEquals(
@@ -95,7 +95,7 @@ class SummaryTest {
     @Test
     fun `only someone else's Local or feed mark names who it is by, and only Local the roles`() {
         listOf(LabelStatus.NotSent, roles, handed).forEach {
-            val line = Summary.of(it, Freshness.FRESH, hostile, "OPEMU1", "OPEMU1", listOf("HQ"))
+            val line = Summary.of(it, Freshness.FRESH, hostile, "KILO-4", "KILO-4", listOf("HQ"))
             assertNull(line.by, "$it is mine")
             assertEquals(emptyList(), line.sentTo)
         }
@@ -150,9 +150,9 @@ class SummaryTest {
     @Test
     fun `sent to a role names who sent the copy, not who owns the mark`() {
         assertEquals(
-            SummaryLine(LabelStatus.Local, Tone.AMBER, Priority.HIGH, by = "OPEMU1", sentTo = listOf("HQ")),
-            Summary.of(LabelStatus.Local, null, hostile, by = "ALFA-2", sender = "OPEMU1", roles = listOf("HQ")),
-            "OPEMU1 placed ALFA-2's mark and sent it to HQ",
+            SummaryLine(LabelStatus.Local, Tone.AMBER, Priority.HIGH, by = "KILO-4", sentTo = listOf("HQ")),
+            Summary.of(LabelStatus.Local, null, hostile, by = "ALFA-2", sender = "KILO-4", roles = listOf("HQ")),
+            "KILO-4 placed ALFA-2's mark and sent it to HQ",
         )
         assertEquals(
             SummaryLine(LabelStatus.Local, Tone.AMBER, Priority.HIGH, by = "ALFA-2"),
@@ -161,7 +161,7 @@ class SummaryTest {
         )
         assertEquals(
             SummaryLine(LabelStatus.Local, Tone.AMBER, Priority.HIGH, by = "ALFA-2"),
-            Summary.of(LabelStatus.Local, null, hostile, by = "ALFA-2", sender = "OPEMU1"),
+            Summary.of(LabelStatus.Local, null, hostile, by = "ALFA-2", sender = "KILO-4"),
             "no roles known: by its author",
         )
     }

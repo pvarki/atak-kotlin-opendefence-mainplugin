@@ -21,7 +21,7 @@ enum class FeedEdit {
 /** An item someone else sent, through a feed or directly: its latest copy and description, and where its row stands. */
 data class FeedItem(
     val sighting: Sighting,
-    /** Its description, cleaned, without the DTG its remarks may start with ([Remarks.split]); shown as plain text. */
+    /** Its description, cleaned, without the date-time group its remarks may start with ([Remarks.split]); plain text. */
     val remarks: String?,
     val edit: FeedEdit,
     val unread: Boolean,

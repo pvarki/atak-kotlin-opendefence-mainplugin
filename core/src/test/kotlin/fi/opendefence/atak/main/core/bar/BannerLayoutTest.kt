@@ -76,7 +76,7 @@ class BannerLayoutTest {
     }
 
     @Test
-    fun `in px on the emulator upright`() {
+    fun `in px on a 420 dpi phone upright`() {
         // 1080 px wide at 420 dpi: ATAK's lock-on-self and zoom buttons 126 px wide, their touch area.
         val density = 2.625f
         val map = 2006

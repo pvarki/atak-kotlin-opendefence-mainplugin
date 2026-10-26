@@ -26,7 +26,7 @@ class MarkCardTest {
     ) = MarkCard.chips(mark(state), access, row, putBack, overdue)
 
     @Test
-    fun `chips stay in the owner's order, the usual target last`() {
+    fun `chips keep a fixed order, the usual target last`() {
         assertEquals(listOf(Chip.UNDO, Chip.EDIT, Chip.SEND_TO, Chip.USUAL), chips(SendState.Local).map { it.chip })
         assertTrue(chips(SendState.Local).none { it.muted })
         assertEquals(listOf(Chip.UNDO, Chip.EDIT, Chip.SEND_TO), chips(SendState.Local, row = null).map { it.chip }, "no usual target")

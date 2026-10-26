@@ -18,7 +18,7 @@ object HandoffApi {
     /** The highest API version ODMain speaks. */
     const val VERSION = 1
 
-    /** The lowest API version ODMain still speaks: [VERSION] − 1 for one release train after a bump. */
+    /** The lowest API version ODMain still speaks: [VERSION] − 1 after a bump, until ODMain's next minor version. */
     const val VERSION_MIN = 1
     const val MAX_VERSION = 999
 

@@ -121,7 +121,7 @@ class MarkReaderTest {
     }
 
     @Test
-    fun `a land unit's type reads from H, where ODMain now writes it, and from V before that`() {
+    fun `a land unit's type reads from V when set, else from H, where ODMain writes it`() {
         val armour = MilSymbol(Identity.HOSTILE, SymbolSet.LAND_UNIT, "120500").sidc
         assertEquals("T-72", read("X", null, "milsym" to armour, "milsym.modifier.H" to "T-72").equipmentType)
         assertEquals(

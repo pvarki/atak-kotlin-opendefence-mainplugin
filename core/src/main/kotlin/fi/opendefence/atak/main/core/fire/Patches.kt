@@ -135,7 +135,7 @@ private fun seams(
         val r = hole[h].y.toInt()
         var k = c - 1
         while (k >= 0 && mask[r * grid.columns + k]) k--
-        val side = sides[k + 1 to r] ?: continue // ponytail: unreachable while every hole lies in a patch (tested)
+        val side = sides[k + 1 to r] ?: continue // unreachable while every hole lies in a patch (tested)
         out.getOrPut(side) { mutableListOf() }.add(Seam(r + HALF, (k + 1).toDouble(), c.toDouble(), n, h))
     }
     for (list in out.values) list.sortByDescending { it.y }

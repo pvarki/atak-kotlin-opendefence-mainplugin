@@ -1,6 +1,6 @@
 package fi.opendefence.atak.main.core.symbol
 
-/** Standard identity: its APP-6D code digit and the CoT affiliation letter. */
+/** Standard identity: its APP-6D code digit and the CoT (Cursor on Target) affiliation letter. */
 enum class Identity(
     internal val sidc: Char,
     internal val cot: Char,
@@ -45,8 +45,9 @@ enum class Identity(
 }
 
 /**
- * Echelon amplifier, APP-6D code digits 9 and 10. Finnish units follow the SML: a ryhmä (squad) is [SECTION], two
- * dots, and a partio (patrol, about three) is [SQUAD], one dot.
+ * Echelon amplifier, APP-6D code digits 9 and 10. Finnish units follow *Sotilasmerkistö ja -lyhenteet* (SML), the
+ * Finnish Defence Forces' military symbols and abbreviations: a ryhmä (squad) is [SECTION], two dots, and a partio
+ * (patrol, about three) is [SQUAD], one dot.
  */
 enum class Echelon(
     internal val sidc: String,

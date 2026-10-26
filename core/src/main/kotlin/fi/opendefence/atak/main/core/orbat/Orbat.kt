@@ -22,8 +22,8 @@ data class OrbatUnit(
 }
 
 /**
- * The unit tree. Today it comes from the admin's ORBAT-lite list; when Deploy App has an ORBAT, it fills the same
- * structure.
+ * The ORBAT (order of battle): our own side's unit tree, as the admin's `odmain_orbat` lines (`contract/setup.md`,
+ * [parse]) or a built-in one gives it.
  */
 class Orbat private constructor(
     given: List<OrbatUnit>,
@@ -265,10 +265,11 @@ class Orbat private constructor(
     internal fun subtree(id: String): Orbat = Orbat(listOfNotNull(unit(id)?.copy(parent = null)) + subordinates(id), 0)
 
     /**
-     * The unit the dashed row under [parentId] offers: the size one below the parent's, lettered as the Finnish SML
-     * (K, J, R, P), numbered after the highest sibling so lettered. It is filled like that sibling, its units copied, so
-     * 5J comes as 4J is; without one, from the [Template] for the parent's type at that size; without that, the
-     * parent's type alone. It goes after the last numbered sibling. Null when nothing goes under: below a patrol.
+     * The unit the dashed row under [parentId] offers: the size one below the parent's, lettered as the Finnish
+     * Defence Forces' *Sotilasmerkistö ja -lyhenteet* (SML) letters it (K, J, R, P), numbered after the highest
+     * sibling so lettered. It is filled like that sibling, its units copied, so 5J comes as 4J is; without one, from
+     * the [Template] for the parent's type at that size; without that, the parent's type alone. It goes after the last
+     * numbered sibling. Null when nothing goes under: below a patrol.
      */
     fun proposal(parentId: String): Proposal? {
         val parent = unit(parentId) ?: return null
@@ -518,7 +519,7 @@ class Orbat private constructor(
          * The ORBAT when the admin gives none: the Finnish public basic infantry company (jääkärikomppania), after the
          * Army's public *Jääkärijoukkueen ja -ryhmän käsikirja* 2018, simplified: Company 1K; the command
          * platoon KNTOJ (the company's command squad KNTOR, and recon, anti-tank, signals and forward observer squads);
-         * four rifle platoons 1J to 4J, each with three rifle squads and a forward observer squad, no patrols yet; the
+         * four rifle platoons 1J to 4J, each with three rifle squads and a forward observer squad, without patrols; the
          * mortar platoon KRHJ (three fire squads and the tasoryhmä); and the support platoon HUOLJ (catering, two
          * resupply, support services, maintenance and medical squads). Every platoon's first squad is its johtoryhmä JOR.
          * Designations and sizes follow *Sotilasmerkistö ja -lyhenteet*: capitals, no full stops; a squad (ryhmä) has
@@ -593,11 +594,11 @@ class Orbat private constructor(
         ) = line(id, designation, Echelon.SECTION, entity, parent)
 
         /**
-         * Parses ORBAT-lite, one `<id>|<designation>|<APP-6D code>|<parent id or empty>` per line; blank or absent
-         * text gives [fallback]. A unit is kept only if every field is valid, its symbol is a friendly land unit ODMain
-         * can draw, its id is new, its parent is a kept unit (or empty) and it is within [MAX_UNITS]. Everything else is
-         * skipped and counted, so a skipped unit takes every unit under it along. Cycles cannot form, because a parent
-         * must appear before its children.
+         * Parses `odmain_orbat` lines, one `<id>|<designation>|<APP-6D code>|<parent id or empty>` per line; blank or
+         * absent text gives [fallback]. A unit is kept only if every field is valid, its symbol is a friendly land unit
+         * ODMain can draw, its id is new, its parent is a kept unit (or empty) and it is within [MAX_UNITS]. Everything
+         * else is skipped and counted, so a skipped unit takes every unit under it along. Cycles cannot form, because a
+         * parent must appear before its children.
          */
         fun parse(
             text: String?,

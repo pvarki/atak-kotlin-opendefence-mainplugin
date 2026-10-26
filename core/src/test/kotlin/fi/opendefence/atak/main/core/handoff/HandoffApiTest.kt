@@ -85,7 +85,7 @@ class HandoffApiTest {
     }
 
     @Test
-    fun `takes ODMatrix's offer as agreed`() {
+    fun `takes ODMatrix's To Element offer`() {
         val matrix =
             mapOf(
                 "v" to "1",

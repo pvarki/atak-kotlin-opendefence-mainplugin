@@ -7,6 +7,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
+/** Fixtures for the `req` and `ans` kinds of `<__odmain>` in the wire contract, `contract/README.md`. */
 class RequestTest {
     private val request = Request("odmain-req-1", Topic("example"), "odmain-enemy-3")
 

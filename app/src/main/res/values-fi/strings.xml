@@ -1,7 +1,7 @@
 <resources>
     <!-- Finnish, selectable. app_name is a product name and is not translated. -->
     <!-- ATAK requires a single line. -->
-    <string name="app_desc">OpenDefence-jalkaväkityökalut: merkitse vihollinen ja suunnittele muutamalla napautuksella.</string>
+    <string name="app_desc">OpenDefence-karttatyökalut sotilaille: merkitse, lähetä ja lue muutamalla napautuksella.</string>
     <string name="friendly">Omat</string>
     <string name="markers">Merkit</string>
     <string name="kind_unit">Yksikkö</string>
@@ -548,8 +548,8 @@
         <item quantity="one">%1$s · %2$d merkki</item>
         <item quantity="other">%1$s · %2$d merkkiä</item>
     </plurals>
-    <!-- Aikajanat: syötteideni viimeiset 7 vrk TAK-palvelimen historiasta ja Suoraan tämän puhelimen lokista.
-         Syötteiden ja kohteiden nimet sellaisinaan. -->
+    <!-- Aikajanat: syötteideni viimeiset 24 h, 3 tai 7 vrk (menu_timeline) TAK-palvelimen historiasta ja Suoraan
+         tämän puhelimen lokista. Syötteiden ja kohteiden nimet sellaisinaan. -->
     <string name="timelines">Aikajanat</string>
     <string name="timelines_line">Syötteesi ja suoraan tulleet, viim. 7 vrk</string>
     <string name="timelines_line_3d">Syötteesi ja suoraan tulleet, viim. 3 vrk</string>

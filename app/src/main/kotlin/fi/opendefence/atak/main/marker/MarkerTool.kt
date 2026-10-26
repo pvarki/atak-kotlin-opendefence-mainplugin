@@ -20,11 +20,11 @@ import gov.tak.platform.marshal.MarshalManager
 
 /**
  * Markers: one toolbar button that opens the marker popup for every side, Friendly, Neutral, Unknown and Enemy, on one
- * slider, always on Unknown. Friendly marks are our own side's: each belongs to the ORBAT unit picked for it, else to
- * mine, else to none, and has an owner, who drew it and keeps it (me by default). Units come from the ORBAT (the
- * admin's, else the built-in Finnish rifle company), labelled APP-6 style, e.g. 1R/1J, and each keeps one mark, so
- * placing it again moves it. The others are contacts, each side with its own favourites: the admin's, then this
- * device's most used.
+ * slider, always on Unknown. Friendly marks are our own side's: each belongs to the unit picked for it from the ORBAT
+ * (order of battle, the tree of units), else to mine, else to none, and has an owner, who drew it and keeps it (me by
+ * default). Units come from the ORBAT (the admin's, else the built-in Finnish rifle company), labelled APP-6 style,
+ * e.g. 1R/1J, and each keeps one mark, so placing it again moves it. The others are contacts, each side with its own
+ * favourites: the admin's, then this device's most used.
  */
 internal class MarkerTool(
     internal val context: Context,

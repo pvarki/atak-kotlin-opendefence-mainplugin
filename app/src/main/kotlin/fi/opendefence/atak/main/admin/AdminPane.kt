@@ -21,12 +21,12 @@ internal interface AdminPage {
 }
 
 /**
- * ODMain's menu as one of ATAK's panes, like OpenDefence Voice's: half the screen beside the map, ATAK's handle above
- * it to hide it, and its pages in it: the menu, and one page over it at most, as every page opens from the menu.
- * The header's ‹ goes back to the menu and ✕ closes the pane. Back goes back too, unless draw mode, the pen, the fire
- * editor or a sheet is [busy], or ATAK's radial menu or a tool is open; on the menu, and on a pane hidden to its
- * handle, it is ATAK's, which closes the pane. Hidden to its handle, the pane keeps its page; closed, it opens on the
- * menu again. Everything else opens as a sheet over it.
+ * ODMain's menu as one of ATAK's panes: half the screen beside the map, ATAK's handle above it to hide it, and its
+ * pages in it: the menu, and one page over it at most, as every page opens from the menu. The header's ‹ goes back to
+ * the menu and ✕ closes the pane. Back goes back too, unless draw mode, the pen, the firing-area editor or a sheet is
+ * [busy], or ATAK's radial menu or a tool is open; on the menu, and on a pane hidden to its handle, it is ATAK's, which
+ * closes the pane. Hidden to its handle, the pane keeps its page; closed, it opens on the menu again. Everything else
+ * opens as a sheet over it.
  */
 internal class AdminPane(
     context: Context,
@@ -154,7 +154,7 @@ internal class AdminPane(
     }
 
     private companion object {
-        const val SHARE = 0.5 // of the screen, as Voice's and the template's panes
+        const val SHARE = 0.5 // of the screen
         const val PAD_DP = 16
         const val TOP_DP = 8
     }

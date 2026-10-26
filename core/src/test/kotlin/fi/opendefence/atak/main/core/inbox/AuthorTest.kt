@@ -19,8 +19,8 @@ class AuthorTest {
         assertEquals(Author(How.YOU), of(point.copy(mine = true, owner = "ALFA-2", parentUid = alfa, contacts = contacts)))
         val me = "ANDROID-me"
         assertEquals(
-            Author(How.BY, Who("BEN")),
-            of(point.copy(parentUid = me, contacts = contacts + (me to "BEN"))),
+            Author(How.BY, Who("DELTA-4")),
+            of(point.copy(parentUid = me, contacts = contacts + (me to "DELTA-4"))),
             "not in MyMarks: never you, but this device's callsign",
         )
     }
@@ -158,7 +158,7 @@ class AuthorTest {
     fun `a copy's sender is its parent, named as the author is, whoever owns it`() {
         assertEquals("HQ", Author.sender(point.copy(owner = "ALFA-2", parentUid = hq, contacts = contacts)))
         assertEquals("ALFA-2", Author.sender(point.copy(owner = "ALFA-2", parentUid = alfa, contacts = contacts)), "the owner sent it")
-        assertEquals("OPEMU1", Author.sender(point.copy(owner = "ALFA-2", parentUid = "ANDROID-o", parentCallsign = "OPEMU1")))
+        assertEquals("KILO-4", Author.sender(point.copy(owner = "ALFA-2", parentUid = "ANDROID-o", parentCallsign = "KILO-4")))
         assertNull(Author.sender(point.copy(owner = "ALFA-2", parentUid = "ANDROID-o")), "no name to say, and never the owner's")
         assertNull(Author.sender(point.copy(mine = true, parentUid = hq, contacts = contacts)), "mine")
         assertNull(Author.sender(point.copy(parentUid = "bad uid", parentCallsign = "HQ")), "a bad uid counts as none")

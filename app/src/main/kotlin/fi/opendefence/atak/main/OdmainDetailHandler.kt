@@ -13,11 +13,11 @@ import gov.tak.api.util.AttributeSet
 /**
  * Reads and writes the `__odmain` detail through `:core`'s allow-list. Only re-encoded, validated values reach the
  * item's metadata, under `odmain.` keys; a malformed detail is dropped and audited, never copied, and a request or an
- * answer, not built yet, is ignored without a word. The roles a copy says it was sent to are this copy's, kept for its
- * map label under a local key and never written back out; a malformed `r` is dropped and audited alone. The placing
- * time `t` is the mark's: kept, the mark's age counted from it, and written back out on every copy, someone else's mark
- * too; a malformed one is dropped and audited alone. It bumps the item's `modifierVersion`, so ATAK redraws the mark,
- * when what ATAK draws of it changed.
+ * answer, which version 1 receivers do not act on, is ignored without a word. The roles a copy says it was sent to are
+ * this copy's, kept for its map label under a local key and never written back out; a malformed `r` is dropped and
+ * audited alone. The placing time `t` is the mark's: kept, the mark's age counted from it, and written back out on every
+ * copy, someone else's mark too; a malformed one is dropped and audited alone. It bumps the item's `modifierVersion`,
+ * so ATAK redraws the mark, when what ATAK draws of it changed.
  */
 internal class OdmainDetailHandler(
     log: PluginLog,
@@ -95,7 +95,7 @@ internal class OdmainDetailHandler(
             .orEmpty()
             .map { it.getAttribute(CODE) to it.innerText }
 
-    /** The item's modifier version, or 0 if it has none or an older ODMain stored it as text. */
+    /** The item's modifier version, or 0 if it has none or holds it as text. */
     private fun modifierVersion(item: AttributeSet): Int =
         try {
             item.getIntAttribute(MODIFIER_VERSION, 0)

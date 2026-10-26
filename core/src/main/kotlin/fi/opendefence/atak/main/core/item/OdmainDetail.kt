@@ -4,7 +4,7 @@ import fi.opendefence.atak.main.core.config.ConfigText
 import fi.opendefence.atak.main.core.send.Roles
 import fi.opendefence.atak.main.core.symbol.COUNTS
 
-/** Quick SALUTE activity of an observed unit. */
+/** What an observed unit is doing: a SALUTE report's Activity (size, activity, location, unit, time, equipment). */
 enum class Activity(
     internal val wire: String,
 ) {
@@ -28,7 +28,7 @@ data class Observation(
     val owner: String? = null,
     /**
      * The ORBAT unit the mark belongs to: its id. On a hostile, unknown or neutral mark, the unit that reported it, set
-     * once when it is placed and carried on by every copy: the contract's `u`.
+     * once when it is placed and carried on by every copy: `u` in `contract/README.md`.
      */
     val unit: String? = null,
 ) {
@@ -96,8 +96,8 @@ object OdmainDetail {
         )
 
     /**
-     * Whether [attributes] name a request or an answer, which version 1 receivers ignore, quietly: they are specified,
-     * not built, so one is neither an observation nor malformed.
+     * Whether [attributes] name a request or an answer, which version 1 receivers ignore, quietly: `contract/README.md`
+     * specifies both, but ODMain neither sends nor acts on them, so one is neither an observation nor malformed.
      */
     fun isRequestOrAnswer(attributes: Map<String, String>): Boolean = attributes["k"] == REQUEST || attributes["k"] == ANSWER
 

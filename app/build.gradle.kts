@@ -117,10 +117,12 @@ android {
     defaultConfig {
         minSdk = 21
         targetSdk = 36
-        // From gradle.properties: TPP builds have no .git, so never takdev's git-based versions.
+        // From gradle.properties: builds in TAK.gov's Third-Party Pipeline (TPP) have no .git, so never takdev's
+        // git-based versions.
         versionName = pluginVersion
         versionCode = versionCodeOf(pluginVersion, atakVersion)
-        resValue("string", "plugin_version", pluginVersion) // what ODMain answers a family plugin's PING with
+        // What ODMain answers a family plugin's PING with (contract/IN-ATAK.md).
+        resValue("string", "plugin_version", pluginVersion)
     }
     flavorDimensions += "application"
     productFlavors {
@@ -144,7 +146,7 @@ android {
         logger.warn("No takDebugKey* settings in local.properties: debug APKs get the Android debug key, which developer ATAK refuses")
     }
     buildTypes {
-        debug { matchingFallbacks += "sdk" } // takdev's devkit variants; which mode TPP builds in is unproven
+        debug { matchingFallbacks += "sdk" } // takdev's devkit variants, should TPP build in devkit mode
         release {
             // Unsigned: TAK.gov's TPP signs it.
             isMinifyEnabled = true

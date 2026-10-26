@@ -48,7 +48,10 @@ internal class InboxPicture(
         return screen != null && screen.screenWidthDp > screen.smallestScreenWidthDp
     }
 
-    /** The picture as the Inbox and this phone's own reports stand now, or null for a fighter. */
+    /**
+     * The picture as the Inbox and this phone's own reports stand now; null unless my unit was set on this device and
+     * has sub-units.
+     */
     fun picture(orbat: Orbat): Picture? = Origins.group(watcher.inbox.pictured(), orbat, settings.myUnitId())
 
     /** The sub-unit each report lies near, by my unit's ground, for its row's 'near 3J'. */

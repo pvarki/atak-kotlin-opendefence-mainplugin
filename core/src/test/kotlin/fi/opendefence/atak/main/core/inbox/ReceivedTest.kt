@@ -351,9 +351,8 @@ class ReceivedTest {
     @Test
     fun `a freehand line u-d-f-m lists from its lines' points`() {
         // ATAK 5.6 sends a freehand line as `u-d-f-m`, its event point at 0,0 and each line nested as a `u-d-f` event.
-        // The values are copied by hand from one captured on an emulator, as `:core` reads no CoT.
-        // That `:app`'s reader takes these points from ATAK's map item, never the event's 0,0, is checked on the
-        // emulator only.
+        // The values are copied by hand from a captured event, as `:core` reads no CoT. That `:app`'s reader takes
+        // these points from ATAK's map item, never the event's 0,0, is checked by hand in ATAK, as `:app` has no tests.
         assertTrue(Incoming.isMark("u-d-f-m", "h-e"))
         val omega = Point(59.7820172, 24.6863168)
         val line = listOf(Point(59.699592, 24.6014846), Point(59.6811875, 24.7474165))

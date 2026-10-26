@@ -85,8 +85,8 @@ internal class InboxTool(
         }
     private val alerts = InboxAlerts(context, engine, settings, watcher, text, log, busy, { open(it, withMe = true) }, ::show) { prefs }
 
-    // When the first unread close report came, monotonic: how long until the user looked is the field test's
-    // awareness time.
+    // When the first unread close report came, monotonic: how long until the user looked is logged, the time it took
+    // to notice a close enemy.
     private var firstClose: Long? = null
 
     /** The Inbox's name, a string resource, on ATAK's toolbar and the thumb bar. */

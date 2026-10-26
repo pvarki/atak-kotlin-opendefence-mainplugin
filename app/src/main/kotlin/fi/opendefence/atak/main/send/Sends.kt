@@ -48,7 +48,7 @@ internal class Sends(
         last = parsed.value
     }
 
-    /** Send to… for [marks], as it stands now: the family plugins' rows are the hand-off seam's own. */
+    /** Send to… for [marks], as it stands now: the family plugins' rows come from Handoffs, not from here. */
     fun sheet(marks: List<MyMark>): SendSheet = sheet(marks, lastFor(marks), inAFeed = false)
 
     /** Send to… for someone else's item [mark], as it stands now: in a feed ([feedOf]), it goes nowhere else. */

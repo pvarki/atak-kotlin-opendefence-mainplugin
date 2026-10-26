@@ -41,7 +41,8 @@ data class MapMark(
 /**
  * Whether Send to… shows on the item: a point (`a-…`, `b-m-p-…`), a drawing (`u-d-…`), a range and bearing line
  * (`u-rb-a`) or a route (`b-m-r`) with a valid uid, but never this device's own marker, a TAK contact or a machine's
- * track (an `a-…` whose `how` starts `m-`): the rule of ODMatrix's MapShare.
+ * track (an `a-…` whose `how` starts `m-`), so a machine's track, the user's own marker and other users' positions
+ * never go out as reports.
  */
 fun MapMark.sendable(): Boolean = isUid(uid) && sendableKind()
 
@@ -112,10 +113,10 @@ fun HandoffRegistry.offersFor(
 ): List<Offer> = mark.handoffIdentity()?.let { offersFor(it, role, lastUsed) }.orEmpty()
 
 /**
- * The mark as the user saw it, to hand on, or null when its uid, type, position or time fail the contract. An optional
- * value that fails is left out, a code, a height and an error are a point's only, and a title too long for a name
- * goes without its placing stamp. It is this device's [own] only when this device placed it, as its own marks record:
- * its owner and parent are the sender's word.
+ * The mark as the user saw it, to hand on, or null when its uid, type, position or time fail [Snapshot]'s checks, as
+ * `contract/IN-ATAK.md` gives them. An optional value that fails is left out, a code, a height and an error are a
+ * point's only, and a title too long for a name goes without its placing stamp. It is this device's [own] only when
+ * this device placed it, as its own marks record: its owner and parent are the sender's word.
  */
 fun MapMark.snapshot(own: Boolean): Snapshot? {
     val observation = OdmainDetail.decodeObservation(detail)

@@ -99,7 +99,7 @@ class OwnIdsTest {
 
     @Test
     fun `the newest setup on the server keeps its ids, though this phone has not taken it`() {
-        // An earlier ODMain published version 4 with the built-in ids; this phone still uses no setup.
+        // The server's newest setup, version 4, holds the built-in ids; this phone still uses no setup.
         val v4 = Setup(company.remove("k-j4"), emptyMap(), meta.copy(version = 4))
         val draft = Draft(0, Setup.BUILT_IN).edit(Setup(company.ok { it.rename("k-j2", "6J") }, emptyMap(), null))
         val (v5, ids) = publish(draft, newest = v4, seed = 5)

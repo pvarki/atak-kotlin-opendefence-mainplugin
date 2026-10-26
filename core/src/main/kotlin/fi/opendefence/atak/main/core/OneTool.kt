@@ -1,9 +1,9 @@
 package fi.opendefence.atak.main.core
 
 /**
- * Moves a toolbar, the user's or an admin's loadout, from the Enemy and Friendly buttons of earlier builds to the one
- * Markers tool: it takes Enemy's slot, else Friendly's, and the two come off, never over another button. Once they are
- * gone this happens no more; a toolbar without them stays as it is.
+ * Replaces, on a toolbar, the user's or an admin's loadout, the [RETIRED] references of the Enemy and Friendly tools
+ * that pre-release ODMain builds had with the one Markers tool: it takes Enemy's slot, else Friendly's, and the two
+ * come off, never over another button. A toolbar without them stays as it is.
  */
 object OneTool {
     /** The Enemy and Friendly tools' toolbar references, which ATAK keeps as empty stand-ins; Enemy's first. */

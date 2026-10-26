@@ -46,8 +46,8 @@ enum class Category(
 
 /**
  * How each category and each feed alerts, in this device's local keys `odmain_local_alert_*`, never admin keys. The
- * defaults are on for everything: close enemy and requests buzz, as shipped; everything else, each feed included, is a
- * banner. A data package can set any preference, so each value is read strictly and falls back to its default. At most
+ * defaults are on for everything: close enemy and requests buzz; everything else, each feed included, is a banner. A
+ * data package can set any preference, so each value is read strictly and falls back to its default. At most
  * [MAX_FEEDS] feeds are kept, the one set longest ago dropped first. Not thread-safe.
  */
 class AlertPrefs {

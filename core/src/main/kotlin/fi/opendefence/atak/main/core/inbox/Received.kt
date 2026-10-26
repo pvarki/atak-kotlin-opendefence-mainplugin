@@ -18,7 +18,7 @@ enum class ReceivedKind { ENEMY, FRIENDLY, OTHER }
 data class ReceivedRow(
     val key: String,
     val kind: ReceivedKind,
-    /** The ORBAT unit that reported it, as its copy says, when this phone's ORBAT has it; else one of the Others. */
+    /** The ORBAT (order of battle) unit that reported it, as its copy says, when this phone's ORBAT has it; else one of the Others. */
     val unit: String?,
     /** Who wrote it ([Author.of]): for an item in a feed, whoever first added it there, as my feeds' history says. */
     val author: Author,

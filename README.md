@@ -1,6 +1,6 @@
 # OpenDefence Main
 
-ODMain is an ATAK plugin that makes ATAK fast for infantry, and the host that the other OpenDefence plugins plug
+ODMain is an ATAK plugin that makes ATAK fast for soldiers, and the host that the other OpenDefence plugins plug
 into.
 
 > **Status:** in development. Nothing here is released yet, and API version 1 may still change.
@@ -8,7 +8,7 @@ into.
 What problem it solves, what it does, how it fits with ATAK, TAK Server and the family plugins, and the words used
 here: [Overview](docs/00-overview.md), which the developer docs open with.
 
-- [Features](docs/01-features.md): what ODMain does today, and what is planned.
+- [Features](docs/01-features.md): what ODMain does, and what is planned.
 - [Integration guide](docs/02-integration-guide.md): add your plugin to Send to… in five steps.
 - [API reference](docs/03-api-reference.md): every message and extra of the in-ATAK API, version 1.
 
@@ -21,7 +21,7 @@ path is below; [AGENTS.md](AGENTS.md#commands) lists every command.
 
 - A JDK 17 to 24: Gradle 8.14 does not run on JDK 25. Android Studio's bundled JDK 21 works; CI uses Temurin 17.
 - The Android SDK with `platforms;android-36` and `build-tools;35.0.0`. The build never downloads SDK packages.
-- The ATAK CIV 5.6.0.18 SDK from TAK.gov. It may not be redistributed, so it is never in this repo.
+- The ATAK CIV (civilian) 5.6.0.18 SDK from TAK.gov. It may not be redistributed, so it is never in this repo.
 - `local.properties` (gitignored), with the SDK's own development key for debug builds:
 
   ```properties
@@ -33,9 +33,9 @@ path is below; [AGENTS.md](AGENTS.md#commands) lists every command.
   takDebugKeyPassword=<the same place>
   ```
 
-  Do not copy the SDK guide's `local.properties`. Its `takrepo.*` settings switch takdev to devkit mode, which
-  fails dependency verification until its hashes are recorded, and its `takdev.plugin` must name the jar, not a
-  folder.
+  Do not copy the SDK guide's `local.properties`. Its `takrepo.*` settings switch takdev, the SDK's Gradle plugin, to
+  devkit mode, which fails dependency verification until its hashes are recorded, and its `takdev.plugin` must name
+  the jar, not a folder.
 
 ### Build and test
 
@@ -68,6 +68,7 @@ Once per clone, with prek installed per user (`uv tool install prek`):
 
 ## Origin
 
-Made from the OpenDefence ATAK plugin template, its `chore/bootstrap` at `bae8bbb`. Ported from the template since:
-`1b0a7b3`, `9c8cb17` and `7d1ef9d`, its per-class scan exceptions. A commit that ports one says so in its body:
-`Port of template <sha>`.
+Made from the OpenDefence ATAK plugin template,
+[pvarki/atak-kotlin-opendefence-plugin-template](https://github.com/pvarki/atak-kotlin-opendefence-plugin-template),
+per-class scan exceptions (`gradle/class-scan-exceptions-*.txt`) included. A commit that brings in a template change
+names it in its body: `Port of template <sha>`.

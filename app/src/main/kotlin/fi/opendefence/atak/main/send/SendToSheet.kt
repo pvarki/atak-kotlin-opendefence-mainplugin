@@ -112,7 +112,7 @@ internal class SendToSheet(
         }, muted = mute != null)
     }
 
-    // A provider plugin's own sheet, through the hand-off seam: it sends nothing under the mark's uid.
+    // A provider plugin's own sheet, through a hand-off ([Handoffs]): it sends nothing under the mark's uid.
     private fun handTo(
         list: LinearLayout,
         uid: String,

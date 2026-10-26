@@ -64,10 +64,10 @@ internal val DTG = Regex("[0-9]{6}(?:${MONTHS.joinToString("|")})[0-9]{2}")
 private val STAMPED = Regex("(${DTG.pattern})([- ])(.+)", RegexOption.IGNORE_CASE)
 
 /**
- * A mark's title as the placing stamp an older ODMain put before its name, when it starts with one, and its name after
- * it: `161605OCT26-PANSSARI` is `161605OCT26` and `PANSSARI`. A title without a stamp, or with nothing after it, is all
- * name. Received titles may still carry one; new marks are named without. [loose] also takes a stamp in any case, or
- * one a space follows, as a timeline's mark leaves off: `161605oct26 PANSSARI`.
+ * A mark's title as a placing stamp (DTG, `DDHHMMMONYY-`) at its start, when it has one, and its name after it:
+ * `161605OCT26-PANSSARI` is `161605OCT26` and `PANSSARI`. A title without a stamp, or with nothing after it,
+ * is all name. ODMain names the marks it places without one; received titles may carry one. [loose] also takes a stamp
+ * in any case, or one a space follows, as a timeline's mark leaves off: `161605oct26 PANSSARI`.
  */
 fun splitStamp(
     title: String,

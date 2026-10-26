@@ -64,7 +64,7 @@ class ModifiersTest {
     }
 
     @Test
-    fun `friendly is unchanged, HQ, task force and dummy on land units`() {
+    fun `friendly gets HQ, task force and dummy on land units only`() {
         assertEquals(listOf(HEADQUARTERS, TASK_FORCE, FEINT_DUMMY), offered(Identity.FRIEND, SymbolSet.LAND_UNIT))
         assertEquals(emptyList(), offered(Identity.FRIEND, SymbolSet.LAND_EQUIPMENT))
         assertEquals(emptyList(), offered(Identity.FRIEND, SymbolSet.AIR))

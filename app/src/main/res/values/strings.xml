@@ -1,7 +1,7 @@
 <resources>
     <string name="app_name" translatable="false">OpenDefence Main</string>
     <!-- ATAK requires a single line. -->
-    <string name="app_desc">OpenDefence infantry tools: mark the enemy and plan in a few taps.</string>
+    <string name="app_desc">OpenDefence map tools for soldiers: mark, send and read in a few taps.</string>
     <string name="friendly">Friendly</string>
     <string name="markers">Markers</string>
     <string name="kind_unit">Unit</string>
@@ -569,8 +569,8 @@
         <item quantity="one">%1$s · %2$d mark</item>
         <item quantity="other">%1$s · %2$d marks</item>
     </plurals>
-    <!-- Timelines: my feeds' last 7 days from TAK Server's history, and Direct's from this phone's seen log. Feed names
-         and item titles go in as they came. -->
+    <!-- Timelines: my feeds' history from TAK Server, and Direct's from this phone's seen log, over the last 24 hours,
+         3 or 7 days (menu_timeline). Feed names and item titles go in as they came. -->
     <string name="timelines">Timelines</string>
     <string name="timelines_line">Your feeds and Direct, last 7 days</string>
     <string name="timelines_line_3d">Your feeds and Direct, last 3 days</string>

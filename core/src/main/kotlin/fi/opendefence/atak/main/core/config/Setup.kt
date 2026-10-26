@@ -39,7 +39,7 @@ data class SetupMeta(
     val version: Long,
     /** Epoch seconds. */
     val published: Long,
-    /** The callsign the publisher wrote in: unverified until setups are signed. */
+    /** The callsign the publisher wrote in: unverified, as setups are not signed. */
     val publisher: String,
     /** Made at the first publish and kept by every later one, so the list stays the same setup. */
     val setupId: String,
@@ -174,7 +174,7 @@ class Setup(
             else -> null
         }
 
-    /** Whether this setup has feeds to follow and [inUse] none: an ODMain from before them refuses it whole. */
+    /** Whether this setup has feeds to follow and [inUse] none: an ODMain version without them refuses it whole. */
     fun firstWithFeeds(inUse: Setup): Boolean = !feeds.isEmpty() && inUse.feeds.isEmpty()
 
     /**
@@ -206,7 +206,8 @@ class Setup(
 
     /**
      * The ORBAT's, the palettes' and the settings' texts in a fixed order, each after its key: what [checksum] covers.
-     * The settings come only when one is off its default, so a setup from before them keeps its text and checksum.
+     * The settings come only when one is off its default, so a setup from an ODMain version without them keeps its
+     * text and checksum.
      */
     fun canonical(): String = texts().entries.joinToString("\n") { (key, text) -> if (text.isEmpty()) key else "$key\n$text" }
 
@@ -260,7 +261,7 @@ class Setup(
             listOf(Identity.HOSTILE, Identity.UNKNOWN, Identity.NEUTRAL, Identity.FRIEND).map { it to FAVOURITES.getValue(it) }
         private val CONTENT_KEYS = listOf(ORBAT) + PALETTES.map { it.second }
 
-        // The settings' key, after the palettes and only with a setting off its default; today stale hours alone.
+        // The settings' key, after the palettes and only with a setting off its default: stale hours, its one setting.
         private const val SETTINGS = "odmain_settings"
         private const val STALE_HOURS_KEY = "stale_hours"
         private val HOURS = Regex("[1-9][0-9]{0,2}")
@@ -268,8 +269,8 @@ class Setup(
         // Each unit's usual targets' key, after the settings and only when there are any.
         private const val SEND_TO = "odmain_send_to"
 
-        // The feeds each unit follows' key, last and only when there are any. An ODMain from before it refuses a setup
-        // that has it.
+        // The feeds each unit follows' key, last and only when there are any. An ODMain version without it refuses a
+        // setup that has it.
         private const val FEEDS = "odmain_feeds"
         private val OPTIONAL_KEYS = listOf(SETTINGS, SEND_TO, FEEDS)
         private val KEYS = CONTENT_KEYS + OPTIONAL_KEYS

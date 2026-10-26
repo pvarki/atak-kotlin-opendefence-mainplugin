@@ -55,7 +55,7 @@ data class Answer(
 
 /**
  * The requests this device sent, and where each stands. An answer counts only if it matches a request we sent and is
- * a legal next state; anything else is dropped. Signatures arrive with ODMain's first own topic.
+ * a legal next state; anything else is dropped. Answers are not signed, so an answer proves nothing about who sent it.
  */
 class SentRequests {
     private val states = mutableMapOf<String, RequestState>()

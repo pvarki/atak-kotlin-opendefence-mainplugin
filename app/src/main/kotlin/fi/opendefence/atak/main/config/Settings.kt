@@ -191,9 +191,9 @@ internal class Settings(
 
     fun setMyMarks(text: String) = files.write(privateFile(MY_MARKS_FILE), text.toByteArray(Charsets.UTF_8))
 
-    // The text of the private file [name], at most [max] bytes, or null when it cannot be read. The first read after an
-    // older build moves the value that build kept under the preference [key] there, empty for none, and removes the
-    // key, so a later preference import has nowhere to plant one.
+    // The text of the private file [name], at most [max] bytes, or null when it cannot be read. While the file does not
+    // exist, a read moves any value under the preference [key] into it, empty for none, and removes the key, so a
+    // preference import has nowhere to plant one.
     private fun privateText(
         key: String,
         name: String,
@@ -280,11 +280,11 @@ internal class Settings(
         const val INBOX_QUIET_UNTIL = "${LOCAL}inbox_quiet_until"
         const val INBOX_QUIET_LAST = "${LOCAL}inbox_quiet_last"
         const val INBOX_READ = "${LOCAL}inbox_read"
-        const val INBOX_SENT = "${LOCAL}inbox_sent" // an older build's; moved to [SENT_FILE]
+        const val INBOX_SENT = "${LOCAL}inbox_sent" // a value here moves to [SENT_FILE]
         const val SENT_FILE = "inbox_sent.txt"
         const val SENT_BYTES = 64 * 1024 // SentSet reads 16 Ki characters at most
-        const val INBOX_ON_TOOLBAR = "${LOCAL}inbox_on_toolbar" // not inbox_pinned: earlier builds set that on a full toolbar too
-        const val MY_MARKS = "${LOCAL}my_marks" // an older build's; moved to [MY_MARKS_FILE]
+        const val INBOX_ON_TOOLBAR = "${LOCAL}inbox_on_toolbar" // set only once the Inbox is on the toolbar
+        const val MY_MARKS = "${LOCAL}my_marks" // a value here moves to [MY_MARKS_FILE]
         const val MY_MARKS_FILE = "my_marks.txt"
         const val MY_MARKS_BYTES = 4 * MyMarksText.MAX_TEXT // MyMarksText reads its cap in characters
         const val LAST_USED = "${LOCAL}send_last"

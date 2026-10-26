@@ -4,7 +4,7 @@ import fi.opendefence.atak.main.R
 import fi.opendefence.atak.main.core.symbol.Catalogue
 
 /**
- * What a mark is, on every side: the top bar of the marker popup; [built] greys out what is still to come. A kind
+ * What a mark is, on every side: the top bar of the marker popup; a kind not [built] is greyed out. A kind
  * with a [catalogue] places graphics from it; Unit places units.
  */
 internal enum class Kind(

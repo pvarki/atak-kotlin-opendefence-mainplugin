@@ -7,9 +7,9 @@ import fi.opendefence.atak.main.core.item.isUid
 import fi.opendefence.atak.main.core.symbol.Identity
 
 /**
- * The marks this phone placed and where each went: what makes a mark mine (it replaces the memory-only placed set).
- * A single-threaded state machine: `:app` calls it on the map's thread and saves it after a change. It holds at most
- * [cap] marks, dropping removed ones first, then settled ones, each oldest first.
+ * The marks this phone placed and where each went: what makes a mark mine. A single-threaded state machine: `:app`
+ * calls it on the map's thread and saves it after a change. It holds at most [cap] marks, dropping removed ones first,
+ * then settled ones, each oldest first.
  */
 class MyMarks(
     private val cap: Int = MAX,
