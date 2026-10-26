@@ -132,6 +132,24 @@ extra["takrepoUser"] = prop("takrepo.user").orEmpty()
 extra["takrepoPassword"] = prop("takrepo.password").orEmpty()
 // Devkit mode: the line's SDK release, which takdev would otherwise resolve to the newest for atakVersion.
 extra["takrepo.devkit.version"] = extra["atakSdkVersion"]
+if (devKit) {
+    // Every com.atakmap artifact comes from the TAK repo only, never Google or Central. Declared before takdev
+    // applies, because takdev uses its own repositories while it applies.
+    repositories {
+        exclusiveContent {
+            forRepository {
+                maven(prop("takrepo.url")!!) {
+                    name = "takrepoAtak"
+                    credentials {
+                        username = prop("takrepo.user")
+                        password = prop("takrepo.password")
+                    }
+                }
+            }
+            filter { includeGroupByRegex("""com\.atakmap(\..+)?""") }
+        }
+    }
+}
 apply(plugin = "atak-takdev-plugin")
 // takdev 3.6.0 (the ATAK 5.8 line) runs installRequiredNdk before every build: on CI, for a build file that names an
 // ndkVersion, it starts the Android SDK's sdkmanager, which downloads outside dependency verification. ODMain has no
@@ -196,7 +214,7 @@ android {
         logger.warn("No takDebugKey* settings in local.properties: debug APKs get the Android debug key, which developer ATAK refuses")
     }
     buildTypes {
-        debug { matchingFallbacks += "sdk" } // takdev's devkit variants, should TPP build in devkit mode
+        debug { matchingFallbacks += "sdk" } // takdev's devkit variants, which TPP builds with
         release {
             // Unsigned: TAK.gov's TPP signs it.
             isMinifyEnabled = true
