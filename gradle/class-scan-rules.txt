@@ -182,10 +182,12 @@ class com/atakmap/android/maps/ImportFileActivity
 package com/atakmap/android/importfiles/task/
 package com/atakmap/android/missionpackage/
 
-## ATAK enrolment and OAuth flows: OAuth tokens, enrolment and their request service (main.jar 5.8.0.7; security review: benjamsf, 2026-10-26)
+## ATAK enrolment and OAuth flows: OAuth tokens, enrolment and their request service (main.jar 5.6.0.18 and 5.8.0.7; security review: benjamsf, 2026-10-26)
 package com/atakmap/comms/authflow/
 method com/atakmap/comms/CommsMapComponent enroll
 package com/atakmap/comms/datadroidlite/
+# 5.6's request framework behind the device profile clients; 5.8 replaces it with datadroidlite.
+package com/foxykeep/datadroid/
 
 ## Pinned, so refused even where com/atakmap/comms/http/ is lifted: the direct stored-credential calls, the process-wide plain-HTTP switch and API ports, raw clients and the redirect-following GET shortcuts (main.jar 5.6.0.18)
 # No barrier to the stored credentials on its own: inside main.jar, which is not scanned, the one-argument execute
