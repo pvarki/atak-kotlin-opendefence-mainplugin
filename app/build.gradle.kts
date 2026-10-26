@@ -29,7 +29,8 @@ buildscript {
     val line = atakVersion.split('.').take(2).joinToString(".")
     val (sdkVersion, mainJarSha256, takdevVersion, takdevSha256) =
         mapOf(
-            // line to (SDK release, its main.jar's sha256, its takdev version, its atak-gradle-takdev.jar's sha256)
+            // line to (SDK release, its main.jar's sha256, its takdev version, its atak-gradle-takdev.jar's sha256).
+            // The line's com.atakmap trust lines in gradle/verification-metadata.xml move with it (devkit mode, TPP).
             "5.6" to
                 listOf(
                     "5.6.0.18",
