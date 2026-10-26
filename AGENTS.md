@@ -129,15 +129,20 @@ and when.
 - `:core` is bounded to the JDK 17 API, but no lint checks Android's API level there: review `:core` changes
   against the plugin's minSdk.
 - Never set `takrepo.requireMavenLocal` or `requireMavenLocal`; the build refuses both.
-- TPP builds in devkit mode (`-Ptakrepo.force`, `.url`, `.user`, `.password`): takdev and the SDK
-  (`com.atakmap.app.civ.common:api` and `:javadoc`, `com.atakmap.app.civ.odk:coreRules`, `:mapping` and `:apk`) come
-  from artifacts.tak.gov, pinned to the line's takdev version and SDK release in the line table, and from that repo
-  only. Only US government personnel can reach that repo, so their hashes cannot be recorded:
+- TPP builds in devkit mode (`takrepo.force`, `.url`, `.user`, `.password`; its log does not show how it sets them):
+  takdev and the SDK (`com.atakmap.app.civ.common:api` and `:javadoc`, `com.atakmap.app.civ.odk:coreRules`, `:mapping`
+  and `:apk`) come from artifacts.tak.gov, pinned to the line's takdev version and SDK release in the line table, and
+  from that repo only. Only US government personnel can reach that repo, so their hashes cannot be recorded:
   `verification-metadata.xml` trusts exactly each line's pins (README, TPP and dependency verification). The fence
   refuses any other trust: it accepts takdev at a three-part version, `atak-connected-test`, `api` and `javadoc` at a
   four-part one, and `apk`, `coreRules` and `mapping` at one escaped four-part version with an optional `.` or `-`
   suffix. It does not check that a version is the line's pin, so review checks each trust line against the line table. A
-  new SDK release needs its own pins.
+  new SDK release needs its own pins. An init script routes every repository through TAK's mirror first, which serves
+  the Gradle Plugin Portal's copies: `also-trust` holds their exact sha256 where the bytes differ from Central's or
+  Google's.
+- TPP runs Fortify over the zip's sources. The deny scanner's probes, deliberately unsafe code that never ships, stay
+  out of the zip through `.gitattributes`, so `check` fails in an unpacked zip (`scanProbes` has nothing to scan): run
+  it from the repo.
 - ATAK rules get probes through stand-ins under main.jar's names in `core/src/probe/kotlin/com/atakmap/`; nothing
   there is ATAK's, and none of it reaches `:core`'s main classes or `:app`.
 - Debug (SDK-key) builds go on test devices only. A signer change needs an uninstall.
