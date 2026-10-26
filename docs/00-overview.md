@@ -98,7 +98,7 @@ works with no family plugin installed.
 
 | Word           | Meaning                                                                                        |
 | -------------- | ---------------------------------------------------------------------------------------------- |
-| ATAK           | The Android TAK client. ODMain targets ATAK 5.6.                                               |
+| ATAK           | The Android TAK client. ODMain targets ATAK 5.6 and 5.8.                                       |
 | CoT            | Cursor on Target, the XML event every TAK client sends and draws.                              |
 | APP-6D         | NATO's military symbol standard, with a 20-digit code for each symbol.                         |
 | TAK Server     | The server that routes CoT between clients, by group.                                          |

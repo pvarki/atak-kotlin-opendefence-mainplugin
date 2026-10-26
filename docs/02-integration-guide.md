@@ -11,7 +11,7 @@ chat.
 
 ## Before you start
 
-- Your plugin is an ATAK 5.6 plugin, so it runs in ATAK's process, as ODMain does.
+- Your plugin is an ATAK 5.6 or 5.8 plugin, so it runs in ATAK's process, as ODMain does.
 - It does not depend on ODMain. There is no library to add, no shared class and no manifest entry: plugins load in
   separate class loaders and talk only over `AtakBroadcast`, ATAK's in-process bus.
 - Choose a **provider** id, such as your package name (`com.example.atak.drone`), and a **topic** for the action
@@ -256,7 +256,7 @@ It suits an action that starts a task about a mark, rather than a share. Its she
 
 ## Test it
 
-1. Install ODMain and your plugin on a developer build of ATAK 5.6.
+1. Install ODMain and your plugin, both built for the same ATAK line, on a developer build of that ATAK.
 2. Place a mark, open its radial menu and tap Send to…, the share sign. Your row reads `<label> · <app>`.
 3. Tap it: your screen opens.
 4. Uninstall ODMain, then open an item's radial menu twice. From the second time on, your own button is back.

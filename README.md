@@ -19,7 +19,9 @@ path is below; [AGENTS.md](AGENTS.md#commands) lists every command.
 
 - A JDK 17 to 24: Gradle 8.14 does not run on JDK 25. Android Studio's bundled JDK 21 works; CI uses Temurin 17.
 - The Android SDK with `platforms;android-36` and `build-tools;35.0.0`. The build never downloads SDK packages.
-- The ATAK CIV (civilian) 5.6.0.18 SDK from TAK.gov. It may not be redistributed, so it is never in this repo.
+- The ATAK CIV (civilian) SDK from TAK.gov for each ATAK line you build: 5.6.0.18 for 5.6 (`main`) and 5.8.0.7 for
+  5.8 (`atak-5.8`, [MAINTAINING.md](MAINTAINING.md#atak-lines)). It may not be redistributed, so it is never in
+  this repo.
 - `local.properties` (gitignored), with the SDK's own development key for debug builds:
 
   ```properties
@@ -31,19 +33,31 @@ path is below; [AGENTS.md](AGENTS.md#commands) lists every command.
   takDebugKeyPassword=<the same place>
   ```
 
+  To build both lines from one checkout, replace `sdk.path` with `sdk.path.5.6=<5.6 SDK folder>` and
+  `sdk.path.5.8=<5.8 SDK folder>`: takdev reads a plain `sdk.path` before anything else, so it would build every line
+  against that SDK, and the build refuses that. Both SDKs ship the same development key.
+
+  A build uses one SDK folder for takdev and `main.jar`, and fails unless that folder holds the line's SDK release
+  (the line table in `app/build.gradle.kts`). With no `sdk.path` set, a checkout in an SDK's `samples/` folder uses
+  that SDK. A checkout inside another SDK or an ATAK source tree fails, because takdev would take that `main.jar`.
+
   Do not copy the SDK guide's `local.properties`. Its `takrepo.*` settings switch takdev, the SDK's Gradle plugin, to
-  devkit mode, which fails dependency verification until its hashes are recorded, and its `takdev.plugin` must name
-  the jar, not a folder.
+  devkit mode, which fails dependency verification until its hashes are recorded, and the build refuses its
+  `takdev.plugin`: takdev comes from the SDK folder.
 
 ### Build and test
 
 - Without the SDK: `./gradlew -PsdkFree=true check` builds and tests `:core`, with its coverage floor, and runs the
   checks that need no SDK. CI runs the same.
-- With the SDK, the full gate: `./gradlew check :app:assembleCivDebug :app:assembleCivRelease`.
+- With the SDK, the full gate: `./gradlew check :app:assembleCivDebug :app:assembleCivRelease`. It builds the line
+  that `atakVersion` in `gradle.properties` names: 5.6 on `main`.
+- The 5.8 line from the same checkout, with `sdk.path.5.8` in `local.properties` or `-Psdk.path=<5.8 SDK folder>`:
+  `./gradlew -PatakVersion=5.8.0 check :app:assembleCivDebug :app:assembleCivRelease`.
 
 ### Run on a test device
 
-Install the SDK's developer ATAK (`atak.apk` in the SDK folder), then the debug build, and restart ATAK:
+Install the developer ATAK of the line you built (`atak.apk` in that SDK's folder), then the debug build, and
+restart ATAK. A plugin loads only in the ATAK line it was built for:
 
 ```sh
 adb install -r app/build/outputs/apk/civ/debug/app-civ-debug.apk
@@ -63,6 +77,7 @@ Once per clone, with prek installed per user (`uv tool install prek`):
 | ATAK        | minSdk | Verified | By  |
 | ----------- | ------ | -------- | --- |
 | 5.6.0 (CIV) | 21     | Not yet  | –   |
+| 5.8.0 (CIV) | 21     | Not yet  | –   |
 
 ## Origin
 
