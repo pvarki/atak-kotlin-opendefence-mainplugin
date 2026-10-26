@@ -41,8 +41,9 @@ ODMain is an ATAK 5.6 plugin: a battlegroup's map tools for its soldiers, one AP
 
 - Layers: core `core/` (plain Kotlin, no Android or ATAK types: the rules, codecs and layouts); edge `app/` (the ATAK
   plugin; ATAK's `main.jar` is compileOnly); composition `MainPlugin`, the single root, entered only through
-  `app/src/main/assets/plugin.xml`. Debug builds alone add `EchoPlugin`, the hand-off test provider, through
-  `app/src/civDebug/assets/plugin.xml`; that file replaces the one in `app/src/main/`, so change the two together.
+  `app/src/main/assets/plugin.xml`. Debug builds alone add `EchoPlugin`, a test provider for the hand-off and the
+  thumb bar, through `app/src/civDebug/assets/plugin.xml`; that file replaces the one in `app/src/main/`, so change
+  the two together.
 - Allowed directions: `:app` → `:core` only.
 - Logic lives in `:core`, under the coverage floor; `:app` only wires ATAK to it and has no tests.
 - Contracts: the SDK's current pattern, `IPlugin` with `IHostUIService`, `Pane` and `ToolbarItem`. Never
@@ -100,6 +101,8 @@ and when.
   on JDK 17 to 24 only: JDK 25 fails with a bare version number.
 - Gradle never verifies `files()`, `fileTree()` or `apply(from)`; the fences refuse them, apart from takdev's
   hash-checked jar.
+- `gradlew` and `gradle/wrapper/gradle-wrapper.jar` are Gradle's, under Apache-2.0: keep the licence header in
+  `gradlew`; the jar carries its own copy of the licence.
 - Use `object :`, never SAM lambdas, in ATAK callbacks. Never add `proguard-android-optimize.txt`.
 - Never use `android.R.style.Theme_Holo` in code: it is deprecated and fails the build. Use `R.style.PluginTheme`.
 - The plugin description is one line. Versions come from `gradle.properties`, never takdev's git-based ones,

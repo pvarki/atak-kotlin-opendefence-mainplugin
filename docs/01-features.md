@@ -9,38 +9,55 @@ What ODMain does, and what is planned. The [Overview](00-overview.md#words-used-
 
 ## Marking
 
-- **Markers on the toolbar:** one tool for every side. A slider at its top picks Friendly, Neutral, Unknown or Enemy,
-  each side's APP-6 frame over its word, and it opens on Unknown every time. Pick an APP-6D symbol, tap the map. The
-  admin's favourite types for that identity, up to 12, and this phone's recent marks come first. Friendly shows the
-  mark's unit and owner where a contact's activity is, and brings back the friendly mark placed last; back on a contact
-  side, the contact is as it was left. Edit moves a contact only among the contact sides, and a Friendly mark not at
-  all.
+- **Markers:** one tool and one popup for every side, on ATAK's toolbar and the thumb bar. Its icon is the APP-6
+  friendly frame, a plain rectangle. A side slider reads Friendly | Neutral | Unknown | Enemy, each side's APP-6 frame
+  above its word in the side's colour: a rectangle, a square, a quatrefoil and a diamond. The popup opens on Unknown
+  every time, on the type placed there last. Tap the symbol to pick another: for a contact, the setup's favourite
+  types for that side, up to 12, then this phone's recent ones, and a search over every point symbol ATAK knows; for
+  Friendly, a unit from the ORBAT, other types a row away. Then tap the map, or type an MGRS grid reference.
+- **Sides:** Friendly brings back the friendly mark placed last. Its Unit, the ORBAT unit it belongs to, and its
+  Owner, who keeps it, take the slot of the Activity row a contact unit, person, vehicle or drone has (moving, halted,
+  digging in or firing), at the same height, so a side change from such a contact keeps the popup's size. Other
+  contacts, such as positions, routes and areas, have no Activity row, so there Friendly adds the Unit | Owner row. An
+  ORBAT unit has one mark: placing it again moves it. Back on a contact side, the contact is as it was left. In Edit, a
+  contact's slider offers only the three contact sides, and an own mark has no slider, so no mark crosses between our
+  own side and a contact.
 - **Thumb bar:** buttons fixed to the map's bottom-left corner, within a thumb's reach, flush on ATAK's bottom bar and
   only as wide as they are, in two rows: the Inbox alone above; below, up to 2 family plugin buttons, ordered by
   provider id, each with the plugin's own icon and label, then Markers. Each is an icon over its name, and no name gets
-  smaller to fit. The bar never covers ATAK's bottom readout: where two rows cannot sit beside it, as upright with
-  Finnish labels and two family plugin buttons on the bar (such as ODMatrix's Chat and ODVoice's Voice), it has one row,
-  the Inbox at its left end, beside the readout where that row fits and else just above it. Upright it stays where it is
-  over an open pane's handle and ATAK's "Network Signal Derived" line. On a phone on its side, where the map is short,
-  it never covers them or ATAK's zoom buttons either: it has one row while a pane is open or where the Inbox would reach
-  the zoom buttons. It hides while a sheet, draw mode, the pen or the firing-area editor is up.
+  smaller to fit. The bar never covers ATAK's own position readout in the map's bottom-right corner: where two rows
+  cannot sit beside it, as upright with Finnish labels and two family plugin buttons on the bar (such as ODMatrix's
+  Chat and ODVoice's Voice), it has one row, the Inbox at its left end, beside the readout where that row fits and
+  else just above it. Upright it stays where it is over an open pane's handle and ATAK's "Network Signal Derived"
+  line. On a phone on its side, where the map is short, it never covers them or ATAK's zoom buttons either: it has one
+  row while a pane is open or where the Inbox would reach the zoom buttons. It hides while a sheet, draw mode, the pen
+  or the firing-area editor is up.
 - **Popup:** no title while placing. The side slider sits in the header beside ✕, as tall as ✕ so each frame fits
-  over its word, each word on one line, smaller where it is too long. A side change keeps the popup's top where it is,
-  so the slider stays under the finger. Edit keeps its header.
-- **Symbol details:** size and echelon, modifiers such as armoured or tracked, a count, HQ, task force or dummy, and
-  the equipment type.
-- **Marker kinds:**
-  - a unit;
-  - a position with its firing area;
-  - a route, axis of advance, direction of attack or main supply route, with its march: the start (SP) and arrival
-    (RP) thresholds, and halt and rest areas;
-  - an area.
-- **Lines and areas:** enemy lines and areas, and control lines.
-- **After placing:** a card with Undo, Edit and Send to…. A mark you have not sent says NOT SENT in yellow.
-- **Map labels:** a second line under each mark with its age, Stale, where it went (NOT SENT, Sent to a role, Local
-  or Feed) and who made it.
-- **Landscape:** the marker popup keeps every control at full size, in two columns, with the side slider, Cancel,
-  MGRS and Place in its header.
+  over its word, each word on one line, smaller where it is too long. Cancel, MGRS and Place sit at the bottom; a line
+  or an area is drawn, so it has no MGRS. A side change keeps the popup's top where it is, so the slider stays under
+  the finger. In Edit, the header says where the mark stands, such as Edit · not sent, and a contact's slider sits
+  under it.
+- **Phone on its side:** the popup keeps every control at full size, in two columns. The header row holds the side
+  slider in its left half and Cancel, MGRS and Place in its right half, MGRS again only for a point.
+- **Symbol details:** the size, an echelon or, on equipment and aircraft, a count; modifiers such as armoured or
+  tracked; HQ, task force or dummy; the equipment type; the state, anticipated, present or destroyed; a name and a
+  description.
+- **Marker kinds,** on a second slider under the sides:
+  - Unit: a unit, a person, a vehicle or a drone;
+  - Position: such as a fighting or firing position with its firing area, a post, a checkpoint, a meeting point, a
+    guard post, a patrol line, a minefield, a base or a signals link;
+  - Route: a route, axis of advance, direction of attack or main supply route, and its march: the start (SP) and
+    arrival (RP) thresholds, and halt, rest and assembly areas;
+  - Area: a command or manoeuvre area, such as an objective or an engagement area, or a control line, such as a
+    boundary or a phase line.
+- **Lines and areas:** drawn with one finger, or corner by corner. A contact's positions, obstacles and movement are
+  drawn too, in its side's colour.
+- **After placing:** a card with Undo, Edit and Send to…, then one tap to the unit's usual target or, where the admin
+  set none, to where this side's last mark went. A mark you have not sent says NOT SENT in yellow.
+- **Map labels:** a second line under each point and plain area ODMain draws: its age, Stale, where it stands (NOT
+  SENT, Sent to a role, `Feed:` and the feed's name, the family plugin it was handed on to, or Local for someone
+  else's mark not known to be in a feed) and who made it. A line, a route or an APP-6D area has no such line: only the
+  card after placing says it is NOT SENT.
 
 ## Sharing
 
@@ -48,18 +65,20 @@ What ODMain does, and what is planned. The [Overview](00-overview.md#words-used-
   - a Data Sync feed;
   - your unit's usual target;
   - an ATAK role, such as HQ or Medic;
-  - a family plugin, such as To Element through ODMatrix.
-- **HAND TO** entries for a mark, in Send to… and on the Inbox's card, for family plugins that act on marks of that
+  - a family plugin, such as ODMatrix's Chat… row.
+- **Hand to** entries for a mark, in Send to… and on the Inbox's card, for family plugins that act on marks of that
   identity, such as fires on enemy marks.
-- **Standard CoT:** every item is standard CoT with an APP-6D code, so any TAK client draws it. Items ODMain creates
-  carry ATAK's own author stamp, set the way ATAK's own tools set it.
+- **Standard CoT:** every item is standard CoT that any TAK client draws, and every APP-6D symbol carries its code.
+  What APP-6D has no graphic for, or ATAK cannot draw, such as a fighting position or a patrol line, is drawn plain.
+  Items ODMain creates carry ATAK's own author stamp, set the way ATAK's own tools set it.
 
 ## Reading
 
 - **Inbox** on the toolbar and the thumb bar, with a badge, showing:
-  - arrivals banded by distance, close and near;
-  - Reported by your unit, for a leader: the enemy reports that are not stale, counted by who first reported them,
-    however they reached the phone, the leader's own included: one count per sub-unit, the first 10, one for the
+  - enemy marks in bands, the closest first: close, under 500 m; near you; and in your unit's area, its Friendly areas
+    of operations and 1 km around its marks and its sub-units';
+  - Reported by your unit, for a leader: the present enemy reports that are not stale, counted by who first reported
+    them, however they reached the phone, the leader's own included: one count per sub-unit, the first 10, one for the
     leader's unit itself, named as its HQ (`1K HQ` for company `1K`), and one for others, a later sub-unit's reports
     among them. Each count opens its reports, each naming the person who reported it and their unit;
   - a New strip;
@@ -79,16 +98,19 @@ What ODMain does, and what is planned. The [Overview](00-overview.md#words-used-
     few seconds so the eye finds it, never your own blue; it is drawn over the map only, nothing is placed, saved or
     sent.
 - **Enemy near me:** what the Inbox counts as near, 1 km, 10 km or a value of your own from 1 to 50 km, set per phone
-  in the admin pane. It is 1 km until set.
-- **Alerts:** a banner for new arrivals, with No buzz to silence them for a while. The badge marks a close enemy.
-  A close enemy also buzzes, long-short-long, even through Do Not Disturb, which keeps every other buzz still. A phone
-  set to silent stays still, and so does one whose Do Not Disturb lets only alarms or nothing through: Android sets
-  its ringer to silent for those.
+  in ODMain's menu. It is 1 km until set.
+- **Alerts:** a banner for new arrivals. No buzz… keeps ODMain from buzzing for 1, 4 or 8 hours; the badge and
+  banners still show. The badge marks a close enemy.
+  The Inbox's Alerts sheet sets each kind of arrival, and each feed, to Buzz, Banner or List only: until set, a close
+  enemy buzzes and the rest show a banner. A buzz is long-short-long, on Android 8 and later; below Android 8 ODMain
+  never buzzes, and shows the banner alone. A close enemy's buzz comes even through Do Not Disturb, which keeps every
+  other buzz still. A phone set to silent stays still, and so does one whose Do Not Disturb
+  lets only alarms or nothing through: Android sets its ringer to silent for those.
   The banner sits under ATAK's toolbar and never covers ATAK's compass, lock and zoom buttons: it starts right of
   them, or, where that leaves it too narrow, sits below them. Where below them it would cover the thumb bar, as on
   its side with a wide ATAK pane open, it stays beside them, narrower.
-- **Timeline history:** how far back Timelines reach and read, 24 hours, 3 days or 7 days, set per phone in the admin
-  pane. It is 7 days until set.
+- **Timeline history:** how far back Timelines reach and read, 24 hours, 3 days or 7 days, set per phone in ODMain's
+  menu. It is 7 days until set.
 - **Timelines:** one left-to-right time axis as far back as Timeline history reaches, opened at now on the last 24 hours
   and fitted from their oldest change, with − and + or a pinch to zoom out to all of it; days before yesterday named by
   weekday, and every day change named, today at the axis's end where its midnight's time has no room or the axis shows
@@ -131,22 +153,25 @@ What ODMain does, and what is planned. The [Overview](00-overview.md#words-used-
 
 - **Admins from Deploy App:** the admins are the users Deploy App promoted to admin. ODMain asks TAK Server, which
   knows them as admins.
-- **Admin setup:** an admin sets up the operation in ODMain's admin pane and publishes it from their phone to TAK
-  Server. Every phone fetches it shortly after start, when the ODMain menu opens, and when Markers
-  opens if the last fetch is more than 15 minutes old. It holds:
-  - the quick-select favourites per identity;
+- **Admin setup:** an admin sets up the operation in the admin section of ODMain's menu, which only admins see, and
+  publishes it from their phone to TAK Server. Every phone fetches it shortly after start, when ODMain's menu opens,
+  and when Markers opens if the last fetch is more than 15 minutes old. Until one is published, phones use the
+  built-in setup, with a Finnish rifle company as the ORBAT. It holds:
+  - the favourites for each side, up to 12 each;
   - the ORBAT, up to 500 units;
   - each unit's usual targets, the first its one-tap target in Send to… and the next its alternative;
-  - the feeds of each unit;
-  - the time after which a mark is stale: the admin picks 6 or 12 hours, 1, 2 or 7 days, and a setup from a template
-    may hold any value from an hour to 30 days.
+  - the feeds each unit follows;
+  - the time after which a contact is stale: the admin picks 6 or 12 hours, 1, 2 or 7 days, and a setup from a
+    template may hold any value from an hour to 30 days.
 - **My unit:** each user picks their own unit in ODMain. When the phone takes a new setup, a card on the map says so
   and names the user's unit in it, or who published it when someone else did before; when the new setup does not hold
   the user's unit, the card asks them to pick it again.
-- **Feeds to follow:** the admin lists, per unit, the feeds its users should follow. Each phone checks its unit's
-  feeds and, when one is missing, the Inbox says so and opens Data Sync, where the user subscribes. ODMain itself
-  never subscribes.
-- **Map wash-out:** dim the map by 25, 50 or 75 % so that marks stand out, set per phone in the admin pane.
+- **Feeds to follow:** the admin lists, per unit, the feeds its users should follow. A unit follows the feeds listed
+  for it, the feeds among its usual targets and the feeds listed for every unit above it. Each phone checks its
+  unit's feeds and, when one is not subscribed, the Inbox and ODMain's menu say so. Their Feeds sheet opens Data
+  Sync, where the user subscribes. ODMain itself never subscribes.
+- **Map wash-out:** lay 25, 50 or 75 % white over the map so that marks stand out on busy imagery, set per phone in
+  ODMain's menu.
 
 ## Planned
 
@@ -163,4 +188,4 @@ What ODMain does, and what is planned. The [Overview](00-overview.md#words-used-
 ## Not in ODMain
 
 A feature that needs its own backend is its own plugin: chat and calls are in ODMatrix, voice is in ODVoice, and
-sensors will be in OpenDefence Sensors. Each can plug into ODMain through the [in-ATAK API](03-api-reference.md).
+sensors belong in a plugin of their own. Each can plug into ODMain through the [in-ATAK API](03-api-reference.md).

@@ -1,7 +1,7 @@
 # ODMain in-ATAK API
 
 How a family plugin (another OpenDefence ATAK plugin) in the same ATAK works with ODMain (OpenDefence Main, the ATAK
-plugin in this repo): it offers to act on a mark, as a HAND TO entry in Send to… and on the Inbox's card, or on a map
+plugin in this repo): it offers to act on a mark, as a Hand to entry in Send to… and on the Inbox's card, or on a map
 item, as a destination row in Send to…, and ODMain hands it the item when the user taps. It may also put a button on
 ODMain's thumb bar (The thumb bar). Version 1, unreleased. `:core`'s tests are the executable fixtures
 (`core/src/test/kotlin/…/handoff/HandoffApiTest.kt`, `…/handoff/HandoffRegistryTest.kt`, `…/handoff/MapMarkTest.kt`,
@@ -54,7 +54,7 @@ provider's data, and sends no CoT for a hand-off. A provider's rows in ODMain's 
 | --------- | --------------------------------------------------------------------------------------------- |
 | provider  | `[a-z][a-z0-9_]*(\.[a-z0-9_]+){2,}`, at most 48 characters, e.g. the provider's package name  |
 | topic     | `[a-z][a-z0-9-]{0,15}`                                                                        |
-| label     | 1–24 characters, no `\|`, control or format characters                                        |
+| label     | 1–24 characters of the Basic Multilingual Plane, no `\|`, control or format characters        |
 | uid       | the CoT uid grammar `[A-Za-z0-9._:-]{1,64}`                                                   |
 | token     | 32 lower-case hex characters from a cryptographic random source, e.g. a UUIDv4 without dashes |
 | call      | token, new for every hand-off and every tap on a bar button                                   |
@@ -75,8 +75,8 @@ that is not a text.
 ## `P.HANDOFF_DISCOVER`, ODMain to all
 
 `v`, the highest version ODMain speaks, `vmin`, the lowest, and `nonce`, a token new at each ODMain start. Sent when
-ODMain starts, when its menu opens, after a miss that keeps the offer and with every tap on a bar button, never in
-answer to a provider's message.
+ODMain starts, when the ODMain menu (its settings pane, OpenDefence Main in ATAK's menu) opens, after a miss that
+keeps the offer and with every tap on a bar button, never in answer to a provider's message.
 
 Any app can forge one, so a provider takes it only as a cue: when its `nonce` is the one the provider holds, the
 provider OFFERs and BAR_OFFERs; else it PINGs, and offers with the `nonce` of the reply. It never takes a `nonce` from a
@@ -100,7 +100,7 @@ One message per topic.
 | `ver`      | yes      | the provider's version                                                                   |
 | `nonce`    | yes      | ODMain's `nonce`, from the reply to the provider's own PING                              |
 | `key`      | yes      | token: the provider's own, new at each start; ODMain echoes it in every HANDOFF          |
-| `where`    | no       | `send`: a destination row in Send to…; without it, a HAND TO entry                       |
+| `where`    | no       | `send`: a destination row in Send to…; without it, a Hand to entry                       |
 | `any`      | no       | `1`, only with `where=send`: it takes every item Send to… shows, not only marks of `ids` |
 
 `ids` names each identity once: `h` hostile, `u` unknown, `n` neutral, `f` friend. `roles` names each role once, as
@@ -109,9 +109,10 @@ never ODMain's own name: ODMain drops an offer whose `app` reads as `ODMain` or 
 spacing or punctuation, with accents, letters drawn as punctuation, a dotted or dotless i, an l or a 1 for an I, a 0
 for an O, or lookalike letters, compared whole (`ODMain Maps` is allowed).
 
-Send to… is ODMain's menu on the radial and on the after-place card. A `where=send` row shows `app` beside the label,
-e.g. `To Element · ODMatrix`. `symbol` and `ids` are required with `where=send` too, so that an ODMain that does not
-know `where` and `any`, and so ignores them, shows the offer as a HAND TO entry for marks of `ids`.
+Send to… is ODMain's list of destinations, on an item's radial menu and on the after-place card, the card shown after
+placing a mark. A `where=send` row shows `app` beside the label, e.g. `Chat… · ODMatrix`. `symbol` and `ids` are
+required with `where=send` too, so that an ODMain that does not know `where` and `any`, and so ignores them, shows the
+offer as a Hand to entry for marks of `ids`.
 
 ## `P.HANDOFF_WITHDRAW`, provider to ODMain
 
@@ -174,7 +175,7 @@ to… lists and gives it the `nonce` that OFFER and WITHDRAW echo, and the provi
 
 ## What ODMain does
 
-- It shows a HAND TO entry, in Send to… and on the Inbox's card, only for a point mark with a valid uid that is neither
+- It shows a Hand to entry, in Send to… and on the Inbox's card, only for a point mark with a valid uid that is neither
   this device's own marker nor a TAK contact, and only for a live offer without `where` whose `ids` take the mark's
   identity.
 - It shows Send to… only on an item with a valid uid that is a point (`a-…`, `b-m-p-…`), a drawing (`u-d-…`), a
@@ -192,7 +193,7 @@ to… lists and gives it the `nonce` that OFFER and WITHDRAW echo, and the provi
 - It keeps one call in flight per mark, until `open`, a final state or 3 s. No `open` within 3 s is a miss: ODMain
   sends DISCOVER again and keeps the offer. After 3 misses in a row it drops the provider's offers, and that miss
   sends no DISCOVER; any result clears the count, and any later OFFER brings the offer back, such as the reply to the
-  DISCOVER sent when the menu opens.
+  DISCOVER sent when the ODMain menu opens.
 - It tells the user when a provider replies `refused`, or loses the offer before `open`.
 - It ignores an offer outside `vmin`–`v` and counts it for the AUDIT log, without content; it tells the user nothing.
 - It drops a well-formed OFFER or WITHDRAW without this start's `nonce`, and a result without its call's `key`, and
@@ -201,10 +202,10 @@ to… lists and gives it the `nonce` that OFFER and WITHDRAW echo, and the provi
 
 ## The chooser and its target block
 
-The Inbox's card offers HAND TO for a mark as a chip, a button in the card's row of actions. With one live offer for the
-mark, the chip reads as that offer's Send to… row, `<label> · <app>`, and hands the mark to it. With two or more, it
-reads `Request…` and opens ODMain's chooser: a sheet with the target block on top, then one row per offer, the one used
-last first, marked with a dot. A row closes the chooser before the hand-off goes out.
+The Inbox's card offers a mark's Hand to entries as one chip, a button in the card's row of actions. With one live
+offer for the mark, the chip reads as that offer's Send to… row, `<label> · <app>`, and hands the mark to it. With two
+or more, it reads `Request…` and opens ODMain's chooser: a sheet with the target block on top, then one row per offer,
+the one used last first, marked with a dot. A row closes the chooser before the hand-off goes out.
 
 The target block is the mark as the user saw it at the tap, the snapshot that HANDOFF carries:
 
@@ -222,14 +223,14 @@ The target block is the mark as the user saw it at the tap, the snapshot that HA
   stop with the `nonce` held. Take a `nonce` only from the reply to its own latest PING, never from a DISCOVER.
 - Act only on a HANDOFF with its own `provider` and `key`, and echo the `key` in every result.
 - Reply `open` within 3 s of a hand-off, or `refused`.
-- On a HAND TO sheet, show the snapshot's target block first, as ODMain's chooser shows it (The chooser and its
+- On a Hand to sheet, show the snapshot's target block first, as ODMain's chooser shows it (The chooser and its
   target block), and act on the snapshot.
-- On a HAND TO sheet, make the user choose when the live mark has moved more than 50 m since the tap; block Send
+- On a Hand to sheet, make the user choose when the live mark has moved more than 50 m since the tap; block Send
   while the mark is gone or its identity is no longer taken.
-- On a HAND TO sheet, put Send on the right, strong, ignoring taps for its first 500 ms and disabled at the first tap,
+- On a Hand to sheet, put Send on the right, strong, ignoring taps for its first 500 ms and disabled at the first tap,
   with Cancel apart from it. A touch outside never closes a sheet that can send. Confirm every send on screen.
 - With `where=send`, keep its own selection UI as it is without ODMain, where one tap on a destination sends; ignore
-  taps on it for its first 500 ms, and confirm every send on screen. The three HAND TO sheet rules above do not
+  taps on it for its first 500 ms, and confirm every send on screen. The three Hand to sheet rules above do not
   apply. It may share the live item it finds by `uid` (a point, a drawing, a range and bearing line or a route), not
   only the snapshot, after checking the live item against its own rule: it replies `refused` when the item is gone,
   this device's own marker, a TAK contact or a machine's track.
@@ -248,31 +249,31 @@ The target block is the mark as the user saw it at the tap, the snapshot that HA
 
 ODMain's thumb bar is fixed to the map's bottom-left corner in two rows, as wide as its buttons. The top row holds only
 the Inbox, above the bottom row's first button. The bottom row starts with at most 2 family plugins' buttons, e.g.
-ODMatrix's Chat, ordered by provider id, so the order never depends on which offer came first. ODMain's Markers follows.
-Where two rows cannot sit flush beside ATAK's widgets in the map's bottom-right corner, such as its self box (its
-own-position readout), the bar has one row, the Inbox at its left end, beside them where that row fits and else just
-above them. Upright it keeps clear of nothing else: it stays where it is over an open pane's handle and ATAK's
-location-source line. On its side it keeps clear of those too, and has one row while an ATAK pane is open or where the
-Inbox would reach ATAK's zoom buttons. Each button is an icon with its label under it and an optional red badge with a
-count; a label never gets smaller to fit. A tap on a provider's button only tells the provider, which opens its own UI.
-A provider that answers PING keeps its own ATAK toolbar button as it wishes: the bar is extra.
+ODMatrix's Chat and then ODVoice's Voice, ordered by provider id, so the order never depends on which offer came first.
+ODMain's Markers follows. Where two rows cannot sit flush beside ATAK's widgets in the map's bottom-right corner, such
+as its self box (its own-position readout), the bar has one row, the Inbox at its left end, beside them where that row
+fits and else just above them. Upright it keeps clear of nothing else: it stays where it is over an open pane's handle
+and ATAK's location-source line. On its side it keeps clear of those too, and has one row while an ATAK pane is open or
+where the Inbox would reach ATAK's zoom buttons. Each button is an icon with its label under it and an optional red
+badge with a count; a label never gets smaller to fit. A tap on a provider's button only tells the provider, which opens
+its own UI. A provider that answers PING keeps its own ATAK toolbar button as it wishes: the bar is extra.
 
 ### `P.BAR_OFFER`, provider to ODMain
 
 One button per provider.
 
-| Extra      | Required | Value                                                                                      |
-| ---------- | -------- | ------------------------------------------------------------------------------------------ |
-| `v`        | yes      | the version the provider speaks                                                            |
-| `provider` | yes      | provider                                                                                   |
-| `topic`    | yes      | topic, naming the button in BAR_WITHDRAW, BAR_BADGE and BAR_TAP                            |
-| `label`    | yes      | bar label, shown under the icon, e.g. `Chat`                                               |
-| `label_fi` | no       | bar label in Finnish; ODMain shows the one matching its language                           |
-| `app`      | yes      | as in OFFER                                                                                |
-| `icon`     | yes      | icon: the identifier of the provider's own ATAK toolbar item (`ToolbarItem.setIdentifier`) |
-| `ver`      | yes      | the provider's version                                                                     |
-| `nonce`    | yes      | ODMain's `nonce`, from the reply to the provider's own PING                                |
-| `key`      | yes      | token: the provider's own, as in OFFER; ODMain echoes it in every BAR_TAP                  |
+| Extra      | Required | Value                                                                                              |
+| ---------- | -------- | -------------------------------------------------------------------------------------------------- |
+| `v`        | yes      | the version the provider speaks                                                                    |
+| `provider` | yes      | provider                                                                                           |
+| `topic`    | yes      | topic, naming the button in BAR_WITHDRAW, BAR_BADGE and BAR_TAP                                    |
+| `label`    | yes      | bar label, shown under the icon, e.g. `Chat`                                                       |
+| `label_fi` | no       | bar label in Finnish; ODMain shows the one matching its language                                   |
+| `app`      | yes      | as in OFFER                                                                                        |
+| `icon`     | yes      | icon: the identifier of the provider's own ATAK toolbar item (`ToolbarItem.Builder.setIdentifier`) |
+| `ver`      | yes      | the provider's version                                                                             |
+| `nonce`    | yes      | ODMain's `nonce`, from the reply to the provider's own PING                                        |
+| `key`      | yes      | token: the provider's own, as in OFFER; ODMain echoes it in every BAR_TAP                          |
 
 ODMain draws the icon ATAK already holds for that toolbar item (`NavButtonManager.getModelByReference(icon)`), copied,
 scaled into the bar's icon box at a fixed size and tinted white: the picture ATAK shows on its own toolbar. A provider
@@ -321,7 +322,7 @@ one with its own `provider` and `key`, and then opens its own UI. A tap needs no
   any other change updates the button in place.
 - With each tap it sends a DISCOVER. A tap after which no BAR_OFFER or BAR_BADGE of the button comes within 3 s is a
   miss, and 3 misses in a row take the button off the bar; either message resets the misses, and a later BAR_OFFER
-  brings the button back, such as the reply to the DISCOVER sent when the menu opens.
+  brings the button back, such as the reply to the DISCOVER sent when the ODMain menu opens.
 - It checks the `nonce` first, as for OFFER, and counts every refusal for the AUDIT log, without content.
 - The bar hides while draw mode, the pen, the firing-area editor or one of ODMain's sheets is up.
 

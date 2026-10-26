@@ -6,8 +6,8 @@ nav_order: 3
 # Integration guide
 
 Add your plugin to ODMain's Send to… menu. In five steps you build a **provider**: a plugin that offers one
-destination, takes the item when the user taps it, and reports back, as ODMatrix's "To Element" does to share an item
-into a Matrix chat.
+destination, takes the item when the user taps it, and reports back, as ODMatrix does to share an item into a Matrix
+chat.
 
 ## Before you start
 
@@ -173,7 +173,7 @@ private fun offer() {
 ```
 
 `symbol` and `ids` are required even with `where=send`: an ODMain that does not know `where` ignores it, as it ignores
-any extra it does not know, and shows the offer as a HAND TO entry for the marks of `ids` instead.
+any extra it does not know, and shows the offer as a Hand to entry for the marks of `ids` instead.
 
 ## Step 4: Take the hand-off
 
@@ -237,9 +237,9 @@ fun stop() {
   keys or message content in an extra: the only tokens on the bus are `nonce`, `key` and `call`. Never log a token,
   and never copy the bus out of ATAK's process.
 
-## HAND TO entries
+## Hand to entries
 
-An offer without `where` is a HAND TO entry, in Send to… and on the Inbox's card, for the point marks whose identity
+An offer without `where` is a Hand to entry, in Send to… and on the Inbox's card, for the point marks whose identity
 is in `ids`, such as `h` for hostile.
 It suits an action that starts a task about a mark, rather than a share. Its sheet has stricter rules:
 
@@ -257,7 +257,7 @@ It suits an action that starts a task about a mark, rather than a share. Its she
 ## Test it
 
 1. Install ODMain and your plugin on a developer build of ATAK 5.6.
-2. Place a mark, open its radial menu and tap Send to…. Your row reads `<label> · <app>`.
+2. Place a mark, open its radial menu and tap Send to…, the share sign. Your row reads `<label> · <app>`.
 3. Tap it: your screen opens.
 4. Uninstall ODMain, then open an item's radial menu twice. From the second time on, your own button is back.
 
@@ -266,6 +266,6 @@ It suits an action that starts a task about a mark, rather than a share. Its she
 | Symptom                        | Likely cause                                                                                                                                                                                                                                                                                                                                                |
 | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Your row never shows           | ODMain dropped the offer: its `nonce` is not from the reply to your latest PING; an extra is missing or malformed; `where` is not `send`, `any` is not `1`, or `any=1` comes without `where=send`; your `v` is outside ODMain's `vmin`–`v`; `app` reads as ODMain; ODMain cannot draw `symbol`; or you are over 4 providers, 4 topics, 8 offers or the rate |
-| Your row is missing on an item | Without `any=1`, the item's identity is not in `ids`; `roles` leaves out this device; the item is the user's own marker, a TAK contact or a machine's track, or has an invalid uid; or ODMain's draw mode, pen, firing-area editor or one of its sheets is up                                                                                               |
+| Your row is missing on an item | Without `any=1`, the item's identity is not in `ids`; `roles` leaves out this device; the item is the user's own marker, a TAK contact or a machine's track, or has an invalid uid; or ODMain has the screen: placing a mark, drawing a line or an area, setting a firing area, or showing one of its sheets                                                |
 | Your row goes away             | ODMain restarted (re-offer on its DISCOVER), or you missed `open` three times in a row (offer again)                                                                                                                                                                                                                                                        |
 | A changed label does not show  | `label`, `label_fi` and `symbol` hold until you WITHDRAW. Withdraw, then offer                                                                                                                                                                                                                                                                              |

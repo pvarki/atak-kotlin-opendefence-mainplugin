@@ -70,8 +70,9 @@ There is no separate Inbox message for it, and ODMain never sends an action stri
 - Sources are compiled in: a source outside ODMain's table is refused and audited, and ODMain's own id is never
   accepted from a post. The source's label in the Inbox comes from that table, never from the post.
 - The title and the line are shown as the source wrote them, as plain text, never HTML.
-- `needs` rows sit under FOR YOU and count on the badge until their source clears them or they lapse; `info` rows
-  sit under FOR YOU and never count; `sent` rows sit under SENT, with their state in ODMain's generic words.
+- `needs` rows sit under the Inbox's For you heading and count on the badge until their source clears them or they
+  lapse; `info` rows sit under For you and never count; `sent` rows sit under Sent, with their state in ODMain's
+  generic words.
 - It drops a well-formed POST or CLEAR without this start's `nonce` and counts it for the AUDIT log as forged, without
   content. It checks the `nonce` before any quota, so a forged post takes no source's room or rate. After ODMain
   restarts, a POST or CLEAR of the run before is forged.

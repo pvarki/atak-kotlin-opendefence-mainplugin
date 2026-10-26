@@ -19,7 +19,7 @@ these docs, and `:core`'s tests are its executable fixtures (`HandoffApiTest`, `
 - **Extras:** each is a String of at most 64 characters, with no control or format (bidi) characters. At most 16
   extras per message, and 20 in `P.HANDOFF`.
 - **Reading:** a receiver reads only the extras listed for the message, by name, with `getStringExtra`. It ignores
-  any other extra, and drops the whole message when a listed extra is missing or malformed.
+  any other extra, and drops the whole message when a required extra is missing or a listed one is malformed.
 
 ## Versions
 
@@ -32,7 +32,7 @@ Every message carries `v`, the API version, `1` to `999` in ASCII digits with no
 
 ## Tokens
 
-Nothing on the bus identifies its sender, so assume any message may be forged. Two tokens let each side drop what it
+Nothing on the bus identifies its sender, so assume any message may be forged. Three tokens let each side drop what it
 did not ask for:
 
 | Token   | Made by      | New                       | Echoed in                                                                               |
@@ -51,7 +51,7 @@ a DISCOVER, and never log a token.
 | --------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | provider  | `[a-z][a-z0-9_]*(\.[a-z0-9_]+){2,}`, at most 48 characters, e.g. your package name                                                            |
 | topic     | `[a-z][a-z0-9-]{0,15}`                                                                                                                        |
-| label     | 1–24 characters, with no `\|`, control or format characters                                                                                   |
+| label     | 1–24 characters of the Basic Multilingual Plane, with no `\|`, control or format characters                                                   |
 | uid       | the CoT uid grammar, `[A-Za-z0-9._:-]{1,64}`                                                                                                  |
 | token     | 32 lower-case hex characters from a cryptographic random source, e.g. a UUIDv4 without dashes                                                 |
 | call      | a token, new for every hand-off and every tap on a bar button                                                                                 |
@@ -111,10 +111,10 @@ One message per topic.
 | `ver`      | yes      | your version                                                                                                                                                                             |
 | `nonce`    | yes      | ODMain's `nonce`, from the reply to your latest PING                                                                                                                                     |
 | `key`      | yes      | your `key`, new at each start                                                                                                                                                            |
-| `where`    | no       | `send`: a row in Send to…; without it, a HAND TO entry                                                                                                                                   |
+| `where`    | no       | `send`: a row in Send to…; without it, a Hand to entry                                                                                                                                   |
 | `any`      | no       | `1`, only with `where=send`: every item Send to… lists, not only marks of `ids`                                                                                                          |
 
-A Send to… row reads `<label> · <app>`, e.g. `To Element · ODMatrix`.
+A Send to… row reads `<label> · <app>`, e.g. `Drone task · Drone`.
 
 ODMain drops an OFFER whole when `where` is anything but `send`, when `any` is anything but `1`, or when `any=1`
 comes without `where=send`.
@@ -165,21 +165,26 @@ when you reply `refused`, or when your offer goes before `open`.
 
 ### BAR_OFFER
 
-One button per provider, on ODMain's thumb bar. ODMain draws the picture ATAK already holds for your own toolbar item,
-tinted white; you never send an image. So add your toolbar item before you offer, and keep it while the offer is live.
+One button per provider, on ODMain's thumb bar in the map's bottom-left corner: the Inbox above and, below it, the
+family plugins' buttons, ordered by provider id, then ODMain's Markers. Where two rows do not fit, the Inbox joins the
+bottom row's left end. The bar hides while ODMain has the screen: while it places a mark, draws a line or an area, sets
+a firing area or shows one of its sheets.
 
-| Extra      | Required | Value                                                                            |
-| ---------- | -------- | -------------------------------------------------------------------------------- |
-| `v`        | yes      | the version you speak                                                            |
-| `provider` | yes      | provider                                                                         |
-| `topic`    | yes      | topic, naming the button in BAR_WITHDRAW, BAR_BADGE and BAR_TAP                  |
-| `label`    | yes      | bar label, shown under the icon, e.g. `Chat`                                     |
-| `label_fi` | no       | the bar label in Finnish; ODMain shows the one matching its language             |
-| `app`      | yes      | as in HANDOFF_OFFER                                                              |
-| `icon`     | yes      | icon: the identifier of your own ATAK toolbar item (`ToolbarItem.setIdentifier`) |
-| `ver`      | yes      | your version                                                                     |
-| `nonce`    | yes      | ODMain's `nonce`, from the reply to your latest PING                             |
-| `key`      | yes      | your `key`, as in HANDOFF_OFFER; ODMain echoes it in every BAR_TAP               |
+ODMain draws the picture ATAK already holds for your own toolbar item, tinted white; you never send an image. So add
+your toolbar item before you offer, and keep it while the offer is live.
+
+| Extra      | Required | Value                                                                                    |
+| ---------- | -------- | ---------------------------------------------------------------------------------------- |
+| `v`        | yes      | the version you speak                                                                    |
+| `provider` | yes      | provider                                                                                 |
+| `topic`    | yes      | topic, naming the button in BAR_WITHDRAW, BAR_BADGE and BAR_TAP                          |
+| `label`    | yes      | bar label, shown under the icon, e.g. `Chat`                                             |
+| `label_fi` | no       | the bar label in Finnish; ODMain shows the one matching its language                     |
+| `app`      | yes      | as in HANDOFF_OFFER                                                                      |
+| `icon`     | yes      | icon: the identifier of your own ATAK toolbar item (`ToolbarItem.Builder.setIdentifier`) |
+| `ver`      | yes      | your version                                                                             |
+| `nonce`    | yes      | ODMain's `nonce`, from the reply to your latest PING                                     |
+| `key`      | yes      | your `key`, as in HANDOFF_OFFER; ODMain echoes it in every BAR_TAP                       |
 
 ODMain refuses a button whose `label` or `label_fi` reads as a name ODMain reserves (Friendly, Omat, Observations,
 Havainnot, Inbox, Saapuneet, Markers, Merkit, Enemy, Vihollinen, ODMain, OpenDefence Main), compared as `app` is; whose
@@ -206,14 +211,15 @@ again.
 
 ## What ODMain shows, and when
 
-- **HAND TO entry:** in Send to… and on the Inbox's card, for a point mark with a valid uid that is not the user's own
+- **Hand to entry:** in Send to… and on the Inbox's card, for a point mark with a valid uid that is not the user's own
   marker or a TAK contact, for a live offer without `where` whose `ids` take the mark's identity.
 - **Send to… row:** on an item with a valid uid that is a point (`a-…`, `b-m-p-…`), a drawing (`u-d-…`), a range and
   bearing line (`u-rb-a`) or a route (`b-m-r`), never on the user's own marker, a TAK contact or a machine's track (an
-  `a-…` whose `how` starts `m-`). An offer with `any=1` is a row on
-  every such item; one without it only on point marks whose identity its `ids` take.
-- **Both:** only when `roles`, if given, hold this device's role, and never while ODMain's draw mode, pen, firing-area
-  editor or one of its sheets is up. ODMain never acts on an offer without a tap.
+  `a-…` whose `how` starts `m-`). An offer with `any=1` is a row on every such item; one without it only on point marks
+  whose identity its `ids` take.
+- **Both:** only when `roles`, if given, hold this device's role, and never while ODMain has the screen: its draw mode
+  (placing a mark), its pen (drawing a line or an area), its firing-area editor, or one of its sheets. ODMain never
+  acts on an offer without a tap.
 
 ## Limits
 
@@ -231,13 +237,14 @@ again.
 | Fixed per button | `label`, `label_fi` and `icon` hold until BAR_WITHDRAW                                                    |
 | Missed taps      | after 3 in a row, ODMain takes the button off the bar until it offers again                               |
 
-ODMain drops an OFFER, WITHDRAW, BAR_OFFER, BAR_WITHDRAW or BAR_BADGE without this start's `nonce`, and a result without
-its call's `key`, and counts each as forged in its AUDIT log, without content. It checks the `nonce` before any limit,
-so a forged offer takes no room. An offer outside ODMain's `vmin`–`v` is ignored and counted in the AUDIT log, without
-content; the user is not told.
+ODMain drops an OFFER, WITHDRAW, BAR_OFFER, BAR_WITHDRAW or BAR_BADGE without this start's `nonce`, and a result
+without its call's `key`, and counts each as forged in its AUDIT log (security events, in logcat), without content. It
+checks the `nonce` before any limit, so a forged offer takes no room. An offer outside ODMain's `vmin`–`v` is ignored
+and counted in the AUDIT log, without content; the user is not told.
 
-## Coming later: Inbox posts
+## Inbox posts: not enabled
 
-Family plugins will put their own rows in ODMain's Inbox with `P.INBOX_POST` and `P.INBOX_CLEAR`. It is specified in
-[`contract/in-atak/inbox-v1.md`](../contract/in-atak/inbox-v1.md) but not built: ODMain's compiled table of sources is
-empty, and ODMain registers no receiver for these messages, so it ignores them.
+`P.INBOX_POST` and `P.INBOX_CLEAR` are specified for a family plugin to put its own rows in ODMain's Inbox, in
+[`contract/in-atak/inbox-v1.md`](../contract/in-atak/inbox-v1.md). They are not enabled: ODMain's compiled table of
+sources is empty, and ODMain registers no receiver for these messages and sends no `P.INBOX_READY` or `P.INBOX_OPEN`,
+so a post changes nothing.

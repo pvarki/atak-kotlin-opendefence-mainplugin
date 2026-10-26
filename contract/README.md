@@ -13,8 +13,8 @@ in `setup.md`. CoT (Cursor on Target), Data Sync feed and the other terms used h
 Every item is an ordinary CoT event that plain ATAK, WinTAK and iTAK draw correctly:
 
 - the CoT `type` is the MIL-STD-2525C-derived type ATAK itself maps the symbol to, e.g. `a-h-G-U-C-I`;
-- points carry the APP-6D (MIL-STD-2525D) code in `<__milicon id='…'/>`; lines and areas in `<__milsym id='…'/>`, with
-  `<unitmodifier code='T'>…</unitmodifier>` children for names and designations;
+- points carry the APP-6D (MIL-STD-2525D) code in `<__milicon id='…'/>`, all but a cover point (below); lines and
+  areas in `<__milsym id='…'/>`, with `<unitmodifier code='T'>…</unitmodifier>` children for names and designations;
 - ODMain's own fields go in one `<__odmain …/>` detail. A client that does not know it loses nothing it could draw;
 - the name is the user's, or the type's, with no stamp; `<remarks>` starts with the placing date-time group (DTG)
   `DDHHMMMONYY` (local time, e.g. `181423OCT26`) on a line of its own, then the user's description, if any, on the
@@ -26,15 +26,15 @@ Every item is an ordinary CoT event that plain ATAK, WinTAK and iTAK draw correc
   gets `<creator uid type callsign time/>`. A uid that already has an author keeps it, and Data Sync rewrites a
   point's author to its last publisher. Receivers take the author as the sender's word, a hint and never proof.
 
-## Land unit codes (marker palette)
+## Land unit codes
 
 `100` + identity + `1000` + echelon + entity + sector 1 + sector 2 (`0000` for none, see below), 20 digits:
 
-| Part     | Values                                                                                                                                                                                         |
-| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| identity | `1` unknown, `3` friend, `4` neutral, `6` hostile                                                                                                                                              |
-| echelon  | `00` none, `11` team, `12` squad, `13` section, `14` platoon, `15` company, `16` battalion, `17` regiment, `18` brigade                                                                        |
-| entity   | `000000` unspecified, `121100` infantry, `121102` mechanised infantry, `120500` armour, `120400` anti-armour, `130300` field artillery, `130800` mortar, `121300` reconnaissance, `121900` UAS |
+| Part     | Values                                                                                                                                                                                              |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| identity | `1` unknown, `3` friend, `4` neutral, `6` hostile                                                                                                                                                   |
+| echelon  | `00` none, `11` team, `12` squad, `13` section, `14` platoon, `15` company, `16` battalion, `17` regiment, `18` brigade                                                                             |
+| entity   | e.g. `000000` unspecified, `121100` infantry, `121102` mechanised infantry, `120500` armour, `120400` anti-armour, `130300` field artillery, `130800` mortar, `121300` reconnaissance, `121900` UAS |
 
 Finnish units follow SML, the Finnish military symbol reference: a ryhmä (squad, two dots) is `13`, and a partio
 (patrol, one dot) is `12`.
@@ -52,10 +52,12 @@ ODMain reads and writes only these, and refuses a code with anything else (`MilS
 | `25` control point  | `00`              | none                  | none                                                    | none                                                |
 
 Digit 7 is the status, on every set: `0` present, `1` anticipated, drawn with a dashed frame, and `4` destroyed. Set
-`25` carries only the control points ODMain places, under CoT type `b-m-p-s-m`: `131400` gathering point, `160100`
-observation post, `160204` listening post, `160202` forward observer, `250100` firing position, `160300` cover point,
-`130300` checkpoint, `131100` meeting point, `160205` guard post, and `131600` and `131500`, the start and arrival
-thresholds of a march (`…/symbol/GraphicTest.kt`).
+`25` carries only the control points ODMain's Markers tool offers, under CoT type `b-m-p-s-m`: `131400` gathering
+point, `160100` observation post, `160204` listening post, `160202` forward observer, `250100` firing position,
+`160300` cover point, `130300` checkpoint, `131100` meeting point, `160205` guard post, and `131600` and `131500`, the
+start and arrival thresholds of a march (`…/symbol/GraphicTest.kt`). ODMain sends each with its code except a cover
+point, which is for the unit's own use: that goes as ATAK's own purple spot under the same CoT type,
+`<color argb='…'/>` and `<usericon iconsetpath='COT_MAPPING_SPOTMAP/b-m-p-s-m/…'/>`, with no `<__milicon>`.
 
 Text fields go in `<unitmodifier code='…'>` children of `<__milicon>`: the equipment type in `H` on sets `10` and
 `11`, where ATAK draws no `V`, and in `V` on the others; a count, `1`–`999`, in `C` on set `15`. Air has no `C`, so
@@ -64,17 +66,17 @@ mark no longer uses.
 
 ## `<__odmain>`, kind `obs` (observation, and any mark ODMain places)
 
-| Attribute | Required | Value                                                                                                |
-| --------- | -------- | ---------------------------------------------------------------------------------------------------- |
-| `v`       | yes      | `1`                                                                                                  |
-| `k`       | yes      | `obs`                                                                                                |
-| `n`       | no       | count, `1`–`999`, ASCII digits only                                                                  |
-| `a`       | no       | activity: `mov`, `sta`, `dig`, `fir`                                                                 |
-| `h`       | no       | heading of movement, degrees true, `0`–`359`                                                         |
-| `o`       | no       | owner: the callsign of who drew and keeps the mark, 1–24 characters, no control or format characters |
-| `u`       | no       | unit: ORBAT id the mark belongs to, `[A-Za-z0-9._-]{1,32}`; on a report, the unit that reported it   |
-| `r`       | no       | roles: the ATAK roles this copy was sent to, comma-separated, each once (see below)                  |
-| `t`       | no       | placed: when the mark was placed, epoch seconds, ASCII digits (see below)                            |
+| Attribute | Required | Value                                                                                                                                      |
+| --------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `v`       | yes      | `1`                                                                                                                                        |
+| `k`       | yes      | `obs`                                                                                                                                      |
+| `n`       | no       | count, `1`–`999`, ASCII digits only                                                                                                        |
+| `a`       | no       | activity: `mov`, `sta`, `dig`, `fir`                                                                                                       |
+| `h`       | no       | heading of movement, degrees true, `0`–`359`                                                                                               |
+| `o`       | no       | owner: the callsign of who drew and keeps the mark, 1–24 characters of the Basic Multilingual Plane, no `\|`, control or format characters |
+| `u`       | no       | unit: ORBAT id the mark belongs to, `[A-Za-z0-9._-]{1,32}`; on a report, the unit that reported it                                         |
+| `r`       | no       | roles: the ATAK roles this copy was sent to, comma-separated, each once (see below)                                                        |
+| `t`       | no       | placed: when the mark was placed, epoch seconds, ASCII digits (see below)                                                                  |
 
 Receivers ignore unknown attributes and reject the whole detail if a known one is malformed, if there are more than
 16 attributes, or if any value is longer than 64 characters. ODMain hands `o` on (`IN-ATAK.md`) only when it is a text
@@ -107,7 +109,9 @@ designation with those of the units above it, e.g. `1R/1J`.
   ids that a server's setup already holds stay through every publish, as marks carry them: two setups that hold them
   can share ids, and a report from the other's unit then counts as this setup's unit of that id.
 
-On a friend's mark `u` is the unit the mark belongs to, picked in the marker popup's Unit cell.
+On a friend's mark `u` is the unit the mark belongs to, picked in the marker popup's Unit cell. An edit in ODMain keeps
+a mark on its side, so `u` keeps its meaning: a hostile, unknown or neutral mark can change only among those three,
+and a friend's mark stays a friend's.
 
 `r` (unrelated to `req`'s `r`, its topic) is set only on the copy ODMain sends straight to the phones holding an ATAK
 role, and names every role the mark went to, of `HQ`, `Team Lead`, `Forward Observer`, `RTO`, `Sniper`, `Medic` and

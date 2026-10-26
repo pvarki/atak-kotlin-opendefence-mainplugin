@@ -24,14 +24,14 @@ line:
 
 `1|<version>|<published>|<publisher>|<setup id>|<checksum>`
 
-| Field       | Value                                                                                                 |
-| ----------- | ----------------------------------------------------------------------------------------------------- |
-| format      | `1`                                                                                                   |
-| `version`   | a counter, `0` or 1 to 18 digits with no leading zero; each publish takes the next                    |
-| `published` | epoch seconds, as `version`                                                                           |
-| `publisher` | the callsign the publisher wrote in: 1–24 characters, no `\|`, control or format characters, unsigned |
-| `setup id`  | 8 of `[a-z0-9]`, made at the first publish and kept by every later one                                |
-| `checksum`  | the CRC-32 of the rest of the text, the lines after the meta line, in 8 lower-case hex digits         |
+| Field       | Value                                                                                                                                 |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| format      | `1`                                                                                                                                   |
+| `version`   | a counter, `0` or 1 to 18 digits with no leading zero; each publish takes the next                                                    |
+| `published` | epoch seconds, as `version`                                                                                                           |
+| `publisher` | the callsign the publisher wrote in: 1–24 characters of the Basic Multilingual Plane, no `\|`, control or format characters, unsigned |
+| `setup id`  | 8 of `[a-z0-9]`, made at the first publish and kept by every later one                                                                |
+| `checksum`  | the CRC-32 of the rest of the text, the lines after the meta line, in 8 lower-case hex digits                                         |
 
 The checksum shows that the text arrived whole and consistent. It is not security: anyone who can write the profile
 can write a matching one.
@@ -50,8 +50,8 @@ After the meta line come the sections, each a key on a line of its own and then 
 | `odmain_feeds`            | no       | `<unit id or *>\|<feed name>`, up to 64                                    |
 
 - A unit's `id` is `[A-Za-z0-9._-]{1,32}`, its designation a label without `/`, its code a friendly land unit ODMain
-  draws ([the wire contract's land unit codes](README.md#land-unit-codes-marker-palette)), and its parent a unit listed
-  before it, or empty for the top.
+  draws ([the wire contract's land unit codes](README.md#land-unit-codes)), and its parent a unit listed before it, or
+  empty for the top.
 - A favourite's code has its section's identity, and its label is a label.
 - `*` is every unit. A role is one of ATAK's roles that Send to… records; a feed name is one Send to… accepts.
 - A unit's usual targets are its `odmain_send_to` lines: the first is its one-tap target in Send to…, the next its

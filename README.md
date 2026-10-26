@@ -67,6 +67,5 @@ Once per clone, with prek installed per user (`uv tool install prek`):
 ## Origin
 
 Made from the OpenDefence ATAK plugin template,
-[pvarki/atak-kotlin-opendefence-plugin-template](https://github.com/pvarki/atak-kotlin-opendefence-plugin-template),
-per-class scan exceptions (`gradle/class-scan-exceptions-*.txt`) included. A commit that brings in a template change
-names it in its body: `Port of template <sha>`.
+[pvarki/atak-kotlin-opendefence-plugin-template](https://github.com/pvarki/atak-kotlin-opendefence-plugin-template).
+A commit that brings in a template change names it in its body: `Port of template <sha>`.
