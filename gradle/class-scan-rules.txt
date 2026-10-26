@@ -60,6 +60,11 @@ class android/net/SSLCertificateSocketFactory
 package android/webkit/
 method android/text/Html fromHtml
 
+## Web content that ATAK 5.8 ships (main.jar 5.8.0.7; security review: benjamsf, 2026-10-26)
+# ATAK 5.8 ships Custom Tabs and Trusted Web Activities.
+package androidx/browser/
+package android/support/customtabs/
+
 ## Process-wide JVM hooks: one call changes every connection, lookup or thread in ATAK
 method java/security/Security insertProviderAt
 method java/security/Security addProvider
@@ -97,6 +102,10 @@ class gov/tak/api/engine/net/auth/IOAuthTokenStore
 class gov/tak/api/engine/net/auth/OAuthTokenManager
 method gov/tak/platform/engine/net/CertificateManager getCredentialsStore
 method gov/tak/platform/engine/net/CertificateManager getCertificateStore
+
+## The key store behind ATAK 5.8's encrypted preferences (main.jar 5.8.0.7; security review: benjamsf, 2026-10-26)
+# ATAK 5.8's AtakPreferences.get decrypts "encrypted::" keys through it.
+class java/security/KeyStore
 
 ## ATAK trust and keys (main.jar 5.6.0.18); a plugin that needs ATAK's trust relaxes this in a reviewed commit
 class gov/tak/platform/engine/net/CentralTrustManager
@@ -172,6 +181,11 @@ class com/atakmap/android/importfiles/sort/ImportSupportInfoResolver
 class com/atakmap/android/maps/ImportFileActivity
 package com/atakmap/android/importfiles/task/
 package com/atakmap/android/missionpackage/
+
+## ATAK enrolment and OAuth flows: OAuth tokens, enrolment and their request service (main.jar 5.8.0.7; security review: benjamsf, 2026-10-26)
+package com/atakmap/comms/authflow/
+method com/atakmap/comms/CommsMapComponent enroll
+package com/atakmap/comms/datadroidlite/
 
 ## Pinned, so refused even where com/atakmap/comms/http/ is lifted: the direct stored-credential calls, the process-wide plain-HTTP switch and API ports, raw clients and the redirect-following GET shortcuts (main.jar 5.6.0.18)
 # No barrier to the stored credentials on its own: inside main.jar, which is not scanned, the one-argument execute
