@@ -140,6 +140,16 @@ class com/atakmap/net/CertificateManager$ExtendedSSLSocketFactory2
 method com/atakmap/net/CertificateManager getSockFactory2
 method com/atakmap/comms/app/TLSUtils createSSLSocketFactory2
 
+## ATAK's TAK Server device profile clients (main.jar 5.6.0.18 and 5.8.0.7; security review: benjamsf, 2026-10-26)
+# TAK Server device profiles: settings, certificates and data packages applied to this device. 5.8 adds the "2"
+# variants, not subtypes of the first.
+class com/atakmap/net/DeviceProfileOperation
+class com/atakmap/net/DeviceProfileRequest
+class com/atakmap/net/DeviceProfileClient2
+class com/atakmap/net/DeviceProfileOperation2
+class com/atakmap/net/DeviceProfileRequest2
+method com/atakmap/comms/app/CotPortListActivity register
+
 ## ATAK importers that install settings, certificates, apps, product lists or packages, or fetch remote files (main.jar 5.6.0.18; security review pending)
 # The resolvers that replace the sorts extend gov/tak/api/importfiles/ImportResolver, not the sorts, so the class
 # rules on the sorts do not reach them: each is named.
