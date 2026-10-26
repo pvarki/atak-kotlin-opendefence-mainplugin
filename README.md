@@ -74,8 +74,10 @@ can record their hashes. `gradle/verification-metadata.xml` trusts exactly those
 versions instead (5.6.0.18 with takdev 3.5.3, 5.8.0.7 with takdev 3.6.0), and the build takes `com.atakmap` from the
 TAK repo only. Everything else stays hash-verified. A new SDK release or takdev for a line needs its own trust lines,
 which move with the line table in `app/build.gradle.kts`. The `gradle-verification-strict` hook refuses any other
-trust outside those three `com.atakmap` groups, but inside them it accepts any artifact name and any numeric version
-or escaped version prefix, so review checks each trust line against the line table.
+trust: it accepts takdev at a three-part version, `atak-connected-test`, `api` and `javadoc` at a four-part one, and
+`apk`, `coreRules` and `mapping` at one escaped four-part version with an optional `.` or `-` suffix, such as
+`5\.8\.0\.7([.-].*)?`. It does not check that a version is the line's pin, so review checks each trust line against
+the line table.
 
 ### Hooks
 
