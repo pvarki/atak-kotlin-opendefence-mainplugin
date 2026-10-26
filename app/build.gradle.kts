@@ -166,7 +166,7 @@ if (devKit) {
 apply(plugin = "atak-takdev-plugin")
 // takdev 3.6.0 (the ATAK 5.8 line) runs installRequiredNdk before every build: on CI, for a build file that names an
 // ndkVersion, it starts the Android SDK's sdkmanager, which downloads outside dependency verification. ODMain has no
-// native code, and the build never downloads SDK packages (gradle.properties).
+// native code.
 tasks.matching { it.name == "installRequiredNdk" }.configureEach { enabled = false }
 // Devkit mode: takdev logs only "Failed to resolve remote" when the SDK does not resolve. Resolve the SDK release
 // itself and name the version found or each failure's causes; Gradle's messages carry no credentials.
