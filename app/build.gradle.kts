@@ -36,9 +36,9 @@ buildscript {
     check(listOf("takrepo.requireMavenLocal", "requireMavenLocal").all { prop(it) == null }) {
         "takrepo.requireMavenLocal and requireMavenLocal must not be set"
     }
-    // One build per ATAK line (major.minor), chosen by atakVersion. Each line builds against one SDK release: devkit
-    // mode fetches it by version, and a local SDK must have its main.jar. Its takdev is pinned by version for devkit
-    // mode and by sha256 for the SDK's jar, because takdev runs inside the build with full access.
+    // One build per ATAK line (major.minor), chosen by atakVersion. A local SDK must be the line's SDK release, with
+    // its main.jar; devkit mode takes the newest patch release of atakVersion. Its takdev is pinned by version for
+    // devkit mode and by sha256 for the SDK's jar, because takdev runs inside the build with full access.
     val atakVersion = project.providers.gradleProperty("atakVersion").get()
     val line = atakVersion.split('.').take(2).joinToString(".")
     val (sdkVersion, mainJarSha256, takdevVersion, takdevSha256) =
@@ -80,7 +80,7 @@ buildscript {
     }
     dependencies {
         if (takrepo != null) {
-            project.logger.lifecycle("ATAK SDK $sdkVersion: devkit mode, from ${java.net.URI(takrepo).host}")
+            project.logger.lifecycle("ATAK SDK $atakVersion.x: devkit mode, from ${java.net.URI(takrepo).host}")
             classpath("com.atakmap.gradle:atak-gradle-takdev:$takdevVersion") // exact pin, never a dynamic version
         } else {
             fun sha256(file: File): String? {
@@ -146,8 +146,8 @@ extra["isDevKitEnabled"] =
 extra["takrepoUrl"] = prop("takrepo.url").orEmpty()
 extra["takrepoUser"] = prop("takrepo.user").orEmpty()
 extra["takrepoPassword"] = prop("takrepo.password").orEmpty()
-// Devkit mode: the line's SDK release, which takdev would otherwise resolve to the newest for atakVersion.
-extra["takrepo.devkit.version"] = extra["atakSdkVersion"]
+// Devkit mode: no takrepo.devkit.version, as in the SDK's samples. takdev takes the newest patch release of atakVersion
+// on the TAK repo, which need not have the local SDK's exact release.
 // Every com.atakmap artifact comes from the TAK repo, never Google or Central (their filters below). Declared before
 // takdev applies, because takdev uses its own repositories while it applies. Filters, not exclusiveContent (buildscript
 // block above).
@@ -168,10 +168,11 @@ apply(plugin = "atak-takdev-plugin")
 // ndkVersion, it starts the Android SDK's sdkmanager, which downloads outside dependency verification. ODMain has no
 // native code.
 tasks.matching { it.name == "installRequiredNdk" }.configureEach { enabled = false }
-// Devkit mode: takdev logs only "Failed to resolve remote" when the SDK does not resolve. Resolve the SDK release
-// itself and name the version found or each failure's causes; Gradle's messages carry no credentials.
+// Devkit mode: takdev logs only "Failed to resolve remote" when the SDK does not resolve, and not which version it
+// took. Resolve atakVersion's patch releases as takdev does and name the version found or each failure's causes;
+// Gradle's messages carry no credentials.
 if (devKit) {
-    val sdk = extra["atakSdkVersion"] as String
+    val sdk = "[$atakVersion,${atakVersion.substringBeforeLast('.')}.${atakVersion.substringAfterLast('.').toInt() + 1})"
 
     fun causes(t: Throwable) = generateSequence(t) { it.cause }.joinToString(" <- ") { it.message?.lineSequence()?.first() ?: "$it" }
     for (module in listOf("api", "javadoc")) {

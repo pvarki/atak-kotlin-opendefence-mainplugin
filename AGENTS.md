@@ -99,13 +99,13 @@ and when.
   The surface lock is one file per module, so line-only code that reaches other APIs needs per-line locks first.
 - A new line adds an entry to the line table in `app/build.gradle.kts`: its SDK release, the sha256 of that SDK's
   `main.jar` and `atak-gradle-takdev.jar`, and takdev's version. Its `com.atakmap` trust lines in
-  `gradle/verification-metadata.xml` move together with the entry. The lines share the catalog's `kotlinStdlib`, the
-  ATAK-ships list in the root `build.gradle.kts`, the first part of `proguard-rules.pro`, `minSdk` and both surface
-  locks: check each against the new SDK's `docs/dependencies.txt` and `proguard-release-keep.txt`. Shared library
-  versions follow the oldest line: `kotlinStdlib` and every compileOnly version are no newer than any line ships
-  (5.6 ships kotlin-stdlib 2.2.0, 5.8 ships 2.2.21). A line that needs other values cannot share `main`. Add it to the
-  README support table, and sweep its main.jar into the deny rules before it joins `LINES` in `push_to_main.yml`
-  (Kotlin rules).
+  `gradle/verification-metadata.xml` (takdev's version, the SDK's patch releases) move together with the entry. The
+  lines share the catalog's `kotlinStdlib`, the ATAK-ships list in the root `build.gradle.kts`, the first part of
+  `proguard-rules.pro`, `minSdk` and both surface locks: check each against the new SDK's `docs/dependencies.txt` and
+  `proguard-release-keep.txt`. Shared library versions follow the oldest line: `kotlinStdlib` and every compileOnly
+  version are no newer than any line ships (5.6 ships kotlin-stdlib 2.2.0, 5.8 ships 2.2.21). A line that needs other
+  values cannot share `main`. Add it to the README support table, and sweep its main.jar into the deny rules before it
+  joins `LINES` in `push_to_main.yml` (Kotlin rules).
 - takdev reads `sdk.path` from `local.properties` before `-P` or anything the build sets, and takes `main.jar` from an
   ATAK source tree or the SDK two folders up before any `sdk.path`. So the build resolves one SDK folder and takes
   takdev from it. It refuses `takdev.plugin`, and a `local.properties` `sdk.path` or a checkout layout that would give
@@ -131,15 +131,15 @@ and when.
 - Never set `takrepo.requireMavenLocal` or `requireMavenLocal`; the build refuses both.
 - TPP builds in devkit mode (`takrepo.force`, `.url`, `.user`, `.password`; its log does not show how it sets them):
   takdev and the SDK (`com.atakmap.app.civ.common:api` and `:javadoc`, `com.atakmap.app.civ.odk:coreRules`, `:mapping`
-  and `:apk`) come from artifacts.tak.gov, pinned to the line's takdev version and SDK release in the line table, and
-  from that repo only. Only US government personnel can reach that repo, so their hashes cannot be recorded:
-  `verification-metadata.xml` trusts exactly each line's pins (README, TPP and dependency verification). The fence
-  refuses any other trust: it accepts takdev at a three-part version, `atak-connected-test`, `api` and `javadoc` at a
-  four-part one, and `apk`, `coreRules` and `mapping` at one escaped four-part version with an optional `.` or `-`
-  suffix. It does not check that a version is the line's pin, so review checks each trust line against the line table. A
-  new SDK release needs its own pins. An init script routes every repository through TAK's mirror first, which serves
-  the Gradle Plugin Portal's copies: `also-trust` holds their exact sha256 where the bytes differ from Central's or
-  Google's.
+  and `:apk`) come from artifacts.tak.gov, and from that repo only: takdev at the line table's version, the SDK at the
+  newest patch release of `atakVersion` there, as in the SDK's samples (that repo need not have the local SDK's exact
+  release). Only US government personnel can reach that repo, so their hashes cannot be recorded:
+  `verification-metadata.xml` trusts takdev's version and the line's SDK patch releases (README, TPP and dependency
+  verification). The fence refuses any other trust: it accepts takdev at a three-part version, `atak-connected-test` at
+  a four-part one, and the SDK's artifacts only at one line's escaped patch releases with an optional `.` or `-` suffix.
+  It does not check that a version is the line's, so review checks each trust line against the line table. An init
+  script routes every repository through TAK's mirror first, which serves the Gradle Plugin Portal's copies:
+  `also-trust` holds their exact sha256 where the bytes differ from Central's or Google's.
 - TPP runs Fortify over the zip's sources. The deny scanner's probes, deliberately unsafe code that never ships, stay
   out of the zip through `.gitattributes`, so `check` fails in an unpacked zip (`scanProbes` has nothing to scan): run
   it from the repo.

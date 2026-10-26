@@ -72,14 +72,15 @@ on an operational one. Release builds are unsigned; TAK.gov's Third-Party Pipeli
 ### TPP and dependency verification
 
 TPP fetches takdev and the SDK from artifacts.tak.gov, which only US government personnel can reach, so their hashes
-cannot be recorded. `gradle/verification-metadata.xml` trusts exactly those coordinates at each line's pinned
-versions instead (5.6.0.18 with takdev 3.5.3, 5.8.0.7 with takdev 3.6.0), and the build takes `com.atakmap` from the
-TAK repo only. Everything else stays hash-verified. A new SDK release or takdev for a line needs its own trust lines,
-which move with the line table in `app/build.gradle.kts`. The `gradle-verification-strict` hook refuses any other
-trust: it accepts takdev at a three-part version, `atak-connected-test`, `api` and `javadoc` at a four-part one, and
-`apk`, `coreRules` and `mapping` at one escaped four-part version with an optional `.` or `-` suffix, such as
-`5\.8\.0\.7([.-].*)?`. It does not check that a version is the line's pin, so review checks each trust line against
-the line table.
+cannot be recorded. `gradle/verification-metadata.xml` trusts exactly those coordinates instead: takdev at each line's
+pinned version (3.5.3 for 5.6, 3.6.0 for 5.8), and the SDK at the line's patch releases (`5.6.0.<n>`, `5.8.0.<n>`),
+because takdev takes the newest patch release of `atakVersion` there, as in the SDK's samples. The build takes
+`com.atakmap` from the TAK repo only. Everything else stays hash-verified. A new takdev for a line needs its own trust
+lines, which move with the line table in `app/build.gradle.kts`. The `gradle-verification-strict` hook refuses any other
+trust: it accepts takdev at a three-part version, `atak-connected-test` at a four-part one, and `api`, `javadoc`, `apk`,
+`coreRules` and `mapping` only at one line's escaped patch releases with an optional `.` or `-` suffix, such as
+`5\.8\.0\.[0-9]+([.-].*)?`. It does not check that a version is the line's, so review checks each trust line against the
+line table.
 
 ### Hooks
 
