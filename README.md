@@ -73,8 +73,9 @@ TPP fetches takdev and the SDK from artifacts.tak.gov, which only US government 
 can record their hashes. `gradle/verification-metadata.xml` trusts exactly those coordinates at each line's pinned
 versions instead (5.6.0.18 with takdev 3.5.3, 5.8.0.7 with takdev 3.6.0), and the build takes `com.atakmap` from the
 TAK repo only. Everything else stays hash-verified. A new SDK release or takdev for a line needs its own trust lines,
-which move with the line table in `app/build.gradle.kts`; the `gradle-verification-strict` hook accepts no other
-trust.
+which move with the line table in `app/build.gradle.kts`. The `gradle-verification-strict` hook refuses any other
+trust outside those three `com.atakmap` groups, but inside them it accepts any artifact name and any numeric version
+or escaped version prefix, so review checks each trust line against the line table.
 
 ### Hooks
 

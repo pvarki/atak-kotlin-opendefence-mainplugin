@@ -131,8 +131,10 @@ and when.
   (`com.atakmap.app.civ.common:api` and `:javadoc`, `com.atakmap.app.civ.odk:coreRules`, `:mapping` and `:apk`) come
   from artifacts.tak.gov, pinned to the line's takdev version and SDK release in the line table, and from that repo
   only. Only US government personnel can reach that repo, so nobody here can hash them: `verification-metadata.xml`
-  trusts exactly each line's pins (README, TPP and dependency verification), and the fence accepts no other trust. A
-  new SDK release needs its own pins.
+  trusts exactly each line's pins (README, TPP and dependency verification). The fence refuses any other trust
+  outside takdev's and the SDK's three `com.atakmap` groups, but inside them it accepts any artifact name and any
+  numeric version or escaped version prefix, so review checks each trust line against the line table. A new SDK
+  release needs its own pins.
 - ATAK rules get probes through stand-ins under main.jar's names in `core/src/probe/kotlin/com/atakmap/`; nothing
   there is ATAK's, and none of it reaches `:core`'s main classes or `:app`.
 - Debug (SDK-key) builds go on test devices only. A signer change needs an uninstall.

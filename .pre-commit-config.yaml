@@ -99,9 +99,10 @@ repos:
         stages: [pre-commit]
         entry: 'mavenLocal\(|jitpack\.io|\+"|latest\.(release|integration)|-SNAPSHOT|apply\s*\(\s*from|(?<!classpath\()\bfiles\(|fileTree\('
         files: '\.kts$|^gradle/libs\.versions\.toml$'
-      # One trust-all or PGP-trust line must not hide in a large generated diff, even split across lines. The only
-      # trust allowed beyond javadoc and sources: exact com.atakmap pins for TPP's devkit build, which only the TAK repo
-      # serves.
+      # One trust-all or PGP-trust line must not hide in a large generated diff, even split across lines. Beyond
+      # javadoc and sources, it allows trust only in the three com.atakmap groups TPP's devkit build takes from the TAK
+      # repo, by a numeric version or an escaped version prefix. It does not check the artifact name or the version,
+      # and a short prefix trusts many versions: review checks each line against the line table.
       - id: gradle-verification-strict
         name: Dependency verification stays strict
         language: pygrep
