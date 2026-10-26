@@ -5,8 +5,9 @@ import javax.xml.parsers.DocumentBuilderFactory
 
 buildscript {
     // This block compiles on its own, without the imports or the script's other declarations.
-    // Settings come from any Gradle property source, as the SDK's own template reads them (TPP's log does not show how
-    // it sets takrepo.*), else the gitignored local.properties; never from a committed gradle.properties.
+    // Settings come from any Gradle property source, as the SDK's own template reads them, else the gitignored
+    // local.properties. TPP's build host writes its own into gradle.properties; the commit hook keeps them out of the
+    // committed one (gradle-properties-build-host).
     val local =
         java.util.Properties().apply {
             rootDir
@@ -18,27 +19,18 @@ buildscript {
     project.extensions.extraProperties["localProperties"] = local
 
     fun prop(key: String): String? = project.findProperty(key)?.toString() ?: local.getProperty(key)
-    // A committed setting would reach every build, TPP's included: takrepo.url picks where the trusted com.atakmap
-    // artifacts come from, and sdk.path, sdk.path.<line> and takdev.plugin which SDK and takdev a local build takes.
-    // Nor may it set a project property through a system property (systemProp.org.gradle.project.*, or
-    // -Dorg.gradle.project.* in org.gradle.jvmargs), which would set any of them past the key check.
-    val committed =
-        listOf(rootDir, projectDir)
-            .map { it.resolve("gradle.properties") }
-            .filter { it.isFile }
-            .flatMap { file ->
-                java.util
-                    .Properties()
-                    .apply { file.reader().use(::load) }
-                    .let { p -> p.stringPropertyNames().map { it to p.getProperty(it) } }
-            }
-    check(
-        committed.none { (key, value) ->
-            key.startsWith("takrepo.") || key.startsWith("sdk.path") || key == "takdev.plugin" || "org.gradle.project." in key + value
-        },
-    ) {
-        "takrepo.*, sdk.path, sdk.path.<line>, takdev.plugin and org.gradle.project.* must not be in a committed gradle.properties"
-    }
+    // Which build-host settings gradle.properties carries, by name only: their values may hold the TAK credential.
+    listOf(rootDir, projectDir)
+        .map { it.resolve("gradle.properties") }
+        .filter { it.isFile }
+        .flatMap { file ->
+            java.util
+                .Properties()
+                .apply { file.reader().use(::load) }
+                .stringPropertyNames()
+                .filter { it.startsWith("takrepo.") || it.startsWith("sdk.path") || it == "takdev.plugin" || "org.gradle.project." in it }
+        }.takeIf { it.isNotEmpty() }
+        ?.let { project.logger.lifecycle("gradle.properties sets ${it.sorted().joinToString()}") }
     // takdev would otherwise add the Maven local repository, whose artifacts nobody can verify.
     // It reads both keys, from any property source.
     check(listOf("takrepo.requireMavenLocal", "requireMavenLocal").all { prop(it) == null }) {
@@ -90,6 +82,7 @@ buildscript {
     }
     dependencies {
         if (takrepo != null) {
+            project.logger.lifecycle("ATAK SDK $sdkVersion: devkit mode, from ${java.net.URI(takrepo).host}")
             classpath("com.atakmap.gradle:atak-gradle-takdev:$takdevVersion") // exact pin, never a dynamic version
         } else {
             fun sha256(file: File): String? {
@@ -124,6 +117,7 @@ buildscript {
             check(prop("takdev.plugin") == null) { "takdev.plugin is not read: the build takes takdev from the line's SDK" }
             check(sha256(sdk.resolve("main.jar")) == mainJarSha256) { "$sdk is not the ATAK $sdkVersion SDK: its main.jar differs" }
             project.extensions.extraProperties["sdk.path"] = sdk.path
+            project.logger.lifecycle("ATAK SDK $sdkVersion: local, $sdk")
             val jar = sdk.resolve("atak-gradle-takdev.jar")
             check(sha256(jar) == takdevSha256) { "$jar is not takdev $takdevVersion, which the ATAK $sdkVersion SDK ships" }
             classpath(files(jar))
