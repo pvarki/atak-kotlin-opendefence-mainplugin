@@ -23,15 +23,15 @@ What ODMain does, and what is planned. The [Overview](00-overview.md#words-used-
   contact's slider offers only the three contact sides, and an own mark has no slider, so no mark crosses between our
   own side and a contact.
 - **Thumb bar:** buttons fixed to the map's bottom-left corner, within a thumb's reach, flush on ATAK's bottom bar and
-  only as wide as they are, in two rows: the Inbox alone above; below, up to 2 family plugin buttons, ordered by
-  provider id, each with the plugin's own icon and label, then Markers. Each is an icon over its name, and no name gets
-  smaller to fit. The bar never covers ATAK's own position readout in the map's bottom-right corner: where two rows
-  cannot sit beside it, as upright with Finnish labels and two family plugin buttons on the bar (such as ODMatrix's
-  Chat and ODVoice's Voice), it has one row, the Inbox at its left end, beside the readout where that row fits and
-  else just above it. Upright it stays where it is over an open pane's handle and ATAK's "Network Signal Derived"
-  line. On a phone on its side, where the map is short, it never covers them or ATAK's zoom buttons either: it has one
-  row while a pane is open or where the Inbox would reach the zoom buttons. It hides while a sheet, draw mode, the pen
-  or the firing-area editor is up.
+  only as wide as they are, in two rows: the Inbox alone above; below, up to 5 family plugin buttons, ordered by
+  provider id, each with the plugin's own icon and label, then Markers: 7 buttons at most. Each is an icon over its
+  name, and no name gets smaller to fit. The bar never covers ATAK's own position readout in the map's bottom-right
+  corner: where two rows cannot sit beside it, as upright with Finnish labels and two family plugin buttons on the bar
+  (such as ODMatrix's Chat and ODVoice's Voice), it has one row, the Inbox at its left end, beside the readout. A family
+  plugin's button that would leave no room for that upright is refused. Upright it stays where it is over an open pane's
+  handle and ATAK's "Network Signal Derived" line. On a phone on its side, where the map is short, it never covers them
+  or ATAK's zoom buttons either: it has one row while a pane is open or where the Inbox would reach the zoom buttons. It
+  hides while a sheet, draw mode, the pen or the firing-area editor is up.
 - **Popup:** no title while placing. The side slider sits in the header beside ✕, as tall as ✕ so each frame fits
   over its word, each word on one line, smaller where it is too long. Cancel, MGRS and Place sit at the bottom; a line
   or an area is drawn, so it has no MGRS. A side change keeps the popup's top where it is, so the slider stays under

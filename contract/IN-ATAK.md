@@ -248,7 +248,7 @@ The target block is the mark as the user saw it at the tap, the snapshot that HA
 ## The thumb bar
 
 ODMain's thumb bar is fixed to the map's bottom-left corner in two rows, as wide as its buttons. The top row holds only
-the Inbox, above the bottom row's first button. The bottom row starts with at most 2 family plugins' buttons, e.g.
+the Inbox, above the bottom row's first button. The bottom row starts with at most 5 family plugins' buttons, e.g.
 ODMatrix's Chat and then ODVoice's Voice, ordered by provider id, so the order never depends on which offer came first.
 ODMain's Markers follows. Where two rows cannot sit flush beside ATAK's widgets in the map's bottom-right corner, such
 as its self box (its own-position readout), the bar has one row, the Inbox at its left end, beside them where that row
@@ -295,8 +295,12 @@ ODMain refuses a button:
   and a Cyrillic `Іnbox` read as Inbox; `Inboxes` is allowed);
 - whose `icon` is one of ODMain's own toolbar items, or one ATAK still holds no picture for at the last of those
   looks;
-- of a provider that already has one, or when 2 are on the bar, held offers counted. Further offers are refused
-  without a warning to the user.
+- of a provider that already has one, or when 5 are on the bar, held offers counted;
+- that would leave no room: with it, the bar would not sit flush beside ATAK's widgets in the map's bottom-right corner
+  upright, in two rows or in one, held offers counted. Offers ODMain took before its bar was on the map are refused so
+  when it comes, the newest first, before any shows.
+
+Further offers are refused without a warning to the user.
 
 ### `P.BAR_WITHDRAW`, provider to ODMain
 

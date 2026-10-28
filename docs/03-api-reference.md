@@ -189,7 +189,8 @@ your toolbar item before you offer, and keep it while the offer is live.
 ODMain refuses a button whose `label` or `label_fi` reads as a name ODMain reserves (Friendly, Omat, Observations,
 Havainnot, Inbox, Saapuneet, Markers, Merkit, Enemy, Vihollinen, ODMain, OpenDefence Main), compared as `app` is; whose
 `icon` is one of ODMain's toolbar items, or one ATAK still holds no picture for 3 s after the offer; and one of a
-provider that already has a button, or when 2 are on the bar.
+provider that already has a button, when 5 are on the bar, or when the bar, upright, would no longer sit flush
+beside ATAK's position readout with it.
 
 ### BAR_WITHDRAW
 
