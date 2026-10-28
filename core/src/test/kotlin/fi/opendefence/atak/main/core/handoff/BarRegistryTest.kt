@@ -30,7 +30,10 @@ class BarRegistryTest {
 
     // The toolbar items ATAK holds a picture for.
     private val atak = mutableSetOf("fi.example.atak.chat", "fi.example.atak.voice.bar", "fi.example.atak.third", INBOX)
-    private val registry = BarRegistry({ now }, { nextId() }, NONCE, setOf(INBOX)) { it in atak }
+
+    // How many buttons the bar has room for, beside the count's cap.
+    private var room = Int.MAX_VALUE
+    private val registry = BarRegistry({ now }, { nextId() }, NONCE, setOf(INBOX), fits = { it.size <= room }) { it in atak }
 
     private fun button(
         provider: String = "fi.example.atak.chat",
@@ -192,6 +195,7 @@ class BarRegistryTest {
         val chat = button()
         val late = voice.copy(icon = "fi.example.atak.voice.late")
         val third = button(provider = "fi.example.atak.third", label = "Third")
+        room = 2
         assertEquals(Verdict.HELD, registry.offer(late))
         assertEquals(Verdict.TAKEN, registry.offer(chat))
         assertEquals(Verdict.FULL, registry.offer(third), "one live and one held are two")
@@ -245,18 +249,37 @@ class BarRegistryTest {
     }
 
     @Test
-    fun `at most two buttons, one per provider, and further offers refused`() {
+    fun `at most five buttons, one per provider, and further offers refused`() {
         val chat = button()
         assertEquals(Verdict.TAKEN, registry.offer(chat))
         assertEquals(Verdict.FULL, registry.offer(button(topic = "second", label = "Second")), "one per provider")
-        assertEquals(Verdict.TAKEN, registry.offer(voice))
-        val third = button(provider = "fi.example.atak.third", label = "Third")
-        assertEquals(Verdict.FULL, registry.offer(third))
-        assertEquals(listOf(chat, voice), registry.buttons.map { it.offer })
+        val others = ('a'..'d').map { button(provider = "fi.example.atak.p$it", label = "P$it").also { atak += it.icon } }
+        others.forEach { assertEquals(Verdict.TAKEN, registry.offer(it)) }
+        val sixth = button(provider = "fi.example.atak.third", label = "Third")
+        assertEquals(Verdict.FULL, registry.offer(sixth))
+        assertEquals(listOf(chat) + others, registry.buttons.map { it.offer })
         registry.withdraw(Withdraw(chat.provider))
-        assertEquals(Verdict.TAKEN, registry.offer(third), "room again after a WITHDRAW")
-        assertEquals(listOf(third, voice), registry.buttons.map { it.offer }, "by provider id, not the order they came")
-        assertEquals(2, BarRegistry.MAX_BUTTONS)
+        assertEquals(Verdict.TAKEN, registry.offer(sixth), "room again after a WITHDRAW")
+        assertEquals(others + sixth, registry.buttons.map { it.offer }, "by provider id, not the order they came")
+        assertEquals(5, BarRegistry.MAX_BUTTONS)
+    }
+
+    @Test
+    fun `an offer the bar has no room for is refused, and a trim refuses the newest till the rest fit`() {
+        val chat = button()
+        val third = button(provider = "fi.example.atak.third", label = "Third")
+        registry.offer(voice)
+        registry.offer(chat)
+        room = 2
+        assertEquals(Verdict.FULL, registry.offer(third), "no room left")
+        assertEquals(Verdict.TAKEN, registry.offer(chat), "a repeat of a button held is free")
+        room = 1
+        assertEquals(1, registry.trim(), "the newest goes")
+        assertEquals(listOf(voice), registry.buttons.map { it.offer })
+        assertEquals(0, registry.trim(), "the rest fits")
+        room = 0
+        assertEquals(1, registry.trim())
+        assertEquals(emptyList(), registry.buttons)
     }
 
     @Test

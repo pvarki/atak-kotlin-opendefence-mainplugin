@@ -8,7 +8,8 @@ data class BarButton(
 
 /**
  * The family plugins' buttons on ODMain's thumb bar (`contract/IN-ATAK.md`, `P.BAR_OFFER`): at most [MAX_BUTTONS], one
- * per provider, ordered by provider id. A button only ever adds an entry to ODMain's bar; a tap only tells its provider.
+ * per provider, and only while the bar [fits] them, ordered by provider id. A button only ever adds an entry to ODMain's
+ * bar; a tap only tells its provider.
  * An offer whose icon ATAK holds no picture for yet is held till every look for it has run, the last [HOLD_MS] after
  * the offer, and takes its place under the limits meanwhile. Not thread-safe: use it on the thread ATAK delivers
  * broadcasts on.
@@ -23,6 +24,8 @@ class BarRegistry(
     /** ODMain's own toolbar items: a provider's button is never drawn with their icons. */
     private val ownItems: Set<String>,
     private val versions: IntRange = HandoffApi.VERSION_MIN..HandoffApi.VERSION,
+    /** Whether the bar still sits flush with these buttons on it, held ones too: an offer that would not is refused. */
+    private val fits: (List<BarOffer>) -> Boolean = { true },
     /** Whether ATAK holds a picture for the toolbar item: an offer whose icon names none waits for it, as [look]. */
     private val knows: (String) -> Boolean,
 ) {
@@ -62,6 +65,7 @@ class BarRegistry(
         }
         live.removeAll { it.waiting != null && it.offer.provider == offer.provider }
         if (live.size >= MAX_BUTTONS || live.any { it.offer.provider == offer.provider }) return Verdict.FULL
+        if (!fits(live.map { it.offer } + offer)) return Verdict.FULL
         val held = Held(offer, clock())
         live += held
         return show(held)
@@ -88,6 +92,16 @@ class BarRegistry(
     fun nextLook(): Long? {
         val now = clock()
         return live.mapNotNull { held -> held.waiting?.let { maxOf(0L, it + after(held.looks) - now) } }.minOrNull()
+    }
+
+    /**
+     * Refuses the newest offers, held ones too, until the rest [fits]: for when the bar first measures, as the offers
+     * that came before it could be counted only. How many it refused.
+     */
+    fun trim(): Int {
+        val before = live.size
+        while (live.isNotEmpty() && !fits(live.map { it.offer })) live.removeAt(live.lastIndex)
+        return before - live.size
     }
 
     /** Applies [withdraw], a BAR_WITHDRAW of one topic or all, held offers too, if it echoes this start's [nonce]. */
@@ -178,8 +192,8 @@ class BarRegistry(
     }
 
     companion object {
-        /** At most this many provider buttons on the bar, one per provider. */
-        const val MAX_BUTTONS = 2
+        /** At most this many provider buttons on the bar, one per provider: with the Inbox and Markers, 7 in all. */
+        const val MAX_BUTTONS = 5
         const val MAX_OFFERS_PER_MINUTE = 10
         const val MAX_BADGES_PER_MINUTE = 60
         const val MAX_MISSES = 3
