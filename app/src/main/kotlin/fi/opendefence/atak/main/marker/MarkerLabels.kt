@@ -222,7 +222,7 @@ internal class MarkerLabels(
             Identity.NEUTRAL -> Color.rgb(0x34, 0xC7, 0x59)
         }
 
-    /** A model name as it is, e.g. `T-72`; a kind of vehicle or person in the user's language. */
+    /** A model name as it is, e.g. `T-72`; a kind of vehicle, drone or person in the user's language. */
     fun equipment(equipment: Equipment): String =
         when (equipment) {
             Equipment.GENERAL -> context.getString(R.string.equipment_general)
@@ -237,6 +237,9 @@ internal class MarkerLabels(
             Equipment.FIRE_ENGINE -> context.getString(R.string.equipment_fire_engine)
             Equipment.POLICE_CAR -> context.getString(R.string.equipment_police_car)
             Equipment.VAN_BUS -> context.getString(R.string.equipment_van_bus)
+            Equipment.MULTIROTOR -> context.getString(R.string.equipment_multirotor)
+            Equipment.FIXED_WING_ELECTRIC -> context.getString(R.string.equipment_fixed_wing_electric)
+            Equipment.FIXED_WING_COMBUSTION -> context.getString(R.string.equipment_fixed_wing_combustion)
             else -> equipment.type.orEmpty()
         }
 

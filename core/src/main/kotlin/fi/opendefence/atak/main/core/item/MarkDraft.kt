@@ -49,8 +49,8 @@ data class MarkDraft(
     ): String = equipment?.takeIf { changed }?.let(kit) ?: favourite?.let(type) ?: side(symbol.identity)
 
     /**
-     * As [identity]. Equipment the new identity's list lacks, a Shahed on a neutral, stays as a type written in; one
-     * that made the symbol what it is stays as it is.
+     * As [identity]. Equipment the new identity's list lacks stays as a type written in; one that made the symbol what
+     * it is stays as it is.
      */
     fun reidentified(identity: Identity): MarkDraft {
         val next = copy(symbol = symbol.reidentified(identity, given))

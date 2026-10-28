@@ -52,16 +52,16 @@ class MarkDraftTest {
     }
 
     @Test
-    fun `equipment off the new side's list stays as a type written in, unless it made the symbol`() {
-        val shahed = MarkDraft(drone, Favourite(drone, "Drone"), Equipment.SHAHED)
-        val neutral = shahed.reidentified(Identity.NEUTRAL)
+    fun `equipment stays on a new side, as a type written in where its list lacks it`() {
+        val wing = MarkDraft(drone, Favourite(drone, "Drone"), Equipment.FIXED_WING_COMBUSTION)
+        val neutral = wing.reidentified(Identity.NEUTRAL)
         assertEquals(Identity.NEUTRAL, neutral.symbol.identity)
-        assertNull(neutral.equipment)
-        assertEquals("Shahed", neutral.ownType)
-        assertEquals("Shahed", neutral.equipmentType)
+        assertEquals(Equipment.FIXED_WING_COMBUSTION, neutral.equipment, "every side's drones are the same types")
+        assertEquals("Fixed wing, combustion", neutral.equipmentType)
 
-        val fpv = MarkDraft(drone, Favourite(drone, "Drone"), Equipment.FPV).reidentified(Identity.NEUTRAL)
-        assertEquals(Equipment.FPV, fpv.equipment, "on the neutral's list too")
+        val off = MarkDraft(drone, Favourite(drone, "Drone"), Equipment.T72).reidentified(Identity.NEUTRAL)
+        assertNull(off.equipment)
+        assertEquals("T-72", off.ownType)
 
         val ambulance = MarkDraft.plain(Identity.NEUTRAL).equipped(Equipment.AMBULANCE)
         val hostile = ambulance.reidentified(Identity.HOSTILE)

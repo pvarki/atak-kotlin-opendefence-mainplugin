@@ -34,19 +34,17 @@ enum class Equipment(
     S2S1("2S1"),
     S2S3("2S3"),
     S2S19("2S19"),
-    FPV("FPV"),
-    MAVIC("Mavic"),
-    SHAHED("Shahed"),
-    ORLAN("Orlan"),
-    LANCET("Lancet"),
-    ZALA("Zala"),
+    MULTIROTOR("Multirotor"),
+    FIXED_WING_ELECTRIC("Fixed wing, electric"),
+    FIXED_WING_COMBUSTION("Fixed wing, combustion"),
     ;
 
     /** [symbol] with this equipment: the symbol changes only for an option that names one. */
     fun applyTo(symbol: MilSymbol): MilSymbol = if (set == null || entity == null) symbol else symbol.withEntity(set, entity)
 
     companion object {
-        private val DRONES = listOf(FPV, MAVIC, SHAHED, ORLAN, LANCET, ZALA)
+        // A drone by what can be seen and heard of it, not its model: its airframe, and a fixed wing's engine.
+        private val DRONES = listOf(MULTIROTOR, FIXED_WING_ELECTRIC, FIXED_WING_COMBUSTION)
         private val GENERAL_LIST = listOf(GENERAL, PERSON, CAR_SEDAN, CAR_ESTATE, CAR_SMALL, CAR_SUV, CAR_MILITARY, TRUCK)
 
         // Each list, keyed by the unit and equipment symbols it belongs to. Picking an option that changes the symbol
@@ -61,12 +59,9 @@ enum class Equipment(
                 listOf("01110300", "10121900") to DRONES,
             )
 
-        // A neutral's own lists, before the others: rescuers' and the police's vehicles, and civilian drones only.
+        // A neutral's own list, before the others: rescuers' and the police's vehicles.
         private val NEUTRAL_LISTS: Map<String, List<Equipment>> =
-            lists(
-                listOf("10000000") to GENERAL_LIST + listOf(AMBULANCE, FIRE_ENGINE, POLICE_CAR, VAN_BUS),
-                listOf("01110300", "10121900") to listOf(FPV, MAVIC),
-            )
+            lists(listOf("10000000") to GENERAL_LIST + listOf(AMBULANCE, FIRE_ENGINE, POLICE_CAR, VAN_BUS))
 
         private fun lists(vararg lists: Pair<List<String>, List<Equipment>>): Map<String, List<Equipment>> =
             lists
