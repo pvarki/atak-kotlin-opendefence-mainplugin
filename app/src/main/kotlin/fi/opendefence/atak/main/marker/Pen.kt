@@ -35,10 +35,10 @@ import gov.tak.api.engine.map.IMapRendererEnums
 import kotlin.math.hypot
 
 /**
- * The pen, for lines and areas, the same in every ODMain tool: the map darkens and a card shows the gestures. One
- * finger draws, and the stroke becomes the few corners it means; a tap adds a corner; two fingers move and zoom the
- * map as always. Undo takes back the last stroke or tap, Done finishes, Cancel leaves, and so does BACK, which ATAK
- * hands to the tool in use.
+ * The pen, for lines and areas, the same in every ODMain tool: the map darkens and a card shows the gestures till the
+ * first stroke or tap. One finger draws, and the stroke becomes the few corners it means; a tap adds a corner; two
+ * fingers move and zoom the map as always. Undo takes back the last stroke or tap, Done finishes, Cancel leaves, and
+ * so does BACK, which ATAK hands to the tool in use.
  */
 internal class Pen(
     private val context: Context,
@@ -46,6 +46,7 @@ internal class Pen(
 ) {
     private val look = engine.look
     private var overlay: View? = null
+    private var gestures: View? = null // the card, out of the way once something is drawn
     private var tool: PenTool? = null
     private var prompt = ""
     private var hinted = false // the prompt says what Done is missing
@@ -164,6 +165,7 @@ internal class Pen(
     private fun clear() {
         val view = overlay ?: return
         overlay = null
+        gestures = null
         tool = null
         ToolManagerBroadcastReceiver.getInstance().unregisterTool(TOOL)
         (view.parent as? ViewGroup)?.removeView(view)
@@ -255,6 +257,7 @@ internal class Pen(
 
     /** The shape so far, drawn by ATAK itself, so it follows the map as it moves. */
     private fun show(points: List<GeoPoint>) {
+        gestures?.visibility = if (points.isEmpty()) View.VISIBLE else View.GONE
         val shape =
             preview ?: DrawingShape(MapView.getMapView(), MapView.getMapView().rootGroup, "odmain-pen-preview").also {
                 it.strokeColor = PREVIEW
@@ -270,7 +273,7 @@ internal class Pen(
     private fun layer(): View =
         FrameLayout(context).apply {
             setBackgroundColor(DIM)
-            val card = hint()
+            val card = hint().also { gestures = it }
             addView(
                 card,
                 FrameLayout
