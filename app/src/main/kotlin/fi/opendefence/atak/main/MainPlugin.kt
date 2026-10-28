@@ -267,7 +267,11 @@ class MainPlugin(
                     barProviders?.changed()
                 }
             }
-        val buttons = BarRegistry({ SystemClock.elapsedRealtime() }, { newToken() }, nonce, ownItems) { BarProviders.knows(it) }
+        val finnish = context.getString(R.string.handoff_language) == "fi"
+        val buttons =
+            BarRegistry({ SystemClock.elapsedRealtime() }, { newToken() }, nonce, ownItems, fits = { offers ->
+                bar?.fits(offers.map { it.labelIn(finnish) }) ?: true
+            }) { BarProviders.knows(it) }
         barButtons = buttons
         bridge =
             ApiBridge(handoffs.registry, buttons, context.getString(R.string.plugin_version), handoffs.refusals, events, log)
@@ -318,7 +322,8 @@ class MainPlugin(
         inbox.badge()
         val buttons = barButtons ?: return
         val handoffs = handoffs ?: return
-        // Those offered since the bus started show at once.
+        // Those offered since the bus started show at once, the newest refused till the rest fit.
+        buttons.trim().takeIf { it > 0 }?.let { log.info("$it bar button(s) refused: no room beside ATAK's corner") }
         barProviders = BarProviders(context, engine.look, buttons, handoffs.registry, bar, log).also { it.changed() }
     }
 

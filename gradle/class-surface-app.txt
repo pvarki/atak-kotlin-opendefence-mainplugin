@@ -507,6 +507,7 @@ android/widget/LinearLayout.getMeasuredWidth
 android/widget/LinearLayout.getPaddingBottom
 android/widget/LinearLayout.getPaddingTop
 android/widget/LinearLayout.getParent
+android/widget/LinearLayout.getResources
 android/widget/LinearLayout.getVisibility
 android/widget/LinearLayout.indexOfChild
 android/widget/LinearLayout.measure

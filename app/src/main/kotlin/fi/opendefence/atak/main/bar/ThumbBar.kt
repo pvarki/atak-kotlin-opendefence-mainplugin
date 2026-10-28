@@ -115,6 +115,19 @@ internal class ThumbBar(
         if (started) fill()
     }
 
+    /**
+     * Whether the bar, with the family plugins' buttons [names], would sit flush beside ATAK's widgets in the map's
+     * bottom-right corner upright, in two rows or in one: the narrower way, so it does on its side too. Measured as the
+     * dock lays it out, with nothing else in its way; true before the bar is on the map, where the count alone holds.
+     */
+    fun fits(names: List<String>): Boolean {
+        val sizes = sizes ?: return true
+        val probe = names.map { engine.look.barButton(it, null, Look.BAR_ROW) {}.view }
+        val parts = parts((listOf(probe) + own.map { group -> group.buttons.map { it.parts.view } }).filter { it.isNotEmpty() }, sizes)
+        val upright = (row.resources.configuration.smallestScreenWidthDp * engine.look.density).toInt()
+        return BarLayout.place(upright, parts, 0, selfBoxInCorner(), density = engine.look.density).bottom == 0
+    }
+
     /** Shows the bar, or hides it while something has the screen: told whenever that may have changed. */
     fun refresh() {
         if (!started) return
@@ -163,16 +176,16 @@ internal class ThumbBar(
 
     // The bar's parts in px as they measure now, for BarLayout: the bottom row's buttons as wide as they need, and the
     // narrowest each gets with its name at its full size.
-    private fun parts(): BarParts? {
-        val sizes = sizes ?: return null
+    private fun parts(): BarParts? = sizes?.let { parts(groups.map { group -> group.buttons.map { it.parts.view } }, it) }
 
-        fun measured(view: View) = view.apply { measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED) }
-        val shown =
-            groups.map { group ->
-                val views = group.buttons.map { measured(it.parts.view) }
-                BarGroup(views.map { it.measuredWidth }, views.map { it.minimumWidth })
-            }
-        val height = groups.flatMap { it.buttons }.maxOfOrNull { it.parts.view.measuredHeight } ?: 0
+    // The parts of a bar whose bottom row holds the [groups] of button views, left to right.
+    private fun parts(
+        groups: List<List<View>>,
+        sizes: InboxSizes,
+    ): BarParts {
+        groups.flatten().forEach { it.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED) }
+        val shown = groups.map { views -> BarGroup(views.map { it.measuredWidth }, views.map { it.minimumWidth }) }
+        val height = groups.flatten().maxOfOrNull { it.measuredHeight } ?: 0
         return BarParts(sizes.tile, sizes.row, shown, height + row.paddingTop + row.paddingBottom, sizes.height)
     }
 
