@@ -970,6 +970,7 @@ gov/tak/api/cot/event/CotDetail.getInnerText
 gov/tak/api/cot/event/CotDetail.setAttribute
 gov/tak/api/cot/event/CotEvent
 gov/tak/api/cot/event/CotEvent.getDetail
+gov/tak/api/cot/event/CotEvent.getPoint
 gov/tak/api/cot/event/CotEvent.getStart
 gov/tak/api/cot/event/CotEvent.getTime
 gov/tak/api/engine/map/IMapRendererEnums
@@ -979,6 +980,9 @@ gov/tak/api/engine/map/IMapRendererEnums$InverseMode
 gov/tak/api/engine/map/IMapRendererEnums$InverseMode.RayCast
 gov/tak/api/engine/map/IMapRendererEnums$InverseResult
 gov/tak/api/engine/map/IMapRendererEnums$InverseResult.None
+gov/tak/api/engine/map/coords/IGeoPoint
+gov/tak/api/engine/map/coords/IGeoPoint.getLatitude
+gov/tak/api/engine/map/coords/IGeoPoint.getLongitude
 gov/tak/api/plugin/IPlugin
 gov/tak/api/plugin/IServiceController
 gov/tak/api/plugin/IServiceController.getService
@@ -1206,6 +1210,9 @@ java/nio/charset/CharsetDecoder.onMalformedInput
 java/nio/charset/CharsetDecoder.onUnmappableCharacter
 java/nio/charset/CodingErrorAction
 java/nio/charset/CodingErrorAction.REPORT
+java/security/MessageDigest
+java/security/MessageDigest.digest
+java/security/MessageDigest.getInstance
 java/text/DateFormat
 java/text/DateFormat.format
 java/text/DateFormat.getDateInstance

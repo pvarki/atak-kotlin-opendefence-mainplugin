@@ -13,6 +13,7 @@ import fi.opendefence.atak.main.core.inbox.Author
 import fi.opendefence.atak.main.core.inbox.Display
 import fi.opendefence.atak.main.core.inbox.FeedEdit
 import fi.opendefence.atak.main.core.inbox.FeedNames
+import fi.opendefence.atak.main.core.inbox.InboxPost
 import fi.opendefence.atak.main.core.inbox.InboxPrefs
 import fi.opendefence.atak.main.core.inbox.Locator
 import fi.opendefence.atak.main.core.inbox.MineKind
@@ -331,11 +332,18 @@ internal class InboxText(
     /** Whether a report's caption is amber: no longer on the map as an enemy. */
     fun amber(r: Report): Boolean = r.standing != Standing.LIVE
 
-    /** A post's caption: its source's line, where it stands and its age. */
+    /**
+     * A post's caption: its source's line, where it stands and its age. ODMain's own Fires row that has a line says only
+     * the line (`Drones: Launched 14:12`, `Lapsed`), never its state word besides; a family plugin's post with a line
+     * still shows its state.
+     */
     fun caption(
         n: Notice,
         now: Long,
-    ): String = listOfNotNull(n.post.line, n.post.state?.let(::state), age(n.since, now)).joinToString(SEPARATOR)
+    ): String {
+        val standing = n.post.state?.takeIf { n.post.line == null || n.post.source != InboxPost.ODMAIN }
+        return listOfNotNull(n.post.line, standing?.let(::state), age(n.since, now)).joinToString(SEPARATOR)
+    }
 
     private fun state(state: RequestState): String =
         context.getString(

@@ -168,7 +168,7 @@ internal class SendToSheet(
         var sentOnce = false
         val tap = {
             if (!sentOnce) {
-                val sent = engine.find(uid)?.let { fires.ask(it, priority, effect) } == true
+                val sent = fires.ask(uid, priority, effect) is Asked.Sent
                 if (sent) {
                     sentOnce = true
                     send.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)

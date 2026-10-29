@@ -25,6 +25,7 @@ import fi.opendefence.atak.main.core.inbox.Friendly
 import fi.opendefence.atak.main.core.inbox.GapKind
 import fi.opendefence.atak.main.core.inbox.Ground
 import fi.opendefence.atak.main.core.inbox.Inbox
+import fi.opendefence.atak.main.core.inbox.InboxPost
 import fi.opendefence.atak.main.core.inbox.Incoming
 import fi.opendefence.atak.main.core.inbox.Level
 import fi.opendefence.atak.main.core.inbox.MineNotice
@@ -33,6 +34,7 @@ import fi.opendefence.atak.main.core.inbox.NotMarks
 import fi.opendefence.atak.main.core.inbox.Origin
 import fi.opendefence.atak.main.core.inbox.OwnSends
 import fi.opendefence.atak.main.core.inbox.Point
+import fi.opendefence.atak.main.core.inbox.Post
 import fi.opendefence.atak.main.core.inbox.ReadSet
 import fi.opendefence.atak.main.core.inbox.Received
 import fi.opendefence.atak.main.core.inbox.ReceivedRow
@@ -52,6 +54,7 @@ import fi.opendefence.atak.main.core.send.ContentKind
 import fi.opendefence.atak.main.core.send.FeedChange
 import fi.opendefence.atak.main.core.send.FeedTags
 import fi.opendefence.atak.main.core.send.HistoryRow
+import fi.opendefence.atak.main.core.send.OwnRequests
 import fi.opendefence.atak.main.core.symbol.Identity
 import fi.opendefence.atak.main.marker.authorFacts
 import com.atakmap.android.maps.Shape as MapShape
@@ -85,6 +88,10 @@ internal class SightingWatcher(
     private val store: SeenStore,
     /** Whether a uid is one of my marks: never a row from a feed. */
     private val mine: (String) -> Boolean,
+    /** The fire requests this device made: their rows under Sent. */
+    private val asks: OwnRequests,
+    /** The word for a request no plugin took in time, in the language the Inbox is shown in. */
+    private val lapsed: () -> String,
 ) {
     /** What the Inbox's views hear. */
     interface Listener {
@@ -136,6 +143,9 @@ internal class SightingWatcher(
 
     // The devices found among the uids that came, for the event thread.
     private val notMarks = NotMarks()
+
+    // The posts of this device's own requests as the Inbox holds them, by request id.
+    private val posted = HashMap<String, Post>()
     private var stopped = true
     private var refused = 0
     private var dropped = 0
@@ -207,6 +217,39 @@ internal class SightingWatcher(
         val now = System.currentTimeMillis()
         connection.offlineFor(SystemClock.elapsedRealtime())?.let { feeds.seen.gap(now - it, now, GapKind.OFFLINE) }
         store.stop()
+    }
+
+    /**
+     * The rows of this device's own fire requests ([OwnRequests]) under Sent changed, or one lapsed: each is posted in
+     * the Inbox ODMain's own way, and one that left is cleared. The request [fresh] was just made and is read; the one
+     * [answered] just came an answer, so it is unread once more.
+     */
+    fun asksChanged(
+        fresh: String? = null,
+        answered: String? = null,
+    ) {
+        if (stopped) return
+        val now = System.currentTimeMillis()
+        val rows = asks.rows(now)
+        val word = lapsed()
+        var changed = false
+        for (row in rows) {
+            val id = row.own.request.id
+            val post = row.post(word) ?: continue
+            if (posted[id] == post) continue
+            val change = inbox.post(post, now, answered = id == answered)
+            if (change == Change.IGNORED) continue
+            posted[id] = post
+            changed = true
+            if (id == fresh) inbox.markRead(listOf(post.key))
+        }
+        val keep = rows.mapTo(HashSet()) { it.own.request.id }
+        for (id in posted.keys.filter { it !in keep }) {
+            inbox.clear(InboxPost.ODMAIN, id)
+            posted.remove(id)
+            changed = true
+        }
+        if (changed) listener?.changed()
     }
 
     /** This device placed the mark [uid]: its echo on the map is mine, and never an alert. */
@@ -458,10 +501,10 @@ internal class SightingWatcher(
     }
 
     // Whether [item] is a mark someone placed ([Incoming]), not a device's position: ATAK's contacts tell, and a device
-    // found goes into [notMarks], so its next positions stop on the event thread. A request's point is no mark: it has
-    // no row, band or alert, whatever its type.
+    // found goes into [notMarks], so its next positions stop on the event thread. A request's point and an answer's are no
+    // mark: they have no row, band or alert, whatever their type.
     private fun isMark(item: MapItem): Boolean {
-        if (item.hasMetaValue(MetaKeys.REQUEST_KIND)) return false
+        if (item.hasMetaValue(MetaKeys.REQUEST_KIND) || item.hasMetaValue(MetaKeys.ANSWER_KIND)) return false
         if (!Incoming.isMark(item.type.orEmpty(), item.getMetaString(MetaKeys.HOW, null))) return false
         if (Contacts.getInstance()?.getContactByUuid(item.uid) == null) return true
         notMarks.add(item.uid)
@@ -521,6 +564,7 @@ internal class SightingWatcher(
         after(changes) // the bands first, as for a copy
         after(back.associate { it.uid to restore(it, now) }, feed = true)
         feedTick(now)
+        asksChanged() // a request may have lapsed
         store.save(now)
         saveRead()
         audit()

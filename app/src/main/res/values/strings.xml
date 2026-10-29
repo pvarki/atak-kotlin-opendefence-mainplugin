@@ -425,6 +425,7 @@
     <string name="inbox_state_received">Received</string>
     <string name="inbox_state_accepted">Accepted</string>
     <string name="inbox_state_rejected">Rejected</string>
+    <string name="inbox_state_lapsed">Lapsed</string>
     <string name="inbox_for_you">For you</string>
     <string name="inbox_sent">Sent</string>
     <string name="inbox_close">Close · under 500 m</string>
