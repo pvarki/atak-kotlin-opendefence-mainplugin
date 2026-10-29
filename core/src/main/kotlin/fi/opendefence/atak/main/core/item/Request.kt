@@ -1,5 +1,7 @@
 package fi.opendefence.atak.main.core.item
 
+import fi.opendefence.atak.main.core.config.ConfigText
+
 /** What a request asks for: a token, `[a-z][a-z0-9-]{0,15}`, e.g. `example`. */
 @JvmInline
 value class Topic(
@@ -37,6 +39,12 @@ enum class RequestState(
             ACCEPTED -> next == DONE
             REJECTED, DONE -> false
         }
+
+    /**
+     * Whether an answer in [next] may follow one in this state: [canMoveTo], or one more step within ACCEPTED, which
+     * updates the line (`contract/README.md`).
+     */
+    fun canStepTo(next: RequestState): Boolean = canMoveTo(next) || (this == ACCEPTED && next == ACCEPTED)
 }
 
 /** How urgent a request is: `p`. */
@@ -67,17 +75,37 @@ data class Request(
     val effect: Effect = Effect.ANY,
     /** When it was asked, epoch seconds (`ts`); null when the copy had none, or one outside the window. */
     val asked: Long? = null,
+    /** The asker's unit, its ORBAT id (`u`); null when the asker's My unit was not set. */
+    val unit: String? = null,
 ) {
     init {
         require(asked == null || asked >= 0) { "a time since 1970" }
+        require(unit == null || ConfigText.isId(unit)) { "unit is an ORBAT id" }
     }
 }
 
-/** A role's answer to a request. */
+/**
+ * A fires plugin's answer to a request, as ODMain carries it (`contract/README.md`, The answer): the new [state], the
+ * plugin's own [line] for where the request stands, and [by], the plugin's label.
+ */
 data class Answer(
     val requestId: String,
     val state: RequestState,
-)
+    /** A text of 1 to [MAX_LINE] characters. */
+    val line: String,
+    /** A text of 1 to [MAX_BY] characters. */
+    val by: String,
+) {
+    init {
+        require(ConfigText.isId(requestId)) { "not a request id" }
+        require(NetText.isText(line, MAX_LINE) && NetText.isText(by, MAX_BY)) { "not a line and a label" }
+    }
+
+    companion object {
+        const val MAX_LINE = 48
+        const val MAX_BY = 24
+    }
+}
 
 /**
  * The requests this device sent, and where each stands. An answer counts only if it matches a request we sent and is

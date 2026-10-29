@@ -20,7 +20,9 @@ object FireRequest {
     /** How long an untaken request stays on a map: 120 minutes. */
     const val LAPSE_S = 120 * 60L
 
-    private const val TOPIC = "fires"
+    /** The topic of ODMain's own request: the one fires plugins take. */
+    const val TOPIC = "fires"
+
     private const val PREFIX = "Fires: "
     private const val NAMELESS = "◆"
 
@@ -36,14 +38,18 @@ object FireRequest {
         return PREFIX + Display.ellipsised(name, ConfigText.MAX_LABEL - PREFIX.length)
     }
 
-    /** The request [id] for the mark [target], asked at [now], epoch milliseconds, in whole seconds. */
+    /**
+     * The request [id] for the mark [target], asked at [now], epoch milliseconds, in whole seconds, by a device whose
+     * My unit is [unit], an ORBAT id, or none.
+     */
     fun request(
         id: String,
         target: String,
         priority: Priority,
         effect: Effect,
         now: Long,
-    ): Request = Request(id, Topic(TOPIC), target, priority, effect, OdmainDetail.encodePlaced(now).toLong())
+        unit: String? = null,
+    ): Request = Request(id, Topic(TOPIC), target, priority, effect, OdmainDetail.encodePlaced(now).toLong(), unit)
 
     /** The request's remarks, in words for a phone with no plugin: `Priority: high` and `Effect: drone` on two lines. */
     fun remarks(

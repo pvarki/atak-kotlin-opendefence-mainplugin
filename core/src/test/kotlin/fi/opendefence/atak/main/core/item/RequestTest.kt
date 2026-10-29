@@ -1,5 +1,6 @@
 package fi.opendefence.atak.main.core.item
 
+import fi.opendefence.atak.main.core.send.FireRequest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -14,6 +15,12 @@ class RequestTest {
     // A copy's CoT time, 2026-10-20T10:00:00Z, which the asking time `ts` is read against.
     private val time = 1_792_490_400_000L
     private val asked = Request("odmain-req-1", Topic("fires"), "odmain-enemy-3", Priority.HIGH, Effect.UAS, 1_792_490_400L)
+    private val askedByUnit = asked.copy(unit = "n-r0")
+
+    private fun answer(
+        id: String,
+        state: RequestState,
+    ) = Answer(id, state, "Launched 14:12", "Drones")
 
     @Test
     fun `encodes requests and answers to the wire contract`() {
@@ -43,20 +50,36 @@ class RequestTest {
             OdmainDetail.encode(asked),
         )
         assertEquals(
-            mapOf("v" to "1", "k" to "ans", "id" to "odmain-req-1", "s" to "acc"),
-            OdmainDetail.encode(Answer("odmain-req-1", RequestState.ACCEPTED)),
+            OdmainDetail.encode(asked) + ("u" to "n-r0"),
+            OdmainDetail.encode(askedByUnit),
         )
+        assertEquals(
+            mapOf("v" to "1", "k" to "ans", "id" to "odmain-req-1", "s" to "acc", "l" to "Launched 14:12", "by" to "Drones"),
+            OdmainDetail.encode(answer("odmain-req-1", RequestState.ACCEPTED)),
+        )
+    }
+
+    @Test
+    fun `a fire request carries the asker's unit when it has one`() {
+        val with = FireRequest.request("r1", "odmain-enemy-3", Priority.NORMAL, Effect.ANY, 1_792_490_400_000L, "n-r0")
+        val without = FireRequest.request("r1", "odmain-enemy-3", Priority.NORMAL, Effect.ANY, 1_792_490_400_000L)
+        assertEquals("n-r0", OdmainDetail.decodeRequest(OdmainDetail.encode(with), time)?.unit)
+        assertNull(OdmainDetail.decodeRequest(OdmainDetail.encode(without), time)?.unit)
+        assertFalse("u" in OdmainDetail.encode(without))
+        assertFailsWith<IllegalArgumentException> { Request("r1", Topic("fires"), "t", unit = "a b") }
     }
 
     @Test
     fun `round-trips requests and every answer state but SENT`() {
         assertEquals(request, OdmainDetail.decodeRequest(OdmainDetail.encode(request)))
         assertEquals(asked, OdmainDetail.decodeRequest(OdmainDetail.encode(asked), time))
+        assertEquals(askedByUnit, OdmainDetail.decodeRequest(OdmainDetail.encode(askedByUnit), time))
+        assertNull(OdmainDetail.decodeRequest(OdmainDetail.encode(asked), time)?.unit, "u absent stays absent")
         RequestState.entries.filter { it != RequestState.SENT }.forEach {
-            val answer = Answer("odmain-req-1", it)
+            val answer = answer("odmain-req-1", it)
             assertEquals(answer, OdmainDetail.decodeAnswer(OdmainDetail.encode(answer)))
         }
-        assertNull(OdmainDetail.decodeAnswer(OdmainDetail.encode(Answer("odmain-req-1", RequestState.SENT))))
+        assertNull(OdmainDetail.decodeAnswer(OdmainDetail.encode(answer("odmain-req-1", RequestState.SENT))))
     }
 
     @Test
@@ -93,10 +116,66 @@ class RequestTest {
             good - "t",
             good + ("t" to ""),
             good + ("v" to "2"),
+            good + ("u" to ""),
+            good + ("u" to "a b"),
+            good + ("u" to "<x>"),
+            good + ("u" to "a".repeat(33)),
         ).forEach { assertNull(OdmainDetail.decodeRequest(it), it.toString()) }
-        val answer = OdmainDetail.encode(Answer("odmain-req-1", RequestState.DONE))
+        val answer = OdmainDetail.encode(answer("odmain-req-1", RequestState.DONE))
         listOf(answer + ("s" to "fired"), answer - "s", answer + ("id" to "bad id"), answer + ("k" to "req"))
             .forEach { assertNull(OdmainDetail.decodeAnswer(it), it.toString()) }
+    }
+
+    @Test
+    fun `an answer's line is a text of 1 to 48 and its label one of 1 to 24, both required`() {
+        val good = OdmainDetail.encode(answer("odmain-req-1", RequestState.ACCEPTED))
+        assertEquals(answer("odmain-req-1", RequestState.ACCEPTED), OdmainDetail.decodeAnswer(good))
+        assertEquals("l".repeat(48), OdmainDetail.decodeAnswer(good + ("l" to "l".repeat(48)))?.line)
+        assertEquals("b".repeat(24), OdmainDetail.decodeAnswer(good + ("by" to "b".repeat(24)))?.by)
+        assertEquals("Laukaistu 14.12 ä", OdmainDetail.decodeAnswer(good + ("l" to "Laukaistu 14.12 ä"))?.line)
+        val bad =
+            listOf(
+                good - "l",
+                good - "by",
+                good + ("l" to ""),
+                good + ("l" to "   "),
+                good + ("l" to "x".repeat(49)),
+                good + ("l" to "a|b"),
+                good + ("l" to "bad‮line"),
+                good + ("l" to "tab\there"),
+                good + ("l" to "Launched 🚁"),
+                good + ("by" to ""),
+                good + ("by" to "x".repeat(25)),
+                good + ("by" to "a|b"),
+                good + ("by" to "bad‮"),
+                good + ("v" to "2"),
+                good + (1..11).associate { "extra$it" to "x" },
+            )
+        bad.forEach { assertNull(OdmainDetail.decodeAnswer(it), it.toString()) }
+        assertFailsWith<IllegalArgumentException> { Answer("odmain-req-1", RequestState.DONE, "", "Drones") }
+        assertFailsWith<IllegalArgumentException> { Answer("odmain-req-1", RequestState.DONE, "x", "y".repeat(25)) }
+        assertFailsWith<IllegalArgumentException> { Answer("bad id", RequestState.DONE, "x", "y") }
+    }
+
+    @Test
+    fun `an item keeps an answer under its own keys, never an observation's or a request's`() {
+        assertEquals(listOf("k", "id", "s", "l", "by"), OdmainDetail.ANSWER_KEYS)
+        assertEquals(
+            OdmainDetail.ANSWER_KEYS,
+            OdmainDetail
+                .encode(answer("odmain-req-1", RequestState.DONE))
+                .keys
+                .toList()
+                .drop(1),
+        )
+        assertEquals(listOf("odmain.ans.k", "odmain.ans.id", "odmain.ans.s", "odmain.ans.l", "odmain.ans.by"), MetaKeys.ANSWER_KEYS)
+        assertEquals("odmain.ans.k", MetaKeys.ANSWER_KIND)
+        assertTrue(MetaKeys.ANSWER_KEYS.none { it in MetaKeys.OBSERVATION || it in MetaKeys.REQUEST_KEYS })
+        val sent = answer("odmain-req-1", RequestState.DONE)
+        val item = (OdmainDetail.encode(sent) - "v").mapKeys { MetaKeys.ANSWER + it.key } + mapOf("odmain.x" to "y", MetaKeys.SEEN to "1")
+        assertEquals(OdmainDetail.encode(sent), MetaKeys.answer(item::get))
+        assertEquals(sent, OdmainDetail.decodeAnswer(MetaKeys.answer(item::get)))
+        assertNull(OdmainDetail.decodeAnswer(MetaKeys.answer { null }))
     }
 
     @Test
@@ -168,24 +247,34 @@ class RequestTest {
 
     @Test
     fun `an item keeps a request under its own keys, never an observation's`() {
-        assertEquals(listOf("k", "id", "r", "t", "p", "e", "ts"), OdmainDetail.REQUEST_KEYS)
+        assertEquals(listOf("k", "id", "r", "t", "p", "e", "ts", "u"), OdmainDetail.REQUEST_KEYS)
         assertEquals(
             OdmainDetail.REQUEST_KEYS,
             OdmainDetail
-                .encode(asked)
+                .encode(askedByUnit)
                 .keys
                 .toList()
                 .drop(1),
         )
         assertEquals(
-            listOf("odmain.req.k", "odmain.req.id", "odmain.req.r", "odmain.req.t", "odmain.req.p", "odmain.req.e", "odmain.req.ts"),
+            listOf(
+                "odmain.req.k",
+                "odmain.req.id",
+                "odmain.req.r",
+                "odmain.req.t",
+                "odmain.req.p",
+                "odmain.req.e",
+                "odmain.req.ts",
+                "odmain.req.u",
+            ),
             MetaKeys.REQUEST_KEYS,
         )
         assertEquals("odmain.req.k", MetaKeys.REQUEST_KIND)
         assertTrue(MetaKeys.REQUEST_KEYS.none { it in MetaKeys.OBSERVATION })
-        val item = (OdmainDetail.encode(asked) - "v").mapKeys { MetaKeys.REQUEST + it.key } + mapOf("odmain.x" to "y", MetaKeys.SEEN to "1")
-        assertEquals(OdmainDetail.encode(asked), MetaKeys.request(item::get))
-        assertEquals(asked, OdmainDetail.decodeRequest(MetaKeys.request(item::get), time))
+        val item =
+            (OdmainDetail.encode(askedByUnit) - "v").mapKeys { MetaKeys.REQUEST + it.key } + mapOf("odmain.x" to "y", MetaKeys.SEEN to "1")
+        assertEquals(OdmainDetail.encode(askedByUnit), MetaKeys.request(item::get))
+        assertEquals(askedByUnit, OdmainDetail.decodeRequest(MetaKeys.request(item::get), time))
         assertNull(OdmainDetail.decodeRequest(MetaKeys.request { null }, time))
     }
 
@@ -200,20 +289,20 @@ class RequestTest {
     fun `follows the lifecycle`() {
         val sent = SentRequests().apply { sent(request) }
         assertEquals(RequestState.SENT, sent.stateOf(request.id))
-        assertTrue(sent.apply(Answer(request.id, RequestState.RECEIVED)))
-        assertTrue(sent.apply(Answer(request.id, RequestState.ACCEPTED)))
-        assertTrue(sent.apply(Answer(request.id, RequestState.DONE)))
+        assertTrue(sent.apply(answer(request.id, RequestState.RECEIVED)))
+        assertTrue(sent.apply(answer(request.id, RequestState.ACCEPTED)))
+        assertTrue(sent.apply(answer(request.id, RequestState.DONE)))
         assertEquals(RequestState.DONE, sent.stateOf(request.id))
     }
 
     @Test
     fun `drops answers to unknown requests and illegal moves`() {
         val sent = SentRequests().apply { sent(request) }
-        assertFalse(sent.apply(Answer("someone-elses", RequestState.ACCEPTED)))
+        assertFalse(sent.apply(answer("someone-elses", RequestState.ACCEPTED)))
         assertNull(sent.stateOf("someone-elses"))
-        assertFalse(sent.apply(Answer(request.id, RequestState.DONE)), "done before accepted")
-        assertTrue(sent.apply(Answer(request.id, RequestState.REJECTED)))
-        assertFalse(sent.apply(Answer(request.id, RequestState.ACCEPTED)), "rejected is final")
+        assertFalse(sent.apply(answer(request.id, RequestState.DONE)), "done before accepted")
+        assertTrue(sent.apply(answer(request.id, RequestState.REJECTED)))
+        assertFalse(sent.apply(answer(request.id, RequestState.ACCEPTED)), "rejected is final")
         assertEquals(RequestState.REJECTED, sent.stateOf(request.id))
     }
 

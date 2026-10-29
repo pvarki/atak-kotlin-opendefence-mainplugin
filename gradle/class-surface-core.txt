@@ -120,6 +120,9 @@ java/nio/charset/CharsetDecoder.onMalformedInput
 java/nio/charset/CharsetDecoder.onUnmappableCharacter
 java/nio/charset/CodingErrorAction
 java/nio/charset/CodingErrorAction.REPORT
+java/security/MessageDigest
+java/security/MessageDigest.digest
+java/security/MessageDigest.getInstance
 java/text/Normalizer
 java/text/Normalizer$Form
 java/text/Normalizer$Form.NFKD
