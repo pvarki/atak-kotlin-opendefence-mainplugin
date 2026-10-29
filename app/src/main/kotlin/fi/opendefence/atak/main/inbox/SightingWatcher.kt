@@ -458,8 +458,10 @@ internal class SightingWatcher(
     }
 
     // Whether [item] is a mark someone placed ([Incoming]), not a device's position: ATAK's contacts tell, and a device
-    // found goes into [notMarks], so its next positions stop on the event thread.
+    // found goes into [notMarks], so its next positions stop on the event thread. A request's point is no mark: it has
+    // no row, band or alert, whatever its type.
     private fun isMark(item: MapItem): Boolean {
+        if (item.hasMetaValue(MetaKeys.REQUEST_KIND)) return false
         if (!Incoming.isMark(item.type.orEmpty(), item.getMetaString(MetaKeys.HOW, null))) return false
         if (Contacts.getInstance()?.getContactByUuid(item.uid) == null) return true
         notMarks.add(item.uid)
