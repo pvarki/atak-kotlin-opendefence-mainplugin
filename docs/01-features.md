@@ -67,8 +67,16 @@ What ODMain does, and what is planned. The [Overview](00-overview.md#words-used-
   - an ATAK role, such as HQ or Medic;
   - a family plugin, such as ODMatrix's Chat… row.
 - **Request fires** in Send to… on a hostile or unknown point mark, anyone's: pick a priority and the effect wanted,
-  and ODMain sends the request to the `FIRES` feed, where a family plugin reads it. The row is muted without that feed.
-  You see how the request is going under Sent in the Inbox, in the words of the plugin that took it.
+  and ODMain sends the request to the `FIRES` feed, where a family plugin reads it. Without that feed the sheet says so
+  and Send is off. You see how the request is going under Sent in the Inbox, in the words of the plugin that took it.
+- **The target button** on the radial menu of a hostile or unknown mark, a TAK contact's or a machine's track and your
+  own marker excepted, opens the same Request fires sheet.
+- **Areas:** the target button and the row also show on a closed drawing with no identity or a hostile or unknown one, a
+  rectangle, a circle, an ellipse or a closed freeform shape, so a request can cover an area, e.g. for a recon mission.
+  The request's point is the area's centre. A mark or area you placed goes to the feed with the request.
+- **Plugin rows in the Request fires sheet:** a family plugin that makes its own kind of request, such as fires on an
+  area with its own choices, adds a row under the priority and the effect, and its own screen takes over. ODMain
+  offers nothing a plugin does not say.
 - **Hand to** entries for a mark, in Send to… and on the Inbox's card, for family plugins that act on marks of that
   identity, such as fires on enemy marks.
 - **Units for family plugins:** a family plugin can ask ODMain about the units of its ORBAT and have the user pick one.
