@@ -845,6 +845,16 @@
     <string name="send_role">Role</string>
     <string name="send_no_role">Nobody here holds a role you can send to.</string>
     <string name="send_short_no_role">no roles</string>
+    <string name="fires_row">Request fires</string>
+    <string name="fires_title">Request fires: %1$s</string>
+    <string name="fires_high">High</string>
+    <string name="fires_normal">Normal</string>
+    <string name="fires_low">Low</string>
+    <string name="fires_any">Any</string>
+    <string name="fires_drone">Drone</string>
+    <string name="fires_indirect">Indirect</string>
+    <string name="fires_no_feed">No feed FIRES</string>
+    <string name="fires_send">Send</string>
     <string name="put_back">Put back</string>
     <string name="card_moved_back">%1$s moved back</string>
     <plurals name="undo_set_title">

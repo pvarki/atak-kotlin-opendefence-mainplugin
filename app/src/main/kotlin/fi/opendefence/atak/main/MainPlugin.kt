@@ -42,6 +42,7 @@ import fi.opendefence.atak.main.marker.Summaries
 import fi.opendefence.atak.main.marker.UnitPicker
 import fi.opendefence.atak.main.send.CardDock
 import fi.opendefence.atak.main.send.FeedListener
+import fi.opendefence.atak.main.send.FireRequests
 import fi.opendefence.atak.main.send.MarkEdit
 import fi.opendefence.atak.main.send.Mine
 import fi.opendefence.atak.main.send.SendToSheet
@@ -131,7 +132,7 @@ class MainPlugin(
         cards.usual = sends::usual
         cards.sendUsual = { uids, row -> sends.send(uids, row, Via.FAVOURITE) }
         cards.retry = sends::retry
-        val sendTo = SendToSheet(context, engine, mine, sends, handoffs)
+        val sendTo = SendToSheet(context, engine, mine, sends, handoffs, FireRequests(engine, log))
         cards.sendTo = sendTo::open
         // TAK's feed change notices, from a configured server only: they confirm my sends and tag what arrives.
         notices =

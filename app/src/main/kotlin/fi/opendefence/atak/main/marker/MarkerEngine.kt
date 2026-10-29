@@ -653,7 +653,7 @@ internal class MarkerEngine(
      * uid, its device type, its callsign and [now]. ATAK keeps it through every later send and edit, and sends it again
      * as `<creator>` too.
      */
-    private fun author(now: CoordinatedTime): CotDetail {
+    fun author(now: CoordinatedTime): CotDetail {
         val map = MapView.getMapView()
         return CotDetail("link").apply {
             setAttribute("uid", MapView.getDeviceUid())
