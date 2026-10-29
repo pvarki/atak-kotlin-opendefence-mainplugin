@@ -12,6 +12,15 @@ object MetaKeys {
     /** The observation's attributes as an item keeps them: [OdmainDetail.OBSERVATION_KEYS], each after [ODMAIN]. */
     val OBSERVATION: List<String> = OdmainDetail.OBSERVATION_KEYS.map { ODMAIN + it }
 
+    /** What a request's attributes start with on the item that carries it, apart from every mark's keys. */
+    const val REQUEST = ODMAIN + "req."
+
+    /** Set on the item of a request: its detail's kind. A mark never has it. */
+    const val REQUEST_KIND = REQUEST + "k"
+
+    /** A request's attributes as its item keeps them: [OdmainDetail.REQUEST_KEYS], each after [REQUEST]. */
+    val REQUEST_KEYS: List<String> = OdmainDetail.REQUEST_KEYS.map { REQUEST + it }
+
     /** The detail's kind, [OdmainDetail.OBSERVATION] on a mark. */
     const val KIND = ODMAIN + "k"
 
@@ -60,4 +69,11 @@ object MetaKeys {
      */
     fun observation(read: (String) -> String?): Map<String, String> =
         OdmainDetail.OBSERVATION_KEYS.mapNotNull { key -> read(ODMAIN + key)?.let { key to it } }.toMap()
+
+    /**
+     * The request an item keeps, by its `__odmain` attribute names, for [OdmainDetail.decodeRequest]: each of
+     * [OdmainDetail.REQUEST_KEYS] that [read] gives a value for, and the version.
+     */
+    fun request(read: (String) -> String?): Map<String, String> =
+        OdmainDetail.REQUEST_KEYS.mapNotNull { key -> read(REQUEST + key)?.let { key to it } }.toMap() + mapOf("v" to "1")
 }

@@ -39,13 +39,39 @@ enum class RequestState(
         }
 }
 
-/** Asks a role to act on a mark, under one of ODMain's own topics. */
+/** How urgent a request is: `p`. */
+enum class Priority(
+    internal val wire: String,
+) {
+    HIGH("high"),
+    NORMAL("normal"),
+    LOW("low"),
+}
+
+/** The effect a request wants: `e`, any, a drone or indirect fires. */
+enum class Effect(
+    internal val wire: String,
+) {
+    ANY("any"),
+    UAS("uas"),
+    IND("ind"),
+}
+
+/** Asks for something to be done about a mark, under one of ODMain's own topics. */
 data class Request(
     val id: String,
     val topic: Topic,
     /** The uid of the mark the request is about. */
     val target: String,
-)
+    val priority: Priority = Priority.NORMAL,
+    val effect: Effect = Effect.ANY,
+    /** When it was asked, epoch seconds (`ts`); null when the copy had none, or one outside the window. */
+    val asked: Long? = null,
+) {
+    init {
+        require(asked == null || asked >= 0) { "a time since 1970" }
+    }
+}
 
 /** A role's answer to a request. */
 data class Answer(

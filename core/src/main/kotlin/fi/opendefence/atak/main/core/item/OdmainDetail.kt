@@ -70,6 +70,9 @@ object OdmainDetail {
      * version, kind, count, activity, heading, owner and unit. [ROLES] and [PLACED] are read apart.
      */
     val OBSERVATION_KEYS: List<String> = listOf("v", "k", "n", "a", "h", "o", "u")
+
+    /** The attributes a request carries, after `v`: all that [encode] writes for one and an item keeps. */
+    val REQUEST_KEYS: List<String> = listOf("k", "id", "r", "t", "p", "e", "ts")
     private const val VERSION = "1"
     private const val REQUEST = "req"
     private const val ANSWER = "ans"
@@ -84,8 +87,18 @@ object OdmainDetail {
     // What a relay may add to a copy's CoT time, as TAK Server stamps its own as it relays (seen: 6 s).
     private const val RELAY_MS = 60 * SECOND_MS
 
+    /** [request] as `<__odmain>` carries it: `p` and `e` always, `ts` when it has an asking time. */
     fun encode(request: Request): Map<String, String> =
-        mapOf("v" to VERSION, "k" to REQUEST, "id" to request.id, "r" to request.topic.token, "t" to request.target)
+        buildMap {
+            put("v", VERSION)
+            put("k", REQUEST)
+            put("id", request.id)
+            put("r", request.topic.token)
+            put("t", request.target)
+            put("p", request.priority.wire)
+            put("e", request.effect.wire)
+            request.asked?.let { put("ts", it.toString()) }
+        }
 
     fun encode(answer: Answer): Map<String, String> =
         mapOf(
@@ -95,18 +108,29 @@ object OdmainDetail {
             "s" to answer.state.wire,
         )
 
-    /**
-     * Whether [attributes] name a request or an answer, which version 1 receivers ignore, quietly: `contract/README.md`
-     * specifies both, but ODMain neither sends nor acts on them, so one is neither an observation nor malformed.
-     */
-    fun isRequestOrAnswer(attributes: Map<String, String>): Boolean = attributes["k"] == REQUEST || attributes["k"] == ANSWER
+    /** Whether [attributes] name a request, to be read by [decodeRequest]; a malformed one is dropped and counted. */
+    fun isRequest(attributes: Map<String, String>): Boolean = attributes["k"] == REQUEST
 
-    fun decodeRequest(attributes: Map<String, String>): Request? {
+    /** Whether [attributes] name an answer, which version 1 receivers ignore, quietly: ODMain sends none and acts on none. */
+    fun isAnswer(attributes: Map<String, String>): Boolean = attributes["k"] == ANSWER
+
+    /**
+     * The request [attributes] carry, or null if any known value is malformed or a word unknown: `p` and `e` absent read
+     * as normal and any. `ts` is read apart as [decodePlaced] reads an `obs`'s `t`, against the copy's CoT time
+     * [timeMs]: one outside its window, or with no [timeMs], is dropped alone and the request kept without it.
+     */
+    fun decodeRequest(
+        attributes: Map<String, String>,
+        timeMs: Long? = null,
+    ): Request? {
         if (!wellFormed(attributes, REQUEST)) return null
         val id = attributes["id"]?.takeIf(ConfigText::isId) ?: return null
         val topic = Topic.parse(attributes["r"]) ?: return null
         val target = attributes["t"]?.takeIf(::isUid) ?: return null
-        return Request(id, topic, target)
+        val priority = attributes["p"]?.let { wire -> Priority.entries.firstOrNull { it.wire == wire } ?: return null } ?: Priority.NORMAL
+        val effect = attributes["e"]?.let { wire -> Effect.entries.firstOrNull { it.wire == wire } ?: return null } ?: Effect.ANY
+        val asked = attributes["ts"]?.let { text -> timeMs?.let { decodePlaced(text, it) } }?.div(SECOND_MS)
+        return Request(id, topic, target, priority, effect, asked)
     }
 
     /** SENT is never an answer: only the requester's own device sets it. */
