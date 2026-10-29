@@ -149,25 +149,28 @@ and their own stale hours.
 
 ## `<__odmain>`, kind `req` (request) and `ans` (answer)
 
-A request asks for something to be done about a mark; whoever does it answers. `req` with the topic `fires` is
-implemented: Request fires (below). `ans` is specified, not implemented: ODMain sends none, and version 1 receivers
-ignore it. A device applies an answer only to a request it sent, and only as a legal next state: `snt` → `rcv` → `acc`
-or `rej`, `acc` → `don` (`rcv` may be skipped).
+A request asks for something to be done about a mark; whoever does it answers. Both are implemented for the topic
+`fires`: Request fires and The answer (below). A device applies an answer only to a request it sent, and only as a
+legal next state: `snt` → `rcv` → `acc` or `rej`, `acc` → `don` (`rcv` may be skipped); a later answer in the same
+state `acc` updates its line.
 
 `req` and `ans` carry ODMain's own topics only. They are unsigned: a request proves nothing about who asked, and an
 answer nothing about who answered. A family plugin's topics travel in that plugin's own CoT detail, never in
 `<__odmain>`.
 
-| Attribute | Kind  | Value                                                                                      |
-| --------- | ----- | ------------------------------------------------------------------------------------------ |
-| `v`, `k`  | both  | `1`, and `req` or `ans`                                                                    |
-| `id`      | both  | request id, `[A-Za-z0-9._-]{1,32}`                                                         |
-| `r`       | `req` | topic, what is asked: `[a-z][a-z0-9-]{0,15}`; `fires` is the one ODMain sends              |
-| `t`       | `req` | uid of the mark it is about, the CoT uid grammar `[A-Za-z0-9._:-]{1,64}`                   |
-| `p`       | `req` | priority: `high`, `normal` or `low`; absent reads as `normal`                              |
-| `e`       | `req` | the effect wanted: `any`, `uas` (a drone) or `ind` (indirect fires); absent reads as `any` |
-| `ts`      | `req` | when it was asked, epoch seconds, ASCII digits, under the window rule of an `obs`'s `t`    |
-| `s`       | `ans` | new state: `rcv`, `acc`, `rej`, `don` (never `snt`)                                        |
+| Attribute | Kind  | Value                                                                                         |
+| --------- | ----- | --------------------------------------------------------------------------------------------- |
+| `v`, `k`  | both  | `1`, and `req` or `ans`                                                                       |
+| `id`      | both  | request id, `[A-Za-z0-9._-]{1,32}`                                                            |
+| `r`       | `req` | topic, what is asked: `[a-z][a-z0-9-]{0,15}`; `fires` is the one ODMain sends                 |
+| `t`       | `req` | uid of the mark it is about, the CoT uid grammar `[A-Za-z0-9._:-]{1,64}`                      |
+| `p`       | `req` | priority: `high`, `normal` or `low`; absent reads as `normal`                                 |
+| `e`       | `req` | the effect wanted: `any`, `uas` (a drone) or `ind` (indirect fires); absent reads as `any`    |
+| `ts`      | `req` | when it was asked, epoch seconds, ASCII digits, under the window rule of an `obs`'s `t`       |
+| `u`       | `req` | the asker's unit, its ORBAT id `[A-Za-z0-9._-]{1,32}`: the asker's My unit, absent when unset |
+| `s`       | `ans` | new state: `rcv`, `acc`, `rej`, `don` (never `snt`)                                           |
+| `l`       | `ans` | the answering plugin's line, a text of 1 to 48 characters (`IN-ATAK.md`, Fires)               |
+| `by`      | `ans` | the answering plugin's label, a text of 1 to 24 characters                                    |
 
 ### Request fires
 
@@ -179,16 +182,29 @@ answer nothing about who answered. A family plugin's topics travel in that plugi
   re-send someone else's mark. Its uid is `odmain-req-<id>`, with a new token as `id`; its type `b-m-p-s-m`, at the
   mark's point as the asker saw it; `how` `h-e`; `time` and `start` when asked; `stale` 120 minutes later, when an
   untaken request lapses; `<archive/>`; the author link as ATAK sets it; its name `Fires: ` and the mark's name; its
-  remarks the priority and the effect in words. Its detail is `<__odmain v="1" k="req" id r="fires" t p e ts/>`.
+  remarks the priority and the effect in words. Its detail is `<__odmain v="1" k="req" id r="fires" t p e ts u/>`, `u` only when the asker's My unit is set.
   So a phone with no plugin shows a point named for the request, next to the mark, until it lapses.
 - **Receiving.** ODMain's detail handler stores a well-formed `req` on its own item, under `odmain.req.` keys
   (`odmain.req.k`, `odmain.req.id`, `odmain.req.r`, `odmain.req.t`, `odmain.req.p`, `odmain.req.e`,
-  `odmain.req.ts`), never under the `obs` keys, with its note of the copy's CoT time (`odmain.local.sent`) as on every
+  `odmain.req.ts`, `odmain.req.u`), never under the `obs` keys, with its note of the copy's CoT time (`odmain.local.sent`) as on every
   item it reads. A family plugin reads a request from there, never from the XML. A malformed `req` is dropped whole and
   counted for the AUDIT log, without content. The request's point is not a mark: it gets no Inbox row, alert or label
   line of ODMain's.
-- **Taking.** A plugin that takes a request says so in its own detail (UAVOps: its mission's `lnk` names the request
-  `id`) until `ans` is implemented. ODMain shows nothing of it in this version.
+- **Taking.** A fires plugin takes requests through ODMain's in-ATAK Fires API (`IN-ATAK.md`, Fires) and tells
+  ODMain how each is going; ODMain answers on the feed (below).
+
+### The answer
+
+- **The carrier is an event of its own,** made by ODMain on the answering device from the plugin's FIRES_STATUS. Its
+  uid is `odmain-ans-<id>-<8 hex>`, the request's id and the first 8 hex of the SHA-256 of the answering device's uid,
+  so two answering devices never overwrite each other and one device's answers replace its own. Type `b-m-p-s-m`, at
+  the request's point; `how` `h-e`; `time` and `start` now; `stale` 24 hours later; `<archive/>`; the author link as
+  ATAK sets it; its name `Fires: `, the mark's name and the state in words; its remarks the line. Its detail is
+  `<__odmain v="1" k="ans" id s l by/>`. Sent to the fires feed, `FIRES`, as the request was.
+- **Receiving.** ODMain's detail handler stores a well-formed `ans` on its own item under `odmain.ans.` keys, never
+  under the `obs` or `req` keys, with the `local.sent` note; a malformed one is dropped whole and counted. On the
+  device that asked, it is applied to the request under the rule above and shown (`IN-ATAK.md`, Fires); elsewhere it
+  is only kept. Like a request's, an answer's point gets no Inbox row, alert or label line of ODMain's.
 
 ## TAK feed change notices (`t-x-m-c`), read only
 

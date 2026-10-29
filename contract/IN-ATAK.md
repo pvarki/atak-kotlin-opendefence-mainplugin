@@ -3,7 +3,8 @@
 How a family plugin (another OpenDefence ATAK plugin) in the same ATAK works with ODMain (OpenDefence Main, the ATAK
 plugin in this repo): it offers to act on a mark, as a Hand to entry in Send to… and on the Inbox's card, or on a map
 item, as a destination row in Send to…, and ODMain hands it the item when the user taps. It may also put a button on
-ODMain's thumb bar (The thumb bar), and ask about the units of ODMain's ORBAT (Units). Version 1, unreleased. `:core`'s tests are the executable fixtures
+ODMain's thumb bar (The thumb bar), ask about the units of ODMain's ORBAT (Units), and take and answer the fire
+requests ODMain carries (Fires). Version 1, unreleased. `:core`'s tests are the executable fixtures
 (`core/src/test/kotlin/…/handoff/HandoffApiTest.kt`, `…/handoff/HandoffRegistryTest.kt`, `…/handoff/MapMarkTest.kt`,
 `…/handoff/BarApiTest.kt`, `…/handoff/BarRegistryTest.kt`, `…/handoff/UnitApiTest.kt`). CoT (Cursor on Target), AtakBroadcast, provider and the
 other terms used here are defined in [the overview](../docs/00-overview.md#words-used-here).
@@ -417,3 +418,68 @@ a provider takes it only as a cue to ask again.
 - Hold what it learned for one `setup`, and ask again when a reply names another, and on UNITS_CHANGED.
 - Show a unit by its `path`, never by its id, and show an id it cannot resolve as not known rather than guess.
 - Open a pick only on the user's tap, never on its own.
+
+## Fires
+
+ODMain carries fire requests (`README.md`, Request fires) and their answers; a fires plugin, such as a drone or an
+indirect fires plugin, takes them and tells ODMain how each is going, and ODMain shows the asker. The plugin owns
+everything between: who acts, how, and its own screens. ODMain never decides who takes a request and never shows a
+plugin's screens. A request is the same whether ODMain's own Request fires sheet or a plugin (`P.FIRES_ASK`) made it.
+
+| Name    | Value                                                                                       |
+| ------- | ------------------------------------------------------------------------------------------- |
+| effects | `uas`, `ind` or both, comma-separated, each once: the effects a plugin serves               |
+| effect  | `any`, `uas` or `ind`, as the request's `e`                                                 |
+| state   | `rcv` (received), `acc` (accepted, and every step after it), `rej` (declined), `don` (done) |
+| line    | a text of 1 to 48 characters: the plugin's own words for where the request stands           |
+
+### `P.FIRES_OFFER`, provider to ODMain
+
+`v`, `provider`, `label` (a text: how the asker sees the plugin, e.g. `Drones`), `effects`, `nonce` and `key` (the
+provider's token, as BAR_OFFER). On each DISCOVER, as for OFFER. ODMain keeps at most 4 fires plugins.
+
+### `P.FIRES_REQUEST`, ODMain to a provider
+
+`v`, `provider`, `key` (that provider's), `id`, `t` (the mark's uid), `p`, `e`, `ts`, and when ODMain knows them
+`by` (the asker's callsign, a text, from the request's author), `u` (the asker's unit, the request's `u`), `name` (the mark's name, a text), `lat` and `lon` (the
+request's point, six decimals) and `mine` (`1` when this device asked). ODMain sends one to every live fires plugin
+whose effects take the request's effect (`any` goes to all), when the request first reaches this device, made here
+or arrived from the fires feed, and to a plugin that offers anew, for every request not yet lapsed. A provider acts
+only on a FIRES_REQUEST with its own `provider` and `key`.
+
+### `P.FIRES_ASK`, provider to ODMain
+
+`v`, `provider`, `nonce`, `id` (a new token for the call), `t` (a hostile or unknown point mark on this map), `p` and
+`e`. ODMain makes the request exactly as its own sheet does and replies to `P.FIRES_ASK.result` with `v`, the same
+`id`, `state` (`sent` or `refused`) and, with `sent`, `req` (the request's id); with `refused`, `why` (`feed`: no
+writable fires feed; `mark`: not such a mark). The plugin asks only on the user's tap in its own screen. ODMain takes at
+most 10 FIRES_ASK a minute from one plugin and drops the rest, counted, with no result.
+
+### `P.FIRES_STATUS`, provider to ODMain
+
+`v`, `provider`, `nonce`, `id` (the request's id), `s` (a state) and `line`. ODMain answers the request on the
+fires feed (`README.md`, the answer) and, when this device asked, shows it at once. A provider sends a status when its
+users move the request on, never more than one a second for one request, and only as a legal next state: `rcv`, then
+`acc` or `rej`, then from `acc` more `acc` steps and at last `don`; `rej` and `don` end it.
+
+### `P.FIRES_WITHDRAW`, provider to ODMain
+
+`v`, `provider` and `nonce`: the plugin takes no more requests.
+
+### What ODMain does with fires
+
+- It drops a FIRES_OFFER, FIRES_ASK, FIRES_STATUS or FIRES_WITHDRAW without this start's `nonce` as forged, and any
+  message with a listed extra missing or malformed as malformed, counted for the AUDIT log without content.
+- It answers on the fires feed only for a request it holds, only as a legal next state, and at most one answer a
+  second for one request; a status that breaks either is dropped and counted.
+- On the asker's device the request is a row under the Inbox's Sent heading: `Fires: ` and the mark's name, then
+  the latest answer's `line` with the label of the plugin that sent it, or Sent until one comes, and Lapsed when no
+  `acc` came within 120 minutes. A new answer makes the row unread once. A tap on the row flies to the mark.
+- It never sends a provider's `line` anywhere but in the answer, and never shows another provider's screen.
+
+### What a provider must do with fires
+
+- Offer on each DISCOVER, and withdraw on stop.
+- Take requests only from FIRES_REQUEST with its own `provider` and `key`, and read nothing else of a request.
+- Send FIRES_STATUS only when its users move a request on, in its own words, never a position or a credential in the
+  `line`.
