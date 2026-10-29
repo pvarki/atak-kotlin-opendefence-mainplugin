@@ -6,6 +6,7 @@ import fi.opendefence.atak.main.core.item.RequestState
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -168,6 +169,11 @@ class FiresApiTest {
             ),
             FiresApi.encode(delivery),
         )
+        val area = FiresApi.encode(delivery.copy(area = true))
+        assertEquals(FiresApi.encode(delivery) + ("g" to "area"), area)
+        assertEquals(15, area.size, "every extra at once still fits the 16")
+        assertTrue(area.size <= HandoffApi.MAX_EXTRAS)
+        assertFalse("g" in FiresApi.encode(delivery), "a mark has no g")
         val bare = delivery.copy(by = null, unit = null, name = null, lat = null, lon = null, mine = false)
         assertEquals(setOf("v", "provider", "key", "id", "t", "p", "e", "ts"), FiresApi.encode(bare).keys)
         assertTrue(FiresApi.encode(delivery).size <= HandoffApi.MAX_EXTRAS)

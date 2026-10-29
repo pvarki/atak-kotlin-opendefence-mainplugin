@@ -5,6 +5,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -247,11 +248,11 @@ class RequestTest {
 
     @Test
     fun `an item keeps a request under its own keys, never an observation's`() {
-        assertEquals(listOf("k", "id", "r", "t", "p", "e", "ts", "u"), OdmainDetail.REQUEST_KEYS)
+        assertEquals(listOf("k", "id", "r", "t", "g", "p", "e", "ts", "u"), OdmainDetail.REQUEST_KEYS)
         assertEquals(
             OdmainDetail.REQUEST_KEYS,
             OdmainDetail
-                .encode(askedByUnit)
+                .encode(askedByUnit.copy(area = true))
                 .keys
                 .toList()
                 .drop(1),
@@ -262,6 +263,7 @@ class RequestTest {
                 "odmain.req.id",
                 "odmain.req.r",
                 "odmain.req.t",
+                "odmain.req.g",
                 "odmain.req.p",
                 "odmain.req.e",
                 "odmain.req.ts",
@@ -276,6 +278,24 @@ class RequestTest {
         assertEquals(OdmainDetail.encode(askedByUnit), MetaKeys.request(item::get))
         assertEquals(askedByUnit, OdmainDetail.decodeRequest(MetaKeys.request(item::get), time))
         assertNull(OdmainDetail.decodeRequest(MetaKeys.request { null }, time))
+    }
+
+    @Test
+    fun `a request about an area carries g, and a mark's has none`() {
+        val area = askedByUnit.copy(area = true)
+        val wire = OdmainDetail.encode(area)
+        assertEquals("area", wire["g"])
+        assertEquals(listOf("v", "k", "id", "r", "t", "g", "p", "e", "ts", "u"), wire.keys.toList())
+        assertFalse("g" in OdmainDetail.encode(askedByUnit))
+        assertEquals(area, OdmainDetail.decodeRequest(wire, time))
+        assertFalse(assertNotNull(OdmainDetail.decodeRequest(OdmainDetail.encode(askedByUnit), time)).area, "absent reads as a mark")
+        listOf("", "Area", "mark", "1", "areas", "area ").forEach {
+            assertNull(OdmainDetail.decodeRequest(wire + ("g" to it), time), "g=$it drops the whole detail")
+        }
+        val item = (wire - "v").mapKeys { MetaKeys.REQUEST + it.key }
+        assertEquals("area", item["odmain.req.g"])
+        assertEquals(area, OdmainDetail.decodeRequest(MetaKeys.request(item::get), time))
+        assertTrue(FireRequest.request("r1", "u-1", Priority.NORMAL, Effect.ANY, 1_792_490_400_000L, area = true).area)
     }
 
     @Test

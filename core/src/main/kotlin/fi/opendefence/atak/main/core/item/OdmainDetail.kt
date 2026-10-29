@@ -72,13 +72,14 @@ object OdmainDetail {
     val OBSERVATION_KEYS: List<String> = listOf("v", "k", "n", "a", "h", "o", "u")
 
     /** The attributes a request carries, after `v`: all that [encode] writes for one and an item keeps. */
-    val REQUEST_KEYS: List<String> = listOf("k", "id", "r", "t", "p", "e", "ts", "u")
+    val REQUEST_KEYS: List<String> = listOf("k", "id", "r", "t", "g", "p", "e", "ts", "u")
 
     /** The attributes an answer carries, after `v`: all that [encode] writes for one and an item keeps. */
     val ANSWER_KEYS: List<String> = listOf("k", "id", "s", "l", "by")
     private const val VERSION = "1"
     private const val REQUEST = "req"
     private const val ANSWER = "ans"
+    private const val AREA = "area"
     private const val MAX_ATTRIBUTES = 16
     private const val MAX_VALUE_LENGTH = 64
     private const val SEPARATOR = ","
@@ -90,7 +91,10 @@ object OdmainDetail {
     // What a relay may add to a copy's CoT time, as TAK Server stamps its own as it relays (seen: 6 s).
     private const val RELAY_MS = 60 * SECOND_MS
 
-    /** [request] as `<__odmain>` carries it: `p` and `e` always, `ts` when it has an asking time, `u` when it has a unit. */
+    /**
+     * [request] as `<__odmain>` carries it: `p` and `e` always, `g` only for an area, `ts` when it has an asking time, `u`
+     * when it has a unit.
+     */
     fun encode(request: Request): Map<String, String> =
         buildMap {
             put("v", VERSION)
@@ -98,6 +102,7 @@ object OdmainDetail {
             put("id", request.id)
             put("r", request.topic.token)
             put("t", request.target)
+            if (request.area) put("g", AREA)
             put("p", request.priority.wire)
             put("e", request.effect.wire)
             request.asked?.let { put("ts", it.toString()) }
@@ -123,7 +128,7 @@ object OdmainDetail {
 
     /**
      * The request [attributes] carry, or null if any known value is malformed or a word unknown: `p` and `e` absent read
-     * as normal and any. `ts` is read apart as [decodePlaced] reads an `obs`'s `t`, against the copy's CoT time
+     * as normal and any, `g` absent as a mark and its only word is `area`. `ts` is read apart as [decodePlaced] reads an `obs`'s `t`, against the copy's CoT time
      * [timeMs]: one outside its window, or with no [timeMs], is dropped alone and the request kept without it. `u`, the
      * asker's unit, is an ORBAT id, absent when unset: a malformed one drops the whole detail.
      */
@@ -135,11 +140,12 @@ object OdmainDetail {
         val id = attributes["id"]?.takeIf(ConfigText::isId) ?: return null
         val topic = Topic.parse(attributes["r"]) ?: return null
         val target = attributes["t"]?.takeIf(::isUid) ?: return null
+        val area = attributes["g"]?.let { if (it == AREA) true else return null } ?: false
         val priority = attributes["p"]?.let { wire -> Priority.entries.firstOrNull { it.wire == wire } ?: return null } ?: Priority.NORMAL
         val effect = attributes["e"]?.let { wire -> Effect.entries.firstOrNull { it.wire == wire } ?: return null } ?: Effect.ANY
         val asked = attributes["ts"]?.let { text -> timeMs?.let { decodePlaced(text, it) } }?.div(SECOND_MS)
         val unit = attributes["u"]?.let { it.takeIf(ConfigText::isId) ?: return null }
-        return Request(id, topic, target, priority, effect, asked, unit)
+        return Request(id, topic, target, priority, effect, asked, unit, area)
     }
 
     /**

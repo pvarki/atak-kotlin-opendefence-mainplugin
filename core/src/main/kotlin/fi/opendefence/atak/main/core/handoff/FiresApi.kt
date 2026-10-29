@@ -40,7 +40,7 @@ data class FiresDelivery(
     val offer: FiresOffer,
     /** The request's id, as in [fi.opendefence.atak.main.core.item.Request.id]. */
     val id: String,
-    /** The uid of the mark it is about. */
+    /** The uid of the mark or the drawn area it is about. */
     val target: String,
     val priority: Priority,
     val effect: Effect,
@@ -50,13 +50,15 @@ data class FiresDelivery(
     val by: String? = null,
     /** The asker's unit: an ORBAT id. */
     val unit: String? = null,
-    /** The mark's name, a text. */
+    /** The mark's or the area's name, a text. */
     val name: String? = null,
-    /** The request's point, WGS 84 degrees; both or neither. */
+    /** The request's point, the mark's or the centre of the area, WGS 84 degrees; both or neither. */
     val lat: Double? = null,
     val lon: Double? = null,
     /** This device asked. */
     val mine: Boolean = false,
+    /** [target] is a drawn area (`g=area`), not a mark. */
+    val area: Boolean = false,
 ) {
     init {
         require(ConfigText.isId(id) && isUid(target) && asked >= 0) { "not a request" }
@@ -68,7 +70,7 @@ data class FiresDelivery(
     }
 }
 
-/** A plugin's `P.FIRES_ASK`: a request to make for the mark [target], as ODMain's own sheet makes one. */
+/** A plugin's `P.FIRES_ASK`: a request to make for the mark or area [target], as ODMain's own sheet makes one. */
 data class FiresAsk(
     val provider: String,
     /** The call's id, a token: the reply carries it. */
@@ -99,7 +101,7 @@ enum class AskWhy(
     /** No writable fires feed. */
     FEED("feed"),
 
-    /** Not a hostile or unknown point mark on this map. */
+    /** Not an item the target button takes on this map: a hostile or unknown point mark, or a drawn area. */
     MARK("mark"),
 }
 
@@ -174,6 +176,7 @@ object FiresApi {
                 put("key", delivery.offer.key)
                 put("id", delivery.id)
                 put("t", delivery.target)
+                if (delivery.area) put("g", "area")
                 put("p", delivery.priority.wire)
                 put("e", delivery.effect.wire)
                 put("ts", "${delivery.asked}")

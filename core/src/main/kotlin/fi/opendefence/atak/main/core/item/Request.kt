@@ -65,11 +65,11 @@ enum class Effect(
     IND("ind"),
 }
 
-/** Asks for something to be done about a mark, under one of ODMain's own topics. */
+/** Asks for something to be done about a mark or a drawn area, under one of ODMain's own topics. */
 data class Request(
     val id: String,
     val topic: Topic,
-    /** The uid of the mark the request is about. */
+    /** The uid of the mark or the drawn area the request is about. */
     val target: String,
     val priority: Priority = Priority.NORMAL,
     val effect: Effect = Effect.ANY,
@@ -77,6 +77,8 @@ data class Request(
     val asked: Long? = null,
     /** The asker's unit, its ORBAT id (`u`); null when the asker's My unit was not set. */
     val unit: String? = null,
+    /** The request is about a drawn area, not a mark (`g`, the word `area`). */
+    val area: Boolean = false,
 ) {
     init {
         require(asked == null || asked >= 0) { "a time since 1970" }
