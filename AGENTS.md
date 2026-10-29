@@ -67,9 +67,11 @@ ODMain is an ATAK plugin: a battlegroup's map tools for its soldiers, one APK pe
   from TAK's `odmain-setup` tool profile, never from ATAK's preferences; template files fill an admin's draft only.
 - ODMain never reads another plugin's files or databases: not Data Sync's `tools/datasync/` or
   `Databases/datasync2.sqlite`, nor any other plugin's directory. No scan rule can enforce this, so review does.
-- Fires stay out: ODMain is published openly, and NATO's fire-support procedures (AArtyP-01, STANAG 2934) are
-  restricted. A provider plugin owns fire procedures through the hand-off (`contract/IN-ATAK.md`), and the
-  `no-fires-terms` hook refuses their terms in `core/`, `app/` and `contract/`.
+- Fire procedures stay out: ODMain is published openly, and NATO's fire-support procedures (AArtyP-01, STANAG 2934)
+  are restricted. Asking for fires on a mark, with a priority and the effect wanted, is ODMain's own request
+  (`contract/README.md`, Request fires); everything that answers it, from a call for fire to a fire mission, belongs
+  to a provider plugin through the hand-off (`contract/IN-ATAK.md`), and the `no-fires-terms` hook refuses those
+  procedures' terms in `core/`, `app/` and `contract/`.
 
 ## Crown jewels
 
