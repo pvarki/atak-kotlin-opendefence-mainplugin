@@ -12,12 +12,11 @@ import fi.opendefence.atak.main.api.Fires
 import fi.opendefence.atak.main.api.newToken
 import fi.opendefence.atak.main.config.Settings
 import fi.opendefence.atak.main.core.PluginLog
-import fi.opendefence.atak.main.core.handoff.AskWhy
+import fi.opendefence.atak.main.core.handoff.FiresForm
+import fi.opendefence.atak.main.core.handoff.FiresOffer
 import fi.opendefence.atak.main.core.handoff.UnitApi
-import fi.opendefence.atak.main.core.handoff.fireTarget
-import fi.opendefence.atak.main.core.item.Effect
 import fi.opendefence.atak.main.core.item.OdmainDetail
-import fi.opendefence.atak.main.core.item.Priority
+import fi.opendefence.atak.main.core.item.Request
 import fi.opendefence.atak.main.core.send.Feed
 import fi.opendefence.atak.main.core.send.FireRequest
 import fi.opendefence.atak.main.core.send.FireTarget
@@ -34,17 +33,29 @@ internal sealed interface Asked {
 
     /** Nothing was made, or nothing could be sent: [why]. */
     data class Refused(
-        val why: AskWhy,
+        val why: Why,
     ) : Asked
+
+    /** Why a request was not made. */
+    enum class Why {
+        /** The item is gone, or not one a request may be about. */
+        ITEM,
+
+        /** No live fires plugin of that name takes the item, or the values or labels break the request's grammar. */
+        PLUGIN,
+
+        /** The feed is not writable now (nothing made), or the request did not reach the map (nothing sent). */
+        FEED,
+    }
 }
 
 /**
- * Request fires (`contract/README.md`): a request for fires on a hostile or unknown point mark, anyone's, or on a drawn
- * area, as an event of its own, never the mark or the area. It goes on this map, so Data Sync can read it, then to the
- * feed [FireRequest.FEED], and with it the mark or area when this device placed it. One made is this device's own
- * ([OwnRequests]) and goes to the fires plugins ([Fires.deliver]) like one that arrives. Both ODMain's Request fires
- * sheet and a plugin's `P.FIRES_ASK` ask through [ask]. Counts only at AUDIT: never a token, an id, a uid, a name or a
- * position. On the map's thread.
+ * Request fires (`contract/README.md`): a request to one fires plugin, for a point mark, anyone's, or a drawn area that the
+ * plugin takes, with the values chosen in its sheet, as an event of its own, never the mark or the area. It goes on this map,
+ * so Data Sync can read it, then to the feed [FireRequest.FEED], and with it the mark or area when this device placed it. One
+ * made is this device's own ([OwnRequests]) and goes to the plugin it names ([Fires.deliver]) like one that arrives. ODMain's
+ * Request sheet asks through [ask], after asking the plugin for what the sheet shows through [form]. Counts only at AUDIT:
+ * never a token, an id, a uid, a name, a value or a position. On the map's thread.
  */
 internal class FireRequests(
     private val engine: MarkerEngine,
@@ -60,51 +71,76 @@ internal class FireRequests(
     private var asked = 0
 
     /**
-     * Whether [item] may be asked about (`FireRequest.target`): a hostile or unknown point mark that is not this
-     * device's own marker, a TAK contact or a machine's track, or a drawn area.
+     * The live fires plugins that take [item], in the order they first offered (`FireRequest.target`, then each plugin's
+     * `ids` and `areas`): the target button shows only when there is one.
      */
-    fun canAsk(item: MapItem): Boolean = handoffs.fireable(item)
+    fun takers(item: MapItem): List<FiresOffer> = handoffs.fireItem(item)?.let(fires::takers).orEmpty()
+
+    /** [offer]'s label in ODMain's language. */
+    fun label(offer: FiresOffer): String = fires.label(offer)
 
     /** The one feed [FireRequest.FEED] Data Sync lets this user write, as now; null with none, or two of that name. */
     fun feed(): Feed? = DataSyncFeeds.writable().firstOrNull { it.name == FireRequest.FEED }
 
     /**
-     * Asks for fires on the mark or area [uid] with [priority] and the [effect] wanted, and sends the request to the feed:
-     * [Asked.Sent] only once the request is on this map and has gone to Data Sync, and the fires plugins have it. The
-     * request's point is the mark's, or the centre of the area's bounds. When [uid] is a mark or an area this device
-     * placed, it goes to the feed with the request; someone else's never does.
-     * [Asked.Refused] with [AskWhy.MARK] when [uid] is not an item that may be asked about, [AskWhy.FEED] when the feed is
-     * not writable now (nothing made) or the request did not reach the map (nothing sent).
+     * Asks the plugin [provider] what its sheet shows for the item [uid] ([Fires.form]): [answer] gets it within 500 ms, or
+     * null when the item or the plugin is gone, or the plugin says nothing in time.
+     */
+    fun form(
+        uid: String,
+        provider: String,
+        answer: (FiresForm?) -> Unit,
+    ) {
+        val item = engine.find(uid) ?: return answer(null)
+        val read = handoffs.fireItem(item) ?: return answer(null)
+        if (fires.takers(read).none { it.provider == provider }) return answer(null)
+        val snapshot = handoffs.snapshot(item) ?: return answer(null)
+        fires.form(provider, snapshot, read.kind == FireTarget.AREA, answer)
+    }
+
+    /**
+     * Asks the plugin [provider] for the mark or area [uid] with the [values] chosen in its sheet, in the order of its
+     * choices, and their [labels], and sends the request to the feed: [Asked.Sent] only once the request is on this map and
+     * has gone to Data Sync, and the plugin it names has it. The request's point is the mark's, or the centre of the area's
+     * bounds. When [uid] is a mark or an area this device placed, it goes to the feed with the request; someone else's never
+     * does. [Asked.Refused] with [Asked.Why.ITEM] when [uid] is not an item that may be asked about, [Asked.Why.PLUGIN] when no
+     * live plugin [provider] takes it now, or [Asked.Why.FEED] when the feed is not writable now (nothing made) or the
+     * request did not reach the map (nothing sent).
      */
     fun ask(
         uid: String,
-        priority: Priority,
-        effect: Effect,
+        provider: String,
+        values: List<String>,
+        labels: List<String>,
     ): Asked {
-        val item = engine.find(uid) ?: return Asked.Refused(AskWhy.MARK)
-        val read = handoffs.read(item) ?: return Asked.Refused(AskWhy.MARK)
-        val kind = read.fireTarget() ?: return Asked.Refused(AskWhy.MARK)
-        val area = kind == FireTarget.AREA
+        val item = engine.find(uid) ?: return Asked.Refused(Asked.Why.ITEM)
+        val read = handoffs.read(item) ?: return Asked.Refused(Asked.Why.ITEM)
+        val target = handoffs.fireItem(item) ?: return Asked.Refused(Asked.Why.ITEM)
+        val offer = fires.takers(target).firstOrNull { it.provider == provider } ?: return Asked.Refused(Asked.Why.PLUGIN)
+        if (!Request.isValues(values) || labels.size != values.size) return Asked.Refused(Asked.Why.PLUGIN)
+        val area = target.kind == FireTarget.AREA
         // A mark's own point and height; an area's centre, as the hand-off takes it.
         val point = (item as? PointMapItem)?.point
         val lat = point?.latitude ?: read.lat
         val lon = point?.longitude ?: read.lon
-        if (!lat.isFinite() || !lon.isFinite() || (!area && point == null)) return Asked.Refused(AskWhy.MARK)
-        val feed = feed() ?: return Asked.Refused(AskWhy.FEED)
+        if (!lat.isFinite() || !lon.isFinite() || (!area && point == null)) return Asked.Refused(Asked.Why.ITEM)
+        val feed = feed() ?: return Asked.Refused(Asked.Why.FEED)
         val title = item.title.orEmpty()
-        val name = FireRequest.title(title)
+        val label = fires.label(offer)
+        val name = FireRequest.title(label, title)
         val now = CoordinatedTime()
         // My unit as the Units API's `mine` answers it: only one the ORBAT in use holds.
         val unit = UnitApi.answer(settings.orbat(), settings.myUnitId())?.unit
-        val request = FireRequest.request(newToken(), read.uid, priority, effect, now.milliseconds, unit, area)
+        val request = FireRequest.request(newToken(), read.uid, offer.provider, values, now.milliseconds, unit, area)
         val requestUid = FireRequest.uid(request.id)
+        val remarks = FireRequest.remarks(labels)
         val detail =
             CotDetail("detail").apply {
                 addChild(CotDetail("contact").apply { setAttribute("callsign", name) })
                 addChild(CotDetail(OdmainDetail.NAME).apply { OdmainDetail.encode(request).forEach { (k, v) -> setAttribute(k, v) } })
                 addChild(CotDetail("archive")) // ATAK keeps archived items across restarts
                 addChild(engine.author(now))
-                addChild(CotDetail("remarks").apply { setInnerText(FireRequest.remarks(priority, effect)) })
+                if (remarks.isNotEmpty()) addChild(CotDetail("remarks").apply { setInnerText(remarks) })
             }
         val event =
             CotEvent().apply {
@@ -119,17 +155,18 @@ internal class FireRequests(
                 setDetail(detail)
             }
         // Mine before it reaches the map, so its echo on the map is known for mine; taken back if it never gets there.
-        own.add(request, title, now.milliseconds)
+        own.add(request, label, title, now.milliseconds)
         // On this map only: Data Sync reads the item from it. The internal dispatch is synchronous, so the item is there
         // now or not at all.
         CotMapComponent.getInternalDispatcher().dispatch(event)
         if (engine.find(requestUid) == null) {
             own.forget(request.id)
             log.audit("a request never reached the map")
-            return Asked.Refused(AskWhy.FEED)
+            return Asked.Refused(Asked.Why.FEED)
         }
         // What is asked about goes along when this device placed it, so every phone on the feed has it; never someone else's.
         DataSyncFeeds.send(feed, if (read.uid in mine) listOf(requestUid, read.uid) else listOf(requestUid))
+        settings.setLastFires(offer.provider)
         fires.deliver(request, Fires.Facts(MapView.getMapView()?.deviceCallsign, request.unit, lat, lon))
         fires.asked(request.id)
         asked++

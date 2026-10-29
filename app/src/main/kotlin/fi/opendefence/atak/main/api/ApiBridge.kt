@@ -103,7 +103,7 @@ internal class ApiBridge(
                 addAction(BarApi.BADGE, "A family plugin sets its thumb bar button's count")
                 addAction(FiresApi.OFFER, "A fires plugin offers to take fire requests")
                 addAction(FiresApi.WITHDRAW, "A fires plugin takes no more fire requests")
-                addAction(FiresApi.ASK, "A fires plugin asks for fires on a mark")
+                addAction(FiresApi.FORM_RESULT, "A fires plugin fills the Request sheet")
                 addAction(FiresApi.STATUS, "A fires plugin says where a fire request stands")
                 addAction(UnitApi.UNIT, "A plugin asks about a unit of the ORBAT")
                 addAction(UnitApi.PICK, "A family plugin asks the user to pick a unit")
@@ -194,9 +194,10 @@ internal class ApiBridge(
                 refused(fires.withdraw(withdraw, nonce), "fires withdrawals")
             }
 
-            FiresApi.ASK -> {
-                val (ask, nonce) = FiresApi.decodeAsk(extras(intent, FiresApi.ASK_KEYS)) ?: return dropped("malformed fires asks")
-                refused(fires.ask(ask, nonce), "fires asks")
+            FiresApi.FORM_RESULT -> {
+                val result =
+                    FiresApi.decodeFormResult(extras(intent, FiresApi.FORM_RESULT_KEYS)) ?: return dropped("malformed fires form results")
+                refused(fires.formResult(result), "fires form results", absent = "for no call held")
             }
 
             FiresApi.STATUS -> {
@@ -236,7 +237,7 @@ internal class ApiBridge(
     }
 
     // A refusal of [what], e.g. `offers`. DROPPED: past a limit the registry reported once, or over its count of providers.
-    // ABSENT reads [absent]: the bar badge's words unless a fires status says its own.
+    // ABSENT reads [absent]: the bar badge's words unless a fires status or form result says its own.
     private fun refused(
         verdict: Verdict,
         what: String,

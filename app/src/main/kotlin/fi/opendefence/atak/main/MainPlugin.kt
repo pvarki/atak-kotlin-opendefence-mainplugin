@@ -141,14 +141,14 @@ class MainPlugin(
         cards.sendUsual = { uids, row -> sends.send(uids, row, Via.FAVOURITE) }
         cards.retry = sends::retry
         // The fire requests this device made, and the fires plugins that take them (contract/IN-ATAK.md, Fires).
-        val fires = Fires(FiresRegistry({ SystemClock.elapsedRealtime() }, nonce), asks, engine, handoffs.refusals, log)
+        val fires = Fires(FiresRegistry({ SystemClock.elapsedRealtime() }, nonce), asks, engine, handoffs.refusals, log, handoffs::finnish)
         this.fires = fires
         val requests = FireRequests(engine, settings, log, asks, fires, handoffs, mine)
         fires.requests = requests
         detailHandler.onRequest = fires::requestArrived
         detailHandler.onAnswer = fires::answerArrived
-        val fireSheet = FireSheet(context, engine, handoffs, requests)
-        val sendTo = SendToSheet(context, engine, mine, sends, handoffs, fireSheet)
+        val fireSheet = FireSheet(context, engine, settings, requests)
+        val sendTo = SendToSheet(context, engine, mine, sends, handoffs)
         cards.sendTo = sendTo::open
         // TAK's feed change notices, from a configured server only: they confirm my sends and tag what arrives.
         notices =
@@ -286,6 +286,7 @@ class MainPlugin(
             HandoffMenu(
                 context,
                 handoffs,
+                fireSheet::takes,
                 { uid -> uid in mine },
                 cards::open,
                 { uid -> sendTo.open(listOf(uid)) },

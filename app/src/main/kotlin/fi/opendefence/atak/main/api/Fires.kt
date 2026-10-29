@@ -8,14 +8,17 @@ import com.atakmap.coremap.cot.event.CotEvent
 import com.atakmap.coremap.cot.event.CotPoint
 import com.atakmap.coremap.maps.time.CoordinatedTime
 import fi.opendefence.atak.main.core.PluginLog
-import fi.opendefence.atak.main.core.handoff.AskWhy
 import fi.opendefence.atak.main.core.handoff.FiresApi
-import fi.opendefence.atak.main.core.handoff.FiresAsk
 import fi.opendefence.atak.main.core.handoff.FiresDelivery
+import fi.opendefence.atak.main.core.handoff.FiresForm
+import fi.opendefence.atak.main.core.handoff.FiresFormAsk
+import fi.opendefence.atak.main.core.handoff.FiresFormResult
 import fi.opendefence.atak.main.core.handoff.FiresHeld
 import fi.opendefence.atak.main.core.handoff.FiresOffer
 import fi.opendefence.atak.main.core.handoff.FiresRegistry
 import fi.opendefence.atak.main.core.handoff.FiresStatus
+import fi.opendefence.atak.main.core.handoff.FormWaits
+import fi.opendefence.atak.main.core.handoff.Snapshot
 import fi.opendefence.atak.main.core.handoff.UnitApi
 import fi.opendefence.atak.main.core.handoff.Verdict
 import fi.opendefence.atak.main.core.handoff.Withdraw
@@ -26,20 +29,21 @@ import fi.opendefence.atak.main.core.item.OdmainDetail
 import fi.opendefence.atak.main.core.item.Request
 import fi.opendefence.atak.main.core.item.titleOf
 import fi.opendefence.atak.main.core.send.FireAnswer
+import fi.opendefence.atak.main.core.send.FireItem
 import fi.opendefence.atak.main.core.send.FireRequest
 import fi.opendefence.atak.main.core.send.OwnRequests
 import fi.opendefence.atak.main.marker.MarkerEngine
-import fi.opendefence.atak.main.send.Asked
 import fi.opendefence.atak.main.send.DataSyncFeeds
 import fi.opendefence.atak.main.send.FireRequests
 
 /**
- * ODMain's end of the fires API (`contract/IN-ATAK.md`, Fires): the plugins that take fire requests, the requests they
- * are told of, what they ask for and how they say each is going. Registers the offers, sends each live plugin whose
- * effects take it every request that reaches this device, makes a request when a plugin asks for one, and turns a
- * plugin's status into the answer on the fires feed, shown at once to the asker when this device asked. A plugin's line
- * goes nowhere but into the answer. Counts only at AUDIT: never a token, an id, a uid, a name, a line or a position. On
- * the map's thread, but for [requestArrived] and [answerArrived], which the CoT detail handler calls off it.
+ * ODMain's end of the fires API (`contract/IN-ATAK.md`, Fires): the plugins that take fire requests, what each shows in the
+ * Request sheet, the requests they are told of and how they say each is going. Registers the offers, asks a plugin for its
+ * form, sends the live plugin a request names every request that reaches this device, and turns a plugin's status into
+ * the answer on the fires feed, shown at once to the asker when this device asked. A plugin's choices, its line and its
+ * words go nowhere but into the sheet and the answer. Counts only at AUDIT: never a token, an id, a uid, a name, a line, a
+ * value or a position. On the map's thread, but for [requestArrived] and [answerArrived], which the CoT detail handler
+ * calls off it.
  */
 internal class Fires(
     private val registry: FiresRegistry,
@@ -48,6 +52,8 @@ internal class Fires(
     private val engine: MarkerEngine,
     private val refusals: Refusals,
     private val log: PluginLog,
+    /** Whether ODMain speaks Finnish: a plugin's label is shown in ODMain's language. */
+    private val finnish: () -> Boolean = { false },
 ) {
     /** What is known of a request's sender and point, each the sender's word, and checked before a plugin sees it. */
     class Facts(
@@ -57,7 +63,7 @@ internal class Fires(
         val lon: Double?,
     )
 
-    /** Makes the requests a plugin asks for, as ODMain's own sheet makes them; wired by the composition root. */
+    /** The feed the answers go to, through [FireRequests.feed]; wired by the composition root. */
     var requests: FireRequests? = null
 
     /** Tells that the Inbox's rows of this device's own requests changed: the request just made, the request just answered. */
@@ -65,6 +71,7 @@ internal class Fires(
 
     // What came with each request held, for a plugin that offers anew; as many as the registry holds requests.
     private val facts = LinkedHashMap<String, Facts>()
+    private val waits = FormWaits(registry)
     private var answered = 0
 
     /**
@@ -91,25 +98,52 @@ internal class Fires(
         nonce: String?,
     ): Verdict = registry.withdraw(withdraw, nonce)
 
+    /** The live plugins that take [item], in the order they first offered: the Request sheet's switch. */
+    fun takers(item: FireItem): List<FiresOffer> = registry.takers(item.kind, item.identity)
+
+    /** [offer]'s label in ODMain's language. */
+    fun label(offer: FiresOffer): String = offer.labelIn(finnish())
+
     /**
-     * A plugin asks for fires on a mark or an area: made as ODMain's own sheet makes it, and answered on `P.FIRES_ASK.result`. ODMain
-     * takes at most 10 FIRES_ASK a minute from one plugin ([FiresRegistry.ask]) and drops the rest, counted, with no result.
+     * Asks the live plugin [provider] to fill the Request sheet for the item [snapshot], [area] when it is a drawn area:
+     * a `P.FIRES_FORM` with a new call. [answer] gets what the plugin says within 500 ms, once, else null: no plugin
+     * live, a late answer or none. A later ask of the same plugin ends this one, null, so the sheet that wanted the
+     * earlier answer drops it.
      */
-    fun ask(
-        ask: FiresAsk,
-        nonce: String?,
-    ): Verdict {
-        val verdict = registry.ask(ask.provider, nonce)
-        if (verdict != Verdict.TAKEN) return verdict
-        val reply =
-            when (val asked = requests?.ask(ask.target, ask.priority, ask.effect)) {
-                is Asked.Sent -> FiresApi.askSent(ask.id, asked.id)
-                is Asked.Refused -> FiresApi.askRefused(ask.id, asked.why)
-                null -> FiresApi.askRefused(ask.id, AskWhy.FEED)
+    fun form(
+        provider: String,
+        snapshot: Snapshot,
+        area: Boolean,
+        answer: (FiresForm?) -> Unit,
+    ) {
+        val offer = registry.providers.firstOrNull { it.provider == provider }
+        val call = offer?.let { registry.beginForm(provider, newToken()) }
+        if (offer == null || call == null) return answer(null)
+        waits.begin(provider, call.id, answer)
+        val extras =
+            try {
+                FiresApi.encode(FiresFormAsk(offer, call.id, snapshot, area))
+            } catch (_: IllegalArgumentException) {
+                waits.cancel(call.id)
+                refusals.note("fires forms a plugin cannot be asked")
+                return answer(null)
             }
-        broadcast(FiresApi.ASK_RESULT, reply)
-        return verdict
+        val map = MapView.getMapView()
+        if (map == null) {
+            waits.cancel(call.id)
+            return answer(null)
+        }
+        broadcast(FiresApi.FORM, extras)
+        map.postDelayed(
+            object : Runnable {
+                override fun run() = waits.expire(call.id)
+            },
+            FiresRegistry.FORM_MS,
+        )
     }
+
+    /** A plugin's form result: handed to whoever asked, if the registry takes it, once and within 500 ms; a forged one leaves the ask open. */
+    fun formResult(result: FiresFormResult): Verdict = waits.result(result)
 
     /**
      * A plugin says where a request stands: if the registry would take it, the answer goes on the fires feed and, when
@@ -126,8 +160,8 @@ internal class Fires(
     }
 
     /**
-     * A request that reached this device: made here, or arrived from the fires feed. Every live plugin whose effects take
-     * it is sent it once; one held already and one of another topic are not.
+     * A request that reached this device: made here, or arrived from the fires feed. The live plugin it names is sent it
+     * once, and no other; one held already and one of another topic are not.
      */
     fun deliver(
         request: Request,
@@ -140,7 +174,7 @@ internal class Fires(
         if (!registry.hold(request, asked, mine, now)) return
         remember(request.id, facts)
         val held = registry.held(request.id) ?: return
-        registry.providersFor(request.effect).forEach { send(it, held) }
+        registry.providers.firstOrNull { it.provider == request.to }?.let { send(it, held) }
     }
 
     /** The CoT detail handler read a request, off the map's thread: it is handed to the plugins on the map's. */
@@ -186,8 +220,7 @@ internal class Fires(
                     offer,
                     request.id,
                     request.target,
-                    request.priority,
-                    request.effect,
+                    request.x,
                     request.asked ?: (held.asked / MS_PER_S),
                     by = NetText.shown(known?.by, MAX_TEXT),
                     unit = known?.unit?.takeIf(UnitApi::isUnit),
@@ -243,7 +276,7 @@ internal class Fires(
         val uid = FireAnswer.uid(answer.requestId, MapView.getDeviceUid())
         val detail =
             CotDetail("detail").apply {
-                addChild(CotDetail("contact").apply { setAttribute("callsign", FireAnswer.title(name, answer.state)) })
+                addChild(CotDetail("contact").apply { setAttribute("callsign", FireAnswer.title(answer.by, name, answer.state)) })
                 addChild(CotDetail(OdmainDetail.NAME).apply { OdmainDetail.encode(answer).forEach { (k, v) -> setAttribute(k, v) } })
                 addChild(CotDetail("archive")) // ATAK keeps archived items across restarts
                 addChild(engine.author(now))
