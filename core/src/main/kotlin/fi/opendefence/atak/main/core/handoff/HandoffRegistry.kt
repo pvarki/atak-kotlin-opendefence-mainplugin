@@ -39,8 +39,11 @@ enum class Verdict {
     /** A bar offer held while ATAK holds no picture for its icon yet: not shown, not refused ([BarRegistry.look]). */
     HELD,
 
-    /** A badge for a bar button ODMain does not hold. */
+    /** A badge for a bar button ODMain does not hold; a fires status of a plugin or a request ODMain does not hold. */
     ABSENT,
+
+    /** A fires status that is no legal next state of its request. */
+    ILLEGAL,
 }
 
 /**
