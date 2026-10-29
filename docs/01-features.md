@@ -68,6 +68,7 @@ What ODMain does, and what is planned. The [Overview](00-overview.md#words-used-
   - a family plugin, such as ODMatrix's Chat… row.
 - **Hand to** entries for a mark, in Send to… and on the Inbox's card, for family plugins that act on marks of that
   identity, such as fires on enemy marks.
+- **Units for family plugins:** a family plugin can ask ODMain about the units of its ORBAT and have the user pick one.
 - **Standard CoT:** every item is standard CoT that any TAK client draws, and every APP-6D symbol carries its code.
   What APP-6D has no graphic for, or ATAK cannot draw, such as a fighting position or a patrol line, is drawn plain.
   Items ODMain creates carry ATAK's own author stamp, set the way ATAK's own tools set it.

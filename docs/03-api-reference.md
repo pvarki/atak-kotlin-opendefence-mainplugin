@@ -76,6 +76,11 @@ a DISCOVER, and never log a token.
 | `P.BAR_WITHDRAW`     | provider → ODMain   | Takes its button off the bar          |
 | `P.BAR_BADGE`        | provider → ODMain   | Sets the button's badge count         |
 | `P.BAR_TAP`          | ODMain → provider   | Tells it the user tapped its button   |
+| `P.UNIT`             | any plugin → ODMain | Asks about a unit of the ORBAT        |
+| `P.UNIT.result`      | ODMain → all        | The unit's path, symbol and parents   |
+| `P.UNIT_PICK`        | provider → ODMain   | Asks the user to pick a unit          |
+| `P.UNIT_PICK.result` | ODMain → all        | The unit picked, or `cancel`, `busy`  |
+| `P.UNITS_CHANGED`    | ODMain → all        | The setup or My unit changed          |
 
 ### PING
 
@@ -209,6 +214,13 @@ carries nothing of the map and needs no reply. Act only on one with your own `pr
 UI. With each tap ODMain also sends a DISCOVER: answer it with your BAR_OFFER at once, never debounced. A tap with no
 BAR_OFFER or BAR_BADGE of the button within 3 s is a miss, and 3 in a row take the button off the bar until you offer
 again.
+
+### Units
+
+A family plugin asks ODMain about the units of its ORBAT instead of keeping units of its own: a unit's designation path
+and symbol, the units above it, this device's My unit, and the user's pick in ODMain's unit picker. The ids are the
+`u` that marks carry. ODMain answers at most 50 questions a second and never sends the ORBAT. The extras, replies and
+rules are in [`contract/IN-ATAK.md`](../contract/IN-ATAK.md#units); its fixtures are `UnitApiTest`.
 
 ## What ODMain shows, and when
 
