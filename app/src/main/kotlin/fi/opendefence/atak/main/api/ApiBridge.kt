@@ -3,6 +3,7 @@ package fi.opendefence.atak.main.api
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.SystemClock
 import com.atakmap.android.ipc.AtakBroadcast
 import com.atakmap.android.maps.MapView
 import fi.opendefence.atak.main.core.PluginLog
@@ -12,6 +13,8 @@ import fi.opendefence.atak.main.core.handoff.Call
 import fi.opendefence.atak.main.core.handoff.CallState
 import fi.opendefence.atak.main.core.handoff.HandoffApi
 import fi.opendefence.atak.main.core.handoff.HandoffRegistry
+import fi.opendefence.atak.main.core.handoff.UnitApi
+import fi.opendefence.atak.main.core.handoff.UnitRate
 import fi.opendefence.atak.main.core.handoff.Verdict
 import java.util.UUID
 
@@ -22,12 +25,17 @@ import java.util.UUID
  * its own, and one that fails is dropped whole. Every refusal is counted for the AUDIT log, by kind, never with
  * content. Any app on the device can put a message on this bus, so an OFFER, WITHDRAW or thumb bar message without this
  * start's nonce, or a result without its call's key, counts as forged. A bar offer held for its icon's picture is
- * looked at again when [BarRegistry.nextLook] says, sending nothing.
+ * looked at again when [BarRegistry.nextLook] says, sending nothing. Questions about units are answered from [units], at
+ * most 50 a second in all.
  */
 internal class ApiBridge(
     private val registry: HandoffRegistry,
     /** The family plugins' thumb bar buttons, with the same nonce as [registry]. */
     private val bar: BarRegistry,
+    /** ODMain's answers about its ORBAT, and its unit picker. */
+    private val units: Units,
+    /** This start's nonce, the one [registry] and [bar] hold: a UNIT_PICK must echo it. */
+    private val nonce: String,
     /** ODMain's own version, for PING. */
     version: String,
     private val refusals: Refusals,
@@ -47,6 +55,8 @@ internal class ApiBridge(
     }
 
     private val ver = version.takeIf(HandoffApi::isVer)
+    private val unitRate = UnitRate()
+    private var overRateAt = -1L
     private val receiver =
         object : BroadcastReceiver() {
             override fun onReceive(
@@ -88,6 +98,8 @@ internal class ApiBridge(
                 addAction(BarApi.OFFER, "A family plugin offers a thumb bar button")
                 addAction(BarApi.WITHDRAW, "A family plugin takes back its thumb bar buttons")
                 addAction(BarApi.BADGE, "A family plugin sets its thumb bar button's count")
+                addAction(UnitApi.UNIT, "A plugin asks about a unit of the ORBAT")
+                addAction(UnitApi.PICK, "A family plugin asks the user to pick a unit")
             }
         AtakBroadcast.getInstance().registerReceiver(receiver, filter)
         discover(registry)
@@ -136,6 +148,24 @@ internal class ApiBridge(
                 ver?.let { broadcast(HandoffApi.PING_RESULT, registry.pingResult(id, it)) }
             }
 
+            UnitApi.UNIT -> {
+                val ask = UnitApi.decodeUnit(extras(intent, UnitApi.UNIT_KEYS)) ?: return dropped("malformed unit questions")
+                val now = SystemClock.elapsedRealtime()
+                if (!unitRate.allow(now)) {
+                    // Once a second, not once a message.
+                    if (now / MS_PER_S != overRateAt) dropped("unit questions over the rate")
+                    overRateAt = now / MS_PER_S
+                    return
+                }
+                broadcast(UnitApi.UNIT_RESULT, units.answer(ask))
+            }
+
+            UnitApi.PICK -> {
+                val (pick, echoed) = UnitApi.decodePick(extras(intent, UnitApi.PICK_KEYS)) ?: return dropped("malformed unit picks")
+                if (echoed != nonce) return dropped("forged unit picks")
+                units.pick(pick)
+            }
+
             else -> {
                 bar(intent)
             }
@@ -164,6 +194,10 @@ internal class ApiBridge(
     }
 
     private fun dropped(kind: String) = refusals.note(kind)
+
+    private companion object {
+        const val MS_PER_S = 1_000L
+    }
 
     // A refusal of [what], e.g. `offers`. DROPPED: past a limit the registry reported once, or over its count of providers.
     private fun refused(

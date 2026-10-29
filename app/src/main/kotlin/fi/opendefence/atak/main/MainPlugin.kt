@@ -9,6 +9,7 @@ import fi.opendefence.atak.main.admin.ConfigMenu
 import fi.opendefence.atak.main.admin.Publisher
 import fi.opendefence.atak.main.api.ApiBridge
 import fi.opendefence.atak.main.api.Refusals
+import fi.opendefence.atak.main.api.Units
 import fi.opendefence.atak.main.api.newToken
 import fi.opendefence.atak.main.bar.BarProviders
 import fi.opendefence.atak.main.bar.ThumbBar
@@ -38,6 +39,7 @@ import fi.opendefence.atak.main.marker.MarkerEngine
 import fi.opendefence.atak.main.marker.MarkerTool
 import fi.opendefence.atak.main.marker.Pen
 import fi.opendefence.atak.main.marker.Summaries
+import fi.opendefence.atak.main.marker.UnitPicker
 import fi.opendefence.atak.main.send.CardDock
 import fi.opendefence.atak.main.send.FeedListener
 import fi.opendefence.atak.main.send.MarkEdit
@@ -106,6 +108,11 @@ class MainPlugin(
         val files = PrivateWriter(log).also { this.files = it }
         val settings = Settings(setups, files)
         engine.start(settings)
+        // What the family plugins ask about my ORBAT (contract/IN-ATAK.md, Units), and ODMain's unit picker for their picks.
+        val units =
+            Units(settings, busy) { orbat, at, title, done ->
+                UnitPicker(context, engine.look).show(orbat, at, null, onTop = true, title = title, onCancel = { done(null) }) { done(it) }
+            }
         val mine = Mine(settings, log, tags).also { it.start() }
         this.mine = mine
         summaries.status = { uid -> mine[uid]?.labelStatus ?: tags.status(uid) }
@@ -174,6 +181,17 @@ class MainPlugin(
                 sync.applied = { it.recheck("new setup") }
                 it.start()
             }
+        // The family plugins ask again when my unit changes or a new setup comes into use: told after what each did already.
+        val unitChanged = settings.unitChanged
+        settings.unitChanged = {
+            unitChanged?.invoke()
+            units.changed()
+        }
+        val applied = sync.applied
+        sync.applied = {
+            applied?.invoke()
+            units.changed()
+        }
         menu =
             ConfigMenu(
                 context,
@@ -214,7 +232,7 @@ class MainPlugin(
         toolbarSlot = ToolbarSlot(items, InboxTool.IDENTIFIER, settings, log)
         dimmer.set(settings.dim())
         summaries.start(settings)
-        startHandoffs(handoffs, mine, cards, sendTo, nonce, (items + InboxTool.IDENTIFIER).toSet())
+        startHandoffs(handoffs, mine, cards, sendTo, units, nonce, (items + InboxTool.IDENTIFIER).toSet())
         startInbox(settings, handoffs, reader, seen, feeds)
         toolbarSlot?.start() // once the Inbox is on the toolbar too
         startBar(settings, tool)
@@ -241,6 +259,7 @@ class MainPlugin(
         mine: Mine,
         cards: CardDock,
         sendTo: SendToSheet,
+        units: Units,
         nonce: String,
         ownItems: Set<String>,
     ) {
@@ -274,7 +293,7 @@ class MainPlugin(
             }) { BarProviders.knows(it) }
         barButtons = buttons
         bridge =
-            ApiBridge(handoffs.registry, buttons, context.getString(R.string.plugin_version), handoffs.refusals, events, log)
+            ApiBridge(handoffs.registry, buttons, units, nonce, context.getString(R.string.plugin_version), handoffs.refusals, events, log)
                 .also { it.start() }
     }
 
