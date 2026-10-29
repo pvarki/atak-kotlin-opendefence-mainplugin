@@ -1,8 +1,8 @@
 package fi.opendefence.atak.main.core.handoff
 
-import fi.opendefence.atak.main.core.item.Effect
-import fi.opendefence.atak.main.core.item.Priority
 import fi.opendefence.atak.main.core.item.RequestState
+import fi.opendefence.atak.main.core.send.FireTarget
+import fi.opendefence.atak.main.core.symbol.Identity
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -20,23 +20,12 @@ class FiresApiTest {
             "v" to "1",
             "provider" to "fi.example.atak.drones",
             "label" to "Drones",
-            "effects" to "uas",
+            "ids" to "uh",
             "nonce" to NONCE,
             "key" to KEY,
         )
 
-    private val offer = FiresOffer("fi.example.atak.drones", "Drones", setOf(Effect.UAS), key = KEY)
-
-    private val askExtras =
-        mapOf(
-            "v" to "1",
-            "provider" to "fi.example.atak.drones",
-            "nonce" to NONCE,
-            "id" to CALL,
-            "t" to "odmain-enemy-3",
-            "p" to "high",
-            "e" to "uas",
-        )
+    private val offer = FiresOffer("fi.example.atak.drones", "Drones", accepts = setOf(Identity.HOSTILE, Identity.UNKNOWN), key = KEY)
 
     private val statusExtras =
         mapOf(
@@ -53,8 +42,7 @@ class FiresApiTest {
             offer,
             "req.1",
             "odmain-enemy-3",
-            Priority.HIGH,
-            Effect.ANY,
+            listOf("recon", "now"),
             1_792_490_400L,
             by = "KILO-4",
             unit = "k-j1",
@@ -64,25 +52,81 @@ class FiresApiTest {
             mine = true,
         )
 
+    private val snapshot =
+        Snapshot(
+            uid = "odmain-enemy-3",
+            type = "a-h-G-U-C-I",
+            name = "PANSSARI",
+            lat = 60.17,
+            lon = 24.9,
+            time = 1_792_490_000_000L,
+            own = true,
+        )
+
+    private val formExtras =
+        mapOf(
+            "v" to "1",
+            "call" to CALL,
+            "key" to KEY,
+            "f1" to "Task",
+            "f1.opts" to "recon:Recon,strike:Strike",
+            "f2" to "When",
+            "f2.opts" to "now:Now,*soon:Soon,later:Later",
+            "line" to "One drone free",
+            "send" to "on",
+        )
+
+    private val form =
+        FiresForm(
+            listOf(
+                FiresChoice("Task", listOf(FiresOption("recon", "Recon"), FiresOption("strike", "Strike"))),
+                FiresChoice(
+                    "When",
+                    listOf(FiresOption("now", "Now"), FiresOption("soon", "Soon"), FiresOption("later", "Later")),
+                    first = 1,
+                ),
+            ),
+            line = "One drone free",
+        )
+
     @Test
     fun `the actions are fixed`() {
         assertEquals("fi.opendefence.atak.main.api.FIRES_OFFER", FiresApi.OFFER)
+        assertEquals("fi.opendefence.atak.main.api.FIRES_FORM", FiresApi.FORM)
+        assertEquals("fi.opendefence.atak.main.api.FIRES_FORM.result", FiresApi.FORM_RESULT)
         assertEquals("fi.opendefence.atak.main.api.FIRES_REQUEST", FiresApi.REQUEST)
-        assertEquals("fi.opendefence.atak.main.api.FIRES_ASK", FiresApi.ASK)
-        assertEquals("fi.opendefence.atak.main.api.FIRES_ASK.result", FiresApi.ASK_RESULT)
         assertEquals("fi.opendefence.atak.main.api.FIRES_STATUS", FiresApi.STATUS)
         assertEquals("fi.opendefence.atak.main.api.FIRES_WITHDRAW", FiresApi.WITHDRAW)
     }
 
     @Test
-    fun `decodes an offer and encodes it back, the effects in either order`() {
+    fun `decodes an offer and encodes it back, with its Finnish label and areas`() {
         assertEquals(Echoed(offer, NONCE), FiresApi.decodeOffer(offerExtras))
+        assertEquals(Echoed(offer, NONCE), FiresApi.decodeOffer(offerExtras + ("ids" to "hu")), "the letters in either order")
         assertEquals(offerExtras, FiresApi.encode(offer, NONCE))
-        val both = offer.copy(effects = setOf(Effect.IND, Effect.UAS))
-        assertEquals(Echoed(both, NONCE), FiresApi.decodeOffer(offerExtras + ("effects" to "ind,uas")))
-        assertEquals("uas,ind", FiresApi.encode(both, NONCE)["effects"], "written in one order")
-        assertEquals(Echoed(both, NONCE), FiresApi.decodeOffer(FiresApi.encode(both, NONCE)))
-        assertTrue(offer.serves(Effect.ANY) && offer.serves(Effect.UAS) && !offer.serves(Effect.IND))
+        val full = offer.copy(labelFi = "Lennokit", areas = true, accepts = setOf(Identity.FRIEND, Identity.NEUTRAL, Identity.HOSTILE))
+        val extras = offerExtras + mapOf("label_fi" to "Lennokit", "areas" to "1", "ids" to "nfh")
+        assertEquals(Echoed(full, NONCE), FiresApi.decodeOffer(extras))
+        val encoded = FiresApi.encode(full, NONCE)
+        assertEquals("fnh", encoded["ids"], "written in one order")
+        assertEquals("Lennokit", encoded["label_fi"])
+        assertEquals("1", encoded["areas"])
+        assertFalse("areas" in FiresApi.encode(offer, NONCE) || "label_fi" in FiresApi.encode(offer, NONCE))
+        assertEquals(Echoed(full, NONCE), FiresApi.decodeOffer(FiresApi.encode(full, NONCE)))
+        assertEquals("Lennokit", full.labelIn(finnish = true))
+        assertEquals("Drones", full.labelIn(finnish = false))
+        assertEquals("Drones", offer.labelIn(finnish = true), "no Finnish label")
+    }
+
+    @Test
+    fun `an offer takes a mark by its identity, and an area only with areas`() {
+        assertTrue(offer.takes(FireTarget.MARK, Identity.HOSTILE) && offer.takes(FireTarget.MARK, Identity.UNKNOWN))
+        assertFalse(offer.takes(FireTarget.MARK, Identity.FRIEND))
+        assertFalse(offer.takes(FireTarget.MARK, null))
+        assertFalse(offer.takes(FireTarget.AREA, null) || offer.takes(FireTarget.AREA, Identity.HOSTILE))
+        val areas = offer.copy(areas = true)
+        assertTrue(areas.takes(FireTarget.AREA, null) && areas.takes(FireTarget.AREA, Identity.UNKNOWN))
+        assertFalse(areas.takes(FireTarget.AREA, Identity.NEUTRAL), "an identity its ids do not take")
     }
 
     @Test
@@ -90,7 +134,6 @@ class FiresApiTest {
         assertEquals(Echoed(offer, null), FiresApi.decodeOffer(offerExtras - "nonce"))
         assertEquals(Echoed(offer, "x"), FiresApi.decodeOffer(offerExtras + ("nonce" to "x")))
         assertNull(FiresApi.decodeOffer(offerExtras + ("nonce" to "a".repeat(65))), "too long to be any value")
-        assertEquals(null, FiresApi.decodeAsk(askExtras - "nonce")?.nonce)
         assertEquals(null, FiresApi.decodeStatus(statusExtras - "nonce")?.nonce)
         assertEquals(null, FiresApi.decodeWithdraw(mapOf("v" to "1", "provider" to offer.provider))?.nonce)
         listOf<() -> Unit>(
@@ -113,21 +156,23 @@ class FiresApiTest {
                 offerExtras + ("provider" to "Fi.example.atak.drones"),
                 offerExtras - "label",
                 offerExtras + ("label" to ""),
-                offerExtras + ("label" to "x".repeat(25)),
+                offerExtras + ("label" to "x".repeat(13)),
                 offerExtras + ("label" to "a|b"),
                 offerExtras + ("label" to "evil‮label"),
                 offerExtras + ("label" to "   "),
                 offerExtras + ("label" to "Drones 🚁"),
-                offerExtras - "effects",
-                offerExtras + ("effects" to ""),
-                offerExtras + ("effects" to "any"),
-                offerExtras + ("effects" to "uas,uas"),
-                offerExtras + ("effects" to "uas,"),
-                offerExtras + ("effects" to ",uas"),
-                offerExtras + ("effects" to "uas, ind"),
-                offerExtras + ("effects" to "UAS"),
-                offerExtras + ("effects" to "uas;ind"),
-                offerExtras + ("effects" to "uas,any"),
+                offerExtras + ("label_fi" to ""),
+                offerExtras + ("label_fi" to "x".repeat(13)),
+                offerExtras + ("label_fi" to "a|b"),
+                offerExtras - "ids",
+                offerExtras + ("ids" to ""),
+                offerExtras + ("ids" to "hh"),
+                offerExtras + ("ids" to "hx"),
+                offerExtras + ("ids" to "H"),
+                offerExtras + ("ids" to "h,u"),
+                offerExtras + ("areas" to "0"),
+                offerExtras + ("areas" to "true"),
+                offerExtras + ("areas" to ""),
                 offerExtras - "key",
                 offerExtras + ("key" to KEY.uppercase()),
                 offerExtras + ("key" to KEY.drop(1)),
@@ -137,19 +182,231 @@ class FiresApiTest {
 
     @Test
     fun `takes a label at its limit and ignores extras it does not list`() {
-        val label = "ä".repeat(24)
+        val label = "ä".repeat(12)
         assertEquals(Echoed(offer.copy(label = label), NONCE), FiresApi.decodeOffer(offerExtras + ("label" to label)))
-        val unlisted = mapOf("image" to "x".repeat(64), "evil" to "x‮".repeat(40)) + (1..16).associate { "x$it" to "y" }
+        val unlisted = mapOf("image" to "x".repeat(64), "evil" to "x‮".repeat(40), "effects" to "uas") + (1..16).associate { "x$it" to "y" }
         assertEquals(Echoed(offer, NONCE), FiresApi.decodeOffer(offerExtras + unlisted))
         val status = FiresStatus(offer.provider, "odmain-req-1", RequestState.ACCEPTED, "Launched 14:12")
         assertEquals(Echoed(status, NONCE), FiresApi.decodeStatus(statusExtras + unlisted))
-        assertFailsWith<IllegalArgumentException> { offer.copy(effects = emptySet()) }
-        assertFailsWith<IllegalArgumentException> { offer.copy(effects = setOf(Effect.ANY)) }
+        assertFailsWith<IllegalArgumentException> { offer.copy(accepts = emptySet()) }
         assertFailsWith<IllegalArgumentException> { offer.copy(version = 1000) }
+        assertFailsWith<IllegalArgumentException> { offer.copy(key = "x") }
+        assertFailsWith<IllegalArgumentException> { offer.copy(provider = "x") }
     }
 
     @Test
-    fun `encodes the request to a plugin with its provider and key and what is known`() {
+    fun `asks a plugin for its form with its provider and key, and the item`() {
+        val ask = FiresFormAsk(offer, CALL, snapshot)
+        assertEquals(
+            mapOf(
+                "v" to "1",
+                "provider" to "fi.example.atak.drones",
+                "key" to KEY,
+                "call" to CALL,
+                "uid" to "odmain-enemy-3",
+                "type" to "a-h-G-U-C-I",
+                "name" to "PANSSARI",
+                "lat" to "60.170000",
+                "lon" to "24.900000",
+                "own" to "1",
+            ),
+            FiresApi.encode(ask),
+        )
+        val area = FiresApi.encode(ask.copy(area = true, snapshot = snapshot.copy(name = null, own = false, type = "u-d-r")))
+        assertEquals("area", area["g"])
+        assertEquals("0", area["own"])
+        assertEquals("u-d-r", area["type"])
+        assertFalse("name" in area)
+        assertFalse("g" in FiresApi.encode(ask), "a mark has no g")
+        assertTrue(area.size <= HandoffApi.MAX_EXTRAS)
+        assertFailsWith<IllegalArgumentException> { FiresFormAsk(offer, "not a token", snapshot) }
+    }
+
+    @Test
+    fun `decodes a form result and encodes it back, a star choosing the option first`() {
+        val result = FiresFormResult(CALL, KEY, form)
+        assertEquals(result, FiresApi.decodeFormResult(formExtras))
+        assertEquals(formExtras, FiresApi.encode(result))
+        assertEquals(result, FiresApi.decodeFormResult(FiresApi.encode(result)))
+        assertEquals(listOf(0, 1), form.choices.map { it.first })
+        assertEquals(listOf("recon", "soon"), form.values(listOf(0, 1)))
+        assertEquals(listOf("Strike", "Later"), form.labels(listOf(1, 2)))
+        assertFailsWith<IllegalArgumentException> { form.values(listOf(0)) }
+        assertFailsWith<IllegalArgumentException> { form.labels(listOf(0, 3)) }
+    }
+
+    @Test
+    fun `a form result may show no choice, one, or three, and says why Send is off`() {
+        val none = mapOf("v" to "1", "call" to CALL, "key" to KEY, "send" to "on")
+        assertEquals(FiresFormResult(CALL, KEY, FiresForm()), FiresApi.decodeFormResult(none))
+        assertEquals(none, FiresApi.encode(FiresFormResult(CALL, KEY, FiresForm())))
+        val off = none + ("send" to "off") + ("why" to "No drone free")
+        val refused = FiresFormResult(CALL, KEY, FiresForm(send = false, why = "No drone free"))
+        assertEquals(refused, FiresApi.decodeFormResult(off))
+        assertEquals(off, FiresApi.encode(refused))
+        val three =
+            (1..3).associate { "f$it" to "C$it" } + (1..3).associate { "f$it.opts" to "a:A,b:B" } + none
+        val decoded = FiresApi.decodeFormResult(three)?.form
+        assertEquals(3, decoded?.choices?.size)
+        assertEquals(listOf("a", "a", "a"), decoded?.values(listOf(0, 0, 0)))
+        assertEquals(12, FiresApi.encode(FiresFormResult(CALL, KEY, decoded!!.copy(line = "L", send = false, why = "W"))).size)
+        assertEquals(CALL, FiresApi.decodeFormResult(none + ("why" to "ignored when on"))?.call, "why is the Send-off words only")
+    }
+
+    @Test
+    fun `passes on a missing or wrong key for the registry to refuse as forged`() {
+        assertEquals(null, FiresApi.decodeFormResult(formExtras - "key")?.key)
+        assertEquals("x", FiresApi.decodeFormResult(formExtras + ("key" to "x"))?.key)
+        assertNull(FiresApi.decodeFormResult(formExtras + ("key" to "a".repeat(65))))
+    }
+
+    @Test
+    fun `rejects each malformed form result whole`() {
+        val bad =
+            listOf(
+                formExtras - "v",
+                formExtras + ("v" to "2"),
+                formExtras + ("v" to "0"),
+                formExtras - "call",
+                formExtras + ("call" to "short"),
+                formExtras + ("call" to CALL.uppercase()),
+                formExtras - "send",
+                formExtras + ("send" to "ON"),
+                formExtras + ("send" to "yes"),
+                formExtras + ("send" to ""),
+                formExtras + ("send" to "off"),
+                formExtras + ("send" to "off") + ("why" to ""),
+                formExtras + ("send" to "off") + ("why" to "x".repeat(49)),
+                formExtras + ("send" to "off") + ("why" to "a|b"),
+                formExtras + ("why" to "x".repeat(49)),
+                formExtras + ("line" to ""),
+                formExtras + ("line" to "   "),
+                formExtras + ("line" to "x".repeat(49)),
+                formExtras + ("line" to "a|b"),
+                formExtras + ("line" to "bad‮line"),
+                formExtras - "f1",
+                formExtras - "f1.opts",
+                formExtras + ("f1" to ""),
+                formExtras + ("f1" to "x".repeat(17)),
+                formExtras + ("f1" to "a|b"),
+                formExtras + ("f1" to "🚁"),
+                formExtras - "f1" - "f1.opts",
+                formExtras - "f2.opts",
+                formExtras - "f2",
+                formExtras + ("f3" to "Third"),
+                formExtras + ("f3.opts" to "a:A,b:B"),
+                formExtras + ("f3" to "Third") + ("f3.opts" to "a:A,b:B") - "f2" - "f2.opts",
+                formExtras - "f1" - "f1.opts" + ("f3" to "Third") + ("f3.opts" to "a:A,b:B"),
+            )
+        bad.forEach { assertNull(FiresApi.decodeFormResult(it), it.toString()) }
+    }
+
+    @Test
+    fun `rejects each malformed set of options, and takes the grammar's edges`() {
+        fun opts(text: String) = FiresApi.decodeFormResult(formExtras + ("f1.opts" to text))
+        listOf(
+            "",
+            "a:A",
+            "a:A,",
+            ",a:A,b:B",
+            "a:A,b:B,c:C,d:D,e:E",
+            "a:A,a:B",
+            "a:A,b",
+            "a:A,b:",
+            "a:A,:B",
+            "a:A,B:B",
+            "a:A,b b:B",
+            "a:A,b:B:C",
+            "a:A,b:B,C",
+            "*a:A,*b:B",
+            "a:A,**b:B",
+            "a:A,*:B",
+            "a:" + "x".repeat(17) + ",b:B",
+            "aaaaaaaaaaaaaaaaa:A,b:B",
+            "a:A b,b:B|",
+            "a:A,b:ev‮il",
+            "a:A,b:🚁",
+            "a:  ,b:B",
+        ).forEach { assertNull(opts(it), it) }
+        val first = opts("a:A,*b:B")?.form?.choices?.single { it.label == "Task" }
+        assertEquals(1, first?.first)
+        assertEquals(
+            0,
+            opts("*a:A,b:B")
+                ?.form
+                ?.choices
+                ?.first()
+                ?.first,
+            "a star on the first is the first",
+        )
+        assertEquals(
+            0,
+            opts("a:A,b:B")
+                ?.form
+                ?.choices
+                ?.first()
+                ?.first,
+        )
+        assertEquals(
+            4,
+            opts("a:A,b:B,c:C,d:D")
+                ?.form
+                ?.choices
+                ?.first()
+                ?.options
+                ?.size,
+        )
+        assertEquals(
+            "0-9",
+            opts("0:Zero,9:Nine")
+                ?.form
+                ?.choices
+                ?.first()
+                ?.options
+                ?.joinToString("-") { it.value },
+        )
+        val edge = "a".repeat(16)
+        assertEquals(
+            edge,
+            opts("$edge:${"B".repeat(16)},b:B")
+                ?.form
+                ?.choices
+                ?.first()
+                ?.options
+                ?.first()
+                ?.value,
+        )
+    }
+
+    @Test
+    fun `a form refuses what the grammar does not allow`() {
+        listOf<() -> Unit>(
+            { FiresOption("A", "A") },
+            { FiresOption("a", "A,B") },
+            { FiresOption("a", "A:B") },
+            { FiresOption("a", "x".repeat(17)) },
+            { FiresChoice("", listOf(FiresOption("a", "A"), FiresOption("b", "B"))) },
+            { FiresChoice("C", listOf(FiresOption("a", "A"))) },
+            { FiresChoice("C", (1..5).map { FiresOption("v$it", "L$it") }) },
+            { FiresChoice("C", listOf(FiresOption("a", "A"), FiresOption("a", "B"))) },
+            { FiresChoice("C", listOf(FiresOption("a", "A"), FiresOption("b", "B")), first = 2) },
+            { FiresForm(choices = List(4) { form.choices[0] }) },
+            { FiresForm(line = "") },
+            { FiresForm(line = "x".repeat(49)) },
+            { FiresForm(send = false) },
+            { FiresForm(send = false, why = "") },
+            { FiresFormResult("short", KEY, FiresForm()) },
+        ).forEachIndexed { i, make -> assertFailsWith<IllegalArgumentException>("case $i") { make() } }
+        assertEquals(
+            "C:D,E",
+            FiresChoice("C:D,E", listOf(FiresOption("a", "A"), FiresOption("b", "B"))).label,
+            "a choice label may hold , and :",
+        )
+        assertTrue(FiresApi.isChoiceLabel("a,b:c") && !FiresApi.isOptionLabel("a,b") && !FiresApi.isOptionLabel("a:b"))
+    }
+
+    @Test
+    fun `encodes the request to a plugin with its provider and key, the values chosen and what is known`() {
         assertEquals(
             mapOf(
                 "v" to "1",
@@ -157,8 +414,7 @@ class FiresApiTest {
                 "key" to KEY,
                 "id" to "req.1",
                 "t" to "odmain-enemy-3",
-                "p" to "high",
-                "e" to "any",
+                "x" to "recon,now",
                 "ts" to "1792490400",
                 "by" to "KILO-4",
                 "u" to "k-j1",
@@ -171,12 +427,12 @@ class FiresApiTest {
         )
         val area = FiresApi.encode(delivery.copy(area = true))
         assertEquals(FiresApi.encode(delivery) + ("g" to "area"), area)
-        assertEquals(15, area.size, "every extra at once still fits the 16")
+        assertEquals(14, area.size, "every extra at once still fits the 16")
         assertTrue(area.size <= HandoffApi.MAX_EXTRAS)
         assertFalse("g" in FiresApi.encode(delivery), "a mark has no g")
-        val bare = delivery.copy(by = null, unit = null, name = null, lat = null, lon = null, mine = false)
-        assertEquals(setOf("v", "provider", "key", "id", "t", "p", "e", "ts"), FiresApi.encode(bare).keys)
-        assertTrue(FiresApi.encode(delivery).size <= HandoffApi.MAX_EXTRAS)
+        val bare = delivery.copy(x = emptyList(), by = null, unit = null, name = null, lat = null, lon = null, mine = false)
+        assertEquals(setOf("v", "provider", "key", "id", "t", "ts"), FiresApi.encode(bare).keys, "no x when the plugin showed no choice")
+        assertEquals("a,b,c", FiresApi.encode(delivery.copy(x = listOf("a", "b", "c")))["x"])
         val edge = FiresApi.encode(delivery.copy(lat = -0.000001, lon = -179.9999999))
         assertEquals("-0.000001", edge["lat"])
         assertEquals("-180.000000", edge["lon"])
@@ -189,6 +445,11 @@ class FiresApiTest {
             { delivery.copy(id = "a".repeat(33)) },
             { delivery.copy(target = "a/b") },
             { delivery.copy(asked = -1) },
+            { delivery.copy(x = listOf("A")) },
+            { delivery.copy(x = listOf("")) },
+            { delivery.copy(x = listOf("a,b")) },
+            { delivery.copy(x = listOf("a".repeat(17))) },
+            { delivery.copy(x = listOf("a", "b", "c", "d")) },
             { delivery.copy(by = "") },
             { delivery.copy(by = "a|b") },
             { delivery.copy(by = "x".repeat(25)) },
@@ -200,56 +461,6 @@ class FiresApiTest {
             { delivery.copy(lat = null) },
             { delivery.copy(lon = null) },
         ).forEachIndexed { i, make -> assertFailsWith<IllegalArgumentException>("case $i") { make() } }
-    }
-
-    @Test
-    fun `decodes an ask, and rejects each malformed extra`() {
-        val ask = FiresAsk(offer.provider, CALL, "odmain-enemy-3", Priority.HIGH, Effect.UAS)
-        assertEquals(Echoed(ask, NONCE), FiresApi.decodeAsk(askExtras))
-        assertEquals(askExtras, FiresApi.encode(ask, NONCE))
-        Priority.entries.forEach { p ->
-            Effect.entries.forEach { e ->
-                val one = ask.copy(priority = p, effect = e)
-                assertEquals(Echoed(one, NONCE), FiresApi.decodeAsk(FiresApi.encode(one, NONCE)), "$p $e")
-            }
-        }
-        val bad =
-            listOf(
-                askExtras - "v",
-                askExtras + ("v" to "2"),
-                askExtras + ("v" to "x"),
-                askExtras - "provider",
-                askExtras + ("provider" to "x"),
-                askExtras - "id",
-                askExtras + ("id" to "short"),
-                askExtras + ("id" to CALL.uppercase()),
-                askExtras - "t",
-                askExtras + ("t" to ""),
-                askExtras + ("t" to "a/b"),
-                askExtras + ("t" to "x".repeat(65)),
-                askExtras - "p",
-                askExtras + ("p" to "HIGH"),
-                askExtras + ("p" to "urgent"),
-                askExtras - "e",
-                askExtras + ("e" to "drone"),
-                askExtras + ("e" to ""),
-                askExtras + ("e" to "uas‮"),
-            )
-        bad.forEach { assertNull(FiresApi.decodeAsk(it), it.toString()) }
-        assertFailsWith<IllegalArgumentException> { FiresApi.encode(ask.copy(id = "x"), NONCE) }
-        assertFailsWith<IllegalArgumentException> { FiresApi.encode(ask.copy(target = "a/b"), NONCE) }
-    }
-
-    @Test
-    fun `the reply to an ask says sent with the request or refused and why`() {
-        assertEquals(mapOf("v" to "1", "id" to CALL, "state" to "sent", "req" to "abc"), FiresApi.askSent(CALL, "abc"))
-        assertEquals(mapOf("v" to "1", "id" to CALL, "state" to "refused", "why" to "feed"), FiresApi.askRefused(CALL, AskWhy.FEED))
-        assertEquals("mark", FiresApi.askRefused(CALL, AskWhy.MARK)["why"])
-        listOf<() -> Unit>(
-            { FiresApi.askSent("x", "abc") },
-            { FiresApi.askSent(CALL, "has space") },
-            { FiresApi.askRefused("x", AskWhy.FEED) },
-        ).forEach { assertFailsWith<IllegalArgumentException> { it() } }
     }
 
     @Test
@@ -301,8 +512,11 @@ class FiresApiTest {
 
     @Test
     fun `the key sets are the contract's`() {
-        assertEquals(setOf("v", "provider", "label", "effects", "nonce", "key"), FiresApi.OFFER_KEYS)
-        assertEquals(setOf("v", "provider", "nonce", "id", "t", "p", "e"), FiresApi.ASK_KEYS)
+        assertEquals(setOf("v", "provider", "label", "label_fi", "ids", "areas", "nonce", "key"), FiresApi.OFFER_KEYS)
+        assertEquals(
+            setOf("v", "call", "key", "f1", "f1.opts", "f2", "f2.opts", "f3", "f3.opts", "line", "send", "why"),
+            FiresApi.FORM_RESULT_KEYS,
+        )
         assertEquals(setOf("v", "provider", "nonce", "id", "s", "line"), FiresApi.STATUS_KEYS)
         assertEquals(setOf("v", "provider", "nonce"), FiresApi.WITHDRAW_KEYS)
     }

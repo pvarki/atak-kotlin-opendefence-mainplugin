@@ -1,9 +1,10 @@
 package fi.opendefence.atak.main.core.handoff
 
-import fi.opendefence.atak.main.core.item.Effect
 import fi.opendefence.atak.main.core.item.Request
 import fi.opendefence.atak.main.core.item.RequestState
 import fi.opendefence.atak.main.core.send.FireRequest
+import fi.opendefence.atak.main.core.send.FireTarget
+import fi.opendefence.atak.main.core.symbol.Identity
 
 /** A request the registry holds for the fires plugins: it, when it was asked, whether this device asked, and where its plugins left it. */
 data class FiresHeld(
@@ -20,41 +21,55 @@ data class FiresHeld(
         (state == RequestState.SENT || state == RequestState.RECEIVED) && now >= asked + FireRequest.LAPSE_S * MS_PER_S
 }
 
+/** A `P.FIRES_FORM` ODMain issued to [provider], with the [key] it carried: its result must name [id] and echo [key]. */
+data class FiresFormCall(
+    val id: String,
+    val provider: String,
+    val key: String,
+    /** When it went out, by the registry's clock. */
+    val started: Long,
+)
+
 /**
  * The fires plugins and the requests they take (`contract/IN-ATAK.md`, Fires): at most [MAX_PROVIDERS] plugins, by
- * provider id, each with its label, effects and key, and at most [MAX_HELD] requests held. It checks the `nonce` first,
- * so a forged message takes no room or rate. A plugin only ever adds a way to take a request and report on it: what it
- * says reaches the feed through ODMain, only for a request held, only as a legal next state of the request, and at most
- * once a second for one request. Not thread-safe: use it on the thread ATAK delivers broadcasts on.
+ * provider id, in the order they first offered, each with its label, identities, areas and key, one form call each in
+ * flight, and at most [MAX_HELD] requests held. It checks the `nonce` first, so a forged message takes no room or rate. A
+ * plugin only ever adds a way to take a request and report on it: what it says reaches the feed through ODMain, only for
+ * a request held that names it, only as a legal next state of the request, and at most once a second for one request.
+ * Not thread-safe: use it on the thread ATAK delivers broadcasts on.
  */
 class FiresRegistry(
     /** Monotonic milliseconds. */
     private val clock: () -> Long,
-    /** This start's nonce, a token, the one PING gives: a FIRES_OFFER, FIRES_ASK, FIRES_STATUS or FIRES_WITHDRAW must echo it. Never logged. */
+    /** This start's nonce, a token, the one PING gives: a FIRES_OFFER, FIRES_STATUS or FIRES_WITHDRAW must echo it. Never logged. */
     private val nonce: String,
     private val versions: IntRange = HandoffApi.VERSION_MIN..HandoffApi.VERSION,
 ) {
     private val live = LinkedHashMap<String, FiresOffer>()
     private val offerRates = Rates(MAX_OFFERS_PER_MINUTE)
-    private val askRates = Rates(MAX_ASKS_PER_MINUTE)
     private val reportedVersions = mutableSetOf<Int>()
     private val held = LinkedHashMap<String, Held>()
+    private val forms = LinkedHashMap<String, FiresFormCall>()
 
     init {
         require(HandoffApi.isToken(nonce)) { "not a nonce" }
     }
 
-    /** The live plugins, ordered by provider id. */
+    /** The live plugins, in the order they first offered. */
     val providers: List<FiresOffer>
-        get() = live.values.sortedBy { it.provider }
+        get() = live.values.toList()
 
-    /** The live plugins that take a request that wants [effect], ordered by provider id: `any` goes to all. */
-    fun providersFor(effect: Effect): List<FiresOffer> = providers.filter { it.serves(effect) }
+    /** The live plugins that take an item of this [kind] with this [identity] as ODMain reads it, in the order they first offered. */
+    fun takers(
+        kind: FireTarget,
+        identity: Identity?,
+    ): List<FiresOffer> = live.values.filter { it.takes(kind, identity) }
 
     /**
      * Takes [offer] if it echoes this start's [nonce], checked first. A repeat of an offer held is free; an offer that
-     * changes a held plugin's label or effects is [Verdict.CLAIMED], refused until it withdraws; any other change, such
-     * as a new key after the plugin restarted, updates the offer in place. A new plugin past [MAX_PROVIDERS] is
+     * changes a held plugin's label or Finnish label is [Verdict.CLAIMED], refused until it withdraws; any other change,
+     * such as a new key after the plugin restarted or other identities, updates the offer in place, keeping its place in
+     * the order. A new plugin past [MAX_PROVIDERS] is
      * [Verdict.FULL].
      */
     fun offer(
@@ -68,34 +83,53 @@ class FiresRegistry(
         if (offer.version !in versions) return if (reportedVersions.add(offer.version)) Verdict.VERSION else Verdict.DROPPED
         if (same == null) {
             if (live.size >= MAX_PROVIDERS) return Verdict.FULL
-        } else if (same.label != offer.label || same.effects != offer.effects) {
+        } else if (same.label != offer.label || same.labelFi != offer.labelFi) {
             return Verdict.CLAIMED
         }
+        // A plugin that restarted answers its next call with its new key; the call it never saw is over.
+        if (same != null && same.key != offer.key) forms.remove(offer.provider)
         live[offer.provider] = offer
         return Verdict.TAKEN
     }
 
-    /** Takes the plugin [withdraw] names off, if it echoes this start's [nonce]. Requests held stay. */
+    /** Takes the plugin [withdraw] names off, with its form call, if it echoes this start's [nonce]. Requests held stay. */
     fun withdraw(
         withdraw: Withdraw,
         nonce: String?,
     ): Verdict {
         if (forged(nonce)) return Verdict.FORGED
         live.remove(withdraw.provider)
+        forms.remove(withdraw.provider)
         return Verdict.TAKEN
     }
 
     /**
-     * Counts a FIRES_ASK of [provider]: [Verdict.FORGED] without this start's [nonce], checked first; at most
-     * [MAX_ASKS_PER_MINUTE] a minute from one provider, the first over it [Verdict.RATE] and the rest
-     * [Verdict.DROPPED], each counted and with no result; else [Verdict.TAKEN].
+     * Begins a `P.FIRES_FORM` to the live plugin [provider] under the new call token [call], and returns the call, or null
+     * when no such plugin is live or [call] is no token. The plugin's earlier call, if still open, ends: only the latest
+     * can be answered.
      */
-    fun ask(
+    fun beginForm(
         provider: String,
-        nonce: String?,
-    ): Verdict {
-        if (forged(nonce)) return Verdict.FORGED
-        return askRates.note(provider, clock()) ?: Verdict.TAKEN
+        call: String,
+    ): FiresFormCall? {
+        val offer = live[provider] ?: return null
+        if (!HandoffApi.isToken(call)) return null
+        return FiresFormCall(call, provider, offer.key, clock()).also { forms[provider] = it }
+    }
+
+    /** The form call [call], while it is open. */
+    fun formCall(call: String): FiresFormCall? = forms.values.firstOrNull { it.id == call }
+
+    /**
+     * Takes a plugin's form result, once: [Verdict.ABSENT] for a call that is not open (never issued, answered, or ended
+     * by a later one), [Verdict.FORGED] without the call's key (the call stays open for the plugin's own answer),
+     * [Verdict.DROPPED] when it came more than [FORM_MS] after the call (the call ends), else [Verdict.TAKEN].
+     */
+    fun formResult(result: FiresFormResult): Verdict {
+        val call = formCall(result.call) ?: return Verdict.ABSENT
+        if (result.key != call.key) return Verdict.FORGED
+        forms.remove(call.provider)
+        return if (clock() - call.started > FORM_MS) Verdict.DROPPED else Verdict.TAKEN
     }
 
     /**
@@ -119,7 +153,7 @@ class FiresRegistry(
     fun held(id: String): FiresHeld? = held[id]?.view()
 
     /**
-     * The requests a plugin offering anew is sent: those held that are still open, that [offer] takes, oldest first. A
+     * The requests a plugin offering anew is sent: those held that are still open, that name [offer]'s plugin, oldest first. A
      * request is open until it lapses at [now] (epoch milliseconds) or ends in `rej` or `don`. [elsewhere] is where the
      * answers from other devices left a request this device asked, null when none came: an `acc` there keeps it from
      * lapsing, and a `rej` or a `don` there ends it as one here does.
@@ -133,7 +167,7 @@ class FiresRegistry(
             .map { it.view() }
             .filter { h ->
                 val there = elsewhere(h.request.id)
-                offer.serves(h.request.effect) && !h.state.ended && there?.ended != true &&
+                h.request.to == offer.provider && !h.state.ended && there?.ended != true &&
                     (!h.lapsed(now) || there == RequestState.ACCEPTED)
             }.sortedBy { it.asked }
 
@@ -141,9 +175,9 @@ class FiresRegistry(
 
     /**
      * Checks the plugin's [status] without taking it: it must echo this start's [nonce] (checked first), come from a live
-     * plugin, be for a request held, be a legal next state of it and come at least a second after the last status of the
-     * request: [Verdict.FORGED], [Verdict.ABSENT], [Verdict.ILLEGAL] or [Verdict.RATE]; else [Verdict.TAKEN]. Changes
-     * nothing: [commit] moves the request on, once the answer went out.
+     * plugin, be for a request held that names it, be a legal next state of it and come at least a second after the last
+     * status of the request: [Verdict.FORGED], [Verdict.ABSENT], [Verdict.ILLEGAL] or [Verdict.RATE]; else
+     * [Verdict.TAKEN]. Changes nothing: [commit] moves the request on, once the answer went out.
      */
     fun check(
         status: FiresStatus,
@@ -151,7 +185,7 @@ class FiresRegistry(
     ): Verdict {
         if (forged(nonce)) return Verdict.FORGED
         if (status.provider !in live) return Verdict.ABSENT
-        val request = held[status.id] ?: return Verdict.ABSENT
+        val request = held[status.id]?.takeIf { it.request.to == status.provider } ?: return Verdict.ABSENT
         if (!request.state.canStepTo(status.state)) return Verdict.ILLEGAL
         if (request.lastStatus?.let { clock() - it < STATUS_GAP_MS } == true) return Verdict.RATE
         return Verdict.TAKEN
@@ -188,7 +222,9 @@ class FiresRegistry(
         const val MAX_PROVIDERS = 4
         const val MAX_HELD = 50
         const val MAX_OFFERS_PER_MINUTE = 10
-        const val MAX_ASKS_PER_MINUTE = 10
+
+        /** The longest a plugin has to answer a form call. */
+        const val FORM_MS = 500L
 
         /** The least time between two statuses of one request. */
         const val STATUS_GAP_MS = 1_000L

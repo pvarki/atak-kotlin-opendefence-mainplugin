@@ -1,11 +1,11 @@
 package fi.opendefence.atak.main.core.handoff
 
-import fi.opendefence.atak.main.core.item.Effect
-import fi.opendefence.atak.main.core.item.Priority
 import fi.opendefence.atak.main.core.item.Request
 import fi.opendefence.atak.main.core.item.RequestState
 import fi.opendefence.atak.main.core.item.Topic
 import fi.opendefence.atak.main.core.send.FireRequest
+import fi.opendefence.atak.main.core.send.FireTarget
+import fi.opendefence.atak.main.core.symbol.Identity
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -16,6 +16,8 @@ import kotlin.test.assertTrue
 private val KEY = "6b".repeat(16)
 private val OTHER = "7c".repeat(16)
 private val NONCE = "5a".repeat(16)
+private val CALL = "0a".repeat(16)
+private val CALL2 = "0b".repeat(16)
 private const val DRONES = "fi.example.atak.drones"
 private const val GUNS = "fi.example.atak.guns"
 
@@ -23,13 +25,13 @@ class FiresRegistryTest {
     private var now = 1_000L
     private val registry = FiresRegistry({ now }, NONCE)
 
-    private val drones = FiresOffer(DRONES, "Drones", setOf(Effect.UAS), key = KEY)
-    private val guns = FiresOffer(GUNS, "Guns", setOf(Effect.IND), key = KEY)
+    private val drones = FiresOffer(DRONES, "Drones", accepts = setOf(Identity.HOSTILE, Identity.UNKNOWN), key = KEY)
+    private val guns = FiresOffer(GUNS, "Guns", labelFi = "Tuli", accepts = setOf(Identity.HOSTILE), areas = true, key = KEY)
 
     private fun request(
         id: String = "r1",
-        effect: Effect = Effect.ANY,
-    ) = Request(id, Topic("fires"), "odmain-enemy-3", Priority.NORMAL, effect, 1_792_490_400L)
+        to: String = DRONES,
+    ) = Request(id, Topic("fires"), "odmain-enemy-3", to, listOf("recon"), 1_792_490_400L)
 
     private fun status(
         state: RequestState,
@@ -40,26 +42,37 @@ class FiresRegistryTest {
     private fun offered(vararg offers: FiresOffer) = offers.forEach { assertEquals(Verdict.TAKEN, registry.offer(it, NONCE)) }
 
     @Test
-    fun `takes plugins ordered by provider id, a repeat free, and withdraws one`() {
+    fun `takes plugins in the order they first offered, a repeat free, and withdraws one`() {
         offered(guns, drones)
         assertEquals(Verdict.TAKEN, registry.offer(drones, NONCE), "a repeat")
-        assertEquals(listOf(drones, guns), registry.providers)
+        assertEquals(listOf(guns, drones), registry.providers)
+        val restarted = guns.copy(key = OTHER, accepts = setOf(Identity.HOSTILE, Identity.FRIEND))
+        assertEquals(Verdict.TAKEN, registry.offer(restarted, NONCE), "its identities and key update in place")
+        assertEquals(listOf(restarted, drones), registry.providers, "and keep its place")
+        assertEquals(Verdict.TAKEN, registry.offer(guns, NONCE))
         assertEquals(Verdict.TAKEN, registry.withdraw(Withdraw(DRONES), NONCE))
         assertEquals(listOf(guns), registry.providers)
         assertEquals(Verdict.TAKEN, registry.withdraw(Withdraw(DRONES), NONCE), "withdrawing one not held is free")
     }
 
     @Test
-    fun `any goes to every plugin, an effect only to those that serve it`() {
-        val both = FiresOffer("fi.example.atak.both", "Both", setOf(Effect.UAS, Effect.IND), key = KEY)
-        offered(guns, both, drones)
-        assertEquals(listOf(both, drones, guns), registry.providersFor(Effect.ANY))
-        assertEquals(listOf(both, drones), registry.providersFor(Effect.UAS))
-        assertEquals(listOf(both, guns), registry.providersFor(Effect.IND))
+    fun `lists the plugins that take an item, in the order they first offered`() {
+        val air = FiresOffer("fi.example.atak.air", "Air", accepts = setOf(Identity.HOSTILE), key = KEY)
+        offered(guns, air, drones)
+        assertEquals(listOf(guns, air, drones), registry.takers(FireTarget.MARK, Identity.HOSTILE))
+        assertEquals(listOf(drones), registry.takers(FireTarget.MARK, Identity.UNKNOWN))
+        assertEquals(emptyList(), registry.takers(FireTarget.MARK, Identity.FRIEND), "no plugin takes a friendly mark")
+        assertEquals(emptyList(), registry.takers(FireTarget.MARK, null), "a mark with no identity")
+        assertEquals(listOf(guns), registry.takers(FireTarget.AREA, null), "an area only with areas")
+        assertEquals(listOf(guns), registry.takers(FireTarget.AREA, Identity.HOSTILE))
+        assertEquals(emptyList(), registry.takers(FireTarget.AREA, Identity.UNKNOWN), "an identity its ids do not take")
+        registry.withdraw(Withdraw(GUNS), NONCE)
+        assertEquals(listOf(air, drones), registry.takers(FireTarget.MARK, Identity.HOSTILE))
+        assertEquals(emptyList(), registry.takers(FireTarget.AREA, null))
     }
 
     @Test
-    fun `offers, withdrawals, asks and statuses without this start's nonce are forged, before any limit`() {
+    fun `offers, withdrawals and statuses without this start's nonce are forged, before any limit`() {
         assertEquals(Verdict.FORGED, registry.offer(drones, null))
         assertEquals(Verdict.FORGED, registry.offer(drones, OTHER))
         (1..FiresRegistry.MAX_OFFERS_PER_MINUTE + 5).forEach {
@@ -69,7 +82,6 @@ class FiresRegistryTest {
         offered(drones)
         assertEquals(Verdict.FORGED, registry.withdraw(Withdraw(DRONES), null))
         assertEquals(listOf(drones), registry.providers, "a forged WITHDRAW removes nothing")
-        assertEquals(Verdict.FORGED, registry.ask(DRONES, OTHER))
         registry.hold(request(), 1_000L, mine = true, now = now)
         assertEquals(Verdict.FORGED, registry.status(status(RequestState.RECEIVED), OTHER))
         assertEquals(RequestState.SENT, registry.held("r1")?.state, "a forged status moves nothing")
@@ -92,10 +104,10 @@ class FiresRegistryTest {
     }
 
     @Test
-    fun `an offer that changes a held plugin's label or effects is refused until it withdraws`() {
+    fun `an offer that changes a held plugin's label is refused until it withdraws`() {
         offered(drones)
         assertEquals(Verdict.CLAIMED, registry.offer(drones.copy(label = "Mine"), NONCE))
-        assertEquals(Verdict.CLAIMED, registry.offer(drones.copy(effects = setOf(Effect.UAS, Effect.IND)), NONCE))
+        assertEquals(Verdict.CLAIMED, registry.offer(drones.copy(labelFi = "Lennokit"), NONCE))
         assertEquals(listOf(drones), registry.providers)
         val restarted = drones.copy(key = OTHER)
         assertEquals(Verdict.TAKEN, registry.offer(restarted, NONCE), "a new key after a restart updates in place")
@@ -124,16 +136,6 @@ class FiresRegistryTest {
     }
 
     @Test
-    fun `at most 10 asks a minute from one plugin`() {
-        repeat(FiresRegistry.MAX_ASKS_PER_MINUTE) { assertEquals(Verdict.TAKEN, registry.ask(DRONES, NONCE)) }
-        assertEquals(Verdict.RATE, registry.ask(DRONES, NONCE))
-        assertEquals(Verdict.DROPPED, registry.ask(DRONES, NONCE))
-        assertEquals(Verdict.TAKEN, registry.ask(GUNS, NONCE), "another plugin has its own")
-        now += 60_000
-        assertEquals(Verdict.TAKEN, registry.ask(DRONES, NONCE))
-    }
-
-    @Test
     fun `holds a request once, and the 50 newest`() {
         assertTrue(registry.hold(request("a"), 1_000L, mine = false, now = now))
         assertFalse(registry.hold(request("a"), 1_000L, mine = true, now = now), "known")
@@ -149,16 +151,16 @@ class FiresRegistryTest {
     }
 
     @Test
-    fun `a plugin that offers anew gets the requests held, not lapsed, that it takes, oldest first`() {
-        offered(drones)
-        registry.hold(request("new", Effect.ANY), 5_000L, mine = true, now = now)
-        registry.hold(request("old", Effect.UAS), 2_000L, mine = false, now = now)
-        registry.hold(request("guns", Effect.IND), 3_000L, mine = false, now = now)
-        registry.hold(request("lapsed", Effect.ANY), 0L, mine = false, now = now)
+    fun `a plugin that offers anew gets the requests held, not lapsed, that name it, oldest first`() {
+        offered(drones, guns)
+        registry.hold(request("new"), 5_000L, mine = true, now = now)
+        registry.hold(request("old"), 2_000L, mine = false, now = now)
+        registry.hold(request("guns", GUNS), 3_000L, mine = false, now = now)
+        registry.hold(request("lapsed"), 0L, mine = false, now = now)
         val late = FireRequest.LAPSE_S * 1_000L
         assertEquals(listOf("lapsed", "old", "new"), registry.pending(drones, now).map { it.request.id })
         assertEquals(listOf("old", "new"), registry.pending(drones, late + 1_500L).map { it.request.id }, "an untaken request lapses")
-        assertEquals(listOf("lapsed", "guns", "new"), registry.pending(guns, now).map { it.request.id })
+        assertEquals(listOf("guns"), registry.pending(guns, now).map { it.request.id }, "only the plugin a request names is handed it")
         registry.status(status(RequestState.RECEIVED, id = "old"), NONCE)
         now += 1_000
         registry.status(status(RequestState.ACCEPTED, id = "old"), NONCE)
@@ -173,8 +175,8 @@ class FiresRegistryTest {
     @Test
     fun `a request that something else took is not lapsed for a plugin that offers anew`() {
         offered(drones)
-        registry.hold(request("elsewhere", Effect.UAS), 2_000L, mine = true, now = now)
-        registry.hold(request("untaken", Effect.UAS), 3_000L, mine = true, now = now)
+        registry.hold(request("elsewhere"), 2_000L, mine = true, now = now)
+        registry.hold(request("untaken"), 3_000L, mine = true, now = now)
         val late = FireRequest.LAPSE_S * 1_000L + 10_000L
         assertEquals(emptyList(), registry.pending(drones, late).map { it.request.id })
         val accepted: (String) -> RequestState? = { if (it == "elsewhere") RequestState.ACCEPTED else null }
@@ -224,6 +226,9 @@ class FiresRegistryTest {
         offered(drones)
         registry.hold(request(), 1_000L, mine = true, now = now)
         assertEquals(Verdict.ABSENT, registry.status(status(RequestState.RECEIVED, provider = GUNS), NONCE), "not offered")
+        offered(guns)
+        assertEquals(Verdict.ABSENT, registry.status(status(RequestState.RECEIVED, provider = GUNS), NONCE), "a request that names another")
+        assertEquals(RequestState.SENT, registry.held("r1")?.state)
         assertEquals(Verdict.ABSENT, registry.status(status(RequestState.RECEIVED, id = "nope"), NONCE), "not held")
         registry.withdraw(Withdraw(DRONES), NONCE)
         assertEquals(Verdict.ABSENT, registry.status(status(RequestState.RECEIVED), NONCE), "withdrawn")
@@ -266,6 +271,54 @@ class FiresRegistryTest {
         assertEquals(Verdict.RATE, registry.check(status(RequestState.ACCEPTED), NONCE))
         registry.commit(status(RequestState.DONE, id = "nope"))
         assertEquals(RequestState.RECEIVED, registry.held("r1")?.state, "a request not held moves nothing")
+    }
+
+    @Test
+    fun `a form call is answered once, by the call and the key it carried`() {
+        offered(drones, guns)
+        val call = registry.beginForm(DRONES, CALL)
+        assertEquals(FiresFormCall(CALL, DRONES, KEY, 1_000L), call)
+        assertEquals(call, registry.formCall(CALL))
+        val result = FiresFormResult(CALL, KEY, FiresForm())
+        assertEquals(Verdict.FORGED, registry.formResult(result.copy(key = OTHER)), "another key")
+        assertEquals(Verdict.FORGED, registry.formResult(result.copy(key = null)), "no key")
+        assertEquals(call, registry.formCall(CALL), "a forged result leaves the call open")
+        assertEquals(Verdict.ABSENT, registry.formResult(result.copy(call = CALL2)), "a call never issued")
+        now += FiresRegistry.FORM_MS
+        assertEquals(Verdict.TAKEN, registry.formResult(result), "within 500 ms")
+        assertNull(registry.formCall(CALL))
+        assertEquals(Verdict.ABSENT, registry.formResult(result), "once")
+    }
+
+    @Test
+    fun `a form result after 500 ms is dropped, and a later call ends the earlier one`() {
+        offered(drones)
+        registry.beginForm(DRONES, CALL)
+        now += FiresRegistry.FORM_MS + 1
+        val late = FiresFormResult(CALL, KEY, FiresForm())
+        assertEquals(Verdict.DROPPED, registry.formResult(late))
+        assertNull(registry.formCall(CALL), "a late result ends the call")
+        registry.beginForm(DRONES, CALL)
+        registry.beginForm(DRONES, CALL2)
+        assertNull(registry.formCall(CALL), "one call in flight for a plugin")
+        assertEquals(Verdict.ABSENT, registry.formResult(late), "an answer to an older call is ignored")
+        assertEquals(Verdict.TAKEN, registry.formResult(late.copy(call = CALL2)))
+    }
+
+    @Test
+    fun `a form call is only for a live plugin and a token, and ends with the plugin's withdrawal or new key`() {
+        assertNull(registry.beginForm(DRONES, CALL), "not offered")
+        offered(drones, guns)
+        assertNull(registry.beginForm(DRONES, "not a token"))
+        assertNull(registry.formCall("not a token"))
+        registry.beginForm(DRONES, CALL)
+        registry.beginForm(GUNS, CALL2)
+        registry.withdraw(Withdraw(DRONES), NONCE)
+        assertNull(registry.formCall(CALL), "withdrawn")
+        assertNull(registry.beginForm(DRONES, CALL), "and no longer live")
+        assertEquals(Verdict.TAKEN, registry.offer(guns.copy(key = OTHER), NONCE))
+        assertNull(registry.formCall(CALL2), "a plugin that restarted never saw it")
+        assertEquals(OTHER, registry.beginForm(GUNS, CALL2)?.key, "the next call carries the new key")
     }
 
     @Test

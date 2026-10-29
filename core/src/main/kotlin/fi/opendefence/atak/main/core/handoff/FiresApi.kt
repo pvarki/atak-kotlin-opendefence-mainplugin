@@ -1,38 +1,57 @@
 package fi.opendefence.atak.main.core.handoff
 
 import fi.opendefence.atak.main.core.config.ConfigText
-import fi.opendefence.atak.main.core.item.Effect
 import fi.opendefence.atak.main.core.item.NetText
-import fi.opendefence.atak.main.core.item.Priority
+import fi.opendefence.atak.main.core.item.Request
 import fi.opendefence.atak.main.core.item.RequestState
 import fi.opendefence.atak.main.core.item.isUid
+import fi.opendefence.atak.main.core.send.FireTarget
+import fi.opendefence.atak.main.core.symbol.Identity
 import java.util.Locale
 
 /**
- * A fires plugin's offer to take fire requests (`contract/IN-ATAK.md`, `P.FIRES_OFFER`): [label] is how the asker sees
- * the plugin, [effects] the effects it serves. [key] is the provider's token, which ODMain echoes in every
- * `P.FIRES_REQUEST`.
+ * A fires plugin's offer to take fire requests (`contract/IN-ATAK.md`, `P.FIRES_OFFER`): [label], and [labelFi] in
+ * Finnish, is its segment in the Request sheet's switch and its name on the asker's Inbox row, [accepts] the identities of
+ * the marks it takes and [areas] whether it takes drawn areas too. [key] is the provider's token, which ODMain echoes in
+ * every `P.FIRES_FORM` and `P.FIRES_REQUEST`.
  */
 data class FiresOffer(
     /** The provider's id, as in [Offer.provider]. */
     val provider: String,
+    /** A bar label, 1 to [FiresApi.MAX_LABEL] characters. */
     val label: String,
-    /** `uas`, `ind` or both: never [Effect.ANY], which is only what a request may ask. */
-    val effects: Set<Effect>,
+    val labelFi: String? = null,
+    /** The identities of the marks it takes. */
+    val accepts: Set<Identity>,
+    /** It also takes a drawn area (`areas=1`). */
+    val areas: Boolean = false,
     /** The in-ATAK API version the provider speaks. */
     val version: Int = HandoffApi.VERSION,
     val key: String,
 ) {
     init {
         require(Offer.isProvider(provider)) { "not a provider id" }
-        require(NetText.isText(label, FiresApi.MAX_LABEL)) { "not a text" }
-        require(effects.isNotEmpty() && Effect.ANY !in effects) { "uas, ind or both" }
+        require(BarApi.isLabel(label) && (labelFi == null || BarApi.isLabel(labelFi))) { "not a bar label" }
+        require(accepts.isNotEmpty()) { "takes no marks" }
         require(version in 1..HandoffApi.MAX_VERSION) { "not an API version" }
         require(HandoffApi.isToken(key)) { "not a key" }
     }
 
-    /** Whether it takes a request that wants [effect]: `any` goes to every plugin. */
-    fun serves(effect: Effect): Boolean = effect == Effect.ANY || effect in effects
+    /** Its label in ODMain's language: [labelFi] in Finnish when it has one, else [label]. */
+    fun labelIn(finnish: Boolean): String = labelFi?.takeIf { finnish } ?: label
+
+    /**
+     * Whether it takes an item of this [kind] whose [identity], as ODMain reads it, is given: a mark when its identity is
+     * one of [accepts]; an area only with [areas], and then when it has no identity or one of [accepts].
+     */
+    fun takes(
+        kind: FireTarget,
+        identity: Identity?,
+    ): Boolean =
+        when (kind) {
+            FireTarget.MARK -> identity != null && identity in accepts
+            FireTarget.AREA -> areas && (identity == null || identity in accepts)
+        }
 }
 
 /** What ODMain tells [offer]'s plugin of a request (`P.FIRES_REQUEST`); the optional parts are those ODMain knows. */
@@ -42,8 +61,8 @@ data class FiresDelivery(
     val id: String,
     /** The uid of the mark or the drawn area it is about. */
     val target: String,
-    val priority: Priority,
-    val effect: Effect,
+    /** The values chosen in the plugin's sheet, in the order of its choices; none when it showed none. */
+    val x: List<String> = emptyList(),
     /** When it was asked, epoch seconds. */
     val asked: Long,
     /** The asker's callsign, a text. */
@@ -62,23 +81,14 @@ data class FiresDelivery(
 ) {
     init {
         require(ConfigText.isId(id) && isUid(target) && asked >= 0) { "not a request" }
-        require(by == null || NetText.isText(by, FiresApi.MAX_LABEL)) { "not a callsign" }
+        require(Request.isValues(x)) { "not the values of a plugin's choices" }
+        require(by == null || NetText.isText(by, FiresApi.MAX_TEXT)) { "not a callsign" }
         require(unit == null || UnitApi.isUnit(unit)) { "not a unit" }
-        require(name == null || NetText.isText(name, FiresApi.MAX_LABEL)) { "not a name" }
+        require(name == null || NetText.isText(name, FiresApi.MAX_TEXT)) { "not a name" }
         require((lat == null) == (lon == null)) { "a point has both" }
         require(lat == null || lon == null || (lat in -90.0..90.0 && lon in -180.0..180.0)) { "not a point" }
     }
 }
-
-/** A plugin's `P.FIRES_ASK`: a request to make for the mark or area [target], as ODMain's own sheet makes one. */
-data class FiresAsk(
-    val provider: String,
-    /** The call's id, a token: the reply carries it. */
-    val id: String,
-    val target: String,
-    val priority: Priority,
-    val effect: Effect,
-)
 
 /** A plugin's `P.FIRES_STATUS`: where its users say the request [id] stands, in the plugin's own words. */
 data class FiresStatus(
@@ -94,58 +104,158 @@ data class FiresStatus(
     }
 }
 
-/** Why ODMain made no request for a `P.FIRES_ASK`. */
-enum class AskWhy(
-    internal val wire: String,
+/**
+ * ODMain's `P.FIRES_FORM` to the plugin [offer] holds: what the Request sheet asks it to fill the sheet with, for the item
+ * [snapshot] (a mark's point or an area's centre), [area] when it is a drawn area. [call] is a new token: the reply
+ * carries it.
+ */
+data class FiresFormAsk(
+    val offer: FiresOffer,
+    val call: String,
+    val snapshot: Snapshot,
+    val area: Boolean = false,
 ) {
-    /** No writable fires feed. */
-    FEED("feed"),
+    init {
+        require(HandoffApi.isToken(call)) { "not a call" }
+    }
+}
 
-    /** Not an item the target button takes on this map: a hostile or unknown point mark, or a drawn area. */
-    MARK("mark"),
+/** One option of a plugin's choice: its [value], a word, and its [label], a text of 1 to [FiresApi.MAX_CHOICE_LABEL] characters with no `,` or `:`. */
+data class FiresOption(
+    val value: String,
+    val label: String,
+) {
+    init {
+        require(Request.isValue(value)) { "not a value" }
+        require(FiresApi.isOptionLabel(label)) { "not an option's label" }
+    }
+}
+
+/**
+ * One choice a plugin's sheet shows: a row of 2 to [FiresApi.MAX_OPTIONS] [options] under its [label], the option at
+ * [first] chosen at first.
+ */
+data class FiresChoice(
+    val label: String,
+    val options: List<FiresOption>,
+    val first: Int = 0,
+) {
+    init {
+        require(FiresApi.isChoiceLabel(label)) { "not a choice's label" }
+        require(options.size in FiresApi.MIN_OPTIONS..FiresApi.MAX_OPTIONS) { "2 to 4 options" }
+        require(options.map { it.value }.toSet().size == options.size) { "a value once" }
+        require(first in options.indices) { "no such option" }
+    }
+}
+
+/**
+ * What a plugin's sheet shows under the switch, from its `P.FIRES_FORM.result`: up to [FiresApi.MAX_CHOICES] [choices], a
+ * [line] of its own, and whether Send is on; with it off, [why] shows in Send's place.
+ */
+data class FiresForm(
+    val choices: List<FiresChoice> = emptyList(),
+    val line: String? = null,
+    val send: Boolean = true,
+    val why: String? = null,
+) {
+    init {
+        require(choices.size <= FiresApi.MAX_CHOICES) { "at most 3 choices" }
+        require(line == null || NetText.isText(line, FiresApi.MAX_LINE)) { "not a line" }
+        require(why == null || NetText.isText(why, FiresApi.MAX_LINE)) { "not a reason" }
+        require(send || why != null) { "Send off says why" }
+    }
+
+    /** The values of the options at [picked] (one index per choice) in the order of the choices: what a request's `x` carries. */
+    fun values(picked: List<Int>): List<String> = chosen(picked).map { it.value }
+
+    /** The labels of the options at [picked], as [values] orders them: a request's remarks. */
+    fun labels(picked: List<Int>): List<String> = chosen(picked).map { it.label }
+
+    private fun chosen(picked: List<Int>): List<FiresOption> {
+        require(picked.size == choices.size && picked.indices.all { picked[it] in choices[it].options.indices }) { "no such option" }
+        return choices.mapIndexed { i, choice -> choice.options[picked[i]] }
+    }
+}
+
+/** A plugin's `P.FIRES_FORM.result` for the [call] ODMain issued, with the [key] it echoes: null when it carries none. */
+data class FiresFormResult(
+    val call: String,
+    val key: String?,
+    val form: FiresForm,
+) {
+    init {
+        require(HandoffApi.isToken(call)) { "not a call" }
+    }
 }
 
 /**
  * The fires messages of the in-ATAK API (`contract/IN-ATAK.md`, Fires), as plain extras maps, decoded as [HandoffApi]
  * decodes the hand-off's: only the listed keys, each a plain short value; a missing or malformed one rejects the whole
- * message with null, and any other key is ignored. The echoed `nonce` passes on as it came, for [FiresRegistry] to
- * refuse as forged. Every map ODMain emits is checked against the contract's grammars first, and holds at most
- * [HandoffApi.MAX_EXTRAS] extras. Decoding never throws.
+ * message with null, and any other key is ignored. The echoed `nonce` and `key` pass on as they came, for
+ * [FiresRegistry] to refuse as forged. Every map ODMain emits is checked against the contract's grammars first, and holds
+ * at most [HandoffApi.MAX_EXTRAS] extras. Decoding never throws.
  */
 object FiresApi {
     const val OFFER = HandoffApi.PREFIX + "FIRES_OFFER"
+    const val FORM = HandoffApi.PREFIX + "FIRES_FORM"
+    const val FORM_RESULT = "$FORM.result"
     const val REQUEST = HandoffApi.PREFIX + "FIRES_REQUEST"
-    const val ASK = HandoffApi.PREFIX + "FIRES_ASK"
-    const val ASK_RESULT = "$ASK.result"
     const val STATUS = HandoffApi.PREFIX + "FIRES_STATUS"
     const val WITHDRAW = HandoffApi.PREFIX + "FIRES_WITHDRAW"
 
-    /** A plugin's label and an asker's callsign or a mark's name: texts of 1 to 24 characters. */
-    const val MAX_LABEL = 24
+    /** A plugin's label: a bar label of 1 to 12 characters. */
+    const val MAX_LABEL = BarApi.MAX_LABEL
 
-    /** A status's line: a text of 1 to 48 characters. */
+    /** An asker's callsign or a mark's name: texts of 1 to 24 characters. */
+    const val MAX_TEXT = 24
+
+    /** A status's or a form's line, and the reason Send is off: a text of 1 to 48 characters. */
     const val MAX_LINE = 48
 
+    /** A choice's or an option's label: a text of 1 to 16 characters. */
+    const val MAX_CHOICE_LABEL = 16
+
+    /** At most this many choices, each a row of options. */
+    const val MAX_CHOICES = 3
+
+    /** A choice has 2 to 4 options. */
+    const val MIN_OPTIONS = 2
+    const val MAX_OPTIONS = 4
+
     /** The extras `:app` copies from each message ODMain receives. */
-    val OFFER_KEYS = setOf("v", "provider", "label", "effects", "nonce", "key")
-    val ASK_KEYS = setOf("v", "provider", "nonce", "id", "t", "p", "e")
+    val OFFER_KEYS = setOf("v", "provider", "label", "label_fi", "ids", "areas", "nonce", "key")
+    val FORM_RESULT_KEYS =
+        setOf("v", "call", "key", "f1", "f1.opts", "f2", "f2.opts", "f3", "f3.opts", "line", "send", "why")
     val STATUS_KEYS = setOf("v", "provider", "nonce", "id", "s", "line")
     val WITHDRAW_KEYS = setOf("v", "provider", "nonce")
 
     private const val SEPARATOR = ","
+    private const val VALUE_SEPARATOR = ":"
+    private const val DEFAULT = '*'
     private val STATES = listOf(RequestState.RECEIVED, RequestState.ACCEPTED, RequestState.REJECTED, RequestState.DONE)
-    private val SERVED = listOf(Effect.UAS, Effect.IND)
+
+    /** Whether [text] is a choice's label: a text of 1 to [MAX_CHOICE_LABEL] characters. */
+    fun isChoiceLabel(text: String): Boolean = NetText.isText(text, MAX_CHOICE_LABEL)
+
+    /** Whether [text] is an option's label: a choice's label with no `,` or `:`, which the options' wire separates by. */
+    fun isOptionLabel(text: String): Boolean = isChoiceLabel(text) && SEPARATOR !in text && VALUE_SEPARATOR !in text
 
     /** The offer and the nonce it echoes; a missing or wrong nonce is the registry's to refuse, as forged. */
     fun decodeOffer(extras: Map<String, String>): Echoed<FiresOffer>? {
         val version = HandoffApi.wellFormed(extras, OFFER_KEYS) ?: return null
         val provider = extras["provider"] ?: return null
         val label = extras["label"] ?: return null
-        val effects = extras["effects"]?.let(::decodeEffects) ?: return null
+        val accepts = extras["ids"]?.let(HandoffApi::identities) ?: return null
+        val areas =
+            when (extras["areas"]) {
+                null -> false
+                "1" -> true
+                else -> return null
+            }
         val key = extras["key"] ?: return null
         // The offer checks itself; here a refusal is a malformed message.
         return try {
-            Echoed(FiresOffer(provider, label, effects, version, key), extras["nonce"])
+            Echoed(FiresOffer(provider, label, extras["label_fi"], accepts, areas, version, key), extras["nonce"])
         } catch (e: IllegalArgumentException) {
             null
         }
@@ -157,14 +267,94 @@ object FiresApi {
         nonce: String,
     ): Map<String, String> {
         require(HandoffApi.isToken(nonce)) { "not a nonce" }
-        return mapOf(
-            "v" to "${offer.version}",
-            "provider" to offer.provider,
-            "label" to offer.label,
-            "effects" to SERVED.filter { it in offer.effects }.joinToString(SEPARATOR) { it.wire },
-            "nonce" to nonce,
-            "key" to offer.key,
-        )
+        return buildMap {
+            put("v", "${offer.version}")
+            put("provider", offer.provider)
+            put("label", offer.label)
+            offer.labelFi?.let { put("label_fi", it) }
+            put("ids", HandoffApi.ids(offer.accepts))
+            if (offer.areas) put("areas", "1")
+            put("nonce", nonce)
+            put("key", offer.key)
+        }
+    }
+
+    /**
+     * ODMain's FIRES_FORM to the plugin that [FiresFormAsk.offer] holds: its provider and key, the new call, and the item as
+     * the hand-off carries it.
+     */
+    fun encode(ask: FiresFormAsk): Map<String, String> {
+        val item = ask.snapshot
+        val map =
+            buildMap {
+                put("v", "${ask.offer.version}")
+                put("provider", ask.offer.provider)
+                put("key", ask.offer.key)
+                put("call", ask.call)
+                put("uid", item.uid)
+                put("type", item.type)
+                item.name?.let { put("name", it) }
+                put("lat", decimal(item.lat))
+                put("lon", decimal(item.lon))
+                if (ask.area) put("g", "area")
+                put("own", if (item.own) "1" else "0")
+            }
+        require(map.size <= HandoffApi.MAX_EXTRAS && map.values.all { it.length <= HandoffApi.MAX_VALUE }) { "too much for a message" }
+        return map
+    }
+
+    /**
+     * The form result and the call and key it echoes, or null unless every listed extra is well formed: `v` one ODMain
+     * speaks, `call` a token; `f1` to `f3` each with its `.opts`, without a gap; 2 to 4 options, comma-separated
+     * `value:label`, each value a word once, at most one starting with `*`, the one chosen first, else the first;
+     * `line` a text of 1 to 48 characters; `send` `on`, or `off` with `why`, a text of 1 to 48 characters. A missing or
+     * wrong `key` is the registry's to refuse, as forged.
+     */
+    fun decodeFormResult(extras: Map<String, String>): FiresFormResult? {
+        speaks(extras, FORM_RESULT_KEYS) ?: return null
+        val call = extras["call"]?.takeIf(HandoffApi::isToken) ?: return null
+        val choices = mutableListOf<FiresChoice>()
+        var gap = false
+        for (i in 1..MAX_CHOICES) {
+            val label = extras["f$i"]
+            val options = extras["f$i.opts"]
+            if (label == null && options == null) {
+                gap = true
+                continue
+            }
+            if (gap || label == null || options == null) return null
+            choices += choice(label, options) ?: return null
+        }
+        val line = extras["line"]?.let { text -> text.takeIf { NetText.isText(it, MAX_LINE) } ?: return null }
+        val why = extras["why"]?.let { text -> text.takeIf { NetText.isText(it, MAX_LINE) } ?: return null }
+        val send =
+            when (extras["send"]) {
+                "on" -> true
+                "off" -> false
+                else -> return null
+            }
+        if (!send && why == null) return null
+        return FiresFormResult(call, extras["key"], FiresForm(choices, line, send, why))
+    }
+
+    /** A plugin's FIRES_FORM.result, echoing the call's key. */
+    fun encode(result: FiresFormResult): Map<String, String> {
+        val form = result.form
+        val map =
+            buildMap {
+                put("v", "${HandoffApi.VERSION}")
+                put("call", result.call)
+                result.key?.let { put("key", it) }
+                form.choices.forEachIndexed { i, choice ->
+                    put("f${i + 1}", choice.label)
+                    put("f${i + 1}.opts", encodeOptions(choice))
+                }
+                form.line?.let { put("line", it) }
+                put("send", if (form.send) "on" else "off")
+                if (!form.send) form.why?.let { put("why", it) }
+            }
+        require(map.size <= HandoffApi.MAX_EXTRAS && map.values.all { it.length <= HandoffApi.MAX_VALUE }) { "too much for a message" }
+        return map
     }
 
     /** ODMain's FIRES_REQUEST to the plugin that [FiresDelivery.offer] holds: its provider and key, the request, what is known. */
@@ -177,8 +367,7 @@ object FiresApi {
                 put("id", delivery.id)
                 put("t", delivery.target)
                 if (delivery.area) put("g", "area")
-                put("p", delivery.priority.wire)
-                put("e", delivery.effect.wire)
+                if (delivery.x.isNotEmpty()) put("x", delivery.x.joinToString(SEPARATOR))
                 put("ts", "${delivery.asked}")
                 delivery.by?.let { put("by", it) }
                 delivery.unit?.let { put("u", it) }
@@ -189,52 +378,6 @@ object FiresApi {
             }
         require(map.size <= HandoffApi.MAX_EXTRAS && map.values.all { it.length <= HandoffApi.MAX_VALUE }) { "too much for a message" }
         return map
-    }
-
-    /** The ask and the nonce it echoes, or null unless `id` is a token, `t` a uid and `p` and `e` words, with `v` one ODMain speaks. */
-    fun decodeAsk(extras: Map<String, String>): Echoed<FiresAsk>? {
-        speaks(extras, ASK_KEYS) ?: return null
-        val provider = extras["provider"]?.takeIf(Offer::isProvider) ?: return null
-        val id = extras["id"]?.takeIf(HandoffApi::isToken) ?: return null
-        val target = extras["t"]?.takeIf(::isUid) ?: return null
-        val priority = Priority.entries.firstOrNull { it.wire == extras["p"] } ?: return null
-        val effect = Effect.entries.firstOrNull { it.wire == extras["e"] } ?: return null
-        return Echoed(FiresAsk(provider, id, target, priority, effect), extras["nonce"])
-    }
-
-    /** A plugin's FIRES_ASK, echoing the [nonce] of the reply to its own PING. */
-    fun encode(
-        ask: FiresAsk,
-        nonce: String,
-    ): Map<String, String> {
-        require(HandoffApi.isToken(nonce) && HandoffApi.isToken(ask.id) && isUid(ask.target)) { "not a nonce, an id and a uid" }
-        return mapOf(
-            "v" to "${HandoffApi.VERSION}",
-            "provider" to ask.provider,
-            "nonce" to nonce,
-            "id" to ask.id,
-            "t" to ask.target,
-            "p" to ask.priority.wire,
-            "e" to ask.effect.wire,
-        )
-    }
-
-    /** ODMain's reply to the FIRES_ASK [id] that made the request [req]. */
-    fun askSent(
-        id: String,
-        req: String,
-    ): Map<String, String> {
-        require(HandoffApi.isToken(id) && ConfigText.isId(req)) { "not an id and a request" }
-        return mapOf("v" to "${HandoffApi.VERSION}", "id" to id, "state" to "sent", "req" to req)
-    }
-
-    /** ODMain's reply to the FIRES_ASK [id] that made no request, and [why]. */
-    fun askRefused(
-        id: String,
-        why: AskWhy,
-    ): Map<String, String> {
-        require(HandoffApi.isToken(id)) { "not an id" }
-        return mapOf("v" to "${HandoffApi.VERSION}", "id" to id, "state" to "refused", "why" to why.wire)
     }
 
     /** The status and the nonce it echoes, or null unless `id` is a request id, `s` a state but snt and `line` a text of 1 to 48. */
@@ -283,11 +426,37 @@ object FiresApi {
         return mapOf("v" to "${HandoffApi.VERSION}", "provider" to provider, "nonce" to nonce)
     }
 
-    // The effects a plugin serves: `uas`, `ind` or both, each once, in either order.
-    private fun decodeEffects(text: String): Set<Effect>? {
-        val effects = text.split(SEPARATOR).map { word -> SERVED.firstOrNull { it.wire == word } ?: return null }
-        return effects.toSet().takeIf { it.size == effects.size }
+    // A choice: its label and its options as the wire writes them, or null.
+    private fun choice(
+        label: String,
+        text: String,
+    ): FiresChoice? {
+        if (!isChoiceLabel(label)) return null
+        var first = -1
+        val parts = text.split(SEPARATOR)
+        val options =
+            parts.mapIndexed { i, part ->
+                val chosen = part.startsWith(DEFAULT)
+                if (chosen && first >= 0) return null
+                if (chosen) first = i
+                val pair = part.removePrefix(DEFAULT.toString()).split(VALUE_SEPARATOR)
+                if (pair.size != 2 || !Request.isValue(pair[0]) || !isOptionLabel(pair[1])) return null
+                FiresOption(pair[0], pair[1])
+            }
+        // The choice checks itself: 2 to 4 options, each value once.
+        return try {
+            FiresChoice(label, options, maxOf(first, 0))
+        } catch (e: IllegalArgumentException) {
+            null
+        }
     }
+
+    // [choice]'s options as the wire writes them: `value:label` joined by commas, a `*` before the one chosen first unless it is the first.
+    private fun encodeOptions(choice: FiresChoice): String =
+        choice.options
+            .mapIndexed { i, option ->
+                (if (i == choice.first && i != 0) DEFAULT.toString() else "") + option.value + VALUE_SEPARATOR + option.label
+            }.joinToString(SEPARATOR)
 
     // The version of a message that has all its listed values plain and short, if ODMain speaks it.
     private fun speaks(
