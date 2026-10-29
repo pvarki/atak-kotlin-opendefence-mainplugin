@@ -66,6 +66,8 @@ What ODMain does, and what is planned. The [Overview](00-overview.md#words-used-
   - your unit's usual target;
   - an ATAK role, such as HQ or Medic;
   - a family plugin, such as ODMatrix's Chat… row.
+- **Request fires** in Send to… on a hostile or unknown point mark, anyone's: pick a priority and the effect wanted,
+  and ODMain sends the request to the `FIRES` feed, where a family plugin reads it. The row is muted without that feed.
 - **Hand to** entries for a mark, in Send to… and on the Inbox's card, for family plugins that act on marks of that
   identity, such as fires on enemy marks.
 - **Units for family plugins:** a family plugin can ask ODMain about the units of its ORBAT and have the user pick one.

@@ -222,6 +222,26 @@ and symbol, the units above it, this device's My unit, and the user's pick in OD
 `u` that marks carry. ODMain answers at most 50 questions a second and never sends the ORBAT. The extras, replies and
 rules are in [`contract/IN-ATAK.md`](../contract/IN-ATAK.md#units); its fixtures are `UnitApiTest`.
 
+### Requests
+
+ODMain's Request fires puts a request on the map as a point of its own, uid `odmain-req-<id>`, and keeps what its
+`<__odmain k="req">` detail says on that item, which a plugin reads with `getMetaString` and never from the XML. The
+request's point is not a mark: it has no Inbox row, alert or label line of ODMain's. The wire is in
+[`contract/README.md`](../contract/README.md#request-fires).
+
+| Key                 | Value                                                                           |
+| ------------------- | ------------------------------------------------------------------------------- |
+| `odmain.req.k`      | `req`: set only on a request's item                                             |
+| `odmain.req.id`     | the request id, `[A-Za-z0-9._-]{1,32}`                                          |
+| `odmain.req.r`      | the topic, `fires`                                                              |
+| `odmain.req.t`      | the uid of the mark it is about                                                 |
+| `odmain.req.p`      | the priority: `high`, `normal` or `low`                                         |
+| `odmain.req.e`      | the effect wanted: `any`, `uas` (a drone) or `ind` (indirect fires)             |
+| `odmain.req.ts`     | when it was asked, epoch seconds; absent when the copy's was outside its window |
+| `odmain.local.sent` | this copy's CoT time, epoch milliseconds                                        |
+
+Only a well-formed request is kept; a malformed one is dropped whole and counted in ODMain's AUDIT log.
+
 ## What ODMain shows, and when
 
 - **Hand to entry:** in Send to… and on the Inbox's card, for a point mark with a valid uid that is not the user's own
