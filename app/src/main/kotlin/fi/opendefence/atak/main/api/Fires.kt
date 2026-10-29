@@ -1,0 +1,298 @@
+package fi.opendefence.atak.main.api
+
+import com.atakmap.android.cot.CotMapComponent
+import com.atakmap.android.maps.MapView
+import com.atakmap.android.maps.PointMapItem
+import com.atakmap.coremap.cot.event.CotDetail
+import com.atakmap.coremap.cot.event.CotEvent
+import com.atakmap.coremap.cot.event.CotPoint
+import com.atakmap.coremap.maps.time.CoordinatedTime
+import fi.opendefence.atak.main.core.PluginLog
+import fi.opendefence.atak.main.core.handoff.AskWhy
+import fi.opendefence.atak.main.core.handoff.FiresApi
+import fi.opendefence.atak.main.core.handoff.FiresAsk
+import fi.opendefence.atak.main.core.handoff.FiresDelivery
+import fi.opendefence.atak.main.core.handoff.FiresHeld
+import fi.opendefence.atak.main.core.handoff.FiresOffer
+import fi.opendefence.atak.main.core.handoff.FiresRegistry
+import fi.opendefence.atak.main.core.handoff.FiresStatus
+import fi.opendefence.atak.main.core.handoff.UnitApi
+import fi.opendefence.atak.main.core.handoff.Verdict
+import fi.opendefence.atak.main.core.handoff.Withdraw
+import fi.opendefence.atak.main.core.inbox.Display
+import fi.opendefence.atak.main.core.item.Answer
+import fi.opendefence.atak.main.core.item.NetText
+import fi.opendefence.atak.main.core.item.OdmainDetail
+import fi.opendefence.atak.main.core.item.Request
+import fi.opendefence.atak.main.core.item.titleOf
+import fi.opendefence.atak.main.core.send.FireAnswer
+import fi.opendefence.atak.main.core.send.FireRequest
+import fi.opendefence.atak.main.core.send.OwnRequests
+import fi.opendefence.atak.main.marker.MarkerEngine
+import fi.opendefence.atak.main.send.Asked
+import fi.opendefence.atak.main.send.DataSyncFeeds
+import fi.opendefence.atak.main.send.FireRequests
+
+/**
+ * ODMain's end of the fires API (`contract/IN-ATAK.md`, Fires): the plugins that take fire requests, the requests they
+ * are told of, what they ask for and how they say each is going. Registers the offers, sends each live plugin whose
+ * effects take it every request that reaches this device, makes a request when a plugin asks for one, and turns a
+ * plugin's status into the answer on the fires feed, shown at once to the asker when this device asked. A plugin's line
+ * goes nowhere but into the answer. Counts only at AUDIT: never a token, an id, a uid, a name, a line or a position. On
+ * the map's thread, but for [requestArrived] and [answerArrived], which the CoT detail handler calls off it.
+ */
+internal class Fires(
+    private val registry: FiresRegistry,
+    /** The requests this device made, and how each is going. */
+    private val own: OwnRequests,
+    private val engine: MarkerEngine,
+    private val refusals: Refusals,
+    private val log: PluginLog,
+) {
+    /** What is known of a request's sender and point, each the sender's word, and checked before a plugin sees it. */
+    class Facts(
+        val by: String?,
+        val unit: String?,
+        val lat: Double?,
+        val lon: Double?,
+    )
+
+    /** Makes the requests a plugin asks for, as ODMain's own sheet makes them; wired by the composition root. */
+    var requests: FireRequests? = null
+
+    /** Tells that the Inbox's rows of this device's own requests changed: the request just made, the request just answered. */
+    var onOwn: ((fresh: String?, answered: String?) -> Unit)? = null
+
+    // What came with each request held, for a plugin that offers anew; as many as the registry holds requests.
+    private val facts = LinkedHashMap<String, Facts>()
+    private var answered = 0
+
+    /**
+     * Takes a plugin's FIRES_OFFER; a plugin that is new here, or offers with a new key, is sent every request held that
+     * is still open and that it takes: not lapsed, and not ended in `rej` or `don`, by this device's plugins or, for a
+     * request this device asked, by the answers from other devices, whose `acc` also keeps it from lapsing.
+     */
+    fun offer(
+        offer: FiresOffer,
+        nonce: String?,
+    ): Verdict {
+        val before = registry.providers.firstOrNull { it.provider == offer.provider }
+        val verdict = registry.offer(offer, nonce)
+        if (verdict == Verdict.TAKEN &&
+            before != offer
+        ) {
+            registry.pending(offer, System.currentTimeMillis()) { own[it]?.latest?.state }.forEach { send(offer, it) }
+        }
+        return verdict
+    }
+
+    fun withdraw(
+        withdraw: Withdraw,
+        nonce: String?,
+    ): Verdict = registry.withdraw(withdraw, nonce)
+
+    /**
+     * A plugin asks for fires on a mark: made as ODMain's own sheet makes it, and answered on `P.FIRES_ASK.result`. ODMain
+     * takes at most 10 FIRES_ASK a minute from one plugin ([FiresRegistry.ask]) and drops the rest, counted, with no result.
+     */
+    fun ask(
+        ask: FiresAsk,
+        nonce: String?,
+    ): Verdict {
+        val verdict = registry.ask(ask.provider, nonce)
+        if (verdict != Verdict.TAKEN) return verdict
+        val reply =
+            when (val asked = requests?.ask(ask.target, ask.priority, ask.effect)) {
+                is Asked.Sent -> FiresApi.askSent(ask.id, asked.id)
+                is Asked.Refused -> FiresApi.askRefused(ask.id, asked.why)
+                null -> FiresApi.askRefused(ask.id, AskWhy.FEED)
+            }
+        broadcast(FiresApi.ASK_RESULT, reply)
+        return verdict
+    }
+
+    /**
+     * A plugin says where a request stands: if the registry would take it, the answer goes on the fires feed and, when
+     * this device asked, is applied to its request at once; only then does the registry move the request on, so a status
+     * that went nowhere can be sent again.
+     */
+    fun status(
+        status: FiresStatus,
+        nonce: String?,
+    ): Verdict {
+        val verdict = registry.check(status, nonce)
+        if (verdict == Verdict.TAKEN && answer(status)) registry.commit(status)
+        return verdict
+    }
+
+    /**
+     * A request that reached this device: made here, or arrived from the fires feed. Every live plugin whose effects take
+     * it is sent it once; one held already and one of another topic are not.
+     */
+    fun deliver(
+        request: Request,
+        facts: Facts,
+    ) {
+        if (request.topic.token != FireRequest.TOPIC) return
+        val now = System.currentTimeMillis()
+        val asked = request.asked?.times(MS_PER_S) ?: now
+        val mine = own.has(request.id)
+        if (!registry.hold(request, asked, mine, now)) return
+        remember(request.id, facts)
+        val held = registry.held(request.id) ?: return
+        registry.providersFor(request.effect).forEach { send(it, held) }
+    }
+
+    /** The CoT detail handler read a request, off the map's thread: it is handed to the plugins on the map's. */
+    fun requestArrived(
+        request: Request,
+        facts: Facts,
+    ) = onMap { deliver(request, facts) }
+
+    /**
+     * The CoT detail handler read an answer, off the map's thread, made at [at], epoch milliseconds: applied on the map's,
+     * to the request this device made, if it is one and the answer is a legal next state of it.
+     */
+    fun answerArrived(
+        answer: Answer,
+        at: Long,
+    ) = onMap { if (own.apply(answer, at)) onOwn?.invoke(null, answer.requestId) }
+
+    /** This device made the request [id]: a new row of the Inbox's Sent. */
+    fun asked(id: String) {
+        onOwn?.invoke(id, null)
+    }
+
+    // Sends [held] to [offer]'s plugin, with what ODMain knows of it.
+    private fun send(
+        offer: FiresOffer,
+        held: FiresHeld,
+    ) {
+        val request = held.request
+        val known = facts[request.id]
+        val name =
+            engine
+                .find(request.target)
+                ?.title
+                ?.let {
+                    Display.label(titleOf(it))
+                }?.let { NetText.shown(Display.ellipsised(it, MAX_TEXT), MAX_TEXT) }
+        val lat = known?.lat
+        val lon = known?.lon
+        val placed = lat != null && lon != null && Math.abs(lat) <= MAX_LAT && Math.abs(lon) <= MAX_LON
+        val delivery =
+            try {
+                FiresDelivery(
+                    offer,
+                    request.id,
+                    request.target,
+                    request.priority,
+                    request.effect,
+                    request.asked ?: (held.asked / MS_PER_S),
+                    by = NetText.shown(known?.by, MAX_TEXT),
+                    unit = known?.unit?.takeIf(UnitApi::isUnit),
+                    name = name,
+                    lat = lat.takeIf { placed },
+                    lon = lon.takeIf { placed },
+                    mine = held.mine,
+                )
+            } catch (_: IllegalArgumentException) {
+                return refusals.note("fires requests a plugin cannot be sent")
+            }
+        broadcast(FiresApi.REQUEST, FiresApi.encode(delivery))
+    }
+
+    // The answer to the status the registry would take: on the feed through Data Sync, and on the asker's own row. True
+    // once it went out; false, with nothing changed, when it could not.
+    private fun answer(status: FiresStatus): Boolean {
+        val held = registry.held(status.id) ?: return false
+        val label = registry.providers.firstOrNull { it.provider == status.provider }?.label ?: return false
+        val answer = Answer(status.id, status.state, status.line, label)
+        val now = CoordinatedTime()
+        val item = engine.find(FireRequest.uid(status.id)) as? PointMapItem
+        // The request's own point only: what its event said, else its item; never this phone's or a mark's.
+        val known = facts[status.id]?.takeIf { it.lat != null && it.lon != null }
+        val lat = known?.lat ?: item?.point?.latitude
+        val lon = known?.lon ?: item?.point?.longitude
+        if (lat == null || lon == null || Math.abs(lat) > MAX_LAT || Math.abs(lon) > MAX_LON) {
+            refusals.note("answers with no point")
+            return false
+        }
+        val name = engine.find(held.request.target)?.title ?: own[status.id]?.name.orEmpty()
+        if (!send(answer, name, lat, lon, item?.point?.altitude ?: Double.NaN, now)) return false
+        // The asker sees it at once, with the time the answer carries, so the same answer coming back from the feed is no news.
+        if (own.apply(answer, now.milliseconds)) onOwn?.invoke(null, status.id)
+        return true
+    }
+
+    // The answer as an event of its own: on this map, so Data Sync can read it, then to the feed.
+    private fun send(
+        answer: Answer,
+        name: String,
+        lat: Double,
+        lon: Double,
+        altitude: Double,
+        now: CoordinatedTime,
+    ): Boolean {
+        val feed =
+            requests?.feed() ?: run {
+                refusals.note("answers with no fires feed")
+                return false
+            }
+        val uid = FireAnswer.uid(answer.requestId, MapView.getDeviceUid())
+        val detail =
+            CotDetail("detail").apply {
+                addChild(CotDetail("contact").apply { setAttribute("callsign", FireAnswer.title(name, answer.state)) })
+                addChild(CotDetail(OdmainDetail.NAME).apply { OdmainDetail.encode(answer).forEach { (k, v) -> setAttribute(k, v) } })
+                addChild(CotDetail("archive")) // ATAK keeps archived items across restarts
+                addChild(engine.author(now))
+                addChild(CotDetail("remarks").apply { setInnerText(answer.line) })
+            }
+        val event =
+            CotEvent().apply {
+                this.uid = uid
+                type = TYPE
+                how = HOW
+                time = now
+                start = now
+                stale = CoordinatedTime(now.milliseconds + FireAnswer.STALE_S * MS_PER_S)
+                setPoint(CotPoint(lat, lon, altitude.takeIf { it.isFinite() } ?: CotPoint.UNKNOWN, CotPoint.UNKNOWN, CotPoint.UNKNOWN))
+                setDetail(detail)
+            }
+        // The internal dispatch is synchronous, so the item is on the map now or not at all.
+        CotMapComponent.getInternalDispatcher().dispatch(event)
+        if (engine.find(uid) == null) {
+            log.audit("an answer never reached the map")
+            return false
+        }
+        DataSyncFeeds.send(feed, listOf(uid))
+        answered++
+        log.audit("answered fire requests: $answered this run")
+        return true
+    }
+
+    private fun remember(
+        id: String,
+        known: Facts,
+    ) {
+        facts[id] = known
+        while (facts.size > FiresRegistry.MAX_HELD) facts.remove(facts.keys.first())
+    }
+
+    private fun onMap(block: () -> Unit) {
+        MapView.getMapView()?.post(
+            object : Runnable {
+                override fun run() = block()
+            },
+        )
+    }
+
+    private companion object {
+        const val MS_PER_S = 1_000L
+        const val MAX_TEXT = 24
+        const val TYPE = "b-m-p-s-m"
+        const val HOW = "h-e"
+        const val MAX_LAT = 90.0
+        const val MAX_LON = 180.0
+    }
+}

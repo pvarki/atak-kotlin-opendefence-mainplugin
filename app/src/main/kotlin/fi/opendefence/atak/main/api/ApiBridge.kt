@@ -11,6 +11,7 @@ import fi.opendefence.atak.main.core.handoff.BarApi
 import fi.opendefence.atak.main.core.handoff.BarRegistry
 import fi.opendefence.atak.main.core.handoff.Call
 import fi.opendefence.atak.main.core.handoff.CallState
+import fi.opendefence.atak.main.core.handoff.FiresApi
 import fi.opendefence.atak.main.core.handoff.HandoffApi
 import fi.opendefence.atak.main.core.handoff.HandoffRegistry
 import fi.opendefence.atak.main.core.handoff.UnitApi
@@ -26,7 +27,7 @@ import java.util.UUID
  * content. Any app on the device can put a message on this bus, so an OFFER, WITHDRAW or thumb bar message without this
  * start's nonce, or a result without its call's key, counts as forged. A bar offer held for its icon's picture is
  * looked at again when [BarRegistry.nextLook] says, sending nothing. Questions about units are answered from [units], at
- * most 50 a second in all.
+ * most 50 a second in all. The fires plugins' messages, with the same nonce, go to [fires].
  */
 internal class ApiBridge(
     private val registry: HandoffRegistry,
@@ -34,6 +35,8 @@ internal class ApiBridge(
     private val bar: BarRegistry,
     /** ODMain's answers about its ORBAT, and its unit picker. */
     private val units: Units,
+    /** The fires plugins and the requests they take, with the same nonce as [registry]. */
+    private val fires: Fires,
     /** This start's nonce, the one [registry] and [bar] hold: a UNIT_PICK must echo it. */
     private val nonce: String,
     /** ODMain's own version, for PING. */
@@ -98,6 +101,10 @@ internal class ApiBridge(
                 addAction(BarApi.OFFER, "A family plugin offers a thumb bar button")
                 addAction(BarApi.WITHDRAW, "A family plugin takes back its thumb bar buttons")
                 addAction(BarApi.BADGE, "A family plugin sets its thumb bar button's count")
+                addAction(FiresApi.OFFER, "A fires plugin offers to take fire requests")
+                addAction(FiresApi.WITHDRAW, "A fires plugin takes no more fire requests")
+                addAction(FiresApi.ASK, "A fires plugin asks for fires on a mark")
+                addAction(FiresApi.STATUS, "A fires plugin says where a fire request stands")
                 addAction(UnitApi.UNIT, "A plugin asks about a unit of the ORBAT")
                 addAction(UnitApi.PICK, "A family plugin asks the user to pick a unit")
             }
@@ -168,6 +175,35 @@ internal class ApiBridge(
 
             else -> {
                 bar(intent)
+                fires(intent)
+            }
+        }
+    }
+
+    // The fires plugins' messages, with the hand-off's nonce.
+    private fun fires(intent: Intent) {
+        when (intent.action) {
+            FiresApi.OFFER -> {
+                val (offer, nonce) = FiresApi.decodeOffer(extras(intent, FiresApi.OFFER_KEYS)) ?: return dropped("malformed fires offers")
+                refused(fires.offer(offer, nonce), "fires offers")
+            }
+
+            FiresApi.WITHDRAW -> {
+                val (withdraw, nonce) =
+                    FiresApi.decodeWithdraw(extras(intent, FiresApi.WITHDRAW_KEYS)) ?: return dropped("malformed fires withdrawals")
+                refused(fires.withdraw(withdraw, nonce), "fires withdrawals")
+            }
+
+            FiresApi.ASK -> {
+                val (ask, nonce) = FiresApi.decodeAsk(extras(intent, FiresApi.ASK_KEYS)) ?: return dropped("malformed fires asks")
+                refused(fires.ask(ask, nonce), "fires asks")
+            }
+
+            FiresApi.STATUS -> {
+                val (status, nonce) =
+                    FiresApi.decodeStatus(extras(intent, FiresApi.STATUS_KEYS))
+                        ?: return dropped("malformed fires statuses")
+                refused(fires.status(status, nonce), "fires statuses", absent = "for none held")
             }
         }
     }
@@ -200,9 +236,11 @@ internal class ApiBridge(
     }
 
     // A refusal of [what], e.g. `offers`. DROPPED: past a limit the registry reported once, or over its count of providers.
+    // ABSENT reads [absent]: the bar badge's words unless a fires status says its own.
     private fun refused(
         verdict: Verdict,
         what: String,
+        absent: String = "for no button",
     ) {
         val kind =
             when (verdict) {
@@ -215,7 +253,8 @@ internal class ApiBridge(
                 Verdict.CLAIMED -> "$what for a topic held"
                 Verdict.RESERVED -> "$what with a reserved name or icon"
                 Verdict.UNKNOWN -> "$what with an icon ATAK lacks"
-                Verdict.ABSENT -> "$what for no button"
+                Verdict.ABSENT -> "$what $absent"
+                Verdict.ILLEGAL -> "$what that are no legal next state"
             }
         refusals.note(kind)
     }

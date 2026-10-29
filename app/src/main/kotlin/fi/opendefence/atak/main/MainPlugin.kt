@@ -8,6 +8,7 @@ import fi.opendefence.atak.main.admin.AdminCheck
 import fi.opendefence.atak.main.admin.ConfigMenu
 import fi.opendefence.atak.main.admin.Publisher
 import fi.opendefence.atak.main.api.ApiBridge
+import fi.opendefence.atak.main.api.Fires
 import fi.opendefence.atak.main.api.Refusals
 import fi.opendefence.atak.main.api.Units
 import fi.opendefence.atak.main.api.newToken
@@ -24,8 +25,10 @@ import fi.opendefence.atak.main.core.Timings.Via
 import fi.opendefence.atak.main.core.handoff.BarRegistry
 import fi.opendefence.atak.main.core.handoff.Call
 import fi.opendefence.atak.main.core.handoff.CallState
+import fi.opendefence.atak.main.core.handoff.FiresRegistry
 import fi.opendefence.atak.main.core.handoff.HandoffRegistry
 import fi.opendefence.atak.main.core.send.FeedTags
+import fi.opendefence.atak.main.core.send.OwnRequests
 import fi.opendefence.atak.main.handoff.HandoffMenu
 import fi.opendefence.atak.main.handoff.Handoffs
 import fi.opendefence.atak.main.inbox.FeedsSheet
@@ -76,6 +79,9 @@ class MainPlugin(
     private val dimmer = MapDimmer()
     private val summaries = Summaries(context)
 
+    // The fire requests this device made, and how each is going: the Inbox's rows under Sent.
+    private val asks = OwnRequests()
+
     // Whether draw mode, the pen, the firing-area editor or an ODMain sheet has the screen.
     private val busy: () -> Boolean = { drawMode.active || pen.active || fire.active || engine.look.showing }
     private var tool: MarkerTool? = null
@@ -90,6 +96,7 @@ class MainPlugin(
     // What TAK's change notices last said about each item, and what Data Sync caught up: display hints, in memory only.
     private val tags = FeedTags()
     private var bridge: ApiBridge? = null
+    private var fires: Fires? = null
     private var refusals: Refusals? = null
     private var watcher: SightingWatcher? = null
     private var inbox: InboxTool? = null
@@ -132,7 +139,14 @@ class MainPlugin(
         cards.usual = sends::usual
         cards.sendUsual = { uids, row -> sends.send(uids, row, Via.FAVOURITE) }
         cards.retry = sends::retry
-        val sendTo = SendToSheet(context, engine, mine, sends, handoffs, FireRequests(engine, log))
+        // The fire requests this device made, and the fires plugins that take them (contract/IN-ATAK.md, Fires).
+        val fires = Fires(FiresRegistry({ SystemClock.elapsedRealtime() }, nonce), asks, engine, handoffs.refusals, log)
+        this.fires = fires
+        val requests = FireRequests(engine, settings, log, asks, fires)
+        fires.requests = requests
+        detailHandler.onRequest = fires::requestArrived
+        detailHandler.onAnswer = fires::answerArrived
+        val sendTo = SendToSheet(context, engine, mine, sends, handoffs, requests)
         cards.sendTo = sendTo::open
         // TAK's feed change notices, from a configured server only: they confirm my sends and tag what arrives.
         notices =
@@ -233,7 +247,7 @@ class MainPlugin(
         toolbarSlot = ToolbarSlot(items, InboxTool.IDENTIFIER, settings, log)
         dimmer.set(settings.dim())
         summaries.start(settings)
-        startHandoffs(handoffs, mine, cards, sendTo, units, nonce, (items + InboxTool.IDENTIFIER).toSet())
+        startHandoffs(handoffs, mine, cards, sendTo, units, fires, nonce, (items + InboxTool.IDENTIFIER).toSet())
         startInbox(settings, handoffs, reader, seen, feeds)
         toolbarSlot?.start() // once the Inbox is on the toolbar too
         startBar(settings, tool)
@@ -261,6 +275,7 @@ class MainPlugin(
         cards: CardDock,
         sendTo: SendToSheet,
         units: Units,
+        fires: Fires,
         nonce: String,
         ownItems: Set<String>,
     ) {
@@ -294,8 +309,17 @@ class MainPlugin(
             }) { BarProviders.knows(it) }
         barButtons = buttons
         bridge =
-            ApiBridge(handoffs.registry, buttons, units, nonce, context.getString(R.string.plugin_version), handoffs.refusals, events, log)
-                .also { it.start() }
+            ApiBridge(
+                handoffs.registry,
+                buttons,
+                units,
+                fires,
+                nonce,
+                context.getString(R.string.plugin_version),
+                handoffs.refusals,
+                events,
+                log,
+            ).also { it.start() }
     }
 
     // What is near me and in my unit's area: built from the map now, kept up to date by its events and a tick.
@@ -307,8 +331,11 @@ class MainPlugin(
         feeds: FeedsSheet,
     ) {
         val mine = mine
-        val watcher = SightingWatcher(settings, log, engine.timings, tags, reader.mine, seen) { uid -> mine?.contains(uid) == true }
+        val lapsed = { context.getString(R.string.inbox_state_lapsed) }
+        val watcher =
+            SightingWatcher(settings, log, engine.timings, tags, reader.mine, seen, { uid -> mine?.contains(uid) == true }, asks, lapsed)
         this.watcher = watcher
+        fires?.onOwn = watcher::asksChanged
         mine?.onNotice = watcher::noticed
         watcher.onCaughtUp = summaries::refresh
         engine.onSent = watcher::sent
@@ -377,6 +404,11 @@ class MainPlugin(
         watcher = null
         bridge?.stop()
         bridge = null
+        detailHandler.onRequest = null
+        detailHandler.onAnswer = null
+        fires?.onOwn = null
+        fires?.requests = null
+        fires = null
         handoffMenu?.stop()
         handoffMenu = null
         engine.onPlaced = null
