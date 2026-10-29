@@ -2,6 +2,7 @@ package fi.opendefence.atak.main.core.handoff
 
 import fi.opendefence.atak.main.core.item.Activity
 import fi.opendefence.atak.main.core.item.Topic
+import fi.opendefence.atak.main.core.send.FireItem
 import fi.opendefence.atak.main.core.send.FireTarget
 import fi.opendefence.atak.main.core.symbol.Identity
 import fi.opendefence.atak.main.core.symbol.parseSidc
@@ -59,6 +60,11 @@ class MapMarkTest {
 
     private val element = offer("element", Identity.entries.toSet()).copy(send = true, anyItem = true)
 
+    private val area = drawing.copy(uid = "a-1", type = "u-d-r", title = "Alue", closed = true, how = "h-e")
+    private val freeform = drawing.copy(uid = "a-2", closed = true)
+    private val hostileArea = area.copy(uid = "a-3", sidc = "10062500001101000000") // the identity digit 6: hostile
+    private val friendlyArea = area.copy(uid = "a-4", sidc = "10032500001101000000") // 3: friend
+
     @Test
     fun `Send to shows on points, drawings, R&B lines and routes, never on me, a contact or a machine's track`() {
         listOf(
@@ -109,108 +115,34 @@ class MapMarkTest {
         assertEquals(listOf(element.copy(roles = setOf("HQ"))), registry.destinationsFor(drawing, "HQ"))
     }
 
-    private val area = drawing.copy(uid = "a-1", type = "u-d-r", title = "Alue", closed = true, how = "h-e")
-    private val freeform = drawing.copy(uid = "a-2", closed = true)
-    private val hostileArea = area.copy(uid = "a-3", sidc = "10062500001101000000") // the identity digit 6: hostile
-    private val friendlyArea = area.copy(uid = "a-4", sidc = "10032500001101000000") // 3: friend
-    private val fireRow = offer("fires", setOf(Identity.HOSTILE)).copy(app = "Drones", fires = true)
-    private val areaRow = offer("areas", setOf(Identity.UNKNOWN)).copy(provider = "fi.example.atak.area", fires = true, areas = true)
+    private val friendlyMark = mark.copy(type = "a-f-G", sidc = null)
 
     @Test
-    fun `a request may be about a hostile or unknown mark or a closed area, nothing else`() {
-        listOf(
-            mark,
-            mark.copy(type = "a-u-G", sidc = null),
-            mark.copy(how = null),
-            area,
-            freeform,
-            hostileArea,
-            area.copy(type = "u-d-c-c"),
-        ).forEach { assertNotNull(it.fireTarget(), "$it") }
-        assertEquals(FireTarget.MARK, mark.fireTarget())
-        listOf(area, freeform, hostileArea, area.copy(type = "u-d-c-e", sidc = null)).forEach {
-            assertEquals(FireTarget.AREA, it.fireTarget(), "$it")
-        }
+    fun `a request may be about a point mark of any identity or a closed area, nothing else`() {
+        assertEquals(FireItem(FireTarget.MARK, Identity.HOSTILE), mark.fireItem())
+        assertEquals(FireItem(FireTarget.MARK, Identity.UNKNOWN), mark.copy(type = "a-u-G", sidc = null).fireItem())
+        assertEquals(FireItem(FireTarget.MARK, Identity.FRIEND), friendlyMark.fireItem(), "which plugins take it is the registry's")
+        assertEquals(FireItem(FireTarget.MARK, Identity.HOSTILE), mark.copy(how = null).fireItem())
+        assertEquals(FireItem(FireTarget.AREA, null), area.fireItem())
+        assertEquals(FireItem(FireTarget.AREA, null), freeform.fireItem())
+        assertEquals(FireItem(FireTarget.AREA, Identity.HOSTILE), hostileArea.fireItem(), "an area's identity is its code's")
+        assertEquals(FireItem(FireTarget.AREA, Identity.FRIEND), friendlyArea.fireItem())
+        assertEquals(FireItem(FireTarget.AREA, null), area.copy(type = "u-d-c-e", sidc = null).fireItem())
         listOf(
             mark.copy(contact = true), // this device or a TAK contact
             mark.copy(how = "m-g"), // a machine's track
-            mark.copy(type = "a-f-G", sidc = null),
             mark.copy(uid = "spaced uid"),
             area.copy(uid = "spaced uid"),
             drawing, // an open u-d-f line
             freeform.copy(closed = false),
-            friendlyArea,
-            area.copy(sidc = "10042500001101000000"), // 4: neutral
             route,
             bearing,
             mark.copy(type = "b-m-p-s-m", sidc = null),
-        ).forEach { assertNull(it.fireTarget(), "$it") }
-    }
-
-    @Test
-    fun `Request fires rows are the live fires offers that take the item, apart from every other place`() {
-        val entry = offer("entry")
-        val share = offer("share").copy(provider = "fi.example.atak.share", send = true, anyItem = true)
-        listOf(share, fireRow, areaRow, entry.copy(provider = "fi.example.atak.entry")).forEach(registry::offer)
-        assertEquals(listOf(fireRow), registry.firesRows(mark, null), "a mark whose identity its ids take")
-        assertEquals(listOf(areaRow), registry.firesRows(mark.copy(type = "a-u-G", sidc = null), null))
-        assertEquals(listOf(areaRow), registry.firesRows(area, null), "an area only with areas=1")
-        assertEquals(listOf(areaRow), registry.firesRows(hostileArea, null))
-        assertEquals(emptyList(), registry.firesRows(friendlyArea, null))
-        assertEquals(emptyList(), registry.firesRows(drawing, null), "an open line")
-        assertEquals(emptyList(), registry.firesRows(route, null))
-        assertEquals(emptyList(), registry.firesRows(mark.copy(how = "m-g"), null))
-        assertEquals(emptyList(), registry.firesRows(mark.copy(contact = true), null))
-        assertEquals(emptyList(), registry.firesRows(mark.copy(uid = "spaced uid"), null))
-        assertEquals(
-            emptyList(),
-            registry.firesRows(mark.copy(type = "a-h-G-U-C-I", sidc = "10031000141211000000"), null),
-            "type and code disagree",
+        ).forEach { assertNull(it.fireItem(), "$it") }
+        assertNull(
+            mark.copy(type = "a-h-G-U-C-I", sidc = "10031000141211000000").fireItem()?.identity,
+            "type and code disagree: still a mark, with no identity",
         )
-        assertEquals(listOf(share), registry.destinationsFor(mark, null), "never a Send to row")
-        assertEquals(listOf(entry.copy(provider = "fi.example.atak.entry")), registry.offersFor(mark, null, null), "never a HAND TO entry")
-        assertEquals(listOf(share), registry.destinationsFor(area, null))
-        assertEquals(emptyList(), registry.offersFor(area, null, null))
-    }
-
-    @Test
-    fun `Request fires rows are in arrival order and keep to the offer's roles`() {
-        val second = fireRow.copy(provider = "fi.example.atak.second", roles = setOf("HQ"))
-        listOf(second, fireRow).forEach(registry::offer)
-        assertEquals(listOf(second, fireRow), registry.firesRows(mark, "HQ"))
-        assertEquals(listOf(fireRow), registry.firesRows(mark, "Team Member"))
-        assertEquals(listOf(fireRow), registry.firesRows(mark, null))
-        registry.withdraw(Withdraw(second.provider, second.topic), NONCE)
-        assertEquals(listOf(fireRow), registry.firesRows(mark, "HQ"))
-    }
-
-    @Test
-    fun `a tap on a Request fires row finds the live offer again, only while it takes the item`() {
-        listOf(fireRow, areaRow).forEach(registry::offer)
-        assertEquals(fireRow, registry.offerFor(mark, null, fireRow.id))
-        assertEquals(areaRow, registry.offerFor(area, null, areaRow.id))
-        assertNull(registry.offerFor(area, null, fireRow.id), "no areas")
-        assertNull(registry.offerFor(mark.copy(how = "m-g"), null, fireRow.id), "now a track")
-        assertNull(registry.offerFor(friendlyArea, null, areaRow.id))
-        assertFalse(registry.noLongerTakes(mark, fireRow.id))
-        assertTrue(registry.noLongerTakes(area, fireRow.id), "an area it does not take")
-        assertTrue(registry.noLongerTakes(mark.copy(type = "a-f-G", sidc = null), fireRow.id), "no longer an enemy")
-        assertTrue(registry.noLongerTakes(mark.copy(uid = "spaced uid"), fireRow.id))
-        assertFalse(registry.noLongerTakes(area, areaRow.id))
-        assertFalse(registry.noLongerTakes(area, "fi.example.atak.gone/example"), "a offer that went is not the item's fault")
-    }
-
-    @Test
-    fun `a Request fires row lost to a bad uid is a refusal to count`() {
-        val long = "W".repeat(70)
-        assertFalse(registry.refusesUid(mark.copy(uid = long), null))
-        registry.offer(fireRow)
-        assertTrue(registry.refusesUid(mark.copy(uid = long), null))
-        assertFalse(registry.refusesUid(area.copy(uid = long), null), "it takes marks only")
-        registry.offer(areaRow)
-        assertTrue(registry.refusesUid(area.copy(uid = long), null))
-        assertFalse(registry.refusesUid(area, null), "a valid uid")
-        assertFalse(registry.refusesUid(mark.copy(uid = long, contact = true), null), "never a request on a contact")
     }
 
     @Test

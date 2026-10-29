@@ -86,28 +86,25 @@ class HandoffApiTest {
     }
 
     @Test
-    fun `decodes a Request fires offer, with areas or without, and encodes it back`() {
-        val marks = offerExtras + ("where" to "fires")
-        assertEquals(Echoed(offer.copy(fires = true), NONCE), HandoffApi.decodeOffer(marks))
-        assertEquals(marks, HandoffApi.encode(offer.copy(fires = true), NONCE))
-        val areas = marks + ("areas" to "1")
-        assertEquals(Echoed(offer.copy(fires = true, areas = true), NONCE), HandoffApi.decodeOffer(areas))
-        assertEquals(areas, HandoffApi.encode(offer.copy(fires = true, areas = true), NONCE))
-        assertTrue(areas.size < HandoffApi.MAX_EXTRAS)
-        val row = assertNotNull(HandoffApi.decodeOffer(areas)).message
-        assertTrue(row.fires && row.areas && !row.send && !row.anyItem && row.row)
-    }
-
-    @Test
-    fun `areas is read only with where=fires, and ignored elsewhere`() {
-        assertEquals(Echoed(offer, NONCE), HandoffApi.decodeOffer(offerExtras + ("areas" to "1")), "an entry ignores areas")
-        assertEquals(Echoed(offer, NONCE), HandoffApi.decodeOffer(offerExtras + ("areas" to "yes")), "even a bad one")
+    fun `a fires plugin offers by FIRES_OFFER, so where=fires and areas are not read here`() {
+        assertNull(HandoffApi.decodeOffer(offerExtras + ("where" to "fires")), "fires rows are the fires API's now")
+        assertNull(HandoffApi.decodeOffer(offerExtras + ("where" to "fires") + ("areas" to "1")))
+        assertEquals(Echoed(offer, NONCE), HandoffApi.decodeOffer(offerExtras + ("areas" to "1")), "an areas extra is not listed")
+        assertEquals(Echoed(offer, NONCE), HandoffApi.decodeOffer(offerExtras + ("areas" to "yes")), "and never read")
         val send = offerExtras + ("where" to "send")
         assertEquals(Echoed(offer.copy(send = true), NONCE), HandoffApi.decodeOffer(send + ("areas" to "1")))
         assertFalse(HandoffApi.encode(offer.copy(send = true), NONCE).containsKey("areas"))
-        val fires = offerExtras + ("where" to "fires")
-        listOf("0", "yes", "", "2", "true").forEach { assertNull(HandoffApi.decodeOffer(fires + ("areas" to it)), "areas=$it") }
-        assertNull(HandoffApi.decodeOffer(fires + ("any" to "1")), "any item only in Send to…, as before")
+        assertFalse("areas" in HandoffApi.OFFER_KEYS)
+        assertNull(HandoffApi.decodeOffer(offerExtras + ("any" to "1")), "any item only in Send to…, as before")
+    }
+
+    @Test
+    fun `ids name each identity once`() {
+        assertEquals(setOf(Identity.HOSTILE, Identity.UNKNOWN), HandoffApi.identities("hu"))
+        assertEquals("ufnh", HandoffApi.ids(Identity.entries.toSet()), "written in one order")
+        assertEquals(Identity.entries.toSet(), HandoffApi.identities("hunf"))
+        listOf("hh", "hx", "H", "h,u", " h").forEach { assertNull(HandoffApi.identities(it), it) }
+        assertNull(HandoffApi.identities(""))
     }
 
     @Test

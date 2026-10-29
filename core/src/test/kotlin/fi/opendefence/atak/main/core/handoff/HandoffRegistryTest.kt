@@ -236,43 +236,6 @@ class HandoffRegistryTest {
     }
 
     @Test
-    fun `a Request fires offer is no entry and no Send to row, and a call to it is a share`() {
-        val card = offer(provider = "fi.example.a")
-        val ask = offer(provider = "fi.example.b").copy(fires = true, areas = true)
-        val row = offer(provider = "fi.example.c").copy(send = true, anyItem = true)
-        listOf(card, ask, row).forEach(registry::offer)
-        assertEquals(listOf(card), registry.offersFor(Identity.HOSTILE, null, ask.id))
-        assertEquals(listOf(row), registry.destinations(null))
-        assertEquals(listOf(ask), registry.fires(null))
-        assertEquals(listOf(ask), registry.fires("HQ"))
-        val call = assertNotNull(registry.begin("odmain-1", ask))
-        assertTrue(call.send, "what it takes over is shared, never handed on")
-        assertEquals(call, result(call, CallState.OPEN))
-        registry.withdraw(Withdraw(ask.provider))
-        assertEquals(emptyList(), registry.fires(null))
-        assertEquals(call, result(call, CallState.SENT), "sent after sign-out is still a share")
-    }
-
-    @Test
-    fun `a Request fires offer counts against the caps, the rate and the label rules like any other`() {
-        val ask = offer(provider = "fi.example.a").copy(fires = true)
-        assertEquals(Verdict.TAKEN, registry.offer(ask))
-        assertEquals(Verdict.CLAIMED, registry.offer(ask.copy(label = "Other")), "its label holds until WITHDRAW")
-        assertEquals(Verdict.FORGED, registry.offer(ask.copy(provider = "fi.example.z"), null), "without the nonce")
-        (1..HandoffRegistry.MAX_TOPICS - 1).forEach {
-            assertEquals(
-                Verdict.TAKEN,
-                registry.offer(ask.copy(topic = Topic("t$it"), label = "L$it")),
-            )
-        }
-        assertEquals(Verdict.FULL, registry.offer(ask.copy(topic = Topic("t9"), label = "L9")), "4 topics a provider")
-        (2..HandoffRegistry.MAX_PROVIDERS).forEach {
-            assertEquals(Verdict.TAKEN, registry.offer(ask.copy(provider = "fi.example.p$it", label = "P$it")))
-        }
-        assertEquals(Verdict.FULL, registry.offer(ask.copy(provider = "fi.example.p9")), "4 providers")
-    }
-
-    @Test
     fun `a WITHDRAW then an OFFER, as at sign-out and sign-in, brings the row back as normal`() {
         val row = offer().copy(send = true, anyItem = true)
         assertEquals(Verdict.TAKEN, registry.offer(row))

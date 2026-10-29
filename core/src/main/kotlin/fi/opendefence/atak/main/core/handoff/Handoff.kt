@@ -7,11 +7,11 @@ import fi.opendefence.atak.main.core.item.Topic
 import fi.opendefence.atak.main.core.item.isUid
 import fi.opendefence.atak.main.core.symbol.Identity
 import fi.opendefence.atak.main.core.symbol.MilSymbol
+import fi.opendefence.atak.main.core.item.isProvider as isProviderId
 
 /**
- * A family plugin's offer to act on marks under one [topic]: what ODMain shows as a HAND TO entry, a Send to… row
- * ([send]) or a row of the Request fires sheet ([fires]). It only ever adds an entry to ODMain's own UI; nothing happens
- * without the user's tap.
+ * A family plugin's offer to act on marks under one [topic]: what ODMain shows as a HAND TO entry or a Send to… row
+ * ([send]). It only ever adds an entry to ODMain's own UI; nothing happens without the user's tap.
  */
 data class Offer(
     /** The provider's id, e.g. its package name. */
@@ -39,10 +39,6 @@ data class Offer(
     val send: Boolean = false,
     /** It takes every item Send to… shows (`any=1`), not only marks of [accepts]. Only with [send]. */
     val anyItem: Boolean = false,
-    /** A row in the Request fires sheet (`where=fires`), not a HAND TO entry nor a Send to… row. Never with [send]. */
-    val fires: Boolean = false,
-    /** It also takes a drawn area (`areas=1`), not only marks of [accepts]. Only with [fires]. */
-    val areas: Boolean = false,
 ) {
     init {
         require(isProvider(provider)) { "not a provider id" }
@@ -55,12 +51,7 @@ data class Offer(
         require(HandoffApi.isVer(appVersion)) { "not a version" }
         require(HandoffApi.isToken(key)) { "not a key" }
         require(send || !anyItem) { "any item only in Send to…" }
-        require(!(send && fires)) { "one place for a row" }
-        require(fires || !areas) { "areas only in Request fires" }
     }
-
-    /** A row, in Send to… or in Request fires, not a HAND TO entry: what it hands over is shared, never handed on. */
-    val row: Boolean get() = send || fires
 
     /** Names the offer among all of them, e.g. for the one used last. */
     val id: String get() = idOf(provider, topic)
@@ -73,13 +64,11 @@ data class Offer(
 
     companion object {
         const val MAX_APP = 16
-        private const val MAX_PROVIDER = 48
-        private val PROVIDER = Regex("[a-z][a-z0-9_]*(\\.[a-z0-9_]+){2,}")
 
         // ODMain's own names, as reserved names compare: an app named like them could pose as ODMain's own rows.
         internal val OWN_NAMES = setOf("ODMain", "OpenDefence Main").mapTo(HashSet(), NetText::reserved)
 
-        fun isProvider(text: String): Boolean = text.length <= MAX_PROVIDER && PROVIDER.matches(text)
+        fun isProvider(text: String): Boolean = isProviderId(text)
 
         private fun isRole(text: String): Boolean = ConfigText.isLabel(text) && ',' !in text && text.trim() == text
     }
@@ -183,7 +172,7 @@ data class Call(
     val started: Long,
     /** The [Offer.key] of the offer at the hand-off: the HANDOFF carries it, and a result must echo it. */
     val key: String,
-    /** To a Send to… or Request fires row ([Offer.row]): its `sent` shared the item, and handed nothing on. */
+    /** To a Send to… row ([Offer.send]): its `sent` shared the item, and handed nothing on. */
     val send: Boolean,
 ) {
     /** The [Offer.id] of the offer it answers. */

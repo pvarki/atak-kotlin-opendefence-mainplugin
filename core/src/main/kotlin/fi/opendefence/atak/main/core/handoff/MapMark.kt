@@ -3,8 +3,8 @@ package fi.opendefence.atak.main.core.handoff
 import fi.opendefence.atak.main.core.item.OdmainDetail
 import fi.opendefence.atak.main.core.item.isUid
 import fi.opendefence.atak.main.core.item.splitStamp
+import fi.opendefence.atak.main.core.send.FireItem
 import fi.opendefence.atak.main.core.send.FireRequest
-import fi.opendefence.atak.main.core.send.FireTarget
 import fi.opendefence.atak.main.core.symbol.Identity
 import fi.opendefence.atak.main.core.symbol.titleCount
 import fi.opendefence.atak.main.core.symbol.withoutCount
@@ -70,39 +70,26 @@ fun HandoffRegistry.refusesUid(
 ): Boolean {
     if (isUid(mark.uid)) return false
     val identity = mark.identity()
-    return (identity != null && offersFor(identity, role, null).isNotEmpty()) ||
-        (destinations(role) + fires(role)).any { it.takes(mark) }
+    return (identity != null && offersFor(identity, role, null).isNotEmpty()) || destinations(role).any { it.takes(mark) }
 }
 
 private fun MapMark.identity(): Identity? = if (!point || contact) null else Identity.fromCotType(type, sidc)
 
 /**
- * What a request for fires may be about, as `contract/IN-ATAK.md` gives it (Fires, Asking): a hostile or unknown point
- * mark, or a drawn area; null for any other item, and for one whose uid fails the CoT uid grammar.
+ * What a request for fires may be about, as `contract/IN-ATAK.md` gives it (Fires, Asking): a point mark or a drawn area,
+ * with the identity ODMain reads from it, if any; null for any other item, and for one whose uid fails the CoT uid
+ * grammar. Which plugins take it is [FiresRegistry.takers]'s.
  */
-fun MapMark.fireTarget(): FireTarget? = if (isUid(uid)) fireKind() else null
+fun MapMark.fireItem(): FireItem? = if (isUid(uid)) FireRequest.target(type, how, sidc, point, closed, contact) else null
 
-// The rule without the uid check. A drawing's identity is its code's, as ODMain reads it; a mark's is its type's.
-private fun MapMark.fireKind(): FireTarget? =
-    FireRequest.target(type, how, point, closed, if (point) null else Identity.fromCotType(type, sidc), contact)
-
-// Whether the offer takes [mark], its uid and this device's role aside: a Request fires offer only what a request may be
-// about, a mark whose identity it takes and an area only with `areas`; a Send to… offer only an item Send to… shows,
+// Whether the offer takes [mark], its uid and this device's role aside: a Send to… offer only an item Send to… shows,
 // and with `any` every such item; an offer otherwise only a point of an identity it takes.
 private fun Offer.takes(mark: MapMark): Boolean =
-    if (fires) {
-        when (mark.fireKind()) {
-            FireTarget.MARK -> mark.identity()?.let { it in accepts } == true
-            FireTarget.AREA -> areas
-            null -> false
-        }
-    } else {
-        (!send || mark.sendableKind()) && (anyItem || mark.identity()?.let { it in accepts } == true)
-    }
+    (!send || mark.sendableKind()) && (anyItem || mark.identity()?.let { it in accepts } == true)
 
 /**
  * Whether the live offer [id] turns [mark] away because of the mark: a bad uid, an item Send to… does not show (for a
- * Send to… offer), what a request cannot be about (for a Request fires offer), or an identity the offer does not take. False when the offer is gone, or takes the mark but not
+ * Send to… offer), or an identity the offer does not take. False when the offer is gone, or takes the mark but not
  * this device's role.
  */
 fun HandoffRegistry.noLongerTakes(
@@ -120,24 +107,14 @@ fun HandoffRegistry.destinationsFor(
 ): List<Offer> = if (isUid(mark.uid)) destinations(role).filter { it.takes(mark) } else emptyList()
 
 /**
- * The Request fires rows for [mark] on a device in ATAK [role], in arrival order, the order Send to… lists its rows: the
- * live `where=fires` offers that take it, for a mark those whose `ids` take its identity, for an area those with
- * `areas=1`. None for an item a request cannot be about.
- */
-fun HandoffRegistry.firesRows(
-    mark: MapMark,
-    role: String?,
-): List<Offer> = if (isUid(mark.uid)) fires(role).filter { it.takes(mark) } else emptyList()
-
-/**
- * The live offer [id], a HAND TO entry, a Send to… row or a Request fires row, when it takes [mark] on a device in ATAK
- * [role]: what a tap hands the item to, checked again at the tap. Null when it went or no longer takes the item.
+ * The live offer [id], a HAND TO entry or a Send to… row, when it takes [mark] on a device in ATAK [role]: what a tap
+ * hands the item to, checked again at the tap. Null when it went or no longer takes the item.
  */
 fun HandoffRegistry.offerFor(
     mark: MapMark,
     role: String?,
     id: String,
-): Offer? = (offersFor(mark, role, null) + destinationsFor(mark, role) + firesRows(mark, role)).firstOrNull { it.id == id }
+): Offer? = (offersFor(mark, role, null) + destinationsFor(mark, role)).firstOrNull { it.id == id }
 
 /** The HAND TO offers for [mark], in the chooser's order; none for a mark ODMain never hands on. */
 fun HandoffRegistry.offersFor(
