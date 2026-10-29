@@ -116,17 +116,14 @@ One message per topic.
 | `ver`      | yes      | your version                                                                                                                                                                             |
 | `nonce`    | yes      | ODMain's `nonce`, from the reply to your latest PING                                                                                                                                     |
 | `key`      | yes      | your `key`, new at each start                                                                                                                                                            |
-| `where`    | no       | `send`: a row in Send to…; `fires`: a row in the Request fires sheet; without it, a Hand to entry                                                                                        |
+| `where`    | no       | `send`: a row in Send to…; without it, a Hand to entry                                                                                                                                   |
 | `any`      | no       | `1`, only with `where=send`: every item Send to… lists, not only marks of `ids`                                                                                                          |
-| `areas`    | no       | `1`, only with `where=fires`: the row also takes a drawn area, not only marks of `ids`                                                                                                   |
 
-A Send to… row reads `<label> · <app>`, e.g. `Drone task · Drone`, and so does a Request fires row. A `where=fires` row
-is in the Request fires sheet only, never in Send to… or as a Hand to entry; it takes a hostile or unknown mark whose
-identity `ids` names, and a drawn area only with `areas=1`. Its caps, rates, nonce and label rules are a Send to… row's.
+A Send to… row reads `<label> · <app>`, e.g. `Drone task · Drone`. Its caps, rates, nonce and label rules are a Hand to
+entry's. A fires plugin offers with `P.FIRES_OFFER`, not here (Fires).
 
-ODMain drops an OFFER whole when `where` is anything but `send` or `fires`, when `any` is anything but `1`, or when
-`any=1` comes without `where=send`. It reads `areas` only with `where=fires` (anything but `1` there drops the OFFER)
-and ignores it elsewhere.
+ODMain drops an OFFER whole when `where` is anything but `send`, when `any` is anything but `1`, or when `any=1` comes
+without `where=send`.
 
 ### HANDOFF_WITHDRAW
 
@@ -169,7 +166,7 @@ not a point, `lat` and `lon` are the centre of its bounds, and `sidc`, `hae` and
 | `refused` | you will not act on this item                       |
 
 ODMain takes each state once per call. `cancel`, `sent` and `refused` end the call, and `refused` may come without
-`open`. A `sent` on a `where=send` or `where=fires` row is a share: ODMain does not record the item as handed on. ODMain tells the user
+`open`. A `sent` on a `where=send` row is a share: ODMain does not record the item as handed on. ODMain tells the user
 when you reply `refused`, or when your offer goes before `open`.
 
 ### BAR_OFFER
@@ -228,21 +225,26 @@ rules are in [`contract/IN-ATAK.md`](../contract/IN-ATAK.md#units); its fixtures
 
 ### Fires
 
-A fires plugin, such as a drone or an indirect fires plugin, offers to ODMain, is sent every fire request that reaches
-the phone, can make one from its own screen, and reports how each is going. ODMain carries the answer on the `FIRES`
-feed, as an item of its own that a plugin reads with `getMetaString` under `odmain.ans.` keys, and shows the asker the
-request's progress under the Inbox's Sent heading. The messages are `P.FIRES_OFFER`, `P.FIRES_REQUEST`, `P.FIRES_ASK`,
-`P.FIRES_ASK.result`, `P.FIRES_STATUS` and `P.FIRES_WITHDRAW`; ODMain keeps at most 4 plugins. The extras, replies and
-rules are in [`contract/IN-ATAK.md`](../contract/IN-ATAK.md#fires), and the answer's wire in
+A fires plugin, such as a drone or an indirect fires plugin, offers to ODMain with its label, the identities of the marks
+it takes and whether it takes drawn areas. ODMain shows the plugins that take an item as the segments of the Request
+sheet's switch, asks the chosen one what the sheet shows under it (`P.FIRES_FORM`, answered by `P.FIRES_FORM.result`
+within 500 ms: up to three choices, each 2 to 4 options, a line, and whether Send is on), makes the request for that plugin
+alone with the values chosen, sends `P.FIRES_REQUEST` to it, and carries its `P.FIRES_STATUS` answers back. ODMain offers no
+choice, kind of request or word of its own: what a request asks, what its values mean and what an answer says are the
+plugin's. ODMain carries the answer on the `FIRES` feed, as an item of its own that a plugin reads with `getMetaString`
+under `odmain.ans.` keys, and shows the asker the request's progress under the Inbox's Sent heading, headed by the plugin's
+label. The messages are `P.FIRES_OFFER`, `P.FIRES_FORM`, `P.FIRES_FORM.result`, `P.FIRES_REQUEST`, `P.FIRES_STATUS` and
+`P.FIRES_WITHDRAW`; ODMain keeps at most 4 plugins. The extras, replies and rules are in
+[`contract/IN-ATAK.md`](../contract/IN-ATAK.md#fires), and the answer's wire in
 [`contract/README.md`](../contract/README.md#the-answer); the fixtures are `FiresApiTest` and `FiresRegistryTest`.
 
 ### Requests
 
-ODMain's Request fires puts a request on the map as a point of its own, uid `odmain-req-<id>`, and keeps what its
+ODMain's Request puts a request on the map as a point of its own, uid `odmain-req-<id>`, and keeps what its
 `<__odmain k="req">` detail says on that item, which a plugin reads with `getMetaString` and never from the XML. The
 request's point, the mark's or the centre of the area, is not a mark: it has no Inbox row, alert or label line of
-ODMain's. `P.FIRES_REQUEST` carries `g=area` the same way, and a `P.FIRES_ASK` may name an area as well as a mark. The
-wire is in [`contract/README.md`](../contract/README.md#request-fires).
+ODMain's. `P.FIRES_REQUEST` carries `g=area` and the values the same way. The wire is in
+[`contract/README.md`](../contract/README.md#request-fires).
 
 | Key                 | Value                                                                           |
 | ------------------- | ------------------------------------------------------------------------------- |
@@ -251,8 +253,8 @@ wire is in [`contract/README.md`](../contract/README.md#request-fires).
 | `odmain.req.r`      | the topic, `fires`                                                              |
 | `odmain.req.t`      | the uid of the mark or the drawn area it is about                               |
 | `odmain.req.g`      | `area` when `odmain.req.t` is a drawn area; absent for a mark                   |
-| `odmain.req.p`      | the priority: `high`, `normal` or `low`                                         |
-| `odmain.req.e`      | the effect wanted: `any`, `uas` (a drone) or `ind` (indirect fires)             |
+| `odmain.req.to`     | the fires plugin asked: its provider                                            |
+| `odmain.req.x`      | its sheet's values, comma-separated; absent when it showed none                 |
 | `odmain.req.ts`     | when it was asked, epoch seconds; absent when the copy's was outside its window |
 | `odmain.local.sent` | this copy's CoT time, epoch milliseconds                                        |
 
@@ -266,14 +268,13 @@ Only a well-formed request is kept; a malformed one is dropped whole and counted
   bearing line (`u-rb-a`) or a route (`b-m-r`), never on the user's own marker, a TAK contact or a machine's track (an
   `a-…` whose `how` starts `m-`). An offer with `any=1` is a row on every such item; one without it only on point marks
   whose identity its `ids` take.
-- **Request fires row:** in the Request fires sheet, opened by the target button on the radial menu and by Send to…'s
-  Request fires › row, on a hostile or unknown point mark or a closed drawing (`u-d-r`, `u-d-c-c`, `u-d-c-e`, a closed
-  `u-d-f`) with no identity or a hostile or unknown one; never on the user's own marker, a TAK contact or a machine's
-  track. A live `where=fires` offer is a row for a mark whose identity its `ids` take, and for an area with `areas=1`.
+- **Target button:** on the radial menu of a point mark (`a-…`) whose identity a live fires plugin's `ids` take, never
+  the user's own marker, a TAK contact or a machine's track; and of a closed drawing (`u-d-r`, `u-d-c-c`, `u-d-c-e`, a
+  closed `u-d-f`) when a plugin offered `areas=1` and, if ODMain reads an identity from it, its `ids` take it. With no
+  such plugin there is no button. It opens the Request sheet.
 - **Every entry and row:** only when `roles`, if given, hold this device's role. The radial buttons, Hand to entries
   and Send to… rows never show while ODMain has the screen: its draw mode (placing a mark), its pen (drawing a line
-  or an area), its firing-area editor, or one of its sheets; a `where=fires` row shows only inside the Request fires
-  sheet. ODMain never acts on an offer without a tap.
+  or an area), its firing-area editor, or one of its sheets. ODMain never acts on an offer without a tap.
 
 ## Limits
 
