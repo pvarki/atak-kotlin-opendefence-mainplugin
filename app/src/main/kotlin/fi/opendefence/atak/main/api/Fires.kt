@@ -92,7 +92,7 @@ internal class Fires(
     ): Verdict = registry.withdraw(withdraw, nonce)
 
     /**
-     * A plugin asks for fires on a mark: made as ODMain's own sheet makes it, and answered on `P.FIRES_ASK.result`. ODMain
+     * A plugin asks for fires on a mark or an area: made as ODMain's own sheet makes it, and answered on `P.FIRES_ASK.result`. ODMain
      * takes at most 10 FIRES_ASK a minute from one plugin ([FiresRegistry.ask]) and drops the rest, counted, with no result.
      */
     fun ask(
@@ -195,6 +195,7 @@ internal class Fires(
                     lat = lat.takeIf { placed },
                     lon = lon.takeIf { placed },
                     mine = held.mine,
+                    area = request.area,
                 )
             } catch (_: IllegalArgumentException) {
                 return refusals.note("fires requests a plugin cannot be sent")
