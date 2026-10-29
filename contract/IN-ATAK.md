@@ -3,9 +3,9 @@
 How a family plugin (another OpenDefence ATAK plugin) in the same ATAK works with ODMain (OpenDefence Main, the ATAK
 plugin in this repo): it offers to act on a mark, as a Hand to entry in Send to… and on the Inbox's card, or on a map
 item, as a destination row in Send to…, and ODMain hands it the item when the user taps. It may also put a button on
-ODMain's thumb bar (The thumb bar). Version 1, unreleased. `:core`'s tests are the executable fixtures
+ODMain's thumb bar (The thumb bar), and ask about the units of ODMain's ORBAT (Units). Version 1, unreleased. `:core`'s tests are the executable fixtures
 (`core/src/test/kotlin/…/handoff/HandoffApiTest.kt`, `…/handoff/HandoffRegistryTest.kt`, `…/handoff/MapMarkTest.kt`,
-`…/handoff/BarApiTest.kt`, `…/handoff/BarRegistryTest.kt`). CoT (Cursor on Target), AtakBroadcast, provider and the
+`…/handoff/BarApiTest.kt`, `…/handoff/BarRegistryTest.kt`, `…/handoff/UnitApiTest.kt`). CoT (Cursor on Target), AtakBroadcast, provider and the
 other terms used here are defined in [the overview](../docs/00-overview.md#words-used-here).
 
 ODMain shows an entry and hands over the item as the user saw it at the tap. Everything after that is the provider's:
@@ -340,3 +340,80 @@ one with its own `provider` and `key`, and then opens its own UI. A tap needs no
 - Act only on a BAR_TAP with its own `provider` and `key`, and open its own UI; never take map data from one.
 - BAR_WITHDRAW on stop with the `nonce` held.
 - Never name its button as one of ODMain's.
+
+## Units
+
+A family plugin that works by unit asks ODMain about the units of its ORBAT (order of battle, `setup.md`) instead of
+keeping units of its own: this device's own unit (My unit), what a unit is called and which units are above it, and the
+user's pick of a unit in ODMain's own unit picker. The ids are those of the ORBAT in use, the same `u` that marks carry
+(`README.md`), so a provider can compare a mark's unit with the units it asked about. ODMain never sends the whole
+ORBAT: a provider asks about the units it needs.
+
+| Name  | Value                                                                                                      |
+| ----- | ---------------------------------------------------------------------------------------------------------- |
+| unit  | an ORBAT id, `[A-Za-z0-9._-]{1,32}`                                                                        |
+| path  | a unit's designation path as ODMain shows it, e.g. `1R/1J`: 1–64 characters by the text rule (Grammars)    |
+| sidc  | a unit's APP-6D code, 20 ASCII digits                                                                      |
+| setup | the setup in use: its setup id, `:` and its version, e.g. `ab12cd34:17`, or `builtin` for the built-in one |
+
+### `P.UNIT`, any plugin to ODMain
+
+| Extra  | Required | Value                                       |
+| ------ | -------- | ------------------------------------------- |
+| `v`    | yes      | `1`                                         |
+| `id`   | yes      | a token, new for every call                 |
+| `unit` | yes      | a unit, or `mine` for this device's My unit |
+
+ODMain replies to `P.UNIT.result` with `v`, the same `id`, `asked` (the `unit` asked, as given), `setup` and, when the
+unit is in the ORBAT in use (for `mine`, when My unit is set and in it):
+
+| Extra         | Value                                                                            |
+| ------------- | -------------------------------------------------------------------------------- |
+| `unit`        | the unit's id                                                                    |
+| `path`        | its designation path                                                             |
+| `sidc`        | its APP-6D code                                                                  |
+| `up1` … `up8` | the ids of the units above it, nearest first, as many as there are and at most 8 |
+
+A reply without `unit` says the unit is not in the ORBAT in use, or no My unit is set. ODMain answers any UNIT, as it
+answers PING, so a reply proves only what a PING reply proves: a provider sends a new token as `id` with every call,
+takes only the reply to a call of its own, and holds what it learned for one `setup`.
+
+### `P.UNIT_PICK`, provider to ODMain
+
+| Extra   | Required | Value                                                |
+| ------- | -------- | ---------------------------------------------------- |
+| `v`     | yes      | `1`                                                  |
+| `id`    | yes      | a token, new for every pick                          |
+| `nonce` | yes      | ODMain's, from the reply to the provider's own PING  |
+| `title` | yes      | a text: the picker's title, e.g. `Who asks`          |
+| `under` | no       | a unit: only it and the units under it are offered   |
+| `at`    | no       | a unit: the picker opens there, among its neighbours |
+| `mine`  | no       | `1`: the pick becomes this device's My unit          |
+
+ODMain opens its unit picker, the one the marker popup's Unit cell opens, and replies to `P.UNIT_PICK.result` with
+`v`, the same `id`, `state` (`picked`, `cancel` or `busy`) and, with `picked`, `unit`, `path`, `sidc` and `setup`. It
+replies `busy` at once, opening nothing, while draw mode, the pen, the firing-area editor or one of its own sheets is
+up, or while another pick is open. The picker shows the units only, not the marker popup's other rows, and a pick
+with `mine` changes My unit exactly as ODMain's own Unit setting does.
+
+### `P.UNITS_CHANGED`, ODMain to all
+
+`v` and `setup`. ODMain sends it when it takes a new setup into use and when My unit changes. Any app can forge it, so
+a provider takes it only as a cue to ask again.
+
+### What ODMain does with units
+
+- It answers from the setup in use and My unit as they are at that moment, and keeps nothing of a provider's.
+- It drops a UNIT_PICK without this start's `nonce` and counts it for the AUDIT log as forged, as it does an OFFER,
+  and a message with a listed extra missing or malformed as malformed, without content. A pick is a sheet on the
+  user's screen, so only code in ATAK's process may open one.
+- It answers at most 50 UNITs a second in all, and drops the rest for the rest of that second, counted once.
+- It never sends the ORBAT, a mark or a position in a reply.
+
+### What a provider must do with units
+
+- Ask with a new token as `id` every time, take only the reply to its own call, and drop a reply whose `unit`, `path`,
+  `sidc`, `up1` to `up8` or `setup` is malformed.
+- Hold what it learned for one `setup`, and ask again when a reply names another, and on UNITS_CHANGED.
+- Show a unit by its `path`, never by its id, and show an id it cannot resolve as not known rather than guess.
+- Open a pick only on the user's tap, never on its own.
