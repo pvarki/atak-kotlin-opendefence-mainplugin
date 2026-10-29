@@ -88,11 +88,13 @@ internal class FireSheet(
         // The controls show a choice only as they are built, so each is built again at a tap.
         draw = {
             switch.removeAllViews()
+            // The switch spans the sheet as the choices under it do, one plugin or four.
             switch.addView(
                 look.segmented(segments, chosen) {
                     chosen = it
                     load()
                 },
+                look.rowParams(),
             )
             choices.removeAllViews()
             val answer = form
