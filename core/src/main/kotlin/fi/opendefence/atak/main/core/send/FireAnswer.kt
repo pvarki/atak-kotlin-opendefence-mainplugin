@@ -1,6 +1,7 @@
 package fi.opendefence.atak.main.core.send
 
 import fi.opendefence.atak.main.core.config.ConfigText
+import fi.opendefence.atak.main.core.handoff.FiresApi
 import fi.opendefence.atak.main.core.inbox.Display
 import fi.opendefence.atak.main.core.item.RequestState
 import fi.opendefence.atak.main.core.item.titleOf
@@ -14,7 +15,7 @@ object FireAnswer {
     /** How long an answer stays on a map: 24 hours. */
     const val STALE_S = 24 * 60 * 60L
 
-    private const val PREFIX = "Fires: "
+    private const val SEPARATOR = ": "
     private const val NAMELESS = "◆"
     private const val MAX_TITLE = 32
     private const val DIGEST_HEX = 8
@@ -55,15 +56,18 @@ object FireAnswer {
         }
 
     /**
-     * The answer's name on a map: `Fires: `, [markName] without its placing stamp and the state in words, the name cut
-     * with an ellipsis so the whole fits [MAX_TITLE] characters; a name that may not be shown reads as ◆.
+     * The answer's name on a map: the plugin's [label], `: `, [markName] without its placing stamp and the state in words,
+     * the name cut with an ellipsis so the whole fits [MAX_TITLE] characters; a name that may not be shown reads as ◆.
      */
     fun title(
+        label: String,
         markName: String,
         state: RequestState,
     ): String {
+        require(label.length <= FiresApi.MAX_LABEL) { "not a plugin's label" }
         val word = word(state)
+        val prefix = label + SEPARATOR
         val name = Display.label(titleOf(markName)) ?: NAMELESS
-        return PREFIX + Display.ellipsised(name, MAX_TITLE - PREFIX.length - 1 - word.length) + " " + word
+        return prefix + Display.ellipsised(name, MAX_TITLE - prefix.length - 1 - word.length) + " " + word
     }
 }

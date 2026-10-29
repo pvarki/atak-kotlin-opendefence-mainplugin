@@ -46,26 +46,29 @@ class FireAnswerTest {
     }
 
     @Test
-    fun `the title is Fires, the mark's name without its stamp and the state`() {
-        assertEquals("Fires: PANSSARI Accepted", FireAnswer.title("PANSSARI", RequestState.ACCEPTED))
-        assertEquals("Fires: PANSSARI Done", FireAnswer.title("161605OCT26-PANSSARI", RequestState.DONE))
+    fun `the title is the plugin's label, the mark's name without its stamp and the state`() {
+        assertEquals("Drones: PANSSARI Accepted", FireAnswer.title("Drones", "PANSSARI", RequestState.ACCEPTED))
+        assertEquals("Indirect: PANSSARI Done", FireAnswer.title("Indirect", "161605OCT26-PANSSARI", RequestState.DONE))
     }
 
     @Test
     fun `a long name is cut so the whole fits, the state always last`() {
-        RequestState.entries.forEach { state ->
-            val title = FireAnswer.title("A".repeat(60), state)
-            assertTrue(title.length <= 32, title)
-            assertTrue(title.endsWith(" " + FireAnswer.word(state)), title)
-            assertTrue(title.startsWith("Fires: AAAA") && "…" in title, title)
+        listOf("Air", "Drones", "x".repeat(12)).forEach { label ->
+            RequestState.entries.forEach { state ->
+                val title = FireAnswer.title(label, "A".repeat(60), state)
+                assertTrue(title.length <= 32, title)
+                assertTrue(title.endsWith(" " + FireAnswer.word(state)), title)
+                assertTrue(title.startsWith("$label: AAAA") && "…" in title, title)
+            }
         }
-        assertEquals("Fires: " + "A".repeat(19) + "… Done", FireAnswer.title("A".repeat(60), RequestState.DONE))
+        assertEquals("Drones: " + "A".repeat(18) + "… Done", FireAnswer.title("Drones", "A".repeat(60), RequestState.DONE))
+        assertFailsWith<IllegalArgumentException> { FireAnswer.title("x".repeat(13), "A", RequestState.DONE) }
     }
 
     @Test
     fun `a name that may not be shown reads as a diamond`() {
         listOf("", "bad‮name", "tab\tname").forEach {
-            assertEquals("Fires: ◆ Rejected", FireAnswer.title(it, RequestState.REJECTED), it)
+            assertEquals("Drones: ◆ Rejected", FireAnswer.title("Drones", it, RequestState.REJECTED), it)
         }
     }
 }

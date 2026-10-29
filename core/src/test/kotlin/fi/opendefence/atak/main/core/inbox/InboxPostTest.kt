@@ -140,7 +140,7 @@ class InboxPostTest {
 
     @Test
     fun `ODMain's own request maps onto a sent row`() {
-        val request = Request("r1", Topic("example"), "odmain-0a1b2c3d")
+        val request = Request("r1", Topic("example"), "odmain-0a1b2c3d", "fi.example.atak.drones")
         val post = InboxPost.of(request, RequestState.RECEIVED, "Pyyntö")
         assertEquals(PostKind.SENT, post.kind)
         assertEquals("${InboxPost.ODMAIN}:r1", post.key)

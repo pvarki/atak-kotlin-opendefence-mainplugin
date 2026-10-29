@@ -72,7 +72,7 @@ object OdmainDetail {
     val OBSERVATION_KEYS: List<String> = listOf("v", "k", "n", "a", "h", "o", "u")
 
     /** The attributes a request carries, after `v`: all that [encode] writes for one and an item keeps. */
-    val REQUEST_KEYS: List<String> = listOf("k", "id", "r", "t", "g", "p", "e", "ts", "u")
+    val REQUEST_KEYS: List<String> = listOf("k", "id", "r", "t", "g", "to", "x", "ts", "u")
 
     /** The attributes an answer carries, after `v`: all that [encode] writes for one and an item keeps. */
     val ANSWER_KEYS: List<String> = listOf("k", "id", "s", "l", "by")
@@ -92,8 +92,8 @@ object OdmainDetail {
     private const val RELAY_MS = 60 * SECOND_MS
 
     /**
-     * [request] as `<__odmain>` carries it: `p` and `e` always, `g` only for an area, `ts` when it has an asking time, `u`
-     * when it has a unit.
+     * [request] as `<__odmain>` carries it: `to` always, `g` only for an area, `x` only when the plugin showed choices,
+     * `ts` when it has an asking time, `u` when it has a unit.
      */
     fun encode(request: Request): Map<String, String> =
         buildMap {
@@ -103,8 +103,8 @@ object OdmainDetail {
             put("r", request.topic.token)
             put("t", request.target)
             if (request.area) put("g", AREA)
-            put("p", request.priority.wire)
-            put("e", request.effect.wire)
+            put("to", request.to)
+            if (request.x.isNotEmpty()) put("x", request.x.joinToString(SEPARATOR))
             request.asked?.let { put("ts", it.toString()) }
             request.unit?.let { put("u", it) }
         }
@@ -127,8 +127,9 @@ object OdmainDetail {
     fun isAnswer(attributes: Map<String, String>): Boolean = attributes["k"] == ANSWER
 
     /**
-     * The request [attributes] carry, or null if any known value is malformed or a word unknown: `p` and `e` absent read
-     * as normal and any, `g` absent as a mark and its only word is `area`. `ts` is read apart as [decodePlaced] reads an `obs`'s `t`, against the copy's CoT time
+     * The request [attributes] carry, or null if any known value is malformed or a word unknown: `to` is a provider and
+     * required, `x` is 1 to [Request.MAX_VALUES] comma-separated values of a plugin's ([Request.isValue]) and absent when
+     * it showed none, `g` absent as a mark and its only word is `area`. `ts` is read apart as [decodePlaced] reads an `obs`'s `t`, against the copy's CoT time
      * [timeMs]: one outside its window, or with no [timeMs], is dropped alone and the request kept without it. `u`, the
      * asker's unit, is an ORBAT id, absent when unset: a malformed one drops the whole detail.
      */
@@ -141,11 +142,11 @@ object OdmainDetail {
         val topic = Topic.parse(attributes["r"]) ?: return null
         val target = attributes["t"]?.takeIf(::isUid) ?: return null
         val area = attributes["g"]?.let { if (it == AREA) true else return null } ?: false
-        val priority = attributes["p"]?.let { wire -> Priority.entries.firstOrNull { it.wire == wire } ?: return null } ?: Priority.NORMAL
-        val effect = attributes["e"]?.let { wire -> Effect.entries.firstOrNull { it.wire == wire } ?: return null } ?: Effect.ANY
+        val to = attributes["to"]?.takeIf(::isProvider) ?: return null
+        val x = attributes["x"]?.let { text -> text.split(SEPARATOR).takeIf(Request::isValues) ?: return null }.orEmpty()
         val asked = attributes["ts"]?.let { text -> timeMs?.let { decodePlaced(text, it) } }?.div(SECOND_MS)
         val unit = attributes["u"]?.let { it.takeIf(ConfigText::isId) ?: return null }
-        return Request(id, topic, target, priority, effect, asked, unit, area)
+        return Request(id, topic, target, to, x, asked, unit, area)
     }
 
     /**

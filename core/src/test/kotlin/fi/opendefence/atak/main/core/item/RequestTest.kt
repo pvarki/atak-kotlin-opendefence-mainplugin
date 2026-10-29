@@ -11,11 +11,12 @@ import kotlin.test.assertTrue
 
 /** Fixtures for the `req` and `ans` kinds of `<__odmain>` in the wire contract, `contract/README.md`. */
 class RequestTest {
-    private val request = Request("odmain-req-1", Topic("example"), "odmain-enemy-3")
+    private val drones = "fi.example.atak.drones"
+    private val request = Request("odmain-req-1", Topic("example"), "odmain-enemy-3", drones)
 
     // A copy's CoT time, 2026-10-20T10:00:00Z, which the asking time `ts` is read against.
     private val time = 1_792_490_400_000L
-    private val asked = Request("odmain-req-1", Topic("fires"), "odmain-enemy-3", Priority.HIGH, Effect.UAS, 1_792_490_400L)
+    private val asked = Request("odmain-req-1", Topic("fires"), "odmain-enemy-3", drones, listOf("recon", "now"), 1_792_490_400L)
     private val askedByUnit = asked.copy(unit = "n-r0")
 
     private fun answer(
@@ -32,8 +33,7 @@ class RequestTest {
                 "id" to "odmain-req-1",
                 "r" to "example",
                 "t" to "odmain-enemy-3",
-                "p" to "normal",
-                "e" to "any",
+                "to" to "fi.example.atak.drones",
             ),
             OdmainDetail.encode(request),
         )
@@ -44,8 +44,8 @@ class RequestTest {
                 "id" to "odmain-req-1",
                 "r" to "fires",
                 "t" to "odmain-enemy-3",
-                "p" to "high",
-                "e" to "uas",
+                "to" to "fi.example.atak.drones",
+                "x" to "recon,now",
                 "ts" to "1792490400",
             ),
             OdmainDetail.encode(asked),
@@ -62,12 +62,12 @@ class RequestTest {
 
     @Test
     fun `a fire request carries the asker's unit when it has one`() {
-        val with = FireRequest.request("r1", "odmain-enemy-3", Priority.NORMAL, Effect.ANY, 1_792_490_400_000L, "n-r0")
-        val without = FireRequest.request("r1", "odmain-enemy-3", Priority.NORMAL, Effect.ANY, 1_792_490_400_000L)
+        val with = FireRequest.request("r1", "odmain-enemy-3", drones, emptyList(), 1_792_490_400_000L, "n-r0")
+        val without = FireRequest.request("r1", "odmain-enemy-3", drones, emptyList(), 1_792_490_400_000L)
         assertEquals("n-r0", OdmainDetail.decodeRequest(OdmainDetail.encode(with), time)?.unit)
         assertNull(OdmainDetail.decodeRequest(OdmainDetail.encode(without), time)?.unit)
         assertFalse("u" in OdmainDetail.encode(without))
-        assertFailsWith<IllegalArgumentException> { Request("r1", Topic("fires"), "t", unit = "a b") }
+        assertFailsWith<IllegalArgumentException> { Request("r1", Topic("fires"), "t", drones, unit = "a b") }
     }
 
     @Test
@@ -88,7 +88,7 @@ class RequestTest {
         val uid = "odmain-00000000-0000-4000-8000-000000000001"
         assertEquals(43, uid.length)
         listOf(uid, "ANDROID-0000000000000001", "a:b.c_d-e", "x".repeat(64)).forEach {
-            val request = Request("odmain-req-1", Topic("example"), it)
+            val request = Request("odmain-req-1", Topic("example"), it, drones)
             assertEquals(request, OdmainDetail.decodeRequest(OdmainDetail.encode(request)), it)
         }
         val good = OdmainDetail.encode(request)
@@ -180,32 +180,55 @@ class RequestTest {
     }
 
     @Test
-    fun `every priority and effect round-trips`() {
-        Priority.entries.forEach { priority ->
-            Effect.entries.forEach { effect ->
-                val one = asked.copy(priority = priority, effect = effect)
-                assertEquals(one, OdmainDetail.decodeRequest(OdmainDetail.encode(one), time), "$priority $effect")
-            }
-        }
-        assertEquals(listOf("high", "normal", "low"), Priority.entries.map { OdmainDetail.encode(request.copy(priority = it))["p"] })
-        assertEquals(listOf("any", "uas", "ind"), Effect.entries.map { OdmainDetail.encode(request.copy(effect = it))["e"] })
-    }
-
-    @Test
-    fun `p and e absent read as normal and any`() {
-        val bare = OdmainDetail.encode(asked) - "p" - "e"
-        assertEquals(asked.copy(priority = Priority.NORMAL, effect = Effect.ANY), OdmainDetail.decodeRequest(bare, time))
-    }
-
-    @Test
-    fun `a word p or e does not know drops the whole detail`() {
+    fun `the plugin asked is a provider, required`() {
         val good = OdmainDetail.encode(asked)
-        listOf("HIGH", "urgent", "", " high", "high ", "1", "normal,low").forEach {
-            assertNull(OdmainDetail.decodeRequest(good + ("p" to it), time), "p $it")
+        assertEquals(drones, OdmainDetail.decodeRequest(good, time)?.to)
+        listOf(
+            null,
+            "",
+            "drones",
+            "Fi.example.atak.drones",
+            "fi.example",
+            "fi.example.atak.drones ",
+            "fi.example.atak.${"d".repeat(40)}",
+            "a b.c.d",
+        ).forEach { to ->
+            val extras = if (to == null) good - "to" else good + ("to" to to)
+            assertNull(OdmainDetail.decodeRequest(extras, time), "to $to")
         }
-        listOf("ANY", "drone", "", "uas ", "fires", "ind,uas").forEach {
-            assertNull(OdmainDetail.decodeRequest(good + ("e" to it), time), "e $it")
+        assertFailsWith<IllegalArgumentException> { Request("r1", Topic("fires"), "t", "drones") }
+    }
+
+    @Test
+    fun `the values chosen are 0 to 3 words of the plugin's, in order, and mean nothing to ODMain`() {
+        val good = OdmainDetail.encode(asked)
+        assertEquals(listOf("recon", "now"), OdmainDetail.decodeRequest(good, time)?.x)
+        assertEquals(emptyList(), OdmainDetail.decodeRequest(good - "x", time)?.x, "absent when the plugin showed none")
+        assertFalse("x" in OdmainDetail.encode(asked.copy(x = emptyList())))
+        listOf("a", "a,b", "a-1,0,z9", "a".repeat(16), "${"a".repeat(16)},${"b".repeat(16)},${"c".repeat(16)}", "1,1").forEach {
+            val x = it.split(",")
+            val one = asked.copy(x = x)
+            assertEquals(one, OdmainDetail.decodeRequest(OdmainDetail.encode(one), time), it)
+            assertEquals(x, OdmainDetail.decodeRequest(good + ("x" to it), time)?.x, it)
         }
+        listOf("", ",", "a,", ",a", "a,,b", "a,b,c,d", "A", "a b", "a_b", "a.b", "a:b", "a;b", "a".repeat(17), " a", "a ", "ä", "a,B")
+            .forEach { assertNull(OdmainDetail.decodeRequest(good + ("x" to it), time), "x $it drops the whole detail") }
+        listOf(listOf(""), listOf("A"), listOf("a,b"), listOf("a".repeat(17)), listOf("a", "b", "c", "d")).forEach {
+            assertFailsWith<IllegalArgumentException>(it.toString()) { asked.copy(x = it) }
+        }
+        assertEquals(3, Request.MAX_VALUES)
+        assertTrue(Request.isValue("a-0") && !Request.isValue("a_0") && !Request.isValues(listOf("a", "b", "c", "d")))
+    }
+
+    @Test
+    fun `a request carries no priority or effect of ODMain's`() {
+        val good = OdmainDetail.encode(asked)
+        assertEquals(asked, OdmainDetail.decodeRequest(good + ("p" to "high") + ("e" to "uas"), time), "unknown keys are ignored")
+        assertFalse("p" in good || "e" in good)
+        assertNull(
+            OdmainDetail.decodeRequest(good - "to" + ("p" to "high") + ("e" to "any"), time),
+            "a request without a plugin drops whole",
+        )
     }
 
     @Test
@@ -243,12 +266,12 @@ class RequestTest {
         val good = OdmainDetail.encode(asked)
         assertNull(OdmainDetail.decodeRequest(good + (1..9).associate { "extra$it" to "x" }, time))
         assertEquals(asked, OdmainDetail.decodeRequest(good + ("future" to "x"), time), "unknown keys are ignored")
-        assertNull(OdmainDetail.decodeRequest(good + ("x" to "y".repeat(65)), time))
+        assertNull(OdmainDetail.decodeRequest(good + ("unknown" to "y".repeat(65)), time))
     }
 
     @Test
     fun `an item keeps a request under its own keys, never an observation's`() {
-        assertEquals(listOf("k", "id", "r", "t", "g", "p", "e", "ts", "u"), OdmainDetail.REQUEST_KEYS)
+        assertEquals(listOf("k", "id", "r", "t", "g", "to", "x", "ts", "u"), OdmainDetail.REQUEST_KEYS)
         assertEquals(
             OdmainDetail.REQUEST_KEYS,
             OdmainDetail
@@ -264,8 +287,8 @@ class RequestTest {
                 "odmain.req.r",
                 "odmain.req.t",
                 "odmain.req.g",
-                "odmain.req.p",
-                "odmain.req.e",
+                "odmain.req.to",
+                "odmain.req.x",
                 "odmain.req.ts",
                 "odmain.req.u",
             ),
@@ -285,7 +308,7 @@ class RequestTest {
         val area = askedByUnit.copy(area = true)
         val wire = OdmainDetail.encode(area)
         assertEquals("area", wire["g"])
-        assertEquals(listOf("v", "k", "id", "r", "t", "g", "p", "e", "ts", "u"), wire.keys.toList())
+        assertEquals(listOf("v", "k", "id", "r", "t", "g", "to", "x", "ts", "u"), wire.keys.toList())
         assertFalse("g" in OdmainDetail.encode(askedByUnit))
         assertEquals(area, OdmainDetail.decodeRequest(wire, time))
         assertFalse(assertNotNull(OdmainDetail.decodeRequest(OdmainDetail.encode(askedByUnit), time)).area, "absent reads as a mark")
@@ -295,7 +318,7 @@ class RequestTest {
         val item = (wire - "v").mapKeys { MetaKeys.REQUEST + it.key }
         assertEquals("area", item["odmain.req.g"])
         assertEquals(area, OdmainDetail.decodeRequest(MetaKeys.request(item::get), time))
-        assertTrue(FireRequest.request("r1", "u-1", Priority.NORMAL, Effect.ANY, 1_792_490_400_000L, area = true).area)
+        assertTrue(FireRequest.request("r1", "u-1", drones, emptyList(), 1_792_490_400_000L, area = true).area)
     }
 
     @Test

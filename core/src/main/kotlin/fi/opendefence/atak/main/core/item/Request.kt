@@ -47,32 +47,19 @@ enum class RequestState(
     fun canStepTo(next: RequestState): Boolean = canMoveTo(next) || (this == ACCEPTED && next == ACCEPTED)
 }
 
-/** How urgent a request is: `p`. */
-enum class Priority(
-    internal val wire: String,
-) {
-    HIGH("high"),
-    NORMAL("normal"),
-    LOW("low"),
-}
-
-/** The effect a request wants: `e`, any, a drone or indirect fires. */
-enum class Effect(
-    internal val wire: String,
-) {
-    ANY("any"),
-    UAS("uas"),
-    IND("ind"),
-}
-
-/** Asks for something to be done about a mark or a drawn area, under one of ODMain's own topics. */
+/**
+ * Asks a fires plugin for something to be done about a mark or a drawn area, under one of ODMain's own topics. ODMain
+ * reads no meaning into what was chosen: [x] is the plugin's own (`contract/README.md`, Request fires).
+ */
 data class Request(
     val id: String,
     val topic: Topic,
     /** The uid of the mark or the drawn area the request is about. */
     val target: String,
-    val priority: Priority = Priority.NORMAL,
-    val effect: Effect = Effect.ANY,
+    /** The fires plugin asked: its provider (`to`). */
+    val to: String,
+    /** The values chosen in that plugin's sheet, in the order of its choices (`x`): at most [MAX_VALUES], each a [isValue]. */
+    val x: List<String> = emptyList(),
     /** When it was asked, epoch seconds (`ts`); null when the copy had none, or one outside the window. */
     val asked: Long? = null,
     /** The asker's unit, its ORBAT id (`u`); null when the asker's My unit was not set. */
@@ -81,8 +68,23 @@ data class Request(
     val area: Boolean = false,
 ) {
     init {
+        require(isProvider(to)) { "not a provider" }
+        require(isValues(x)) { "not the values of a plugin's choices" }
         require(asked == null || asked >= 0) { "a time since 1970" }
         require(unit == null || ConfigText.isId(unit)) { "unit is an ORBAT id" }
+    }
+
+    companion object {
+        /** The most values a request carries: a plugin shows at most three choices. */
+        const val MAX_VALUES = 3
+
+        private val VALUE = Regex("[a-z0-9-]{1,16}")
+
+        /** A plugin's word for an option, `[a-z0-9-]{1,16}`. */
+        fun isValue(text: String): Boolean = VALUE.matches(text)
+
+        /** Whether [values] are at most [MAX_VALUES] words of a plugin's. */
+        fun isValues(values: List<String>): Boolean = values.size <= MAX_VALUES && values.all(::isValue)
     }
 }
 

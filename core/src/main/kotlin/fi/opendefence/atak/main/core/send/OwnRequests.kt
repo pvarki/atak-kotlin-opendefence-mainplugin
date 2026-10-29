@@ -1,6 +1,6 @@
 package fi.opendefence.atak.main.core.send
 
-import fi.opendefence.atak.main.core.inbox.Display
+import fi.opendefence.atak.main.core.handoff.FiresApi
 import fi.opendefence.atak.main.core.inbox.InboxPost
 import fi.opendefence.atak.main.core.inbox.Post
 import fi.opendefence.atak.main.core.item.Answer
@@ -18,9 +18,11 @@ data class Latest(
     val at: Long,
 )
 
-/** A request this device made: it, the mark's name, when it was asked and its latest answer, if one was applied. */
+/** A request this device made: it, the plugin's label, the mark's name, when it was asked and its latest answer, if one was applied. */
 data class Own(
     val request: Request,
+    /** The label of the fires plugin asked, as the asker saw it: a text of 1 to [FiresApi.MAX_LABEL] characters. */
+    val label: String,
     /** The mark's name as the map holds it, with its placing stamp if any. */
     val name: String,
     /** When it was asked, epoch milliseconds. */
@@ -41,20 +43,20 @@ data class OwnRow(
     val lapsed: Boolean,
 ) {
     /**
-     * Its Inbox post, from ODMain itself: `Fires: ` and the mark's name; under it the latest answer's line with the
-     * plugin's label, as `Drones: Launched 14:12`, else [lapsedLine] once it lapsed, else nothing, and the state word
-     * stands. Null when [lapsedLine] is no text the Inbox may show.
+     * Its Inbox post, from ODMain itself: the plugin's label, `: ` and the mark's name; under it the latest answer's line
+     * alone, as `Launched 14:12` (an answer's line is as long as a post's may be), else [lapsedLine] once it lapsed, else
+     * nothing, and the state word stands. Null when [lapsedLine] is no text the Inbox may show.
      */
     fun post(lapsedLine: String): Post? {
         val latest = own.latest
         val line =
             when {
                 lapsed -> lapsedLine
-                latest != null -> Display.ellipsised("${latest.by}: ${latest.line}", InboxPost.MAX_LINE)
+                latest != null -> latest.line
                 else -> null
             }
         return try {
-            InboxPost.of(own.request, own.state, FireRequest.title(own.name), line)
+            InboxPost.of(own.request, own.state, FireRequest.title(own.label, own.name), line)
         } catch (e: IllegalArgumentException) {
             null
         }
@@ -70,15 +72,19 @@ data class OwnRow(
 class OwnRequests {
     private val held = LinkedHashMap<String, Own>()
 
-    /** Holds [request], just made, for the mark [name], asked at [now], epoch milliseconds, unless its asking time says other. */
+    /**
+     * Holds [request], just made, to the plugin [label], for the mark [name], asked at [now], epoch milliseconds, unless
+     * its asking time says other.
+     */
     fun add(
         request: Request,
+        label: String,
         name: String,
         now: Long,
     ) {
         held.values.removeAll { now >= it.asked + KEEP_MS }
         if (request.id in held) return
-        held[request.id] = Own(request, name, request.asked?.times(MS_PER_S) ?: now)
+        held[request.id] = Own(request, label, name, request.asked?.times(MS_PER_S) ?: now)
         while (held.size > MAX_ROWS) held.remove(held.keys.first())
     }
 
