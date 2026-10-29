@@ -46,6 +46,7 @@ import fi.opendefence.atak.main.marker.UnitPicker
 import fi.opendefence.atak.main.send.CardDock
 import fi.opendefence.atak.main.send.FeedListener
 import fi.opendefence.atak.main.send.FireRequests
+import fi.opendefence.atak.main.send.FireSheet
 import fi.opendefence.atak.main.send.MarkEdit
 import fi.opendefence.atak.main.send.Mine
 import fi.opendefence.atak.main.send.SendToSheet
@@ -142,11 +143,12 @@ class MainPlugin(
         // The fire requests this device made, and the fires plugins that take them (contract/IN-ATAK.md, Fires).
         val fires = Fires(FiresRegistry({ SystemClock.elapsedRealtime() }, nonce), asks, engine, handoffs.refusals, log)
         this.fires = fires
-        val requests = FireRequests(engine, settings, log, asks, fires)
+        val requests = FireRequests(engine, settings, log, asks, fires, handoffs, mine)
         fires.requests = requests
         detailHandler.onRequest = fires::requestArrived
         detailHandler.onAnswer = fires::answerArrived
-        val sendTo = SendToSheet(context, engine, mine, sends, handoffs, requests)
+        val fireSheet = FireSheet(context, engine, handoffs, requests)
+        val sendTo = SendToSheet(context, engine, mine, sends, handoffs, fireSheet)
         cards.sendTo = sendTo::open
         // TAK's feed change notices, from a configured server only: they confirm my sends and tag what arrives.
         notices =
@@ -247,7 +249,7 @@ class MainPlugin(
         toolbarSlot = ToolbarSlot(items, InboxTool.IDENTIFIER, settings, log)
         dimmer.set(settings.dim())
         summaries.start(settings)
-        startHandoffs(handoffs, mine, cards, sendTo, units, fires, nonce, (items + InboxTool.IDENTIFIER).toSet())
+        startHandoffs(handoffs, mine, cards, sendTo, fireSheet, units, fires, nonce, (items + InboxTool.IDENTIFIER).toSet())
         startInbox(settings, handoffs, reader, seen, feeds)
         toolbarSlot?.start() // once the Inbox is on the toolbar too
         startBar(settings, tool)
@@ -274,13 +276,21 @@ class MainPlugin(
         mine: Mine,
         cards: CardDock,
         sendTo: SendToSheet,
+        fireSheet: FireSheet,
         units: Units,
         fires: Fires,
         nonce: String,
         ownItems: Set<String>,
     ) {
         handoffMenu =
-            HandoffMenu(context, handoffs, { uid -> uid in mine }, cards::open, { uid -> sendTo.open(listOf(uid)) }).also { it.start() }
+            HandoffMenu(
+                context,
+                handoffs,
+                { uid -> uid in mine },
+                cards::open,
+                { uid -> sendTo.open(listOf(uid)) },
+                { uid -> fireSheet.open(uid) },
+            ).also { it.start() }
         engine.onPlaced = { placing ->
             mine.placed(placing)
             cards.placed(placing)

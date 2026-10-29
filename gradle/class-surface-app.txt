@@ -631,6 +631,8 @@ com/atakmap/android/drawing/mapItems/DrawingShape.toggleMetaData
 com/atakmap/android/dropdown/DropDownManager
 com/atakmap/android/dropdown/DropDownManager.getInstance
 com/atakmap/android/dropdown/DropDownManager.shouldCloseFirst
+com/atakmap/android/editableShapes/EditablePolyline
+com/atakmap/android/editableShapes/EditablePolyline.isClosed
 com/atakmap/android/importexport/CotEventFactory
 com/atakmap/android/importexport/CotEventFactory.createCotEvent
 com/atakmap/android/ipc/AtakBroadcast
@@ -759,6 +761,7 @@ com/atakmap/android/menu/MapMenuButtonWidget.getWidgetBackground
 com/atakmap/android/menu/MapMenuButtonWidget.getWidgetIcon
 com/atakmap/android/menu/MapMenuButtonWidget.setButtonSize
 com/atakmap/android/menu/MapMenuButtonWidget.setLayoutWeight
+com/atakmap/android/menu/MapMenuButtonWidget.setName
 com/atakmap/android/menu/MapMenuButtonWidget.setOnButtonClickHandler
 com/atakmap/android/menu/MapMenuButtonWidget.setOrientation
 com/atakmap/android/menu/MapMenuButtonWidget.setWidgetBackground

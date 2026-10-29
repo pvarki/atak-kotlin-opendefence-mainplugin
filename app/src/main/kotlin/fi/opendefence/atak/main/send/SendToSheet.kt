@@ -13,11 +13,8 @@ import fi.opendefence.atak.main.core.handoff.MapMark
 import fi.opendefence.atak.main.core.handoff.Offer
 import fi.opendefence.atak.main.core.handoff.handoffIdentity
 import fi.opendefence.atak.main.core.handoff.sendable
-import fi.opendefence.atak.main.core.item.Effect
-import fi.opendefence.atak.main.core.item.Priority
 import fi.opendefence.atak.main.core.item.titleOf
 import fi.opendefence.atak.main.core.relevance.LabelStatus
-import fi.opendefence.atak.main.core.send.FireRequest
 import fi.opendefence.atak.main.core.send.Mute
 import fi.opendefence.atak.main.core.send.MyMark
 import fi.opendefence.atak.main.core.send.SendSheet
@@ -32,10 +29,10 @@ import fi.opendefence.atak.main.marker.MarkerEngine
 
 /**
  * Send to…, one short menu from the radial and from the card after Place: Feed ›, the favourite target, strong,
- * Role ›, Request fires › on one hostile or unknown point mark, a family plugin's Send to… rows with its app beside
- * them, such as To Element · ODMatrix ›, then HAND TO. Feed › and Role › open a selector over it, which dims it: the admin's feeds for my unit first, then the rest A to Z;
+ * Role ›, Request fires › on one hostile or unknown point mark or one drawn area, a family plugin's Send to… rows with
+ * its app beside them, such as To Element · ODMatrix ›, then HAND TO. Feed › and Role › open a selector over it, which dims it: the admin's feeds for my unit first, then the rest A to Z;
  * the roles, with their phones online. One tap sends to one target, closes the sheets and gives a haptic tick; a muted
- * row only says why. Request fires › opens a selector of its own, the priority and the effect wanted, and Send. A plugin's row closes the menu and hands the item on, and the plugin's own picker sends. ✕, a pull
+ * row only says why. Request fires › opens the Request fires sheet ([FireSheet]) over it. A plugin's row closes the menu and hands the item on, and the plugin's own picker sends. ✕, a pull
  * down, Back and a tap outside cancel and send nothing. Targets are read when it opens, and again at the tap. It sends
  * my marks, as one, or anyone's item it shows on, which never becomes mine.
  */
@@ -45,7 +42,7 @@ internal class SendToSheet(
     private val mine: Mine,
     private val sends: Sends,
     private val handoffs: Handoffs,
-    private val fires: FireRequests,
+    private val fires: FireSheet,
 ) {
     private val look = engine.look
     private val words = SendText(context)
@@ -73,7 +70,7 @@ internal class SendToSheet(
         favourite(list, sheet, subject, explain, close)
         val roles = { selector(R.string.send_roles, sheet.roles, 0, subject, close) }
         list.addView(opener(ROLE, R.string.send_role, sheet.roleMute, explain, roles), look.rowParams())
-        uid?.let(engine::find)?.takeIf(fires::canAsk)?.let { list.addView(fireRow(it.uid, explain, close), look.rowParams()) }
+        uid?.let(engine::find)?.takeIf(fires::takes)?.let { list.addView(fireRow(it.uid, close), look.rowParams()) }
         subject.placed()?.let { list.addView(look.caption(it), look.rowParams()) }
         if (uid != null) {
             for (offer in rows) {
@@ -117,78 +114,14 @@ internal class SendToSheet(
         }, muted = mute != null)
     }
 
-    // Request fires ›: muted, with its line, while Data Sync lists no writable feed FIRES; else it opens its selector.
+    // Request fires ›: opens the Request fires sheet over this one; its rows and its line say what it can do. Without a
+    // feed FIRES the row says so, and still opens the sheet, whose plugin rows work without it.
     private fun fireRow(
         uid: String,
-        explain: TextView,
         closeMenu: () -> Unit,
     ): View {
-        val none = fires.feed() == null
-        val words = context.getString(R.string.fires_no_feed)
-        return look.glyphRow(FIRES, context.getString(R.string.fires_row), if (none) words else CHEVRON, {
-            if (none) explain.text = words else fireSelector(uid, closeMenu)
-        }, muted = none)
-    }
-
-    // A selector over the menu: the priority, the effect wanted and Send. Normal and Any are picked first; the control
-    // shows a choice only as it is built, so each is built again at a tap.
-    private fun fireSelector(
-        uid: String,
-        closeMenu: () -> Unit,
-    ) {
-        val item = engine.find(uid) ?: return
-        var priority = Priority.NORMAL
-        var effect = Effect.ANY
-        val explain = look.caption().apply { setTextColor(AGING) }
-        val priorities = LinearLayout(context)
-        val effects = LinearLayout(context)
-        lateinit var selector: Dialog
-        lateinit var send: View
-
-        fun pick() {
-            priorities.removeAllViews()
-            effects.removeAllViews()
-            val levels = PRIORITIES.map { (_, words) -> context.getString(words) to Look.LIGHT }
-            priorities.addView(
-                look.segmented(levels, PRIORITIES.indexOfFirst { it.first == priority }) {
-                    priority = PRIORITIES[it].first
-                    pick()
-                },
-            )
-            val wanted = EFFECTS.map { (_, words) -> context.getString(words) to Look.LIGHT }
-            effects.addView(
-                look.segmented(wanted, EFFECTS.indexOfFirst { it.first == effect }) {
-                    effect = EFFECTS[it].first
-                    pick()
-                },
-            )
-        }
-        pick()
-        // One request per tap that worked: a refused Send stays live, so the user can try again.
-        var sentOnce = false
-        val tap = {
-            if (!sentOnce) {
-                val sent = fires.ask(uid, priority, effect) is Asked.Sent
-                if (sent) {
-                    sentOnce = true
-                    send.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                    selector.dismiss()
-                    closeMenu()
-                } else {
-                    explain.text = context.getString(R.string.send_not_sent, FireRequest.FEED)
-                }
-            }
-        }
-        send = look.chip(context.getString(R.string.fires_send), tap, Look.Kind.STRONG)
-        val body =
-            LinearLayout(context).apply {
-                orientation = LinearLayout.VERTICAL
-                addView(priorities, look.rowParams())
-                addView(effects, look.rowParams())
-                addView(look.grid(listOf(look.cancel { selector.dismiss() }, send), 2), look.rowParams())
-                addView(explain, look.rowParams())
-            }
-        selector = look.sheet(body, WIDTH_DP, context.getString(R.string.fires_title, titleOf(item.title)))
+        val detail = if (fires.feedless()) context.getString(R.string.fires_no_feed) else CHEVRON
+        return look.glyphRow(FIRES, context.getString(R.string.fires_row), detail, { fires.open(uid, closeMenu) })
     }
 
     // A provider plugin's own sheet, through a hand-off ([Handoffs]): it sends nothing under the mark's uid.
@@ -412,12 +345,5 @@ internal class SendToSheet(
         const val FAVOURITE = "↑"
         const val CHEVRON = "›"
         const val FIRES = "◉"
-        val PRIORITIES =
-            listOf(
-                Priority.HIGH to R.string.fires_high,
-                Priority.NORMAL to R.string.fires_normal,
-                Priority.LOW to R.string.fires_low,
-            )
-        val EFFECTS = listOf(Effect.ANY to R.string.fires_any, Effect.UAS to R.string.fires_drone, Effect.IND to R.string.fires_indirect)
     }
 }

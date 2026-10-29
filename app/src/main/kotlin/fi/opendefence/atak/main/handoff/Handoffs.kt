@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.SystemClock
 import android.view.View
 import com.atakmap.android.contact.Contacts
+import com.atakmap.android.editableShapes.EditablePolyline
 import com.atakmap.android.maps.MapItem
 import com.atakmap.android.maps.MapView
 import com.atakmap.android.maps.Marker
@@ -24,6 +25,8 @@ import fi.opendefence.atak.main.core.handoff.MapMark
 import fi.opendefence.atak.main.core.handoff.Offer
 import fi.opendefence.atak.main.core.handoff.Snapshot
 import fi.opendefence.atak.main.core.handoff.destinationsFor
+import fi.opendefence.atak.main.core.handoff.fireTarget
+import fi.opendefence.atak.main.core.handoff.firesRows
 import fi.opendefence.atak.main.core.handoff.handoffIdentity
 import fi.opendefence.atak.main.core.handoff.noLongerTakes
 import fi.opendefence.atak.main.core.handoff.offerFor
@@ -87,6 +90,18 @@ internal class Handoffs(
         return read(item)?.let { registry.destinationsFor(it, settings.atakRole()) }.orEmpty()
     }
 
+    /**
+     * The Request fires rows for [item]: the live `where=fires` offers that take it, in arrival order. Not held back
+     * while busy: the Request fires sheet, an ODMain sheet itself, is where they show.
+     */
+    fun firesRows(item: MapItem): List<Offer> {
+        val mark = read(item) ?: return emptyList()
+        return registry.firesRows(mark, settings.atakRole())
+    }
+
+    /** Whether the target button shows on [item]: what a request for fires may be about (`contract/IN-ATAK.md`, Fires). */
+    fun fireable(item: MapItem): Boolean = read(item)?.fireTarget() != null
+
     /** Whether Send to… shows on [item]. One a live offer would take but for its uid is counted. */
     fun sendable(item: MapItem): Boolean {
         val mark = read(item) ?: return false
@@ -112,7 +127,7 @@ internal class Handoffs(
     }
 
     /**
-     * Hands the item [uid] to [offer], a HAND TO entry or a Send to… row: looks it up again, checks that the offer
+     * Hands the item [uid] to [offer], a HAND TO entry, a Send to… row or a Request fires row: looks it up again, checks that the offer
      * still takes it, as the provider offers it now, and snapshots it. An offer still held that no longer takes the
      * item means the item changed: for an entry, no longer an enemy mark; for a row, one the provider cannot take. Any
      * other offer that no longer takes it is not available: gone by a WITHDRAW or a third miss, or not for this role.
@@ -126,7 +141,7 @@ internal class Handoffs(
             registry.offerFor(mark, settings.atakRole(), offer.id)
                 ?: return when {
                     !registry.noLongerTakes(mark, offer.id) -> card(context.getString(R.string.not_available, label(offer)))
-                    offer.send -> card(context.getString(R.string.refused, label(offer)))
+                    offer.row -> card(context.getString(R.string.refused, label(offer)))
                     else -> card(R.string.not_enemy)
                 }
         val snapshot = mark.snapshot(uid in mine) ?: return card(R.string.mark_gone)
@@ -147,7 +162,7 @@ internal class Handoffs(
             }
 
             CallState.SENT -> {
-                // A Send to… row, e.g. To Element, shared the item: not HAND TO's last used, and nothing handed on.
+                // A Send to… or Request fires row shared the item: not HAND TO's last used, and nothing handed on.
                 if (!call.send) settings.setLastHandoff(call.offerId)
                 mine.change { it.handed(call) } // its key checked; the mark itself never left
                 log.info(if (call.send) "item shared by the provider" else "hand-off sent by the provider")
@@ -229,7 +244,7 @@ internal class Handoffs(
     /** The offer's label in ODMain's language. */
     fun label(offer: Offer): String = offer.labelIn(finnish())
 
-    /** The offer's Send to… row in ODMain's language, its app beside it: `To Element · ODMatrix`. */
+    /** The offer's Send to… or Request fires row in ODMain's language, its app beside it: `To Element · ODMatrix`. */
     fun sendRow(offer: Offer): String = offer.sendRow(finnish())
 
     private fun finnish() = context.getString(R.string.handoff_language) == "fi"
@@ -301,6 +316,8 @@ internal class Handoffs(
                     item.getMetaLong(MetaKeys.UPDATED, 0L).takeIf { it > 0 },
                 ) ?: 0L,
             point = marker != null,
+            // ATAK's own word for a drawing that closes on itself; a rectangle, a circle and an ellipse are closed by type.
+            closed = (item as? EditablePolyline)?.isClosed == true,
             contact = uid == MapView.getDeviceUid() || Contacts.getInstance().getContactByUuid(uid) != null,
             detail = MetaKeys.observation { item.getMetaString(it, null) },
         )
