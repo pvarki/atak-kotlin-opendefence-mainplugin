@@ -163,7 +163,8 @@ answer nothing about who answered. A family plugin's topics travel in that plugi
 | `v`, `k`  | both  | `1`, and `req` or `ans`                                                                       |
 | `id`      | both  | request id, `[A-Za-z0-9._-]{1,32}`                                                            |
 | `r`       | `req` | topic, what is asked: `[a-z][a-z0-9-]{0,15}`; `fires` is the one ODMain sends                 |
-| `t`       | `req` | uid of the mark it is about, the CoT uid grammar `[A-Za-z0-9._:-]{1,64}`                      |
+| `t`       | `req` | uid of the mark or the drawn area it is about, the CoT uid grammar `[A-Za-z0-9._:-]{1,64}`    |
+| `g`       | `req` | `area` when `t` is a drawn area; absent for a mark                                            |
 | `p`       | `req` | priority: `high`, `normal` or `low`; absent reads as `normal`                                 |
 | `e`       | `req` | the effect wanted: `any`, `uas` (a drone) or `ind` (indirect fires); absent reads as `any`    |
 | `ts`      | `req` | when it was asked, epoch seconds, ASCII digits, under the window rule of an `obs`'s `t`       |
@@ -174,19 +175,25 @@ answer nothing about who answered. A family plugin's topics travel in that plugi
 
 ### Request fires
 
-- **Asking.** Send to… on a hostile or unknown point mark, anyone's, shows the row Request fires ›. It opens a
-  selector with the priority (High, Normal, Low; Normal first) and the effect (Any, Drone, Indirect; Any first) and
-  Send. Send makes the request and sends it to the fires feed, `FIRES`, through Data Sync as a mark is sent to a
-  feed. Without that feed among Data Sync's writable feeds the row is muted and says so, and nothing is made.
+- **Asking.** The target button on ATAK's radial menu, and the row Request fires › in Send to…, on a hostile or
+  unknown point mark, anyone's, or on a drawn area (`IN-ATAK.md`, Fires, Asking) open the Request fires sheet: the
+  priority (High, Normal, Low; Normal first), the effect (Any, Drone, Indirect; Any first), the rows of the plugins
+  that make their own kinds of request, and Send. Send makes the request and sends it to the fires feed, `FIRES`,
+  through Data Sync as a mark is sent to a feed. Without that feed among Data Sync's writable feeds the button's
+  sheet and the row say so and Send is off, and nothing is made. A plugin's row hands the item to that plugin, whose
+  own screen asks.
+- **What is asked about goes along.** When the mark or area is one ODMain placed on this device, ODMain sends it to
+  the fires feed with the request, so every phone on the feed has it; someone else's item is never re-sent.
 - **The carrier is an event of its own,** never the mark: one item holds one `<__odmain>`, and a request must not
   re-send someone else's mark. Its uid is `odmain-req-<id>`, with a new token as `id`; its type `b-m-p-s-m`, at the
-  mark's point as the asker saw it; `how` `h-e`; `time` and `start` when asked; `stale` 120 minutes later, when an
-  untaken request lapses; `<archive/>`; the author link as ATAK sets it; its name `Fires: ` and the mark's name; its
-  remarks the priority and the effect in words. Its detail is `<__odmain v="1" k="req" id r="fires" t p e ts u/>`, `u` only when the asker's My unit is set.
+  mark's point as the asker saw it, or at the centre of the area; `how` `h-e`; `time` and `start` when asked; `stale` 120 minutes later, when an
+  untaken request lapses; `<archive/>`; the author link as ATAK sets it; its name `Fires: ` and the mark's or area's name;
+  its remarks the priority and the effect in words. Its detail is `<__odmain v="1" k="req" id r="fires" t g p e ts u/>`,
+  `g` only for an area and `u` only when the asker's My unit is set.
   So a phone with no plugin shows a point named for the request, next to the mark, until it lapses.
 - **Receiving.** ODMain's detail handler stores a well-formed `req` on its own item, under `odmain.req.` keys
   (`odmain.req.k`, `odmain.req.id`, `odmain.req.r`, `odmain.req.t`, `odmain.req.p`, `odmain.req.e`,
-  `odmain.req.ts`, `odmain.req.u`), never under the `obs` keys, with its note of the copy's CoT time (`odmain.local.sent`) as on every
+  `odmain.req.ts`, `odmain.req.u`, `odmain.req.g`), never under the `obs` keys, with its note of the copy's CoT time (`odmain.local.sent`) as on every
   item it reads. A family plugin reads a request from there, never from the XML. A malformed `req` is dropped whole and
   counted for the AUDIT log, without content. The request's point is not a mark: it gets no Inbox row, alert or label
   line of ODMain's.

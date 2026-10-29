@@ -87,22 +87,23 @@ DISCOVER.
 
 One message per topic.
 
-| Extra      | Required | Value                                                                                    |
-| ---------- | -------- | ---------------------------------------------------------------------------------------- |
-| `v`        | yes      | the version the provider speaks                                                          |
-| `provider` | yes      | provider                                                                                 |
-| `topic`    | yes      | topic                                                                                    |
-| `label`    | yes      | label, e.g. `Drone task`                                                                 |
-| `label_fi` | no       | label in Finnish; ODMain shows the one matching its language                             |
-| `app`      | yes      | label of at most 16 characters: the name ODMain shows for the provider                   |
-| `symbol`   | yes      | a 20-digit APP-6D code that ODMain and ATAK draw                                         |
-| `ids`      | yes      | the identities it takes, as letters with no separator, e.g. `hunf`                       |
-| `roles`    | no       | comma-separated ATAK role names, each a label; only these roles see the entry            |
-| `ver`      | yes      | the provider's version                                                                   |
-| `nonce`    | yes      | ODMain's `nonce`, from the reply to the provider's own PING                              |
-| `key`      | yes      | token: the provider's own, new at each start; ODMain echoes it in every HANDOFF          |
-| `where`    | no       | `send`: a destination row in Send to…; without it, a Hand to entry                       |
-| `any`      | no       | `1`, only with `where=send`: it takes every item Send to… shows, not only marks of `ids` |
+| Extra      | Required | Value                                                                                                                 |
+| ---------- | -------- | --------------------------------------------------------------------------------------------------------------------- |
+| `v`        | yes      | the version the provider speaks                                                                                       |
+| `provider` | yes      | provider                                                                                                              |
+| `topic`    | yes      | topic                                                                                                                 |
+| `label`    | yes      | label, e.g. `Drone task`                                                                                              |
+| `label_fi` | no       | label in Finnish; ODMain shows the one matching its language                                                          |
+| `app`      | yes      | label of at most 16 characters: the name ODMain shows for the provider                                                |
+| `symbol`   | yes      | a 20-digit APP-6D code that ODMain and ATAK draw                                                                      |
+| `ids`      | yes      | the identities it takes, as letters with no separator, e.g. `hunf`                                                    |
+| `roles`    | no       | comma-separated ATAK role names, each a label; only these roles see the entry                                         |
+| `ver`      | yes      | the provider's version                                                                                                |
+| `nonce`    | yes      | ODMain's `nonce`, from the reply to the provider's own PING                                                           |
+| `key`      | yes      | token: the provider's own, new at each start; ODMain echoes it in every HANDOFF                                       |
+| `where`    | no       | `send`: a destination row in Send to…; `fires`: a row in the Request fires sheet (Fires); without it, a Hand to entry |
+| `any`      | no       | `1`, only with `where=send`: it takes every item Send to… shows, not only marks of `ids`                              |
+| `areas`    | no       | `1`, only with `where=fires`: it also takes a drawn area (Fires, Asking)                                              |
 
 `ids` names each identity once: `h` hostile, `u` unknown, `n` neutral, `f` friend. `roles` names each role once, as
 ATAK spells it, with no space around a comma; it only gates what ODMain shows, and is not access control. `app` is
@@ -183,6 +184,8 @@ to… lists and gives it the `nonce` that OFFER and WITHDRAW echo, and the provi
   range and bearing line (`u-rb-a`) or a route (`b-m-r`), and never on this device's own marker, a TAK contact or a
   machine's track (an `a-…` whose `how` starts `m-`). A live `where=send` offer is a row there for every such item
   with `any=1`, else only for a point mark whose identity its `ids` take.
+- A live `where=fires` offer is a row only in the Request fires sheet (Fires, Asking), never in Send to… or as a Hand
+  to entry.
 - Either way, only for an offer whose `roles`, if any, hold this device's role. Nothing is offered while draw mode, the
   pen, the firing-area editor or one of ODMain's sheets is up.
 - It never acts on an offer without a tap.
@@ -425,6 +428,22 @@ ODMain carries fire requests (`README.md`, Request fires) and their answers; a f
 indirect fires plugin, takes them and tells ODMain how each is going, and ODMain shows the asker. The plugin owns
 everything between: who acts, how, and its own screens. ODMain never decides who takes a request and never shows a
 plugin's screens. A request is the same whether ODMain's own Request fires sheet or a plugin (`P.FIRES_ASK`) made it.
+ODMain asks for nothing a plugin does not say: a plugin's own kind of request, such as fires on an area with its own
+choices, is that plugin's row in the sheet and its own screen.
+
+### Asking
+
+- **The target button.** ODMain puts a target button on ATAK's radial menu of every item a request can be about: a
+  hostile or unknown point mark (`a-h-…`, `a-u-…`) that is not this device's own marker, a TAK contact or a machine's
+  track, and a drawn area, a closed drawing (`u-d-r`, `u-d-c-c`, `u-d-c-e`, or a closed `u-d-f`) that carries no
+  identity ODMain reads, or a hostile or unknown one. Send to… on such an item has the row Request fires › too. Neither
+  shows while draw mode, the pen or one of ODMain's sheets is up.
+- **The Request fires sheet.** The button and the row open it over the map: the title `Request fires: ` and the
+  item's name; ODMain's own choices, the priority and the effect; then one row per live `where=fires` offer that takes
+  the item (`<label> · <app> ›`, a hostile or unknown mark its `ids` take, and an area only with `areas=1`); then
+  Cancel and the strong Send. Send makes ODMain's own request. A plugin's row closes the sheet and hands the item to
+  that plugin with `P.HANDOFF` (an area as a non-point item: its type, its centre, no `sidc`), and the plugin's own
+  screen takes over, as for a Send to… row, with the same results; it asks with `P.FIRES_ASK` when its user sends.
 
 | Name    | Value                                                                                       |
 | ------- | ------------------------------------------------------------------------------------------- |
@@ -440,19 +459,20 @@ provider's token, as BAR_OFFER). On each DISCOVER, as for OFFER. ODMain keeps at
 
 ### `P.FIRES_REQUEST`, ODMain to a provider
 
-`v`, `provider`, `key` (that provider's), `id`, `t` (the mark's uid), `p`, `e`, `ts`, and when ODMain knows them
-`by` (the asker's callsign, a text, from the request's author), `u` (the asker's unit, the request's `u`), `name` (the mark's name, a text), `lat` and `lon` (the
-request's point, six decimals) and `mine` (`1` when this device asked). ODMain sends one to every live fires plugin
+`v`, `provider`, `key` (that provider's), `id`, `t` (the uid of the mark or area), `g` (`area` for a drawn area,
+absent for a mark), `p`, `e`, `ts`, and when ODMain knows them
+`by` (the asker's callsign, a text, from the request's author), `u` (the asker's unit, the request's `u`), `name` (the mark's or area's name, a text), `lat` and `lon` (the
+request's point, the mark's or the area's centre, six decimals) and `mine` (`1` when this device asked). ODMain sends one to every live fires plugin
 whose effects take the request's effect (`any` goes to all), when the request first reaches this device, made here
 or arrived from the fires feed, and to a plugin that offers anew, for every request not yet lapsed. A provider acts
 only on a FIRES_REQUEST with its own `provider` and `key`.
 
 ### `P.FIRES_ASK`, provider to ODMain
 
-`v`, `provider`, `nonce`, `id` (a new token for the call), `t` (a hostile or unknown point mark on this map), `p` and
+`v`, `provider`, `nonce`, `id` (a new token for the call), `t` (an item the target button takes, on this map), `p` and
 `e`. ODMain makes the request exactly as its own sheet does and replies to `P.FIRES_ASK.result` with `v`, the same
 `id`, `state` (`sent` or `refused`) and, with `sent`, `req` (the request's id); with `refused`, `why` (`feed`: no
-writable fires feed; `mark`: not such a mark). The plugin asks only on the user's tap in its own screen. ODMain takes at
+writable fires feed; `mark`: not such an item). The plugin asks only on the user's tap in its own screen. ODMain takes at
 most 10 FIRES_ASK a minute from one plugin and drops the rest, counted, with no result.
 
 ### `P.FIRES_STATUS`, provider to ODMain
@@ -483,3 +503,7 @@ users move the request on, never more than one a second for one request, and onl
 - Take requests only from FIRES_REQUEST with its own `provider` and `key`, and read nothing else of a request.
 - Send FIRES_STATUS only when its users move a request on, in its own words, never a position or a credential in the
   `line`.
+- With a `where=fires` row, open its own screen on the hand-off as a Hand to sheet does (What a provider must do: the
+  target block, Send strong and on the right, Cancel apart), ask with FIRES_ASK when its user sends, and reply `sent`
+  only once `P.FIRES_ASK.result` says `sent`. What its kind of request adds beyond ODMain's request travels in its own
+  CoT detail, never in `<__odmain>`.
