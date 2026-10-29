@@ -222,6 +222,16 @@ and symbol, the units above it, this device's My unit, and the user's pick in OD
 `u` that marks carry. ODMain answers at most 50 questions a second and never sends the ORBAT. The extras, replies and
 rules are in [`contract/IN-ATAK.md`](../contract/IN-ATAK.md#units); its fixtures are `UnitApiTest`.
 
+### Fires
+
+A fires plugin, such as a drone or an indirect fires plugin, offers to ODMain, is sent every fire request that reaches
+the phone, can make one from its own screen, and reports how each is going. ODMain carries the answer on the `FIRES`
+feed, as an item of its own that a plugin reads with `getMetaString` under `odmain.ans.` keys, and shows the asker the
+request's progress under the Inbox's Sent heading. The messages are `P.FIRES_OFFER`, `P.FIRES_REQUEST`, `P.FIRES_ASK`,
+`P.FIRES_ASK.result`, `P.FIRES_STATUS` and `P.FIRES_WITHDRAW`; ODMain keeps at most 4 plugins. The extras, replies and
+rules are in [`contract/IN-ATAK.md`](../contract/IN-ATAK.md#fires), and the answer's wire in
+[`contract/README.md`](../contract/README.md#the-answer); the fixtures are `FiresApiTest` and `FiresRegistryTest`.
+
 ### Requests
 
 ODMain's Request fires puts a request on the map as a point of its own, uid `odmain-req-<id>`, and keeps what its
