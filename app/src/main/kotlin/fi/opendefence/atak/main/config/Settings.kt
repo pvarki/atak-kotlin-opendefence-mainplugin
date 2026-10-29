@@ -135,6 +135,11 @@ internal class Settings(
 
     fun setLastHandoff(id: String) = prefs.edit().putString(LAST_HANDOFF, id).apply()
 
+    /** The fires plugin a request went to last, by its provider. Untrusted like any value here: it only ever matches a live plugin. */
+    fun lastFires(): String? = string(LAST_FIRES)
+
+    fun setLastFires(provider: String) = prefs.edit().putString(LAST_FIRES, provider).apply()
+
     /** ENEMY NEAR ME, metres: this device's own choice, never an admin key. */
     fun inboxRadius(): Int = InboxPrefs.radius(string(INBOX_RADIUS))
 
@@ -276,6 +281,7 @@ internal class Settings(
         const val LAST_START = "${LOCAL}last_start"
         const val MAX_DIM = 100
         const val LAST_HANDOFF = "${LOCAL}handoff_last"
+        const val LAST_FIRES = "${LOCAL}fires_last"
         const val INBOX_RADIUS = "${LOCAL}inbox_radius"
         const val INBOX_QUIET_UNTIL = "${LOCAL}inbox_quiet_until"
         const val INBOX_QUIET_LAST = "${LOCAL}inbox_quiet_last"

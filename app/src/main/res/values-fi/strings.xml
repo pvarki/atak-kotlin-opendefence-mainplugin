@@ -784,15 +784,9 @@
     <string name="send_role">Rooli</string>
     <string name="send_no_role">Kukaan täällä ei ole roolissa, jolle voit lähettää.</string>
     <string name="send_short_no_role">ei rooleja</string>
-    <string name="fires_row">Pyydä tulta</string>
-    <string name="fires_title">Pyydä tulta: %1$s</string>
-    <string name="fires_high">Korkea</string>
-    <string name="fires_normal">Normaali</string>
-    <string name="fires_low">Matala</string>
-    <string name="fires_any">Mikä tahansa</string>
-    <string name="fires_drone">Lennokki</string>
-    <string name="fires_indirect">Epäsuora tuli</string>
+    <string name="fires_row">Pyydä</string>
     <string name="fires_no_feed">Ei syötettä FIRES</string>
+    <string name="fires_no_answer">Ei vastausta</string>
     <string name="fires_send">Lähetä</string>
     <string name="put_back">Palauta</string>
     <string name="card_moved_back">%1$s siirretty takaisin</string>

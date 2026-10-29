@@ -25,8 +25,7 @@ import fi.opendefence.atak.main.core.handoff.MapMark
 import fi.opendefence.atak.main.core.handoff.Offer
 import fi.opendefence.atak.main.core.handoff.Snapshot
 import fi.opendefence.atak.main.core.handoff.destinationsFor
-import fi.opendefence.atak.main.core.handoff.fireTarget
-import fi.opendefence.atak.main.core.handoff.firesRows
+import fi.opendefence.atak.main.core.handoff.fireItem
 import fi.opendefence.atak.main.core.handoff.handoffIdentity
 import fi.opendefence.atak.main.core.handoff.noLongerTakes
 import fi.opendefence.atak.main.core.handoff.offerFor
@@ -36,6 +35,7 @@ import fi.opendefence.atak.main.core.handoff.sendable
 import fi.opendefence.atak.main.core.handoff.snapshot
 import fi.opendefence.atak.main.core.item.MetaKeys
 import fi.opendefence.atak.main.core.relevance.Summary
+import fi.opendefence.atak.main.core.send.FireItem
 import fi.opendefence.atak.main.marker.MapDock
 import fi.opendefence.atak.main.marker.MarkerEngine
 import fi.opendefence.atak.main.send.Mine
@@ -91,16 +91,13 @@ internal class Handoffs(
     }
 
     /**
-     * The Request fires rows for [item]: the live `where=fires` offers that take it, in arrival order. Not held back
-     * while busy: the Request fires sheet, an ODMain sheet itself, is where they show.
+     * What a request for fires may be about, if [item] is one (`contract/IN-ATAK.md`, Fires, Asking): its kind and the
+     * identity ODMain reads. Which plugins take it is the fires registry's.
      */
-    fun firesRows(item: MapItem): List<Offer> {
-        val mark = read(item) ?: return emptyList()
-        return registry.firesRows(mark, settings.atakRole())
-    }
+    fun fireItem(item: MapItem): FireItem? = read(item)?.fireItem()
 
-    /** Whether the target button shows on [item]: what a request for fires may be about (`contract/IN-ATAK.md`, Fires). */
-    fun fireable(item: MapItem): Boolean = read(item)?.fireTarget() != null
+    /** [item] as the user sees it now, for a fires plugin's form: null when it fails the snapshot's checks. */
+    fun snapshot(item: MapItem): Snapshot? = read(item)?.snapshot(item.uid in mine)
 
     /** Whether Send to… shows on [item]. One a live offer would take but for its uid is counted. */
     fun sendable(item: MapItem): Boolean {
@@ -127,7 +124,7 @@ internal class Handoffs(
     }
 
     /**
-     * Hands the item [uid] to [offer], a HAND TO entry, a Send to… row or a Request fires row: looks it up again, checks that the offer
+     * Hands the item [uid] to [offer], a HAND TO entry or a Send to… row: looks it up again, checks that the offer
      * still takes it, as the provider offers it now, and snapshots it. An offer still held that no longer takes the
      * item means the item changed: for an entry, no longer an enemy mark; for a row, one the provider cannot take. Any
      * other offer that no longer takes it is not available: gone by a WITHDRAW or a third miss, or not for this role.
@@ -141,7 +138,7 @@ internal class Handoffs(
             registry.offerFor(mark, settings.atakRole(), offer.id)
                 ?: return when {
                     !registry.noLongerTakes(mark, offer.id) -> card(context.getString(R.string.not_available, label(offer)))
-                    offer.row -> card(context.getString(R.string.refused, label(offer)))
+                    offer.send -> card(context.getString(R.string.refused, label(offer)))
                     else -> card(R.string.not_enemy)
                 }
         val snapshot = mark.snapshot(uid in mine) ?: return card(R.string.mark_gone)
@@ -162,7 +159,7 @@ internal class Handoffs(
             }
 
             CallState.SENT -> {
-                // A Send to… or Request fires row shared the item: not HAND TO's last used, and nothing handed on.
+                // A Send to… row shared the item: not HAND TO's last used, and nothing handed on.
                 if (!call.send) settings.setLastHandoff(call.offerId)
                 mine.change { it.handed(call) } // its key checked; the mark itself never left
                 log.info(if (call.send) "item shared by the provider" else "hand-off sent by the provider")
@@ -244,10 +241,11 @@ internal class Handoffs(
     /** The offer's label in ODMain's language. */
     fun label(offer: Offer): String = offer.labelIn(finnish())
 
-    /** The offer's Send to… or Request fires row in ODMain's language, its app beside it: `To Element · ODMatrix`. */
+    /** The offer's Send to… row in ODMain's language, its app beside it: `To Element · ODMatrix`. */
     fun sendRow(offer: Offer): String = offer.sendRow(finnish())
 
-    private fun finnish() = context.getString(R.string.handoff_language) == "fi"
+    /** Whether ODMain speaks Finnish, as the plugins' labels are shown. */
+    fun finnish() = context.getString(R.string.handoff_language) == "fi"
 
     private fun card(text: Int) = card(context.getString(text))
 

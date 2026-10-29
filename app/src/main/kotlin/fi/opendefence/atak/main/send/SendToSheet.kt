@@ -29,10 +29,10 @@ import fi.opendefence.atak.main.marker.MarkerEngine
 
 /**
  * Send to…, one short menu from the radial and from the card after Place: Feed ›, the favourite target, strong,
- * Role ›, Request fires › on one hostile or unknown point mark or one drawn area, a family plugin's Send to… rows with
- * its app beside them, such as To Element · ODMatrix ›, then HAND TO. Feed › and Role › open a selector over it, which dims it: the admin's feeds for my unit first, then the rest A to Z;
+ * Role ›, a family plugin's Send to… rows with its app beside them, such as To Element · ODMatrix ›, then HAND TO.
+ * Feed › and Role › open a selector over it, which dims it: the admin's feeds for my unit first, then the rest A to Z;
  * the roles, with their phones online. One tap sends to one target, closes the sheets and gives a haptic tick; a muted
- * row only says why. Request fires › opens the Request fires sheet ([FireSheet]) over it. A plugin's row closes the menu and hands the item on, and the plugin's own picker sends. ✕, a pull
+ * row only says why. A plugin's row closes the menu and hands the item on, and the plugin's own picker sends. ✕, a pull
  * down, Back and a tap outside cancel and send nothing. Targets are read when it opens, and again at the tap. It sends
  * my marks, as one, or anyone's item it shows on, which never becomes mine.
  */
@@ -42,7 +42,6 @@ internal class SendToSheet(
     private val mine: Mine,
     private val sends: Sends,
     private val handoffs: Handoffs,
-    private val fires: FireSheet,
 ) {
     private val look = engine.look
     private val words = SendText(context)
@@ -70,7 +69,6 @@ internal class SendToSheet(
         favourite(list, sheet, subject, explain, close)
         val roles = { selector(R.string.send_roles, sheet.roles, 0, subject, close) }
         list.addView(opener(ROLE, R.string.send_role, sheet.roleMute, explain, roles), look.rowParams())
-        uid?.let(engine::find)?.takeIf(fires::takes)?.let { list.addView(fireRow(it.uid, close), look.rowParams()) }
         subject.placed()?.let { list.addView(look.caption(it), look.rowParams()) }
         if (uid != null) {
             for (offer in rows) {
@@ -112,16 +110,6 @@ internal class SendToSheet(
         return look.glyphRow(glyph, context.getString(title), detail, {
             if (mute == null) open() else explain.text = words.reason(mute)
         }, muted = mute != null)
-    }
-
-    // Request fires ›: opens the Request fires sheet over this one; its rows and its line say what it can do. Without a
-    // feed FIRES the row says so, and still opens the sheet, whose plugin rows work without it.
-    private fun fireRow(
-        uid: String,
-        closeMenu: () -> Unit,
-    ): View {
-        val detail = if (fires.feedless()) context.getString(R.string.fires_no_feed) else CHEVRON
-        return look.glyphRow(FIRES, context.getString(R.string.fires_row), detail, { fires.open(uid, closeMenu) })
     }
 
     // A provider plugin's own sheet, through a hand-off ([Handoffs]): it sends nothing under the mark's uid.
@@ -344,6 +332,5 @@ internal class SendToSheet(
         const val ROLE = "◎"
         const val FAVOURITE = "↑"
         const val CHEVRON = "›"
-        const val FIRES = "◉"
     }
 }

@@ -14,15 +14,17 @@ import gov.tak.platform.commons.graphics.Icon
 
 /**
  * ODMain's buttons on ATAK's radial menu: Send to…, the usual share sign, on every item Send to… shows
- * ([Handoffs.sendable]), the target, Request fires, on every item a request can be about ([Handoffs.fireable]: a hostile
- * or unknown mark, or a drawn area), and ODMain's own icon on a mark of mine ([mine]) alone. On anything else the radial
- * is exactly ATAK's, and while draw mode, the pen or an ODMain sheet has the screen it gets none. A button only opens: a
- * tap hides the menu, then opens the card on my mark ([open]), Send to… on the item ([sendTo]) or the Request fires
- * sheet on it ([request]), found again by its uid.
+ * ([Handoffs.sendable]), the target, Request, on every mark or drawn area that a live fires plugin takes ([fireable]),
+ * and ODMain's own icon on a mark of mine ([mine]) alone. On anything else the radial is exactly ATAK's, and while draw
+ * mode, the pen or an ODMain sheet has the screen it gets none. A button only opens: a tap hides the menu, then opens the
+ * card on my mark ([open]), Send to… on the item ([sendTo]) or the Request sheet on it ([request]), found again by its
+ * uid.
  */
 internal class HandoffMenu(
     private val context: Context,
     private val handoffs: Handoffs,
+    /** Whether a live fires plugin takes the item: the target button shows only then. */
+    private val fireable: (MapItem) -> Boolean,
     private val mine: (String) -> Boolean,
     private val open: (String) -> Unit,
     private val sendTo: (String) -> Unit,
@@ -46,7 +48,7 @@ internal class HandoffMenu(
                 if (menu == null || handoffs.busy()) return
                 if (mine(uid)) addButton(menu, own, R.drawable.ic_plugin)
                 if (handoffs.sendable(item)) addButton(menu, share, R.drawable.ic_share)
-                if (handoffs.fireable(item)) addButton(menu, target, R.drawable.ic_target, R.string.fires_row)
+                if (fireable(item)) addButton(menu, target, R.drawable.ic_target, R.string.fires_row)
             }
         }
 
