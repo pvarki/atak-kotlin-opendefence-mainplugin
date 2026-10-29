@@ -94,10 +94,25 @@ class HandoffTest {
                 { offer.copy(key = "") },
                 { offer.copy(key = KEY.uppercase()) },
                 { offer.copy(anyItem = true) }, // any item only in Send to…
+                { offer.copy(areas = true) }, // areas only in Request fires
+                { offer.copy(send = true, areas = true) },
+                { offer.copy(send = true, fires = true) }, // one place for a row
+                { offer.copy(anyItem = true, fires = true) },
             )
         bad.forEachIndexed { i, build -> assertFailsWith<IllegalArgumentException>("case $i") { build() } }
         assertEquals(9, offer.copy(roles = (1..9).map { "Role $it" }.toSet()).roles.size, "62 characters joined fit")
         assertEquals("ODMain Maps", offer.copy(app = "ODMain Maps").app, "ODMain's names compare whole")
+    }
+
+    @Test
+    fun `an offer is an entry, or a row in Send to or in Request fires`() {
+        assertFalse(offer.row)
+        assertTrue(offer.copy(send = true).row)
+        val fires = offer.copy(fires = true)
+        assertTrue(fires.row)
+        assertFalse(fires.send)
+        assertTrue(offer.copy(fires = true, areas = true).areas)
+        assertEquals("Drone task · Drone", fires.sendRow(finnish = false), "a Request fires row is drawn as a Send to row")
     }
 
     @Test

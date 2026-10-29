@@ -137,13 +137,16 @@ class HandoffRegistry(
     ): List<Offer> {
         val (last, rest) =
             live
-                .filter { !it.send && identity in it.accepts && it.shownTo(role) }
+                .filter { !it.row && identity in it.accepts && it.shownTo(role) }
                 .partition { it.id == lastUsed }
         return last + rest
     }
 
     /** The Send to… offers ([Offer.send]) for ATAK [role], in arrival order: [destinationsFor] keeps the item's. */
     internal fun destinations(role: String?): List<Offer> = live.filter { it.send && it.shownTo(role) }
+
+    /** The Request fires offers ([Offer.fires]) for ATAK [role], in arrival order: [firesRows] keeps the item's. */
+    internal fun fires(role: String?): List<Offer> = live.filter { it.fires && it.shownTo(role) }
 
     /** A new hand-off of the mark [uid] to [offer], or null while one to that mark waits for `open`. */
     fun begin(
@@ -154,7 +157,7 @@ class HandoffRegistry(
         calls.values.filter { it.waiting && now - it.call.started >= OPEN_TIMEOUT_MS }.forEach(::miss)
         if (!isUid(uid) || offer !in live || calls.values.any { it.waiting && it.call.uid == uid }) return null
         val id = newCallId().takeIf { HandoffApi.isToken(it) && it !in calls } ?: return null
-        val call = Call(id, offer.provider, offer.topic, uid, offer.version, now, offer.key, offer.send)
+        val call = Call(id, offer.provider, offer.topic, uid, offer.version, now, offer.key, offer.row)
         calls[id] = Pending(call)
         if (calls.size > MAX_CALLS) calls.remove(calls.keys.first())
         return call

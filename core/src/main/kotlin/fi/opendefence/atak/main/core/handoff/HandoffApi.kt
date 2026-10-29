@@ -38,7 +38,23 @@ object HandoffApi {
 
     /** The extras `:app` copies from each message ODMain receives. */
     val OFFER_KEYS =
-        setOf("v", "provider", "topic", "label", "label_fi", "app", "symbol", "ids", "roles", "ver", "nonce", "key", "where", "any")
+        setOf(
+            "v",
+            "provider",
+            "topic",
+            "label",
+            "label_fi",
+            "app",
+            "symbol",
+            "ids",
+            "roles",
+            "ver",
+            "nonce",
+            "key",
+            "where",
+            "any",
+            "areas",
+        )
     val WITHDRAW_KEYS = setOf("v", "provider", "topic", "nonce")
     val RESULT_KEYS = setOf("v", "call", "state", "key")
     val PING_KEYS = setOf("v", "id")
@@ -72,23 +88,49 @@ object HandoffApi {
         val roles = extras["roles"]?.split(',').orEmpty()
         val ver = extras["ver"] ?: return null
         val key = extras["key"] ?: return null
+        val where = extras["where"]
         val send =
-            when (extras["where"]) {
-                null -> false
+            when (where) {
+                null, "fires" -> false
                 "send" -> true
                 else -> return null
             }
+        val fires = where == "fires"
         val anyItem =
             when (extras["any"]) {
                 null -> false
                 "1" -> true
                 else -> return null
             }
+        // Read only with where=fires: elsewhere an areas extra is ignored.
+        val areas =
+            fires &&
+                when (extras["areas"]) {
+                    null -> false
+                    "1" -> true
+                    else -> return null
+                }
         if (accepts.size != ids.length || roles.toSet().size != roles.size) return null
         // The offer checks itself; here a refusal is a malformed message.
         return try {
             Echoed(
-                Offer(provider, topic, label, extras["label_fi"], app, symbol, accepts, roles.toSet(), version, ver, key, send, anyItem),
+                Offer(
+                    provider,
+                    topic,
+                    label,
+                    extras["label_fi"],
+                    app,
+                    symbol,
+                    accepts,
+                    roles.toSet(),
+                    version,
+                    ver,
+                    key,
+                    send,
+                    anyItem,
+                    fires,
+                    areas,
+                ),
                 extras["nonce"],
             )
         } catch (e: IllegalArgumentException) {
@@ -116,7 +158,9 @@ object HandoffApi {
             put("nonce", nonce)
             put("key", offer.key)
             if (offer.send) put("where", "send")
+            if (offer.fires) put("where", "fires")
             if (offer.anyItem) put("any", "1")
+            if (offer.areas) put("areas", "1")
         }
     }
 

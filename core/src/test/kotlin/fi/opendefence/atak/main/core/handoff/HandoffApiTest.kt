@@ -7,6 +7,7 @@ import fi.opendefence.atak.main.core.symbol.parseSidc
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -82,6 +83,31 @@ class HandoffApiTest {
         val marks = offerExtras + ("where" to "send")
         assertEquals(Echoed(offer.copy(send = true), NONCE), HandoffApi.decodeOffer(marks), "only marks of ids")
         assertEquals(marks, HandoffApi.encode(offer.copy(send = true), NONCE))
+    }
+
+    @Test
+    fun `decodes a Request fires offer, with areas or without, and encodes it back`() {
+        val marks = offerExtras + ("where" to "fires")
+        assertEquals(Echoed(offer.copy(fires = true), NONCE), HandoffApi.decodeOffer(marks))
+        assertEquals(marks, HandoffApi.encode(offer.copy(fires = true), NONCE))
+        val areas = marks + ("areas" to "1")
+        assertEquals(Echoed(offer.copy(fires = true, areas = true), NONCE), HandoffApi.decodeOffer(areas))
+        assertEquals(areas, HandoffApi.encode(offer.copy(fires = true, areas = true), NONCE))
+        assertTrue(areas.size < HandoffApi.MAX_EXTRAS)
+        val row = assertNotNull(HandoffApi.decodeOffer(areas)).message
+        assertTrue(row.fires && row.areas && !row.send && !row.anyItem && row.row)
+    }
+
+    @Test
+    fun `areas is read only with where=fires, and ignored elsewhere`() {
+        assertEquals(Echoed(offer, NONCE), HandoffApi.decodeOffer(offerExtras + ("areas" to "1")), "an entry ignores areas")
+        assertEquals(Echoed(offer, NONCE), HandoffApi.decodeOffer(offerExtras + ("areas" to "yes")), "even a bad one")
+        val send = offerExtras + ("where" to "send")
+        assertEquals(Echoed(offer.copy(send = true), NONCE), HandoffApi.decodeOffer(send + ("areas" to "1")))
+        assertFalse(HandoffApi.encode(offer.copy(send = true), NONCE).containsKey("areas"))
+        val fires = offerExtras + ("where" to "fires")
+        listOf("0", "yes", "", "2", "true").forEach { assertNull(HandoffApi.decodeOffer(fires + ("areas" to it)), "areas=$it") }
+        assertNull(HandoffApi.decodeOffer(fires + ("any" to "1")), "any item only in Send to…, as before")
     }
 
     @Test
@@ -180,6 +206,8 @@ class HandoffApiTest {
                 offerExtras + mapOf("where" to "send", "any" to "0"),
                 offerExtras + mapOf("where" to "send", "any" to "yes"),
                 offerExtras + ("any" to "1"), // any item only in Send to…
+                offerExtras + ("where" to "Fires"),
+                offerExtras + ("where" to "fires,send"),
             )
         bad.forEach { assertNull(HandoffApi.decodeOffer(it), it.toString()) }
     }
