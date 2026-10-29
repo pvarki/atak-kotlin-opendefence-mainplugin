@@ -51,6 +51,25 @@ class InboxPostsTest : InboxFixture() {
     }
 
     @Test
+    fun `a new answer is unread once even when only its line changed, a plain edit is not`() {
+        val sent = post("a", PostKind.SENT, RequestState.ACCEPTED).copy(line = "Drones: Tasked")
+        assertEquals(Change.RAISED, send(sent))
+        inbox.markRead(listOf("$source:a"))
+        val launched = sent.copy(line = "Drones: Launched 14:12")
+        assertEquals(Change.SILENT, send(launched), "a line edit alone stays read")
+        inbox.markRead(listOf("$source:a"))
+        assertEquals(Change.ESCALATED, inbox.post(launched.copy(line = "Drones: Landed"), now, answered = true))
+        assertTrue(
+            inbox
+                .rows()
+                .getValue(Section.SENT)
+                .single()
+                .unread,
+        )
+        assertEquals(Change.IGNORED, inbox.post(launched.copy(line = "Drones: Landed"), now, answered = true), "the same post again")
+    }
+
+    @Test
     fun `a change of state is unread once, any other edit is in place`() {
         send(post(kind = PostKind.SENT, state = RequestState.SENT))
         inbox.markRead(listOf("$source:p1"))

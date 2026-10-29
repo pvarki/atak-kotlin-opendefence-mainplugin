@@ -265,11 +265,13 @@ class Inbox(
     /**
      * Takes a post: ODMain's own, or a source's once its nonce is checked (the overload below). Its key is source:id,
      * so sources never collide. Quotas cap UI spam: [MAX_POSTS_PER_SOURCE] held per source, [MAX_SOURCES] sources, and
-     * [MAX_POSTS_PER_SECOND] a second from each. A change of state or kind is unread once; posts are never persisted.
+     * [MAX_POSTS_PER_SECOND] a second from each. A change of state or kind is unread once, and so is any change when
+     * [answered]: a new answer to a request of mine, which may only change its line. Posts are never persisted.
      */
     fun post(
         p: Post,
         now: Long,
+        answered: Boolean = false,
     ): Change {
         if (!rate(p.source, now)) return Change.IGNORED
         val old = notices[p.key]
@@ -281,7 +283,7 @@ class Inbox(
             return Change.RAISED
         }
         if (old.notice.post == p) return Change.IGNORED
-        if (old.notice.post.state != p.state || old.notice.post.kind != p.kind) {
+        if (answered || old.notice.post.state != p.state || old.notice.post.kind != p.kind) {
             notices[p.key] = Posted(Notice(p, true, now, now + p.ttlMs), ++seq)
             return Change.ESCALATED
         }
