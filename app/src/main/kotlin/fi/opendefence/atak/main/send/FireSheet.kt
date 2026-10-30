@@ -9,6 +9,7 @@ import android.widget.ScrollView
 import com.atakmap.android.maps.MapItem
 import fi.opendefence.atak.main.R
 import fi.opendefence.atak.main.config.Settings
+import fi.opendefence.atak.main.core.handoff.FiresChoice
 import fi.opendefence.atak.main.core.handoff.FiresForm
 import fi.opendefence.atak.main.core.item.titleOf
 import fi.opendefence.atak.main.core.send.FireRequest
@@ -21,7 +22,8 @@ import fi.opendefence.atak.main.marker.MarkerEngine
  * The Request sheet (`contract/IN-ATAK.md`, Fires, Asking), opened by the target button on ATAK's radial menu on a mark or
  * a drawn area that a fires plugin takes: the item's name; the switch, one segment for each plugin that takes it by its
  * label, in the order they first offered, the one used last chosen at first; under it what the chosen plugin says, each of
- * its choices as a row of segments with its label and its default chosen, then its line; then Cancel and the strong Send,
+ * its choices as a row of segments with its label and its default chosen, or, with more than [SEGMENTS] options, as one row
+ * naming the option chosen that opens the list of them all, then its line; then Cancel and the strong Send,
  * or the plugin's reason in Send's place when it turns Send off. ODMain adds no choice of its own. Opening the sheet and
  * each change of the switch ask the chosen plugin ([FireRequests.form]); an answer to an older call is ignored, and none in
  * 500 ms reads "No answer" with Send off. Without a writable feed FIRES the sheet says so and Send is off. Send makes the
@@ -103,15 +105,31 @@ internal class FireSheet(
             }
             if (shown == Shown.ANSWERED && answer != null) {
                 answer.choices.forEachIndexed { i, choice ->
-                    choices.addView(look.caption(choice.label), look.rowParams())
-                    val options = choice.options.map { it.label to Look.LIGHT }
-                    choices.addView(
-                        look.segmented(options, picks[i]) {
-                            picks = picks.toMutableList().also { list -> list[i] = it }
-                            draw()
-                        },
-                        look.rowParams(),
-                    )
+                    if (choice.options.size > SEGMENTS) {
+                        // The list writes a pick only if the sheet is still open and this form still the one asked.
+                        val call = asked
+                        val pick = { option: Int ->
+                            if (!closed && call == asked) {
+                                picks = picks.toMutableList().also { list -> list[i] = option }
+                                draw()
+                            }
+                        }
+                        val now = choice.options[picks[i]].label
+                        choices.addView(
+                            look.cell(caption = choice.label, value = "$now ›", onClick = { list(choice, picks[i], pick) }, slim = true),
+                            look.rowParams(),
+                        )
+                    } else {
+                        choices.addView(look.caption(choice.label), look.rowParams())
+                        val options = choice.options.map { it.label to Look.LIGHT }
+                        choices.addView(
+                            look.segmented(options, picks[i]) {
+                                picks = picks.toMutableList().also { list -> list[i] = it }
+                                draw()
+                            },
+                            look.rowParams(),
+                        )
+                    }
                 }
                 answer.line?.let { choices.addView(look.caption(it), look.rowParams()) }
             }
@@ -172,7 +190,33 @@ internal class FireSheet(
         load()
     }
 
+    /** A sheet over the Request sheet with every option of [choice] as a chip, the one at [chosen] strong; a tap closes it and calls [pick]. */
+    private fun list(
+        choice: FiresChoice,
+        chosen: Int,
+        pick: (Int) -> Unit,
+    ) {
+        lateinit var sheet: Dialog
+        val chips =
+            choice.options.mapIndexed { n, option ->
+                look.chip(
+                    option.label,
+                    {
+                        sheet.dismiss()
+                        pick(n)
+                    },
+                    if (n == chosen) Look.Kind.STRONG else Look.Kind.PLAIN,
+                )
+            }
+        // A long list scrolls inside the sheet.
+        sheet = look.sheet(ScrollView(context).apply { addView(look.grid(chips, 2)) }, LIST_WIDTH_DP, choice.label)
+    }
+
     private companion object {
         const val WIDTH_DP = 400
+        const val LIST_WIDTH_DP = 360
+
+        /** A choice of more than this many options is one row that opens a list. */
+        const val SEGMENTS = 4
     }
 }
