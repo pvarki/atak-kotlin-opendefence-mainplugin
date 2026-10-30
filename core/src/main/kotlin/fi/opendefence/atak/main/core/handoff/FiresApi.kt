@@ -438,8 +438,24 @@ object FiresApi {
         text: String,
     ): FiresChoice? {
         if (!isChoiceLabel(label)) return null
+        val (options, first) = options(text) ?: return null
+        // The choice checks itself: 2 to 16 options, each value once.
+        return try {
+            FiresChoice(label, options, first)
+        } catch (e: IllegalArgumentException) {
+            null
+        }
+    }
+
+    /**
+     * The options [text] writes, comma-separated `value:label`, and the index of the one chosen first: the one starting
+     * with `*` (at most one), else the first. Each value is a word and each label an option's label, each value once;
+     * null when [text] is not exactly that, or has more than [MAX_OPTIONS] options. Settings share it.
+     */
+    internal fun options(text: String): Pair<List<FiresOption>, Int>? {
         var first = -1
         val parts = text.split(SEPARATOR)
+        if (parts.size > MAX_OPTIONS) return null
         val options =
             parts.mapIndexed { i, part ->
                 val chosen = part.startsWith(DEFAULT)
@@ -449,12 +465,8 @@ object FiresApi {
                 if (pair.size != 2 || !Request.isValue(pair[0]) || !isOptionLabel(pair[1])) return null
                 FiresOption(pair[0], pair[1])
             }
-        // The choice checks itself: 2 to 16 options, each value once.
-        return try {
-            FiresChoice(label, options, maxOf(first, 0))
-        } catch (e: IllegalArgumentException) {
-            null
-        }
+        if (options.map { it.value }.toSet().size != options.size) return null
+        return options to maxOf(first, 0)
     }
 
     // The key of part [part] (1 to MAX_OPTION_PARTS) of choice [choice]'s options: `fN.opts`, `fN.opts2`, ...

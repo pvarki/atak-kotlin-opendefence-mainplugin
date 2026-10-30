@@ -183,7 +183,7 @@ object UnitApi {
     /** Whether [s] is an ORBAT id, `[A-Za-z0-9._-]{1,32}`: the grammar of `unit`. */
     fun isUnit(s: String): Boolean = ConfigText.isId(s)
 
-    private fun isSetup(s: String): Boolean = s == BUILTIN || SETUP.matches(s)
+    internal fun isSetup(s: String): Boolean = s == BUILTIN || SETUP.matches(s)
 }
 
 /**
