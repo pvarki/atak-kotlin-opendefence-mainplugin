@@ -238,6 +238,21 @@ label. The messages are `P.FIRES_OFFER`, `P.FIRES_FORM`, `P.FIRES_FORM.result`, 
 [`contract/IN-ATAK.md`](../contract/IN-ATAK.md#fires), and the answer's wire in
 [`contract/README.md`](../contract/README.md#the-answer); the fixtures are `FiresApiTest` and `FiresRegistryTest`.
 
+### Settings
+
+A family plugin may have a setting that holds for the whole operation and that only an admin may change, such as whether
+its quotas apply. The plugin offers it with its own words and 2 to 4 options, one of them its default. ODMain shows it to
+admins in the admin section, publishes the value the admin picks inside the setup and tells each plugin the value of the
+setup in use. ODMain decides nothing about a setting: its name, words, options and meaning are the plugin's. A plugin keeps
+its default until a `P.SETTING` says otherwise. ODMain keeps at most 4 settings for a plugin and 8 in all.
+
+- `P.SETTING_OFFER`, provider → ODMain: one setting, with its `setting` name, `label`, `opts`, `nonce` and `key`.
+- `P.SETTING_WITHDRAW`, provider → ODMain: the plugin's settings leave the admin section; the values the setup holds stay.
+- `P.SETTING`, ODMain → provider: the `setting`, the `setup` in use and, when the setup holds one, the `value`.
+
+The extras and rules are in [`contract/IN-ATAK.md`](../contract/IN-ATAK.md#settings), and the setup's section in
+[`contract/setup.md`](../contract/setup.md); the fixtures are `SettingsApiTest` and `SettingsRegistryTest`.
+
 ### Requests
 
 ODMain's Request puts a request on the map as a point of its own, uid `odmain-req-<id>`, and keeps what its

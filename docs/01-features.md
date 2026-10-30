@@ -172,6 +172,7 @@ What ODMain does, and what is planned. The [Overview](00-overview.md#words-used-
   - the ORBAT, up to 500 units;
   - each unit's usual targets, the first its one-tap target in Send to… and the next its alternative;
   - the feeds each unit follows;
+  - the family plugins' settings, such as UAVOps's Drone quotas: each shows to an admin whose phone runs that plugin;
   - the time after which a contact is stale: the admin picks 6 or 12 hours, 1, 2 or 7 days, and a setup from a
     template may hold any value from an hour to 30 days.
 - **My unit:** each user picks their own unit in ODMain. When the phone takes a new setup, a card on the map says so
