@@ -91,6 +91,12 @@ internal class Publisher(
                         look.rowParams(),
                     )
                 }
+                if (draft.setup.firstWithPlugins(settings.inUse())) {
+                    addView(
+                        look.caption(context.getString(R.string.publish_plugins_first)).apply { setTextColor(Look.ACCENT) },
+                        look.rowParams(),
+                    )
+                }
                 addView(look.caption(context.getString(R.string.publish_detail)), look.rowParams())
                 val buttons =
                     listOf(

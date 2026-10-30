@@ -9,6 +9,7 @@ import fi.opendefence.atak.main.admin.ConfigMenu
 import fi.opendefence.atak.main.admin.Publisher
 import fi.opendefence.atak.main.api.ApiBridge
 import fi.opendefence.atak.main.api.Fires
+import fi.opendefence.atak.main.api.OfferedSettings
 import fi.opendefence.atak.main.api.Refusals
 import fi.opendefence.atak.main.api.Units
 import fi.opendefence.atak.main.api.newToken
@@ -129,6 +130,8 @@ class MainPlugin(
         // The family plugins' bus (contract/IN-ATAK.md) has a new nonce at each start, for the hand-off and the bar alike.
         val nonce = newToken()
         val handoffs = handoffs(settings, mine, nonce)
+        // The settings the family plugins offer for the whole operation (contract/IN-ATAK.md, Settings), which an admin sets.
+        val offered = OfferedSettings(nonce, settings, handoffs.refusals)
         summaries.provider = handoffs::app
         val cards = CardDock(context, engine, mine, settings, log, busy).also { this.cards = it }
         mine.onChange = {
@@ -208,6 +211,7 @@ class MainPlugin(
         sync.applied = {
             applied?.invoke()
             units.changed()
+            offered.applied()
         }
         menu =
             ConfigMenu(
@@ -228,6 +232,7 @@ class MainPlugin(
                 { watcher?.refresh() },
                 feeds,
                 directory,
+                offered,
             ).also {
                 ui?.addToolbarItem(it.toolbarItem)
             }
@@ -249,7 +254,7 @@ class MainPlugin(
         toolbarSlot = ToolbarSlot(items, InboxTool.IDENTIFIER, settings, log)
         dimmer.set(settings.dim())
         summaries.start(settings)
-        startHandoffs(handoffs, mine, cards, sendTo, fireSheet, units, fires, nonce, (items + InboxTool.IDENTIFIER).toSet())
+        startHandoffs(handoffs, mine, cards, sendTo, fireSheet, units, fires, offered, nonce, (items + InboxTool.IDENTIFIER).toSet())
         startInbox(settings, handoffs, reader, seen, feeds)
         toolbarSlot?.start() // once the Inbox is on the toolbar too
         startBar(settings, tool)
@@ -279,6 +284,7 @@ class MainPlugin(
         fireSheet: FireSheet,
         units: Units,
         fires: Fires,
+        offered: OfferedSettings,
         nonce: String,
         ownItems: Set<String>,
     ) {
@@ -325,6 +331,7 @@ class MainPlugin(
                 buttons,
                 units,
                 fires,
+                offered,
                 nonce,
                 context.getString(R.string.plugin_version),
                 handoffs.refusals,

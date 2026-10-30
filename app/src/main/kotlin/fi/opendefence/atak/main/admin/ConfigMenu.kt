@@ -7,12 +7,14 @@ import android.widget.LinearLayout
 import android.widget.Toast
 import com.atakmap.android.maps.MapView
 import fi.opendefence.atak.main.R
+import fi.opendefence.atak.main.api.OfferedSettings
 import fi.opendefence.atak.main.api.discover
 import fi.opendefence.atak.main.config.DraftStore
 import fi.opendefence.atak.main.config.Settings
 import fi.opendefence.atak.main.config.SetupSync
 import fi.opendefence.atak.main.config.TemplateFiles
 import fi.opendefence.atak.main.core.config.Setup
+import fi.opendefence.atak.main.core.handoff.SettingOffer
 import fi.opendefence.atak.main.core.inbox.InboxPrefs
 import fi.opendefence.atak.main.core.inbox.TimelineHistory
 import fi.opendefence.atak.main.core.orbat.changeCount
@@ -44,9 +46,10 @@ import java.util.Locale
  * ODMain in ATAK's menu, on a pane of its own ([AdminPane]): how the map looks on this device, what counts as near me
  * and how far back Timelines reach, my unit's feeds to follow and, only for those the TAK server calls admin, the
  * server's setup, which an admin builds here on a private draft (the ORBAT, the favourites, the stale hours, each
- * unit's usual targets and the feeds it follows) and publishes to every phone through the TAK server. The menu is the
- * pane's first page; the ORBAT builder, the favourites, the usual targets, the feeds to follow and the import list are
- * pages over it. Opening it ends draw mode and the pen, so no tap meant for the menu places a mark.
+ * unit's usual targets, the feeds it follows and the family plugins' settings that this phone's plugins offer) and
+ * publishes to every phone through the TAK server. The menu is the pane's first page; the ORBAT builder, the favourites,
+ * the usual targets, the feeds to follow and the import list are pages over it. Opening it ends draw mode and the pen, so
+ * no tap meant for the menu places a mark.
  */
 internal class ConfigMenu(
     private val context: Context,
@@ -70,6 +73,8 @@ internal class ConfigMenu(
     private val feeds: FeedsSheet,
     /** The last good open feed list from the bound server, which the feeds to follow offer: on the map's thread. */
     directory: () -> FeedDirectory?,
+    /** The settings the family plugins offer for the whole operation: a row each in the admin section. */
+    private val offered: OfferedSettings,
 ) {
     private val look = engine.look
 
@@ -116,10 +121,13 @@ internal class ConfigMenu(
         sync.fetched = ::menuChanged
         // A check of my unit's feeds found other counts.
         feeds.changed = ::menuChanged
+        // A family plugin offered a setting, took it back or changed its key.
+        offered.changed = ::menuChanged
     }
 
     fun stop() {
         feeds.changed = null
+        offered.changed = null
         pane.stop()
         adminSection = null
         serverSection = null
@@ -202,7 +210,8 @@ internal class ConfigMenu(
         val pending = orbat.changeCount(settings.inUse().orbat)
         val targetsPending = draft.sendTo != settings.inUse().sendTo
         val followPending = draft.feeds != settings.inUse().feeds
-        val others = listOf(draft.staleHours != liveStale, targetsPending, followPending).count { it }
+        val pluginsPending = draft.plugins != settings.inUse().plugins
+        val others = listOf(draft.staleHours != liveStale, targetsPending, followPending, pluginsPending).count { it }
         val favouritesPending = builder.pending() - pending - others
         val cells =
             listOf(
@@ -253,6 +262,7 @@ internal class ConfigMenu(
             )
         section.addView(look.grid(lists, 2), look.rowParams())
         showStale(section, draft.staleHours, liveStale)
+        offered.offers.forEach { showPlugin(section, it) }
         val publish =
             look.chip(
                 publisher.label(drafts),
@@ -290,12 +300,46 @@ internal class ConfigMenu(
         live: Int,
     ) {
         val state = context.resources.getQuantityString(R.plurals.builder_pending, 1, 1).takeIf { drafted != live }
-        section.addView(look.heading(listOfNotNull(context.getString(R.string.menu_stale), state).joinToString(" · ")), look.rowParams())
+        section.addView(look.heading(listOfNotNull(context.getString(R.string.menu_stale), state).joinToString(", ")), look.rowParams())
         val hours = staleChoices(drafted, live)
         val options = hours.map { told(context, staleAge(it)) to Look.LIGHT }
         val control =
             look.segmented(options, hours.indexOf(drafted)) {
                 if (!drafts.change(drafts.draft.setup.copy(staleHours = hours[it]))) toast(context.getString(R.string.builder_not_saved))
+                showAdmin(section)
+            }
+        section.addView(control, look.rowParams())
+    }
+
+    // A family plugin's setting for the whole operation, in the draft: its caption and words are the plugin's, and each tap is
+    // one Undo step, published with the rest. A value the draft holds that is none of the options, e.g. from a template or
+    // another admin's setup, is one more segment until another is picked; with no value held the plugin's default is chosen.
+    private fun showPlugin(
+        section: LinearLayout,
+        offer: SettingOffer,
+    ) {
+        val drafted =
+            drafts.draft.setup.plugins
+                .value(offer.provider, offer.setting)
+        val live = settings.inUse().plugins.value(offer.provider, offer.setting)
+        val state = context.resources.getQuantityString(R.plurals.builder_pending, 1, 1).takeIf { drafted != live }
+        section.addView(look.heading(listOfNotNull(offer.label, state).joinToString(", ")), look.rowParams())
+        val odd = drafted?.takeIf { !offer.has(it) }
+        val labels = offer.options.map { it.label } + listOfNotNull(odd)
+        val at = offer.options.indexOfFirst { it.value == drafted }
+        val chosen =
+            when {
+                drafted == null -> offer.first
+                at >= 0 -> at
+                else -> offer.options.size
+            }
+        val control =
+            look.segmented(labels.map { it to Look.LIGHT }, chosen) { tapped ->
+                val value = offer.options.getOrNull(tapped)?.value ?: return@segmented
+                val plugins =
+                    drafts.draft.setup.plugins
+                        .with(offer.provider, offer.setting, value)
+                if (!drafts.change(drafts.draft.setup.copy(plugins = plugins))) toast(context.getString(R.string.builder_not_saved))
                 showAdmin(section)
             }
         section.addView(control, look.rowParams())

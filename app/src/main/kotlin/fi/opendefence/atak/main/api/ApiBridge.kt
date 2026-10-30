@@ -14,6 +14,7 @@ import fi.opendefence.atak.main.core.handoff.CallState
 import fi.opendefence.atak.main.core.handoff.FiresApi
 import fi.opendefence.atak.main.core.handoff.HandoffApi
 import fi.opendefence.atak.main.core.handoff.HandoffRegistry
+import fi.opendefence.atak.main.core.handoff.SettingsApi
 import fi.opendefence.atak.main.core.handoff.UnitApi
 import fi.opendefence.atak.main.core.handoff.UnitRate
 import fi.opendefence.atak.main.core.handoff.Verdict
@@ -27,7 +28,8 @@ import java.util.UUID
  * content. Any app on the device can put a message on this bus, so an OFFER, WITHDRAW or thumb bar message without this
  * start's nonce, or a result without its call's key, counts as forged. A bar offer held for its icon's picture is
  * looked at again when [BarRegistry.nextLook] says, sending nothing. Questions about units are answered from [units], at
- * most 50 a second in all. The fires plugins' messages, with the same nonce, go to [fires].
+ * most 50 a second in all. The fires plugins' messages, with the same nonce, go to [fires], and those of the settings
+ * they offer for the whole operation to [settings].
  */
 internal class ApiBridge(
     private val registry: HandoffRegistry,
@@ -37,6 +39,8 @@ internal class ApiBridge(
     private val units: Units,
     /** The fires plugins and the requests they take, with the same nonce as [registry]. */
     private val fires: Fires,
+    /** The settings the family plugins offer, with the same nonce as [registry]. */
+    private val settings: OfferedSettings,
     /** This start's nonce, the one [registry] and [bar] hold: a UNIT_PICK must echo it. */
     private val nonce: String,
     /** ODMain's own version, for PING. */
@@ -105,6 +109,8 @@ internal class ApiBridge(
                 addAction(FiresApi.WITHDRAW, "A fires plugin takes no more fire requests")
                 addAction(FiresApi.FORM_RESULT, "A fires plugin fills the Request sheet")
                 addAction(FiresApi.STATUS, "A fires plugin says where a fire request stands")
+                addAction(SettingsApi.OFFER, "A family plugin offers a setting for the whole operation")
+                addAction(SettingsApi.WITHDRAW, "A family plugin takes back its settings")
                 addAction(UnitApi.UNIT, "A plugin asks about a unit of the ORBAT")
                 addAction(UnitApi.PICK, "A family plugin asks the user to pick a unit")
             }
@@ -176,6 +182,50 @@ internal class ApiBridge(
             else -> {
                 bar(intent)
                 fires(intent)
+                settings(intent)
+            }
+        }
+    }
+
+    // The settings the plugins offer, with the hand-off's nonce. Each refusal is a fixed phrase, never content.
+    private fun settings(intent: Intent) {
+        when (intent.action) {
+            SettingsApi.OFFER -> {
+                val (offer, nonce) =
+                    SettingsApi.decodeOffer(extras(intent, SettingsApi.OFFER_KEYS)) ?: return dropped("malformed setting offers")
+                when (settings.offer(offer, nonce)) {
+                    Verdict.TAKEN -> {}
+
+                    Verdict.FORGED -> {
+                        dropped("forged setting offers")
+                    }
+
+                    Verdict.RATE -> {
+                        dropped("setting offers over rate")
+                    }
+
+                    Verdict.VERSION -> {
+                        dropped("setting offers of an unknown version")
+                    }
+
+                    Verdict.FULL -> {
+                        dropped("setting offers past the cap")
+                    }
+
+                    Verdict.CLAIMED -> {
+                        dropped("changed setting offers")
+                    }
+
+                    else -> {
+                        dropped("further setting offers")
+                    } // reported already: past the rate or an unknown version
+                }
+            }
+
+            SettingsApi.WITHDRAW -> {
+                val (provider, nonce) =
+                    SettingsApi.decodeWithdraw(extras(intent, SettingsApi.WITHDRAW_KEYS)) ?: return dropped("malformed setting withdrawals")
+                if (settings.withdraw(provider, nonce) == Verdict.FORGED) dropped("forged setting withdrawals")
             }
         }
     }

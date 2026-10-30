@@ -244,6 +244,7 @@
     <string name="publish_now">Julkaise</string>
     <string name="publish_replaces">Korvaa kaikkien asetukset</string>
     <string name="publish_feeds_first">Ensimmäinen julkaisu seurattavine syötteineen: puhelimet, joissa on vanhempi ODMain, pitävät vanhat asetuksensa.</string>
+    <string name="publish_plugins_first">Ensimmäinen julkaisu liitännäisten asetuksin: puhelimet, joissa on vanhempi ODMain, pitävät vanhat asetuksensa.</string>
     <string name="publish_detail">Jokainen tämän TAK-palvelimen puhelin ottaa nämä asetukset käyttöön, kun se seuraavan kerran yhdistää, avaa ODMainin valikon tai avaa Merkit-työkalun.</string>
     <string name="publishing">Julkaistaan…</string>
     <string name="publish_live">v%1$s käytössä</string>
