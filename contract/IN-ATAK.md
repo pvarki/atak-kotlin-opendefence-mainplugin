@@ -3,10 +3,12 @@
 How a family plugin (another OpenDefence ATAK plugin) in the same ATAK works with ODMain (OpenDefence Main, the ATAK
 plugin in this repo): it offers to act on a mark, as a Hand to entry in Send to… and on the Inbox's card, or on a map
 item, as a destination row in Send to…, and ODMain hands it the item when the user taps. It may also put a button on
-ODMain's thumb bar (The thumb bar), ask about the units of ODMain's ORBAT (Units), and take and answer the fire
-requests ODMain carries (Fires). Version 1, unreleased. `:core`'s tests are the executable fixtures
-(`core/src/test/kotlin/…/handoff/HandoffApiTest.kt`, `…/handoff/HandoffRegistryTest.kt`, `…/handoff/MapMarkTest.kt`,
-`…/handoff/BarApiTest.kt`, `…/handoff/BarRegistryTest.kt`, `…/handoff/UnitApiTest.kt`). CoT (Cursor on Target), AtakBroadcast, provider and the
+ODMain's thumb bar (The thumb bar), ask about the units of ODMain's ORBAT (Units), take and answer the fire
+requests ODMain carries (Fires), and have settings that ODMain's admins set for the whole operation (Settings).
+Version 1, unreleased. `:core`'s tests are the executable fixtures (`core/src/test/kotlin/…/handoff/HandoffApiTest.kt`,
+`…/handoff/HandoffRegistryTest.kt`, `…/handoff/MapMarkTest.kt`, `…/handoff/BarApiTest.kt`, `…/handoff/BarRegistryTest.kt`,
+`…/handoff/UnitApiTest.kt`, `…/handoff/FiresApiTest.kt`, `…/handoff/FiresRegistryTest.kt`,
+`…/handoff/SettingsApiTest.kt`, `…/handoff/SettingsRegistryTest.kt`). CoT (Cursor on Target), AtakBroadcast, provider and the
 other terms used here are defined in [the overview](../docs/00-overview.md#words-used-here).
 
 ODMain shows an entry and hands over the item as the user saw it at the tap. Everything after that is the provider's:
@@ -38,9 +40,10 @@ provider's data, and sends no CoT for a hand-off. A provider's rows in ODMain's 
   reads the bus, which makes it code in ATAK's process. A token never tells one plugin from another, and it is no
   secret from them or from ATAK's metrics receivers.
 - `nonce` is ODMain's token, new at each ODMain start, sent in DISCOVER and in every PING.result. OFFER, WITHDRAW,
-  BAR_OFFER, BAR_WITHDRAW and BAR_BADGE echo it; ODMain drops one without it and counts it as forged.
-- `key` is the provider's token, new at each provider start, sent in OFFER and BAR_OFFER. ODMain echoes it in HANDOFF
-  and BAR_TAP, and the provider in the result. A provider drops a HANDOFF or BAR_TAP without its key; ODMain drops a
+  BAR_OFFER, BAR_WITHDRAW, BAR_BADGE, SETTING_OFFER and SETTING_WITHDRAW echo it; ODMain drops one without it and
+  counts it as forged.
+- `key` is the provider's token, new at each provider start, sent in OFFER, BAR_OFFER and SETTING_OFFER. ODMain echoes
+  it in HANDOFF, BAR_TAP and SETTING, and the provider in the result. A provider drops a HANDOFF or BAR_TAP without its key; ODMain drops a
   result without its call's key and counts it as forged.
 - DISCOVER and PING carry no echo, so any app can forge them. A provider therefore takes the `nonce` only from the
   reply to its own PING, whose `id` is a fresh token that no app outside ATAK's process can read or guess, and takes a
@@ -426,12 +429,12 @@ back. It decides nothing about them: which plugins exist, what each can be asked
 answer says are the plugins'. ODMain gives the frame (a button, a switch between the plugins, a sheet, the transport
 on the fires feed and the asker's Inbox row) and fills none of it with its own choices.
 
-| Name    | Value                                                                                                                                                                                   |
-| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| value   | a plugin's word for an option, `[a-z0-9-]{1,16}`                                                                                                                                        |
-| options | 2 to 4 options, comma-separated, each `value:label`, the label a text of 1 to 16 characters with no `,` or `:`; a `*` before one value makes it the one chosen first, else the first is |
-| state   | `rcv` (received), `acc` (accepted, and every step after it), `rej` (declined), `don` (done)                                                                                             |
-| line    | a text of 1 to 48 characters: the plugin's own words                                                                                                                                    |
+| Name    | Value                                                                                                                                                                                    |
+| ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| value   | a plugin's word for an option, `[a-z0-9-]{1,16}`                                                                                                                                         |
+| options | 2 to 16 options, comma-separated, each `value:label`, the label a text of 1 to 16 characters with no `,` or `:`; a `*` before one value makes it the one chosen first, else the first is |
+| state   | `rcv` (received), `acc` (accepted, and every step after it), `rej` (declined), `don` (done)                                                                                              |
+| line    | a text of 1 to 48 characters: the plugin's own words                                                                                                                                     |
 
 ### Asking
 
@@ -444,7 +447,8 @@ on the fires feed and the asker's Inbox row) and fills none of it with its own c
 - **The sheet.** The button opens ODMain's Request sheet over the map: the item's name; a switch with one segment per
   live fires plugin that takes the item, by its label (`Indirect`, `Drones`, `Air`, as the plugins call themselves),
   in the order they first offered, the one used last chosen first; then what the chosen plugin says (`P.FIRES_FORM`):
-  up to three choices, each a row of segments, and a line; then Cancel and the strong Send. A switch with one plugin
+  up to three choices, each a row of segments, or, with more than 4 options, one row naming the option chosen that
+  opens the list of all its options, and a line; then Cancel and the strong Send. A switch with one plugin
   shows that one segment. Changing the segment asks the next plugin.
 - **Send.** ODMain makes the request for the chosen plugin with the values chosen (`README.md`, Request fires) and
   sends it to the fires feed. Without a writable feed `FIRES` the sheet says so and Send is off.
@@ -468,7 +472,10 @@ with its own `provider` and `key`.
 
 Within 500 ms: `v`, `call`, `key`, and what the sheet shows under the switch: `f1` to `f3` (optional, each a choice's
 label, a text of 1 to 16 characters) with `f1.opts` to `f3.opts` (its options), `line` (optional) and `send` (`on`, or
-`off` with `why`, a text of 1 to 48 characters that the sheet shows in place of Send). No answer in 500 ms, or a
+`off` with `why`, a text of 1 to 48 characters that the sheet shows in place of Send). Options that pass 64 characters
+go on in `f1.opts2` to `f1.opts5` (and so for `f2` and `f3`): the list cut at commas into at most five parts in order,
+each at most 64 characters, the commas at the cuts left out, and no part missing before one that is there. The
+message still holds at most 16 extras. No answer in 500 ms, or a
 malformed one, shows the plugin's segment with "No answer" and Send off.
 
 ### `P.FIRES_REQUEST`, ODMain to the provider asked
@@ -514,3 +521,55 @@ users move the request on, never more than one a second for one request, and onl
 - Take requests only from FIRES_REQUEST with its own `provider` and `key`, and read nothing else of a request.
 - Send FIRES_STATUS only when its users move a request on, in its own words, never a position or a credential in the
   `line`.
+
+## Settings
+
+A family plugin may have settings that hold for the whole operation and that only an admin may change, such as
+whether its own quotas apply. ODMain carries them: the plugin offers each setting with its words and options, ODMain
+shows it to admins in the admin section of its menu, publishes the value an admin picks inside its setup (`setup.md`,
+`odmain_plugins`), and hands each plugin the values of the setup in use. ODMain decides nothing about a setting: its
+name, its words, its options and what each means are the plugin's.
+
+| Name    | Value                                                                                                             |
+| ------- | ----------------------------------------------------------------------------------------------------------------- |
+| setting | a topic: the setting's name, e.g. `quotas`                                                                        |
+| value   | a plugin's word for an option, `[a-z0-9-]{1,16}`, as in Fires                                                     |
+| options | as in Fires, but 2 to 4; the one chosen first is the plugin's default, which holds while the setup holds no value |
+
+### `P.SETTING_OFFER`, provider to ODMain
+
+`v`, `provider`, `setting`, `label` (a label: the setting's caption in the admin section, in the device's language,
+e.g. `Drone quotas`), `opts` (its options, in the device's language), `nonce` and `key` (the provider's token, as
+BAR_OFFER). One message per setting, on each DISCOVER. ODMain keeps at most 4 settings a provider and 8 in all. A
+repeat is free; an offer that changes `label` or `opts` is refused until the plugin withdraws.
+
+### `P.SETTING_WITHDRAW`, provider to ODMain
+
+`v`, `provider` and `nonce`: the plugin's settings leave the admin section. Values the setup holds for them stay.
+
+### `P.SETTING`, ODMain to the provider
+
+`v`, `provider`, `key` (the provider's), `setting`, `setup` (as in Units) and, when the setup in use holds a value for
+that setting, `value`; without `value` the plugin's default holds. ODMain sends it for a setting when the provider
+first offers it with a key, and for every setting a live provider offered when ODMain takes a new setup into use.
+
+### What ODMain does with settings
+
+- It drops a SETTING_OFFER or SETTING_WITHDRAW without this start's `nonce` as forged, and any message with a listed
+  extra missing or malformed as malformed, counted for the AUDIT log without content. It takes at most 10
+  SETTING_OFFERs a minute from a provider.
+- In the admin section, under the stale time, it shows each setting a live provider offered on this device, in the
+  order first offered: its `label` over its options as segments, the option the draft holds chosen, else the
+  default. A value the draft holds that is not among the options shows as one more segment, labelled with the value,
+  until the admin picks another. A tap sets the draft's value for that setting, one undo step, and Publish carries it
+  to every device. The draft keeps, as they are, values for settings no live provider offered on this device.
+- It hands a provider only the values of the setup in use, never an admin's draft, and never shows a provider's
+  settings to another provider.
+
+### What a provider must do with settings
+
+- Offer each setting on each DISCOVER, and withdraw on stop.
+- Act only on a SETTING with its own `provider` and `key`, for a setting it offered, whose `value` is absent or one of
+  its options; ignore any other.
+- Hold its default until a SETTING says otherwise: without ODMain, or with a setup that holds no value, the default
+  applies.
