@@ -257,6 +257,80 @@ class SetupTest {
         assertEquals(listOf(UnitFeed("k", "OBS")), Setup.parse("$plain\nodmain_feeds\nk|OBS")!!.feeds.lines)
     }
 
+    private val drones = "fi.example.atak.drones"
+
+    @Test
+    fun `plugin settings go out last, only when there are any, and the checksum covers them`() {
+        val plugins = PluginSettings.parse("$drones|quotas|on\n$drones|ranges|short")!!
+        val configured = setup.copy(plugins = plugins)
+        val text = configured.format()
+        assertTrue(text.endsWith("\nodmain_palette_friendly\nodmain_plugins\n$drones|quotas|on\n$drones|ranges|short"), text)
+        assertEquals(configured, Setup.parse(text))
+        assertEquals(plugins, Setup.parse(text)!!.plugins)
+        assertNotEquals(setup.checksum(), configured.checksum())
+        assertNull(Setup.parse(text.replace("|short", "|long")), "the checksum no longer matches")
+        val all =
+            configured
+                .copy(
+                    staleHours = 168,
+                    sendTo = SendTo.parse("k-j1|feed|OBS", orbat)!!,
+                    feeds = FeedsToFollow.parse("*|RECON", orbat, emptySet())!!,
+                ).format()
+        val order =
+            "\nstale_hours|168\nodmain_send_to\nk-j1|feed|OBS\nodmain_feeds\n*|RECON\nodmain_plugins\n" +
+                "$drones|quotas|on\n$drones|ranges|short"
+        assertTrue(all.endsWith(order), all)
+        assertEquals(plugins, Setup.parse(all)!!.plugins)
+        assertEquals(PluginSettings.NONE, Setup.parse(this.text)!!.plugins, "a setup without them has none")
+        assertEquals(this.text, setup.copy(plugins = PluginSettings.NONE).format(), "none is not written")
+        val one = Setup(Orbat.parse("k|1K|$company|"), emptyMap(), null)
+        assertEquals("f601cbec", one.copy(plugins = PluginSettings.NONE).checksum(), "the pinned checksum holds without them")
+    }
+
+    @Test
+    fun `plugin settings that are not exactly what format writes refuse the whole setup`() {
+        val plain = setup.canonical()
+        listOf(
+            "",
+            "$drones|quotas| on",
+            "$drones|quotas|ON",
+            "$drones|Quotas|on",
+            "drones|quotas|on",
+            "$drones|quotas",
+            "$drones|quotas|on|x",
+            "$drones|quotas|on\n$drones|quotas|off",
+            "$drones|ranges|short\n$drones|quotas|on",
+        ).forEach { assertNull(Setup.parse("$plain\nodmain_plugins\n$it"), it) }
+        assertNull(Setup.parse("$plain\nodmain_plugins"), "a key with no lines")
+        assertNull(Setup.parse("$plain\nodmain_plugins\n$drones|quotas|on\nodmain_feeds\n*|OBS"), "out of order")
+        assertNull(Setup.parse("$plain\nodmain_plugins\n$drones|quotas|on\nodmain_plugins\n$drones|ranges|on"), "a key twice")
+        assertEquals("on", Setup.parse("$plain\nodmain_plugins\n$drones|quotas|on")!!.plugins.value(drones, "quotas"))
+    }
+
+    @Test
+    fun `a copy keeps plugin settings, an ORBAT change and a template file's included`() {
+        val plugins = PluginSettings.NONE.with(drones, "quotas", "on")
+        val configured = setup.copy(plugins = plugins)
+        assertEquals(plugins, configured.copy(meta = null).plugins)
+        assertEquals(plugins, configured.copy(orbat = Orbat.FINNISH_RIFLE_COMPANY, palettes = emptyMap()).plugins, "they name no unit")
+        val other = PluginSettings.NONE.with(drones, "quotas", "off")
+        assertEquals(other, configured.copy(plugins = other).plugins)
+        val file = Setup.parse(configured.copy(meta = null).format())!!
+        assertEquals(plugins, setup.filledFrom(file).plugins, "a template file's come with it")
+        assertEquals(PluginSettings.NONE, configured.filledFrom(setup.copy(meta = null)).plugins, "and a file without them has none")
+        assertEquals(plugins, configured.withIds(mapOf("k" to "k2")).plugins)
+        assertNotEquals(setup, configured)
+    }
+
+    @Test
+    fun `a setup knows the first publish with plugin settings`() {
+        val both = setup.copy(plugins = PluginSettings.NONE.with(drones, "quotas", "on"))
+        assertTrue(both.firstWithPlugins(setup), "an ODMain that does not know them refuses it")
+        assertFalse(both.firstWithPlugins(both))
+        assertFalse(setup.firstWithPlugins(setup))
+        assertFalse(setup.firstWithPlugins(both), "taking them all out is no first")
+    }
+
     @Test
     fun `a feed to follow is a usual target exactly or looks like none`() {
         val plain = setup.canonical()
@@ -406,7 +480,17 @@ class SetupTest {
         val palette = Palette.parse(labels, Identity.HOSTILE, Palette(emptyList()))
         val targets = SendTo((1..SendTo.MAX_LINES).map { UnitTarget(id(it), Target(TargetKind.FEED, "T$it".padEnd(64, 'x'))) })
         val feeds = FeedsToFollow((1..FeedsToFollow.MAX_LINES).map { UnitFeed(id(it), "F$it".padEnd(64, 'x')) })
-        val largest = Setup(big, mapOf(Identity.HOSTILE to palette), meta, 720, targets, feeds)
+        val plugins =
+            PluginSettings(
+                (1..PluginSettings.MAX_LINES).map {
+                    PluginSetting(
+                        "fi.${"a".repeat(40)}.b",
+                        "s%02d".format(it).padEnd(16, 'x'),
+                        "v".repeat(16),
+                    )
+                },
+            )
+        val largest = Setup(big, mapOf(Identity.HOSTILE to palette), meta, 720, targets, feeds, plugins)
         val text = largest.format()
         assertTrue(text.length < Setup.MAX_TEXT / 2, "${text.length}")
         assertEquals(largest, Setup.parse(text))

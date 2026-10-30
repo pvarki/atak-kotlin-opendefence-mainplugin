@@ -69,9 +69,9 @@ data class SetupMeta(
 }
 
 /**
- * What an admin publishes to every user: the ORBAT, each side's favourites, the [staleHours], each unit's usual targets
- * and the feeds it follows, and the [meta] line saying which list it is. The ORBAT is never empty; an empty palette
- * means the built-in favourites. Equal setups have the same meta and text.
+ * What an admin publishes to every user: the ORBAT, each side's favourites, the [staleHours], each unit's usual targets,
+ * the feeds it follows and the family plugins' settings, and the [meta] line saying which list it is. The ORBAT is never
+ * empty; an empty palette means the built-in favourites. Equal setups have the same meta and text.
  */
 class Setup(
     val orbat: Orbat,
@@ -86,6 +86,8 @@ class Setup(
      * feed exactly or looks like none of them ([FeedsToFollow.apartFrom]).
      */
     val feeds: FeedsToFollow = FeedsToFollow.NONE,
+    /** The values an admin set for the family plugins' settings, which ODMain hands each plugin as they are; none by default. */
+    val plugins: PluginSettings = PluginSettings.NONE,
 ) {
     init {
         require(staleHours in STALE_HOURS) { "stale hours are 1 to 720" }
@@ -96,7 +98,7 @@ class Setup(
 
     /**
      * This setup with the given fields changed and the rest kept; an ORBAT change drops the targets and the feeds to
-     * follow of removed units.
+     * follow of removed units, and keeps the plugin settings, which name no unit.
      */
     fun copy(
         orbat: Orbat = this.orbat,
@@ -105,7 +107,8 @@ class Setup(
         staleHours: Int = this.staleHours,
         sendTo: SendTo = this.sendTo.within(orbat),
         feeds: FeedsToFollow = this.feeds.within(orbat),
-    ) = Setup(orbat, palettes, meta, staleHours, sendTo, feeds)
+        plugins: PluginSettings = this.plugins,
+    ) = Setup(orbat, palettes, meta, staleHours, sendTo, feeds, plugins)
 
     fun palette(identity: Identity): Palette = palettes[identity] ?: NO_PALETTE
 
@@ -177,10 +180,14 @@ class Setup(
     /** Whether this setup has feeds to follow and [inUse] none: an ODMain version without them refuses it whole. */
     fun firstWithFeeds(inUse: Setup): Boolean = !feeds.isEmpty() && inUse.feeds.isEmpty()
 
+    /** Whether this setup has plugin settings and [inUse] none: an ODMain version without them refuses it whole. */
+    fun firstWithPlugins(inUse: Setup): Boolean = !plugins.isEmpty() && inUse.plugins.isEmpty()
+
     /**
      * [file], a template file's setup, in place of this one, its units' ids as Start over gives them ([Orbat.startOver]):
      * a unit whose designation path is one here takes that unit's id, every other a new random one, so setups filled
-     * from one file never share them. Its usual targets and feeds to follow move with their units.
+     * from one file never share them. Its usual targets and feeds to follow move with their units, and its plugin settings
+     * come with it.
      */
     fun filledFrom(
         file: Setup,
@@ -206,8 +213,8 @@ class Setup(
 
     /**
      * The ORBAT's, the palettes' and the settings' texts in a fixed order, each after its key: what [checksum] covers.
-     * The settings come only when one is off its default, so a setup from an ODMain version without them keeps its
-     * text and checksum.
+     * The settings, the usual targets, the feeds to follow and the plugin settings come only when they hold something, so
+     * a setup from an ODMain version without them keeps its text and checksum.
      */
     fun canonical(): String = texts().entries.joinToString("\n") { (key, text) -> if (text.isEmpty()) key else "$key\n$text" }
 
@@ -236,6 +243,7 @@ class Setup(
             if (staleHours != STALE_HOURS_DEFAULT) put(SETTINGS, "$STALE_HOURS_KEY|$staleHours")
             if (!sendTo.isEmpty()) put(SEND_TO, sendTo.format())
             if (!feeds.isEmpty()) put(FEEDS, feeds.format())
+            if (!plugins.isEmpty()) put(PLUGINS, plugins.format())
         }
 
     companion object {
@@ -269,16 +277,19 @@ class Setup(
         // Each unit's usual targets' key, after the settings and only when there are any.
         private const val SEND_TO = "odmain_send_to"
 
-        // The feeds each unit follows' key, last and only when there are any. An ODMain version without it refuses a
-        // setup that has it.
+        // The feeds each unit follows' key, after the usual targets and only when there are any. An ODMain version without
+        // it refuses a setup that has it.
         private const val FEEDS = "odmain_feeds"
-        private val OPTIONAL_KEYS = listOf(SETTINGS, SEND_TO, FEEDS)
+
+        // The family plugins' settings' key, last and only when there are any; an older ODMain refuses it, too.
+        private const val PLUGINS = "odmain_plugins"
+        private val OPTIONAL_KEYS = listOf(SETTINGS, SEND_TO, FEEDS, PLUGINS)
         private val KEYS = CONTENT_KEYS + OPTIONAL_KEYS
 
         /**
          * The largest setup text: an ORBAT's 128 KiB, the palettes, the settings, the keys and the meta line. What [format]
          * writes stays far below it: [Orbat.MAX_UNITS] units take under 56 KiB, the usual targets and the feeds to follow
-         * under 9 KiB.
+         * under 9 KiB, and the plugin settings' 32 lines of at most 82 characters under 3 KiB.
          */
         internal const val MAX_TEXT = 136 * 1024
 
@@ -287,10 +298,10 @@ class Setup(
 
         /**
          * What [format] wrote, or null unless it is exactly that: every key once and in order, the settings' key only
-         * with a setting off its default, the usual targets' and the feeds to follow's keys only with lines, a
-         * well-formed meta line whose checksum matches, if there is one, and no skipped line in any text. A setup without
-         * settings has every default: stale hours [STALE_HOURS_DEFAULT]; one without usual targets or feeds to follow
-         * has none.
+         * with a setting off its default, the usual targets', the feeds to follow's and the plugin settings' keys only with
+         * lines, a well-formed meta line whose checksum matches, if there is one, and no skipped line in any text. A setup
+         * without settings has every default: stale hours [STALE_HOURS_DEFAULT]; one without usual targets, feeds to follow
+         * or plugin settings has none.
          */
         fun parse(text: String?): Setup? {
             if (text == null || text.length > MAX_TEXT) return null
@@ -312,7 +323,7 @@ class Setup(
 
         /**
          * The setup [values] hold, without checking a checksum: null on a skipped line, an oversized text, no ORBAT, or
-         * settings, usual targets or feeds to follow that are not exactly what [format] writes.
+         * settings, usual targets, feeds to follow or plugin settings that are not exactly what [format] writes.
          */
         internal fun content(
             values: Map<String, String>,
@@ -330,7 +341,8 @@ class Setup(
             val staleHours = staleHours(values[SETTINGS]) ?: return null
             val sendTo = if (SEND_TO in values) SendTo.parse(values[SEND_TO], orbat) ?: return null else SendTo.NONE
             val feeds = if (FEEDS in values) FeedsToFollow.parse(values[FEEDS], orbat, sendTo.feeds) ?: return null else FeedsToFollow.NONE
-            return Setup(orbat, palettes, meta, staleHours, sendTo, feeds)
+            val plugins = if (PLUGINS in values) PluginSettings.parse(values[PLUGINS]) ?: return null else PluginSettings.NONE
+            return Setup(orbat, palettes, meta, staleHours, sendTo, feeds, plugins)
         }
 
         // The settings' text: none is every default; else the stale hours' one line, in range and off the default.
