@@ -142,7 +142,7 @@ data class FiresChoice(
 ) {
     init {
         require(FiresApi.isChoiceLabel(label)) { "not a choice's label" }
-        require(options.size in FiresApi.MIN_OPTIONS..FiresApi.MAX_OPTIONS) { "2 to 4 options" }
+        require(options.size in FiresApi.MIN_OPTIONS..FiresApi.MAX_OPTIONS) { "2 to 16 options" }
         require(options.map { it.value }.toSet().size == options.size) { "a value once" }
         require(first in options.indices) { "no such option" }
     }
@@ -218,14 +218,18 @@ object FiresApi {
     /** At most this many choices, each a row of options. */
     const val MAX_CHOICES = 3
 
-    /** A choice has 2 to 4 options. */
+    /** A choice has 2 to 16 options. */
     const val MIN_OPTIONS = 2
-    const val MAX_OPTIONS = 4
+    const val MAX_OPTIONS = 16
+
+    /** A choice's options list goes in at most this many extras: `fN.opts`, then `fN.opts2` to `fN.opts5`. */
+    const val MAX_OPTION_PARTS = 5
 
     /** The extras `:app` copies from each message ODMain receives. */
     val OFFER_KEYS = setOf("v", "provider", "label", "label_fi", "ids", "areas", "nonce", "key")
     val FORM_RESULT_KEYS =
-        setOf("v", "call", "key", "f1", "f1.opts", "f2", "f2.opts", "f3", "f3.opts", "line", "send", "why")
+        setOf("v", "call", "key", "line", "send", "why") +
+            (1..MAX_CHOICES).flatMap { i -> listOf("f$i") + (1..MAX_OPTION_PARTS).map { k -> optionsKey(i, k) } }
     val STATUS_KEYS = setOf("v", "provider", "nonce", "id", "s", "line")
     val WITHDRAW_KEYS = setOf("v", "provider", "nonce")
 
@@ -305,8 +309,10 @@ object FiresApi {
 
     /**
      * The form result and the call and key it echoes, or null unless every listed extra is well formed: `v` one ODMain
-     * speaks, `call` a token; `f1` to `f3` each with its `.opts`, without a gap; 2 to 4 options, comma-separated
-     * `value:label`, each value a word once, at most one starting with `*`, the one chosen first, else the first;
+     * speaks, `call` a token; `f1` to `f3` each with its `.opts`, without a gap; 2 to 16 options, comma-separated
+     * `value:label`, each value a word once, at most one starting with `*`, the one chosen first, else the first, in
+     * `fN.opts` and, past 64 characters, on in `fN.opts2` to `fN.opts5` (joined with `,`; no part missing before one that
+     * is there, none empty, none without `fN` and `fN.opts`);
      * `line` a text of 1 to 48 characters; `send` `on`, or `off` with `why`, a text of 1 to 48 characters. A missing or
      * wrong `key` is the registry's to refuse, as forged.
      */
@@ -317,13 +323,13 @@ object FiresApi {
         var gap = false
         for (i in 1..MAX_CHOICES) {
             val label = extras["f$i"]
-            val options = extras["f$i.opts"]
-            if (label == null && options == null) {
+            val parts = optionParts(extras, i) ?: return null
+            if (label == null && parts.isEmpty()) {
                 gap = true
                 continue
             }
-            if (gap || label == null || options == null) return null
-            choices += choice(label, options) ?: return null
+            if (gap || label == null || parts.isEmpty()) return null
+            choices += choice(label, parts.joinToString(SEPARATOR)) ?: return null
         }
         val line = extras["line"]?.let { text -> text.takeIf { NetText.isText(it, MAX_LINE) } ?: return null }
         val why = extras["why"]?.let { text -> text.takeIf { NetText.isText(it, MAX_LINE) } ?: return null }
@@ -347,7 +353,7 @@ object FiresApi {
                 result.key?.let { put("key", it) }
                 form.choices.forEachIndexed { i, choice ->
                     put("f${i + 1}", choice.label)
-                    put("f${i + 1}.opts", encodeOptions(choice))
+                    encodeOptions(choice).forEachIndexed { k, part -> put(optionsKey(i + 1, k + 1), part) }
                 }
                 form.line?.let { put("line", it) }
                 put("send", if (form.send) "on" else "off")
@@ -443,7 +449,7 @@ object FiresApi {
                 if (pair.size != 2 || !Request.isValue(pair[0]) || !isOptionLabel(pair[1])) return null
                 FiresOption(pair[0], pair[1])
             }
-        // The choice checks itself: 2 to 4 options, each value once.
+        // The choice checks itself: 2 to 16 options, each value once.
         return try {
             FiresChoice(label, options, maxOf(first, 0))
         } catch (e: IllegalArgumentException) {
@@ -451,12 +457,41 @@ object FiresApi {
         }
     }
 
-    // [choice]'s options as the wire writes them: `value:label` joined by commas, a `*` before the one chosen first unless it is the first.
-    private fun encodeOptions(choice: FiresChoice): String =
-        choice.options
-            .mapIndexed { i, option ->
-                (if (i == choice.first && i != 0) DEFAULT.toString() else "") + option.value + VALUE_SEPARATOR + option.label
-            }.joinToString(SEPARATOR)
+    // The key of part [part] (1 to MAX_OPTION_PARTS) of choice [choice]'s options: `fN.opts`, `fN.opts2`, ...
+    private fun optionsKey(
+        choice: Int,
+        part: Int,
+    ): String = if (part == 1) "f$choice.opts" else "f$choice.opts$part"
+
+    // Choice [choice]'s options parts as they came, in order: those present from the first on, or null when one is empty, one
+    // follows a missing one, or an extra part comes without the first.
+    private fun optionParts(
+        extras: Map<String, String>,
+        choice: Int,
+    ): List<String>? {
+        val present = mutableListOf<String>()
+        for (part in 1..MAX_OPTION_PARTS) present += extras[optionsKey(choice, part)] ?: break
+        val later = (present.size + 1..MAX_OPTION_PARTS).any { optionsKey(choice, it) in extras }
+        if (later || present.any { it.isEmpty() }) return null
+        return present
+    }
+
+    // [choice]'s options as the wire writes them: `value:label` joined by commas, a `*` before the one chosen first unless it
+    // is the first, then cut at commas into parts of at most MAX_VALUE characters, filled in order.
+    private fun encodeOptions(choice: FiresChoice): List<String> {
+        val parts = mutableListOf<String>()
+        choice.options.forEachIndexed { i, option ->
+            val text = (if (i == choice.first && i != 0) DEFAULT.toString() else "") + option.value + VALUE_SEPARATOR + option.label
+            require(text.length <= HandoffApi.MAX_VALUE) { "too much for a message" }
+            if (parts.isNotEmpty() && parts.last().length + SEPARATOR.length + text.length <= HandoffApi.MAX_VALUE) {
+                parts[parts.lastIndex] = parts.last() + SEPARATOR + text
+            } else {
+                parts += text
+            }
+        }
+        require(parts.size <= MAX_OPTION_PARTS) { "too much for a message" }
+        return parts
+    }
 
     // The version of a message that has all its listed values plain and short, if ODMain speaks it.
     private fun speaks(

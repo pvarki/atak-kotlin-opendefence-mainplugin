@@ -309,7 +309,7 @@ class FiresApiTest {
             "a:A",
             "a:A,",
             ",a:A,b:B",
-            "a:A,b:B,c:C,d:D,e:E",
+            (1..17).joinToString(",") { "v$it:L$it" },
             "a:A,a:B",
             "a:A,b",
             "a:A,b:",
@@ -379,6 +379,116 @@ class FiresApiTest {
     }
 
     @Test
+    fun `takes 5 options in one extra, and 16 spread over several that decode as one text would`() {
+        fun option(i: Int) = "o$i:L$i"
+        // One text of 16 options passes the 64 characters of an extra, so the choice is built as that text says.
+        val whole = FiresChoice("Task", (1..16).map { FiresOption("o$it", "L$it") }, first = 8)
+        val spread =
+            FiresApi
+                .decodeFormResult(
+                    formExtras - "f1.opts" +
+                        mapOf(
+                            "f1.opts" to (1..6).joinToString(",", transform = ::option),
+                            "f1.opts2" to (7..12).joinToString(",") { (if (it == 9) "*" else "") + option(it) },
+                            "f1.opts3" to (13..16).joinToString(",", transform = ::option),
+                        ),
+                )?.form
+                ?.choices
+                ?.first()
+        assertEquals(16, spread?.options?.size)
+        assertEquals(whole, spread)
+        assertEquals((1..16).map { "o$it" }, spread?.options?.map { it.value })
+        assertEquals((1..16).map { "L$it" }, spread?.options?.map { it.label })
+        assertEquals(8, spread?.first, "the star holds across a cut")
+        val five = FiresApi.decodeFormResult(formExtras + ("f1.opts" to "a:A,b:B,c:C,d:D,e:E"))
+        assertEquals(
+            5,
+            five
+                ?.form
+                ?.choices
+                ?.first()
+                ?.options
+                ?.size,
+        )
+    }
+
+    @Test
+    fun `refuses 17 options, a part after a missing one, an extra part without its choice, and an empty part`() {
+        fun option(i: Int) = "o$i:L$i"
+        assertNull(FiresApi.decodeFormResult(formExtras + ("f1.opts" to (1..17).joinToString(",", transform = ::option).take(64))))
+        assertNull(
+            FiresApi.decodeFormResult(
+                formExtras - "f1.opts" +
+                    mapOf(
+                        "f1.opts" to (1..6).joinToString(",", transform = ::option),
+                        "f1.opts2" to (7..12).joinToString(",", transform = ::option),
+                        "f1.opts3" to (13..17).joinToString(",", transform = ::option),
+                    ),
+            ),
+            "17 options in all",
+        )
+        assertFailsWith<IllegalArgumentException> { FiresChoice("C", (1..17).map { FiresOption("o$it", "L$it") }) }
+        listOf(
+            formExtras + ("f1.opts3" to "c:C,d:D"),
+            formExtras + ("f1.opts2" to "c:C") + ("f1.opts4" to "e:E"),
+            formExtras - "f2" + ("f2.opts2" to "c:C"),
+            formExtras - "f2.opts" + ("f2.opts2" to "c:C"),
+            formExtras - "f2" - "f2.opts" + ("f2.opts2" to "c:C"),
+            formExtras - "f1" - "f1.opts" + ("f1.opts2" to "c:C,d:D"),
+            formExtras + ("f1.opts2" to ""),
+            formExtras + ("f1.opts2" to "c:C") + ("f1.opts3" to ""),
+            formExtras + ("f1.opts2" to "c:C".repeat(30)),
+        ).forEach { assertNull(FiresApi.decodeFormResult(it), it.toString()) }
+        val joined = FiresApi.decodeFormResult(formExtras + ("f1.opts2" to "c:C"))
+        assertEquals(
+            listOf("recon", "strike", "c"),
+            joined
+                ?.form
+                ?.choices
+                ?.first()
+                ?.options
+                ?.map { it.value },
+        )
+    }
+
+    @Test
+    fun `encodes a long choice in parts cut only at commas, and decodes the parts back`() {
+        fun extrasOf(choice: FiresChoice) = FiresApi.encode(FiresFormResult(CALL, KEY, FiresForm(listOf(choice))))
+
+        fun partsOf(extras: Map<String, String>) =
+            extras
+                .filterKeys { it.startsWith("f1.opts") }
+                .toSortedMap()
+                .values
+                .toList()
+        // 16 options of 15 characters: 4 to a part.
+        val sixteen =
+            FiresChoice("To", (1..16).map { FiresOption("%02d".format(it), "Label ${"%02d".format(it)}".padEnd(12, 'x')) }, first = 11)
+        val encoded = extrasOf(sixteen)
+        val parts = partsOf(encoded)
+        assertEquals(4, parts.size)
+        assertTrue(parts.all { it.length <= 64 }, parts.toString())
+        assertEquals(listOf(4, 4, 4, 4), parts.map { it.split(",").size }, "cut only at commas")
+        assertEquals(sixteen.options.size, parts.sumOf { it.split(",").size })
+        assertTrue(encoded.size <= HandoffApi.MAX_EXTRAS)
+        assertEquals(FiresFormResult(CALL, KEY, FiresForm(listOf(sixteen))), FiresApi.decodeFormResult(encoded))
+        // 15 options of 19 characters: 3 to a part, the 5 parts all there are.
+        val widest = FiresChoice("To", (1..15).map { FiresOption("%02d".format(it), "L$it".padEnd(16, 'x')) })
+        val widestParts = partsOf(extrasOf(widest))
+        assertEquals(listOf(3, 3, 3, 3, 3), widestParts.map { it.split(",").size })
+        assertTrue(widestParts.all { it.length <= 64 })
+        assertEquals(FiresFormResult(CALL, KEY, FiresForm(listOf(widest))), FiresApi.decodeFormResult(extrasOf(widest)))
+        assertEquals(listOf("f1.opts"), extrasOf(form.choices[0]).keys.filter { it.startsWith("f1.opts") }, "a short list is one extra")
+    }
+
+    @Test
+    fun `encode refuses a choice whose options need more than 5 parts`() {
+        val over = FiresChoice("To", (1..16).map { FiresOption("%02d".format(it), "x".repeat(16)) })
+        assertFailsWith<IllegalArgumentException> { FiresApi.encode(FiresFormResult(CALL, KEY, FiresForm(listOf(over)))) }
+        assertEquals(FiresApi.MAX_OPTION_PARTS, 5)
+    }
+
+    @Test
     fun `a form refuses what the grammar does not allow`() {
         listOf<() -> Unit>(
             { FiresOption("A", "A") },
@@ -387,7 +497,7 @@ class FiresApiTest {
             { FiresOption("a", "x".repeat(17)) },
             { FiresChoice("", listOf(FiresOption("a", "A"), FiresOption("b", "B"))) },
             { FiresChoice("C", listOf(FiresOption("a", "A"))) },
-            { FiresChoice("C", (1..5).map { FiresOption("v$it", "L$it") }) },
+            { FiresChoice("C", (1..17).map { FiresOption("v$it", "L$it") }) },
             { FiresChoice("C", listOf(FiresOption("a", "A"), FiresOption("a", "B"))) },
             { FiresChoice("C", listOf(FiresOption("a", "A"), FiresOption("b", "B")), first = 2) },
             { FiresForm(choices = List(4) { form.choices[0] }) },
@@ -514,7 +624,10 @@ class FiresApiTest {
     fun `the key sets are the contract's`() {
         assertEquals(setOf("v", "provider", "label", "label_fi", "ids", "areas", "nonce", "key"), FiresApi.OFFER_KEYS)
         assertEquals(
-            setOf("v", "call", "key", "f1", "f1.opts", "f2", "f2.opts", "f3", "f3.opts", "line", "send", "why"),
+            setOf("v", "call", "key", "line", "send", "why") +
+                listOf("f1", "f2", "f3").flatMap { f ->
+                    listOf(f, "$f.opts", "$f.opts2", "$f.opts3", "$f.opts4", "$f.opts5")
+                },
             FiresApi.FORM_RESULT_KEYS,
         )
         assertEquals(setOf("v", "provider", "nonce", "id", "s", "line"), FiresApi.STATUS_KEYS)
