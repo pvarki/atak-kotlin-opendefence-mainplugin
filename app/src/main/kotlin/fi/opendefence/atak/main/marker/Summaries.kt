@@ -26,8 +26,8 @@ import fi.opendefence.atak.main.core.relevance.freshness
 import fi.opendefence.atak.main.core.relevance.lifetimeMs
 
 /**
- * The second label line of each ODMain point and plain area, `<age> ago[ · Stale] · <status>[ · <origin>]`, e.g.
- * `12 min ago · Local · sent to HQ by KILO-4`, through `:core`'s one composer, mine and others', on this device only and
+ * The second label line of each ODMain point and plain area, `<age> ago[, Stale], <status>[, <origin>]`, e.g.
+ * `12 min ago, Local, sent to HQ by KILO-4`, through `:core`'s one composer, mine and others', on this device only and
  * never sent. Someone else's is by the author the Inbox resolves, or, when its copy names the roles
  * it was sent to in `__odmain r`, sent to them by the copy's sender; in one of my feeds, also added by whoever first
  * added it there, as the feed's history read it, when that is someone else, e.g. `by ALFA-2, added by CP-1`. A plain
@@ -191,7 +191,7 @@ internal class Summaries(
     private companion object {
         const val PERIOD_MS = 30_000L
         const val SOON_MS = 500L
-        const val SEP = " · "
+        const val SEP = ", "
     }
 }
 

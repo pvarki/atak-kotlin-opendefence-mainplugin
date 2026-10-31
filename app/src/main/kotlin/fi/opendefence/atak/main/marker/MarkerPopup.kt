@@ -461,7 +461,7 @@ internal class MarkerPopup(
 
     /** Modifiers, the symbol and its equipment. */
     private fun renderUnit(middle: LinearLayout) {
-        val set = symbol.modifiers.joinToString(" · ", transform = labels::modifierShort)
+        val set = symbol.modifiers.joinToString(", ", transform = labels::modifierShort)
         val modifiers =
             look.cell(
                 context.getString(R.string.modifiers),

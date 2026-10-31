@@ -39,7 +39,7 @@ import fi.opendefence.atak.main.marker.MarkerEngine
 
 /**
  * The card after Place, in the dock's MARK slot: it follows the mark placed last, shows its title and description,
- * then a small amber NOT SENT while it is not sent, or where it stands, and offers Undo · Edit · Send to…, always in
+ * then a small amber NOT SENT while it is not sent, or where it stands, and offers Undo, Edit, Send to…, always in
  * that order, with the usual target last. ✕ only closes it, and never discards anything. It hides while a sheet, the
  * popup, draw mode or ATAK's radial on another mark is up. `:core`'s MarkCard decides; this draws it and runs it.
  */

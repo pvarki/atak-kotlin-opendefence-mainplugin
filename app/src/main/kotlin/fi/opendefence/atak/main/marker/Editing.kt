@@ -16,7 +16,7 @@ internal class Editing(
     val identity: Identity,
     /** A point's spot now; null for a line, an area or a route. */
     val at: GeoPoint?,
-    /** What the popup's title says: EDIT · NOT SENT, or where the mark is. */
+    /** What the popup's title says: EDIT, NOT SENT, or where the mark is. */
     val header: String,
     /** Where Save sends the change, under the buttons; null when it stays here. */
     val caption: String?,

@@ -241,7 +241,7 @@ internal class Handoffs(
     /** The offer's label in ODMain's language. */
     fun label(offer: Offer): String = offer.labelIn(finnish())
 
-    /** The offer's Send to… row in ODMain's language, its app beside it: `To Element · ODMatrix`. */
+    /** The offer's Send to… row in ODMain's language, its app beside it: `To Element, ODMatrix`. */
     fun sendRow(offer: Offer): String = offer.sendRow(finnish())
 
     /** Whether ODMain speaks Finnish, as the plugins' labels are shown. */

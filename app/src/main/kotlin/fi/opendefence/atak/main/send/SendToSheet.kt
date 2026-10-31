@@ -29,7 +29,7 @@ import fi.opendefence.atak.main.marker.MarkerEngine
 
 /**
  * Send to…, one short menu from the radial and from the card after Place: Feed ›, the favourite target, strong,
- * Role ›, a family plugin's Send to… rows with its app beside them, such as To Element · ODMatrix ›, then HAND TO.
+ * Role ›, a family plugin's Send to… rows with its app beside them, such as To Element, ODMatrix ›, then HAND TO.
  * Feed › and Role › open a selector over it, which dims it: the admin's feeds for my unit first, then the rest A to Z;
  * the roles, with their phones online. One tap sends to one target, closes the sheets and gives a haptic tick; a muted
  * row only says why. A plugin's row closes the menu and hands the item on, and the plugin's own picker sends. ✕, a pull
@@ -232,7 +232,7 @@ internal class SendToSheet(
             listOfNotNull(
                 words.usual(sheet.from, row, subject.identity),
                 row.mute?.let { subject.short(row) },
-            ).joinToString(" · ")
+            ).joinToString(", ")
         val alternative = sheet.alternative?.takeIf { it.mute == null }
         lateinit var view: View
         val tap = {

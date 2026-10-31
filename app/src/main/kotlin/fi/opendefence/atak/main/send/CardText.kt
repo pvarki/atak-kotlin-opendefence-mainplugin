@@ -93,7 +93,7 @@ internal class CardText(
     ): String = context.getString(id, *args)
 
     private companion object {
-        const val SEP = " · "
+        const val SEP = ", "
     }
 }
 
