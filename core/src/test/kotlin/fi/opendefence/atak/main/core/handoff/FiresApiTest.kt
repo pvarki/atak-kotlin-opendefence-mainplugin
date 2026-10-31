@@ -302,6 +302,30 @@ class FiresApiTest {
     }
 
     @Test
+    fun `a hidden character or an oversize value in a choice rejects the whole result and leaves the call open`() {
+        val registry = FiresRegistry({ 1_000L }, NONCE)
+        val waits = FormWaits(registry)
+        val answers = mutableListOf<FiresForm?>()
+        registry.offer(offer, NONCE)
+        registry.beginForm(offer.provider, CALL)
+        waits.begin(offer.provider, CALL) { answers += it }
+        val bad =
+            listOf(
+                formExtras + ("f1" to "Ask\u2067"),
+                formExtras + ("f1.opts" to "a:A\u202E,b:B"),
+                formExtras + ("f1" to "x".repeat(100_000)),
+            )
+        bad.forEach { extras ->
+            assertNull(FiresApi.decodeFormResult(extras), "the whole result is malformed")
+            assertEquals(CALL, registry.formCall(CALL)?.id, "the call stays open")
+        }
+        assertTrue(answers.isEmpty(), "and the sheet is not answered")
+        val real = FiresApi.decodeFormResult(formExtras) ?: error("the plugin's real result decodes")
+        assertEquals(Verdict.TAKEN, waits.result(real))
+        assertEquals(listOf<FiresForm?>(form), answers)
+    }
+
+    @Test
     fun `rejects each malformed set of options, and takes the grammar's edges`() {
         fun opts(text: String) = FiresApi.decodeFormResult(formExtras + ("f1.opts" to text))
         listOf(

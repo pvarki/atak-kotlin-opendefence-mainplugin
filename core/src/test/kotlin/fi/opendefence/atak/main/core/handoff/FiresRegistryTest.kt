@@ -322,6 +322,34 @@ class FiresRegistryTest {
     }
 
     @Test
+    fun `an offer with the same key and label but other ids or areas is taken in place and leaves the form call answerable`() {
+        offered(guns, drones)
+        registry.beginForm(GUNS, CALL)
+        val wider = guns.copy(accepts = setOf(Identity.HOSTILE, Identity.FRIEND), areas = false)
+        assertEquals(Verdict.TAKEN, registry.offer(wider, NONCE), "other ids and no areas")
+        assertEquals(listOf(wider, drones), registry.providers, "in place, keeping its order")
+        assertEquals(CALL, registry.formCall(CALL)?.id, "the call is still open")
+        assertEquals(Verdict.TAKEN, registry.offer(wider.copy(accepts = setOf(Identity.UNKNOWN), areas = true), NONCE), "and again")
+        assertEquals(Verdict.TAKEN, registry.formResult(FiresFormResult(CALL, KEY, FiresForm())), "the plugin's answer is taken")
+        assertNull(registry.formCall(CALL))
+    }
+
+    @Test
+    fun `a new key or a withdrawal ends the form call an offer with other ids left open`() {
+        offered(guns)
+        registry.beginForm(GUNS, CALL)
+        assertEquals(Verdict.TAKEN, registry.offer(guns.copy(areas = false), NONCE))
+        assertEquals(CALL, registry.formCall(CALL)?.id)
+        assertEquals(Verdict.TAKEN, registry.offer(guns.copy(areas = false, key = OTHER), NONCE), "a new key")
+        assertNull(registry.formCall(CALL), "ends the call")
+        assertEquals(Verdict.ABSENT, registry.formResult(FiresFormResult(CALL, KEY, FiresForm())))
+        registry.beginForm(GUNS, CALL2)
+        assertEquals(Verdict.TAKEN, registry.withdraw(Withdraw(GUNS), NONCE))
+        assertNull(registry.formCall(CALL2), "a withdrawal ends it too")
+        assertEquals(Verdict.ABSENT, registry.formResult(FiresFormResult(CALL2, OTHER, FiresForm())))
+    }
+
+    @Test
     fun `a request lapses only while no plugin took it`() {
         val held = FiresHeld(request(), asked = 0L, mine = true)
         val end = FireRequest.LAPSE_S * 1_000L
