@@ -470,7 +470,7 @@ internal class ConfigMenu(
                 context.resources.getQuantityString(R.plurals.menu_units, units, units),
                 context.resources.getQuantityString(R.plurals.menu_favourite_count, favourites, favourites).takeIf { favourites > 0 },
                 context.getString(R.string.stale_after, told(context, staleAge(setup.staleHours))),
-            ).joinToString(" · ")
+            ).joinToString(", ")
         lateinit var confirm: Dialog
         val body =
             LinearLayout(context).apply {

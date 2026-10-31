@@ -47,7 +47,7 @@ internal class TemplateSheets(
                 val units = context.resources.getQuantityString(R.plurals.menu_units, orbat.units.size, orbat.units.size)
                 look.tile(
                     type.symbol(echelon).sidc,
-                    name + "\n" + labels.sizeName(echelon) + " · " + units,
+                    name + "\n" + labels.sizeName(echelon) + ", " + units,
                     TILE_DP,
                     onClick = look.once { start(orbat, name) },
                 )

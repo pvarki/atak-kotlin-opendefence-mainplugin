@@ -113,7 +113,7 @@ internal class UnitSheet(
             listOfNotNull(
                 orbat.unit(unit.parent)?.let { context.getString(R.string.unit_in, orbat.label(it)) },
                 context.resources.getQuantityString(R.plurals.unit_under, under, under).takeIf { under > 0 },
-            ).joinToString(" · ")
+            ).joinToString(", ")
         if (where.isNotEmpty()) rest.addView(look.caption(where), look.rowParams())
         rest.addView(look.heading(context.getString(R.string.size)), look.rowParams())
         val sizes =
