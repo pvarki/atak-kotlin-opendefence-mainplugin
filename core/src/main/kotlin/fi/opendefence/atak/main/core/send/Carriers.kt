@@ -8,16 +8,24 @@ package fi.opendefence.atak.main.core.send
 object Carriers {
     private const val MS_PER_S = 1_000L
 
+    /** The largest asked time, epoch seconds: 12 digits, as the detail's grammar. */
+    private const val MAX_ASKED_S = 999_999_999_999L
+
     /**
      * Whether the item whose request kind is [requestKind] (`odmain.req.k`) or whose answer kind is [answerKind]
-     * (`odmain.ans.k`), with the CoT time [sent] (`odmain.local.sent`, epoch milliseconds as text), has lapsed at
-     * [now]: a request [FireRequest.LAPSE_S] after it, an answer [FireAnswer.STALE_S] after it. False for any other
-     * item, and for one with no readable time.
+     * (`odmain.ans.k`), with the CoT time [sent] (`odmain.local.sent`, epoch milliseconds as text) and the request's
+     * asked time [asked] (`odmain.req.ts`, epoch seconds as text), has lapsed at [now]: a request [FireRequest.LAPSE_S]
+     * after it, an answer [FireAnswer.STALE_S] after it. False for any other item, and for one with no readable time.
+     * A request counts from its own asked time, which survives an ATAK restart, else from [sent]; an answer counts from
+     * the copy's CoT time and never reads [asked].
+     *
+     * ponytail: an answer fetched late from a feed and then restored counts from when this phone stored it.
      */
     fun lapsed(
         requestKind: String?,
         answerKind: String?,
         sent: String?,
+        asked: String?,
         now: Long,
     ): Boolean {
         val life =
@@ -26,7 +34,8 @@ object Carriers {
                 answerKind != null -> FireAnswer.STALE_S
                 else -> return false
             }
-        val at = sent?.toLongOrNull() ?: return false
+        val askedS = if (requestKind != null) asked?.toLongOrNull()?.takeIf { it in 0..MAX_ASKED_S } else null
+        val at = askedS?.let { it * MS_PER_S } ?: sent?.toLongOrNull() ?: return false
         return at <= now && now - at >= life * MS_PER_S
     }
 }
