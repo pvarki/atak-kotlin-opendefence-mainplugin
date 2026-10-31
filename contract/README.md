@@ -190,7 +190,7 @@ answer nothing about who answered. A family plugin's topics travel in that plugi
   name; its remarks the labels of the options chosen. Its detail is `<__odmain v="1" k="req" id r="fires" t g to x ts u/>`,
   `g` only for an area, `x` only when the plugin showed choices and `u` only when the asker's My unit is set.
   So a phone with no plugin shows a point named for the request, next to the mark, until it lapses. ODMain hides the
-  point on its own map then, counted from the copy's CoT time, and keeps the item.
+  point on its own map then, counted from the request's `ts`, else from the copy's CoT time, and keeps the item.
 - **Receiving.** ODMain's detail handler stores a well-formed `req` on its own item, under `odmain.req.` keys
   (`odmain.req.k`, `odmain.req.id`, `odmain.req.r`, `odmain.req.t`, `odmain.req.g`, `odmain.req.to`,
   `odmain.req.x`, `odmain.req.ts`, `odmain.req.u`), never under the `obs` keys, with its note of the copy's CoT time (`odmain.local.sent`) as on every
