@@ -7,9 +7,9 @@ import fi.opendefence.atak.main.core.item.MetaKeys
 import fi.opendefence.atak.main.core.send.Carriers
 
 /**
- * Hides each fire request's and answer's point once it lapsed ([Carriers]), at start and every minute, since ATAK keeps
- * them, archived, past their stale. Only hides, so a point ATAK shows again with a copy is hidden again at the next
- * tick; never deletes one, so an answer can still come. On the map's thread; logs nothing.
+ * Hides each fire request's and answer's point once it lapsed ([Carriers]), at start, 10 s later and every minute,
+ * since ATAK keeps them, archived, past their stale. Only hides, so a point ATAK shows again with a copy is hidden
+ * again at the next tick; never deletes one, so an answer can still come. On the map's thread; logs nothing.
  */
 internal class LapsedCarriers {
     private val tick =
@@ -20,10 +20,11 @@ internal class LapsedCarriers {
             }
         }
 
-    /** Hides what lapsed, then again every minute until [stop]. */
+    /** Hides what lapsed, then again 10 s later and every minute until [stop]. */
     fun start() {
         hide()
-        MapView.getMapView()?.postDelayed(tick, TICK_MS)
+        // ATAK republishes its saved items just after the plugins start, so the first pass after start comes early.
+        MapView.getMapView()?.postDelayed(tick, FIRST_MS)
     }
 
     /** Stops the minute tick; what is hidden stays hidden. */
@@ -42,6 +43,7 @@ internal class LapsedCarriers {
                                 item.getMetaString(MetaKeys.REQUEST_KIND, null),
                                 item.getMetaString(MetaKeys.ANSWER_KIND, null),
                                 item.getMetaString(MetaKeys.SENT, null),
+                                item.getMetaString(MetaKeys.REQUEST + "ts", null),
                                 now,
                             )
                     if (lapsed) item.visible = false
@@ -52,6 +54,7 @@ internal class LapsedCarriers {
     }
 
     private companion object {
+        const val FIRST_MS = 10_000L
         const val TICK_MS = 60_000L
     }
 }
