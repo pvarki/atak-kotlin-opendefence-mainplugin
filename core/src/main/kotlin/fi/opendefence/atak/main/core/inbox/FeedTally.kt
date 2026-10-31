@@ -2,7 +2,7 @@ package fi.opendefence.atak.main.core.inbox
 
 /**
  * The items offered a feed banner since it last showed, each under its feed or Direct, the latest one it came under.
- * The banner tells of those still unread when it shows: one item alone, or '37 new · RECON 30 · Direct 7'. Network
+ * The banner tells of those still unread when it shows: one item alone, or '37 new, RECON 30, Direct 7'. Network
  * input fills it while a sheet holds the banner back, so past [cap] the items no longer unread go: with the [FeedInbox]
  * rows' unread state, that keeps it at [FeedInbox.MAX_ROWS]. Not thread-safe.
  */

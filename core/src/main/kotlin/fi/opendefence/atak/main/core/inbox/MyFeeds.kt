@@ -10,7 +10,7 @@ import fi.opendefence.atak.main.core.send.ListedFeed
 import fi.opendefence.atak.main.core.send.ReadOutcome
 
 /**
- * What a feed's timeline says of its reads, each "· as of 12:09" when a read was good: [WHOLE], all Timeline history
+ * What a feed's timeline says of its reads, each ", as of 12:09" when a read was good: [WHOLE], all Timeline history
  * holds, "Last 7 days"; [RECENT], less, as the background reads hold it, since 18:42, until a lane asks for more;
  * [READING] older changes; [CAPPED], "Older changes not shown", since 18:42, where a cap or a failed older read left
  * them out; "History not available"; "Offline".
@@ -19,7 +19,7 @@ enum class TimelineLine { WHOLE, RECENT, READING, CAPPED, NOT_AVAILABLE, OFFLINE
 
 /**
  * One of my feeds as last read: its [timeline] from the last good read, if any, as of its [FeedTimeline.asOf]
- * ("History not available · as of 12:09"), and the [failure] of the last read since, if any; whether an older read for
+ * ("History not available, as of 12:09"), and the [failure] of the last read since, if any; whether an older read for
  * Timelines is [reading], asked for or under way, and why the last one left older changes out, if it did ([older]).
  * Counts only in [toString].
  */

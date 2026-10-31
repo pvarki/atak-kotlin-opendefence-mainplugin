@@ -69,7 +69,7 @@ class SendSheetTest {
         assertTrue(!sheet(feeds = null).dataSync && sheet(feeds = null).feeds.isEmpty())
         val twice = sheet(feeds = listOf(obs, Feed("other-8443-ssl-OBS", "OBS")))
         assertEquals(Mute.TWO_FEEDS, twice.usual?.mute)
-        assertEquals(listOf("OBS · tak", "OBS · other"), twice.feeds.map { it.label }, "the host tells them apart")
+        assertEquals(listOf("OBS, tak", "OBS, other"), twice.feeds.map { it.label }, "the host tells them apart")
         assertEquals(Mute.NOBODY_ONLINE, sheet(mine = listOf(Target(TargetKind.ROLE, "Sniper"))).usual?.mute)
     }
 

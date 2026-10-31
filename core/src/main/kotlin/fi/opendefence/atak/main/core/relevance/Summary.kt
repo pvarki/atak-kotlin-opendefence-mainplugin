@@ -45,7 +45,7 @@ enum class Priority {
 }
 
 /**
- * A mark's second label line on this phone, `<age> ago[ · Stale] · <status>[ · <origin>]`: whether it says Stale, its
+ * A mark's second label line on this phone, `<age> ago[, Stale], <status>[, <origin>]`: whether it says Stale, its
  * status, and someone else's origin, `sent to HQ by KILO-4` with [sentTo], else `by ALFA-2`, and in a feed `by ALFA-2,
  * added by CP-1` with [addedBy]; with the label's colour and its priority.
  */

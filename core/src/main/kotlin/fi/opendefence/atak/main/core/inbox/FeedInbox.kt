@@ -301,7 +301,7 @@ class FeedInbox(
     fun rows(listed: Set<String>): List<FeedItem> =
         items.values.filter { !it.caughtUp && it.key !in listed }.sortedByDescending { it.since }
 
-    /** The catch-up fold, 'Caught up from feeds · n', newest first. */
+    /** The catch-up fold, 'Caught up from feeds (n)', newest first. */
     fun caughtUp(): List<FeedItem> = items.values.filter { it.caughtUp }.sortedByDescending { it.since }
 
     /** FOR YOU's notices about my marks, newest first. */

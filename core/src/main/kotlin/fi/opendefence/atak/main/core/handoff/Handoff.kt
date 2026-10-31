@@ -59,8 +59,8 @@ data class Offer(
     /** Its label in ODMain's language: [labelFi] in Finnish when it has one, else [label]. */
     fun labelIn(finnish: Boolean): String = labelFi?.takeIf { finnish } ?: label
 
-    /** Its Send to… row: the label with the provider's [app] beside it, e.g. `To Element · ODMatrix`. */
-    fun sendRow(finnish: Boolean): String = "${labelIn(finnish)} · $app"
+    /** Its Send to… row: the label with the provider's [app] beside it, e.g. `To Element, ODMatrix`. */
+    fun sendRow(finnish: Boolean): String = "${labelIn(finnish)}, $app"
 
     companion object {
         const val MAX_APP = 16
