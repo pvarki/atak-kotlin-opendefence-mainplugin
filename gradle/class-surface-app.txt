@@ -666,6 +666,7 @@ com/atakmap/android/maps/MapItem.getRemarks
 com/atakmap/android/maps/MapItem.getTitle
 com/atakmap/android/maps/MapItem.getType
 com/atakmap/android/maps/MapItem.getUID
+com/atakmap/android/maps/MapItem.getVisible
 com/atakmap/android/maps/MapItem.hasMetaValue
 com/atakmap/android/maps/MapItem.persist
 com/atakmap/android/maps/MapItem.removeFromGroup
@@ -675,6 +676,7 @@ com/atakmap/android/maps/MapItem.setMetaDouble
 com/atakmap/android/maps/MapItem.setMetaString
 com/atakmap/android/maps/MapItem.setRemarks
 com/atakmap/android/maps/MapItem.setTitle
+com/atakmap/android/maps/MapItem.setVisible
 com/atakmap/android/maps/MapTouchController
 com/atakmap/android/maps/MapTouchController.setToolActive
 com/atakmap/android/maps/MapTouchController.skipDeconfliction

@@ -9,6 +9,7 @@ import fi.opendefence.atak.main.admin.ConfigMenu
 import fi.opendefence.atak.main.admin.Publisher
 import fi.opendefence.atak.main.api.ApiBridge
 import fi.opendefence.atak.main.api.Fires
+import fi.opendefence.atak.main.api.LapsedCarriers
 import fi.opendefence.atak.main.api.OfferedSettings
 import fi.opendefence.atak.main.api.Refusals
 import fi.opendefence.atak.main.api.Units
@@ -99,6 +100,7 @@ class MainPlugin(
     private val tags = FeedTags()
     private var bridge: ApiBridge? = null
     private var fires: Fires? = null
+    private var carriers: LapsedCarriers? = null
     private var refusals: Refusals? = null
     private var watcher: SightingWatcher? = null
     private var inbox: InboxTool? = null
@@ -150,6 +152,7 @@ class MainPlugin(
         fires.requests = requests
         detailHandler.onRequest = fires::requestArrived
         detailHandler.onAnswer = fires::answerArrived
+        carriers = LapsedCarriers().also { it.start() }
         val fireSheet = FireSheet(context, engine, settings, requests)
         val sendTo = SendToSheet(context, engine, mine, sends, handoffs)
         cards.sendTo = sendTo::open
@@ -427,6 +430,8 @@ class MainPlugin(
         fires?.onOwn = null
         fires?.requests = null
         fires = null
+        carriers?.stop()
+        carriers = null
         handoffMenu?.stop()
         handoffMenu = null
         engine.onPlaced = null
