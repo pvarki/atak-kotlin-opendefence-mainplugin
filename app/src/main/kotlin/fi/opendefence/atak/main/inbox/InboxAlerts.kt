@@ -60,7 +60,7 @@ internal class InboxAlerts(
     private val buzz = Buzz(context)
     private var lastKey: String? = null
 
-    // The items offered since the last banner, by feed or Direct: '37 new · RECON 30 · Direct 7' of those still unread.
+    // The items offered since the last banner, by feed or Direct: '37 new, RECON 30, Direct 7' of those still unread.
     private val fromFeeds = FeedTally()
     private var banner: View? = null
     private var shownAt = 0L
@@ -253,7 +253,7 @@ internal class InboxAlerts(
     ): View = card(title, line, null, null, openInbox)
 
     // Of the unread items offered, by source: one item new or changed in a feed or directly, with how old its
-    // observation is, or 'n new · RECON 30 · Direct 7'; nothing when all were read meanwhile.
+    // observation is, or 'n new, RECON 30, Direct 7'; nothing when all were read meanwhile.
     private fun feedBanner(feeds: List<Pair<String, List<String>>>): View? {
         val keys = feeds.flatMap { it.second }
         if (keys.size > 1) {
@@ -357,7 +357,7 @@ internal class InboxAlerts(
         const val ICON_DP = 32
         const val TITLE_SP = 17f
         const val CAPTION_SP = 14f
-        const val SEPARATOR = " · "
+        const val SEPARATOR = ", "
         const val EIGHTH = 45f
 
         // The arrow in eight directions, clockwise from up.

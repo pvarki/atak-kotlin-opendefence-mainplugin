@@ -541,13 +541,13 @@ internal class TimelineSheets(
     }
 
     // A mark in words, once: its whole name without its date-time group, what became of it and when, and who added it,
-    // 'T-72 · New · 14:49 · By ALFA-2'; an hour's files' changes, '2 files changed · 14:49'.
+    // 'T-72, New, 14:49, By ALFA-2'; an hour's files' changes, '2 files changed, 14:49'.
     private fun spoken(m: LaneMark): String {
         val name = TimelineAxis.short(m.title, Int.MAX_VALUE).takeIf { m.became != Became.FILES }
         return listOfNotNull(name, m.what, stamp(m.at), m.by).joinToString(SEPARATOR)
     }
 
-    // A count mark's changes in words: '10 changes · 14:49–14:56', a mark changed 3 times as 3.
+    // A count mark's changes in words: '10 changes, 14:49–14:56', a mark changed 3 times as 3.
     private fun spanned(marks: List<LaneMark>): String {
         val n = marks.sumOf { it.count }
         return context.resources.getQuantityString(R.plurals.timeline_changes_span, n, n, span(marks.first().at, marks.last().at))
@@ -821,7 +821,7 @@ internal class TimelineSheets(
         return words
     }
 
-    // What became of an item and when, in words, its day and time never broken apart: 'Changed ×3 · today 14:49'.
+    // What became of an item and when, in words, its day and time never broken apart: 'Changed ×3, today 14:49'.
     private fun changed(
         what: String,
         at: Long,
@@ -885,7 +885,7 @@ internal class TimelineSheets(
         return item.view
     }
 
-    // A feed lane's ⓘ, tapped: how its last read went, 'Last 7 days · as of 12:09'; that it reads older changes, why
+    // A feed lane's ⓘ, tapped: how its last read went, 'Last 7 days, as of 12:09'; that it reads older changes, why
     // they are not shown where a cap or an older read left them out, or when they are read; and Data Sync's full
     // history.
     private fun feedInfo(
@@ -1056,7 +1056,7 @@ internal class TimelineSheets(
         const val MUTED_ALPHA = 0.5f
         const val DISABLED_ALPHA = 0.35f
         const val TICK_MS = 60_000L
-        const val SEPARATOR = " · "
+        const val SEPARATOR = ", "
         const val MINUS = "−"
         const val PLUS = "+"
         val WEEKDAYS =

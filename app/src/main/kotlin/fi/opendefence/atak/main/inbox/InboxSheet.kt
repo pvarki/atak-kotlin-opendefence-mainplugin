@@ -298,7 +298,7 @@ internal class InboxSheet(
 
     // The NEW strip, taken as the sheet opens and kept until it closes, the list filled again or not: what the badge
     // counted then, unread close enemies first, outlined in red, then the newest of any kind, at most [UnreadOrder.TILES]
-    // tiles, the catch-up fold's last and '+n' for the rest. Its number, 'New · n', is what its tiles and '+n' stand for,
+    // tiles, the catch-up fold's last and '+n' for the rest. Its number, 'New (n)', is what its tiles and '+n' stand for,
     // and reading never changes it. None while nothing is unread. A tile with nothing to show is muted and does nothing,
     // as its row is; one whose observation is stale is muted and opens, as its row is.
     private fun strip(

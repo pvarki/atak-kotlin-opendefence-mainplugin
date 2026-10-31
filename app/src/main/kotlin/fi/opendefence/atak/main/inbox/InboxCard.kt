@@ -713,7 +713,7 @@ internal class InboxCard(
         const val BY_LINES = 2 // who wrote it
         const val ROW_START_DP = 8
         const val ROW_END_DP = 12
-        const val SEPARATOR = " · "
+        const val SEPARATOR = ", "
         const val NO_BREAK = '\u00A0'
         const val DESCRIPTION_SP = 15f
         const val SIDE_PAD_DP = 12 // a caption's, so the text lines up with its DTG

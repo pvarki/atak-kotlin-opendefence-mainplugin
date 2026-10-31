@@ -246,10 +246,10 @@ internal class LaneView(
     }
 
     // The words after its name and dot, the fullest first: its status, then its brief status; folded, each after how
-    // many changes are in view, but one that says just that, 'No changes', the brief one after their number alone too,
-    // '7 · Older not shown', and last how many alone, which it always keeps, as a folded line always reads. With no
+    // many changes are in view, but one that says just that, 'No changes', the brief one with their number after it too,
+    // 'Older not shown (7)', and last how many alone, which it always keeps, as a folded line always reads. With no
     // change in view and some of it hatched, what it does not know takes the place of 'No changes': after its status,
-    // 'Offline · Not loaded yet', then its status alone; or its brief status, which says it, 'Older not shown'.
+    // 'Offline, Not loaded yet', then its status alone; or its brief status, which says it, 'Older not shown'.
     private fun tails(): List<String> {
         val statuses = listOfNotNull(lane.status, lane.brief).distinct()
         if (!closed) return statuses.map { "$LANE_SEPARATOR$it" }
@@ -260,7 +260,7 @@ internal class LaneView(
             val tails = if (unknown in said) said else said.map { "$it$LANE_SEPARATOR$unknown" } + said.ifEmpty { listOf(unknown) }
             return tails.map { "$LANE_SEPARATOR$it" }
         }
-        val tight = lane.brief?.takeIf { n > 0 }?.let { "$n$LANE_SEPARATOR$it" }
+        val tight = lane.brief?.takeIf { n > 0 }?.let { "$it ($n)" }
         val more = statuses.filter { it != count }.map { "$count$LANE_SEPARATOR$it" }
         return (more + listOfNotNull(tight) + count).map { "$LANE_SEPARATOR$it" }
     }
@@ -833,7 +833,7 @@ internal class LaneView(
         const val DOT_DP = 6f
         const val ROUNDING = 0.5f // a measure's sum a hair over the room it was made for
         const val INFO_STEM = 0.45f // how far the ⓘ's stem and dot reach from its middle, of its radius
-        const val LANE_SEPARATOR = "  ·  "
+        const val LANE_SEPARATOR = ", "
         const val UNREAD_DOT = "●"
     }
 }

@@ -250,7 +250,7 @@ internal class InboxText(
 
     /**
      * A report's caption: what became of it, its age, how far it moved, the sub-unit it is [near], who saw it and what it
-     * does, a dot apart. Who saw it is its unit, or, given [by], the person who reported it and then their unit.
+     * does, a comma apart. Who saw it is its unit, or, given [by], the person who reported it and then their unit.
      */
     fun caption(
         r: Report,
@@ -272,7 +272,7 @@ internal class InboxText(
         return words(r, now, reporter, age(r.time, now), between, feed).joinToString(SEPARATOR)
     }
 
-    // A report's words, a dot apart in its caption: what became of it, its [age], if given, and for a live one whether
+    // A report's words, a comma apart in its caption: what became of it, its [age], if given, and for a live one whether
     // it was destroyed, whether it is ageing and how far it moved, then [between], its activity and [last].
     private fun words(
         r: Report,
@@ -666,7 +666,7 @@ internal class InboxText(
 
     private companion object {
         const val FRAME = "000000" // a land unit with no entity: the identity's plain frame
-        const val SEPARATOR = " · "
+        const val SEPARATOR = ", "
         const val ARROW = "↑"
         const val MAX_CALLSIGN = 32 // shown, ellipsised
         const val MAX_FEED = 16 // a feed's name in a caption, ellipsised
