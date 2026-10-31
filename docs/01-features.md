@@ -35,7 +35,7 @@ What ODMain does, and what is planned. The [Overview](00-overview.md#words-used-
 - **Popup:** no title while placing. The side slider sits in the header beside ✕, as tall as ✕ so each frame fits
   over its word, each word on one line, smaller where it is too long. Cancel, MGRS and Place sit at the bottom; a line
   or an area is drawn, so it has no MGRS. A side change keeps the popup's top where it is, so the slider stays under
-  the finger. In Edit, the header says where the mark stands, such as Edit · not sent, and a contact's slider sits
+  the finger. In Edit, the header says where the mark stands, such as Edit, not sent. A contact's slider sits
   under it.
 - **Phone on its side:** the popup keeps every control at full size, in two columns. The header row holds the side
   slider in its left half and Cancel, MGRS and Place in its right half, MGRS again only for a point.
@@ -130,7 +130,7 @@ What ODMain does, and what is planned. The [Overview](00-overview.md#words-used-
   one line until you unfold it: its name, how many changes are in view, a change of 3 times as 3, and a strip of ticks
   where they are; the phone remembers each lane's fold, and an ⓘ at the line's end opens the lane's info. A folded
   lane's strip is hatched before what has been loaded of it, or before a read's cap left older changes out, and with no
-  change in view there its line says so after its status: Not loaded yet (Offline · Not loaded yet), Older not shown, or
+  change in view there its line says so after its status: Not loaded yet (Offline, Not loaded yet), Older not shown, or
   for Direct when it began, Nothing seen before Tue 13:07. A lane kept unfolded always keeps its fold arrow. Unfolded,
   each change is one pill at its time, its symbol (its plain glyph where it has none) and short name, the name before
   the symbol where there is room only there, and under the name, very small, who added it (By ALFA-2, By you; in

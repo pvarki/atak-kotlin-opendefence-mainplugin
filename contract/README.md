@@ -116,7 +116,7 @@ and a friend's mark stays a friend's.
 `r` (unrelated to `req`'s `r`, its topic) is set only on the copy ODMain sends straight to the phones holding an ATAK
 role, and names every role the mark went to, of `HQ`, `Team Lead`, `Forward Observer`, `RTO`, `Sniper`, `Medic` and
 `K9`, exactly so spelt and with no spaces around the commas. It is not part of the mark: a feed copy never has it, and a
-receiver keeps it for that copy's map label alone (`Local · sent to HQ by KILO-4`), trusts it for nothing else and
+receiver keeps it for that copy's map label alone (`Local, sent to HQ by KILO-4`), trusts it for nothing else and
 never sends it on. It is one of two exceptions to the malformed-value rule above (the limits still hold): a malformed
 `r` is dropped alone and audited, and the rest of the detail is kept, so a role a later ATAK adds never costs a receiver
 built for an older one the mark. Fixtures

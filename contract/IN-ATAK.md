@@ -114,7 +114,7 @@ spacing or punctuation, with accents, letters drawn as punctuation, a dotted or 
 for an O, or lookalike letters, compared whole (`ODMain Maps` is allowed).
 
 Send to… is ODMain's list of destinations, on an item's radial menu and on the after-place card, the card shown after
-placing a mark. A `where=send` row shows `app` beside the label, e.g. `Chat… · ODMatrix`. `symbol` and `ids` are
+placing a mark. A `where=send` row shows `app` beside the label, e.g. `Chat…, ODMatrix`. `symbol` and `ids` are
 required with `where=send` too, so that an ODMain that does not know `where` and `any`, and so ignores them, shows the
 offer as a Hand to entry for marks of `ids`.
 
@@ -207,7 +207,7 @@ to… lists and gives it the `nonce` that OFFER and WITHDRAW echo, and the provi
 ## The chooser and its target block
 
 The Inbox's card offers a mark's Hand to entries as one chip, a button in the card's row of actions. With one live
-offer for the mark, the chip reads as that offer's Send to… row, `<label> · <app>`, and hands the mark to it. With two
+offer for the mark, the chip reads as that offer's Send to… row, `<label>, <app>`, and hands the mark to it. With two
 or more, it reads `Request…` and opens ODMain's chooser: a sheet with the target block on top, then one row per offer,
 the one used last first, marked with a dot. A row closes the chooser before the hand-off goes out.
 
@@ -216,9 +216,9 @@ The target block is the mark as the user saw it at the tap, the snapshot that HA
 - its symbol, or its identity's plain frame where it has no APP-6D code ATAK can draw;
 - its name, without a placing stamp at its start (`README.md`), or its identity's word where it has no name;
 - `by you` for one of this device's own marks, else `by <owner>` where it carries `o`, else nothing;
-- how long ago it was observed, as `Seen just now` or `Seen <age> ago`, and `Seen <age> ago · may have moved` once it
+- how long ago it was observed, as `Seen just now` or `Seen <age> ago`, and `Seen <age> ago, may have moved` once it
   is stale; in the ageing colour once it is no longer fresh;
-- its MGRS, on the same line as its age, a dot apart.
+- its MGRS, on its own line under its age.
 
 ## What a provider must do
 

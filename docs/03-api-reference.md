@@ -119,7 +119,7 @@ One message per topic.
 | `where`    | no       | `send`: a row in Send to…; without it, a Hand to entry                                                                                                                                   |
 | `any`      | no       | `1`, only with `where=send`: every item Send to… lists, not only marks of `ids`                                                                                                          |
 
-A Send to… row reads `<label> · <app>`, e.g. `Drone task · Drone`. Its caps, rates, nonce and label rules are a Hand to
+A Send to… row reads `<label>, <app>`, e.g. `Drone task, Drone`. Its caps, rates, nonce and label rules are a Hand to
 entry's. A fires plugin offers with `P.FIRES_OFFER`, not here (Fires).
 
 ODMain drops an OFFER whole when `where` is anything but `send`, when `any` is anything but `1`, or when `any=1` comes
