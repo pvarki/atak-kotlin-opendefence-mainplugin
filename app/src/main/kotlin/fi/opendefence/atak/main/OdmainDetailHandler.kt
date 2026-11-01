@@ -8,6 +8,7 @@ import fi.opendefence.atak.main.core.item.Drawn
 import fi.opendefence.atak.main.core.item.MetaKeys
 import fi.opendefence.atak.main.core.item.OdmainDetail
 import fi.opendefence.atak.main.core.item.Request
+import fi.opendefence.atak.main.core.item.isUid
 import gov.tak.api.cot.detail.ICotDetailHandler2
 import gov.tak.api.cot.event.CotDetail
 import gov.tak.api.cot.event.CotEvent
@@ -34,8 +35,8 @@ internal class OdmainDetailHandler(
     /** Told of a well-formed request, with its CoT time's worth of what the copy says of its sender and point. Off the map's thread. */
     var onRequest: ((Request, Fires.Facts) -> Unit)? = null
 
-    /** Told of a well-formed answer and the CoT time it carries, epoch milliseconds. Off the map's thread. */
-    var onAnswer: ((Answer, Long) -> Unit)? = null
+    /** Told of a well-formed answer, the CoT time it carries, epoch milliseconds, and the item's uid. Off the map's thread. */
+    var onAnswer: ((Answer, Long, String?) -> Unit)? = null
 
     /** Tells the counts still held. */
     fun stop() = refusals.stop()
@@ -140,7 +141,7 @@ internal class OdmainDetailHandler(
         val encoded = OdmainDetail.encode(answer)
         OdmainDetail.ANSWER_KEYS.forEach { key -> encoded[key]?.let { item.setAttribute(MetaKeys.ANSWER + key, it) } }
         time?.let { item.setAttribute(MetaKeys.SENT, it.toString()) }
-        onAnswer?.invoke(answer, time ?: System.currentTimeMillis())
+        onAnswer?.invoke(answer, time ?: System.currentTimeMillis(), event.uid)
         return gov.tak.api.cot.detail.ICotDetailHandler.ImportResult.SUCCESS
     }
 
@@ -159,6 +160,7 @@ internal class OdmainDetailHandler(
         val placed = point != null && point.latitude.isFinite() && point.longitude.isFinite()
         return Fires.Facts(
             link?.getAttribute(CALLSIGN),
+            link?.getAttribute(UID)?.takeIf(::isUid),
             unit,
             point?.latitude?.takeIf { placed },
             point?.longitude?.takeIf { placed },
@@ -224,5 +226,6 @@ internal class OdmainDetailHandler(
         const val RELATION = "relation"
         const val AUTHOR = "p-p"
         const val CALLSIGN = "parent_callsign"
+        const val UID = "uid"
     }
 }

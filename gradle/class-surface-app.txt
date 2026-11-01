@@ -671,6 +671,7 @@ com/atakmap/android/maps/MapItem.hasMetaValue
 com/atakmap/android/maps/MapItem.persist
 com/atakmap/android/maps/MapItem.removeFromGroup
 com/atakmap/android/maps/MapItem.removeMetaData
+com/atakmap/android/maps/MapItem.setClickable
 com/atakmap/android/maps/MapItem.setMetaBoolean
 com/atakmap/android/maps/MapItem.setMetaDouble
 com/atakmap/android/maps/MapItem.setMetaString
@@ -725,6 +726,7 @@ com/atakmap/android/maps/Marker.getTextColor
 com/atakmap/android/maps/Marker.setLabelPriority
 com/atakmap/android/maps/Marker.setSummary
 com/atakmap/android/maps/Marker.setTextColor
+com/atakmap/android/maps/Marker.setTextRenderFlag
 com/atakmap/android/maps/MetaDataHolder2
 com/atakmap/android/maps/MetaDataHolder2.getMetaString
 com/atakmap/android/maps/PointMapItem
@@ -978,6 +980,7 @@ gov/tak/api/cot/event/CotEvent.getDetail
 gov/tak/api/cot/event/CotEvent.getPoint
 gov/tak/api/cot/event/CotEvent.getStart
 gov/tak/api/cot/event/CotEvent.getTime
+gov/tak/api/cot/event/CotEvent.getUID
 gov/tak/api/engine/map/IMapRendererEnums
 gov/tak/api/engine/map/IMapRendererEnums$DisplayOrigin
 gov/tak/api/engine/map/IMapRendererEnums$DisplayOrigin.UpperLeft

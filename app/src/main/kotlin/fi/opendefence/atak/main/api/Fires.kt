@@ -27,6 +27,7 @@ import fi.opendefence.atak.main.core.item.Answer
 import fi.opendefence.atak.main.core.item.NetText
 import fi.opendefence.atak.main.core.item.OdmainDetail
 import fi.opendefence.atak.main.core.item.Request
+import fi.opendefence.atak.main.core.item.isUid
 import fi.opendefence.atak.main.core.item.titleOf
 import fi.opendefence.atak.main.core.send.FireAnswer
 import fi.opendefence.atak.main.core.send.FireItem
@@ -58,6 +59,8 @@ internal class Fires(
     /** What is known of a request's sender and point, each the sender's word, and checked before a plugin sees it. */
     class Facts(
         val by: String?,
+        /** The asker's device uid, from the request's author link. */
+        val uid: String?,
         val unit: String?,
         val lat: Double?,
         val lon: Double?,
@@ -181,16 +184,24 @@ internal class Fires(
     fun requestArrived(
         request: Request,
         facts: Facts,
-    ) = onMap { deliver(request, facts) }
+    ) = onMap {
+        deliver(request, facts)
+        engine.find(FireRequest.uid(request.id))?.let(::quiet)
+    }
 
     /**
-     * The CoT detail handler read an answer, off the map's thread, made at [at], epoch milliseconds: applied on the map's,
-     * to the request this device made, if it is one and the answer is a legal next state of it.
+     * The CoT detail handler read an answer, off the map's thread, made at [at], epoch milliseconds, as the item [uid]:
+     * applied on the map's, to the request this device made, if it is one and the answer is a legal next state of it. The
+     * item is quieted ([quiet]) when it is on the map by then.
      */
     fun answerArrived(
         answer: Answer,
         at: Long,
-    ) = onMap { if (own.apply(answer, at)) onOwn?.invoke(null, answer.requestId) }
+        uid: String?,
+    ) = onMap {
+        if (own.apply(answer, at)) onOwn?.invoke(null, answer.requestId)
+        uid?.let { engine.find(it) }?.let(::quiet)
+    }
 
     /** This device made the request [id]: a new row of the Inbox's Sent. */
     fun asked(id: String) {
@@ -223,6 +234,7 @@ internal class Fires(
                     request.x,
                     request.asked ?: (held.asked / MS_PER_S),
                     by = NetText.shown(known?.by, MAX_TEXT),
+                    byUid = known?.uid?.takeIf(::isUid),
                     unit = known?.unit?.takeIf(UnitApi::isUnit),
                     name = name,
                     lat = lat.takeIf { placed },
@@ -295,10 +307,12 @@ internal class Fires(
             }
         // The internal dispatch is synchronous, so the item is on the map now or not at all.
         CotMapComponent.getInternalDispatcher().dispatch(event)
-        if (engine.find(uid) == null) {
+        val made = engine.find(uid)
+        if (made == null) {
             log.audit("an answer never reached the map")
             return false
         }
+        quiet(made)
         DataSyncFeeds.send(feed, listOf(uid))
         answered++
         log.audit("answered fire requests: $answered this run")

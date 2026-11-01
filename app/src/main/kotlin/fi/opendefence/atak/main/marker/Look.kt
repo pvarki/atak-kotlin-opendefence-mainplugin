@@ -76,11 +76,10 @@ internal class Look(
     private var tappedAt = 0L
 
     /**
-     * Plain for most buttons, strong for the one that moves on, quiet for text on the sheet itself, destructive for
-     * quiet red text that deletes, danger for the one red button that removes something for everyone, cancel for
-     * Cancel, outlined in red.
+     * Plain for most buttons, strong for the one that moves on, quiet for text on the sheet itself, destructive for the one
+     * style of what deletes or removes, red words on a plain button, cancel for Cancel, plain on every sheet.
      */
-    enum class Kind { PLAIN, STRONG, QUIET, DESTRUCTIVE, DANGER, CANCEL }
+    enum class Kind { PLAIN, STRONG, QUIET, DESTRUCTIVE, CANCEL }
 
     /** What a line's sample shows besides its stroke: a fighting position's teeth, an arrowhead, a route's ends. */
     enum class LineEnd { NONE, TEETH, ARROW, ENDS }
@@ -348,11 +347,9 @@ internal class Look(
             setTextColor(TEXT)
             background =
                 when (kind) {
-                    Kind.PLAIN -> pressable(SURFACE, 12, selected)
+                    Kind.PLAIN, Kind.DESTRUCTIVE, Kind.CANCEL -> pressable(SURFACE, 12, selected)
                     Kind.STRONG -> pressable(ACCENT, 12, selected)
-                    Kind.DANGER -> pressable(RED, 12, selected)
-                    Kind.QUIET, Kind.DESTRUCTIVE -> pressable(null, 12, selected)
-                    Kind.CANCEL -> pressable(SURFACE, 12, selected, stroke = RED)
+                    Kind.QUIET -> pressable(null, 12, selected)
                 }
             if (kind == Kind.DESTRUCTIVE) setTextColor(RED)
             setPadding(dp(12), 0, dp(12), 0)
@@ -375,7 +372,7 @@ internal class Look(
         onClick: () -> Unit,
     ) = view.setOnClickListener(click(onClick))
 
-    /** Cancel, the same on every sheet and map card: outlined in red, white words. */
+    /** Cancel, the same on every sheet and map card: a plain button, white words. */
     fun cancel(onClick: () -> Unit): Button = chip(context.getString(R.string.cancel), onClick, Kind.CANCEL)
 
     /**
@@ -1069,7 +1066,8 @@ internal class Look(
         }
 
     /**
-     * A segmented control, like iOS: the selected option is the knob, filled with its colour. [enabled] greys the rest.
+     * A segmented control, like iOS: the selected option is the knob, filled with its colour, or, in the family's neutral
+     * [LIGHT], a dark knob ringed in the accent colour with white words. [enabled] greys the rest.
      * With [frames], drawables, each option's is above its word, in the option's colour, or in black on the knob, and
      * the knobs are 44 dp tall rather than 38; each word, one line, keeps clear of its knob's edges.
      */
@@ -1092,7 +1090,9 @@ internal class Look(
         options.forEachIndexed { index, (label, colour) ->
             val on = index == selected
             val frame = frames.getOrNull(index)?.let { context.getDrawable(it)?.mutate() }
-            frame?.setTint(if (on) Color.BLACK else colour)
+            val ringed = on && colour == LIGHT
+            val onText = if (ringed) TEXT else Color.BLACK
+            frame?.setTint(if (on) onText else colour)
             // A word too wide for its segment gets smaller rather than break, e.g. "Tuntematon" among four.
             val knob =
                 WordFitText(context).apply {
@@ -1114,8 +1114,12 @@ internal class Look(
                         val pad = ((dp(FRAMED_DP) - it.intrinsicHeight - compoundDrawablePadding - lineHeight) / 2).coerceAtLeast(0)
                         setPadding(dp(FRAMED_INSET_DP), pad, dp(FRAMED_INSET_DP), pad)
                     }
-                    setTextColor(if (on) Color.BLACK else MUTED)
-                    if (on) background = rounded(colour, 10)
+                    setTextColor(if (on) onText else MUTED)
+                    if (ringed) {
+                        background = rounded(HAIRLINE, 10).apply { setStroke(dp(2), ACCENT) }
+                    } else if (on) {
+                        background = rounded(colour, 10)
+                    }
                     isSelected = on // TalkBack says which is picked
                     if (enabled(index)) {
                         setOnClickListener(click { if (!on || toggles) onSelect(index) })

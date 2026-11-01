@@ -18,6 +18,7 @@ import fi.opendefence.atak.main.core.handoff.SettingsApi
 import fi.opendefence.atak.main.core.handoff.UnitApi
 import fi.opendefence.atak.main.core.handoff.UnitRate
 import fi.opendefence.atak.main.core.handoff.Verdict
+import fi.opendefence.atak.main.send.FireSheet
 import java.util.UUID
 
 /**
@@ -29,7 +30,8 @@ import java.util.UUID
  * start's nonce, or a result without its call's key, counts as forged. A bar offer held for its icon's picture is
  * looked at again when [BarRegistry.nextLook] says, sending nothing. Questions about units are answered from [units], at
  * most 50 a second in all. The fires plugins' messages, with the same nonce, go to [fires], and those of the settings
- * they offer for the whole operation to [settings].
+ * they offer for the whole operation to [settings]. A fires plugin's open, with the same nonce, opens the Request sheet
+ * ([fireSheet]) on the broadcast's thread, the map's, as a unit pick opens its picker.
  */
 internal class ApiBridge(
     private val registry: HandoffRegistry,
@@ -39,6 +41,8 @@ internal class ApiBridge(
     private val units: Units,
     /** The fires plugins and the requests they take, with the same nonce as [registry]. */
     private val fires: Fires,
+    /** The Request sheet, which a fires plugin asks to open. */
+    private val fireSheet: FireSheet,
     /** The settings the family plugins offer, with the same nonce as [registry]. */
     private val settings: OfferedSettings,
     /** This start's nonce, the one [registry] and [bar] hold: a UNIT_PICK must echo it. */
@@ -109,6 +113,7 @@ internal class ApiBridge(
                 addAction(FiresApi.WITHDRAW, "A fires plugin takes no more fire requests")
                 addAction(FiresApi.FORM_RESULT, "A fires plugin fills the Request sheet")
                 addAction(FiresApi.STATUS, "A fires plugin says where a fire request stands")
+                addAction(FiresApi.OPEN, "A fires plugin asks to open the Request sheet on a mark")
                 addAction(SettingsApi.OFFER, "A family plugin offers a setting for the whole operation")
                 addAction(SettingsApi.WITHDRAW, "A family plugin takes back its settings")
                 addAction(UnitApi.UNIT, "A plugin asks about a unit of the ORBAT")
@@ -255,6 +260,12 @@ internal class ApiBridge(
                     FiresApi.decodeStatus(extras(intent, FiresApi.STATUS_KEYS))
                         ?: return dropped("malformed fires statuses")
                 refused(fires.status(status, nonce), "fires statuses", absent = "for none held")
+            }
+
+            FiresApi.OPEN -> {
+                val (open, echoed) = FiresApi.decodeOpen(extras(intent, FiresApi.OPEN_KEYS)) ?: return dropped("malformed fires opens")
+                if (echoed != nonce) return dropped("forged fires opens")
+                fireSheet.open(open.uid, open.provider)
             }
         }
     }

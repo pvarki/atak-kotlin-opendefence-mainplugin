@@ -20,11 +20,14 @@ import fi.opendefence.atak.main.marker.MarkerEngine
 
 /**
  * The Request sheet (`contract/IN-ATAK.md`, Fires, Asking), opened by the target button on ATAK's radial menu on a mark or
- * a drawn area that a fires plugin takes: the item's name; the switch, one segment for each plugin that takes it by its
- * label, in the order they first offered, the one used last chosen at first; under it what the chosen plugin says, each of
- * its choices as a row of segments with its label and its default chosen, or, with more than [SEGMENTS] options, as one row
- * naming the option chosen that opens the list of them all, then its line; then Cancel and the strong Send,
- * or the plugin's reason in Send's place when it turns Send off. ODMain adds no choice of its own. Opening the sheet and
+ * a drawn area that a fires plugin takes, or by a plugin's `P.FIRES_OPEN`: titled "Request: " and the item's name; the
+ * switch, one segment for each plugin that takes it by its label, in the order they first offered, the one used last (or
+ * the one that asked to open it) chosen at first, or with one plugin only its label as plain text; under it what the
+ * chosen plugin says, each of its choices as a row of segments with its label and its default chosen (none, when the
+ * plugin chose none), or, with more than [SEGMENTS] options, as one row naming the option chosen ("Choose" when none)
+ * that opens the list of them all, or, with one option, as plain text, its label and the option's, already chosen; then
+ * its line; then Cancel and the strong Send, off until every choice has a pick, or the plugin's reason in Send's place
+ * when it turns Send off. ODMain adds no choice of its own. Opening the sheet and
  * each change of the switch ask the chosen plugin ([FireRequests.form]); an answer to an older call is ignored, and none in
  * 500 ms reads "No answer" with Send off. Without a writable feed FIRES the sheet says so and Send is off. Send makes the
  * request for the chosen plugin with the values chosen ([FireRequests.ask]).
@@ -34,6 +37,8 @@ internal class FireSheet(
     private val engine: MarkerEngine,
     private val settings: Settings,
     private val requests: FireRequests,
+    /** Whether draw mode, the pen, the firing-area editor or an ODMain sheet has the screen. */
+    private val busy: () -> Boolean,
 ) {
     private val look = engine.look
 
@@ -44,16 +49,22 @@ internal class FireSheet(
     fun takes(item: MapItem): Boolean = requests.takers(item).isNotEmpty()
 
     /**
-     * Opens the sheet on the item [uid], if it is still on the map and a live plugin takes it, over what is up already.
-     * The plugins are read when the sheet opens and again at Send.
+     * Opens the sheet on the item [uid], if ODMain is not busy, the item is still on the map and a live plugin takes it;
+     * else it does nothing. [provider] is the plugin that asked, chosen first when it takes the item, else the one used
+     * last. The plugins are read when the sheet opens and again at Send.
      */
-    fun open(uid: String) {
+    fun open(
+        uid: String,
+        provider: String? = null,
+    ) {
+        if (busy()) return
         val item = engine.find(uid) ?: return
         val takers = requests.takers(item)
         if (takers.isEmpty()) return
         val none = requests.feed() == null
         val segments = takers.map { requests.label(it) to Look.LIGHT }
-        var chosen = takers.indexOfFirst { it.provider == settings.lastFires() }.coerceAtLeast(0)
+        val first = provider?.takeIf { wanted -> takers.any { it.provider == wanted } } ?: settings.lastFires()
+        var chosen = takers.indexOfFirst { it.provider == first }.coerceAtLeast(0)
         var shown = Shown.WAITING
         var form: FiresForm? = null
         var picks = emptyList<Int>()
@@ -73,7 +84,7 @@ internal class FireSheet(
         lateinit var draw: () -> Unit
         val tap = {
             val answer = form
-            if (!sentOnce && shown == Shown.ANSWERED && answer != null && answer.send) {
+            if (!sentOnce && shown == Shown.ANSWERED && answer != null && answer.send && picks.all { it >= 0 }) {
                 val values = answer.values(picks)
                 val asked = requests.ask(uid, takers[chosen].provider, values, answer.labels(picks))
                 if (asked is Asked.Sent) {
@@ -90,14 +101,18 @@ internal class FireSheet(
         // The controls show a choice only as they are built, so each is built again at a tap.
         draw = {
             switch.removeAllViews()
-            // The switch spans the sheet as the choices under it do, one plugin or four.
-            switch.addView(
-                look.segmented(segments, chosen) {
-                    chosen = it
-                    load()
-                },
-                look.rowParams(),
-            )
+            // The switch spans the sheet as the choices under it do, two plugins or four; one is only a heading.
+            if (segments.size == 1) {
+                switch.addView(look.heading(segments.single().first), look.rowParams())
+            } else {
+                switch.addView(
+                    look.segmented(segments, chosen) {
+                        chosen = it
+                        load()
+                    },
+                    look.rowParams(),
+                )
+            }
             choices.removeAllViews()
             val answer = form
             if (shown == Shown.NO_ANSWER) {
@@ -105,7 +120,11 @@ internal class FireSheet(
             }
             if (shown == Shown.ANSWERED && answer != null) {
                 answer.choices.forEachIndexed { i, choice ->
-                    if (choice.options.size > SEGMENTS) {
+                    if (choice.options.size == 1) {
+                        // Nothing to pick: it is chosen, and shown as the words it is.
+                        val only = "${choice.label}$JOIN${choice.options.single().label}"
+                        choices.addView(look.heading(only), look.rowParams())
+                    } else if (choice.options.size > SEGMENTS) {
                         // The list writes a pick only if the sheet is still open and this form still the one asked.
                         val call = asked
                         val pick = { option: Int ->
@@ -114,7 +133,7 @@ internal class FireSheet(
                                 draw()
                             }
                         }
-                        val now = choice.options[picks[i]].label
+                        val now = picks[i].let { n -> if (n >= 0) choice.options[n].label else context.getString(R.string.fires_choose) }
                         choices.addView(
                             look.cell(caption = choice.label, value = "$now ›", onClick = { list(choice, picks[i], pick) }, slim = true),
                             look.rowParams(),
@@ -133,7 +152,7 @@ internal class FireSheet(
                 }
                 answer.line?.let { choices.addView(look.caption(it), look.rowParams()) }
             }
-            val on = shown == Shown.ANSWERED && answer?.send == true && !none
+            val on = shown == Shown.ANSWERED && answer?.send == true && !none && picks.all { it >= 0 }
             val send =
                 if (shown == Shown.ANSWERED && answer != null && !answer.send) {
                     look.chip(answer.why.orEmpty(), {}, enabled = false)
@@ -168,7 +187,8 @@ internal class FireSheet(
             requests.form(uid, takers[chosen].provider) { answer ->
                 if (call == asked && !closed) {
                     form = answer
-                    picks = answer?.choices?.map { it.first }.orEmpty()
+                    // A choice of one option counts as chosen; one the plugin chose none of is picked by the user.
+                    picks = answer?.choices?.map { if (it.options.size == 1) 0 else it.first }.orEmpty()
                     shown = if (answer == null) Shown.NO_ANSWER else Shown.ANSWERED
                     draw()
                 }
@@ -186,7 +206,7 @@ internal class FireSheet(
                 addView(explain, look.rowParams())
             }
         draw()
-        sheet = look.sheet(body, WIDTH_DP, titleOf(item.title), onClose = { closed = true })
+        sheet = look.sheet(body, WIDTH_DP, context.getString(R.string.fires_title, titleOf(item.title)), onClose = { closed = true })
         load()
     }
 
@@ -215,6 +235,9 @@ internal class FireSheet(
     private companion object {
         const val WIDTH_DP = 400
         const val LIST_WIDTH_DP = 360
+
+        /** A choice of one option reads its label, this, then the option's. */
+        const val JOIN = ": "
 
         /** A choice of more than this many options is one row that opens a list. */
         const val SEGMENTS = 4

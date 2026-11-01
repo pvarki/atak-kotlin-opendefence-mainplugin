@@ -153,7 +153,7 @@ class MainPlugin(
         detailHandler.onRequest = fires::requestArrived
         detailHandler.onAnswer = fires::answerArrived
         carriers = LapsedCarriers().also { it.start() }
-        val fireSheet = FireSheet(context, engine, settings, requests)
+        val fireSheet = FireSheet(context, engine, settings, requests, busy)
         val sendTo = SendToSheet(context, engine, mine, sends, handoffs)
         cards.sendTo = sendTo::open
         // TAK's feed change notices, from a configured server only: they confirm my sends and tag what arrives.
@@ -334,6 +334,7 @@ class MainPlugin(
                 buttons,
                 units,
                 fires,
+                fireSheet,
                 offered,
                 nonce,
                 context.getString(R.string.plugin_version),

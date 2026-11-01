@@ -10,6 +10,7 @@ import com.atakmap.coremap.cot.event.CotPoint
 import com.atakmap.coremap.maps.time.CoordinatedTime
 import fi.opendefence.atak.main.api.Fires
 import fi.opendefence.atak.main.api.newToken
+import fi.opendefence.atak.main.api.quiet
 import fi.opendefence.atak.main.config.Settings
 import fi.opendefence.atak.main.core.PluginLog
 import fi.opendefence.atak.main.core.handoff.FiresForm
@@ -159,15 +160,17 @@ internal class FireRequests(
         // On this map only: Data Sync reads the item from it. The internal dispatch is synchronous, so the item is there
         // now or not at all.
         CotMapComponent.getInternalDispatcher().dispatch(event)
-        if (engine.find(requestUid) == null) {
+        val made = engine.find(requestUid)
+        if (made == null) {
             own.forget(request.id)
             log.audit("a request never reached the map")
             return Asked.Refused(Asked.Why.FEED)
         }
+        quiet(made)
         // What is asked about goes along when this device placed it, so every phone on the feed has it; never someone else's.
         DataSyncFeeds.send(feed, if (read.uid in mine) listOf(requestUid, read.uid) else listOf(requestUid))
         settings.setLastFires(offer.provider)
-        fires.deliver(request, Fires.Facts(MapView.getMapView()?.deviceCallsign, request.unit, lat, lon))
+        fires.deliver(request, Fires.Facts(MapView.getMapView()?.deviceCallsign, MapView.getDeviceUid(), request.unit, lat, lon))
         fires.asked(request.id)
         asked++
         log.audit("asked for fires: $asked this run")

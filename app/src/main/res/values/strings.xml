@@ -851,6 +851,8 @@
     <string name="fires_no_feed">No feed FIRES</string>
     <string name="fires_no_answer">No answer</string>
     <string name="fires_send">Send</string>
+    <string name="fires_title">Request: %1$s</string>
+    <string name="fires_choose">Choose</string>
     <string name="put_back">Put back</string>
     <string name="card_moved_back">%1$s moved back</string>
     <plurals name="undo_set_title">
