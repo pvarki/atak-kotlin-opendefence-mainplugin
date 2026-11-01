@@ -26,11 +26,11 @@ import fi.opendefence.atak.main.marker.MarkerEngine
  * chosen plugin says, each of its choices as a row of segments with its label and its default chosen (none, when the
  * plugin chose none), or, with more than [SEGMENTS] options, as one row naming the option chosen ("Choose" when none)
  * that opens the list of them all, or, with one option, as plain text, its label and the option's, already chosen; then
- * its line; then Cancel and the strong Send, off until every choice has a pick, or the plugin's reason in Send's place
- * when it turns Send off. ODMain adds no choice of its own. Opening the sheet and
- * each change of the switch ask the chosen plugin ([FireRequests.form]); an answer to an older call is ignored, and none in
- * 500 ms reads "No answer" with Send off. Without a writable feed FIRES the sheet says so and Send is off. Send makes the
- * request for the chosen plugin with the values chosen ([FireRequests.ask]).
+ * its line; then Cancel and the strong Send, off until every choice has a pick (the line under it names the first
+ * without one), or the plugin's reason in Send's place when it turns Send off. ODMain adds no choice of its own.
+ * Opening the sheet and each change of the switch ask the chosen plugin ([FireRequests.form]); an answer to an older
+ * call is ignored, and none in 500 ms reads "No answer" with Send off. Without a writable feed FIRES the sheet says so
+ * and Send is off. Send makes the request for the chosen plugin with the values chosen ([FireRequests.ask]).
  */
 internal class FireSheet(
     private val context: Context,
@@ -162,6 +162,13 @@ internal class FireSheet(
             sendView = send
             foot.removeAllViews()
             foot.addView(look.grid(listOf(look.cancel { sheet.dismiss() }, send), 2), look.rowParams())
+            // Send is dim for want of a pick: the first choice without one, by its label.
+            val pick =
+                answer?.takeIf { shown == Shown.ANSWERED && it.send }?.let { a ->
+                    a.choices.indices
+                        .firstOrNull { picks[it] < 0 }
+                        ?.let { context.getString(R.string.fires_pick, a.choices[it].label) }
+                }
             explain.text =
                 when {
                     none -> context.getString(R.string.fires_no_feed)
@@ -172,6 +179,9 @@ internal class FireSheet(
                     failed == Asked.Why.PLUGIN -> context.getString(R.string.fires_no_answer)
 
                     failed == Asked.Why.FEED -> context.getString(R.string.fires_no_feed)
+
+                    // What Send waits for when nothing else says.
+                    pick != null -> pick
 
                     else -> ""
                 }
