@@ -366,7 +366,7 @@ internal class InboxSheet(
     }
 
     // A tile's words: how far a report in a band is, else where the item came from, Received's word for it first; then
-    // how old it is. Gone from the map, only how long ago, as its row says.
+    // when it was. Gone from the map, only when, as its row says.
     private fun label(
         u: Unread,
         arrived: List<ReceivedRow>,
@@ -389,7 +389,7 @@ internal class InboxSheet(
                 }
 
                 is Unread.Received -> {
-                    if (u.removed) return text.removed(u.row.item?.goneAt, now)
+                    if (u.removed) return text.removed(u.row.item?.goneAt ?: u.row.since, now)
                     text.source(u.row) to text.observed(u.row)
                 }
 
@@ -397,7 +397,7 @@ internal class InboxSheet(
                     context.getString(R.string.inbox_for_you) to u.since
                 }
             }
-        return listOfNotNull(from?.let { Display.ellipsised(it, MAX_TILE) }, text.age(time, now)).joinToString("\n")
+        return listOfNotNull(from?.let { Display.ellipsised(it, MAX_TILE) }, text.at(time, now)).joinToString("\n")
     }
 
     // A tile's picture: the item's symbol; for what is for me without one, the in-tray.
@@ -549,7 +549,7 @@ internal class InboxSheet(
             when (line) {
                 StatusLine.NO_FIX -> context.getString(R.string.inbox_no_fix)
                 StatusLine.NO_GPS -> context.getString(R.string.inbox_no_gps)
-                StatusLine.OFFLINE -> context.getString(R.string.inbox_offline, text.age(0L, offlineMs))
+                StatusLine.OFFLINE -> context.getString(R.string.inbox_offline, text.lasted(0L, offlineMs))
             },
         ).apply { setTextColor(AGING) }
 

@@ -227,7 +227,7 @@ internal class InboxAlerts(
                         ]
                     }
                 val where = listOfNotNull(glyph, text.distance(row.distance, row.bearing).takeIf { it.isNotEmpty() }).joinToString(" ")
-                val line = listOf(where, text.age(row.time, now)).filter { it.isNotEmpty() }.joinToString(SEPARATOR)
+                val line = listOf(where, text.at(row.time, now)).filter { it.isNotEmpty() }.joinToString(SEPARATOR)
                 val seen = settings.orbat().let { o -> o.unit(row.sighting.reporterUnit)?.let(o::label) }
                 card(
                     text.title(row.sighting),
@@ -252,7 +252,7 @@ internal class InboxAlerts(
         line: String = "",
     ): View = card(title, line, null, null, openInbox)
 
-    // Of the unread items offered, by source: one item new or changed in a feed or directly, with how old its
+    // Of the unread items offered, by source: one item new or changed in a feed or directly, with when its
     // observation is, or 'n new, RECON 30, Direct 7'; nothing when all were read meanwhile.
     private fun feedBanner(feeds: List<Pair<String, List<String>>>): View? {
         val keys = feeds.flatMap { it.second }
@@ -275,7 +275,7 @@ internal class InboxAlerts(
                 ?.let { it as? Report }
                 ?.let { text.distance(it.distance, it.bearing) }
                 ?.takeIf { it.isNotEmpty() }
-        val line = listOfNotNull(near, text.age(item.sighting.time, System.currentTimeMillis())).joinToString(SEPARATOR)
+        val line = listOfNotNull(near, text.at(item.sighting.time, System.currentTimeMillis())).joinToString(SEPARATOR)
         val title = listOfNotNull(text.title(item.sighting), what).joinToString(SEPARATOR)
         return card(title, line, null, text.icon(item.sighting, look.dp(ICON_DP))) { open(item.key) }
     }
@@ -292,7 +292,7 @@ internal class InboxAlerts(
         if (notices.isEmpty()) return null
         val one = notices.firstOrNull { it.uid == lastKey }?.takeIf { alert.count == 1 }
         if (one == null) return merged(context.resources.getQuantityString(R.plurals.inbox_mine_changes, notices.size, notices.size))
-        val line = listOfNotNull(text.by(one.by), text.age(one.at, System.currentTimeMillis())).joinToString(SEPARATOR)
+        val line = listOfNotNull(text.by(one.by), text.at(one.at, System.currentTimeMillis())).joinToString(SEPARATOR)
         return card(text.mine(one), line, null, null) { open(one.uid) }
     }
 

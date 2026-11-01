@@ -410,8 +410,7 @@
     <string name="close">Sulje</string>
     <!-- Inbox: what is near me and in my unit's area. A report's own text goes in as it came, uninflected. -->
     <string name="inbox_here">Tässä</string>
-    <string name="inbox_removed_ago">Poistettu %1$s sitten</string>
-    <string name="inbox_removed_now">Poistettu juuri nyt</string>
+    <string name="inbox_removed_at">poistettu %1$s</string>
     <string name="inbox_ageing">vanhenee</string>
     <string name="inbox_moved">siirtynyt %1$s</string>
     <string name="inbox_near">%1$s:n lähellä</string>
@@ -573,7 +572,7 @@
     <string name="timeline_capped">Vanhempia muutoksia ei näytetä</string>
     <string name="timeline_capped_short">Vanhemmat eivät näy</string>
     <string name="timeline_capped_why">Syötteessä oli enemmän muutoksia kuin ODMain lukee kerralla.</string>
-    <!-- Kun TAKilla oli enemmän muutoksia kuin yksi luku ottaa: "Klo 18:42 alkaen, tilanne klo 21:27". -->
+    <!-- Kun TAKilla oli enemmän muutoksia kuin yksi luku ottaa: "Klo 1842 alkaen, tilanne klo 2127". -->
     <string name="timeline_since">Klo %1$s alkaen</string>
     <string name="timeline_since_yesterday">Eilen klo %1$s alkaen</string>
     <string name="timeline_since_day">Alkaen %1$s klo %2$s</string>
@@ -791,6 +790,7 @@
     <string name="fires_send">Lähetä</string>
     <string name="fires_title">Pyyntö: %1$s</string>
     <string name="fires_choose">Valitse</string>
+    <string name="fires_pick">%1$s: valitse yksi</string>
     <string name="put_back">Palauta</string>
     <string name="card_moved_back">%1$s siirretty takaisin</string>
     <plurals name="undo_set_title">

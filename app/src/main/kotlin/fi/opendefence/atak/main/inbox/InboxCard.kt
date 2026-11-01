@@ -263,7 +263,7 @@ internal class InboxCard(
         render(entry, received) { fly(entry, withMe) }
     }
 
-    /** Updates the card in place, with [received] Received's rows now: its age, distance and Next; never a tap guard. */
+    /** Updates the card in place, with [received] Received's rows now: its time, distance and Next; never a tap guard. */
     fun changed(received: List<ReceivedRow>) {
         val key = key ?: return
         val parts = view ?: return
