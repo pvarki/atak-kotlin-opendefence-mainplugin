@@ -67,6 +67,8 @@ data class FiresDelivery(
     val asked: Long,
     /** The asker's callsign, a text. */
     val by: String? = null,
+    /** The asker's device uid, from the request's author link: the sender's word, never proof. */
+    val byUid: String? = null,
     /** The asker's unit: an ORBAT id. */
     val unit: String? = null,
     /** The mark's or the area's name, a text. */
@@ -83,6 +85,7 @@ data class FiresDelivery(
         require(ConfigText.isId(id) && isUid(target) && asked >= 0) { "not a request" }
         require(Request.isValues(x)) { "not the values of a plugin's choices" }
         require(by == null || NetText.isText(by, FiresApi.MAX_TEXT)) { "not a callsign" }
+        require(byUid == null || isUid(byUid)) { "not a uid" }
         require(unit == null || UnitApi.isUnit(unit)) { "not a unit" }
         require(name == null || NetText.isText(name, FiresApi.MAX_TEXT)) { "not a name" }
         require((lat == null) == (lon == null)) { "a point has both" }
@@ -132,8 +135,8 @@ data class FiresOption(
 }
 
 /**
- * One choice a plugin's sheet shows: a row of 2 to [FiresApi.MAX_OPTIONS] [options] under its [label], the option at
- * [first] chosen at first.
+ * One choice a plugin's sheet shows: a row of 1 to [FiresApi.MAX_OPTIONS] [options] under its [label], the option at
+ * [first] chosen at first, or none when [first] is [NONE].
  */
 data class FiresChoice(
     val label: String,
@@ -142,9 +145,14 @@ data class FiresChoice(
 ) {
     init {
         require(FiresApi.isChoiceLabel(label)) { "not a choice's label" }
-        require(options.size in FiresApi.MIN_OPTIONS..FiresApi.MAX_OPTIONS) { "2 to 16 options" }
+        require(options.size in FiresApi.MIN_OPTIONS..FiresApi.MAX_OPTIONS) { "1 to 16 options" }
         require(options.map { it.value }.toSet().size == options.size) { "a value once" }
-        require(first in options.indices) { "no such option" }
+        require(first == NONE || first in options.indices) { "no such option" }
+    }
+
+    companion object {
+        /** [first] when no option is chosen at first: the user picks one before Send. */
+        const val NONE = -1
     }
 }
 
@@ -201,6 +209,7 @@ object FiresApi {
     const val FORM_RESULT = "$FORM.result"
     const val REQUEST = HandoffApi.PREFIX + "FIRES_REQUEST"
     const val STATUS = HandoffApi.PREFIX + "FIRES_STATUS"
+    const val OPEN = HandoffApi.PREFIX + "FIRES_OPEN"
     const val WITHDRAW = HandoffApi.PREFIX + "FIRES_WITHDRAW"
 
     /** A plugin's label: a bar label of 1 to 12 characters. */
@@ -218,8 +227,8 @@ object FiresApi {
     /** At most this many choices, each a row of options. */
     const val MAX_CHOICES = 3
 
-    /** A choice has 2 to 16 options. */
-    const val MIN_OPTIONS = 2
+    /** A choice has 1 to 16 options. */
+    const val MIN_OPTIONS = 1
     const val MAX_OPTIONS = 16
 
     /** A choice's options list goes in at most this many extras: `fN.opts`, then `fN.opts2` to `fN.opts5`. */
@@ -231,6 +240,7 @@ object FiresApi {
         setOf("v", "call", "key", "line", "send", "why") +
             (1..MAX_CHOICES).flatMap { i -> listOf("f$i") + (1..MAX_OPTION_PARTS).map { k -> optionsKey(i, k) } }
     val STATUS_KEYS = setOf("v", "provider", "nonce", "id", "s", "line")
+    val OPEN_KEYS = setOf("v", "provider", "nonce", "uid")
     val WITHDRAW_KEYS = setOf("v", "provider", "nonce")
 
     private const val SEPARATOR = ","
@@ -309,8 +319,9 @@ object FiresApi {
 
     /**
      * The form result and the call and key it echoes, or null unless every listed extra is well formed: `v` one ODMain
-     * speaks, `call` a token; `f1` to `f3` each with its `.opts`, without a gap; 2 to 16 options, comma-separated
-     * `value:label`, each value a word once, at most one starting with `*`, the one chosen first, else the first, in
+     * speaks, `call` a token; `f1` to `f3` each with its `.opts`, without a gap; 1 to 16 options, comma-separated
+     * `value:label`, each value a word once, at most one starting with `*`, the one chosen first, else the first, or none
+     * chosen first when a lone `*` begins the list, in
      * `fN.opts` and, past 64 characters, on in `fN.opts2` to `fN.opts5` (joined with `,`; no part missing before one that
      * is there, none empty, none without `fN` and `fN.opts`);
      * `line` a text of 1 to 48 characters; `send` `on`, or `off` with `why`, a text of 1 to 48 characters. A missing or
@@ -376,6 +387,7 @@ object FiresApi {
                 if (delivery.x.isNotEmpty()) put("x", delivery.x.joinToString(SEPARATOR))
                 put("ts", "${delivery.asked}")
                 delivery.by?.let { put("by", it) }
+                delivery.byUid?.let { put("buid", it) }
                 delivery.unit?.let { put("u", it) }
                 delivery.name?.let { put("name", it) }
                 delivery.lat?.let { put("lat", decimal(it)) }
@@ -416,6 +428,24 @@ object FiresApi {
         )
     }
 
+    /** A provider asks ODMain to open the Request sheet on the item [uid] (`P.FIRES_OPEN`). */
+    data class Open(
+        val provider: String,
+        val uid: String,
+    )
+
+    /**
+     * The open and the nonce it echoes, or null unless `v` is one ODMain speaks, `provider` a provider id, `nonce` a token
+     * and `uid` a [isUid]. A wrong nonce is the bridge's to refuse, as forged.
+     */
+    fun decodeOpen(extras: Map<String, String>): Pair<Open, String>? {
+        speaks(extras, OPEN_KEYS) ?: return null
+        val provider = extras["provider"]?.takeIf(Offer::isProvider) ?: return null
+        val nonce = extras["nonce"]?.takeIf(HandoffApi::isToken) ?: return null
+        val uid = extras["uid"]?.takeIf(::isUid) ?: return null
+        return Open(provider, uid) to nonce
+    }
+
     /** The withdrawal and the nonce it echoes: the plugin takes no more requests. */
     fun decodeWithdraw(extras: Map<String, String>): Echoed<Withdraw>? {
         speaks(extras, WITHDRAW_KEYS) ?: return null
@@ -439,7 +469,7 @@ object FiresApi {
     ): FiresChoice? {
         if (!isChoiceLabel(label)) return null
         val (options, first) = options(text) ?: return null
-        // The choice checks itself: 2 to 16 options, each value once.
+        // The choice checks itself: 1 to 16 options, each value once.
         return try {
             FiresChoice(label, options, first)
         } catch (e: IllegalArgumentException) {
@@ -449,24 +479,27 @@ object FiresApi {
 
     /**
      * The options [text] writes, comma-separated `value:label`, and the index of the one chosen first: the one starting
-     * with `*` (at most one), else the first. Each value is a word and each label an option's label, each value once;
-     * null when [text] is not exactly that, or has more than [MAX_OPTIONS] options. Settings share it.
+     * with `*` (at most one), else the first; none ([FiresChoice.NONE]) when the list begins with a lone `*` (`*,a:A,b:B`),
+     * and then no option starts with one. Each value is a word and each label an option's label, each value once; null
+     * when [text] is not exactly that, or has no option or more than [MAX_OPTIONS]. Settings share it.
      */
     internal fun options(text: String): Pair<List<FiresOption>, Int>? {
+        val all = text.split(SEPARATOR)
+        val none = all.first() == DEFAULT.toString()
+        val parts = if (none) all.drop(1) else all
+        if (parts.isEmpty() || parts.size > MAX_OPTIONS) return null
         var first = -1
-        val parts = text.split(SEPARATOR)
-        if (parts.size > MAX_OPTIONS) return null
         val options =
             parts.mapIndexed { i, part ->
                 val chosen = part.startsWith(DEFAULT)
-                if (chosen && first >= 0) return null
+                if (chosen && (first >= 0 || none)) return null
                 if (chosen) first = i
                 val pair = part.removePrefix(DEFAULT.toString()).split(VALUE_SEPARATOR)
                 if (pair.size != 2 || !Request.isValue(pair[0]) || !isOptionLabel(pair[1])) return null
                 FiresOption(pair[0], pair[1])
             }
         if (options.map { it.value }.toSet().size != options.size) return null
-        return options to maxOf(first, 0)
+        return options to if (none) FiresChoice.NONE else maxOf(first, 0)
     }
 
     // The key of part [part] (1 to MAX_OPTION_PARTS) of choice [choice]'s options: `fN.opts`, `fN.opts2`, ...
@@ -489,9 +522,11 @@ object FiresApi {
     }
 
     // [choice]'s options as the wire writes them: `value:label` joined by commas, a `*` before the one chosen first unless it
-    // is the first, then cut at commas into parts of at most MAX_VALUE characters, filled in order.
+    // is the first, or a lone `*` before them all when none is, then cut at commas into parts of at most MAX_VALUE
+    // characters, filled in order.
     private fun encodeOptions(choice: FiresChoice): List<String> {
         val parts = mutableListOf<String>()
+        if (choice.first == FiresChoice.NONE) parts += DEFAULT.toString()
         choice.options.forEachIndexed { i, option ->
             val text = (if (i == choice.first && i != 0) DEFAULT.toString() else "") + option.value + VALUE_SEPARATOR + option.label
             require(text.length <= HandoffApi.MAX_VALUE) { "too much for a message" }
