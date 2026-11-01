@@ -228,13 +228,13 @@ rules are in [`contract/IN-ATAK.md`](../contract/IN-ATAK.md#units); its fixtures
 A fires plugin, such as a drone or an indirect fires plugin, offers to ODMain with its label, the identities of the marks
 it takes and whether it takes drawn areas. ODMain shows the plugins that take an item as the segments of the Request
 sheet's switch, asks the chosen one what the sheet shows under it (`P.FIRES_FORM`, answered by `P.FIRES_FORM.result`
-within 500 ms: up to three choices, each 2 to 16 options (more than 4 show as one row that opens a list), a line, and whether Send is on), makes the request for that plugin
+within 500 ms: up to three choices, each 1 to 16 options (more than 4 show as one row that opens a list), a line, and whether Send is on), makes the request for that plugin
 alone with the values chosen, sends `P.FIRES_REQUEST` to it, and carries its `P.FIRES_STATUS` answers back. ODMain offers no
 choice, kind of request or word of its own: what a request asks, what its values mean and what an answer says are the
 plugin's. ODMain carries the answer on the `FIRES` feed, as an item of its own that a plugin reads with `getMetaString`
 under `odmain.ans.` keys, and shows the asker the request's progress under the Inbox's Sent heading, headed by the plugin's
-label. The messages are `P.FIRES_OFFER`, `P.FIRES_FORM`, `P.FIRES_FORM.result`, `P.FIRES_REQUEST`, `P.FIRES_STATUS` and
-`P.FIRES_WITHDRAW`; ODMain keeps at most 4 plugins. The extras, replies and rules are in
+label. The messages are `P.FIRES_OFFER`, `P.FIRES_FORM`, `P.FIRES_FORM.result`, `P.FIRES_REQUEST`, `P.FIRES_STATUS`, `P.FIRES_OPEN`
+(a plugin asks ODMain to open the sheet on an item) and `P.FIRES_WITHDRAW`; ODMain keeps at most 4 plugins. The extras, replies and rules are in
 [`contract/IN-ATAK.md`](../contract/IN-ATAK.md#fires), and the answer's wire in
 [`contract/README.md`](../contract/README.md#the-answer); the fixtures are `FiresApiTest` and `FiresRegistryTest`.
 
