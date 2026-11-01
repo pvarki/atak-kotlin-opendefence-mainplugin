@@ -25,7 +25,7 @@ class OwnRequestsTest {
     private fun answer(
         id: String,
         state: RequestState,
-        line: String = "Launched 14:12",
+        line: String = "Launched 1412",
         by: String = "Drones",
     ) = Answer(id, state, line, by)
 
@@ -125,9 +125,9 @@ class OwnRequestsTest {
     fun `a row shows the latest line alone, or Lapsed`() {
         own.add(request("a"), "Drones", "A", now)
         own.add(request("b"), "Drones", "B", now)
-        own.apply(answer("a", RequestState.ACCEPTED, line = "Launched 14:12", by = "Drones"), now + 1_000)
+        own.apply(answer("a", RequestState.ACCEPTED, line = "Launched 1412", by = "Drones"), now + 1_000)
         val rows = own.rows(now + 2_000).associateBy { it.own.request.id }
-        assertEquals("Launched 14:12", rows.getValue("a").post("Lapsed")?.line)
+        assertEquals("Launched 1412", rows.getValue("a").post("Lapsed")?.line)
         assertEquals(RequestState.ACCEPTED, rows.getValue("a").post("Lapsed")?.state)
         val end = now + FireRequest.LAPSE_S * 1_000
         val later = own.rows(end).associateBy { it.own.request.id }

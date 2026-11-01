@@ -44,7 +44,7 @@ data class OwnRow(
 ) {
     /**
      * Its Inbox post, from ODMain itself: the plugin's label, `: ` and the mark's name; under it the latest answer's line
-     * alone, as `Launched 14:12` (an answer's line is as long as a post's may be), else [lapsedLine] once it lapsed, else
+     * alone, as `Launched 1412` (an answer's line is as long as a post's may be), else [lapsedLine] once it lapsed, else
      * nothing, and the state word stands. Null when [lapsedLine] is no text the Inbox may show.
      */
     fun post(lapsedLine: String): Post? {

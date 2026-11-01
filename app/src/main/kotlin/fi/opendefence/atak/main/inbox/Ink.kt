@@ -111,7 +111,7 @@ internal class Ink(
 
     /** The axis row's height, the least room between two labels, with their minutes and in short, and between ticks. */
     val axisHeight = maxOf(dp(AXIS_DP), (label.descent() - label.ascent()) + dp(TICK_DP) + dp(AXIS_GAP_DP))
-    val apart = label.measureText("00:00") + dp(APART_DP)
+    val apart = label.measureText("0000") + dp(APART_DP)
     val shortApart = label.measureText("00") + dp(APART_DP)
     val minorApart = dp(MINOR_APART_DP)
 

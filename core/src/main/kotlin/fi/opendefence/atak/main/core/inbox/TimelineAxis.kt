@@ -10,8 +10,8 @@ data class Tick(
     val hour: Int,
     val minute: Int = 0,
 ) {
-    /** Its label, `13:00` or `13:30`, as the phone's clock writes it. */
-    val label: String get() = String.format(Locale.ROOT, "%02d:%02d", hour, minute)
+    /** Its label, `1300` or `1330`, as the phone's clock writes it. */
+    val label: String get() = String.format(Locale.ROOT, "%02d%02d", hour, minute)
 
     /** Its label in short, the hour alone: `13`, for an axis whose labels lie hours apart. */
     val short: String get() = String.format(Locale.ROOT, "%02d", hour)
@@ -22,7 +22,7 @@ data class Tick(
 
 /**
  * How an axis marks its time: a label each [step] milliseconds, the hour alone where [short] (`13`), else with its
- * minutes (`13:00`); and between them, if any, a tick without a label each [minor]. A step of a day labels the days
+ * minutes (`1300`); and between them, if any, a tick without a label each [minor]. A step of a day labels the days
  * alone ([days]), by name at each midnight.
  */
 data class Scale(
@@ -226,7 +226,7 @@ class TimelineAxis(
         /** The longest short name a mark shows. */
         const val MAX_NAME = 14
 
-        /** The widest step whose labels keep their minutes, `13:00`: beyond it, they lose them so they stay dense. */
+        /** The widest step whose labels keep their minutes, `1300`: beyond it, they lose them so they stay dense. */
         const val MAX_FULL_MS = 3 * TimelineHours.HOUR_MS
 
         /** The shortest span the lanes' width shows: zoomed in all the way. */
@@ -338,7 +338,7 @@ class TimelineAxis(
         ): Long = STEPS.firstOrNull { it.toDouble() * hourPx / TimelineHours.HOUR_MS >= apart } ?: STEPS.last()
 
         /**
-         * How an axis at [hourPx] marks its time: labels with their minutes, `13:00`, [apart] pixels apart at least,
+         * How an axis at [hourPx] marks its time: labels with their minutes, `1300`, [apart] pixels apart at least,
          * where those lie [MAX_FULL_MS] apart or less; else the hour alone, `13`, [shortApart] apart, never under an
          * hour, so the labels stay dense; else the days alone. Between days, a tick each 6 hours, between labels hours
          * apart, a tick each hour, and between hourly ones each half hour, where those lie [minorApart] apart.

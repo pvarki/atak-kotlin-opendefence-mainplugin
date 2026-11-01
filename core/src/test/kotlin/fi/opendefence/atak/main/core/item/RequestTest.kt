@@ -22,7 +22,7 @@ class RequestTest {
     private fun answer(
         id: String,
         state: RequestState,
-    ) = Answer(id, state, "Launched 14:12", "Drones")
+    ) = Answer(id, state, "Launched 1412", "Drones")
 
     @Test
     fun `encodes requests and answers to the wire contract`() {
@@ -55,7 +55,7 @@ class RequestTest {
             OdmainDetail.encode(askedByUnit),
         )
         assertEquals(
-            mapOf("v" to "1", "k" to "ans", "id" to "odmain-req-1", "s" to "acc", "l" to "Launched 14:12", "by" to "Drones"),
+            mapOf("v" to "1", "k" to "ans", "id" to "odmain-req-1", "s" to "acc", "l" to "Launched 1412", "by" to "Drones"),
             OdmainDetail.encode(answer("odmain-req-1", RequestState.ACCEPTED)),
         )
     }

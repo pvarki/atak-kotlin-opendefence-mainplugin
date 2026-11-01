@@ -34,7 +34,7 @@ class FiresApiTest {
             "nonce" to NONCE,
             "id" to "odmain-req-1",
             "s" to "acc",
-            "line" to "Launched 14:12",
+            "line" to "Launched 1412",
         )
 
     private val delivery =
@@ -188,7 +188,7 @@ class FiresApiTest {
         assertEquals(Echoed(offer.copy(label = label), NONCE), FiresApi.decodeOffer(offerExtras + ("label" to label)))
         val unlisted = mapOf("image" to "x".repeat(64), "evil" to "x‮".repeat(40), "effects" to "uas") + (1..16).associate { "x$it" to "y" }
         assertEquals(Echoed(offer, NONCE), FiresApi.decodeOffer(offerExtras + unlisted))
-        val status = FiresStatus(offer.provider, "odmain-req-1", RequestState.ACCEPTED, "Launched 14:12")
+        val status = FiresStatus(offer.provider, "odmain-req-1", RequestState.ACCEPTED, "Launched 1412")
         assertEquals(Echoed(status, NONCE), FiresApi.decodeStatus(statusExtras + unlisted))
         assertFailsWith<IllegalArgumentException> { offer.copy(accepts = emptySet()) }
         assertFailsWith<IllegalArgumentException> { offer.copy(version = 1000) }
@@ -640,7 +640,7 @@ class FiresApiTest {
 
     @Test
     fun `decodes a status of any state but snt, and rejects each malformed extra`() {
-        val status = FiresStatus(offer.provider, "odmain-req-1", RequestState.ACCEPTED, "Launched 14:12")
+        val status = FiresStatus(offer.provider, "odmain-req-1", RequestState.ACCEPTED, "Launched 1412")
         assertEquals(Echoed(status, NONCE), FiresApi.decodeStatus(statusExtras))
         assertEquals(statusExtras, FiresApi.encode(status, NONCE))
         RequestState.entries.filter { it != RequestState.SENT }.forEach {

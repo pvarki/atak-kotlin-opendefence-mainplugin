@@ -131,7 +131,7 @@ What ODMain does, and what is planned. The [Overview](00-overview.md#words-used-
   where they are; the phone remembers each lane's fold, and an ⓘ at the line's end opens the lane's info. A folded
   lane's strip is hatched before what has been loaded of it, or before a read's cap left older changes out, and with no
   change in view there its line says so after its status: Not loaded yet (Offline, Not loaded yet), Older not shown, or
-  for Direct when it began, Nothing seen before Tue 13:07. A lane kept unfolded always keeps its fold arrow. Unfolded,
+  for Direct when it began, Nothing seen before Tue 1307. A lane kept unfolded always keeps its fold arrow. Unfolded,
   each change is one pill at its time, its symbol (its plain glyph where it has none) and short name, the name before
   the symbol where there is room only there, and under the name, very small, who added it (By ALFA-2, By you; in
   Finnish, Merk. ALFA-2, Oma merkintä), for a line, an area or a route known only from its feed's history who first

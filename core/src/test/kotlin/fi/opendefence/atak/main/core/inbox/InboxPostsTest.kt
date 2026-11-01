@@ -55,7 +55,7 @@ class InboxPostsTest : InboxFixture() {
         val sent = post("a", PostKind.SENT, RequestState.ACCEPTED).copy(line = "Drones: Tasked")
         assertEquals(Change.RAISED, send(sent))
         inbox.markRead(listOf("$source:a"))
-        val launched = sent.copy(line = "Drones: Launched 14:12")
+        val launched = sent.copy(line = "Drones: Launched 1412")
         assertEquals(Change.SILENT, send(launched), "a line edit alone stays read")
         inbox.markRead(listOf("$source:a"))
         assertEquals(Change.ESCALATED, inbox.post(launched.copy(line = "Drones: Landed"), now, answered = true))

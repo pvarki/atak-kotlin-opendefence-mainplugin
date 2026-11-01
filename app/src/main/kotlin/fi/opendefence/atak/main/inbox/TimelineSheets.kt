@@ -514,8 +514,8 @@ internal class TimelineSheets(
         return if (word == DayWord.LAST_WEEKDAY) context.getString(R.string.timeline_last_day, name) else name
     }
 
-    // When [time] was, its day named as [word] says: '14:49', 'today 14:49', 'yesterday 14:49', 'Mon 14:49' or 'last Fri
-    // 14:49'.
+    // When [time] was, its day named as [word] says: '1449', 'today 1449', 'yesterday 1449', 'Mon 1449' or 'last Fri
+    // 1449'.
     private fun stamp(
         time: Long,
         word: DayWord = TimelineAxis.day(time, now, local).word(),
@@ -529,8 +529,8 @@ internal class TimelineSheets(
         }
     }
 
-    // From [from] to [to] in words: within a day, its day said once, '14:49–14:56', 'Mon 23:10–23:40'; across days,
-    // both, today's too, 'Wed 09:32 – today 15:27'.
+    // From [from] to [to] in words: within a day, its day said once, '1449–1456', 'Mon 2310–2340'; across days,
+    // both, today's too, 'Wed 0932 – today 1527'.
     private fun span(
         from: Long,
         to: Long,
@@ -541,13 +541,13 @@ internal class TimelineSheets(
     }
 
     // A mark in words, once: its whole name without its date-time group, what became of it and when, and who added it,
-    // 'T-72, New, 14:49, By ALFA-2'; an hour's files' changes, '2 files changed, 14:49'.
+    // 'T-72, New, 1449, By ALFA-2'; an hour's files' changes, '2 files changed, 1449'.
     private fun spoken(m: LaneMark): String {
         val name = TimelineAxis.short(m.title, Int.MAX_VALUE).takeIf { m.became != Became.FILES }
         return listOfNotNull(name, m.what, stamp(m.at), m.by).joinToString(SEPARATOR)
     }
 
-    // A count mark's changes in words: '10 changes, 14:49–14:56', a mark changed 3 times as 3.
+    // A count mark's changes in words: '10 changes, 1449–1456', a mark changed 3 times as 3.
     private fun spanned(marks: List<LaneMark>): String {
         val n = marks.sumOf { it.count }
         return context.resources.getQuantityString(R.plurals.timeline_changes_span, n, n, span(marks.first().at, marks.last().at))
@@ -821,7 +821,7 @@ internal class TimelineSheets(
         return words
     }
 
-    // What became of an item and when, in words, its day and time never broken apart: 'Changed ×3, today 14:49'.
+    // What became of an item and when, in words, its day and time never broken apart: 'Changed ×3, today 1449'.
     private fun changed(
         what: String,
         at: Long,
@@ -885,7 +885,7 @@ internal class TimelineSheets(
         return item.view
     }
 
-    // A feed lane's ⓘ, tapped: how its last read went, 'Last 7 days, as of 12:09'; that it reads older changes, why
+    // A feed lane's ⓘ, tapped: how its last read went, 'Last 7 days, as of 1209'; that it reads older changes, why
     // they are not shown where a cap or an older read left them out, or when they are read; and Data Sync's full
     // history.
     private fun feedInfo(
@@ -1004,7 +1004,7 @@ internal class TimelineSheets(
             else -> context.getString(R.string.timeline_changed)
         }
 
-    // How far [state]'s reads went, in words: all the axis reaches, 'Last 7 days'; less, 'Since 18:42'; 'History not
+    // How far [state]'s reads went, in words: all the axis reaches, 'Last 7 days'; less, 'Since 1842'; 'History not
     // available' or 'Offline'.
     private fun lineWords(
         state: FeedState,
@@ -1027,8 +1027,8 @@ internal class TimelineSheets(
             },
         )
 
-    // [today]'s words for [time], 'Since 09:14', [yesterday]'s, 'Since yesterday 23:10', or [earlier]'s, 'Since Mon
-    // 09:14', 'Since last Fri 16:32'.
+    // [today]'s words for [time], 'Since 0914', [yesterday]'s, 'Since yesterday 2310', or [earlier]'s, 'Since Mon
+    // 0914', 'Since last Fri 1632'.
     private fun since(
         time: Long,
         today: Int = R.string.timeline_since,

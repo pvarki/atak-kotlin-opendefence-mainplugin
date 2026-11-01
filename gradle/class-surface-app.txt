@@ -1224,7 +1224,6 @@ java/security/MessageDigest.getInstance
 java/text/DateFormat
 java/text/DateFormat.format
 java/text/DateFormat.getDateInstance
-java/text/DateFormat.getDateTimeInstance
 java/text/Normalizer
 java/text/Normalizer$Form
 java/text/Normalizer$Form.NFKD
