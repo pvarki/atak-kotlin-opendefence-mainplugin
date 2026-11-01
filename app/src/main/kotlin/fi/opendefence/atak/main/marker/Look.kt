@@ -77,7 +77,8 @@ internal class Look(
 
     /**
      * Plain for most buttons, strong for the one that moves on, quiet for text on the sheet itself, destructive for the one
-     * style of what deletes or removes, red words on a plain button, cancel for Cancel, plain on every sheet.
+     * style of what deletes or removes, red words on a plain button, cancel for Cancel, plain on every sheet. Plain, destructive and
+     * cancel fill with the family hairline grey, which shows on a card, whose own colour is Surface.
      */
     enum class Kind { PLAIN, STRONG, QUIET, DESTRUCTIVE, CANCEL }
 
@@ -347,7 +348,7 @@ internal class Look(
             setTextColor(TEXT)
             background =
                 when (kind) {
-                    Kind.PLAIN, Kind.DESTRUCTIVE, Kind.CANCEL -> pressable(SURFACE, 12, selected)
+                    Kind.PLAIN, Kind.DESTRUCTIVE, Kind.CANCEL -> pressable(HAIRLINE, 12, selected)
                     Kind.STRONG -> pressable(ACCENT, 12, selected)
                     Kind.QUIET -> pressable(null, 12, selected)
                 }
