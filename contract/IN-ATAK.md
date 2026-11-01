@@ -429,12 +429,12 @@ back. It decides nothing about them: which plugins exist, what each can be asked
 answer says are the plugins'. ODMain gives the frame (a button, a switch between the plugins, a sheet, the transport
 on the fires feed and the asker's Inbox row) and fills none of it with its own choices.
 
-| Name    | Value                                                                                                                                                                                    |
-| ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| value   | a plugin's word for an option, `[a-z0-9-]{1,16}`                                                                                                                                         |
-| options | 2 to 16 options, comma-separated, each `value:label`, the label a text of 1 to 16 characters with no `,` or `:`; a `*` before one value makes it the one chosen first, else the first is |
-| state   | `rcv` (received), `acc` (accepted, and every step after it), `rej` (declined), `don` (done)                                                                                              |
-| line    | a text of 1 to 48 characters: the plugin's own words                                                                                                                                     |
+| Name    | Value                                                                                                                                                                                                                                                            |
+| ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| value   | a plugin's word for an option, `[a-z0-9-]{1,16}`                                                                                                                                                                                                                 |
+| options | 1 to 16 options, comma-separated, each `value:label`, the label a text of 1 to 16 characters with no `,` or `:`; a `*` before one value makes it the one chosen first, else the first is; a lone `*` as the first element (`*,a:A,b:B`) leaves none chosen first |
+| state   | `rcv` (received), `acc` (accepted, and every step after it), `rej` (declined), `don` (done)                                                                                                                                                                      |
+| line    | a text of 1 to 48 characters: the plugin's own words                                                                                                                                                                                                             |
 
 ### Asking
 
@@ -444,12 +444,15 @@ on the fires feed and the asker's Inbox row) and fills none of it with its own c
   plugin offered `areas=1`, and only if the identity ODMain reads from it, if any, is one its `ids` take. With no live
   fires plugin taking the item there is no button. It does not show while draw mode, the pen or one of ODMain's
   sheets is up.
-- **The sheet.** The button opens ODMain's Request sheet over the map: the item's name; a switch with one segment per
-  live fires plugin that takes the item, by its label (`Indirect`, `Drones`, `Air`, as the plugins call themselves),
-  in the order they first offered, the one used last chosen first; then what the chosen plugin says (`P.FIRES_FORM`):
-  up to three choices, each a row of segments, or, with more than 4 options, one row naming the option chosen that
-  opens the list of all its options, and a line; then Cancel and the strong Send. A switch with one plugin
-  shows that one segment. Changing the segment asks the next plugin.
+- **The sheet.** The button opens ODMain's Request sheet over the map, titled `Request: ` and the item's name; a switch
+  with one segment per live fires plugin that takes the item, by its label (`Indirect`, `Drones`, `Air`, as the plugins
+  call themselves), in the order they first offered, the one used last chosen first (or the one that asked, with
+  `P.FIRES_OPEN`); then what the chosen plugin says (`P.FIRES_FORM`): up to three choices, each a row of segments, or,
+  with more than 4 options, one row naming the option chosen that opens the list of all its options, and a line; then
+  Cancel and the strong Send. A switch with one plugin is that plugin's label as plain text, with no segment. A
+  choice of one option is shown as plain text, the choice's label, `: ` and the option's label (`To: HQ`), and counts
+  as chosen. A choice with none chosen first shows no segment chosen, or, past 4 options, the word `Choose` in the
+  row, and Send stays off until every choice has a pick. Changing the segment asks the next plugin.
 - **Send.** ODMain makes the request for the chosen plugin with the values chosen (`README.md`, Request fires) and
   sends it to the fires feed. Without a writable feed `FIRES` the sheet says so and Send is off.
 
@@ -482,7 +485,8 @@ malformed one, shows the plugin's segment with "No answer" and Send off.
 
 `v`, `provider`, `key` (that provider's), `id`, `t` (the uid of the mark or area), `g` (`area` for an area), `x` (the
 values chosen, comma-separated, in the order of the choices; absent when the plugin showed none), `ts`, and when ODMain
-knows them `by` (the asker's callsign, a text, from the request's author), `u` (the asker's unit, the request's `u`),
+knows them `by` (the asker's callsign, a text, from the request's author), `buid` (the asker's device uid, from the
+request's author link: the sender's word, never proof, as `README.md` says of authors), `u` (the asker's unit, the request's `u`),
 `name` (the mark's or area's name, a text), `lat` and `lon` (the request's point, six decimals) and `mine` (`1` when
 this device asked). ODMain sends it only to the live plugin whose `provider` the request names, when the request first
 reaches this device, made here or arrived from the fires feed, and again when that plugin offers anew, for every
@@ -495,17 +499,27 @@ fires feed (`README.md`, the answer) and, when this device asked, shows it at on
 users move the request on, never more than one a second for one request, and only as a legal next state: `rcv`, then
 `acc` or `rej`, then from `acc` more `acc` steps and at last `don`; `rej` and `don` end it.
 
+### `P.FIRES_OPEN`, provider to ODMain
+
+`v`, `provider`, `nonce` and `uid` (the item: a mark's or a drawn area's uid, the CoT uid grammar). The plugin asks
+ODMain to open the Request sheet on that item, with the plugin's own segment chosen first, e.g. from a button on its
+own pane. A plugin sends it only on the user's tap, never on its own. ODMain opens nothing, and says nothing, while
+draw mode, the pen or one of its sheets is up, or for an item that is not on the map or that no live fires plugin
+takes, as the target button does; with a `provider` that does not take the item, the sheet opens with the plugin used
+last chosen.
+
 ### `P.FIRES_WITHDRAW`, provider to ODMain
 
 `v`, `provider` and `nonce`: the plugin takes no more requests, and its segment leaves the switch.
 
 ### What ODMain does with fires
 
-- It drops a FIRES_OFFER, FIRES_STATUS or FIRES_WITHDRAW without this start's `nonce` as forged, a FIRES_FORM.result
+- It drops a FIRES_OFFER, FIRES_STATUS, FIRES_OPEN or FIRES_WITHDRAW without this start's `nonce` as forged, a FIRES_FORM.result
   without its call's `key` as forged, and any message with a listed extra missing or malformed as malformed, counted
   for the AUDIT log without content.
-- It shows nothing of its own in the sheet beyond the item's name, the switch, the line saying the feed is missing,
-  and Cancel and Send; every choice and every word under the switch is the plugin's.
+- It shows nothing of its own in the sheet beyond its title (`Request: ` and the item's name), the switch, the word
+  `Choose`, the line saying the feed is missing, and Cancel and Send; every choice and every word under the switch is
+  the plugin's.
 - It answers on the fires feed only for a request it holds, only as a legal next state, and at most one answer a
   second for one request; a status that breaks either is dropped and counted.
 - On the asker's device the request is a row under the Inbox's Sent heading: the plugin's label, `: ` and the item's
@@ -530,11 +544,11 @@ shows it to admins in the admin section of its menu, publishes the value an admi
 `odmain_plugins`), and hands each plugin the values of the setup in use. ODMain decides nothing about a setting: its
 name, its words, its options and what each means are the plugin's.
 
-| Name    | Value                                                                                                             |
-| ------- | ----------------------------------------------------------------------------------------------------------------- |
-| setting | a topic: the setting's name, e.g. `quotas`                                                                        |
-| value   | a plugin's word for an option, `[a-z0-9-]{1,16}`, as in Fires                                                     |
-| options | as in Fires, but 2 to 4; the one chosen first is the plugin's default, which holds while the setup holds no value |
+| Name    | Value                                                                                                                                  |
+| ------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| setting | a topic: the setting's name, e.g. `quotas`                                                                                             |
+| value   | a plugin's word for an option, `[a-z0-9-]{1,16}`, as in Fires                                                                          |
+| options | as in Fires, but 2 to 4 and never a lone `*`; the one chosen first is the plugin's default, which holds while the setup holds no value |
 
 ### `P.SETTING_OFFER`, provider to ODMain
 

@@ -189,8 +189,8 @@ answer nothing about who answered. A family plugin's topics travel in that plugi
   untaken request lapses; `<archive/>`; the author link as ATAK sets it; its name the plugin's label, `: ` and the mark's or area's
   name; its remarks the labels of the options chosen. Its detail is `<__odmain v="1" k="req" id r="fires" t g to x ts u/>`,
   `g` only for an area, `x` only when the plugin showed choices and `u` only when the asker's My unit is set.
-  So a phone with no plugin shows a point named for the request, next to the mark, until it lapses. ODMain hides the
-  point on its own map then, counted from the request's `ts`, else from the copy's CoT time, and keeps the item.
+  On a phone with ODMain the point draws no label and takes no tap; a phone without ODMain shows it as a named point,
+  next to the mark, until it lapses. ODMain hides the point on its own map then, counted from the request's `ts`, else from the copy's CoT time, and keeps the item.
 - **Receiving.** ODMain's detail handler stores a well-formed `req` on its own item, under `odmain.req.` keys
   (`odmain.req.k`, `odmain.req.id`, `odmain.req.r`, `odmain.req.t`, `odmain.req.g`, `odmain.req.to`,
   `odmain.req.x`, `odmain.req.ts`, `odmain.req.u`), never under the `obs` keys, with its note of the copy's CoT time (`odmain.local.sent`) as on every
@@ -212,7 +212,8 @@ answer nothing about who answered. A family plugin's topics travel in that plugi
 - **Receiving.** ODMain's detail handler stores a well-formed `ans` on its own item under `odmain.ans.` keys, never
   under the `obs` or `req` keys, with the `local.sent` note; a malformed one is dropped whole and counted. On the
   device that asked, it is applied to the request under the rule above and shown (`IN-ATAK.md`, Fires); elsewhere it
-  is only kept. Like a request's, an answer's point gets no Inbox row, alert or label line of ODMain's.
+  is only kept. Like a request's, an answer's point gets no Inbox row, alert or label line of ODMain's, draws no label
+  and takes no tap.
 
 ## TAK feed change notices (`t-x-m-c`), read only
 
