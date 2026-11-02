@@ -7,7 +7,7 @@ ODMain's thumb bar (The thumb bar), ask about the units of ODMain's ORBAT (Units
 requests ODMain carries (Fires), and have settings that ODMain's admins set for the whole operation (Settings).
 Version 1, unreleased. `:core`'s tests are the executable fixtures (`core/src/test/kotlin/…/handoff/HandoffApiTest.kt`,
 `…/handoff/HandoffRegistryTest.kt`, `…/handoff/MapMarkTest.kt`, `…/handoff/BarApiTest.kt`, `…/handoff/BarRegistryTest.kt`,
-`…/handoff/UnitApiTest.kt`, `…/handoff/FiresApiTest.kt`, `…/handoff/FiresRegistryTest.kt`,
+`…/handoff/UnitApiTest.kt`, `…/handoff/FiresApiTest.kt`, `…/handoff/FiresRegistryTest.kt`, `…/handoff/MarkOpenApiTest.kt`,
 `…/handoff/SettingsApiTest.kt`, `…/handoff/SettingsRegistryTest.kt`). CoT (Cursor on Target), AtakBroadcast, provider and the
 other terms used here are defined in [the overview](../docs/00-overview.md#words-used-here).
 
@@ -508,13 +508,30 @@ draw mode, the pen or one of its sheets is up, or for an item that is not on the
 takes, as the target button does; with a `provider` that does not take the item, the sheet opens with the plugin used
 last chosen.
 
+### `P.MARK_OPEN`, provider to ODMain
+
+`v`, `provider`, `nonce`, `call` (a token, new for every ask), `lat` and `lon` (WGS 84 decimal degrees, `-90`–`90` and
+`-180`–`180`, plain digits with up to 6 places, as `P.HANDOFF` writes them) and `line` (a text of 1 to 48 characters).
+The plugin asks ODMain to open its marker popup straight away at that point, e.g. what a drone sees: on the Enemy side,
+on the type placed last there, with `line` under the popup's title, and the point as the MGRS the popup shows and the user
+can change. ODMain draws the popup and places the mark; the plugin supplies the point and one line of words. A plugin
+sends it only on the user's tap, never on its own. Place puts the mark straight at the point, with no draw mode. ODMain
+opens nothing while draw mode, the pen or one of its sheets is up, and answers `busy`.
+
+### `P.MARK_OPEN.result`, ODMain to every plugin
+
+`v`, `call` and `state`: `placed`, with `uid` (the mark's) when the user placed one mark, and none when the kind has a
+catalogue (a Position, a Route, a line or an area), even when what was placed is a single point, or several items; `cancelled`, when the user closed the popup with Cancel, ✕, Back or a pull
+down; or `busy`. Exactly one result is sent for each ask ODMain read, and a popup that ODMain takes away answers as
+`cancelled` unless it placed. Only the extras listed: never a position, and nothing of it is logged but the counts.
+
 ### `P.FIRES_WITHDRAW`, provider to ODMain
 
 `v`, `provider` and `nonce`: the plugin takes no more requests, and its segment leaves the switch.
 
 ### What ODMain does with fires
 
-- It drops a FIRES_OFFER, FIRES_STATUS, FIRES_OPEN or FIRES_WITHDRAW without this start's `nonce` as forged, a FIRES_FORM.result
+- It drops a FIRES_OFFER, FIRES_STATUS, FIRES_OPEN, MARK_OPEN or FIRES_WITHDRAW without this start's `nonce` as forged, a FIRES_FORM.result
   without its call's `key` as forged, and any message with a listed extra missing or malformed as malformed, counted
   for the AUDIT log without content.
 - It shows nothing of its own in the sheet beyond its title (`Request: ` and the item's name), the switch, the word
