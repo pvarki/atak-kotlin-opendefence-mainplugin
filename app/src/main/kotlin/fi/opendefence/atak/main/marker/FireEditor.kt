@@ -42,6 +42,9 @@ internal class FireEditor(
 ) {
     private val look = engine.look
     private var layer: Layer? = null
+
+    // Told when the editor ends without a result: Cancel, BACK, another start, or [stop].
+    private var onCancel: (() -> Unit)? = null
     private val back = BackKey(::stop)
 
     /** Whether a firing area is being set: the map's touches are its own. */
@@ -56,15 +59,18 @@ internal class FireEditor(
 
     /**
      * Starts from [from], the position's point or its line, facing [facing]. [onDone] gets the result, or null when
-     * the user skips the firing area; it is not called when the user cancels.
+     * the user skips the firing area; it is not called when the user cancels, [onCancel] is: on Cancel, BACK, another
+     * start or [stop], and never after [onDone].
      */
     fun start(
         from: List<GeoPoint>,
         facing: Double,
+        onCancel: (() -> Unit)? = null,
         onDone: (Result?) -> Unit,
     ) {
         stop()
-        val host = look.mapHost() ?: return
+        val host = look.mapHost() ?: return run { onCancel?.invoke() }
+        this.onCancel = onCancel
         val view = Layer(MapView.getMapView(), from, facing, onDone)
         host.addView(view, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         layer = view
@@ -84,6 +90,7 @@ internal class FireEditor(
         (view.parent as? ViewGroup)?.removeView(view)
         TextContainer.getInstance().closePrompt()
         engine.busyChanged()
+        onCancel?.also { onCancel = null }?.invoke()
     }
 
     private enum class Handle { LEFT, RIGHT, RANGE }
@@ -228,6 +235,7 @@ internal class FireEditor(
         }
 
         private fun skip() {
+            onCancel = null // a skip is an answer, not a cancel
             stop()
             onDone(null)
         }
@@ -261,6 +269,7 @@ internal class FireEditor(
                     if (line) fightingPosition(ordered, area).map(::geo) else null,
                     seenIn(g, s, outline).map { ring -> ring.map(::geo) },
                 )
+            onCancel = null
             stop()
             onDone(result)
         }

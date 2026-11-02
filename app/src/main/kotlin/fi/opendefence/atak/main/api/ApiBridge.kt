@@ -6,6 +6,7 @@ import android.content.Intent
 import android.os.SystemClock
 import com.atakmap.android.ipc.AtakBroadcast
 import com.atakmap.android.maps.MapView
+import com.atakmap.coremap.maps.coords.GeoPoint
 import fi.opendefence.atak.main.core.PluginLog
 import fi.opendefence.atak.main.core.handoff.BarApi
 import fi.opendefence.atak.main.core.handoff.BarRegistry
@@ -14,10 +15,14 @@ import fi.opendefence.atak.main.core.handoff.CallState
 import fi.opendefence.atak.main.core.handoff.FiresApi
 import fi.opendefence.atak.main.core.handoff.HandoffApi
 import fi.opendefence.atak.main.core.handoff.HandoffRegistry
+import fi.opendefence.atak.main.core.handoff.MarkOpenApi
+import fi.opendefence.atak.main.core.handoff.MarkOpenResult
 import fi.opendefence.atak.main.core.handoff.SettingsApi
 import fi.opendefence.atak.main.core.handoff.UnitApi
 import fi.opendefence.atak.main.core.handoff.UnitRate
 import fi.opendefence.atak.main.core.handoff.Verdict
+import fi.opendefence.atak.main.core.item.isUid
+import fi.opendefence.atak.main.marker.MarkerTool
 import fi.opendefence.atak.main.send.FireSheet
 import java.util.UUID
 
@@ -31,7 +36,8 @@ import java.util.UUID
  * looked at again when [BarRegistry.nextLook] says, sending nothing. Questions about units are answered from [units], at
  * most 50 a second in all. The fires plugins' messages, with the same nonce, go to [fires], and those of the settings
  * they offer for the whole operation to [settings]. A fires plugin's open, with the same nonce, opens the Request sheet
- * ([fireSheet]) on the broadcast's thread, the map's, as a unit pick opens its picker.
+ * ([fireSheet]) on the broadcast's thread, the map's, as a unit pick opens its picker. A plugin's mark open, with the same
+ * nonce, opens the marker popup at its point ([tool]), and ODMain tells every plugin how it ended, never with a position.
  */
 internal class ApiBridge(
     private val registry: HandoffRegistry,
@@ -43,6 +49,8 @@ internal class ApiBridge(
     private val fires: Fires,
     /** The Request sheet, which a fires plugin asks to open. */
     private val fireSheet: FireSheet,
+    /** The marker popup, which a family plugin asks to open at a point. */
+    private val tool: MarkerTool,
     /** The settings the family plugins offer, with the same nonce as [registry]. */
     private val settings: OfferedSettings,
     /** This start's nonce, the one [registry] and [bar] hold: a UNIT_PICK must echo it. */
@@ -114,6 +122,7 @@ internal class ApiBridge(
                 addAction(FiresApi.FORM_RESULT, "A fires plugin fills the Request sheet")
                 addAction(FiresApi.STATUS, "A fires plugin says where a fire request stands")
                 addAction(FiresApi.OPEN, "A fires plugin asks to open the Request sheet on a mark")
+                addAction(MarkOpenApi.OPEN, "A family plugin asks to open the marker popup at a point")
                 addAction(SettingsApi.OFFER, "A family plugin offers a setting for the whole operation")
                 addAction(SettingsApi.WITHDRAW, "A family plugin takes back its settings")
                 addAction(UnitApi.UNIT, "A plugin asks about a unit of the ORBAT")
@@ -182,6 +191,15 @@ internal class ApiBridge(
                 val (pick, echoed) = UnitApi.decodePick(extras(intent, UnitApi.PICK_KEYS)) ?: return dropped("malformed unit picks")
                 if (echoed != nonce) return dropped("forged unit picks")
                 units.pick(pick)
+            }
+
+            MarkOpenApi.OPEN -> {
+                val (open, echoed) = MarkOpenApi.decodeOpen(extras(intent, MarkOpenApi.OPEN_KEYS)) ?: return dropped("malformed mark opens")
+                if (echoed != nonce) return dropped("forged mark opens")
+                tool.openAt(GeoPoint(open.lat, open.lon), open.line) { state, uid ->
+                    // Once, when it ended: the state and a placed mark's uid, never the point.
+                    broadcast(MarkOpenApi.RESULT, MarkOpenApi.encode(MarkOpenResult(open.call, state, uid?.takeIf(::isUid))))
+                }
             }
 
             else -> {

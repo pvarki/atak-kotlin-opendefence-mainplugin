@@ -168,7 +168,7 @@ class MainPlugin(
                 }
                 it.start()
             }
-        val tool = MarkerTool(context, engine, drawMode, pen, fire, settings).also { this.tool = it }
+        val tool = MarkerTool(context, engine, drawMode, pen, fire, settings, busy).also { this.tool = it }
         ui?.addToolbarItem(tool.toolbarItem)
         val edits = MarkEdit(context, engine, mine, tool)
         cards.edit = edits::open
@@ -257,7 +257,7 @@ class MainPlugin(
         toolbarSlot = ToolbarSlot(items, InboxTool.IDENTIFIER, settings, log)
         dimmer.set(settings.dim())
         summaries.start(settings)
-        startHandoffs(handoffs, mine, cards, sendTo, fireSheet, units, fires, offered, nonce, (items + InboxTool.IDENTIFIER).toSet())
+        startHandoffs(handoffs, mine, cards, sendTo, fireSheet, tool, units, fires, offered, nonce, (items + InboxTool.IDENTIFIER).toSet())
         startInbox(settings, handoffs, reader, seen, feeds)
         toolbarSlot?.start() // once the Inbox is on the toolbar too
         startBar(settings, tool)
@@ -285,6 +285,7 @@ class MainPlugin(
         cards: CardDock,
         sendTo: SendToSheet,
         fireSheet: FireSheet,
+        tool: MarkerTool,
         units: Units,
         fires: Fires,
         offered: OfferedSettings,
@@ -335,6 +336,7 @@ class MainPlugin(
                 units,
                 fires,
                 fireSheet,
+                tool,
                 offered,
                 nonce,
                 context.getString(R.string.plugin_version),

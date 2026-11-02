@@ -56,6 +56,9 @@ internal class Pen(
     private var stroke = mutableListOf<Drawn>()
     private var closed = false
     private var onDone: ((List<GeoPoint>) -> Unit)? = null
+
+    // Told when the pen ends without a finished stroke: Cancel, BACK, another start, or [stop].
+    private var onCancel: (() -> Unit)? = null
     private var started = 0L
     private var early = false // this touch came too soon after the start
 
@@ -94,13 +97,16 @@ internal class Pen(
             }
         }
 
+    /** Starts the pen. [onDone] gets the finished corners; [onCancel] hears when it ends without them. */
     fun start(
         closed: Boolean,
         prompt: String? = null,
+        onCancel: (() -> Unit)? = null,
         onDone: (List<GeoPoint>) -> Unit,
     ) {
         stop()
-        val host = look.mapHost() ?: return
+        val host = look.mapHost() ?: return run { onCancel?.invoke() }
+        this.onCancel = onCancel
         this.closed = closed
         this.onDone = onDone
         this.prompt = prompt ?: context.getString(if (closed) R.string.pen_prompt_area else R.string.pen_prompt_line)
@@ -175,6 +181,7 @@ internal class Pen(
         marks.clear()
         onDone = null
         engine.busyChanged()
+        onCancel?.also { onCancel = null }?.invoke()
     }
 
     /** A stroke's point as the finger drew it, and the ground under it then: the map may move before the finger lifts. */
@@ -245,6 +252,7 @@ internal class Pen(
             return
         }
         val then = onDone
+        onCancel = null // a finished stroke is no cancel
         stop()
         then?.invoke(points)
     }

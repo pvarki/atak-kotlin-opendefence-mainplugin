@@ -3,6 +3,7 @@ package fi.opendefence.atak.main.marker
 import android.app.Dialog
 import android.graphics.Color
 import android.text.InputFilter
+import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -26,6 +27,7 @@ import fi.opendefence.atak.main.core.fire.axis
 import fi.opendefence.atak.main.core.fire.axisBack
 import fi.opendefence.atak.main.core.fire.normal
 import fi.opendefence.atak.main.core.fire.supportByFire
+import fi.opendefence.atak.main.core.handoff.MarkOpenState
 import fi.opendefence.atak.main.core.item.Activity
 import fi.opendefence.atak.main.core.item.MarkDraft
 import fi.opendefence.atak.main.core.item.MarkUnit
@@ -58,12 +60,24 @@ import java.util.Locale
  * middle (tap it for favourites or search), its size mark above it, modifiers left, equipment right, state below; then
  * Cancel, MGRS and Place. Only what fits the symbol is shown. It opens on Unknown, on the type placed last there, if
  * there is one. Place goes to draw mode, or straight onto a typed MGRS. [editing] opens it on a mark of mine instead,
- * with Save.
+ * with Save. [ask] opens it for a family plugin's `P.MARK_OPEN` instead: on the Enemy side, the plugin's line under the
+ * header and its point as the typed MGRS, so Place puts the mark straight there; [Asked.done] hears the end once.
  */
 internal class MarkerPopup(
     private val tool: MarkerTool,
     private var editing: Editing? = null,
+    private val ask: Asked? = null,
 ) {
+    /**
+     * What a plugin asked (`contract/IN-ATAK.md`, `P.MARK_OPEN`): the [at] point, its [line] of words, and [done], told
+     * once how it ended: placed, with the mark's uid when it is one mark, or cancelled.
+     */
+    class Asked(
+        val at: GeoPoint,
+        val line: String,
+        val done: (MarkOpenState, String?) -> Unit,
+    )
+
     private val context = tool.context
     private val engine = tool.engine
     private val look = engine.look
@@ -95,15 +109,15 @@ internal class MarkerPopup(
 
     // What the mark is: its symbol, the type picked and its equipment; whose it is, below. The other side's mark, our own
     // or a contact, waits [away] as it was left.
-    private val opened = opening(Sides.START)
+    private val opened = opening(if (ask != null) Identity.HOSTILE else Sides.START)
     private var draft = opened.draft
     private var away: SideDraft? = null
     private val symbol: MilSymbol get() = draft.symbol
     private val favourite: Favourite? get() = draft.favourite
     private val equipment: Equipment? get() = draft.equipment
     private val ownType: String? get() = draft.ownType
-    private var typedAt: GeoPoint? = null
-    private var typedMgrs = ""
+    private var typedAt: GeoPoint? = ask?.at
+    private var typedMgrs = ask?.at?.let(::mgrsOf).orEmpty()
 
     // A kind with a catalogue (Position, Route): what it places, in what state, and whether to show what it sees.
     private var graphic: Graphic = firstOf(Catalogue.POSITION)
@@ -149,6 +163,11 @@ internal class MarkerPopup(
     private var spot: Int? = null // a unit's own coloured point
     private var gone = false
 
+    // The plugin's ask, answered once: Place hands it to the mark's placing, any other close is a cancel.
+    private var answered = false
+    private var placing = false
+    private val undone: (() -> Unit)? = ask?.let { { answer(MarkOpenState.CANCELLED) } }
+
     init {
         editing?.let(::fill)
     }
@@ -185,7 +204,10 @@ internal class MarkerPopup(
                 top = top,
                 onTurn = { render() },
                 mayCancel = ::mayLeave,
-                onClose = { gone = true },
+                onClose = {
+                    gone = true
+                    if (!placing) answer(MarkOpenState.CANCELLED)
+                },
             )
         render() // once the sheet is there, so it sets the title, or takes it away
     }
@@ -193,6 +215,17 @@ internal class MarkerPopup(
     fun dismiss() {
         gone = true // before draw mode's cancel can bring a hidden popup back
         dialog?.dismiss()
+    }
+
+    // Tells the plugin that asked how it ended, once, and nothing else of it: never the point.
+    private fun answer(
+        state: MarkOpenState,
+        uid: String? = null,
+    ) {
+        val asked = ask ?: return
+        if (answered) return
+        answered = true
+        asked.done(state, uid)
     }
 
     /**
@@ -265,6 +298,19 @@ internal class MarkerPopup(
             rows.removeView(it)
             val next = rows.getChildAt(0).layoutParams as ViewGroup.MarginLayoutParams
             next.topMargin -= (top.layoutParams as ViewGroup.MarginLayoutParams).bottomMargin
+        }
+        // The plugin's line, muted, on one line, first under the header.
+        ask?.let { asked ->
+            val line =
+                look.caption(asked.line).apply {
+                    textSize = LINE_SP
+                    maxLines = 1
+                    ellipsize = TextUtils.TruncateAt.END
+                }
+            val first = rows.getChildAt(0).layoutParams as ViewGroup.MarginLayoutParams
+            val params = look.rowParams().apply { topMargin = first.topMargin }
+            first.topMargin = look.dp(LINE_GAP_DP)
+            rows.addView(line, 0, params)
         }
 
         // The size mark sits right above the symbol, as APP-6 draws it: an echelon, or how many on equipment and air.
@@ -849,6 +895,10 @@ internal class MarkerPopup(
             ok
         }
 
+    /** [point] as the typed MGRS the popup shows for it, or empty where ATAK's text is none. */
+    private fun mgrsOf(point: GeoPoint): String =
+        parseMgrs(CoordinateFormatUtilities.formatToString(point, CoordinateFormat.MGRS)).orEmpty()
+
     /** ATAK's point for a checked MGRS reference, or null where its converter still fails. */
     private fun convertMgrs(mgrs: String): GeoPoint? =
         try {
@@ -872,6 +922,7 @@ internal class MarkerPopup(
     private fun place() {
         val name = nameField.text.toString().trim()
         if (name.isNotEmpty() && !isMarkName(name)) return toast(R.string.bad_name)
+        placing = true // the plugin that asked hears how the placing ends, not that the popup closed
         dismiss()
         if (kind.catalogue != null) return placeGraphic(name.ifEmpty { null })
         val mark =
@@ -896,11 +947,13 @@ internal class MarkerPopup(
         if (typed != null) {
             engine.place(mark, typed)
             placed()
+            answer(MarkOpenState.PLACED, mark.uid)
             return
         }
-        tool.drawMode.start(symbol.sidc, symbol.isAirborne, speeds = !symbol.isControl) { at, faces, moving ->
+        tool.drawMode.start(symbol.sidc, symbol.isAirborne, speeds = !symbol.isControl, onCancel = undone) { at, faces, moving ->
             engine.place(mark.copy(heading = faces, speed = moving), at)
             placed()
+            answer(MarkOpenState.PLACED, mark.uid)
         }
     }
 
@@ -938,26 +991,29 @@ internal class MarkerPopup(
             val put = { at: GeoPoint, heading: Int? ->
                 val send = {
                     engine.place(mark.copy(heading = heading), at, setId)
+                    answer(MarkOpenState.PLACED) // a catalogue's mark is no single mark: no uid
                     if (sight && item.sees && !engine.showViewshed(mark.uid, at, SIGHT_RADIUS)) toast(R.string.sight_no_data)
                 }
                 if (!fires) {
                     send()
                 } else {
                     // The position goes on the map with its firing area, or without one on Skip; Cancel places nothing.
-                    tool.fire.start(listOf(at), (heading ?: 0).toDouble()) {
+                    tool.fire.start(listOf(at), (heading ?: 0).toDouble(), onCancel = undone) {
                         send()
                         it?.let { set -> placeFiringArea(set, name ?: label, setId, colour = ink) }
                     }
                 }
             }
             typedAt?.let { return put(it, null) }
-            tool.drawMode.start(symbol.sidc, airborne = false, speeds = false) { at, heading, _ -> put(at, heading) }
+            tool.drawMode.start(symbol.sidc, airborne = false, speeds = false, onCancel = undone) { at, heading, _ -> put(at, heading) }
             return
         }
         val area = item.geometry == Geometry.AREA
-        tool.pen.start(closed = area) { points ->
+        tool.pen.start(closed = area, onCancel = undone) { points ->
             if (item.navigable) {
-                return@start engine.placeRoute(points, name ?: label, engine.newUid(), owner, unitId, setId, sent(), placedAt)
+                engine.placeRoute(points, name ?: label, engine.newUid(), owner, unitId, setId, sent(), placedAt)
+                answer(MarkOpenState.PLACED)
+                return@start
             }
             val send = { line: List<GeoPoint> ->
                 val drawn =
@@ -990,13 +1046,14 @@ internal class MarkerPopup(
                     ),
                     setId,
                 )
+                answer(MarkOpenState.PLACED)
                 // Our own follow-ups: a fighting position's Y-piste, and a halt's positions for the units under it.
                 if (own && item.hasGatheringPoint) placeGatheringPoint(unit, setId)
                 if (own && item.stationsUnits) stationUnits(unitId?.let { tool.orbat().children(it) }.orEmpty(), setId)
             }
             if (!fires) return@start send(points)
             // A fighting position's symbol shows its firing area's limits, so it goes on the map once they are set.
-            tool.fire.start(points, ahead(points)) { set ->
+            tool.fire.start(points, ahead(points), onCancel = undone) { set ->
                 send(set?.symbol ?: points)
                 set?.let { placeFiringArea(it, name ?: label, setId, colour = ink) }
             }
@@ -1139,6 +1196,8 @@ internal class MarkerPopup(
         const val SIGHT_RADIUS = 2000.0 // metres
         const val SIGHT_LABEL = "2 km"
         const val KIND_GAP_DP = 14
+        const val LINE_SP = 13f // the plugin's line
+        const val LINE_GAP_DP = 8
         const val SWATCH = "⬤"
         const val SWATCH_DP = 36
         const val RGB = 0xFFFFFF

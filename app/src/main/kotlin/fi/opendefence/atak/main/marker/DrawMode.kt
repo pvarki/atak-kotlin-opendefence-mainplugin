@@ -62,7 +62,11 @@ internal class DrawMode(
         stop()
         this.onCancel = onCancel
         val map = MapView.getMapView()
-        val host = look.mapHost() ?: return
+        val host =
+            look.mapHost() ?: return run {
+                this.onCancel = null
+                onCancel?.invoke()
+            }
         val view = Overlay(map, sidc, airborne, speeds, onPlace)
         host.addView(view, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         overlay = view
