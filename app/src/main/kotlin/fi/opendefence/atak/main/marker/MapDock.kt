@@ -15,6 +15,7 @@ import fi.opendefence.atak.main.core.bar.BarLayout
 import fi.opendefence.atak.main.core.bar.BarParts
 import fi.opendefence.atak.main.core.bar.BarPlace
 import fi.opendefence.atak.main.core.bar.Box
+import fi.opendefence.atak.main.core.bar.ColumnPlace
 import java.lang.ref.WeakReference
 
 /**
@@ -24,7 +25,9 @@ import java.lang.ref.WeakReference
  * corner, where [BarLayout] places it, clear of the ATAK views passed to it as they are now; while it is on the map,
  * shown or hidden, the column stacks just above it where they would overlap, so nothing moves as it hides. The layer
  * around them lets every other touch through to the map, so pans and zooms leave them in place. Each slot holds one
- * view at a time; the layer is on the map only while one does, or the bar is.
+ * view at a time; the layer is on the map only while one does, or the bar is. A column too tall for the room between
+ * ATAK's toolbar and its usual place, as on a map a pane open leaves short, stands lower and to the right of ATAK's left
+ * column, its wide cards as wide as that leaves them, and in front of the bar, where [BarLayout.column] places it.
  */
 internal class MapDock(
     private val context: Context,
@@ -43,6 +46,9 @@ internal class MapDock(
 
     private val views = mutableMapOf<Slot, View>()
     private val widths = mutableMapOf<Slot, Int>()
+
+    // The width the column's wide cards have while the column stands beside ATAK's left column; null at their own width.
+    private var narrow: Int? = null
 
     // Made on first use, on the view thread, and kept: the layer goes on and off the map.
     private var column: LinearLayout? = null
@@ -169,7 +175,7 @@ internal class MapDock(
                 val view = views.getValue(slot)
                 (view.parent as? ViewGroup)?.removeView(view)
                 // A wide banner as wide as its place, which BannerLayout sets.
-                val width = widths[slot]?.let { if (top) ViewGroup.LayoutParams.MATCH_PARENT else it }
+                val width = widths[slot]?.let { if (top) ViewGroup.LayoutParams.MATCH_PARENT else narrow ?: it }
                 val params =
                     LinearLayout
                         .LayoutParams(
@@ -196,7 +202,6 @@ internal class MapDock(
     // bar's parts and the column as big as they need. It changes nothing on the screen.
     private fun layout(atak: List<Box?>): BarPlace {
         val host = look.mapHost()
-        column?.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
         // Upright the bar keeps clear only of ATAK's widgets in the bottom-right corner, in one row where two cannot
         // sit beside them, and stays where it is over an open pane's handle and the location-source line in ATAK's
         // bottom strip. Only on its side, where the map is short, does it keep clear of the handle and the line too,
@@ -207,7 +212,7 @@ internal class MapDock(
         return BarLayout.place(
             host?.width ?: 0,
             bar?.parts?.invoke(),
-            column?.measuredWidth ?: 0,
+            across(),
             bar?.selfBoxInCorner?.invoke() ?: true,
             host?.let(::handle)?.takeIf { turned },
             atak.getOrNull(0)?.takeIf { turned },
@@ -263,9 +268,16 @@ internal class MapDock(
         this.atak = atak
         val place = layout(atak)
         if (host != null) banner?.let { placeBanner(it, host, atak, place.cards) }
+        val spot = host?.let { fitColumn(it, column, place.cards, atak.getOrNull(2)) }
         val params = column.layoutParams as? FrameLayout.LayoutParams
-        if (params != null && params.bottomMargin != place.cards) {
-            params.bottomMargin = place.cards
+        val lower = spot != null && spot.short
+        val bottom = spot?.bottom ?: place.cards
+        val gravity = Gravity.BOTTOM or if (lower) Gravity.START else Gravity.CENTER_HORIZONTAL
+        val start = if (spot != null && lower) spot.left else 0
+        if (params != null && (params.bottomMargin != bottom || params.gravity != gravity || params.marginStart != start)) {
+            params.bottomMargin = bottom
+            params.gravity = gravity
+            params.marginStart = start
             column.layoutParams = params
         }
         val box = bar?.box ?: return place
@@ -282,7 +294,63 @@ internal class MapDock(
         } else if (now?.bottomMargin != place.bottom || now.marginStart != place.left) {
             box.layoutParams = corner
         }
+        // A column that stands lower can lie over the bar: its chips are in front of the bar, never under it.
+        val over = layer.indexOfChild(column) > layer.indexOfChild(box)
+        if (lower && !over) {
+            column.bringToFront()
+        } else if (!lower && over) {
+            banner?.bringToFront()
+            box.bringToFront()
+        }
         return place
+    }
+
+    // How wide the column is across, at the cards' own width: the widest of its wide cards, and of the views that take what
+    // they need.
+    private fun across(): Int =
+        Slot.entries.filter { !it.top && it in views }.maxOfOrNull { slot ->
+            val view = views.getValue(slot)
+            if (slot in widths) {
+                cardWidth()
+            } else {
+                view.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
+                view.measuredWidth
+            }
+        } ?: 0
+
+    // How tall the column is with its wide cards [wide] px wide.
+    private fun tall(wide: Int): Int =
+        Slot.entries
+            .filter { !it.top && it in views }
+            .mapIndexed { index, slot ->
+                val view = views.getValue(slot)
+                val open = View.MeasureSpec.UNSPECIFIED
+                view.measure(if (slot in widths) View.MeasureSpec.makeMeasureSpec(wide, View.MeasureSpec.EXACTLY) else open, open)
+                view.measuredHeight + if (index > 0) look.dp(GAP_DP) else 0
+            }.sum()
+
+    // Where the column goes, [cards] px above the map's bottom edge if it fits there, else lower and beside ATAK's [side]
+    // column; and its wide cards at the width that place gives them, now.
+    private fun fitColumn(
+        host: ViewGroup,
+        column: LinearLayout,
+        cards: Int,
+        side: Box?,
+    ): ColumnPlace {
+        var spot = BarLayout.column(host.width, host.height, tall(cardWidth()), cards, side, look.density)
+        // Lower, the cards are narrower and so taller; where they stand and how wide does not depend on that.
+        if (spot.short) spot = BarLayout.column(host.width, host.height, tall(spot.width), cards, side, look.density)
+        val width = spot.width.takeIf { spot.short }
+        narrow = width
+        for ((slot, wide) in widths) {
+            val view = views[slot]?.takeIf { it.parent === column } ?: continue
+            val params = view.layoutParams as? LinearLayout.LayoutParams ?: continue
+            if (params.width != (width ?: wide)) {
+                params.width = width ?: wide
+                view.layoutParams = params
+            }
+        }
+        return spot
     }
 
     // The banner, as tall as it is at a wide card's width, under ATAK's toolbar and clear of ATAK's left column and of

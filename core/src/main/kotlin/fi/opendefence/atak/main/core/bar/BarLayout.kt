@@ -59,6 +59,18 @@ data class BarPlace(
 )
 
 /**
+ * Where the cards' column goes on the map, in px: [bottom] above the map's bottom edge, its [left] edge from the map's
+ * left edge and its wide cards [width] wide. [short] tells that the column did not fit between ATAK's toolbar and the
+ * cards' usual place, so it stands lower and beside ATAK's left column instead of centred.
+ */
+data class ColumnPlace(
+    val bottom: Int,
+    val left: Int,
+    val width: Int,
+    val short: Boolean,
+)
+
+/**
  * The thumb bar's layout, in px as the screen lays it out, so nothing is rounded twice. The bar is fixed to the bottom
  * of the map, flush on its bottom edge and on ATAK's own bottom bar where ATAK shows one, and packed from its left edge,
  * in two rows. The bottom row holds the groups of buttons, left to right, as wide as they need; the top row holds only
@@ -108,6 +120,8 @@ object BarLayout {
     private const val SERVER_DP = 20 // ATAK's server icon in the bottom-right corner, with the self box off the map
     private const val CLEAR_DP = 6 // above and beside them
     private const val CARD_GAP_DP = 8
+    private const val SIDE_GAP_DP = 8 // between ATAK's left column and a column that stands beside it
+    private const val SIDE_EDGE_DP = 12 // between that column and the map's right edge
     private const val CARD_DP = 400
     private const val EDGES_DP = 24 // beside a card, both sides together
     private val OFF_THE_MAP = setOf("bottom_bar", "none")
@@ -199,6 +213,33 @@ object BarLayout {
     ): Int {
         val most = (CARD_DP * density).toInt()
         return if (width <= 0) most else (width - (EDGES_DP * density).toInt()).coerceIn(0, most)
+    }
+
+    /**
+     * The cards' column, [tall] px tall, on a map [width] × [height] px at [density] px to the dp, with the thumb bar
+     * having put [cards] px above the map's bottom edge as its usual place. When the column fits between ATAK's toolbar
+     * and [cards] it stays there, centred, its wide cards as wide as [card] says. When it does not, as on a map a pane
+     * open under it leaves short, it stands as low as it must to end under the toolbar, a gap right of ATAK's left
+     * column [side] (the compass, lock-on-self and zoom buttons) where ATAK shows it, its wide cards as wide as the map
+     * leaves them, at most [card]'s width. Where and how wide do not depend on [tall].
+     */
+    fun column(
+        width: Int,
+        height: Int,
+        tall: Int,
+        cards: Int,
+        side: Box?,
+        density: Float = 1f,
+    ): ColumnPlace {
+        fun px(dp: Int) = (dp * density).toInt() // as the screen turns a dp into px
+
+        val most = card(width, density)
+        val centred = (width - most) / 2
+        val free = height - px(TOOLBAR_DP)
+        if (height <= 0 || tall <= free - cards) return ColumnPlace(cards, centred, most, false)
+        val left = side?.let { it.right + px(SIDE_GAP_DP) } ?: centred
+        val room = width - left - px(SIDE_EDGE_DP)
+        return ColumnPlace(maxOf(0, free - tall), left, minOf(most, room).coerceAtLeast(0), true)
     }
 
     // The buttons narrower alike, the first ones by a pixel more, as a row of buttons of one weight shares a shortfall,

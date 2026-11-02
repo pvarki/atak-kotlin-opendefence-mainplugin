@@ -519,6 +519,7 @@ internal class InboxCard(
         if (parts.dataSync.visibility != dataSync) {
             parts.dataSync.visibility = dataSync
             shownAt = SystemClock.uptimeMillis()
+            dock.show(MapDock.Slot.ITEM, parts.card, wide = true) // taller or shorter: the dock places it again
         }
         // A removed item offers Back only.
         val left = if (entry.removed) 0 else unread(received).count { it.key != key }
@@ -672,6 +673,7 @@ internal class InboxCard(
             parts.actions.addView(chip, look.rowParams())
         }
         shownAt = SystemClock.uptimeMillis()
+        dock.show(MapDock.Slot.ITEM, parts.card, wide = true) // taller: the dock places it again
         return true
     }
 

@@ -302,6 +302,48 @@ class BarLayoutTest {
         assertEquals(1080 - 67, BarLayout.card(1080, 2.8125f))
     }
 
+    // The map with a family plugin's pane open upright: 384 × 257 dp, the toolbar 72 and the cards' usual place 96 above
+    // the bottom edge, so a column up to 89 dp tall fits. ATAK's left column: its compass, lock and zoom buttons.
+    private val left = Box(left = 0, bottom = 100, right = 48, top = 240)
+
+    @Test
+    fun `a column that fits between the toolbar and the cards stays centred, where the cards are`() {
+        val fits = BarLayout.column(384, 257, 89, 96, left)
+        assertEquals(ColumnPlace(96, 12, 360, false), fits)
+        assertEquals(ColumnPlace(130, 12, 360, false), BarLayout.column(384, 257, 40, 130, left), "lifted over the bar")
+        assertFalse(BarLayout.column(384, 0, 500, 96, left).short, "a map not laid out yet")
+    }
+
+    @Test
+    fun `a column too tall stands as low as it must, beside ATAK's left column, as wide as the map leaves it`() {
+        val short = BarLayout.column(384, 257, 150, 96, left)
+        assertEquals(ColumnPlace(35, 56, 316, true), short, "under the toolbar, 8 dp right of the buttons, 12 dp from the edge")
+        assertEquals(56, short.left)
+        assertEquals(257 - 72 - 150, short.bottom)
+        assertEquals(35, BarLayout.column(384, 257, 150, 300, left).bottom, "wherever the cards would be, the bar does not lift it")
+        assertEquals(
+            ColumnPlace(0, 56, 316, true),
+            BarLayout.column(384, 257, 400, 96, left),
+            "taller than the map: flush, under the toolbar",
+        )
+        assertEquals(400, BarLayout.column(800, 257, 150, 96, left).width, "at most a wide card")
+    }
+
+    @Test
+    fun `where ATAK shows no left column a too tall column stays centred`() {
+        assertEquals(ColumnPlace(35, 12, 360, true), BarLayout.column(384, 257, 150, 96, null))
+    }
+
+    @Test
+    fun `the column's place follows the density, and where it stands does not depend on how tall it is`() {
+        val side = Box(0, 300, 144, 700)
+        val dense = BarLayout.column(1080, 720, 400, 288, side, 3f)
+        assertEquals(ColumnPlace(720 - 216 - 400, 144 + 24, 1080 - 168 - 36, true), dense)
+        val taller = BarLayout.column(1080, 720, 500, 288, side, 3f)
+        assertEquals(dense.left, taller.left)
+        assertEquals(dense.width, taller.width)
+    }
+
     @Test
     fun `only bottom_bar and none take the self box off the map`() {
         assertFalse(BarLayout.selfBoxInCorner("bottom_bar"))
