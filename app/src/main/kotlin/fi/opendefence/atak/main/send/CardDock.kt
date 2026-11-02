@@ -272,7 +272,7 @@ internal class CardDock(
                     addView(image, LinearLayout.LayoutParams(wrap, wrap).apply { marginStart = look.dp(6) })
                 }
                 addView(column, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-                if (putBack) addView(chip(ChipState(Chip.PUT_BACK), mark, null, live, strong = false))
+                if (putBack) addView(chip(ChipState(Chip.PUT_BACK), mark, null, live, strong = false, fit = false))
                 addView(look.cross(::close, Look.Kind.PLAIN))
             }
         return LinearLayout(context).apply {
@@ -294,6 +294,7 @@ internal class CardDock(
         usual: SheetRow?,
         live: Boolean,
         strong: Boolean,
+        fit: Boolean = true,
     ): View {
         val label =
             when (state.chip) {
@@ -306,11 +307,10 @@ internal class CardDock(
             }
         val kind = if (strong) Look.Kind.STRONG else Look.Kind.PLAIN
         lateinit var button: View
-        button =
-            look.chip(label, { tapped(state, mark, usual, button) }, kind).apply {
-                maxLines = 1
-                alpha = if (live && !state.muted) 1f else FAINT
-            }
+        val tap = { tapped(state, mark, usual, button) }
+        // The chips of the row share its width and read whole at a smaller size; Put back sits beside the title as it is.
+        button = if (fit) look.fitChip(label, tap, kind) else look.chip(label, tap, kind).apply { maxLines = 1 }
+        button.alpha = if (live && !state.muted) 1f else FAINT
         return button
     }
 

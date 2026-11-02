@@ -331,8 +331,33 @@ internal class Look(
         selected: Boolean = false,
         enabled: Boolean = true,
         glyph: Drawable? = null,
+    ): Button = chip(Button(context), label, onClick, kind, selected, enabled, glyph)
+
+    /**
+     * A chip for a row that shares its width among several, e.g. a card's: its words stay on one line, 6 dp of padding across,
+     * and shrink from 15 sp down to 75 % of that until they fit, so they are never cut while there is room at that size. Give
+     * it a weight of 1 and a width of 0.
+     */
+    fun fitChip(
+        label: CharSequence,
+        onClick: () -> Unit,
+        kind: Kind = Kind.PLAIN,
     ): Button =
-        Button(context).apply {
+        chip(FitChip(context), label, onClick, kind, selected = false, enabled = true, glyph = null).apply {
+            maxLines = 1
+            setPadding(dp(FIT_PAD_DP), 0, dp(FIT_PAD_DP), 0)
+        }
+
+    private fun chip(
+        button: Button,
+        label: CharSequence,
+        onClick: () -> Unit,
+        kind: Kind,
+        selected: Boolean,
+        enabled: Boolean,
+        glyph: Drawable?,
+    ): Button =
+        button.apply {
             text = label
             isAllCaps = false
             textSize = 15f // sp
@@ -1265,18 +1290,26 @@ internal class Look(
             setPadding(dp(12), 0, 0, 0)
         }
 
-    /** [cells] in rows of [columns], all as wide; a short last row keeps the same cell width. */
+    /**
+     * [cells] in rows of [columns], all as wide; a short last row keeps the same cell width, or, with [spanLast], when it
+     * holds one cell, that cell takes the whole row.
+     */
     fun grid(
         cells: List<View>,
         columns: Int,
+        spanLast: Boolean = false,
     ): LinearLayout =
         LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             cells.chunked(columns).forEach { chunk ->
                 val line =
                     LinearLayout(context).apply { isBaselineAligned = false }
-                chunk.forEach { line.addView(it, cellParams(1f)) }
-                repeat(columns - chunk.size) { line.addView(Space(context), cellParams(1f)) } // margins and all
+                if (spanLast && chunk.size == 1 && columns > 1) {
+                    line.addView(chunk.single(), cellParams(columns.toFloat()))
+                } else {
+                    chunk.forEach { line.addView(it, cellParams(1f)) }
+                    repeat(columns - chunk.size) { line.addView(Space(context), cellParams(1f)) } // margins and all
+                }
                 addView(line, rowParams())
             }
         }
@@ -1672,6 +1705,7 @@ internal class Look(
         private const val DASH_DP = 6
         private const val CROSS = "✕"
         private const val TARGET_DP = 44 // gloves
+        private const val FIT_PAD_DP = 6 // beside a fit chip's words
         private const val GRABBER_WIDTH_DP = 36
         private const val GRABBER_HEIGHT_DP = 5
         private const val GRABBER_TOP_DP = 8
@@ -1814,6 +1848,46 @@ private class WordFitText(
     private companion object {
         const val SMALLEST = 0.75f // 9 sp of a tile's 12 sp, 12 sp of a cell's 16 sp
         const val SLACK_PX = 2f // what measuring a word and breaking a line may differ by
+        const val TRIES = 3
+    }
+}
+
+/**
+ * A button whose words stay on one line and shrink from 15 sp down to [SMALLEST] of that to fit the width it is laid out
+ * at, and are cut with an ellipsis only when they still do not fit.
+ */
+private class FitChip(
+    context: Context,
+) : Button(context) {
+    override fun onSizeChanged(
+        w: Int,
+        h: Int,
+        oldw: Int,
+        oldh: Int,
+    ) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        fit()
+    }
+
+    private fun fit() {
+        val room = width - compoundPaddingLeft - compoundPaddingRight - SLACK_PX
+        if (room <= 0f) return
+        val full = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, FULL_SP, resources.displayMetrics)
+        val probe = Paint(paint)
+        val words = text.toString()
+        // Text narrows not quite in proportion to its size, so the size found is measured again.
+        var size = full
+        repeat(TRIES) {
+            probe.textSize = size
+            size = wordFitSize(size, full * SMALLEST, probe.measureText(words), room)
+        }
+        if (size != textSize) setTextSize(TypedValue.COMPLEX_UNIT_PX, size)
+    }
+
+    private companion object {
+        const val FULL_SP = 15f
+        const val SMALLEST = 0.75f
+        const val SLACK_PX = 2f // what measuring a word and fitting a line may differ by
         const val TRIES = 3
     }
 }

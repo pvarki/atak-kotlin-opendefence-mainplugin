@@ -220,7 +220,10 @@ internal class FireSheet(
         load()
     }
 
-    /** A sheet over the Request sheet with every option of [choice] as a chip, the one at [chosen] strong; a tap closes it and calls [pick]. */
+    /**
+     * A sheet over the Request sheet with every option of [choice] as a chip, the one at [chosen] outlined in the accent
+     * colour; a tap closes it and calls [pick].
+     */
     private fun list(
         choice: FiresChoice,
         chosen: Int,
@@ -235,11 +238,11 @@ internal class FireSheet(
                         sheet.dismiss()
                         pick(n)
                     },
-                    if (n == chosen) Look.Kind.STRONG else Look.Kind.PLAIN,
+                    selected = n == chosen,
                 )
             }
-        // A long list scrolls inside the sheet.
-        sheet = look.sheet(ScrollView(context).apply { addView(look.grid(chips, 2)) }, LIST_WIDTH_DP, choice.label)
+        // A long list scrolls inside the sheet; a last option alone spans its row.
+        sheet = look.sheet(ScrollView(context).apply { addView(look.grid(chips, 2, spanLast = true)) }, LIST_WIDTH_DP, choice.label)
     }
 
     private companion object {
