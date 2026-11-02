@@ -201,7 +201,7 @@ internal class MapDock(
         // sit beside them, and stays where it is over an open pane's handle and the location-source line in ATAK's
         // bottom strip. Only on its side, where the map is short, does it keep clear of the handle and the line too,
         // and keep under the zoom buttons. On its side is the phone's, not the map's: a pane open upright leaves the map
-        // wider than tall.
+        // wider than tall. Upright on a short map, where the rows would lie under the zoom buttons, it starts beside them.
         val screen = MapView.getMapView()?.resources?.configuration
         val turned = screen != null && screen.screenWidthDp > screen.smallestScreenWidthDp
         return BarLayout.place(
@@ -213,6 +213,7 @@ internal class MapDock(
             atak.getOrNull(0)?.takeIf { turned },
             atak.getOrNull(1)?.takeIf { turned },
             look.density,
+            atak.getOrNull(1)?.takeUnless { turned },
         )
     }
 
@@ -271,10 +272,14 @@ internal class MapDock(
         val corner =
             FrameLayout
                 .LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.START)
-                .apply { bottomMargin = place.bottom }
+                .apply {
+                    bottomMargin = place.bottom
+                    marginStart = place.left
+                }
+        val now = box.layoutParams as? FrameLayout.LayoutParams
         if (box.parent == null) {
             layer.addView(box, corner)
-        } else if ((box.layoutParams as? FrameLayout.LayoutParams)?.bottomMargin != place.bottom) {
+        } else if (now?.bottomMargin != place.bottom || now.marginStart != place.left) {
             box.layoutParams = corner
         }
         return place
