@@ -332,6 +332,18 @@ class ReceivedTest {
     }
 
     @Test
+    fun `rows are newest first by the time a row states, its last change with a removal, never its copy observation`() {
+        val quota = item("quota", since = t0)
+        val strike = item("strike", since = t0 - 2 * minute).let { it.copy(sighting = it.sighting.copy(observedAt = t0 - 180 * minute)) }
+        val harju = item("harju", since = t0 - 30 * minute).copy(edit = FeedEdit.REMOVED, goneAt = t0 - minute)
+        val ridge = item("ridge", since = t0 - 5 * minute)
+        val rows = rows(listOf(ridge, harju, strike, quota))
+        assertEquals(listOf("quota", "harju", "strike", "ridge"), rows.map { it.key })
+        assertEquals(listOf(t0, t0 - minute, t0 - 2 * minute, t0 - 5 * minute), rows.map { it.since })
+        assertEquals(rows.map { it.since }.sortedDescending(), rows.map { it.since })
+    }
+
+    @Test
     fun `a burst whose marks are all removed reads as removed, at the last removal`() {
         val four = (0 until 4).map { item("a$it", since = t0 - it * minute) }
         val burst = Received.lines(rows(four), emptySet()).single()

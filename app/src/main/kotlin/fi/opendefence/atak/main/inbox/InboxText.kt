@@ -431,7 +431,7 @@ internal class InboxText(
             if (removed) {
                 removed(r, r.item?.goneAt ?: r.since, now)
             } else {
-                listOfNotNull(author(r.author, row = true), r.unit?.let(orbat::unit)?.let(orbat::label), source(r), at(observed(r), now))
+                listOfNotNull(author(r.author, row = true), r.unit?.let(orbat::unit)?.let(orbat::label), source(r), at(r.since, now))
                     .joinToString(SEPARATOR)
             }
         if (removed) place(item, null, null) else place(item, r.distance, r.bearing)
@@ -446,7 +446,7 @@ internal class InboxText(
         now: Long,
     ): Boolean = r.item?.sighting?.let { freshness(it.cotType, it.time, now, lifetime()) } == Freshness.STALE
 
-    /** When [r]'s item was observed, for the time it states: its copy's time, else its history's newest change. */
+    /** When [r]'s item was observed, as its card and tile state it: its copy's time, else its history's newest change. A row states [ReceivedRow.since]. */
     fun observed(r: ReceivedRow): Long = r.item?.sighting?.time ?: r.since
 
     /** A removed row of [r]'s source, gone at [goneAt]: 'removed from RECON, 1405', else when, as [removed] says. */

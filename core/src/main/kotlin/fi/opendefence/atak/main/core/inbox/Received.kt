@@ -26,7 +26,10 @@ data class ReceivedRow(
     val feed: String?,
     val direct: Boolean,
     val edit: FeedEdit,
-    /** Its last material change, or its history's newest change, epoch milliseconds: rows list newest first by it. */
+    /**
+     * Its last material change, or its history's newest change, epoch milliseconds, a removal included: rows list newest
+     * first by it, and state it as their time.
+     */
     val since: Long,
     val unread: Boolean,
     /** Metres from me, 0 on or inside it; null without a fix, or for history with no place. */
@@ -290,7 +293,7 @@ object Received {
             feed = tags.rowFeed(item.key).takeUnless { item.direct },
             direct = item.direct,
             edit = item.edit,
-            since = item.since,
+            since = item.goneAt ?: item.since, // a removal is its last change, as the history's newest change is
             unread = item.unread,
             distance = me?.let { gap(Shape(listOf(it)), s.shape) },
             bearing = me?.let { bearing(it, s.shape) },
