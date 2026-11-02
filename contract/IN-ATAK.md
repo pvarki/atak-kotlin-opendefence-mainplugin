@@ -499,6 +499,16 @@ fires feed (`README.md`, the answer) and, when this device asked, shows it at on
 users move the request on, never more than one a second for one request, and only as a legal next state: `rcv`, then
 `acc` or `rej`, then from `acc` more `acc` steps and at last `don`; `rej` and `don` end it.
 
+### `P.FIRES_ANSWER`, ODMain to the provider asked
+
+`v`, `provider`, `key` (that provider's), `id` (the request's id), `s` (a state) and `line`: how a request this device
+asked stands, as the asker's Inbox row shows it, in the grammars of FIRES_REQUEST and FIRES_STATUS. ODMain sends it only
+for a request this device asked and holds, to the live plugin the request was asked of, and only with an answer it
+holds: at once when an answer for the request was taken, from the fires feed or from a plugin on this device, and
+again right after each FIRES_REQUEST it sends of that request, with the latest answer, because a plugin that started
+later has lost it. It carries no position. A provider acts only on a FIRES_ANSWER with its own `provider` and `key`,
+shows `s` and `line` to its users as it sees fit, and sends no FIRES_STATUS because of it.
+
 ### `P.FIRES_OPEN`, provider to ODMain
 
 `v`, `provider`, `nonce` and `uid` (the item: a mark's or a drawn area's uid, the CoT uid grammar). The plugin asks
@@ -552,6 +562,8 @@ down; or `busy`. Exactly one result is sent for each ask ODMain read, and a popu
 - Take requests only from FIRES_REQUEST with its own `provider` and `key`, and read nothing else of a request.
 - Send FIRES_STATUS only when its users move a request on, in its own words, never a position or a credential in the
   `line`.
+- Take the answers to the requests its users asked only from FIRES_ANSWER with its own `provider` and `key`; it may
+  come more than once for one request, and later answers replace earlier ones.
 
 ## Settings
 

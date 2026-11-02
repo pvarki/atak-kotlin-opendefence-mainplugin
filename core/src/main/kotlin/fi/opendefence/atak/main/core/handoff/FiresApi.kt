@@ -209,6 +209,7 @@ object FiresApi {
     const val FORM_RESULT = "$FORM.result"
     const val REQUEST = HandoffApi.PREFIX + "FIRES_REQUEST"
     const val STATUS = HandoffApi.PREFIX + "FIRES_STATUS"
+    const val ANSWER = HandoffApi.PREFIX + "FIRES_ANSWER"
     const val OPEN = HandoffApi.PREFIX + "FIRES_OPEN"
     const val WITHDRAW = HandoffApi.PREFIX + "FIRES_WITHDRAW"
 
@@ -396,6 +397,27 @@ object FiresApi {
             }
         require(map.size <= HandoffApi.MAX_EXTRAS && map.values.all { it.length <= HandoffApi.MAX_VALUE }) { "too much for a message" }
         return map
+    }
+
+    /**
+     * ODMain's FIRES_ANSWER to the plugin that [offer] holds: the answer ([state] and [line]) to its request [id] that this
+     * device asked, as `FIRES_STATUS` writes them; the offer's provider and key, and no position.
+     */
+    fun encode(
+        offer: FiresOffer,
+        id: String,
+        state: RequestState,
+        line: String,
+    ): Map<String, String> {
+        require(ConfigText.isId(id) && state in STATES && NetText.isText(line, MAX_LINE)) { "not an answer" }
+        return mapOf(
+            "v" to "${offer.version}",
+            "provider" to offer.provider,
+            "key" to offer.key,
+            "id" to id,
+            "s" to state.wire,
+            "line" to line,
+        )
     }
 
     /** The status and the nonce it echoes, or null unless `id` is a request id, `s` a state but snt and `line` a text of 1 to 48. */

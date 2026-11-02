@@ -32,6 +32,7 @@ import fi.opendefence.atak.main.core.item.titleOf
 import fi.opendefence.atak.main.core.send.FireAnswer
 import fi.opendefence.atak.main.core.send.FireItem
 import fi.opendefence.atak.main.core.send.FireRequest
+import fi.opendefence.atak.main.core.send.Latest
 import fi.opendefence.atak.main.core.send.OwnRequests
 import fi.opendefence.atak.main.marker.MarkerEngine
 import fi.opendefence.atak.main.send.DataSyncFeeds
@@ -41,7 +42,8 @@ import fi.opendefence.atak.main.send.FireRequests
  * ODMain's end of the fires API (`contract/IN-ATAK.md`, Fires): the plugins that take fire requests, what each shows in the
  * Request sheet, the requests they are told of and how they say each is going. Registers the offers, asks a plugin for its
  * form, sends the live plugin a request names every request that reaches this device, and turns a plugin's status into
- * the answer on the fires feed, shown at once to the asker when this device asked. A plugin's choices, its line and its
+ * the answer on the fires feed, shown at once to the asker when this device asked, and tells the plugin a request this
+ * device asked was asked of the answer it holds (`FIRES_ANSWER`). A plugin's choices, its line and its
  * words go nowhere but into the sheet and the answer. Counts only at AUDIT: never a token, an id, a uid, a name, a line, a
  * value or a position. On the map's thread, but for [requestArrived] and [answerArrived], which the CoT detail handler
  * calls off it.
@@ -199,7 +201,10 @@ internal class Fires(
         at: Long,
         uid: String?,
     ) = onMap {
-        if (own.apply(answer, at)) onOwn?.invoke(null, answer.requestId)
+        if (own.apply(answer, at)) {
+            onOwn?.invoke(null, answer.requestId)
+            tell(answer.requestId)
+        }
         uid?.let { engine.find(it) }?.let(::quiet)
     }
 
@@ -246,6 +251,30 @@ internal class Fires(
                 return refusals.note("fires requests a plugin cannot be sent")
             }
         broadcast(FiresApi.REQUEST, FiresApi.encode(delivery))
+        // A plugin that started after the answer came has lost it: a request this device asked brings the latest again.
+        own[request.id]?.latest?.let { tell(offer, request.id, it) }
+    }
+
+    // Tells the live plugin that the request [id], which this device asked, was asked of how it stands now, if it has an answer.
+    private fun tell(id: String) {
+        val asked = own[id] ?: return
+        val latest = asked.latest ?: return
+        registry.providers.firstOrNull { it.provider == asked.request.to }?.let { tell(it, id, latest) }
+    }
+
+    // FIRES_ANSWER to [offer]'s plugin: [latest] for the request [id]. Never a position.
+    private fun tell(
+        offer: FiresOffer,
+        id: String,
+        latest: Latest,
+    ) {
+        val extras =
+            try {
+                FiresApi.encode(offer, id, latest.state, latest.line)
+            } catch (_: IllegalArgumentException) {
+                return refusals.note("fires answers a plugin cannot be sent")
+            }
+        broadcast(FiresApi.ANSWER, extras)
     }
 
     // The answer to the status the registry would take: on the feed through Data Sync, and on the asker's own row. True
@@ -267,7 +296,10 @@ internal class Fires(
         val name = engine.find(held.request.target)?.title ?: own[status.id]?.name.orEmpty()
         if (!send(answer, name, lat, lon, item?.point?.altitude ?: Double.NaN, now)) return false
         // The asker sees it at once, with the time the answer carries, so the same answer coming back from the feed is no news.
-        if (own.apply(answer, now.milliseconds)) onOwn?.invoke(null, status.id)
+        if (own.apply(answer, now.milliseconds)) {
+            onOwn?.invoke(null, status.id)
+            tell(status.id)
+        }
         return true
     }
 

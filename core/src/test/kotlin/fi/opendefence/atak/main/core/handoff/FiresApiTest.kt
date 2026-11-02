@@ -97,6 +97,7 @@ class FiresApiTest {
         assertEquals("fi.opendefence.atak.main.api.FIRES_FORM.result", FiresApi.FORM_RESULT)
         assertEquals("fi.opendefence.atak.main.api.FIRES_REQUEST", FiresApi.REQUEST)
         assertEquals("fi.opendefence.atak.main.api.FIRES_STATUS", FiresApi.STATUS)
+        assertEquals("fi.opendefence.atak.main.api.FIRES_ANSWER", FiresApi.ANSWER)
         assertEquals("fi.opendefence.atak.main.api.FIRES_OPEN", FiresApi.OPEN)
         assertEquals("fi.opendefence.atak.main.api.FIRES_WITHDRAW", FiresApi.WITHDRAW)
     }
@@ -608,6 +609,36 @@ class FiresApiTest {
         val edge = FiresApi.encode(delivery.copy(lat = -0.000001, lon = -179.9999999))
         assertEquals("-0.000001", edge["lat"])
         assertEquals("-180.000000", edge["lon"])
+    }
+
+    @Test
+    fun `answers the plugin asked with its provider and key, the request, the state and the line, no position`() {
+        assertEquals(
+            mapOf(
+                "v" to "1",
+                "provider" to "fi.example.atak.drones",
+                "key" to KEY,
+                "id" to "req.1",
+                "s" to "rej",
+                "line" to "No drone free",
+            ),
+            FiresApi.encode(offer, "req.1", RequestState.REJECTED, "No drone free"),
+        )
+        listOf(RequestState.RECEIVED, RequestState.ACCEPTED, RequestState.DONE).forEach {
+            assertEquals(it.wire, FiresApi.encode(offer, "req.1", it, "x")["s"])
+        }
+        assertEquals("x".repeat(48), FiresApi.encode(offer, "req.1", RequestState.ACCEPTED, "x".repeat(48))["line"])
+    }
+
+    @Test
+    fun `an answer to a plugin refuses a long line, a bad state, a bad id and a bad line`() {
+        listOf<() -> Unit>(
+            { FiresApi.encode(offer, "req.1", RequestState.ACCEPTED, "x".repeat(49)) },
+            { FiresApi.encode(offer, "req.1", RequestState.SENT, "Sent") },
+            { FiresApi.encode(offer, "has space", RequestState.DONE, "Done") },
+            { FiresApi.encode(offer, "req.1", RequestState.DONE, "") },
+            { FiresApi.encode(offer, "req.1", RequestState.DONE, "a|b") },
+        ).forEachIndexed { i, make -> assertFailsWith<IllegalArgumentException>("case $i") { make() } }
     }
 
     @Test
