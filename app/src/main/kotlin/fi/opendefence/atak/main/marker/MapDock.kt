@@ -138,7 +138,7 @@ internal class MapDock(
         bar(null)
     }
 
-    /** A one-line card, as the pen's hint: [text], and a button [action] when there is one. */
+    /** A card, as the pen's hint: [text], on up to three lines, and a button [action] when there is one. */
     fun card(
         text: String,
         action: String? = null,
@@ -154,7 +154,7 @@ internal class MapDock(
                     this.text = text
                     textSize = 15f // sp
                     setTextColor(Color.WHITE)
-                    maxLines = 1
+                    maxLines = 3
                 },
             )
             if (action != null) {

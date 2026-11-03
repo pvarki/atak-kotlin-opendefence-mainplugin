@@ -486,7 +486,7 @@ internal class CardDock(
     // A line on the dock for a few seconds, e.g. what Undo did when the card itself does not change.
     private fun notice(text: String) {
         val view = dock.card(text)
-        dock.show(MapDock.Slot.CARD, view)
+        dock.show(MapDock.Slot.CARD, view, wide = true)
         val gone =
             object : Runnable {
                 override fun run() = dock.clear(MapDock.Slot.CARD, view)
