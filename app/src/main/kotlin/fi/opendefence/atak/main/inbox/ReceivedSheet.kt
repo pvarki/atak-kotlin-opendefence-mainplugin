@@ -85,8 +85,8 @@ internal class ReceivedSheet(
         val filter = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         val list = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         val scroll = ScrollView(context).apply { addView(list) }
-        // [✓ n], then its Undo, keeps its place while hidden, so Done never moves.
-        val mark = look.chip("", { undo?.invoke() ?: markRead() }).apply { visibility = View.INVISIBLE }
+        // Done fills the row while [✓ n] is hidden.
+        val mark = look.chip("", { undo?.invoke() ?: markRead() }).apply { visibility = View.GONE }
         val done = look.chip(context.getString(R.string.done), { sheet?.dismiss() }, Look.Kind.STRONG)
         val body =
             LinearLayout(context).apply {
@@ -261,7 +261,7 @@ internal class ReceivedSheet(
         val n = Received.toMark(shown, listed, rows::dot).size
         mark.text = words ?: context.getString(R.string.received_mark, n)
         mark.contentDescription = words ?: context.resources.getQuantityString(R.plurals.received_mark_read, n, n)
-        mark.visibility = if (words != null || n >= MIN_MARK) View.VISIBLE else View.INVISIBLE
+        mark.visibility = if (words != null || n >= MIN_MARK) View.VISIBLE else View.GONE
     }
 
     private fun tap(key: String) {
