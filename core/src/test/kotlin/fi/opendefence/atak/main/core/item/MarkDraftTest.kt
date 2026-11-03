@@ -172,6 +172,15 @@ class MarkDraftTest {
     }
 
     @Test
+    fun `a plain mark comes back with no type, so another side never reads as this one`() {
+        val plain = MarkDraft.plain(Identity.UNKNOWN)
+        val recents = listOf(Recent(PaletteEntry(plain.symbol, "Unknown")))
+        val last = MarkDraft.last(recents, Orbat.FINNISH_RIFLE_COMPANY, false, { emptyList() }, null, null)
+        assertEquals(plain, last)
+        assertEquals("side HOSTILE", last?.reidentified(Identity.HOSTILE)?.label())
+    }
+
+    @Test
     fun `nothing placed yet, or only positions, gives no last mark`() {
         assertNull(MarkDraft.last(emptyList(), Orbat.FINNISH_RIFLE_COMPANY, true, { error("not asked") }, null, null))
         val op = Recent(PaletteEntry(Graphic.OBSERVATION_POST.symbol(Identity.FRIEND)!!, "OP"))
