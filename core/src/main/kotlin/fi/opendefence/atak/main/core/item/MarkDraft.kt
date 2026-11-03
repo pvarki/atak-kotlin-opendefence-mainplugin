@@ -139,9 +139,20 @@ data class MarkDraft(
             val last = recent.entry
             val unit = orbat.unit(recent.unit)?.takeIf { picksUnits }
             val favourite =
-                unit?.let { Favourite(it.symbol, orbat.label(it), it.markUid, it.id) }
-                    ?: offered().firstOrNull { it.label == last.label && it.symbol.type == last.symbol.type }
-                    ?: Favourite(last.symbol.type, last.label).takeUnless { last.symbol.type == plainSymbol(last.symbol.identity) }
+                when {
+                    unit != null -> {
+                        Favourite(unit.symbol, orbat.label(unit), unit.markUid, unit.id)
+                    }
+
+                    last.symbol.type == plainSymbol(last.symbol.identity) -> {
+                        null
+                    }
+
+                    else -> {
+                        offered().firstOrNull { it.label == last.label && it.symbol.type == last.symbol.type }
+                            ?: Favourite(last.symbol.type, last.label)
+                    }
+                }
             val symbol =
                 when {
                     unit == null -> last.symbol
