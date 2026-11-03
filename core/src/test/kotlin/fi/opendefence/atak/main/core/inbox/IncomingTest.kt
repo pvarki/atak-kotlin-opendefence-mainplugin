@@ -41,6 +41,12 @@ class IncomingTest {
     }
 
     @Test
+    fun `the cards UAVOps hides on its map are no marks, its routes and corridors stay`() {
+        listOf("quo", "asg").forEach { assertTrue(Incoming.isHiddenCard(it), it) }
+        listOf("mis", "cor", "tm", null, "").forEach { assertFalse(Incoming.isHiddenCard(it), "$it") }
+    }
+
+    @Test
     fun `devices found stay out, the oldest forgotten over the cap`() {
         val devices = NotMarks()
         repeat(NotMarks.MAX) { devices.add("ANDROID-$it") }
