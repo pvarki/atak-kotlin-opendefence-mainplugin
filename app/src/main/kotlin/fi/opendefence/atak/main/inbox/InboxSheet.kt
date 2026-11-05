@@ -136,7 +136,7 @@ internal class InboxSheet(
             }
         // Mark all read, in the header while anything is unread: every dot on this sheet goes, close enemies too; no Undo,
         // nothing leaves the list.
-        val markAll = look.chip(context.getString(R.string.inbox_mark_all), ::markAllRead)
+        val markAll = look.fitChip(context.getString(R.string.inbox_mark_all), ::markAllRead) // one line beside the title
         // No buzz waits for the buzz itself: its place stays, so Done never moves.
         val chips =
             listOf(
