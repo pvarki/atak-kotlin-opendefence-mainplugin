@@ -77,6 +77,15 @@ internal class InboxText(
     fun title(s: Sighting): String = Display.title(s.title, labels.identity(s.identity ?: Identity.UNKNOWN), s.count)
 
     /**
+     * A post's title: ODMain's own as it is, a source's after the source's label from ODMain's table, in ODMain's
+     * language (`Drones: Bunker 2`), never a label from the post.
+     */
+    fun title(n: Notice): String {
+        val label = InboxPost.label(n.post.source, locale.language == FINNISH) ?: return n.post.title
+        return "$label: ${n.post.title}"
+    }
+
+    /**
      * The feed [name] as the Inbox shows it, or null when NetText refuses it: hidden or stacked characters, Latin mixed
      * with Cyrillic or Greek, or a lookalike of the admin's or Data Sync's feeds (`:core`'s FeedNames).
      */
@@ -407,7 +416,7 @@ internal class InboxText(
             }
 
             is Notice -> {
-                item.title.text = row.post.title
+                item.title.text = title(row)
                 item.caption.text = caption(row, now)
             }
         }
@@ -679,6 +688,7 @@ internal class InboxText(
     private companion object {
         const val FRAME = "000000" // a land unit with no entity: the identity's plain frame
         const val SEPARATOR = ", "
+        const val FINNISH = "fi"
         const val ARROW = "↑"
         const val MAX_CALLSIGN = 32 // shown, ellipsised
         const val MAX_FEED = 16 // a feed's name in a caption, ellipsised

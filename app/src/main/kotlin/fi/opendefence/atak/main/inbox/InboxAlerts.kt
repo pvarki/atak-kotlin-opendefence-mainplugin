@@ -242,7 +242,7 @@ internal class InboxAlerts(
             }
 
             is Notice -> {
-                card(row.post.title, row.post.line.orEmpty(), null, text.icon(row, look.dp(ICON_DP))) { open(key) }
+                card(text.title(row), row.post.line.orEmpty(), null, text.icon(row, look.dp(ICON_DP))) { open(key) }
             }
         }
     }
