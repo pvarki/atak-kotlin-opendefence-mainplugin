@@ -38,6 +38,8 @@ ODMain is an ATAK plugin: a battlegroup's map tools for its soldiers, one APK pe
 - TPP (TAK.gov's Third-Party Pipeline) zips: CI attaches `OpenDefenceMain-<version>-atak<line>.zip` per ATAK line to
   each release (`LINES` in `push_to_main.yml`), under the root folder `OpenDefenceMain/` that names the signed APK.
   TPP builds the line that the zip's `gradle.properties` names (MAINTAINING.md, Release).
+- Vulnerabilities: `vulnerabilities.yml`, daily. A finding in `app/gradle.lockfile` fails it; accept one only in
+  `osv-scanner.toml`, with `ignoreUntil` and a reason (MAINTAINING.md, Vulnerabilities).
 
 - Agent sandbox: add `--gradle-user-home .gradle-home --no-daemon` to Gradle runs.
 
@@ -79,8 +81,8 @@ and when.
   ATAK; each TPP zip comes from `git archive` of a tag on reviewed `main`, with only `atakVersion` set per line,
   and `v*` tags cannot move.
 - J3, the build supply chain: wrapper sha256, strict dependency verification, the sha256 pins of each ATAK line's
-  takdev (the SDK's Gradle plugin) and main.jar, exact versions, the `gradle-*` and `no-groovy-scripts` fences
-  (pre-commit hooks in `.pre-commit-config.yaml`) and actions pinned by SHA.
+  takdev (the SDK's Gradle plugin) and main.jar, osv-scanner by sha256, the APK's dependency lock, exact versions, the
+  `gradle-*` and `no-groovy-scripts` fences (pre-commit hooks in `.pre-commit-config.yaml`) and actions pinned by SHA.
 - J4, SDK licence material: the `no-binaries` and `ci-sealed` fences and the ignored `espresso/`, the SDK's test
   files that takdev applies from the project folder; every file here is written fresh.
 - J5, the setup's integrity: what an admin publishes to TAK's `odmain-setup` tool profile reaches every phone of the
