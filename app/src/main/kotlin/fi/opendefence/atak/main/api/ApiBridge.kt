@@ -21,6 +21,9 @@ import fi.opendefence.atak.main.core.handoff.SettingsApi
 import fi.opendefence.atak.main.core.handoff.UnitApi
 import fi.opendefence.atak.main.core.handoff.UnitRate
 import fi.opendefence.atak.main.core.handoff.Verdict
+import fi.opendefence.atak.main.core.inbox.InboxPost
+import fi.opendefence.atak.main.core.inbox.Post
+import fi.opendefence.atak.main.core.inbox.PostClear
 import fi.opendefence.atak.main.core.item.isUid
 import fi.opendefence.atak.main.marker.MarkerTool
 import fi.opendefence.atak.main.send.FireSheet
@@ -38,6 +41,8 @@ import java.util.UUID
  * they offer for the whole operation to [settings]. A fires plugin's open, with the same nonce, opens the Request sheet
  * ([fireSheet]) on the broadcast's thread, the map's, as a unit pick opens its picker. A plugin's mark open, with the same
  * nonce, opens the marker popup at its point ([tool]), and ODMain tells every plugin how it ended, never with a position.
+ * A post or clear for the Inbox from a source in `:core`'s table, with the same nonce, goes to [events]; one without it is
+ * counted as forged before anything else, and ODMain sends READY once at start.
  */
 internal class ApiBridge(
     private val registry: HandoffRegistry,
@@ -71,6 +76,12 @@ internal class ApiBridge(
 
         /** The thumb bar's family plugin buttons came, went, or changed their badges. */
         fun barChanged()
+
+        /** A source in ODMain's table posted [post], with this start's nonce. */
+        fun posted(post: Post)
+
+        /** A source in ODMain's table cleared a post [clear], with this start's nonce. */
+        fun cleared(clear: PostClear)
     }
 
     private val ver = version.takeIf(HandoffApi::isVer)
@@ -127,9 +138,12 @@ internal class ApiBridge(
                 addAction(SettingsApi.WITHDRAW, "A family plugin takes back its settings")
                 addAction(UnitApi.UNIT, "A plugin asks about a unit of the ORBAT")
                 addAction(UnitApi.PICK, "A family plugin asks the user to pick a unit")
+                addAction(InboxPost.POST, "A family plugin puts a row in the Inbox")
+                addAction(InboxPost.CLEAR, "A family plugin takes a row out of the Inbox")
             }
         AtakBroadcast.getInstance().registerReceiver(receiver, filter)
         discover(registry)
+        broadcast(InboxPost.READY, InboxPost.ready())
     }
 
     /**
@@ -200,6 +214,18 @@ internal class ApiBridge(
                     // Once, when it ended: the state and a placed mark's uid, never the point.
                     broadcast(MarkOpenApi.RESULT, MarkOpenApi.encode(MarkOpenResult(open.call, state, uid?.takeIf(::isUid))))
                 }
+            }
+
+            InboxPost.POST -> {
+                val (post, echoed) = InboxPost.parse(extras(intent, InboxPost.KEYS)) ?: return dropped("malformed inbox posts")
+                if (echoed != nonce) return dropped("forged inbox posts")
+                events.posted(post)
+            }
+
+            InboxPost.CLEAR -> {
+                val (clear, echoed) = InboxPost.parseClear(extras(intent, InboxPost.CLEAR_KEYS)) ?: return dropped("malformed inbox clears")
+                if (echoed != nonce) return dropped("forged inbox clears")
+                events.cleared(clear)
             }
 
             else -> {

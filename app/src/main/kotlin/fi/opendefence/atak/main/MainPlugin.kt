@@ -29,6 +29,8 @@ import fi.opendefence.atak.main.core.handoff.Call
 import fi.opendefence.atak.main.core.handoff.CallState
 import fi.opendefence.atak.main.core.handoff.FiresRegistry
 import fi.opendefence.atak.main.core.handoff.HandoffRegistry
+import fi.opendefence.atak.main.core.inbox.Post
+import fi.opendefence.atak.main.core.inbox.PostClear
 import fi.opendefence.atak.main.core.send.FeedTags
 import fi.opendefence.atak.main.core.send.OwnRequests
 import fi.opendefence.atak.main.handoff.HandoffMenu
@@ -321,6 +323,14 @@ class MainPlugin(
 
                 override fun barChanged() {
                     barProviders?.changed()
+                }
+
+                override fun posted(post: Post) {
+                    watcher?.posted(post)
+                }
+
+                override fun cleared(clear: PostClear) {
+                    watcher?.cleared(clear)
                 }
             }
         val finnish = context.getString(R.string.handoff_language) == "fi"

@@ -35,6 +35,7 @@ import fi.opendefence.atak.main.core.inbox.Origin
 import fi.opendefence.atak.main.core.inbox.OwnSends
 import fi.opendefence.atak.main.core.inbox.Point
 import fi.opendefence.atak.main.core.inbox.Post
+import fi.opendefence.atak.main.core.inbox.PostClear
 import fi.opendefence.atak.main.core.inbox.ReadSet
 import fi.opendefence.atak.main.core.inbox.Received
 import fi.opendefence.atak.main.core.inbox.ReceivedRow
@@ -250,6 +251,24 @@ internal class SightingWatcher(
             changed = true
         }
         if (changed) listener?.changed()
+    }
+
+    /**
+     * A source's post [p], its nonce already checked: held in the Inbox, an urgent one that needs me alerting as a close
+     * enemy does. The log never carries a title, a line or an id.
+     */
+    fun posted(p: Post) {
+        if (stopped) return
+        val change = inbox.post(p, System.currentTimeMillis())
+        if (change == Change.IGNORED) return
+        after(mapOf(p.key to change))
+        listener?.changed()
+    }
+
+    /** A source's clear [c], its nonce already checked: the row leaves the Inbox and the badge. */
+    fun cleared(c: PostClear) {
+        if (stopped) return
+        if (inbox.clear(c.source, c.id) == Change.REMOVED) listener?.changed()
     }
 
     /** This device placed the mark [uid]: its echo on the map is mine, and never an alert. */
