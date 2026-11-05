@@ -312,9 +312,10 @@ without its call's `key`, and counts each as forged in its AUDIT log (security e
 checks the `nonce` before any limit, so a forged offer takes no room. An offer outside ODMain's `vmin`–`v` is ignored
 and counted in the AUDIT log, without content; the user is not told.
 
-## Inbox posts: not enabled
+## Inbox posts
 
-`P.INBOX_POST` and `P.INBOX_CLEAR` are specified for a family plugin to put its own rows in ODMain's Inbox, in
-[`contract/in-atak/inbox-v1.md`](../contract/in-atak/inbox-v1.md). They are not enabled: ODMain's compiled table of
-sources is empty, and ODMain registers no receiver for these messages and sends no `P.INBOX_READY` or `P.INBOX_OPEN`,
-so a post changes nothing.
+`P.INBOX_POST` and `P.INBOX_CLEAR` put a family plugin's own rows in ODMain's Inbox, and `P.INBOX_READY` and
+`P.INBOX_OPEN` answer them, all in [`contract/in-atak/inbox-v1.md`](../contract/in-atak/inbox-v1.md). ODMain's compiled
+table of sources holds UAVOps (`fi.opendefence.atak.uavops`, Drones, Lennokit in Finnish), and a post or clear from any
+other source, or without this start's `nonce`, is dropped and counted in the AUDIT log. ODMain sends READY once at
+start, and OPEN to the source only after the user taps its row.

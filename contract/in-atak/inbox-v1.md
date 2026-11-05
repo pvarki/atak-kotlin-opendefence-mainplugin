@@ -1,9 +1,9 @@
 # ODMain Inbox posts, version 1
 
 How a family plugin (another OpenDefence ATAK plugin) in the same ATAK puts a row in ODMain's Inbox: a request that
-needs the user, information, or the state of a request the user sent. Specified, not enabled: `:core` reads and
-checks posts, but ODMain's compiled table of sources is empty, and ODMain registers no receiver for these messages and
-sends none of them. Version 1, unreleased. `:core`'s tests are the executable fixtures
+needs the user, information, or the state of a request the user sent. The posts are on: ODMain's compiled table of
+sources holds UAVOps (`fi.opendefence.atak.uavops`, labelled Drones, Lennokit in Finnish), ODMain sends READY at start
+and OPEN on a tap. Version 1. `:core`'s tests are the executable fixtures
 (`core/src/test/kotlin/…/inbox/InboxPostFixturesTest.kt` over `contract/inbox/accept.txt` and `reject.txt`, and
 `…/inbox/InboxPostsTest.kt`). ODMain (OpenDefence Main) is the ATAK plugin in this repo; provider, AtakBroadcast and the
 other terms used here are defined in [the overview](../../docs/00-overview.md#words-used-here).
@@ -18,6 +18,9 @@ The rules of `IN-ATAK.md` hold: `AtakBroadcast` inside ATAK's process only, neve
 actions start with `fi.opendefence.atak.main.api.`, written `P.` below; String extras only, at most 64 characters,
 without control or format (bidi) characters; a receiver reads only the extras listed, with `getStringExtra`. A post
 with a listed extra missing or malformed is dropped whole and counted in ODMain's AUDIT log, never half-applied.
+
+The actions are `fi.opendefence.atak.main.api.INBOX_READY`, `fi.opendefence.atak.main.api.INBOX_POST`,
+`fi.opendefence.atak.main.api.INBOX_CLEAR` and `fi.opendefence.atak.main.api.INBOX_OPEN`.
 
 ## `P.INBOX_READY`, ODMain to all
 
@@ -68,7 +71,8 @@ There is no separate Inbox message for it, and ODMain never sends an action stri
 ## What ODMain does
 
 - Sources are compiled in: a source outside ODMain's table is refused and audited, and ODMain's own id is never
-  accepted from a post. The source's label in the Inbox comes from that table, never from the post.
+  accepted from a post. The source's label comes from that table, never from the post, and leads the row's title:
+  `Drones: Bunker 2`.
 - The title and the line are shown as the source wrote them, as plain text, never HTML.
 - `needs` rows sit under the Inbox's For you heading and count on the badge until their source clears them or they
   lapse; `info` rows sit under For you and never count; `sent` rows sit under Sent, with their state in ODMain's

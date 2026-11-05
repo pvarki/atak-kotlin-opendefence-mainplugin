@@ -94,7 +94,9 @@ What ODMain does, and what is planned. The [Overview](00-overview.md#words-used-
     among them. Each count opens its reports, each naming the person who reported it and their unit;
   - a New strip;
   - Received and All received, by original author, CASEVAC requests included;
-  - For you;
+  - For you, with the rows a family plugin puts there: UAVOps's drone requests waiting for this phone, as
+    `Drones: Bunker 2`, on the badge until UAVOps takes them out; a high-priority one alerts as Requests for me, and a
+    tap opens the request in UAVOps;
   - a card for each item: its symbol, its name, in two lines broken after its date-time group where it is long, with the
     distance at the end of its line, what became of it, and who added it on a small line of its own; an item with no
     symbol shows a plain glyph instead, a line, an area's outline or a point's ringed dot, in its map colour where it is
@@ -187,8 +189,6 @@ What ODMain does, and what is planned. The [Overview](00-overview.md#words-used-
 
 ## Planned
 
-- **Inbox posts:** family plugins put their own rows in the Inbox, and urgent ones alert as Requests for me. The API
-  is specified; the receiver is not built yet, so the Alerts sheet offers no Requests for me.
 - **Unit from Deploy App:** Deploy App sets each user's unit.
 - **Toolbar per role:** each role gets its own toolbar from Deploy App.
 - **Drone video** on the map.
