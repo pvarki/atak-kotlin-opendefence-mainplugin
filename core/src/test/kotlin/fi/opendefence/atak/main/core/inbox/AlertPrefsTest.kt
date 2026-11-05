@@ -87,8 +87,9 @@ class AlertPrefsTest {
     }
 
     @Test
-    fun `the sheet offers Requests only once a source can post`() {
-        assertEquals(Category.entries - Category.REQUESTS, Category.offered())
+    fun `the sheet offers Requests only while a source can post`() {
+        assertEquals(Category.entries, Category.offered())
+        assertEquals(Category.entries - Category.REQUESTS, Category.offered(emptyMap()))
         assertEquals(Category.entries, Category.offered(TEST_SOURCES))
     }
 }
