@@ -502,10 +502,9 @@ internal class SightingWatcher(
 
     // Whether [item] is a mark someone placed ([Incoming]), not a device's position: ATAK's contacts tell, and a device
     // found goes into [notMarks], so its next positions stop on the event thread. A request's point and an answer's are no
-    // mark: they have no row, band or alert, whatever their type; nor is a card a family plugin hides on its own map.
+    // mark: they have no row, band or alert, whatever their type.
     private fun isMark(item: MapItem): Boolean {
         if (item.hasMetaValue(MetaKeys.REQUEST_KIND) || item.hasMetaValue(MetaKeys.ANSWER_KIND)) return false
-        if (Incoming.isHiddenCard(item.getMetaString(MetaKeys.UAVOPS_KIND, null))) return false
         if (!Incoming.isMark(item.type.orEmpty(), item.getMetaString(MetaKeys.HOW, null))) return false
         if (Contacts.getInstance()?.getContactByUuid(item.uid) == null) return true
         notMarks.add(item.uid)

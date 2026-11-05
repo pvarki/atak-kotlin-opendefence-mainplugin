@@ -54,12 +54,6 @@ object MetaKeys {
     /** The fingerprint of what ATAK drew of the mark at its last copy ([Drawn]): a change redraws it. */
     const val DRAWN = ODMAIN + "local.drawn"
 
-    /**
-     * UAVOps's: the kind of a card it carries on a point. Set by UAVOps's own detail handler on the items it reads,
-     * never by this plugin.
-     */
-    const val UAVOPS_KIND = "uavops.k"
-
     /** ATAK's: a mark's APP-6D code. */
     const val MILSYM = "milsym"
 
