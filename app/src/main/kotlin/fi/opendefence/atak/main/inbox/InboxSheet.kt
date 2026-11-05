@@ -316,6 +316,7 @@ internal class InboxSheet(
     private fun markAllRead() {
         watcher.markRead(unreadKeys(watcher.received(settings.orbat())))
         if (watcher.feeds.foldUnseen) watcher.foldOpened()
+        strip = null // taken afresh as the list fills: nothing is unread, so no New
         list?.let(::fill) // and the chip with it
         pill?.visibility = View.GONE
     }
