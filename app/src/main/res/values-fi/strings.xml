@@ -450,6 +450,7 @@
     <string name="inbox_no_buzz">Ei värinää…</string>
     <string name="inbox_no_buzz_for">Ei värinää</string>
     <string name="inbox_no_buzz_hint">Merkki ja ilmoitukset näkyvät yhä.</string>
+    <string name="inbox_mark_all">Merkitse luetuiksi</string>
     <string name="inbox_hours">%1$d h</string>
     <string name="inbox_hours_minutes">%1$d h %2$d min</string>
     <string name="inbox_minutes">%1$d min</string>

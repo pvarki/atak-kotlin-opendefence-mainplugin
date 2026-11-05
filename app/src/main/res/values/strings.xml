@@ -455,6 +455,7 @@
     <string name="inbox_no_buzz">No buzz…</string>
     <string name="inbox_no_buzz_for">No buzz for</string>
     <string name="inbox_no_buzz_hint">The badge and banners still show.</string>
+    <string name="inbox_mark_all">Mark all read</string>
     <string name="inbox_hours">%1$d h</string>
     <string name="inbox_hours_minutes">%1$d h %2$d min</string>
     <string name="inbox_minutes">%1$d min</string>
