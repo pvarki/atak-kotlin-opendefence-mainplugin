@@ -35,9 +35,10 @@ ODMain is an ATAK plugin: a battlegroup's map tools for its soldiers, one APK pe
   `settings-gradle.lockfile`, which git ignores). Add the other OS's `aapt2-<version>-{linux,osx}.jar` sha256 by
   hand, after checking its sha1 against Google Maven's. Review the diff, and `app/gradle.lockfile`: it is what the
   APK ships, and the vulnerability scan reads it.
-- TPP (TAK.gov's Third-Party Pipeline) zips: CI attaches `OpenDefenceMain-<version>-atak<line>.zip` per ATAK line to
-  each release (`LINES` in `push_to_main.yml`), under the root folder `OpenDefenceMain/` that names the signed APK.
-  TPP builds the line that the zip's `gradle.properties` names (MAINTAINING.md, Release).
+- TPP (TAK.gov's Third-Party Pipeline) zips: CI attaches `OpenDefenceMain-<version>-atak<line>.zip` per ATAK line and
+  an SBOM to each release (`LINES` in `push_to_main.yml`), under the root folder `OpenDefenceMain/` that names the
+  signed APK. TPP builds the line that the zip's `gradle.properties` names. The release stays a pre-release until
+  `signed_build.yml` has checked each line's TPP-signed APK (MAINTAINING.md, Release).
 - Vulnerabilities: `vulnerabilities.yml`, daily. A finding in `app/gradle.lockfile` fails it; accept one only in
   `osv-scanner.toml`, with `ignoreUntil` and a reason (MAINTAINING.md, Vulnerabilities).
 
