@@ -22,6 +22,14 @@ object Incoming {
                 type.startsWith("u-d-") || type == "b-m-r" || type.startsWith("b-m-p-") || type == CASEVAC
             }
 
+    /**
+     * Whether an item whose UAVOps kind is [uavopsKind] is a card UAVOps carries on a point and hides on its map (a
+     * quota `quo` or an assignment `asg`), so no mark. Routes and corridors show on the map and stay marks.
+     */
+    fun isHiddenCard(uavopsKind: String?): Boolean =
+        // ponytail: one family plugin's key by name; a second plugin with hidden points makes this a contract field.
+        uavopsKind == "quo" || uavopsKind == "asg"
+
     private const val CASEVAC = "b-r-f-h-c"
 
     /**
