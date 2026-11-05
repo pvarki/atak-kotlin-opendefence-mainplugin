@@ -317,3 +317,10 @@ dependencies {
     implementation(project(":core"))
     compileOnly(libs.kotlin.stdlib) // ATAK provides it; takdev adds ATAK's main.jar compileOnly
 }
+
+// What the APK ships is locked: a new or changed library fails the build until app/gradle.lockfile is rewritten, so
+// it shows in review, and the vulnerability scan reads that file (MAINTAINING.md, Vulnerabilities).
+dependencyLocking { lockMode.set(LockMode.STRICT) }
+configurations.matching { it.name == "civReleaseRuntimeClasspath" }.configureEach {
+    resolutionStrategy.activateDependencyLocking()
+}

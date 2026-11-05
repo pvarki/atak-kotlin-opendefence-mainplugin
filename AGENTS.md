@@ -30,8 +30,11 @@ ODMain is an ATAK plugin: a battlegroup's map tools for its soldiers, one APK pe
 - Dependency change: empty `<components>` in `gradle/verification-metadata.xml` (Gradle never prunes, and the
   build refuses a missing file). From an empty `GRADLE_USER_HOME`, run
   `./gradlew --write-verification-metadata sha256 --rerun-tasks -PsdkFree=true check`, then each line's full gate
-  the same way. Add the other OS's `aapt2-<version>-{linux,osx}.jar` sha256 by hand, after checking its sha1 against
-  Google Maven's. Review the diff.
+  the same way with `--write-locks` added: the APK's lock refuses a library it does not list, so the lock is written
+  in that run, or the run stops there with the metadata half written (`--write-locks` also writes a root
+  `settings-gradle.lockfile`, which git ignores). Add the other OS's `aapt2-<version>-{linux,osx}.jar` sha256 by
+  hand, after checking its sha1 against Google Maven's. Review the diff, and `app/gradle.lockfile`: it is what the
+  APK ships, and the vulnerability scan reads it.
 - TPP (TAK.gov's Third-Party Pipeline) zips: CI attaches `OpenDefenceMain-<version>-atak<line>.zip` per ATAK line to
   each release (`LINES` in `push_to_main.yml`), under the root folder `OpenDefenceMain/` that names the signed APK.
   TPP builds the line that the zip's `gradle.properties` names (MAINTAINING.md, Release).
