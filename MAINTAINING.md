@@ -75,6 +75,23 @@ two lists against OSV's database, which it downloads whole, so no package name l
 - What the build runs, `gradle/verification-metadata.xml`. AGP, lint and the compilers bring their own libraries, none
   of them in the APK. Their findings are listed in the run's summary and never fail it.
 
+## TPP preflight
+
+Each pull request from a branch of this repository replays TPP's build of every ATAK line (`tpp_preflight.yml`) on a
+GitHub-hosted runner (`ubuntu-24.04`), with the python-atak-tpp-preflight action. The job reads each line's ATAK SDK
+from the private package `ghcr.io/pvarki/atak-civ-sdk` with its own `GITHUB_TOKEN` (`packages: read`), and the action
+checks every file against the hashes it keeps. The SDK is in that package only, never in git, caches, artifacts or zips.
+
+So everyone who can push a branch here can read the SDK through this job, and the pull request's build code runs
+beside it: write access is only for people who may hold the ATAK SDK. Dependabot's pull requests are skipped, whoever
+pushes to them: run the workflow by hand on that branch, after reading the change. A fork's pull request would run its
+own copy of the workflow, so "Run workflows from fork pull requests" stays off (Settings, Actions, General); to replay
+one, push its head to a branch here after reading it. The check is not required.
+
+The repository needs read access to the package (the package's Manage Actions access), and the action's repository must
+be accessible from here. The package, the hashes and a new SDK release are in python-atak-tpp-preflight's `docs/ci.md`.
+If a build runs out of memory on the standard runner (2 vCPU, 8 GB), `runs-on` moves to a 4-core larger runner.
+
 ## Versioning
 
 `X.Y.Z+YYMMDD` in `.bumpversion.toml`, written into `gradle.properties` by `bump-my-version` (per user,
