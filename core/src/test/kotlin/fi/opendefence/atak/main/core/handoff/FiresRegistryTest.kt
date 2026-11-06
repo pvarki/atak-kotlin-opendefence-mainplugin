@@ -150,6 +150,74 @@ class FiresRegistryTest {
         assertTrue(registry.held("late") != null)
     }
 
+    private fun fill(
+        count: Int,
+        to: String = DRONES,
+        prefix: String = "r",
+        asked: Long = 1_000L,
+    ) = (1..count).forEach { registry.hold(request("$prefix$it", to), asked, mine = false, now = now) }
+
+    @Test
+    fun `a full registry drops the ended before an open request`() {
+        offered(drones)
+        fill(FiresRegistry.MAX_HELD)
+        registry.status(status(RequestState.REJECTED, id = "r30"), NONCE)
+        registry.status(status(RequestState.RECEIVED, id = "r40"), NONCE)
+        now += 1_000
+        registry.status(status(RequestState.ACCEPTED, id = "r40"), NONCE)
+        now += 1_000
+        registry.status(status(RequestState.DONE, id = "r40"), NONCE)
+        assertTrue(registry.hold(request("n1"), now, mine = false, now = now))
+        assertNull(registry.held("r30"), "declined went first, though r1 is older")
+        assertTrue(registry.held("r1") != null && registry.held("r40") != null)
+        assertTrue(registry.hold(request("n2"), now, mine = false, now = now))
+        assertNull(registry.held("r40"), "then the done one")
+        assertTrue(registry.hold(request("n3"), now, mine = false, now = now))
+        assertNull(registry.held("r1"), "with none ended, the oldest")
+        assertEquals(FiresRegistry.MAX_HELD, (listOf("n1", "n2", "n3") + (2..50).map { "r$it" }).count { registry.held(it) != null })
+    }
+
+    @Test
+    fun `a full registry drops the lapsed before an open request, unless a plugin accepted it`() {
+        offered(drones)
+        val lapse = FireRequest.LAPSE_S * 1_000L
+        fill(10, prefix = "old")
+        fill(40, asked = lapse)
+        registry.status(status(RequestState.RECEIVED, id = "old2"), NONCE)
+        now += 1_000
+        registry.status(status(RequestState.ACCEPTED, id = "old2"), NONCE)
+        now = lapse + 5_000
+        assertTrue(registry.hold(request("n1"), now, mine = false, now = now))
+        assertNull(registry.held("old1"), "the oldest lapsed went")
+        assertTrue(registry.hold(request("n2"), now, mine = false, now = now))
+        assertTrue(registry.held("old2") != null, "an accepted request does not lapse")
+        assertNull(registry.held("old3"))
+        assertTrue(registry.held("r1") != null && registry.held("old10") != null)
+    }
+
+    @Test
+    fun `a full registry then drops the requests no plugin offered here takes, then the oldest`() {
+        offered(drones)
+        fill(25)
+        fill(25, to = GUNS, prefix = "g")
+        assertTrue(registry.hold(request("n1"), 1_000L, mine = false, now = now))
+        assertNull(registry.held("g1"), "a request for a plugin not offered here goes before r1, which is older")
+        assertTrue(registry.held("r1") != null && registry.held("g2") != null)
+        offered(guns)
+        assertTrue(registry.hold(request("n2", GUNS), 1_000L, mine = false, now = now))
+        assertNull(registry.held("r1"), "every request names a plugin offered here now: the oldest")
+        assertTrue(registry.held("g2") != null && registry.held("n2") != null)
+    }
+
+    @Test
+    fun `a new request nobody here takes is not held when the registry is full of open ones`() {
+        offered(drones)
+        fill(FiresRegistry.MAX_HELD)
+        assertFalse(registry.hold(request("stray", GUNS), 1_000L, mine = false, now = now), "dropped as it came")
+        assertNull(registry.held("stray"))
+        assertTrue((1..FiresRegistry.MAX_HELD).all { registry.held("r$it") != null })
+    }
+
     @Test
     fun `a plugin that offers anew gets the requests held, not lapsed, that name it, oldest first`() {
         offered(drones, guns)

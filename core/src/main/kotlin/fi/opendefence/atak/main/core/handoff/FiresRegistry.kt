@@ -133,8 +133,10 @@ class FiresRegistry(
     }
 
     /**
-     * Holds [request], [asked] at epoch milliseconds, for the plugins; true when it is new here. A request held is
-     * kept up to a day after its asking and the [MAX_HELD] newest; [now] is epoch milliseconds.
+     * Holds [request], [asked] at epoch milliseconds, for the plugins; true when it is new here and still held. A request
+     * held is kept up to a day after its asking and at most [MAX_HELD] at a time; [now] is epoch milliseconds. When
+     * there are more, the ended (`rej`, `don`) and the lapsed go first, then those that name no plugin offered here,
+     * then the oldest, so a flood of requests for others does not push out a mission a plugin of this device took.
      */
     fun hold(
         request: Request,
@@ -145,9 +147,16 @@ class FiresRegistry(
         held.values.removeAll { now >= it.asked + KEEP_MS }
         if (request.id in held) return false
         held[request.id] = Held(request, asked, mine)
-        while (held.size > MAX_HELD) held.remove(held.keys.first())
-        return true
+        while (held.size > MAX_HELD) held.remove(evictable(now).request.id)
+        return request.id in held
     }
+
+    // The request to drop from a full registry: the first, oldest first, of the ended and the lapsed; else of those no
+    // plugin offered here takes; else the oldest.
+    private fun evictable(now: Long): Held =
+        held.values.firstOrNull { it.state.ended || it.view().lapsed(now) }
+            ?: held.values.firstOrNull { it.request.to !in live }
+            ?: held.values.first()
 
     /** The request [id] as held, or null. */
     fun held(id: String): FiresHeld? = held[id]?.view()
