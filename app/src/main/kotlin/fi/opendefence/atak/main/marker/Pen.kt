@@ -18,6 +18,8 @@ import android.widget.TextView
 import com.atakmap.android.drawing.mapItems.DrawingShape
 import com.atakmap.android.maps.MapEvent
 import com.atakmap.android.maps.MapEventDispatcher
+import com.atakmap.android.maps.MapItem
+import com.atakmap.android.maps.MapTouchController
 import com.atakmap.android.maps.MapView
 import com.atakmap.android.toolbar.Tool
 import com.atakmap.android.toolbar.ToolManagerBroadcastReceiver
@@ -32,6 +34,7 @@ import fi.opendefence.atak.main.core.fire.hasNoSize
 import fi.opendefence.atak.main.core.symbol.ScreenPoint
 import fi.opendefence.atak.main.core.symbol.simplify
 import gov.tak.api.engine.map.IMapRendererEnums
+import java.util.SortedSet
 import kotlin.math.hypot
 
 /**
@@ -97,6 +100,13 @@ internal class Pen(
             }
         }
 
+    // While the pen runs no item is ever under the finger, so a stroke that starts over overlapping marks draws, and
+    // ATAK's long press never opens its move list: skipDeconfliction alone does not stop that.
+    private val hits =
+        object : MapTouchController.DeconflictionListener {
+            override fun onConflict(sortedSet: SortedSet<MapItem>) = sortedSet.clear()
+        }
+
     /** Starts the pen. [onDone] gets the finished corners; [onCancel] hears when it ends without them. */
     fun start(
         closed: Boolean,
@@ -145,6 +155,7 @@ internal class Pen(
             }
             // As ATAK's own drawing tools: a tap on overlapping marks is the tool's, not a list to choose a mark from.
             _mapView.mapTouchController.apply {
+                addDeconflictionListener(hits)
                 skipDeconfliction(true)
                 setToolActive(true)
             }
@@ -156,6 +167,7 @@ internal class Pen(
         // ATAK takes the pen's map listeners off once this returns.
         override fun onToolEnd() {
             _mapView.mapTouchController.apply {
+                removeDeconflictionListener(hits)
                 skipDeconfliction(false)
                 setToolActive(false)
             }
@@ -169,6 +181,7 @@ internal class Pen(
     }
 
     private fun clear() {
+        MapView.getMapView()?.mapTouchController?.removeDeconflictionListener(hits)
         val view = overlay ?: return
         overlay = null
         gestures = null

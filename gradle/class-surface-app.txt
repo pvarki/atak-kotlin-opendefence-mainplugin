@@ -684,6 +684,9 @@ com/atakmap/android/maps/MapItem.setRemarks
 com/atakmap/android/maps/MapItem.setTitle
 com/atakmap/android/maps/MapItem.setVisible
 com/atakmap/android/maps/MapTouchController
+com/atakmap/android/maps/MapTouchController$DeconflictionListener
+com/atakmap/android/maps/MapTouchController.addDeconflictionListener
+com/atakmap/android/maps/MapTouchController.removeDeconflictionListener
 com/atakmap/android/maps/MapTouchController.setToolActive
 com/atakmap/android/maps/MapTouchController.skipDeconfliction
 com/atakmap/android/maps/MapView
@@ -1355,6 +1358,8 @@ java/util/Set.iterator
 java/util/Set.remove
 java/util/Set.retainAll
 java/util/Set.size
+java/util/SortedSet
+java/util/SortedSet.clear
 java/util/UUID
 java/util/UUID.randomUUID
 java/util/UUID.toString
