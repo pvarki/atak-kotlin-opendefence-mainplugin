@@ -427,7 +427,7 @@ class ReceivedTest {
     fun `lines stand under the phone's days`() {
         val offset = 3 * 60 * minute // the phone runs 3 h ahead of UTC
         val day = 24 * 60 * minute
-        val midnight = TimelineHours.start(t0, day, offset)
+        val midnight = LocalClock({ offset }, t0, t0).start(t0, day)
         val rows =
             rows(
                 listOf(
@@ -446,7 +446,7 @@ class ReceivedTest {
     fun `lines stand under the day they fell on, across a summer-time change`() {
         val hour = 60 * minute
         val day = 24 * hour
-        val change = TimelineHours.start(t0, day, 0) + 1 * hour // the clock goes from 2 h to 3 h ahead of UTC
+        val change = t0 / day * day + 1 * hour // the clock goes from 2 h to 3 h ahead of UTC
         val clock = LocalClock({ if (it < change) 2 * hour else 3 * hour }, change - 2 * day, change + day)
         val lastNight = change - 1 * hour - 2 * hour // midnight before the change, at 2 h
         val rows =

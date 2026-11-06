@@ -329,27 +329,6 @@ class RequestTest {
     }
 
     @Test
-    fun `follows the lifecycle`() {
-        val sent = SentRequests().apply { sent(request) }
-        assertEquals(RequestState.SENT, sent.stateOf(request.id))
-        assertTrue(sent.apply(answer(request.id, RequestState.RECEIVED)))
-        assertTrue(sent.apply(answer(request.id, RequestState.ACCEPTED)))
-        assertTrue(sent.apply(answer(request.id, RequestState.DONE)))
-        assertEquals(RequestState.DONE, sent.stateOf(request.id))
-    }
-
-    @Test
-    fun `drops answers to unknown requests and illegal moves`() {
-        val sent = SentRequests().apply { sent(request) }
-        assertFalse(sent.apply(answer("someone-elses", RequestState.ACCEPTED)))
-        assertNull(sent.stateOf("someone-elses"))
-        assertFalse(sent.apply(answer(request.id, RequestState.DONE)), "done before accepted")
-        assertTrue(sent.apply(answer(request.id, RequestState.REJECTED)))
-        assertFalse(sent.apply(answer(request.id, RequestState.ACCEPTED)), "rejected is final")
-        assertEquals(RequestState.REJECTED, sent.stateOf(request.id))
-    }
-
-    @Test
     fun `every move the lifecycle allows`() {
         val allowed =
             RequestState.entries.flatMap { from -> RequestState.entries.filter(from::canMoveTo).map { from to it } }.toSet()

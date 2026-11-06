@@ -111,28 +111,6 @@ data class Answer(
     }
 }
 
-/**
- * The requests this device sent, and where each stands. An answer counts only if it matches a request we sent and is
- * a legal next state; anything else is dropped. Answers are not signed, so an answer proves nothing about who sent it.
- */
-class SentRequests {
-    private val states = mutableMapOf<String, RequestState>()
-
-    fun sent(request: Request) {
-        states[request.id] = RequestState.SENT
-    }
-
-    fun stateOf(requestId: String): RequestState? = states[requestId]
-
-    /** Applies the answer and returns true, or returns false and changes nothing. */
-    fun apply(answer: Answer): Boolean {
-        val current = states[answer.requestId] ?: return false
-        if (!current.canMoveTo(answer.state)) return false
-        states[answer.requestId] = answer.state
-        return true
-    }
-}
-
 private val UID = Regex("[A-Za-z0-9._:-]{1,64}")
 private val COT_TYPE = Regex("[A-Za-z0-9._-]{1,64}")
 
