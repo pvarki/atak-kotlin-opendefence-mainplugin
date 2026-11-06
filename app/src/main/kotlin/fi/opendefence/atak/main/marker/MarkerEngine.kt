@@ -33,6 +33,7 @@ import com.atakmap.coremap.maps.time.CoordinatedTime
 import com.atakmap.map.elevation.ElevationManager
 import com.atakmap.map.elevation.ElevationSource
 import com.atakmap.math.PointD
+import fi.opendefence.atak.main.Failures
 import fi.opendefence.atak.main.R
 import fi.opendefence.atak.main.config.Settings
 import fi.opendefence.atak.main.core.PluginLog
@@ -147,6 +148,9 @@ internal class MarkerEngine(
     val timings = Timings({ SystemClock.elapsedRealtime() }, log::info)
 
     private var settings: Settings? = null
+
+    /** What fails at the top of a background thread of the marker tools, counted for the AUDIT log by kind. */
+    val failures = Failures(log)
 
     /** Told of each mark, line, area and route the user places, once it is on this map. */
     var onPlaced: ((Placing) -> Unit)? = null
@@ -296,17 +300,30 @@ internal class MarkerEngine(
      */
     fun republish(uid: String) {
         val map = MapView.getMapView() ?: return
-        val later =
+        later {
+            val item = find(uid) ?: return@later
+            item.setMetaBoolean(SILENT_PUBLISH, true)
+            item.persist(map.mapEventDispatcher, null, MarkerEngine::class.java)
+            item.removeMetaData(SILENT_PUBLISH)
+            log.info("mark re-published")
+        }
+    }
+
+    // The work posted to the map's thread that has not run yet: [stop] takes it off the queue, so none runs after.
+    private val posted = HashSet<Runnable>()
+
+    /** Runs [work] once on the map's thread, soon, unless the engine stops first. */
+    fun later(work: () -> Unit) {
+        val map = MapView.getMapView() ?: return
+        val job =
             object : Runnable {
                 override fun run() {
-                    val item = find(uid) ?: return
-                    item.setMetaBoolean(SILENT_PUBLISH, true)
-                    item.persist(map.mapEventDispatcher, null, MarkerEngine::class.java)
-                    item.removeMetaData(SILENT_PUBLISH)
-                    log.info("mark re-published")
+                    posted.remove(this)
+                    work()
                 }
             }
-        map.post(later)
+        posted.add(job)
+        map.post(job)
     }
 
     /**
@@ -474,8 +491,11 @@ internal class MarkerEngine(
 
     /** Takes ODMain's sight and dock off the map, as Hide sight does: nothing of a stopped plugin stays on it. */
     fun stop() {
+        MapView.getMapView()?.let { map -> posted.forEach { map.removeCallbacks(it) } }
+        posted.clear()
         hideViewsheds()
         dock.stop()
+        failures.stop()
     }
 
     private fun hideViewsheds() {

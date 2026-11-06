@@ -187,6 +187,7 @@ internal class TimelineSheets(
     }
 
     fun stop() {
+        MapView.getMapView()?.removeCallbacks(tick)
         markSheet.stop()
         info?.dismiss()
         sheet?.dismiss()
@@ -226,6 +227,7 @@ internal class TimelineSheets(
                 alone = true,
             ) {
                 if (sheet === dialog) {
+                    MapView.getMapView()?.removeCallbacks(tick)
                     sheet = null
                     this.body = null
                     chart = null

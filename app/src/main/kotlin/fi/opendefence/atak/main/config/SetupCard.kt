@@ -20,6 +20,15 @@ internal class SetupCard(
     private val settings: Settings,
     private val picked: () -> Unit,
 ) {
+    // The cards' timers still waiting, taken off the queue at [stop].
+    private val pending = HashSet<Runnable>()
+
+    /** Takes the timers off the queue: none runs after this. */
+    fun stop() {
+        MapView.getMapView()?.let { map -> pending.forEach { map.removeCallbacks(it) } }
+        pending.clear()
+    }
+
     fun show(card: Card) {
         val dock = engine.dock
         lateinit var view: View
@@ -45,8 +54,12 @@ internal class SetupCard(
         dock.show(MapDock.Slot.CARD, view)
         val gone =
             object : Runnable {
-                override fun run() = dock.clear(MapDock.Slot.CARD, view)
+                override fun run() {
+                    pending.remove(this)
+                    dock.clear(MapDock.Slot.CARD, view)
+                }
             }
+        pending.add(gone)
         MapView.getMapView()?.postDelayed(gone, if (card is Card.UnitGone) GONE_MS else NOTICE_MS)
     }
 

@@ -1,7 +1,6 @@
 package fi.opendefence.atak.main.send
 
 import android.content.Context
-import com.atakmap.android.maps.MapView
 import com.atakmap.android.maps.PointMapItem
 import com.atakmap.coremap.maps.coords.GeoPoint
 import fi.opendefence.atak.main.R
@@ -118,13 +117,7 @@ internal class MarkEdit(
     // Sent only to role phones, never to a feed: the change goes to the phones recorded, once the map holds it.
     private fun resend(uid: String) {
         val sent = mine[uid]?.takeIf { it.feed == null }?.roles ?: return
-        val later =
-            object : Runnable {
-                override fun run() {
-                    engine.sendTo(uid, sent.uids.toList(), sent.roles)
-                }
-            }
-        MapView.getMapView()?.post(later)
+        engine.later { engine.sendTo(uid, sent.uids.toList(), sent.roles) }
     }
 
     // In a feed, Data Sync re-publishes my mark there and it waits for TAK's notice; false when it is only here.

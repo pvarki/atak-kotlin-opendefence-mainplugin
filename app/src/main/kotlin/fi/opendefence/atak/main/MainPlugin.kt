@@ -108,6 +108,7 @@ class MainPlugin(
     private var inbox: InboxTool? = null
     private var work: ServerWork? = null
     private var sync: SetupSync? = null
+    private var setupCard: SetupCard? = null
     private var reader: FeedReader? = null
     private var bar: ThumbBar? = null
     private var barButtons: BarRegistry? = null
@@ -182,7 +183,7 @@ class MainPlugin(
         val calls = TakServerCalls(bound, work, log)
         val sync = SetupSync(calls, work, setups, settings, log).also { this.sync = it }
         // A new setup in use says so on the map, and asks for My unit again when it is no longer in it.
-        val arrival = SetupCard(context, engine, settings) { watcher?.refresh() }
+        val arrival = SetupCard(context, engine, settings) { watcher?.refresh() }.also { setupCard = it }
         sync.arrived = { arrival.show(it) }
         val admin = AdminCheck(log, calls, work)
         val publisher = Publisher(context, engine.look, calls, work, bound, sync, settings, admin, log)
@@ -472,6 +473,8 @@ class MainPlugin(
         menu = null
         sync?.stop()
         sync = null
+        setupCard?.stop()
+        setupCard = null
         reader?.stop()
         reader = null
         feeds?.stop()

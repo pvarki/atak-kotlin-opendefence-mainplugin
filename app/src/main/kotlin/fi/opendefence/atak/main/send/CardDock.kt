@@ -103,6 +103,9 @@ internal class CardDock(
             override fun run() = render()
         }
 
+    // The lines on the dock still waiting to go, taken off the queue at [stop].
+    private val notices = HashSet<Runnable>()
+
     private val radialMenu =
         object : MapMenuEventListener {
             override fun onShowMenu(item: MapItem?): Boolean {
@@ -129,7 +132,9 @@ internal class CardDock(
         MapView.getMapView()?.apply {
             removeCallbacks(tick)
             removeCallbacks(redraw)
+            notices.forEach { removeCallbacks(it) }
         }
+        notices.clear()
         forget()
         dock.clear(MapDock.Slot.MARK)
     }
@@ -489,8 +494,12 @@ internal class CardDock(
         dock.show(MapDock.Slot.CARD, view, wide = true)
         val gone =
             object : Runnable {
-                override fun run() = dock.clear(MapDock.Slot.CARD, view)
+                override fun run() {
+                    notices.remove(this)
+                    dock.clear(MapDock.Slot.CARD, view)
+                }
             }
+        notices.add(gone)
         MapView.getMapView()?.postDelayed(gone, NOTICE_MS)
     }
 

@@ -184,29 +184,41 @@ internal class FireEditor(
 
         private fun area() = FiringArea(ordered, left, right, range)
 
-        // What can be seen all round, out to ODMain's sight, from the point or along the line.
+        // What can be seen all round, out to ODMain's sight, from the point or along the line. A thread of ODMain's own:
+        // what its work throws is counted and answered as no data, never rethrown, as that would end ATAK.
         private fun work() {
-            val whole = FiringArea(points, 0.0, 0.0)
-            val g = Grid.around(whole)
-            val terrain = Terrain(g, engine.heights(g, plane))
-            val from = lookouts(points, g.cell * LOOKOUT_CELLS)
-            val s = visible(terrain, from)
-            // As visible() has it: a lookout without ground under it sees nothing, whatever data there is around it.
-            val known = from.any { !terrain.height(it).isNaN() }
-            post(
-                object : Runnable {
-                    override fun run() {
-                        if (layer !== this@Layer) return
-                        grid = g
-                        seen = s
-                        TextContainer.getInstance().displayPrompt(
-                            context.getString(if (known) R.string.fire_prompt else R.string.fire_no_data),
-                        )
-                        cut()
-                        if (waiting) done()
-                    }
-                },
-            )
+            try {
+                val whole = FiringArea(points, 0.0, 0.0)
+                val g = Grid.around(whole)
+                val terrain = Terrain(g, engine.heights(g, plane))
+                val from = lookouts(points, g.cell * LOOKOUT_CELLS)
+                val s = visible(terrain, from)
+                // As visible() has it: a lookout without ground under it sees nothing, whatever data there is around it.
+                val known = from.any { !terrain.height(it).isNaN() }
+                post(
+                    object : Runnable {
+                        override fun run() {
+                            if (layer !== this@Layer) return
+                            grid = g
+                            seen = s
+                            TextContainer.getInstance().displayPrompt(
+                                context.getString(if (known) R.string.fire_prompt else R.string.fire_no_data),
+                            )
+                            cut()
+                            if (waiting) done()
+                        }
+                    },
+                )
+            } catch (_: RuntimeException) {
+                engine.failures.note("in the firing area's sight thread")
+                post(
+                    object : Runnable {
+                        override fun run() {
+                            if (layer === this@Layer) TextContainer.getInstance().displayPrompt(context.getString(R.string.fire_no_data))
+                        }
+                    },
+                )
+            }
         }
 
         // The seen ground cut to the area as it is now, off the main thread, so letting go never stalls the map.
@@ -218,16 +230,21 @@ internal class FireEditor(
             Thread(
                 object : Runnable {
                     override fun run() {
-                        val cut = seenIn(g, s, outline)
-                        post(
-                            object : Runnable {
-                                override fun run() {
-                                    if (layer !== this@Layer || asked != cuts) return
-                                    rings = cut
-                                    invalidate()
-                                }
-                            },
-                        )
+                        // A thread of ODMain's own: what its work throws is counted, never rethrown, as that would end ATAK.
+                        try {
+                            val cut = seenIn(g, s, outline)
+                            post(
+                                object : Runnable {
+                                    override fun run() {
+                                        if (layer !== this@Layer || asked != cuts) return
+                                        rings = cut
+                                        invalidate()
+                                    }
+                                },
+                            )
+                        } catch (_: RuntimeException) {
+                            engine.failures.note("in the firing area's cut thread")
+                        }
                     }
                 },
                 "odmain-cut",
