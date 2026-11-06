@@ -195,6 +195,7 @@ class Inbox(
                 }
 
                 !stale && !destroyed && report.band.closerThan(old.band) && news(report.band, held.readIn) -> {
+                    read.forget(old.key) // unread again after a restart too
                     put(held.copy(report = report.copy(unread = true, since = at.now), seq = ++seq, readIn = null))
                     changes[old.key] = Change.ESCALATED
                 }
