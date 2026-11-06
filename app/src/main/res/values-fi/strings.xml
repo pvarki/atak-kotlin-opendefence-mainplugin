@@ -490,6 +490,10 @@
         <item quantity="one">%1$d vihollinen lähelläsi tai yksikkösi alueella</item>
         <item quantity="other">%1$d vihollista lähelläsi tai yksikkösi alueella</item>
     </plurals>
+    <plurals name="inbox_requests_for_you">
+        <item quantity="one">%1$d pyyntö sinulle</item>
+        <item quantity="other">%1$d pyyntöä sinulle</item>
+    </plurals>
     <string name="menu_near">Vihollinen lähelläni</string>
     <string name="menu_timeline">Aikajanan historia</string>
     <string name="history_24h">24 h</string>

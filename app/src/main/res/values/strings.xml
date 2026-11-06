@@ -500,6 +500,10 @@
         <item quantity="one">%1$d enemy near you or in your unit\'s area</item>
         <item quantity="other">%1$d enemy near you or in your unit\'s area</item>
     </plurals>
+    <plurals name="inbox_requests_for_you">
+        <item quantity="one">%1$d request for you</item>
+        <item quantity="other">%1$d requests for you</item>
+    </plurals>
     <string name="menu_near">Enemy near me</string>
     <!-- How far back Timelines reach and read feed history, per phone: three segments. -->
     <string name="menu_timeline">Timeline history</string>
