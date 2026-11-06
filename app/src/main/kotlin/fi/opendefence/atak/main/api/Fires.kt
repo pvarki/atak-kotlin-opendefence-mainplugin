@@ -46,7 +46,7 @@ import fi.opendefence.atak.main.send.FireRequests
  * device asked was asked of the answer it holds (`FIRES_ANSWER`). A plugin's choices, its line and its
  * words go nowhere but into the sheet and the answer. Counts only at AUDIT: never a token, an id, a uid, a name, a line, a
  * value or a position. On the map's thread, but for [requestArrived] and [answerArrived], which the CoT detail handler
- * calls off it.
+ * calls off it. After [stop] nothing posted runs, and nothing more is posted.
  */
 internal class Fires(
     private val registry: FiresRegistry,
@@ -78,6 +78,11 @@ internal class Fires(
     private val facts = LinkedHashMap<String, Facts>()
     private val waits = FormWaits(registry)
     private var answered = 0
+
+    // The work posted to the map's thread that has not run yet: [stop] takes it off the queue. [stopped] is set and read
+    // under its lock, so nothing is added once stop took the list.
+    private val pending = HashSet<Runnable>()
+    private var stopped = false
 
     /**
      * Takes a plugin's FIRES_OFFER; a plugin that is new here, or offers with a new key, is sent every request held that
@@ -121,6 +126,7 @@ internal class Fires(
         area: Boolean,
         answer: (FiresForm?) -> Unit,
     ) {
+        if (synchronized(pending) { stopped }) return answer(null)
         val offer = registry.providers.firstOrNull { it.provider == provider }
         val call = offer?.let { registry.beginForm(provider, newToken()) }
         if (offer == null || call == null) return answer(null)
@@ -139,12 +145,7 @@ internal class Fires(
             return answer(null)
         }
         broadcast(FiresApi.FORM, extras)
-        map.postDelayed(
-            object : Runnable {
-                override fun run() = waits.expire(call.id)
-            },
-            FiresRegistry.FORM_MS,
-        )
+        later(map, FiresRegistry.FORM_MS) { waits.expire(call.id) }
     }
 
     /** A plugin's form result: handed to whoever asked, if the registry takes it, once and within 500 ms; a forged one leaves the ask open. */
@@ -360,11 +361,45 @@ internal class Fires(
     }
 
     private fun onMap(block: () -> Unit) {
-        MapView.getMapView()?.post(
+        MapView.getMapView()?.let { later(it, 0, block) }
+    }
+
+    // Runs [block] on [map]'s thread after [delayMs], unless [stop] came first; callable from any thread.
+    private fun later(
+        map: MapView,
+        delayMs: Long,
+        block: () -> Unit,
+    ) {
+        val job =
             object : Runnable {
-                override fun run() = block()
-            },
-        )
+                override fun run() {
+                    val live =
+                        synchronized(pending) {
+                            pending.remove(this)
+                            !stopped
+                        }
+                    if (live) block()
+                }
+            }
+        synchronized(pending) {
+            if (stopped) return
+            pending.add(job)
+            map.postDelayed(job, delayMs)
+        }
+    }
+
+    /**
+     * Ends the fires API: the requests and answers posted to the map's thread and the form expiries still waiting are
+     * taken off its queue and never run, and nothing more is posted. A request that was held stays held.
+     */
+    fun stop() {
+        val waiting =
+            synchronized(pending) {
+                stopped = true
+                pending.toList().also { pending.clear() }
+            }
+        val map = MapView.getMapView() ?: return
+        waiting.forEach { map.removeCallbacks(it) }
     }
 
     private companion object {

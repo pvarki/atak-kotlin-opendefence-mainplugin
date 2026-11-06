@@ -442,6 +442,7 @@ class MainPlugin(
         detailHandler.onAnswer = null
         fires?.onOwn = null
         fires?.requests = null
+        fires?.stop()
         fires = null
         carriers?.stop()
         carriers = null
