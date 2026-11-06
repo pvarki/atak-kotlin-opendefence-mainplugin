@@ -126,3 +126,18 @@
     </MissionChanges>
   </mission>
 </detail>
+
+## a callsign of 65 characters, left out
+<detail>
+  <mission type="CHANGE" tool="public" name="OBS"><MissionChanges><MissionChange><contentUid>odmain-1</contentUid><type>ADD_CONTENT</type><details callsign="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"/></MissionChange></MissionChanges></mission>
+</detail>
+
+## a bidi override in the callsign, left out
+<detail>
+  <mission type="CHANGE" tool="public" name="OBS"><MissionChanges><MissionChange><contentUid>odmain-1</contentUid><type>ADD_CONTENT</type><details callsign="T-72&#x202E;"/></MissionChange></MissionChanges></mission>
+</detail>
+
+## a malformed item type, left out
+<detail>
+  <mission type="CHANGE" tool="public" name="OBS"><MissionChanges><MissionChange><contentUid>odmain-1</contentUid><type>ADD_CONTENT</type><details type="a h G"/></MissionChange></MissionChanges></mission>
+</detail>
