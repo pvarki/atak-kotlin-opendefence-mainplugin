@@ -100,12 +100,14 @@ internal class FeedRows(
 
     /**
      * FOR YOU's rows about my marks, newest first: changed or removed in a feed by someone else, or removed here only
-     * with the role phones still holding it, which offers Remove from HQ too ([InboxText.removeChip]).
+     * with the role phones still holding it, which offers Remove from HQ too ([InboxText.removeChip]), its tap through
+     * [guard].
      */
     fun mine(
         list: LinearLayout,
         now: Long,
         tap: (String) -> Unit,
+        guard: (() -> Unit) -> () -> Unit,
         removeFromRoles: ((String) -> Boolean)?,
     ) {
         for (notice in watcher.feeds.mine()) {
@@ -115,7 +117,7 @@ internal class FeedRows(
             notes.add(notice.uid to item)
             list.addView(item.view, look.rowParams())
             if (notice.unread) reader.track(notice.uid, item.view)
-            text.removeChip(notice, removeFromRoles)?.let { list.addView(it, look.rowParams()) }
+            text.removeChip(notice, removeFromRoles, guard)?.let { list.addView(it, look.rowParams()) }
         }
     }
 

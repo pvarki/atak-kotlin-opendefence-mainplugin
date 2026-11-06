@@ -475,7 +475,7 @@ internal class InboxSheet(
         now: Long,
     ) {
         list.addView(look.heading(text.heading(Section.FOR_YOU, radius, null)), look.rowParams())
-        feedRows.mine(list, now, ::tap, removeFromRoles)
+        feedRows.mine(list, now, ::tap, ::guard, removeFromRoles)
     }
 
     // 'Older reports (n)', which opens in place.
@@ -566,6 +566,12 @@ internal class InboxSheet(
         section: Section,
         orbat: Orbat,
     ): String? = sectors[key]?.takeIf { section == Section.AREA }?.let { orbat.unit(it)?.designation }
+
+    // [action], unless the list was just rebuilt under the finger: a tap meant for the old list is not for this one.
+    private fun guard(action: () -> Unit): () -> Unit =
+        {
+            if (SystemClock.uptimeMillis() >= guardUntil) action()
+        }
 
     private fun tap(key: String) {
         if (SystemClock.uptimeMillis() < guardUntil) return

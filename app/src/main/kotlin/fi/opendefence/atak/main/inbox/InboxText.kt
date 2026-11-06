@@ -666,7 +666,7 @@ internal class InboxText(
     fun removeChip(
         n: MineNotice,
         remove: ((String) -> Boolean)?,
-        guard: (() -> Unit) -> () -> Unit = { it },
+        guard: (() -> Unit) -> () -> Unit,
     ): View? {
         val roles = n.roles.joinToString(", ")
         if (n.kind != MineKind.REMOVED_HERE_ONLY || remove == null || roles.isEmpty()) return null
