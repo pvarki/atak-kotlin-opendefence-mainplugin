@@ -53,10 +53,11 @@ internal sealed interface Asked {
 /**
  * Request fires (`contract/README.md`): a request to one fires plugin, for a point mark, anyone's, or a drawn area that the
  * plugin takes, with the values chosen in its sheet, as an event of its own, never the mark or the area. It goes on this map,
- * so Data Sync can read it, then to the feed [FireRequest.FEED], and with it the mark or area when this device placed it. One
- * made is this device's own ([OwnRequests]) and goes to the plugin it names ([Fires.deliver]) like one that arrives. ODMain's
- * Request sheet asks through [ask], after asking the plugin for what the sheet shows through [form]. Counts only at AUDIT:
- * never a token, an id, a uid, a name, a value or a position. On the map's thread.
+ * so Data Sync can read it, then to the feed [FireRequest.FEED], and with it the mark or area when this device placed it and
+ * may send it there ([Sends.toFeed]; not one already in another feed). One made is this device's own ([OwnRequests]) and
+ * goes to the plugin it names ([Fires.deliver]) like one that arrives. ODMain's Request sheet asks through [ask], after
+ * asking the plugin for what the sheet shows through [form]. Counts only at AUDIT: never a token, an id, a uid, a name, a
+ * value or a position. On the map's thread.
  */
 internal class FireRequests(
     private val engine: MarkerEngine,
@@ -68,6 +69,8 @@ internal class FireRequests(
     private val handoffs: Handoffs,
     /** My marks: the mark or area one of them is, goes to the feed with the request. */
     private val mine: Mine,
+    /** Where my marks go: the mark or area that goes with a request goes as Send to… sends it. */
+    private val sends: Sends,
 ) {
     private var asked = 0
 
@@ -81,7 +84,12 @@ internal class FireRequests(
     fun label(offer: FiresOffer): String = fires.label(offer)
 
     /** The one feed [FireRequest.FEED] Data Sync lets this user write, as now; null with none, or two of that name. */
-    fun feed(): Feed? = DataSyncFeeds.writable().firstOrNull { it.name == FireRequest.FEED }
+    fun feed(): Feed? = named().singleOrNull()
+
+    /** Whether Data Sync lets this user write two feeds named [FireRequest.FEED], on two servers: [feed] is null then. */
+    fun twoFeeds(): Boolean = named().size > 1
+
+    private fun named(): List<Feed> = DataSyncFeeds.writable().filter { it.name == FireRequest.FEED }
 
     /**
      * Asks the plugin [provider] what its sheet shows for the item [uid] ([Fires.form]): [answer] gets it within 500 ms, or
@@ -103,10 +111,11 @@ internal class FireRequests(
      * Asks the plugin [provider] for the mark or area [uid] with the [values] chosen in its sheet, in the order of its
      * choices, and their [labels], and sends the request to the feed: [Asked.Sent] only once the request is on this map and
      * has gone to Data Sync, and the plugin it names has it. The request's point is the mark's, or the centre of the area's
-     * bounds. When [uid] is a mark or an area this device placed, it goes to the feed with the request; someone else's never
-     * does. [Asked.Refused] with [Asked.Why.ITEM] when [uid] is not an item that may be asked about, [Asked.Why.PLUGIN] when no
-     * live plugin [provider] takes it now, or [Asked.Why.FEED] when the feed is not writable now (nothing made) or the
-     * request did not reach the map (nothing sent).
+     * bounds. When [uid] is a mark or an area this device placed, it goes to the feed with the request, as Send to… sends
+     * it, unless it is already in another feed; someone else's never does. [Asked.Refused] with [Asked.Why.ITEM] when [uid]
+     * is not an item that may be asked about, [Asked.Why.PLUGIN] when no live plugin [provider] takes it now, or
+     * [Asked.Why.FEED] when the feed is not writable now, or there are two of that name (nothing made), or the request did
+     * not reach the map (nothing sent).
      */
     fun ask(
         uid: String,
@@ -167,8 +176,10 @@ internal class FireRequests(
             return Asked.Refused(Asked.Why.FEED)
         }
         quiet(made)
+        DataSyncFeeds.send(feed, listOf(requestUid))
         // What is asked about goes along when this device placed it, so every phone on the feed has it; never someone else's.
-        DataSyncFeeds.send(feed, if (read.uid in mine) listOf(requestUid, read.uid) else listOf(requestUid))
+        // As Send to… sends it, so Mine records it and a mark already in another feed stays there: the request goes without.
+        if (read.uid in mine) sends.toFeed(listOf(read.uid), feed, remember = false)
         settings.setLastFires(offer.provider)
         fires.deliver(request, Fires.Facts(MapView.getMapView()?.deviceCallsign, MapView.getDeviceUid(), request.unit, lat, lon))
         fires.asked(request.id)

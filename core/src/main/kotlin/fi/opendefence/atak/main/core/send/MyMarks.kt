@@ -104,6 +104,19 @@ class MyMarks(
     }
 
     /**
+     * The send [sentToRoles] recorded for [uid] never went out: its phones are [before] again, what they were. False for
+     * a mark that is not mine, or has left for a feed.
+     */
+    fun unsentToRoles(
+        uid: String,
+        before: RoleSend?,
+    ): Boolean {
+        val mark = marks[uid]?.takeIf { it.canSendToRoles } ?: return false
+        put(mark.copy(roles = before))
+        return true
+    }
+
+    /**
      * The provider reported `sent` on [call], its key checked: a HAND TO call hands the mark on, and in a feed it stays
      * as it is. A Send to… row's call, e.g. To Element, only shared it, so the mark and its label stay as they are.
      * False then, and once it is removed.

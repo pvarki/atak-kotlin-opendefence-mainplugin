@@ -135,12 +135,14 @@ internal class Sends(
     /**
      * Hands my marks [uids] still on this map to Data Sync for [feed], if Data Sync still lists it as writable: those
      * never in a feed with one SEND_TO_MISSION, a set as one; an ORBAT unit moved here while in [feed] is re-published
-     * there by persist. Each waits for TAK's notice. How many went; the field timings hear those that went [via].
+     * there by persist. Each waits for TAK's notice. How many went; the field timings hear those that went [via]. The
+     * feed becomes the usual one for their identity unless [remember] is off: a request for fires is no choice of a feed.
      */
     fun toFeed(
         uids: List<String>,
         feed: Feed,
         via: Via? = null,
+        remember: Boolean = true,
     ): Int {
         if (feed !in DataSyncFeeds.writable()) return 0
         val marks = uids.mapNotNull { mine[it] }.filter { engine.find(it.uid) != null }
@@ -151,7 +153,7 @@ internal class Sends(
         val now = System.currentTimeMillis()
         val sent = (fresh + update).filter { mark -> mine.change { it.sending(mark.uid, feed, now, if (mark in fresh) fresh.size else 1) } }
         val target = Target.of(TargetKind.FEED, feed.name)
-        if (target != null) sent.firstOrNull()?.let { used(it.identity, Used(target, feed.contactUid)) }
+        if (remember && target != null) sent.firstOrNull()?.let { used(it.identity, Used(target, feed.contactUid)) }
         if (sent.isNotEmpty()) log.info("sent ${sent.size} marks to a feed")
         via?.let { engine.timings.sent(sent.map(MyMark::uid), it) }
         return sent.size
@@ -159,8 +161,9 @@ internal class Sends(
 
     /**
      * Sends my marks [uids] to the phones holding [role] that are online now, at most [Roles.MAX_RECIPIENTS] per mark
-     * with those it went to before: each is recorded before it goes, so a later Undo reaches every one. Each copy names
-     * every role the mark went to. How many went; the field timings hear those that went [via].
+     * with those it went to before: each is recorded before it goes, so a later Undo reaches every one, and the record
+     * is taken back when it then does not go, the role not becoming the usual one. Each copy names every role the mark
+     * went to. How many went; the field timings hear those that went [via].
      */
     fun toRole(
         uids: List<String>,
@@ -173,11 +176,16 @@ internal class Sends(
         val now = System.currentTimeMillis()
         val sent = mutableListOf<String>()
         for (mark in uids.mapNotNull { mine[it] }.filter { it.canSendToRoles && engine.find(it.uid) != null }) {
-            val to = Roles.recipients(phones, mark.roles?.uids.orEmpty())
+            val before = mine[mark.uid]?.roles
+            val to = Roles.recipients(phones, before?.uids.orEmpty())
             if (to.isEmpty() || !mine.change { it.sentToRoles(mark.uid, listOf(role), to, now) }) continue
             val roles = mine[mark.uid]?.roles?.roles ?: continue
-            if (engine.sendTo(mark.uid, to, roles)) sent += mark.uid
-            used(mark.identity, Used(Target(TargetKind.ROLE, role)))
+            if (engine.sendTo(mark.uid, to, roles)) {
+                sent += mark.uid
+                used(mark.identity, Used(Target(TargetKind.ROLE, role)))
+            } else {
+                mine.change { it.unsentToRoles(mark.uid, before) } // nothing went: the record is taken back
+            }
         }
         if (sent.isNotEmpty()) log.info("sent ${sent.size} marks to a role")
         engine.timings.sent(sent, via)

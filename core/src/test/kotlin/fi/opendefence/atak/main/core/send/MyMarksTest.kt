@@ -180,6 +180,24 @@ class MyMarksTest {
     }
 
     @Test
+    fun `a role send that never went out is taken back to what was recorded before`() {
+        place()
+        assertNull(marks["odmain-1"]!!.roles)
+        assertTrue(marks.sentToRoles("odmain-1", listOf("HQ"), listOf("ANDROID-1"), t0))
+        assertTrue(marks.unsentToRoles("odmain-1", null), "the first send did not go")
+        assertNull(marks["odmain-1"]!!.roles)
+        assertTrue(marks.sentToRoles("odmain-1", listOf("HQ"), listOf("ANDROID-1"), t0))
+        val before = marks["odmain-1"]!!.roles
+        assertTrue(marks.sentToRoles("odmain-1", listOf("Team Lead"), listOf("ANDROID-2"), t0 + 1))
+        assertTrue(marks.unsentToRoles("odmain-1", before), "a later one did not")
+        assertEquals(RoleSend(listOf("HQ"), setOf("ANDROID-1"), t0), marks["odmain-1"]!!.roles)
+        assertFalse(marks.unsentToRoles("nobody", null))
+        marks.sending("odmain-1", obs, t0)
+        assertFalse(marks.unsentToRoles("odmain-1", null), "in a feed now: its phones stay recorded for Undo")
+        assertEquals(RoleSend(listOf("HQ"), setOf("ANDROID-1"), t0), marks["odmain-1"]!!.roles)
+    }
+
+    @Test
     fun `Put back after a role Undo comes back sent to no role`() {
         place()
         marks.sentToRoles("odmain-1", listOf("HQ"), listOf("ANDROID-1", "ANDROID-2"), t0)

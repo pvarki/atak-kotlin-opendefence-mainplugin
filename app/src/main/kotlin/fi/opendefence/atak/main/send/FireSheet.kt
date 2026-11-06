@@ -30,7 +30,8 @@ import fi.opendefence.atak.main.marker.MarkerEngine
  * without one), or the plugin's reason in Send's place when it turns Send off. ODMain adds no choice of its own.
  * Opening the sheet and each change of the switch ask the chosen plugin ([FireRequests.form]); an answer to an older
  * call is ignored, and none in 500 ms reads "No answer" with Send off. Without a writable feed FIRES the sheet says so
- * and Send is off. Send makes the request for the chosen plugin with the values chosen ([FireRequests.ask]).
+ * and Send is off, and with two of that name on two servers it says that, in Send to…'s words. Send makes the request for
+ * the chosen plugin with the values chosen ([FireRequests.ask]).
  */
 internal class FireSheet(
     private val context: Context,
@@ -62,6 +63,8 @@ internal class FireSheet(
         val takers = requests.takers(item)
         if (takers.isEmpty()) return
         val none = requests.feed() == null
+        // With none, whether that is two servers with a feed of the name, as Send to… says it.
+        val two = none && requests.twoFeeds()
         val segments = takers.map { requests.label(it) to Look.LIGHT }
         val first = provider?.takeIf { wanted -> takers.any { it.provider == wanted } } ?: settings.lastFires()
         var chosen = takers.indexOfFirst { it.provider == first }.coerceAtLeast(0)
@@ -171,14 +174,14 @@ internal class FireSheet(
                 }
             explain.text =
                 when {
-                    none -> context.getString(R.string.fires_no_feed)
+                    none -> noFeed(two)
 
                     // Why a Send did nothing, in the words the sheet already has.
                     failed == Asked.Why.ITEM -> context.getString(R.string.mark_gone)
 
                     failed == Asked.Why.PLUGIN -> context.getString(R.string.fires_no_answer)
 
-                    failed == Asked.Why.FEED -> context.getString(R.string.fires_no_feed)
+                    failed == Asked.Why.FEED -> noFeed(requests.twoFeeds())
 
                     // What Send waits for when nothing else says.
                     pick != null -> pick
@@ -219,6 +222,10 @@ internal class FireSheet(
         sheet = look.sheet(body, WIDTH_DP, context.getString(R.string.fires_title, titleOf(item.title)), onClose = { closed = true })
         load()
     }
+
+    // What the sheet says of the feed: two servers have one named FIRES, as Send to… says it, or nobody has.
+    private fun noFeed(two: Boolean): String =
+        if (two) context.getString(R.string.send_two_feeds, FireRequest.FEED) else context.getString(R.string.fires_no_feed)
 
     /**
      * A sheet over the Request sheet with every option of [choice] as a chip, the one at [chosen] outlined in the accent
