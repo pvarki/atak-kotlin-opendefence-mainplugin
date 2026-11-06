@@ -341,9 +341,12 @@ internal class MarkerPopup(
         }
         side.addView(middle, look.rowParams())
 
-        val status = if (kind.catalogue != null) graphicStatus else symbol.status
-        val states = Status.entries.map { labels.status(it) to Look.LIGHT }
-        side.addView(look.segmented(states, Status.entries.indexOf(status)) { setStatus(Status.entries[it]) }, look.rowParams())
+        // A graphic with no symbol has nowhere to keep a state: a plain line, a fighting position, a route.
+        if (kind.catalogue == null || graphic.symbol(symbol.identity) != null) {
+            val status = if (kind.catalogue != null) graphicStatus else symbol.status
+            val states = Status.entries.map { labels.status(it) to Look.LIGHT }
+            side.addView(look.segmented(states, Status.entries.indexOf(status)) { setStatus(Status.entries[it]) }, look.rowParams())
+        }
         // Wide, what the mark is doing, or whose it is, and where it is go left, under its description, so the columns end
         // about level. Our own mark's unit and owner take the slot a contact's activity has, as tall, so a side change
         // never resizes the popup.
@@ -418,11 +421,14 @@ internal class MarkerPopup(
         (nameRow.parent as? ViewGroup)?.removeView(nameRow)
         rows.addView(nameRow, look.rowParams())
         rows.addView(descriptionRow(context, look, dtg, remarks, ::describe), look.rowParams())
-        val states = Status.entries.map { labels.status(it) to Look.LIGHT }
-        side.addView(
-            look.segmented(states, Status.entries.indexOf(graphicStatus)) { set { graphicStatus = Status.entries[it] } },
-            look.rowParams(),
-        )
+        // Only an item with an APP-6D code has a state to change: Save writes it into that code.
+        if (edit.fill.status != null) {
+            val states = Status.entries.map { labels.status(it) to Look.LIGHT }
+            side.addView(
+                look.segmented(states, Status.entries.indexOf(graphicStatus)) { set { graphicStatus = Status.entries[it] } },
+                look.rowParams(),
+            )
+        }
         val buttons =
             listOf(
                 look.cancel(::cancel),
