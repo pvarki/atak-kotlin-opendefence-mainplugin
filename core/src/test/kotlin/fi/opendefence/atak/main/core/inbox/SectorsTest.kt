@@ -57,6 +57,31 @@ class SectorsTest : InboxFixture() {
     }
 
     @Test
+    fun `a mark or an area far off is passed over, a near one is not`() {
+        areas = mapOf("k-j1" to listOf(square(200_000.0, 0.0, 2_000.0)), "k-j2" to listOf(square(4_000.0, -1_000.0, 2_000.0)))
+        marks = mapOf("k-j3" to listOf(point(east = 100_000.0), point(east = 2_000.0)), "k-j4" to listOf(point(north = 900_000.0)))
+        report("in", east = 5_000.0)
+        report("by-3j", east = 1_000.0)
+        report("away", east = 50_000.0)
+        assertEquals(mapOf("in" to "k-j2", "by-3j" to "k-j3"), near())
+    }
+
+    @Test
+    fun `a mark the report is on beats the nearer marks before it, and equals go to the first`() {
+        marks =
+            mapOf(
+                "k-j1" to listOf(point(east = 2_500.0)),
+                "k-j2" to listOf(point(east = 1_000.0)),
+                "k-j3" to listOf(point(east = 1_000.0)),
+                "k-j4" to listOf(point(east = 0.0)),
+            )
+        report("on", east = 0.0)
+        report("between", east = 1_500.0)
+        assertEquals("k-j4", sectorOf("on"), "k-j2's is 1 km off, k-j4's is under it")
+        assertEquals("k-j2", sectorOf("between"), "500 m from k-j2's and from k-j3's: the first")
+    }
+
+    @Test
     fun `else none, whoever reported it`() {
         marks = mapOf("k-j1" to listOf(point(east = 5_000.0)))
         report("by-3j", east = 20_000.0, reporter = "k-j3-r2")

@@ -26,26 +26,45 @@ object Sectors {
     ): Map<String, String> {
         val mine = orbat.unit(myUnitId) ?: return emptyMap()
         val children = orbat.children(mine.id)
+        // Each shape with its box, once for all the reports: a report skips the shapes it cannot be near.
+        val areas = children.associate { it.id to boxed(areasByChild[it.id]) { shape -> shape.area } }
+        val marks = children.associate { it.id to boxed(marksByChild[it.id]) { true } }
         return reports
             .filter(Origins::counts)
-            .mapNotNull { report -> sector(report, children, areasByChild, marksByChild)?.let { report.key to it } }
+            .mapNotNull { report -> sector(report, children, areas, marks)?.let { report.key to it } }
             .toMap()
     }
+
+    // The valid shapes of [shapes] that [keep] takes, each with its box.
+    private fun boxed(
+        shapes: List<Shape>?,
+        keep: (Shape) -> Boolean,
+    ): List<Boxed> = shapes.orEmpty().filter { it.valid && keep(it) }.map { Boxed(it) }
 
     private fun sector(
         report: Report,
         children: List<OrbatUnit>,
-        areasByChild: Map<String, List<Shape>>,
-        marksByChild: Map<String, List<Shape>>,
+        areas: Map<String, List<Boxed>>,
+        marks: Map<String, List<Boxed>>,
     ): String? {
         val shape = report.sighting.shape
+        val me = Boxed(shape)
         children
-            .firstOrNull { child -> areasByChild[child.id].orEmpty().any { it.valid && it.area && gap(shape, it) == 0.0 } }
+            .firstOrNull { child -> areas.getValue(child.id).any { me.mayReach(it, 0.0) && gap(shape, it.shape) == 0.0 } }
             ?.let { return it.id }
-        return children
-            .flatMap { child -> marksByChild[child.id].orEmpty().filter { it.valid }.map { child.id to gap(shape, it) } }
-            .filter { it.second <= MARK_REACH }
-            .minByOrNull { it.second }
-            ?.first
+        // The sub-unit with the nearest mark within reach, the first of equals; a mark the report is on ends the walk.
+        var nearest: String? = null
+        var least = Double.POSITIVE_INFINITY
+        for (child in children) {
+            for (mark in marks.getValue(child.id)) {
+                if (!me.mayReach(mark, MARK_REACH)) continue
+                val d = gap(shape, mark.shape)
+                if (d > MARK_REACH || d >= least) continue
+                if (d == 0.0) return child.id
+                nearest = child.id
+                least = d
+            }
+        }
+        return nearest
     }
 }
