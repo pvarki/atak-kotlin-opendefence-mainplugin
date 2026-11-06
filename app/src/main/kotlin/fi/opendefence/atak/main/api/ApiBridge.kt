@@ -33,10 +33,11 @@ import java.util.UUID
  * ODMain's end of the family API (`contract/IN-ATAK.md`) on AtakBroadcast, ATAK's in-process bus, never a system
  * broadcast. Of each message it copies only the extras [HandoffApi] or [BarApi] lists, with getStringExtra, for `:core`
  * to decode: it never reads a Parcelable or Serializable extra and never walks the Bundle. Each message is handled on
- * its own, and one that fails is dropped whole. Every refusal is counted for the AUDIT log, by kind, never with
- * content. Any app on the device can put a message on this bus, so an OFFER, WITHDRAW or thumb bar message without this
- * start's nonce, or a result without its call's key, counts as forged. A bar offer held for its icon's picture is
- * looked at again when [BarRegistry.nextLook] says, sending nothing. Questions about units are answered from [units], at
+ * its own, and one that fails is dropped whole: counted as unreadable when its extras could not be read, else as a
+ * message ODMain failed to handle. Every refusal is counted for the AUDIT log, by kind, never with content. Any app on
+ * the device can put a message on this bus, so an OFFER, WITHDRAW or thumb bar message without this start's nonce, or a
+ * result without its call's key, counts as forged. A bar offer held for its icon's picture is looked at again when
+ * [BarRegistry.nextLook] says, sending nothing. Questions about units are answered from [units], at
  * most 50 a second in all. The fires plugins' messages, with the same nonce, go to [fires], and those of the settings
  * they offer for the whole operation to [settings]. A fires plugin's open, with the same nonce, opens the Request sheet
  * ([fireSheet]) on the broadcast's thread, the map's, as a unit pick opens its picker. A plugin's mark open, with the same
@@ -97,8 +98,10 @@ internal class ApiBridge(
                 val buttons = bar.buttons
                 try {
                     handle(message)
+                } catch (_: UnreadableExtras) {
+                    dropped("unreadable messages") // extras that cannot be read: the sender's
                 } catch (_: RuntimeException) {
-                    dropped("unreadable messages") // e.g. extras that cannot be read
+                    dropped("messages ODMain failed to handle") // a message read cleanly: ODMain's own, no sender to blame
                 }
                 if (bar.buttons != buttons) events.barChanged()
                 lookLater()
@@ -388,8 +391,19 @@ internal fun broadcast(
     AtakBroadcast.getInstance().sendBroadcast(intent)
 }
 
-/** The listed [keys] of [intent] that hold a String, and nothing else. */
+/**
+ * The extras of a message could not be read: an extra that cannot be unparcelled makes `getStringExtra` throw. Not a
+ * RuntimeException, so that nothing which catches those can take it for ODMain's own failure.
+ */
+private class UnreadableExtras : Exception()
+
+/** The listed [keys] of [intent] that hold a String, and nothing else; [UnreadableExtras] when one cannot be read. */
 private fun extras(
     intent: Intent,
     keys: Set<String>,
-): Map<String, String> = keys.mapNotNull { key -> intent.getStringExtra(key)?.let { key to it } }.toMap()
+): Map<String, String> =
+    try {
+        keys.mapNotNull { key -> intent.getStringExtra(key)?.let { key to it } }.toMap()
+    } catch (_: RuntimeException) {
+        throw UnreadableExtras()
+    }
