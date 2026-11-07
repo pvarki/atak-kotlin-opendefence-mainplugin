@@ -930,6 +930,18 @@ object TimelineLanes {
     ): List<SeenEntry> = log.entries.filter { it.at >= now - window }
 
     /**
+     * Each lane's newest change as my [feeds] stand, then Direct's from the seen [log]: a sheet built on them sees a new
+     * change arrive where the list differs from the one it kept. A feed's counts only from the time [froms] holds for
+     * its guid: how far back its timeline reached as the sheet was built. So an older read, whose changes lie before it,
+     * is none.
+     */
+    fun newest(
+        feeds: List<FeedState>,
+        froms: Map<String, Long?>,
+        log: SeenLog,
+    ): List<Long?> = feeds.map { f -> f.timeline?.newest(froms[f.feed.guid] ?: Long.MIN_VALUE) } + log.entries.maxOfOrNull { it.at }
+
+    /**
      * The spans of the [window] before [now] in which the seen [log] knows nothing that came, oldest first: before it
      * began to watch, and its gaps, from their start or the window's. Gaps less than [join] apart with nothing seen
      * between them are one span, of the later's kind; then a gap shorter than [min] is left off.

@@ -3,6 +3,7 @@ package fi.opendefence.atak.main.core.inbox
 import fi.opendefence.atak.main.core.send.ContentChange
 import fi.opendefence.atak.main.core.send.ContentKind
 import fi.opendefence.atak.main.core.send.HistoryRow
+import fi.opendefence.atak.main.core.send.ListedFeed
 import java.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -865,5 +866,43 @@ class TimelineAxisTest {
         assertEquals(listOf("u2"), TimelineLanes.direct(log, noon, day).map { it.uid })
         assertEquals(emptyList(), TimelineLanes.unseen(log, noon, window = three), "a gap before the 3 days is not theirs")
         assertEquals(listOf(Unseen(noon - day, noon)), TimelineLanes.unseen(SeenLog(since = noon), noon, window = day))
+    }
+
+    @Test
+    fun `a lane's newest change is how a built sheet sees one arrive, and an older read is none`() {
+        val recon = ListedFeed("tak:8089:ssl", "RECON", "00000000-0000-0000-0000-000000000001")
+        val plan = ListedFeed("tak:8089:ssl", "PLAN", "00000000-0000-0000-0000-000000000002")
+        val timeline = FeedTimeline(listOf(row("u1", noon - hour)), emptySet(), noon, noon - day, listOf(noon - 2 * hour))
+        val built = listOf(FeedState(recon, timeline), FeedState(plan))
+        val froms = built.associate { it.feed.guid to it.timeline?.from }
+        val log = SeenLog(since = noon - week)
+
+        fun newest(
+            first: FeedTimeline?,
+            second: FeedTimeline? = null,
+            from: Map<String, Long?> = froms,
+        ) = TimelineLanes.newest(listOf(FeedState(recon, first), FeedState(plan, second)), from, log)
+
+        val kept = TimelineLanes.newest(built, froms, log)
+        assertEquals(listOf(noon - hour, null, null), kept, "my feeds' in their order, then Direct's")
+        assertEquals(listOf<Long?>(null), TimelineLanes.newest(emptyList(), emptyMap(), log), "Direct's, with no feed")
+
+        assertEquals(listOf(noon - minute, null, null), newest(timeline.copy(rows = listOf(row("u2", noon - minute)) + timeline.rows)))
+        assertEquals(listOf(noon - 5 * minute, null, null), newest(timeline.copy(files = listOf(noon - 5 * minute) + timeline.files)))
+        val first = FeedTimeline(listOf(row("u3", noon - 3 * hour)), emptySet(), noon, noon - day)
+        assertEquals(listOf(noon - hour, noon - 3 * hour, null), newest(timeline, first), "a feed's first read")
+
+        val older = timeline.copy(rows = timeline.rows + row("u0", noon - 2 * day), from = noon - 3 * day)
+        assertEquals(kept, newest(older), "an older read brings none")
+        val bare = FeedTimeline(emptyList(), emptySet(), noon, noon - day)
+        val bareFroms = mapOf(recon.guid to bare.from, plan.guid to null)
+        val readBack = bare.copy(rows = listOf(row("u0", noon - 2 * day)), from = noon - 3 * day)
+        assertEquals(listOf<Long?>(null, null, null), newest(bare, null, bareFroms))
+        assertEquals(listOf<Long?>(null, null, null), newest(readBack, null, bareFroms), "nor into a lane with no change")
+
+        log.arrived(SeenKind.NEW, "u9", "a-h-G", "T-72", null, unread = true, now = noon - 10 * minute)
+        assertEquals(listOf(noon - hour, null, noon - 10 * minute), TimelineLanes.newest(built, froms, log), "Direct's newest")
+        log.arrived(SeenKind.CHANGED, "u8", "a-h-G", "BMP-2", null, unread = true, now = noon - 20 * minute)
+        assertEquals(listOf(noon - hour, null, noon - 10 * minute), TimelineLanes.newest(built, froms, log), "not the last logged")
     }
 }
