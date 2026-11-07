@@ -181,14 +181,14 @@ pvarki/markdown-pvarki-best_practises has no Kotlin guide; these rules stand in 
 - JUnit 4, kotlin-test and hand-written fakes; no mocking framework.
 - A maintainer with admin rights on the repository approves every dependency.
 - Sources are Kotlin and build scripts `.kts` only.
-- The deny scan is J1's hard stop over the entry points `gradle/class-scan-rules.txt` enumerates in the JDK,
-  Android, Kotlin and ATAK: reflection, class loading, process execution, custom trust, process-wide JVM hooks,
-  web content and the ATAK credential, certificate, key and token stores it names. It reads the compiled classes
-  of `:core` and of every `:app` variant, and also refuses invokedynamic, which the root compiler flags keep
+- The deny scan is J1's hard stop over the entry points `gradle/class-scan-rules.txt` enumerates in the JDK, Android,
+  Kotlin and ATAK: reflection, class loading, deserialization, process execution, custom trust, process-wide JVM
+  hooks, web content and the ATAK credential, certificate, key and token stores it names. It reads the compiled
+  classes of `:core` and of every `:app` variant, and also refuses invokedynamic, which the root compiler flags keep
   Kotlin from emitting. A class rule also matches subtypes, and a method or field rule also matches a reference
   through a subtype, resolved from the scanned classes, the compile classpath and the build's JDK (the SDK-free
-  `:core` scan has no android.jar; `:app` rescans `:core` with it). ATAK's `main.jar` itself is not scanned, so
-  an ATAK API the rules do not name passes: review covers the rest. A rule change needs security review. A plugin that
+  `:core` scan has no android.jar; `:app` rescans `:core` with it). ATAK's `main.jar` itself is not scanned, so an
+  ATAK API the rules do not name passes: review covers the rest. A rule change needs security review. A plugin that
   needs one rule lifted for one class lists it in `gradle/class-scan-exceptions-<module>.txt` with its reason: a
   security relaxation, reviewed like a rule change. Pinned rules cannot be lifted, and an unused exception fails.
   `kotlin-forbidden-apis` is advisory early feedback on the usual spellings in source.
