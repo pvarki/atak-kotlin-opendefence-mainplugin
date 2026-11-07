@@ -9,17 +9,13 @@ package fi.opendefence.atak.main.core.handoff
  */
 class SettingsRegistry(
     /** This start's nonce, a token, the one PING gives: a SETTING_OFFER or SETTING_WITHDRAW must echo it. Never logged. */
-    private val nonce: String,
+    nonce: String,
+    versions: IntRange = HandoffApi.VERSION_MIN..HandoffApi.VERSION,
     /** Monotonic milliseconds. */
-    private val clock: () -> Long,
+    clock: () -> Long,
 ) {
     private val live = LinkedHashMap<Pair<String, String>, SettingOffer>()
-    private val rates = Rates(MAX_OFFERS_PER_MINUTE)
-    private val reportedVersions = mutableSetOf<Int>()
-
-    init {
-        require(HandoffApi.isToken(nonce)) { "not a nonce" }
-    }
+    private val gate = AdmissionGate(nonce, clock, versions, MAX_OFFERS_PER_MINUTE)
 
     /** The live settings, in the order they were first offered. */
     val offers: List<SettingOffer>
@@ -35,14 +31,9 @@ class SettingsRegistry(
         offer: SettingOffer,
         nonce: String?,
     ): Verdict {
-        if (forged(nonce)) return Verdict.FORGED
         val at = offer.provider to offer.setting
         val same = live[at]
-        if (same == offer) return Verdict.TAKEN
-        rates.note(offer.provider, clock())?.let { return it }
-        if (offer.version !in HandoffApi.VERSION_MIN..HandoffApi.VERSION) {
-            return if (reportedVersions.add(offer.version)) Verdict.VERSION else Verdict.DROPPED
-        }
+        gate.admit(nonce, offer.provider, offer.version) { Verdict.TAKEN.takeIf { same == offer } }?.let { return it }
         if (same == null) {
             if (live.keys.count { it.first == offer.provider } >= MAX_PER_PROVIDER || live.size >= MAX_SETTINGS) return Verdict.FULL
         } else if (same.label != offer.label || same.options != offer.options || same.first != offer.first) {
@@ -63,12 +54,10 @@ class SettingsRegistry(
         provider: String,
         nonce: String?,
     ): Verdict {
-        if (forged(nonce)) return Verdict.FORGED
+        if (gate.forged(nonce)) return Verdict.FORGED
         live.keys.removeAll { it.first == provider }
         return Verdict.TAKEN
     }
-
-    private fun forged(echo: String?): Boolean = echo != nonce
 
     companion object {
         const val MAX_PER_PROVIDER = 4

@@ -42,18 +42,13 @@ class FiresRegistry(
     /** Monotonic milliseconds. */
     private val clock: () -> Long,
     /** This start's nonce, a token, the one PING gives: a FIRES_OFFER, FIRES_STATUS or FIRES_WITHDRAW must echo it. Never logged. */
-    private val nonce: String,
-    private val versions: IntRange = HandoffApi.VERSION_MIN..HandoffApi.VERSION,
+    nonce: String,
+    versions: IntRange = HandoffApi.VERSION_MIN..HandoffApi.VERSION,
 ) {
     private val live = LinkedHashMap<String, FiresOffer>()
-    private val offerRates = Rates(MAX_OFFERS_PER_MINUTE)
-    private val reportedVersions = mutableSetOf<Int>()
+    private val gate = AdmissionGate(nonce, clock, versions, MAX_OFFERS_PER_MINUTE)
     private val held = LinkedHashMap<String, Held>()
     private val forms = LinkedHashMap<String, FiresFormCall>()
-
-    init {
-        require(HandoffApi.isToken(nonce)) { "not a nonce" }
-    }
 
     /** The live plugins, in the order they first offered. */
     val providers: List<FiresOffer>
@@ -76,11 +71,8 @@ class FiresRegistry(
         offer: FiresOffer,
         nonce: String?,
     ): Verdict {
-        if (forged(nonce)) return Verdict.FORGED
         val same = live[offer.provider]
-        if (same == offer) return Verdict.TAKEN
-        offerRates.note(offer.provider, clock())?.let { return it }
-        if (offer.version !in versions) return if (reportedVersions.add(offer.version)) Verdict.VERSION else Verdict.DROPPED
+        gate.admit(nonce, offer.provider, offer.version) { Verdict.TAKEN.takeIf { same == offer } }?.let { return it }
         if (same == null) {
             if (live.size >= MAX_PROVIDERS) return Verdict.FULL
         } else if (same.label != offer.label || same.labelFi != offer.labelFi) {
@@ -97,7 +89,7 @@ class FiresRegistry(
         withdraw: Withdraw,
         nonce: String?,
     ): Verdict {
-        if (forged(nonce)) return Verdict.FORGED
+        if (gate.forged(nonce)) return Verdict.FORGED
         live.remove(withdraw.provider)
         forms.remove(withdraw.provider)
         return Verdict.TAKEN
@@ -192,7 +184,7 @@ class FiresRegistry(
         status: FiresStatus,
         nonce: String?,
     ): Verdict {
-        if (forged(nonce)) return Verdict.FORGED
+        if (gate.forged(nonce)) return Verdict.FORGED
         if (status.provider !in live) return Verdict.ABSENT
         val request = held[status.id]?.takeIf { it.request.to == status.provider } ?: return Verdict.ABSENT
         if (!request.state.canStepTo(status.state)) return Verdict.ILLEGAL
@@ -214,7 +206,7 @@ class FiresRegistry(
     ): Verdict = check(status, nonce).also { if (it == Verdict.TAKEN) commit(status) }
 
     /** Whether a message without this start's nonce: forged by another app, or sent before ODMain restarted. */
-    fun forged(echo: String?): Boolean = echo != nonce
+    fun forged(echo: String?): Boolean = gate.forged(echo)
 
     private class Held(
         val request: Request,

@@ -77,6 +77,14 @@ class SettingsRegistryTest {
     }
 
     @Test
+    fun `the versions it speaks are the ones it is given, as the other registries take them`() {
+        val wider = SettingsRegistry(NONCE, 1..2) { now }
+        assertEquals(Verdict.TAKEN, wider.offer(offer().copy(version = 2), NONCE))
+        assertEquals(Verdict.VERSION, wider.offer(offer(setting = "ranges").copy(version = 3), NONCE))
+        assertEquals(Verdict.TAKEN, SettingsRegistry(NONCE) { now }.offer(offer().copy(version = HandoffApi.VERSION), NONCE))
+    }
+
+    @Test
     fun `holds 4 settings a plugin and 8 in all`() {
         (1..4).forEach { offered(offer(setting = "s$it")) }
         assertEquals(Verdict.FULL, registry.offer(offer(setting = "s5"), NONCE))

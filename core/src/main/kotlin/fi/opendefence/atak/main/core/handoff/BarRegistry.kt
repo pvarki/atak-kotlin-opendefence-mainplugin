@@ -20,23 +20,18 @@ class BarRegistry(
     /** A fresh call id for a tap: 32 lower-case hex characters. */
     private val newCallId: () -> String,
     /** This start's nonce, a token, the one PING gives: a BAR_OFFER, BAR_WITHDRAW or BAR_BADGE must echo it. */
-    private val nonce: String,
+    nonce: String,
     /** ODMain's own toolbar items: a provider's button is never drawn with their icons. */
     private val ownItems: Set<String>,
-    private val versions: IntRange = HandoffApi.VERSION_MIN..HandoffApi.VERSION,
+    versions: IntRange = HandoffApi.VERSION_MIN..HandoffApi.VERSION,
     /** Whether the bar still sits flush with these buttons on it, held ones too: an offer that would not is refused. */
     private val fits: (List<BarOffer>) -> Boolean = { true },
     /** Whether ATAK holds a picture for the toolbar item: an offer whose icon names none waits for it, as [look]. */
     private val knows: (String) -> Boolean,
 ) {
     private val live = mutableListOf<Held>()
-    private val offerRates = Rates(MAX_OFFERS_PER_MINUTE)
+    private val gate = AdmissionGate(nonce, clock, versions, MAX_OFFERS_PER_MINUTE)
     private val badgeRates = Rates(MAX_BADGES_PER_MINUTE)
-    private val reportedVersions = mutableSetOf<Int>()
-
-    init {
-        require(HandoffApi.isToken(nonce)) { "not a nonce" }
-    }
 
     /** The live buttons, ordered by provider id: the same order whichever offer came first. None held for a picture. */
     val buttons: List<BarButton>
@@ -51,11 +46,12 @@ class BarRegistry(
         offer: BarOffer,
         nonce: String?,
     ): Verdict {
-        if (forged(nonce)) return Verdict.FORGED
         val same = live.firstOrNull { it.offer.id == offer.id }
-        if (same != null && same.offer == offer) return if (same.waiting == null) same.answered() else show(same)
-        offerRates.note(offer.provider, clock())?.let { return it }
-        if (offer.version !in versions) return if (reportedVersions.add(offer.version)) Verdict.VERSION else Verdict.DROPPED
+        val verdict =
+            gate.admit(nonce, offer.provider, offer.version) {
+                same?.takeIf { it.offer == offer }?.let { if (it.waiting == null) it.answered() else show(it) }
+            }
+        if (verdict != null) return verdict
         if (offer.icon in ownItems || listOfNotNull(offer.label, offer.labelFi).any(BarApi::reserved)) return Verdict.RESERVED
         if (same != null && same.waiting == null) {
             val first = same.offer
@@ -109,7 +105,7 @@ class BarRegistry(
         withdraw: Withdraw,
         nonce: String?,
     ): Verdict {
-        if (forged(nonce)) return Verdict.FORGED
+        if (gate.forged(nonce)) return Verdict.FORGED
         live.removeAll { it.offer.provider == withdraw.provider && (withdraw.topic == null || it.offer.topic == withdraw.topic) }
         return Verdict.TAKEN
     }
@@ -123,7 +119,7 @@ class BarRegistry(
         badge: BarBadge,
         nonce: String?,
     ): Verdict {
-        if (forged(nonce)) return Verdict.FORGED
+        if (gate.forged(nonce)) return Verdict.FORGED
         val held = live.firstOrNull { it.offer.provider == badge.provider && it.offer.topic == badge.topic } ?: return Verdict.ABSENT
         held.answered()
         if (held.count == badge.count) return Verdict.TAKEN
@@ -156,9 +152,6 @@ class BarRegistry(
             held.misses >= MAX_MISSES
         }
     }
-
-    // Without this start's nonce.
-    private fun forged(echo: String?) = echo != nonce
 
     // Shows [held] once ATAK holds its icon's picture: TAKEN, or HELD while it waits.
     private fun show(held: Held): Verdict {

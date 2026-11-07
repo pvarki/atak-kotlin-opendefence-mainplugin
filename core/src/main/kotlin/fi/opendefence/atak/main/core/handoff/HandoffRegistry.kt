@@ -57,17 +57,12 @@ class HandoffRegistry(
     private val newCallId: () -> String,
     /** This start's DISCOVER nonce, a token: an OFFER or WITHDRAW must echo it. Never logged. */
     private val nonce: String,
-    private val versions: IntRange = HandoffApi.VERSION_MIN..HandoffApi.VERSION,
+    versions: IntRange = HandoffApi.VERSION_MIN..HandoffApi.VERSION,
 ) {
     private val live = mutableListOf<Offer>()
-    private val reportedVersions = mutableSetOf<Int>()
-    private val rates = Rates(MAX_OFFERS_PER_MINUTE)
+    private val gate = AdmissionGate(nonce, clock, versions, MAX_OFFERS_PER_MINUTE)
     private val misses = mutableMapOf<String, Int>()
     private val calls = linkedMapOf<String, Pending>()
-
-    init {
-        require(HandoffApi.isToken(nonce)) { "not a nonce" }
-    }
 
     /** The live offers, in the order they arrived. */
     val offers: List<Offer> get() = live.toList()
@@ -93,11 +88,9 @@ class HandoffRegistry(
         offer: Offer,
         nonce: String?,
     ): Verdict {
-        if (forged(nonce)) return Verdict.FORGED
         // A provider answers every DISCOVER with all its topics, so a repeat of an offer held costs nothing.
-        if (offer in live) return Verdict.TAKEN
-        rates.note(offer.provider, clock())?.let { return it }
-        if (offer.version !in versions) return if (reportedVersions.add(offer.version)) Verdict.VERSION else Verdict.DROPPED
+        val verdict = gate.admit(nonce, offer.provider, offer.version) { Verdict.TAKEN.takeIf { offer in live } }
+        if (verdict != null) return verdict.counted()
         val same = live.indexOfFirst { it.provider == offer.provider && it.topic == offer.topic }
         if (same >= 0) {
             val first = live[same]
@@ -200,11 +193,10 @@ class HandoffRegistry(
 
     private fun Offer.shownTo(role: String?): Boolean = roles.isEmpty() || (role != null && role in roles)
 
-    private fun forged(echo: String?): Boolean {
-        if (echo == nonce) return false
-        forged++
-        return true
-    }
+    private fun forged(echo: String?): Boolean = gate.forged(echo).also { if (it) forged++ }
+
+    // [this], counted when forged: the AUDIT log's count.
+    private fun Verdict.counted(): Verdict = also { if (this == Verdict.FORGED) forged++ }
 
     private fun Withdraw.covers(
         provider: String,
