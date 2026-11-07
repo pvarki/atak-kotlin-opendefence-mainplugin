@@ -25,13 +25,13 @@ import fi.opendefence.atak.main.core.inbox.Friendly
 import fi.opendefence.atak.main.core.inbox.GapKind
 import fi.opendefence.atak.main.core.inbox.Ground
 import fi.opendefence.atak.main.core.inbox.Inbox
-import fi.opendefence.atak.main.core.inbox.InboxPost
 import fi.opendefence.atak.main.core.inbox.Incoming
 import fi.opendefence.atak.main.core.inbox.Level
 import fi.opendefence.atak.main.core.inbox.MineNotice
 import fi.opendefence.atak.main.core.inbox.MyFeeds
 import fi.opendefence.atak.main.core.inbox.NotMarks
 import fi.opendefence.atak.main.core.inbox.Origin
+import fi.opendefence.atak.main.core.inbox.OwnPosts
 import fi.opendefence.atak.main.core.inbox.OwnSends
 import fi.opendefence.atak.main.core.inbox.Point
 import fi.opendefence.atak.main.core.inbox.Post
@@ -145,8 +145,8 @@ internal class SightingWatcher(
     // The devices found among the uids that came, for the event thread.
     private val notMarks = NotMarks()
 
-    // The posts of this device's own requests as the Inbox holds them, by request id.
-    private val posted = HashMap<String, Post>()
+    // The posts of this device's own requests as the Inbox holds them.
+    private val ownPosts: OwnPosts
     private var stopped = true
     private var refused = 0
     private var dropped = 0
@@ -165,6 +165,7 @@ internal class SightingWatcher(
         savedRead = readText.orEmpty()
         own = OwnSends(sent, mine)
         inbox = Inbox(read)
+        ownPosts = OwnPosts(inbox)
     }
 
     private val events =
@@ -233,24 +234,7 @@ internal class SightingWatcher(
         val now = System.currentTimeMillis()
         val rows = asks.rows(now)
         val word = lapsed()
-        var changed = false
-        for (row in rows) {
-            val id = row.own.request.id
-            val post = row.post(word) ?: continue
-            if (posted[id] == post) continue
-            val change = inbox.post(post, now, answered = id == answered)
-            if (change == Change.IGNORED) continue
-            posted[id] = post
-            changed = true
-            if (id == fresh) inbox.markRead(listOf(post.key))
-        }
-        val keep = rows.mapTo(HashSet()) { it.own.request.id }
-        for (id in posted.keys.filter { it !in keep }) {
-            inbox.clear(InboxPost.ODMAIN, id)
-            posted.remove(id)
-            changed = true
-        }
-        if (changed) listener?.changed()
+        if (ownPosts.sync(rows, word, now, fresh, answered)) listener?.changed()
     }
 
     /**
