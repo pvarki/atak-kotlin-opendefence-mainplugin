@@ -84,7 +84,7 @@ internal class MarkerTool(
         )
 
     fun stop() {
-        popup?.dismiss()
+        popup?.stop()
         popup = null
         drawMode.stop()
         pen.stop()

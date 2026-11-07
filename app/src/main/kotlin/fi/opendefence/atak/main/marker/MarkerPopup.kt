@@ -3,49 +3,35 @@ package fi.opendefence.atak.main.marker
 import android.app.Dialog
 import android.graphics.Color
 import android.text.InputFilter
-import android.text.TextUtils
-import android.view.Gravity
 import android.view.View
-import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.Space
 import android.widget.Toast
 import com.atakmap.android.maps.MapView
-import com.atakmap.android.maps.Shape
 import com.atakmap.coremap.conversions.CoordinateFormat
 import com.atakmap.coremap.conversions.CoordinateFormatUtilities
 import com.atakmap.coremap.maps.coords.GeoPoint
 import com.atakmap.coremap.maps.time.CoordinatedTime
 import fi.opendefence.atak.main.R
-import fi.opendefence.atak.main.core.fire.Plane
-import fi.opendefence.atak.main.core.fire.Xy
-import fi.opendefence.atak.main.core.fire.arrow
-import fi.opendefence.atak.main.core.fire.axis
-import fi.opendefence.atak.main.core.fire.axisBack
-import fi.opendefence.atak.main.core.fire.normal
-import fi.opendefence.atak.main.core.fire.supportByFire
 import fi.opendefence.atak.main.core.handoff.MarkOpenState
 import fi.opendefence.atak.main.core.item.Activity
 import fi.opendefence.atak.main.core.item.MarkDraft
 import fi.opendefence.atak.main.core.item.MarkUnit
+import fi.opendefence.atak.main.core.item.PlacementPlan
 import fi.opendefence.atak.main.core.item.Remarks
 import fi.opendefence.atak.main.core.item.SideDraft
 import fi.opendefence.atak.main.core.item.SideDrafts
 import fi.opendefence.atak.main.core.item.Speed
 import fi.opendefence.atak.main.core.item.isMarkName
 import fi.opendefence.atak.main.core.item.parseMgrs
-import fi.opendefence.atak.main.core.orbat.OrbatUnit
+import fi.opendefence.atak.main.core.orbat.Orbat
 import fi.opendefence.atak.main.core.palette.Favourite
-import fi.opendefence.atak.main.core.relevance.bearingDegrees
 import fi.opendefence.atak.main.core.symbol.Catalogue
 import fi.opendefence.atak.main.core.symbol.Equipment
-import fi.opendefence.atak.main.core.symbol.Geometry
 import fi.opendefence.atak.main.core.symbol.Graphic
 import fi.opendefence.atak.main.core.symbol.Identity
-import fi.opendefence.atak.main.core.symbol.LineStyle
 import fi.opendefence.atak.main.core.symbol.MilSymbol
 import fi.opendefence.atak.main.core.symbol.Modifier
 import fi.opendefence.atak.main.core.symbol.SectorModifier
@@ -83,23 +69,6 @@ internal class MarkerPopup(
     private val look = engine.look
     private val labels = MarkerLabels(context)
 
-    // The rows about what the mark is, then those about the symbol: one column upright, and side by side in the popup's
-    // wide form, on a phone on its side. Where they still do not fit, they scroll; Cancel, MGRS and Place stay below
-    // them, or, wide, in the header.
-    private val rows = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-    private val side = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-    private val columns =
-        LinearLayout(context).apply {
-            addView(rows)
-            addView(side)
-        }
-    private val actions = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-    private val top =
-        LinearLayout(context).apply {
-            isBaselineAligned = false
-            gravity = Gravity.CENTER_VERTICAL
-        }
-    private val content = look.pinned(columns, actions)
     private var dialog: Dialog? = null
 
     private var kind: Kind = Kind.UNIT
@@ -168,6 +137,34 @@ internal class MarkerPopup(
     private var placing = false
     private val undone: (() -> Unit)? = ask?.let { { answer(MarkOpenState.CANCELLED) } }
 
+    // The sheet's views, built from the draft; what a tap on them does is the popup's.
+    private val renderer = SheetRenderer(context, engine, labels, nameRow)
+    private val actions =
+        SheetActions(
+            side = ::setIdentity,
+            kind = ::switchKind,
+            describe = ::describe,
+            size = ::chooseSize,
+            status = ::setStatus,
+            shapeStatus = { status -> set { graphicStatus = status } },
+            activity = { doing -> set { activity = doing.takeIf { it != activity } } },
+            sight = { set { sight = !sight } },
+            modifiers = ::chooseModifiers,
+            equipment = ::chooseEquipment,
+            symbol = ::pickSymbol,
+            colour = ::chooseColour,
+            unit = ::chooseUnit,
+            owner = ::chooseOwner,
+            move = ::move,
+            mgrs = ::askMgrs,
+            place = ::place,
+            save = ::save,
+            cancel = ::cancel,
+        )
+
+    // Where the placement stands once Place is tapped: it goes on after the sheet is gone.
+    private var flow: PlacementFlow? = null
+
     init {
         editing?.let(::fill)
     }
@@ -197,11 +194,11 @@ internal class MarkerPopup(
     fun show() {
         dialog =
             look.sheet(
-                content,
+                renderer.content,
                 WIDTH_DP,
                 keyboard = WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN, // keyboard only for Name
                 wideDp = WIDE_DP,
-                top = top,
+                top = renderer.top,
                 onTurn = { render() },
                 mayCancel = ::mayLeave,
                 onClose = {
@@ -215,6 +212,12 @@ internal class MarkerPopup(
     fun dismiss() {
         gone = true // before draw mode's cancel can bring a hidden popup back
         dialog?.dismiss()
+    }
+
+    /** Ends the popup and the placement it started, if one is waiting for the user: draw mode, the pen or the firing area. */
+    fun stop() {
+        dismiss()
+        flow?.stop()
     }
 
     // Tells the plugin that asked how it ended, once, and nothing else of it: never the point.
@@ -266,188 +269,39 @@ internal class MarkerPopup(
             look.retitle(it, title())
             look.keepTop(it, keepTop)
         }
-        rows.removeAllViews()
-        side.removeAllViews()
-        top.removeAllViews()
         val edit = editing
-        if (edit?.shape == true) return renderShape(edit, wide)
+        if (edit?.shape == true) return renderer.shape(edit, dtg, remarks, graphicStatus, actions, wide)
         val orbat = tool.orbat()
         owning = MarkUnit.of(orbat, tool.settings.myUnitId(), pickedUnit, own = favourite?.unit?.takeIf { kind.catalogue == null })
-        if (sides.isNotEmpty()) {
-            val options = sides.map { labels.identity(it) to labels.colour(it) }
-            rows.addView(
-                look.segmented(options, sides.indexOf(symbol.identity), frames = sides.map(labels::frame)) { setIdentity(sides[it]) },
-            )
-        }
-        if (edit == null) {
-            val options = Kind.entries.map { context.getString(it.label) to Look.LIGHT }
-            // Apart from the slider above it: a different question, what kind of mark, not whose.
-            rows.addView(
-                look.segmented(options, Kind.entries.indexOf(kind), enabled = { Kind.entries[it].built }) { switchKind(Kind.entries[it]) },
-                look.rowParams().apply { if (sides.isNotEmpty()) topMargin = look.dp(KIND_GAP_DP) },
-            )
-        }
-        // Above the marker, as on the map: its name; then its description, after its fixed DTG.
-        (nameRow.parent as? ViewGroup)?.removeView(nameRow)
-        rows.addView(nameRow, look.rowParams())
-        rows.addView(descriptionRow(context, look, dtg, remarks, ::describe), look.rowParams())
-        // While placing there is no title: the first slider goes in the header ([arrange]). The header's margin below it
-        // is part of the next row's gap, so every gap stays as it was.
-        val lead = rows.getChildAt(0).takeIf { edit == null }
-        lead?.let {
-            rows.removeView(it)
-            val next = rows.getChildAt(0).layoutParams as ViewGroup.MarginLayoutParams
-            next.topMargin -= (top.layoutParams as ViewGroup.MarginLayoutParams).bottomMargin
-        }
-        // The plugin's line, muted, on one line, first under the header.
-        ask?.let { asked ->
-            val line =
-                look.caption(asked.line).apply {
-                    textSize = LINE_SP
-                    maxLines = 1
-                    ellipsize = TextUtils.TruncateAt.END
-                }
-            val first = rows.getChildAt(0).layoutParams as ViewGroup.MarginLayoutParams
-            val params = look.rowParams().apply { topMargin = first.topMargin }
-            first.topMargin = look.dp(LINE_GAP_DP)
-            rows.addView(line, 0, params)
-        }
-
-        // The size mark sits right above the symbol, as APP-6 draws it: an echelon, or how many on equipment and air.
-        val mark = if (symbol.set.sizing == Sizing.COUNT) labels.count(symbol.count) else labels.size(symbol.echelon)
-        val size =
-            look.pill(mark.ifEmpty { context.getString(R.string.size) }, ::chooseSize, muted = mark.isEmpty()).apply {
-                // Hidden but kept where the layout must not jump; a position never has one, so no gap.
-                visibility =
-                    if (kind.catalogue != null) {
-                        View.GONE
-                    } else if (symbol.set.sizing != Sizing.NONE) {
-                        View.VISIBLE
-                    } else {
-                        View.INVISIBLE
-                    }
-            }
-        side.addView(size, look.rowParams(wrap = true).apply { gravity = Gravity.CENTER_HORIZONTAL })
-
-        val middle =
-            LinearLayout(context).apply {
-                gravity = Gravity.CENTER_VERTICAL
-                isBaselineAligned = false // tiles and buttons line up by their boxes, not their text
-            }
-        if (kind.catalogue != null) {
-            renderPosition(middle)
-        } else {
-            renderUnit(middle)
-        }
-        side.addView(middle, look.rowParams())
-
-        // A graphic with no symbol has nowhere to keep a state: a plain line, a fighting position, a route.
-        if (kind.catalogue == null || graphic.symbol(symbol.identity) != null) {
-            val status = if (kind.catalogue != null) graphicStatus else symbol.status
-            val states = Status.entries.map { labels.status(it) to Look.LIGHT }
-            side.addView(look.segmented(states, Status.entries.indexOf(status)) { setStatus(Status.entries[it]) }, look.rowParams())
-        }
-        // Wide, what the mark is doing, or whose it is, and where it is go left, under its description, so the columns end
-        // about level. Our own mark's unit and owner take the slot a contact's activity has, as tall, so a side change
-        // never resizes the popup.
-        val lower = if (wide) rows else side
-        if (own()) {
-            // Without my unit, the cell asks for it, outlined, rather than guess one.
-            val unitValue = if (owning.asks) context.getString(R.string.pick_your_unit) else owning.unit?.let(orbat::label) ?: NONE
-            val cells =
-                listOf(
-                    look.cell(context.getString(R.string.owning_unit), unitValue, ::chooseUnit, selected = owning.asks, slim = true),
-                    look.cell(context.getString(R.string.owner), owner ?: NONE, ::chooseOwner, slim = true),
-                )
-            lower.addView(look.grid(cells, cells.size))
-        } else if (kind == Kind.UNIT && !symbol.isControl) { // units, people, vehicles and drones
-            val doing = Activity.entries.map { labels.activity(it) to Look.LIGHT }
-            val chosen = Activity.entries.indexOf(activity)
-            lower.addView(
-                look.segmented(doing, chosen, toggles = true) { i -> set { activity = Activity.entries[i].takeIf { it != activity } } },
-                look.rowParams(),
-            )
-        }
-
-        edit?.at?.let { lower.addView(position(it), look.rowParams()) }
-
-        // MGRS places a point; a line or an area is drawn.
-        val point = kind.catalogue == null || graphic.geometry == Geometry.POINT
-        val buttons =
-            listOfNotNull(
-                look.cancel(::cancel),
-                if (point) look.chip(context.getString(if (typedAt == null) R.string.mgrs else R.string.mgrs_set), ::askMgrs) else null,
-                if (edit == null) {
-                    look.chip(context.getString(R.string.place), ::place, Look.Kind.STRONG)
-                } else {
-                    look.chip(context.getString(R.string.save), ::save, Look.Kind.STRONG)
-                },
-            )
-        arrange(buttons, edit?.caption, wide, lead)
+        renderer.mark(draftOf(orbat), actions, wide)
     }
 
-    // [buttons] below the rows, with Edit's [caption] under them; or, [wide], in the header, and the caption atop the
-    // right-hand column, under them still. [lead], a slider, has the header's row beside ✕; on its side, the half a
-    // title would have, the buttons the other half.
-    private fun arrange(
-        buttons: List<View>,
-        caption: String?,
-        wide: Boolean,
-        lead: View? = null,
-    ) {
-        actions.removeAllViews()
-        val half = { LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f) }
-        lead?.let { top.addView(it, half()) }
-        if (wide) {
-            val row = LinearLayout(context).apply { isBaselineAligned = false }
-            buttons.forEach { row.addView(it, look.cellParams(1f)) }
-            top.addView(row, half())
-        } else {
-            actions.addView(look.grid(buttons, buttons.size))
-        }
-        top.visibility = if (top.childCount > 0) View.VISIBLE else View.GONE
-        caption?.let {
-            val line = look.caption(it).apply { gravity = Gravity.CENTER }
-            if (wide) side.addView(line, 0, look.rowParams()) else actions.addView(line, look.rowParams())
-        }
-        look.columns(columns, wide)
-    }
-
-    // A line, an area or a route in Edit: its name, description and state; ATAK's own editor changes its shape.
-    private fun renderShape(
-        edit: Editing,
-        wide: Boolean,
-    ) {
-        (nameRow.parent as? ViewGroup)?.removeView(nameRow)
-        rows.addView(nameRow, look.rowParams())
-        rows.addView(descriptionRow(context, look, dtg, remarks, ::describe), look.rowParams())
-        // Only an item with an APP-6D code has a state to change: Save writes it into that code.
-        if (edit.fill.status != null) {
-            val states = Status.entries.map { labels.status(it) to Look.LIGHT }
-            side.addView(
-                look.segmented(states, Status.entries.indexOf(graphicStatus)) { set { graphicStatus = Status.entries[it] } },
-                look.rowParams(),
-            )
-        }
-        val buttons =
-            listOf(
-                look.cancel(::cancel),
-                look.chip(context.getString(R.string.save), ::save, Look.Kind.STRONG),
-            )
-        arrange(buttons, edit.caption, wide)
-    }
-
-    // Where the mark is: a tap enters draw mode, and the new spot waits for Save; cancelling keeps the old one.
-    private fun position(at: GeoPoint): View {
-        val to = moved
-        val text =
-            if (to == null) {
-                context.getString(R.string.edit_position)
-            } else {
-                context.getString(R.string.edit_moved, context.getString(R.string.metres, at.distanceTo(to).toInt()))
-            }
-        return look.lineRow("$TARGET  $text", to != null, ::move)
-    }
+    // The draft as the sheet shows it now.
+    private fun draftOf(orbat: Orbat) =
+        SheetDraft(
+            kind = kind,
+            edit = editing,
+            ask = ask?.line,
+            sides = sides,
+            symbol = symbol,
+            equipment = equipment,
+            ownType = ownType,
+            graphic = graphic,
+            graphicStatus = graphicStatus,
+            sight = sight,
+            colour = colour,
+            activity = activity,
+            owner = owner,
+            owning = owning,
+            orbat = orbat,
+            own = own(),
+            label = label(),
+            ink = ink(graphic),
+            typedAt = typedAt,
+            moved = moved,
+            dtg = dtg,
+            remarks = remarks,
+        )
 
     private fun move() {
         val window = dialog ?: return
@@ -478,17 +332,17 @@ internal class MarkerPopup(
         val at = moved ?: typedAt ?: edit.at ?: return
         val mark =
             Mark(
-                symbol,
-                defaultName(),
-                edit.uid,
-                name.ifEmpty { null },
-                draft.equipmentType,
-                heading,
-                speed,
-                owner,
-                owning.saved(own(), keptUnit),
-                spot,
-                activity.takeIf { !own() },
+                symbol = symbol,
+                label = defaultName(),
+                uid = edit.uid,
+                name = name.ifEmpty { null },
+                type = draft.equipmentType,
+                heading = heading,
+                speed = speed,
+                owner = owner,
+                unit = owning.saved(own(), keptUnit),
+                colour = spot,
+                activity = activity.takeIf { !own() },
                 remarks = sent(),
             )
         edit.save(mark, at)
@@ -511,111 +365,6 @@ internal class MarkerPopup(
             if (kind.catalogue != null) graphicStatus = status else draft = draft.copy(symbol = symbol.copy(status = status))
         }
 
-    /** Modifiers, the symbol and its equipment. */
-    private fun renderUnit(middle: LinearLayout) {
-        val set = symbol.modifiers.joinToString(", ", transform = labels::modifierShort)
-        val modifiers =
-            look.cell(
-                context.getString(R.string.modifiers),
-                set.ifEmpty { NONE },
-                ::chooseModifiers,
-                selected = set.isNotEmpty(),
-                lines = MODIFIER_LINES, // up to five short words: the indicators, then a sector modifier in each sector
-            )
-        modifiers.visibility = if (symbol.offered.isNotEmpty()) View.VISIBLE else View.INVISIBLE
-        val kitValue = equipment?.let(labels::equipment) ?: ownType
-        val kit =
-            look.cell(
-                context.getString(R.string.equipment),
-                kitValue ?: NONE,
-                ::chooseEquipment,
-                selected = kitValue != null,
-                lines = EQUIPMENT_LINES, // "Tila-auto / bussi" whole
-            )
-        kit.visibility = if (symbol.isControl) View.INVISIBLE else View.VISIBLE
-        middle.addView(modifiers, look.cellParams(1f))
-        middle.addView(look.tile(symbol.sidc, "${label()} ›", ICON_DP, hero = true, onClick = ::pickSymbol), look.cellParams(1.3f))
-        middle.addView(kit, look.cellParams(1f))
-    }
-
-    /** A post's view all round, a fighting or firing position's firing area, or a patrol line's colour; and the item. */
-    private fun renderPosition(middle: LinearLayout) {
-        val fires = graphic.firingArea
-        val view =
-            if (graphic.coloured && own()) {
-                look.cell(context.getString(R.string.colour), SWATCH, ::chooseColour, tint = colour)
-            } else {
-                look.cell(
-                    context.getString(if (fires) R.string.firing_area else R.string.sight),
-                    if (!sight) {
-                        NONE
-                    } else if (fires) {
-                        context.getString(R.string.on)
-                    } else {
-                        SIGHT_LABEL
-                    },
-                    { set { sight = !sight } },
-                    selected = sight,
-                )
-            }
-        view.visibility = if (graphic.sees || fires || (graphic.coloured && own())) View.VISIBLE else View.INVISIBLE
-        middle.addView(view, look.cellParams(1f))
-        middle.addView(graphicTile(graphic, hero = true, onClick = ::pickSymbol), look.cellParams(1.3f))
-        middle.addView(Space(context), look.cellParams(1f)) // a plain View would take every pixel offered
-    }
-
-    /**
-     * An item's icon as the map shows it: its APP-6D symbol, the symbol table's picture of an APP-6D line or area, a
-     * unit's own purple spot, or a sample of a plain line: a fighting position's teeth, a patrol's colour.
-     */
-    private fun graphicTile(
-        item: Graphic,
-        hero: Boolean = false,
-        selected: Boolean = false,
-        onClick: () -> Unit,
-    ): View {
-        val label = if (hero) "${labels.graphic(item)} ›" else labels.graphic(item)
-        val symbol = item.symbol(this.symbol.identity)?.copy(status = graphicStatus)
-        val size = if (hero) ICON_DP else TILE_DP
-        val stroke = {
-            val ink = ink(item) ?: Look.ACCENT
-            look.strokeTile(
-                item.geometry == Geometry.AREA,
-                lineStyle(item),
-                label,
-                size,
-                hero,
-                selected,
-                ink,
-                when {
-                    item.hasGatheringPoint -> Look.LineEnd.TEETH
-                    item.arrow -> Look.LineEnd.ARROW
-                    item.navigable -> Look.LineEnd.ENDS
-                    else -> Look.LineEnd.NONE
-                },
-                onClick,
-            )
-        }
-        return when {
-            item.internal -> {
-                look.tile("", label, size, hero, selected, look.dot(PURPLE), onClick = onClick)
-            }
-
-            symbol == null -> {
-                stroke()
-            }
-
-            item.geometry == Geometry.POINT -> {
-                look.tile(symbol.sidc, label, size, hero = hero, selected = selected, onClick = onClick)
-            }
-
-            else -> {
-                val preview = engine.preview(symbol.sidc, look.dp(size))
-                preview?.let { look.tile(symbol.sidc, label, size, hero, selected, it, onClick = onClick) } ?: stroke()
-            }
-        }
-    }
-
     /** A patrol line's colour, as swatches: one tap. */
     private fun chooseColour() =
         choose(PATROL_COLOURS.size / 2, R.string.colour) { done ->
@@ -633,7 +382,9 @@ internal class MarkerPopup(
             sheet.dismiss()
             set { graphic = item }
         }
-        val tile = { item: Graphic -> graphicTile(item, selected = item == graphic) { pick(item) } }
+        val tile = { item: Graphic ->
+            renderer.graphicTile(item, symbol.identity, graphicStatus, ink(item), selected = item == graphic) { pick(item) }
+        }
         val recent =
             labels.recent() to
                 tool.settings
@@ -794,7 +545,7 @@ internal class MarkerPopup(
             val quick =
                 (listOf(null) + (1..QUICK_COUNTS)).map { n ->
                     val kind = if (n == symbol.count) Look.Kind.STRONG else Look.Kind.PLAIN
-                    look.chip(n?.toString() ?: NONE, { done { draft = draft.copy(symbol = symbol.copy(count = n)) } }, kind)
+                    look.chip(n?.toString() ?: SheetRenderer.NONE, { done { draft = draft.copy(symbol = symbol.copy(count = n)) } }, kind)
                 }
             val typed = if ((symbol.count ?: 0) > QUICK_COUNTS) Look.Kind.STRONG else Look.Kind.PLAIN
             quick +
@@ -923,7 +674,8 @@ internal class MarkerPopup(
 
     /**
      * Place: the mark goes on the map at the typed MGRS, or where draw mode puts it, and its type into this side's
-     * recents; a kind with a catalogue goes to [placeGraphic]. A name that cannot be used stops it.
+     * recents; a kind with a catalogue goes to [placeGraphic]. A name that cannot be used stops it. What goes on the map,
+     * and in what order, is the placement's [PlacementPlan], which a [PlacementFlow] runs.
      */
     private fun place() {
         val name = nameField.text.toString().trim()
@@ -933,13 +685,13 @@ internal class MarkerPopup(
         if (kind.catalogue != null) return placeGraphic(name.ifEmpty { null })
         val mark =
             Mark(
-                symbol,
-                defaultName(),
-                favourite?.uid ?: engine.newUid(),
-                name.ifEmpty { null },
-                draft.equipmentType,
-                heading, // an edit's copy keeps where it faced, its own point its colour
-                speed,
+                symbol = symbol,
+                label = defaultName(),
+                uid = favourite?.uid ?: engine.newUid(),
+                name = name.ifEmpty { null },
+                type = draft.equipmentType,
+                heading = heading, // an edit's copy keeps where it faced, its own point its colour
+                speed = speed,
                 owner = owner,
                 unit = unitId,
                 colour = spot,
@@ -949,18 +701,7 @@ internal class MarkerPopup(
             )
         // Recents keep the type and its size, in English, and none of what was set for this sighting alone.
         val placed = { tool.placed(draft.remembered, label(data = true), equipment, ownType, favourite?.unit) }
-        val typed = typedAt
-        if (typed != null) {
-            engine.place(mark, typed)
-            placed()
-            answer(MarkOpenState.PLACED, mark.uid)
-            return
-        }
-        tool.drawMode.start(symbol.sidc, symbol.isAirborne, speeds = !symbol.isControl, onCancel = undone) { at, faces, moving ->
-            engine.place(mark.copy(heading = faces, speed = moving), at)
-            placed()
-            answer(MarkOpenState.PLACED, mark.uid)
-        }
+        startPlacement(PlacementPlan.unitMark, MarkInput(mark, typedAt, placed))
     }
 
     /**
@@ -974,208 +715,35 @@ internal class MarkerPopup(
         val label = defaultName()
         val unit = unitLabel()
         tool.settings.recordGraphic(item)
-        val symbol = item.symbol(this.symbol.identity)?.copy(status = graphicStatus)
-        val fires = sight && item.firingArea
         val own = own()
-        val ink = ink(item)
-        if (item.geometry == Geometry.POINT && symbol != null) {
-            // A cover point (peitepiste): for the unit itself, plainly not a symbol.
-            val spot = if (item.internal) PURPLE else null
-            val mark =
-                Mark(
-                    symbol,
-                    label,
-                    engine.newUid(),
-                    name,
-                    item.type,
-                    owner = owner,
-                    unit = unitId,
-                    colour = spot,
-                    remarks = sent(),
-                    placed = placedAt,
-                )
-            val put = { at: GeoPoint, heading: Int? ->
-                val send = {
-                    engine.place(mark.copy(heading = heading), at, setId)
-                    answer(MarkOpenState.PLACED) // a catalogue's mark is no single mark: no uid
-                    if (sight && item.sees && !engine.showViewshed(mark.uid, at, SIGHT_RADIUS)) toast(R.string.sight_no_data)
-                }
-                if (!fires) {
-                    send()
-                } else {
-                    // The position goes on the map with its firing area, or without one on Skip; Cancel places nothing.
-                    tool.fire.start(listOf(at), (heading ?: 0).toDouble(), onCancel = undone) {
-                        send()
-                        it?.let { set -> placeFiringArea(set, name ?: label, setId, colour = ink) }
-                    }
-                }
-            }
-            typedAt?.let { return put(it, null) }
-            tool.drawMode.start(symbol.sidc, airborne = false, speeds = false, onCancel = undone) { at, heading, _ -> put(at, heading) }
-            return
-        }
-        val area = item.geometry == Geometry.AREA
-        tool.pen.start(closed = area, onCancel = undone) { points ->
-            if (item.navigable) {
-                engine.placeRoute(points, name ?: label, engine.newUid(), owner, unitId, setId, sent(), placedAt)
-                answer(MarkOpenState.PLACED)
-                return@start
-            }
-            val send = { line: List<GeoPoint> ->
-                val drawn =
-                    when {
-                        item.arrow -> reshaped(line, ::arrow)
-                        item.axis -> reshaped(line, ::axis)
-                        item.supportByFire -> reshaped(line) { supportByFire(it, ahead(line)) }
-                        else -> line
-                    }
-                val designation = item.designation(name, unit, own)
-                val identity = this.symbol.identity
-                val control = if (item.axis) reshaped(line) { listOf(axisBack(it)) }.single() else null
-                engine.placeShape(
-                    MarkShape(
-                        drawn,
-                        area,
-                        symbol,
-                        lineStyle(item),
-                        label,
-                        engine.newUid(),
-                        name,
-                        owner,
-                        unitId,
-                        ink,
-                        designation,
-                        identity,
-                        sent(),
-                        placedAt,
-                        control,
-                    ),
-                    setId,
-                )
-                answer(MarkOpenState.PLACED)
-                // Our own follow-ups: a fighting position's Y-piste, and a halt's positions for the units under it.
-                if (own && item.hasGatheringPoint) placeGatheringPoint(unit, setId)
-                if (own && item.stationsUnits) stationUnits(unitId?.let { tool.orbat().children(it) }.orEmpty(), setId)
-            }
-            if (!fires) return@start send(points)
-            // A fighting position's symbol shows its firing area's limits, so it goes on the map once they are set.
-            tool.fire.start(points, ahead(points), onCancel = undone) { set ->
-                send(set?.symbol ?: points)
-                set?.let { placeFiringArea(it, name ?: label, setId, colour = ink) }
-            }
-        }
-    }
-
-    /** A firing area's outline, part of its position's [setId], and the ground its position sees in it for this device. */
-    private fun placeFiringArea(
-        set: FireEditor.Result,
-        name: String,
-        setId: String,
-        unit: String? = unitId,
-        colour: Int? = null,
-    ) {
-        val label = Graphic.firingAreaName(name)
-        engine.placeShape(
-            MarkShape(
-                set.outline,
-                true,
-                null,
-                Shape.BASIC_LINE_STYLE_SOLID,
-                label,
-                engine.newUid(),
+        val below = unitId?.takeIf { item.stationsUnits }?.let { tool.orbat().children(it) }.orEmpty()
+        val input =
+            GraphicInput(
+                identity = symbol.identity,
+                status = graphicStatus,
+                label = label,
+                name = name,
                 owner = owner,
-                unit = unit,
-                colour = colour,
-                remarks = sent(null),
-                placed = placedAt,
-            ),
-            setId,
-        )
-        engine.showSeen(set.seen)
-    }
-
-    /**
-     * After a halt or a rest: a fighting position, with its firing area, for each of [units], one after another, each
-     * named for its unit (`AS 1R/1J`). Cancelling the pen ends the round.
-     */
-    private fun stationUnits(
-        units: List<OrbatUnit>,
-        setId: String,
-    ) {
-        val unit = units.firstOrNull() ?: return
-        val name = tool.orbat().label(unit)
-        val label = Graphic.FIGHTING_POSITION.name(name, own = true)
-        val style = lineStyle(Graphic.FIGHTING_POSITION)
-        tool.pen.start(closed = false, prompt = context.getString(R.string.pen_prompt_unit, name)) { points ->
-            tool.fire.start(points, ahead(points)) { set ->
-                engine.placeShape(
-                    MarkShape(
-                        set?.symbol ?: points,
-                        false,
-                        null,
-                        style,
-                        label,
-                        engine.newUid(),
-                        owner = owner,
-                        unit = unit.id,
-                        remarks = sent(null),
-                        placed = placedAt,
-                    ),
-                    setId,
-                )
-                set?.let { placeFiringArea(it, label, setId, unit.id) }
-                stationUnits(units.drop(1), setId)
-            }
-        }
-    }
-
-    /** [line] redrawn on a flat map around its start: an arrow, or an axis as ATAK takes one. */
-    private fun reshaped(
-        line: List<GeoPoint>,
-        shape: (List<Xy>) -> List<Xy>,
-    ): List<GeoPoint> {
-        val plane = Plane(line.first().latitude, line.first().longitude)
-        return shape(line.map { plane.xy(it.latitude, it.longitude) }).map { GeoPoint(plane.lat(it), plane.lon(it)) }
-    }
-
-    /** Where a drawn line faces to start with: left of the way it was drawn, as when drawn left to right facing the enemy. */
-    private fun ahead(line: List<GeoPoint>): Double {
-        val a = line.first()
-        val b = line.last()
-        return normal(bearingDegrees(a.latitude, a.longitude, b.latitude, b.longitude) - QUARTER)
-    }
-
-    /** Right after a fighting position: its Y-piste, where the unit gathers before moving in. Cancel skips it. */
-    private fun placeGatheringPoint(
-        unit: String?,
-        setId: String,
-    ) {
-        val symbol = Graphic.GATHERING_POINT.symbol(Identity.FRIEND) ?: return
-        val label = Graphic.GATHERING_POINT.name(unit, own = true)
-        tool.drawMode.start(symbol.sidc, airborne = false, speeds = false, prompt = R.string.prompt_gathering) { at, heading, _ ->
-            engine.place(
-                Mark(
-                    symbol,
-                    label,
-                    engine.newUid(),
-                    heading = heading,
-                    owner = owner,
-                    unit = unitId,
-                    remarks = sent(null),
-                    placed = placedAt,
-                ),
-                at,
-                setId,
+                unit = unitId,
+                unitLabel = unit,
+                own = own,
+                ink = ink(item),
+                remarks = sent(),
+                bare = sent(null),
+                placedAt = placedAt,
+                typedAt = typedAt,
             )
-        }
+        startPlacement(PlacementPlan.of(item, setId, own, sight, below), input)
     }
 
-    private fun lineStyle(item: Graphic): Int =
-        when (item.style) {
-            LineStyle.DASHED -> Shape.BASIC_LINE_STYLE_DASHED
-            LineStyle.DOTTED -> Shape.BASIC_LINE_STYLE_DOTTED
-            LineStyle.SOLID, null -> Shape.BASIC_LINE_STYLE_SOLID
-        }
+    private fun startPlacement(
+        plan: PlacementPlan,
+        input: PlacementInput,
+    ) {
+        val running = PlacementFlow(tool, input, ::answer, undone)
+        flow = running
+        running.start(plan)
+    }
 
     /**
      * A sheet of [cells] in [columns] under [title]; a cell calls `done { change }` to apply its change and close the
@@ -1199,15 +767,8 @@ internal class MarkerPopup(
     private fun toast(message: Int) = Toast.makeText(MapView.getMapView().context, context.getString(message), Toast.LENGTH_SHORT).show()
 
     private companion object {
-        const val SIGHT_RADIUS = 2000.0 // metres
-        const val SIGHT_LABEL = "2 km"
-        const val KIND_GAP_DP = 14
-        const val LINE_SP = 13f // the plugin's line
-        const val LINE_GAP_DP = 8
-        const val SWATCH = "⬤"
-        const val SWATCH_DP = 36
         const val RGB = 0xFFFFFF
-        val PURPLE = Color.rgb(0xAF, 0x52, 0xDE) // iOS purple, the colour of what is the unit's own
+        const val SWATCH_DP = 36
 
         // A patrol's line: red, orange, yellow, green, teal and white; not blue (friendly) nor purple (the unit's own).
         val PATROL_COLOURS =
@@ -1219,24 +780,17 @@ internal class MarkerPopup(
                 Color.rgb(0x30, 0xB0, 0xC7),
                 Color.WHITE,
             )
-        const val QUARTER = 90.0
         const val RECENT_SHOWN = 4
         const val GRAPHIC_COLUMNS = 3
-        const val TILE_DP = 40
         const val WIDTH_DP = 400
         const val WIDE_DP = 800 // on its side: two columns, each as wide as the popup upright
         const val CHOICE_WIDTH_DP = 360
-        const val ICON_DP = 64
         const val SIZE_ICON_DP = 40
         const val SIZE_COLUMNS = 3 // nine sizes, three by three
         const val QUICK_COUNTS = 9
         const val COUNT_COLUMNS = 4 // none, 1 to 9 and "…": three rows
         const val MODIFIER_COLUMNS = 2
-        const val MODIFIER_LINES = 3
-        const val EQUIPMENT_LINES = 2
         const val NAME_MAX = 24
         const val MAX_PEOPLE = 11 // and "…": six rows
-        const val NONE = "—"
-        const val TARGET = "⌖"
     }
 }
