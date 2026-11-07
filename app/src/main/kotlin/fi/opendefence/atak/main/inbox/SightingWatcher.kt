@@ -14,8 +14,8 @@ import com.atakmap.coremap.maps.time.CoordinatedTime
 import fi.opendefence.atak.main.config.Settings
 import fi.opendefence.atak.main.core.PluginLog
 import fi.opendefence.atak.main.core.Timings
+import fi.opendefence.atak.main.core.inbox.AlertRouting
 import fi.opendefence.atak.main.core.inbox.Author
-import fi.opendefence.atak.main.core.inbox.Band
 import fi.opendefence.atak.main.core.inbox.Change
 import fi.opendefence.atak.main.core.inbox.Connection
 import fi.opendefence.atak.main.core.inbox.FeedInbox
@@ -43,7 +43,6 @@ import fi.opendefence.atak.main.core.inbox.SentSet
 import fi.opendefence.atak.main.core.inbox.Shape
 import fi.opendefence.atak.main.core.inbox.Sighting
 import fi.opendefence.atak.main.core.inbox.Situation
-import fi.opendefence.atak.main.core.inbox.Standing
 import fi.opendefence.atak.main.core.item.ImportFrom
 import fi.opendefence.atak.main.core.item.MetaKeys
 import fi.opendefence.atak.main.core.item.Observation
@@ -561,14 +560,16 @@ internal class SightingWatcher(
             val mine = own.origin(item.uid, SystemClock.elapsedRealtime(), imported = false, held = false, fromMap = true) == Origin.MINE
             read(item, now, mine, fromMap = true)?.let { changes[it.uid] = inbox.observe(it, at) }
         }
-        (inbox.reports() + inbox.own()).filter { it.standing == Standing.LIVE && it.key !in onMap }.forEach {
-            changes[it.key] = inbox.remove(it.key, now)
-        }
+        changes.putAll(inbox.removeUnseen(onMap, now))
         changes.putAll(inbox.tick(at))
-        after(changes) // the bands first, as for a copy
+        // The order of the steps is part of what the alerts mean, and nothing here reorders: the bands first, as for a
+        // copy, so Received never alerts for a change a band alerted for; then the marks the seen log brings back, as
+        // feed changes; the feeds' tick; my own requests, which may have lapsed; the saves (seen log, read set); the
+        // AUDIT counts; the timings; and the listener last, so the views read the state all of it left.
+        after(changes)
         after(back.associate { it.uid to restore(it, now) }, feed = true)
         feedTick(now)
-        asksChanged() // a request may have lapsed
+        asksChanged()
         store.save(now)
         saveRead()
         audit()
@@ -584,18 +585,13 @@ internal class SightingWatcher(
         feed: Boolean = false,
         caughtUp: Boolean = false,
     ): Boolean {
-        if (changes.values.all { it == Change.IGNORED }) return false
-        known = inbox.pictured().mapTo(HashSet()) { it.key } + (feeds.rows(emptySet()) + feeds.caughtUp()).map { it.key }
-        val raised = HashMap<Band, Int>()
         val now = System.currentTimeMillis()
-        val lifetime = lifetimeMs(settings.staleHours())
-        for ((key, change) in changes) {
-            val level =
-                if (feed) feeds.alert(key, change, now, lifetime, inbox.alerted(key)) else inbox.alert(key, change, caughtUp)
-            level?.let { listener?.raised(key, it) }
-            if (!feed && level != null) inbox.reports().firstOrNull { it.key == key }?.let { raised[it.band] = (raised[it.band] ?: 0) + 1 }
+        val routed = AlertRouting.route(inbox, feeds, changes, feed, caughtUp, now, lifetimeMs(settings.staleHours())) ?: return false
+        known = routed.known
+        routed.alerts.forEach { listener?.raised(it.key, it.level) }
+        if (routed.tally.isNotEmpty()) {
+            log.info("inbox raised ${routed.tally.entries.joinToString { "${it.value} ${it.key.name.lowercase()}" }}")
         }
-        if (raised.isNotEmpty()) log.info("inbox raised ${raised.entries.joinToString { "${it.value} ${it.key.name.lowercase()}" }}")
         return true
     }
 

@@ -301,6 +301,9 @@ class FeedInbox(
     fun rows(listed: Set<String>): List<FeedItem> =
         items.values.filter { !it.caughtUp && it.key !in listed }.sortedByDescending { it.since }
 
+    /** The keys of every row, [rows] and [caughtUp], in no order, as a copy. */
+    fun keys(): Set<String> = HashSet(items.keys)
+
     /** The catch-up fold, 'Caught up from feeds (n)', newest first. */
     fun caughtUp(): List<FeedItem> = items.values.filter { it.caughtUp }.sortedByDescending { it.since }
 

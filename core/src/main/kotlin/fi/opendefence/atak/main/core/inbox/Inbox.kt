@@ -167,6 +167,20 @@ class Inbox(
     }
 
     /**
+     * The map walk's end: every live report, and every report of my own, whose key is not in [seen] is gone from the map
+     * without an event, so it is [remove]d at [now]. Returns each one's change, in the order [reports] and [own] list
+     * them; a removed or turned row is not live and is left to [tick], whether seen or not.
+     */
+    fun removeUnseen(
+        seen: Set<String>,
+        now: Long,
+    ): Map<String, Change> {
+        val changes = LinkedHashMap<String, Change>()
+        (reports() + own()).filter { it.standing == Standing.LIVE && it.key !in seen }.forEach { changes[it.key] = remove(it.key, now) }
+        return changes
+    }
+
+    /**
      * The tick, the source of truth: measures every report again from where I am, ages it, and drops removed and turned
      * rows after [KEEP_GONE_MS] (or at once if the clock went back), destroyed ones once stale, and posts past their
      * lifetime (or more than a day ahead of it, if the clock went back). Returns the reports that came into a closer
@@ -376,6 +390,13 @@ class Inbox(
 
     /** What the picture counts from: [reports] and [own], newest first. */
     fun pictured(): List<Report> = (reports() + own.values).sortedByDescending { it.since }
+
+    /** The keys of [pictured], in no order, as a copy. */
+    fun pictureKeys(): Set<String> =
+        HashSet<String>(reports.size + own.size).apply {
+            addAll(reports.keys)
+            addAll(own.keys)
+        }
 
     /** The keys of the rows listed outside Older: Received leaves these marks out, so each is listed once. */
     fun listed(): Set<String> =
