@@ -3,6 +3,7 @@ package fi.opendefence.atak.main.core.inbox
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class AlertPrefsTest {
@@ -84,6 +85,65 @@ class AlertPrefsTest {
             AlertPrefs.feedRows(listOf("OBS"), listOf("obs", "PLAN", mixed), listOf("Plan ", "OBS ", mixed)),
             "lookalikes and mixed scripts are left out",
         )
+    }
+
+    // Every category set to [other] but [category], which is set to [delivery].
+    private fun only(
+        category: Category,
+        delivery: Delivery,
+    ): AlertPrefs {
+        val other = Delivery.entries[(delivery.ordinal + 1) % Delivery.entries.size]
+        val prefs = AlertPrefs()
+        Category.entries.forEach { prefs[it] = other }
+        prefs[category] = delivery
+        prefs.setFeed("RECON", other)
+        return prefs
+    }
+
+    @Test
+    fun `each level takes its own category's delivery, direct or not, named or not`() {
+        val categories =
+            mapOf(
+                Level.CLOSE to Category.CLOSE,
+                Level.URGENT to Category.REQUESTS,
+                Level.NEAR to Category.NEAR,
+                Level.MY_MARK to Category.MY_MARKS,
+            )
+        assertEquals(Level.entries - Level.FEED, categories.keys.toList().sortedBy { it.ordinal }, "every level but a feed's")
+        for ((level, category) in categories) {
+            for (delivery in Delivery.entries) {
+                val prefs = only(category, delivery)
+                for (direct in listOf(false, true)) {
+                    for (source in listOf(null, "RECON", "Direct")) {
+                        assertEquals(delivery, prefs.delivery(level, direct, source), "$level, $delivery, direct $direct, from $source")
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `a feed alert takes Direct's delivery when direct, whatever feed name it shows`() {
+        for (delivery in Delivery.entries) {
+            val prefs = only(Category.DIRECT, delivery)
+            assertEquals(delivery, prefs.delivery(Level.FEED, direct = true, source = null))
+            assertEquals(delivery, prefs.delivery(Level.FEED, direct = true, source = "Direct"))
+            assertEquals(delivery, prefs.delivery(Level.FEED, direct = true, source = "RECON"))
+        }
+    }
+
+    @Test
+    fun `a feed alert takes its feed's delivery, a banner for one never set, and none without a name`() {
+        val prefs = AlertPrefs()
+        prefs.setFeed("RECON", Delivery.LIST)
+        prefs.setFeed("PLAN", Delivery.BUZZ)
+        assertEquals(Delivery.LIST, prefs.delivery(Level.FEED, direct = false, source = "RECON"))
+        assertEquals(Delivery.BUZZ, prefs.delivery(Level.FEED, direct = false, source = "PLAN"))
+        assertEquals(Delivery.BANNER, prefs.delivery(Level.FEED, direct = false, source = "FRAGO3"), "never set")
+        assertNull(prefs.delivery(Level.FEED, direct = false, source = null), "no name to show: nothing is offered")
+        prefs[Category.DIRECT] = Delivery.LIST
+        assertEquals(Delivery.BUZZ, prefs.delivery(Level.FEED, direct = false, source = "PLAN"), "Direct's setting is not a feed's")
+        assertNull(prefs.delivery(Level.FEED, direct = false, source = null), "nor does it stand in for a feed with no name")
     }
 
     @Test

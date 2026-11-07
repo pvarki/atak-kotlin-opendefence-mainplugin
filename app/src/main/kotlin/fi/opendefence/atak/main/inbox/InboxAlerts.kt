@@ -20,7 +20,6 @@ import fi.opendefence.atak.main.core.inbox.AlertGate
 import fi.opendefence.atak.main.core.inbox.AlertPrefs
 import fi.opendefence.atak.main.core.inbox.Band
 import fi.opendefence.atak.main.core.inbox.BannerChoice
-import fi.opendefence.atak.main.core.inbox.Category
 import fi.opendefence.atak.main.core.inbox.FeedEdit
 import fi.opendefence.atak.main.core.inbox.FeedTally
 import fi.opendefence.atak.main.core.inbox.HeldAlert
@@ -103,15 +102,7 @@ internal class InboxAlerts(
                 level == Level.FEED -> source(key)
                 else -> null
             }
-        val prefs = prefs()
-        val delivery =
-            when (level) {
-                Level.CLOSE -> prefs[Category.CLOSE]
-                Level.URGENT -> prefs[Category.REQUESTS]
-                Level.NEAR -> prefs[Category.NEAR]
-                Level.MY_MARK -> prefs[Category.MY_MARKS]
-                Level.FEED -> if (direct) prefs[Category.DIRECT] else source?.let(prefs::feed) ?: return
-            }
+        val delivery = prefs().delivery(level, direct, source) ?: return
         val alert = gate.offer(level, delivery, SystemClock.elapsedRealtime(), quiet()) ?: return // list only
         lastKey = key
         source?.let { fromFeeds.add(it, key, ::unread) }
