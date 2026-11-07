@@ -63,13 +63,17 @@ internal class MarkEdit(
             feed?.takeIf { my.canUpdate }?.let { context.getString(R.string.edit_updates, it.name) }
                 ?: roles?.let { context.getString(R.string.edit_resends, it) }
         val editing =
-            Editing(uid, fill, my.identity, at, header, caption, {
-                locked(
-                    uid,
-                )
-            }, { mark, to -> save(uid, mark, to) }, { name, remarks, state ->
-                saveShape(uid, name, remarks, state)
-            })
+            Editing(
+                uid = uid,
+                fill = fill,
+                identity = my.identity,
+                at = at,
+                header = header,
+                caption = caption,
+                locked = { locked(uid) },
+                save = { mark, to -> save(uid, mark, to) },
+                saveShape = { name, remarks, state -> saveShape(uid, name, remarks, state) },
+            )
         tool.edit(editing, copy)
     }
 
