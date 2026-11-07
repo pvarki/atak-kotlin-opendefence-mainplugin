@@ -149,6 +149,9 @@ internal class InboxText(
     // The line or area [uid] on the map, if it is there.
     private fun shape(uid: String?): MapShape? = uid?.let { MapView.getMapView()?.rootGroup?.deepFindUID(it) } as? MapShape
 
+    /** Whether the item [uid] is on the map now. */
+    fun onMap(uid: String): Boolean = MapView.getMapView()?.rootGroup?.deepFindUID(uid) != null
+
     /** A row of Received's icon: its copy's symbol, else the frame its history's type gives. */
     fun icon(
         r: ReceivedRow,
