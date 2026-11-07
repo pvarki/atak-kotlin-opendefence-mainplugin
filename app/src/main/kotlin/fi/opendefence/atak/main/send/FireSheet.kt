@@ -10,9 +10,13 @@ import com.atakmap.android.maps.MapItem
 import fi.opendefence.atak.main.R
 import fi.opendefence.atak.main.config.Settings
 import fi.opendefence.atak.main.core.handoff.FiresChoice
-import fi.opendefence.atak.main.core.handoff.FiresForm
+import fi.opendefence.atak.main.core.handoff.FiresOffer
 import fi.opendefence.atak.main.core.item.titleOf
+import fi.opendefence.atak.main.core.send.FireFeeds
 import fi.opendefence.atak.main.core.send.FireRequest
+import fi.opendefence.atak.main.core.send.RequestLine
+import fi.opendefence.atak.main.core.send.RequestSheetState
+import fi.opendefence.atak.main.core.send.RequestShown
 import fi.opendefence.atak.main.inbox.listParams
 import fi.opendefence.atak.main.marker.AGING
 import fi.opendefence.atak.main.marker.Look
@@ -31,7 +35,8 @@ import fi.opendefence.atak.main.marker.MarkerEngine
  * Opening the sheet and each change of the switch ask the chosen plugin ([FireRequests.form]); an answer to an older
  * call is ignored, and none in 500 ms reads "No answer" with Send off. Without a writable feed FIRES the sheet says so
  * and Send is off, and with two of that name on two servers it says that, in Send to…'s words. Send makes the request for
- * the chosen plugin with the values chosen ([FireRequests.ask]).
+ * the chosen plugin with the values chosen ([FireRequests.ask]). `:core`'s [RequestSheetState] holds what the sheet knows
+ * and decides what Send does and which line shows; this draws it and does the calls.
  */
 internal class FireSheet(
     private val context: Context,
@@ -42,9 +47,6 @@ internal class FireSheet(
     private val busy: () -> Boolean,
 ) {
     private val look = engine.look
-
-    /** What the sheet shows under the switch. */
-    private enum class Shown { WAITING, ANSWERED, NO_ANSWER }
 
     /** Whether the target button shows on [item]: a live fires plugin takes it. */
     fun takes(item: MapItem): Boolean = requests.takers(item).isNotEmpty()
@@ -62,165 +64,165 @@ internal class FireSheet(
         val item = engine.find(uid) ?: return
         val takers = requests.takers(item)
         if (takers.isEmpty()) return
-        val none = requests.feed() == null
-        // With none, whether that is two servers with a feed of the name, as Send to… says it.
-        val two = none && requests.twoFeeds()
-        val segments = takers.map { requests.label(it) to Look.LIGHT }
         val first = provider?.takeIf { wanted -> takers.any { it.provider == wanted } } ?: settings.lastFires()
-        var chosen = takers.indexOfFirst { it.provider == first }.coerceAtLeast(0)
-        var shown = Shown.WAITING
-        var form: FiresForm? = null
-        var picks = emptyList<Int>()
-        var failed: Asked.Why? = null
-        var sentOnce = false
-        var closed = false
-        var asked = 0
-        var sendView: View? = null
-        val explain = look.caption().apply { setTextColor(AGING) }
-        val switch = LinearLayout(context)
-        val choices = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        val foot = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        lateinit var sheet: Dialog
-        lateinit var load: () -> Unit
+        val state = RequestSheetState(takers.size, takers.indexOfFirst { it.provider == first }.coerceAtLeast(0), feeds())
+        RequestView(uid, takers, state).show(context.getString(R.string.fires_title, titleOf(item.title)))
+    }
 
-        // One request per tap that worked: a refused Send stays live, so the user can try again.
-        lateinit var draw: () -> Unit
-        val tap = {
-            val answer = form
-            if (!sentOnce && shown == Shown.ANSWERED && answer != null && answer.send && picks.all { it >= 0 }) {
-                val values = answer.values(picks)
-                val asked = requests.ask(uid, takers[chosen].provider, values, answer.labels(picks))
-                if (asked is Asked.Sent) {
-                    sentOnce = true
-                    sendView?.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                    sheet.dismiss()
-                } else {
-                    failed = (asked as? Asked.Refused)?.why ?: Asked.Why.FEED
-                    draw()
+    // Whether Data Sync lets this user write one feed named FIRES, none, or two on two servers, as Send to… says it.
+    private fun feeds(): FireFeeds =
+        when {
+            requests.feed() != null -> FireFeeds.ONE
+            requests.twoFeeds() -> FireFeeds.TWO
+            else -> FireFeeds.NONE
+        }
+
+    /**
+     * One open sheet on the item [uid], for the plugins [takers]: [render] draws [state] in three parts, the switch, the
+     * choices and the foot. The controls show a choice only as they are built, so each is built again at a tap.
+     */
+    private inner class RequestView(
+        private val uid: String,
+        private val takers: List<FiresOffer>,
+        private val state: RequestSheetState,
+    ) {
+        private val segments = takers.map { requests.label(it) to Look.LIGHT }
+        private val explain = look.caption().apply { setTextColor(AGING) }
+        private val switch = LinearLayout(context)
+        private val choices = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        private val foot = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        private var sendView: View? = null
+        private lateinit var sheet: Dialog
+
+        fun show(title: String) {
+            val list = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+            list.addView(switch, look.rowParams())
+            list.addView(choices, look.rowParams())
+            val body =
+                LinearLayout(context).apply {
+                    orientation = LinearLayout.VERTICAL
+                    addView(ScrollView(context).apply { addView(list) }, listParams())
+                    addView(foot, look.rowParams())
+                    addView(explain, look.rowParams())
                 }
+            render()
+            sheet = look.sheet(body, WIDTH_DP, title, onClose = { state.close() })
+            load(state.load())
+        }
+
+        // Asks the plugin the switch is on; what an earlier call says, if it comes late, is ignored.
+        private fun load(call: Int) {
+            render()
+            requests.form(uid, takers[state.chosen].provider) { answer ->
+                if (state.answered(call, answer)) render()
             }
         }
 
-        // The controls show a choice only as they are built, so each is built again at a tap.
-        draw = {
+        private fun render() {
+            renderSwitch()
+            renderChoices()
+            renderFoot()
+        }
+
+        // The switch spans the sheet as the choices under it do, two plugins or four; one is only a heading.
+        private fun renderSwitch() {
             switch.removeAllViews()
-            // The switch spans the sheet as the choices under it do, two plugins or four; one is only a heading.
             if (segments.size == 1) {
                 switch.addView(look.heading(segments.single().first), look.rowParams())
             } else {
-                switch.addView(
-                    look.segmented(segments, chosen) {
-                        chosen = it
-                        load()
-                    },
-                    look.rowParams(),
-                )
+                switch.addView(look.segmented(segments, state.chosen) { load(state.choose(it)) }, look.rowParams())
             }
+        }
+
+        private fun renderChoices() {
             choices.removeAllViews()
-            val answer = form
-            if (shown == Shown.NO_ANSWER) {
+            if (state.shown == RequestShown.NO_ANSWER) {
                 choices.addView(look.caption(context.getString(R.string.fires_no_answer)), look.rowParams())
             }
-            if (shown == Shown.ANSWERED && answer != null) {
-                answer.choices.forEachIndexed { i, choice ->
-                    if (choice.options.size == 1) {
-                        // Nothing to pick: it is chosen, and shown as the words it is.
-                        val only = "${choice.label}$JOIN${choice.options.single().label}"
-                        choices.addView(look.heading(only), look.rowParams())
-                    } else if (choice.options.size > SEGMENTS) {
-                        // The list writes a pick only if the sheet is still open and this form still the one asked.
-                        val call = asked
-                        val pick = { option: Int ->
-                            if (!closed && call == asked) {
-                                picks = picks.toMutableList().also { list -> list[i] = option }
-                                draw()
-                            }
-                        }
-                        val now = picks[i].let { n -> if (n >= 0) choice.options[n].label else context.getString(R.string.fires_choose) }
-                        choices.addView(
-                            look.cell(caption = choice.label, value = "$now ›", onClick = { list(choice, picks[i], pick) }, slim = true),
-                            look.rowParams(),
-                        )
-                    } else {
-                        choices.addView(look.caption(choice.label), look.rowParams())
-                        val options = choice.options.map { it.label to Look.LIGHT }
-                        choices.addView(
-                            look.segmented(options, picks[i]) {
-                                picks = picks.toMutableList().also { list -> list[i] = it }
-                                draw()
-                            },
-                            look.rowParams(),
-                        )
-                    }
+            val answer = state.form
+            if (state.shown != RequestShown.ANSWERED || answer == null) return
+            answer.choices.forEachIndexed { i, choice ->
+                when {
+                    choice.options.size == 1 -> onlyOption(choice)
+                    choice.options.size > SEGMENTS -> listRow(i, choice)
+                    else -> segmentsRow(i, choice)
                 }
-                answer.line?.let { choices.addView(look.caption(it), look.rowParams()) }
             }
-            val on = shown == Shown.ANSWERED && answer?.send == true && !none && picks.all { it >= 0 }
+            answer.line?.let { choices.addView(look.caption(it), look.rowParams()) }
+        }
+
+        // Nothing to pick: it is chosen, and shown as the words it is.
+        private fun onlyOption(choice: FiresChoice) {
+            val only = "${choice.label}$JOIN${choice.options.single().label}"
+            choices.addView(look.heading(only), look.rowParams())
+        }
+
+        // One row naming the option chosen that opens the list; the list writes a pick only if the sheet is still open and
+        // this form still the one asked.
+        private fun listRow(
+            i: Int,
+            choice: FiresChoice,
+        ) {
+            val call = state.call
+            val pick = { option: Int -> if (state.pick(call, i, option)) render() }
+            val now = state.picks[i].let { n -> if (n >= 0) choice.options[n].label else context.getString(R.string.fires_choose) }
+            choices.addView(
+                look.cell(caption = choice.label, value = "$now ›", onClick = { list(choice, state.picks[i], pick) }, slim = true),
+                look.rowParams(),
+            )
+        }
+
+        private fun segmentsRow(
+            i: Int,
+            choice: FiresChoice,
+        ) {
+            val call = state.call
+            choices.addView(look.caption(choice.label), look.rowParams())
+            val options = choice.options.map { it.label to Look.LIGHT }
+            choices.addView(look.segmented(options, state.picks[i]) { if (state.pick(call, i, it)) render() }, look.rowParams())
+        }
+
+        // Send, or the plugin's reason in its place; Cancel; and the line under them.
+        private fun renderFoot() {
+            val reason = state.reason
             val send =
-                if (shown == Shown.ANSWERED && answer != null && !answer.send) {
-                    look.chip(answer.why.orEmpty(), {}, enabled = false)
+                if (reason != null) {
+                    look.chip(reason, {}, enabled = false)
                 } else {
-                    look.chip(context.getString(R.string.fires_send), tap, Look.Kind.STRONG, enabled = on)
+                    look.chip(context.getString(R.string.fires_send), ::tap, Look.Kind.STRONG, enabled = state.sendEnabled)
                 }
             sendView = send
             foot.removeAllViews()
             foot.addView(look.grid(listOf(look.cancel { sheet.dismiss() }, send), 2), look.rowParams())
-            // Send is dim for want of a pick: the first choice without one, by its label.
-            val pick =
-                answer?.takeIf { shown == Shown.ANSWERED && it.send }?.let { a ->
-                    a.choices.indices
-                        .firstOrNull { picks[it] < 0 }
-                        ?.let { context.getString(R.string.fires_pick, a.choices[it].label) }
-                }
-            explain.text =
-                when {
-                    none -> noFeed(two)
-
-                    // Why a Send did nothing, in the words the sheet already has.
-                    failed == Asked.Why.ITEM -> context.getString(R.string.mark_gone)
-
-                    failed == Asked.Why.PLUGIN -> context.getString(R.string.fires_no_answer)
-
-                    failed == Asked.Why.FEED -> noFeed(requests.twoFeeds())
-
-                    // What Send waits for when nothing else says.
-                    pick != null -> pick
-
-                    else -> ""
-                }
+            explain.text = words(state.line(requests::twoFeeds))
         }
 
-        // Asks the plugin the switch is on; what an earlier call says, if it comes late, is ignored.
-        load = {
-            val call = ++asked
-            shown = Shown.WAITING
-            form = null
-            failed = null
-            draw()
-            requests.form(uid, takers[chosen].provider) { answer ->
-                if (call == asked && !closed) {
-                    form = answer
-                    // A choice of one option counts as chosen; one the plugin chose none of is picked by the user.
-                    picks = answer?.choices?.map { if (it.options.size == 1) 0 else it.first }.orEmpty()
-                    shown = if (answer == null) Shown.NO_ANSWER else Shown.ANSWERED
-                    draw()
+        // One request per tap that worked: a refused Send stays live, so the user can try again.
+        private fun tap() {
+            val ask = state.toAsk() ?: return
+            when (val result = requests.ask(uid, takers[ask.provider].provider, ask.values, ask.labels)) {
+                is Asked.Sent -> {
+                    state.sent()
+                    sendView?.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                    sheet.dismiss()
+                }
+
+                is Asked.Refused -> {
+                    state.refused(result.why)
+                    render()
                 }
             }
         }
 
-        val list = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        list.addView(switch, look.rowParams())
-        list.addView(choices, look.rowParams())
-        val body =
-            LinearLayout(context).apply {
-                orientation = LinearLayout.VERTICAL
-                addView(ScrollView(context).apply { addView(list) }, listParams())
-                addView(foot, look.rowParams())
-                addView(explain, look.rowParams())
+        // The line under the buttons: what Send waits for, or why a Send did nothing, in the words the sheet already has.
+        private fun words(line: RequestLine): String =
+            when (line) {
+                RequestLine.Quiet -> ""
+                is RequestLine.NoFeed -> noFeed(line.two)
+                RequestLine.MarkGone -> context.getString(R.string.mark_gone)
+                RequestLine.NoAnswer -> context.getString(R.string.fires_no_answer)
+                is RequestLine.Pick -> context.getString(R.string.fires_pick, line.choice)
             }
-        draw()
-        sheet = look.sheet(body, WIDTH_DP, context.getString(R.string.fires_title, titleOf(item.title)), onClose = { closed = true })
-        load()
     }
 
     // What the sheet says of the feed: two servers have one named FIRES, as Send to… says it, or nobody has.

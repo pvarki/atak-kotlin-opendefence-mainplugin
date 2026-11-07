@@ -18,6 +18,7 @@ import fi.opendefence.atak.main.core.handoff.FiresOffer
 import fi.opendefence.atak.main.core.handoff.UnitApi
 import fi.opendefence.atak.main.core.item.OdmainDetail
 import fi.opendefence.atak.main.core.item.Request
+import fi.opendefence.atak.main.core.send.AskRefusal
 import fi.opendefence.atak.main.core.send.Feed
 import fi.opendefence.atak.main.core.send.FireRequest
 import fi.opendefence.atak.main.core.send.FireTarget
@@ -34,20 +35,8 @@ internal sealed interface Asked {
 
     /** Nothing was made, or nothing could be sent: [why]. */
     data class Refused(
-        val why: Why,
+        val why: AskRefusal,
     ) : Asked
-
-    /** Why a request was not made. */
-    enum class Why {
-        /** The item is gone, or not one a request may be about. */
-        ITEM,
-
-        /** No live fires plugin of that name takes the item, or the values or labels break the request's grammar. */
-        PLUGIN,
-
-        /** The feed is not writable now (nothing made), or the request did not reach the map (nothing sent). */
-        FEED,
-    }
 }
 
 /**
@@ -112,9 +101,9 @@ internal class FireRequests(
      * choices, and their [labels], and sends the request to the feed: [Asked.Sent] only once the request is on this map and
      * has gone to Data Sync, and the plugin it names has it. The request's point is the mark's, or the centre of the area's
      * bounds. When [uid] is a mark or an area this device placed, it goes to the feed with the request, as Send to… sends
-     * it, unless it is already in another feed; someone else's never does. [Asked.Refused] with [Asked.Why.ITEM] when [uid]
-     * is not an item that may be asked about, [Asked.Why.PLUGIN] when no live plugin [provider] takes it now, or
-     * [Asked.Why.FEED] when the feed is not writable now, or there are two of that name (nothing made), or the request did
+     * it, unless it is already in another feed; someone else's never does. [Asked.Refused] with [AskRefusal.ITEM] when [uid]
+     * is not an item that may be asked about, [AskRefusal.PLUGIN] when no live plugin [provider] takes it now, or
+     * [AskRefusal.FEED] when the feed is not writable now, or there are two of that name (nothing made), or the request did
      * not reach the map (nothing sent).
      */
     fun ask(
@@ -123,18 +112,18 @@ internal class FireRequests(
         values: List<String>,
         labels: List<String>,
     ): Asked {
-        val item = engine.find(uid) ?: return Asked.Refused(Asked.Why.ITEM)
-        val read = handoffs.read(item) ?: return Asked.Refused(Asked.Why.ITEM)
-        val target = handoffs.fireItem(item) ?: return Asked.Refused(Asked.Why.ITEM)
-        val offer = fires.takers(target).firstOrNull { it.provider == provider } ?: return Asked.Refused(Asked.Why.PLUGIN)
-        if (!Request.isValues(values) || labels.size != values.size) return Asked.Refused(Asked.Why.PLUGIN)
+        val item = engine.find(uid) ?: return Asked.Refused(AskRefusal.ITEM)
+        val read = handoffs.read(item) ?: return Asked.Refused(AskRefusal.ITEM)
+        val target = handoffs.fireItem(item) ?: return Asked.Refused(AskRefusal.ITEM)
+        val offer = fires.takers(target).firstOrNull { it.provider == provider } ?: return Asked.Refused(AskRefusal.PLUGIN)
+        if (!Request.isValues(values) || labels.size != values.size) return Asked.Refused(AskRefusal.PLUGIN)
         val area = target.kind == FireTarget.AREA
         // A mark's own point and height; an area's centre, as the hand-off takes it.
         val point = (item as? PointMapItem)?.point
         val lat = point?.latitude ?: read.lat
         val lon = point?.longitude ?: read.lon
-        if (!lat.isFinite() || !lon.isFinite() || (!area && point == null)) return Asked.Refused(Asked.Why.ITEM)
-        val feed = feed() ?: return Asked.Refused(Asked.Why.FEED)
+        if (!lat.isFinite() || !lon.isFinite() || (!area && point == null)) return Asked.Refused(AskRefusal.ITEM)
+        val feed = feed() ?: return Asked.Refused(AskRefusal.FEED)
         val title = item.title.orEmpty()
         val label = fires.label(offer)
         val name = FireRequest.title(label, title)
@@ -173,7 +162,7 @@ internal class FireRequests(
         if (made == null) {
             own.forget(request.id)
             log.audit("a request never reached the map")
-            return Asked.Refused(Asked.Why.FEED)
+            return Asked.Refused(AskRefusal.FEED)
         }
         quiet(made)
         DataSyncFeeds.send(feed, listOf(requestUid))

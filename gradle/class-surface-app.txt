@@ -1536,8 +1536,6 @@ kotlin/jvm/internal/Ref$BooleanRef.element
 kotlin/jvm/internal/Ref$DoubleRef
 kotlin/jvm/internal/Ref$FloatRef
 kotlin/jvm/internal/Ref$IntRef
-kotlin/jvm/internal/Ref$IntRef.<init>
-kotlin/jvm/internal/Ref$IntRef.element
 kotlin/jvm/internal/Ref$LongRef
 kotlin/jvm/internal/Ref$ObjectRef
 kotlin/jvm/internal/Ref$ObjectRef.<init>
