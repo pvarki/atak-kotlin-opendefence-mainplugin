@@ -69,7 +69,7 @@ class GraphicTest {
     fun `each kind has its own catalogue`() {
         assertEquals(Catalogue.ROUTE, Graphic.HALT_AREA.catalogue)
         assertEquals(Catalogue.POSITION, Graphic.GUARD_POST.catalogue)
-        assertTrue(Graphic.ROUTE.navigable && Graphic.DIRECTION_OF_ATTACK.arrow && Graphic.AXIS_OF_ADVANCE.axis)
+        assertTrue(Graphic.ROUTE.navigable && Graphic.DIRECTION_OF_ATTACK.tipFirst && Graphic.AXIS_OF_ADVANCE.axis)
         assertTrue(Graphic.REST_AREA.stationsUnits && !Graphic.ASSEMBLY_AREA.stationsUnits)
         assertFalse(Graphic.ROUTE.hasGatheringPoint || Graphic.ROUTE.firingArea)
         assertEquals(Catalogue.AREA, Graphic.PHASE_LINE.catalogue)

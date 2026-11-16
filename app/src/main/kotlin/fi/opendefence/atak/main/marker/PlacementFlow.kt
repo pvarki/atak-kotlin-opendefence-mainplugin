@@ -8,7 +8,6 @@ import com.atakmap.coremap.maps.coords.GeoPoint
 import fi.opendefence.atak.main.R
 import fi.opendefence.atak.main.core.fire.Plane
 import fi.opendefence.atak.main.core.fire.Xy
-import fi.opendefence.atak.main.core.fire.arrow
 import fi.opendefence.atak.main.core.fire.axis
 import fi.opendefence.atak.main.core.fire.axisBack
 import fi.opendefence.atak.main.core.fire.normal
@@ -158,7 +157,7 @@ internal class PlacementFlow(
             val send = { line: List<GeoPoint> ->
                 val drawn =
                     when {
-                        graphic.arrow -> reshaped(line, ::arrow)
+                        graphic.tipFirst -> line.asReversed()
                         graphic.axis -> reshaped(line, ::axis)
                         graphic.supportByFire -> reshaped(line) { supportByFire(it, ahead(line)) }
                         else -> line
@@ -403,7 +402,7 @@ internal class PlacementFlow(
         }
     }
 
-    /** [line] redrawn on a flat map around its start: an arrow, or an axis as ATAK takes one. */
+    /** [line] redrawn on a flat map around its start: an axis as ATAK takes one. */
     private fun reshaped(
         line: List<GeoPoint>,
         shape: (List<Xy>) -> List<Xy>,

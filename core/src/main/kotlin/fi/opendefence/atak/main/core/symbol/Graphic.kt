@@ -31,7 +31,7 @@ enum class GraphicGroup(
  * areas, and signals. Routes: an ATAK route and movement graphics, and the march: thresholds, and halt, rest and
  * assembly areas. Areas: command areas, manoeuvre graphics and control lines. Most draw as an APP-6D symbol from [set] and [entity], no two points or lines alike; areas may share
  * one when the name drawn inside tells them apart (`AA TAUKO 1J`). What APP-6D has no graphic for, or ATAK cannot
- * draw (a fighting position, a patrol, a cable, a direction of attack), is a plain line in its [style]. [short] starts
+ * draw (a fighting position, a patrol, a cable), is a plain line in its [style]. [short] starts
  * the default name, e.g. `AS 1R/1J`; [type] goes in the mark's type text (field H on a land unit, V otherwise), drawn
  * beside the symbol, where the symbol alone does not say it, e.g. `5G`.
  */
@@ -66,8 +66,8 @@ enum class Graphic(
     FIBRE_LINE(GraphicGroup.SIGNALS, Geometry.LINE, null, null, "KUITU", style = LineStyle.DASHED),
     ROUTE(GraphicGroup.MOVEMENT, Geometry.LINE, null, null, "REITTI", style = LineStyle.SOLID), // see [navigable]
     AXIS_OF_ADVANCE(GraphicGroup.MOVEMENT, Geometry.LINE, SymbolSet.CONTROL, "151403", "AKSELI"),
-    DIRECTION_OF_ATTACK(GraphicGroup.MOVEMENT, Geometry.LINE, null, null, "HS", style = LineStyle.SOLID), // see [arrow]
-    SUPPLY_ROUTE(GraphicGroup.MOVEMENT, Geometry.LINE, null, null, "MSR", style = LineStyle.SOLID),
+    DIRECTION_OF_ATTACK(GraphicGroup.MOVEMENT, Geometry.LINE, SymbolSet.CONTROL, "140603", "HS"),
+    SUPPLY_ROUTE(GraphicGroup.MOVEMENT, Geometry.LINE, SymbolSet.CONTROL, "330300", "MSR"),
     START_THRESHOLD(GraphicGroup.MARCH, Geometry.POINT, SymbolSet.CONTROL, "131600", "LK"),
     ARRIVAL_THRESHOLD(GraphicGroup.MARCH, Geometry.POINT, SymbolSet.CONTROL, "131500", "TK"),
     HALT_AREA(GraphicGroup.MARCH, Geometry.AREA, SymbolSet.CONTROL, "150200", "TAUKO"),
@@ -114,8 +114,8 @@ enum class Graphic(
     /** Whether it is a real ATAK route, which ATAK can navigate along. */
     val navigable: Boolean get() = this == ROUTE
 
-    /** Whether ODMain draws it as an arrow along the line, as ATAK cannot draw APP-6D's. */
-    val arrow: Boolean get() = this == DIRECTION_OF_ATTACK
+    /** Whether ATAK draws its arrowhead at the first point, so the line drawn goes in reversed: a direction of attack. */
+    val tipFirst: Boolean get() = this == DIRECTION_OF_ATTACK
 
     /** Whether ATAK draws it from an axis's points: tip first, the tail last, and the back of the arrowhead apart. */
     val axis: Boolean get() = this == AXIS_OF_ADVANCE
@@ -128,7 +128,18 @@ enum class Graphic(
      * abbreviation out, or it would read `AO AO 1K`.
      */
     val prefixed: Boolean
-        get() = this in setOf(AREA_OF_OPERATIONS, NAMED_AREA, OBJECTIVE, ENGAGEMENT_AREA, PHASE_LINE, LINE_OF_DEPARTURE, LIMIT_OF_ADVANCE)
+        get() =
+            this in
+                setOf(
+                    AREA_OF_OPERATIONS,
+                    NAMED_AREA,
+                    OBJECTIVE,
+                    ENGAGEMENT_AREA,
+                    PHASE_LINE,
+                    LINE_OF_DEPARTURE,
+                    LIMIT_OF_ADVANCE,
+                    SUPPLY_ROUTE,
+                )
 
     /** Whether, once it is drawn, its unit's units each get a fighting position in it: a halt or a rest. */
     val stationsUnits: Boolean get() = this == HALT_AREA || this == REST_AREA
