@@ -52,6 +52,7 @@ import fi.opendefence.atak.main.core.item.dtgOf
 import fi.opendefence.atak.main.core.relevance.STALE_HOURS_DEFAULT
 import fi.opendefence.atak.main.core.relevance.staleAt
 import fi.opendefence.atak.main.core.send.MarkKind
+import fi.opendefence.atak.main.core.symbol.CotTypes
 import fi.opendefence.atak.main.core.symbol.Identity
 import fi.opendefence.atak.main.core.symbol.MilSymbol
 import fi.opendefence.atak.main.send.Placing
@@ -62,6 +63,7 @@ import gov.tak.api.symbology.ISymbologyProvider
 import gov.tak.api.util.AttributeSet
 import gov.tak.platform.marshal.MarshalManager
 import gov.tak.platform.symbology.SymbologyProvider
+import java.io.IOException
 import java.util.Calendar
 import java.util.Locale
 import java.util.UUID
@@ -151,6 +153,24 @@ internal class MarkerEngine(
 
     /** What fails at the top of a background thread of the marker tools, counted for the AUDIT log by kind. */
     val failures = Failures(log)
+
+    // ATAK's own CoT types for APP-6D symbols, read once from the ATAK this runs in; none where it has no table.
+    private val cotTypes: CotTypes by lazy {
+        try {
+            MapView
+                .getMapView()
+                .context.assets
+                .open(COT_MAPPING)
+                .bufferedReader()
+                .use { CotTypes.parse(it.readText()) }
+        } catch (_: IOException) {
+            log.info("no CoT type table in ATAK")
+            CotTypes.NONE_KNOWN
+        }
+    }
+
+    /** [symbol]'s CoT type: ATAK's own, else ODMain's. */
+    private fun cotType(symbol: MilSymbol): String = cotTypes.of(symbol) ?: symbol.cotType
 
     /** Told of each mark, line, area and route the user places, once it is on this map. */
     var onPlaced: ((Placing) -> Unit)? = null
@@ -644,11 +664,11 @@ internal class MarkerEngine(
             }
         return CotEvent().apply {
             uid = mark.uid
-            type = mark.symbol.cotType
+            type = cotType(mark.symbol)
             how = "h-g-i-g-o"
             time = now
             start = now
-            stale = CoordinatedTime(staleAt(placed ?: now.milliseconds, mark.symbol.cotType, staleHours()))
+            stale = CoordinatedTime(staleAt(placed ?: now.milliseconds, cotType(mark.symbol), staleHours()))
             val hae = at.altitude.takeIf { it.isFinite() } ?: CotPoint.UNKNOWN
             setPoint(CotPoint(at.latitude, at.longitude, hae, CotPoint.UNKNOWN, CotPoint.UNKNOWN))
             setDetail(detail)
@@ -712,6 +732,7 @@ internal class MarkerEngine(
         const val DELETE = "t-x-d-d"
         const val ANY_TYPE = "a-u-G"
         const val DEVICE_TYPE = "a-f-G" // ATAK's default deviceType
+        const val COT_MAPPING = "ms2525cd-mapping.csv" // in ATAK's assets
     }
 }
 

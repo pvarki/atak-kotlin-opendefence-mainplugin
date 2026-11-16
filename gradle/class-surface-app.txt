@@ -13,6 +13,7 @@ android/app/Dialog.show
 android/content/BroadcastReceiver
 android/content/BroadcastReceiver.<init>
 android/content/Context
+android/content/Context.getAssets
 android/content/Context.getContentResolver
 android/content/Context.getDrawable
 android/content/Context.getFilesDir
@@ -41,6 +42,8 @@ android/content/SharedPreferences.getBoolean
 android/content/SharedPreferences.getInt
 android/content/SharedPreferences.getString
 android/content/SharedPreferences.getStringSet
+android/content/res/AssetManager
+android/content/res/AssetManager.open
 android/content/res/ColorStateList
 android/content/res/ColorStateList.valueOf
 android/content/res/Configuration
@@ -1063,6 +1066,8 @@ gov/tak/platform/marshal/MarshalManager.marshal
 gov/tak/platform/symbology/SymbologyProvider
 gov/tak/platform/symbology/SymbologyProvider.getProviderFromSymbol
 gov/tak/platform/symbology/SymbologyProvider.renderSinglePointIcon
+java/io/BufferedReader
+java/io/BufferedReader.<init>
 java/io/ByteArrayInputStream
 java/io/ByteArrayInputStream.<init>
 java/io/ByteArrayOutputStream
@@ -1095,6 +1100,9 @@ java/io/FileOutputStream.write
 java/io/IOException
 java/io/InputStream
 java/io/InputStream.read
+java/io/InputStreamReader
+java/io/InputStreamReader.<init>
+java/io/Reader
 java/lang/Appendable
 java/lang/Appendable.append
 java/lang/Boolean
@@ -1508,6 +1516,8 @@ kotlin/enums/EnumEntriesKt
 kotlin/enums/EnumEntriesKt.enumEntries
 kotlin/io/CloseableKt
 kotlin/io/CloseableKt.closeFinally
+kotlin/io/TextStreamsKt
+kotlin/io/TextStreamsKt.readText
 kotlin/jvm/functions/Function0
 kotlin/jvm/functions/Function0.invoke
 kotlin/jvm/functions/Function1
