@@ -7,7 +7,6 @@ import fi.opendefence.atak.main.core.symbol.SectorModifier.ARMOURED_VEHICLE
 import fi.opendefence.atak.main.core.symbol.SectorModifier.ATTACK
 import fi.opendefence.atak.main.core.symbol.SectorModifier.DOG
 import fi.opendefence.atak.main.core.symbol.SectorModifier.LEADER
-import fi.opendefence.atak.main.core.symbol.SectorModifier.RECONNAISSANCE
 import fi.opendefence.atak.main.core.symbol.SectorModifier.REFUGEES
 import fi.opendefence.atak.main.core.symbol.SectorModifier.RIOT_CONTROL
 import fi.opendefence.atak.main.core.symbol.SectorModifier.SKI
@@ -30,7 +29,7 @@ enum class Sector(
 
 /**
  * The sector modifiers ODMain draws, and nothing else: each is one set's code in one sector, checked against ATAK 5.6's
- * own tables (`smd.txt`), so a land unit's sector 1 `14` (crowd and riot control) and a civilian's (an aid organisation)
+ * own tables (`smd.txt`, and 5.8's for the air ones), so a land unit's sector 1 `14` (crowd and riot control) and a civilian's (an aid organisation)
  * are two entries.
  */
 enum class SectorModifier(
@@ -53,12 +52,37 @@ enum class SectorModifier(
     TRACKED_VEHICLE(SymbolSet.LAND_EQUIPMENT, Sector.TWO, "05"),
     WHEELED_VEHICLE(SymbolSet.LAND_EQUIPMENT, Sector.TWO, "08"),
     ATTACK(SymbolSet.AIR, Sector.ONE, "01"),
+    BOMBER(SymbolSet.AIR, Sector.ONE, "02"),
+    CARGO(SymbolSet.AIR, Sector.ONE, "03"),
+    JAMMER(SymbolSet.AIR, Sector.ONE, "16"),
     RECONNAISSANCE(SymbolSet.AIR, Sector.ONE, "18"),
+    COMMUNICATIONS(SymbolSet.AIR, Sector.ONE, "23"),
+    CLOSE_RANGE(SymbolSet.AIR, Sector.TWO, "07"),
+    SHORT_RANGE(SymbolSet.AIR, Sector.TWO, "08"),
+    MEDIUM_RANGE(SymbolSet.AIR, Sector.TWO, "09"),
+    LONG_RANGE(SymbolSet.AIR, Sector.TWO, "10"),
 }
 
 private val HQ = HqTfDummy.HEADQUARTERS
 private val TF = HqTfDummy.TASK_FORCE
 private val DUMMY = HqTfDummy.FEINT_DUMMY
+
+// What an aircraft, a drone above all, is seen to carry or do (sector 1), and how far it reaches (sector 2): a camera is
+// reconnaissance, a strike or FPV drone attack, one that drops bombs a bomber, a jammer electronic combat, a relay
+// communications.
+private val AIR_TASKS: List<Modifier> =
+    listOf(
+        SectorModifier.RECONNAISSANCE,
+        ATTACK,
+        SectorModifier.BOMBER,
+        SectorModifier.JAMMER,
+        SectorModifier.COMMUNICATIONS,
+        SectorModifier.CARGO,
+        SectorModifier.CLOSE_RANGE,
+        SectorModifier.SHORT_RANGE,
+        SectorModifier.MEDIUM_RANGE,
+        SectorModifier.LONG_RANGE,
+    )
 
 // What fits each identity's symbols of each set. Unknown gets only what an observer sees, never an HQ, task force or
 // dummy, which are judgements.
@@ -66,10 +90,10 @@ private val OFFERS: Map<Pair<Identity, SymbolSet>, List<Modifier>> =
     mapOf(
         (Identity.HOSTILE to SymbolSet.LAND_UNIT) to listOf(HQ, TF, DUMMY, ARMOURED, WHEELED, TRACKED, AIRBORNE, SNIPER),
         (Identity.HOSTILE to SymbolSet.LAND_EQUIPMENT) to listOf(DUMMY, ARMOURED_VEHICLE, WHEELED_VEHICLE, TRACKED_VEHICLE),
-        (Identity.HOSTILE to SymbolSet.AIR) to listOf(DUMMY, RECONNAISSANCE, ATTACK),
+        (Identity.HOSTILE to SymbolSet.AIR) to listOf(DUMMY) + AIR_TASKS,
         (Identity.UNKNOWN to SymbolSet.LAND_UNIT) to listOf(ARMOURED, WHEELED, TRACKED, SKI),
         (Identity.UNKNOWN to SymbolSet.LAND_EQUIPMENT) to listOf(ARMOURED_VEHICLE, WHEELED_VEHICLE, TRACKED_VEHICLE),
-        (Identity.UNKNOWN to SymbolSet.AIR) to listOf(RECONNAISSANCE, ATTACK),
+        (Identity.UNKNOWN to SymbolSet.AIR) to AIR_TASKS,
         (Identity.NEUTRAL to SymbolSet.LAND_CIVILIAN) to listOf(REFUGEES, AID_ORGANISATION, LEADER),
         // Other neutral land units than rescuers: e.g. a local army in a crisis management mission.
         (Identity.NEUTRAL to SymbolSet.LAND_UNIT) to listOf(HQ, ARMOURED, WHEELED, TRACKED),

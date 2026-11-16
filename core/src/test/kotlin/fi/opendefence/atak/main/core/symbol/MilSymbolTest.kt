@@ -28,6 +28,7 @@ class MilSymbolTest {
         assertEquals("a-u-G", MilSymbol(Identity.UNKNOWN, SymbolSet.LAND_UNIT, "000000").cotType)
         assertEquals("a-h-G-U", MilSymbol(Identity.HOSTILE, SymbolSet.LAND_UNIT, "121105").cotType)
         assertEquals("a-h-A-M-F-Q", MilSymbol(Identity.HOSTILE, SymbolSet.AIR, "110300").cotType)
+        assertEquals("a-u-A-M-H-Q", MilSymbol(Identity.UNKNOWN, SymbolSet.AIR, "110400").cotType, "a vertical-takeoff UAV")
         assertEquals("a-u-G", MilSymbol(Identity.UNKNOWN, SymbolSet.LAND_CIVILIAN, "110300").cotType)
     }
 
@@ -149,6 +150,13 @@ class MilSymbolTest {
                 "10061000141211000001" to infantry.copy(sectors = setOf(SectorModifier.AIRBORNE)),
                 "10010100001103001800" to
                     MilSymbol(Identity.UNKNOWN, SymbolSet.AIR, "110300", sectors = setOf(SectorModifier.RECONNAISSANCE)),
+                "10060100001104001608" to
+                    MilSymbol(
+                        Identity.HOSTILE,
+                        SymbolSet.AIR,
+                        "110400",
+                        sectors = setOf(SectorModifier.JAMMER, SectorModifier.SHORT_RANGE),
+                    ),
                 "10041100131104000900" to
                     MilSymbol(
                         Identity.NEUTRAL,
@@ -192,7 +200,7 @@ class MilSymbolTest {
                 "10061000141211000058", // sector 1 58 in sector 2
                 "10061500331202000000", // a tracked mobility amplifier, which ODMain leaves to sector 2
                 "10011500001401000800", // sector 1 08, hijacked
-                "10060100001103000108", // an air symbol's range, sector 2 08
+                "10060100001103000111", // an air symbol's track link, sector 2 11 (downlinked)
                 "10041500001401002000", // equipment's medevac, sector 1 20
                 "10062500001603001600", // a control point with a sector modifier
                 "10060102001103000000", // an air symbol with an HQ

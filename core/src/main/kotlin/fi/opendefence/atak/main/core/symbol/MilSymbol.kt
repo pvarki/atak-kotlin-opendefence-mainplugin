@@ -277,6 +277,7 @@ data class MilSymbol(
                 "10121300" to "G-U-C-R",
                 "10121900" to "G-U-C-V-U",
                 "01110300" to "A-M-F-Q",
+                "01110400" to "A-M-H-Q",
                 "15160100" to "G-E-V-C-A",
                 "15160101" to "G-E-V-C-A-L",
                 "15160103" to "G-E-V-C-A-H",

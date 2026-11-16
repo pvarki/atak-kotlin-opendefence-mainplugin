@@ -14,7 +14,12 @@ class EquipmentTest {
     @Test
     fun `each symbol gets what fits it`() {
         assertEquals(listOf(Equipment.T72, Equipment.T80, Equipment.T90), Equipment.forSymbol(symbol(SymbolSet.LAND_UNIT, "120500")))
-        assertEquals(Equipment.forSymbol(symbol(SymbolSet.AIR, "110300")), Equipment.forSymbol(symbol(SymbolSet.LAND_UNIT, "121900")))
+        assertEquals(Equipment.forSymbol(symbol(SymbolSet.AIR, "110300")), Equipment.forSymbol(symbol(SymbolSet.AIR, "110400")))
+        assertEquals(
+            listOf(Equipment.MULTIROTOR, Equipment.FIXED_WING_ELECTRIC, Equipment.FIXED_WING_COMBUSTION),
+            Equipment.forSymbol(symbol(SymbolSet.LAND_UNIT, "121900")),
+            "a drone unit keeps its symbol",
+        )
         assertEquals(
             Equipment.forSymbol(symbol(SymbolSet.LAND_UNIT, "120500")),
             Equipment.forSymbol(symbol(SymbolSet.LAND_EQUIPMENT, "120200")),
@@ -29,6 +34,17 @@ class EquipmentTest {
         assertEquals(MilSymbol(Identity.UNKNOWN, SymbolSet.LAND_EQUIPMENT, "160401"), suv)
         assertEquals(Equipment.forSymbol(unknown), Equipment.forSymbol(suv))
         assertEquals(MilSymbol(Identity.UNKNOWN, SymbolSet.LAND_UNIT, "000000"), Equipment.GENERAL.applyTo(suv))
+    }
+
+    @Test
+    fun `a drone's airframe is its symbol, its engine its type`() {
+        val drone = symbol(SymbolSet.AIR, "110300").copy(sectors = setOf(SectorModifier.RECONNAISSANCE))
+        val quad = Equipment.UA_MULTIROTOR.applyTo(drone)
+        assertEquals(drone.copy(entity = "110400"), quad, "a multirotor is a vertical-takeoff UAV, its task kept")
+        assertEquals(drone, Equipment.UA_WING_ELECTRIC.applyTo(quad))
+        assertEquals("Electric", Equipment.UA_WING_ELECTRIC.type)
+        val team = symbol(SymbolSet.LAND_UNIT, "121900")
+        assertEquals(team, Equipment.MULTIROTOR.applyTo(team), "a drone unit stays a unit")
     }
 
     @Test
@@ -50,7 +66,7 @@ class EquipmentTest {
         assertEquals(MilSymbol(Identity.NEUTRAL, SymbolSet.LAND_EQUIPMENT, "230100"), ambulance)
         assertEquals(general + extras, Equipment.forSymbol(ambulance), "an ambulance keeps the list it came from")
         assertEquals(
-            listOf(Equipment.MULTIROTOR, Equipment.FIXED_WING_ELECTRIC, Equipment.FIXED_WING_COMBUSTION),
+            listOf(Equipment.UA_MULTIROTOR, Equipment.UA_VTOL_WING, Equipment.UA_WING_ELECTRIC, Equipment.UA_WING_COMBUSTION),
             Equipment.forSymbol(symbol(SymbolSet.AIR, "110300", Identity.NEUTRAL)),
             "drones by airframe and engine, as on every side",
         )
@@ -67,7 +83,7 @@ class EquipmentTest {
             val person = Equipment.forSymbol(symbol(SymbolSet.LAND_CIVILIAN, "110300", identity))
             assertEquals(Equipment.forSymbol(symbol(SymbolSet.LAND_UNIT, "000000", identity)), person, "$identity")
             assertTrue(Equipment.AMBULANCE !in person, "$identity")
-            assertEquals(3, Equipment.forSymbol(symbol(SymbolSet.AIR, "110300", identity)).size, "$identity")
+            assertEquals(4, Equipment.forSymbol(symbol(SymbolSet.AIR, "110300", identity)).size, "$identity")
             assertTrue(Equipment.forSymbol(symbol(SymbolSet.LAND_EQUIPMENT, "230100", identity)).isEmpty(), "$identity")
         }
     }

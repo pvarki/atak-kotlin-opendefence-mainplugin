@@ -37,14 +37,22 @@ enum class Equipment(
     MULTIROTOR("Multirotor"),
     FIXED_WING_ELECTRIC("Fixed wing, electric"),
     FIXED_WING_COMBUSTION("Fixed wing, combustion"),
+    UA_MULTIROTOR("Multirotor", SymbolSet.AIR, "110400"),
+    UA_VTOL_WING("VTOL wing", SymbolSet.AIR, "110400"),
+    UA_WING_ELECTRIC("Electric", SymbolSet.AIR, "110300"),
+    UA_WING_COMBUSTION("Combustion", SymbolSet.AIR, "110300"),
     ;
 
     /** [symbol] with this equipment: the symbol changes only for an option that names one. */
     fun applyTo(symbol: MilSymbol): MilSymbol = if (set == null || entity == null) symbol else symbol.withEntity(set, entity)
 
     companion object {
-        // A drone by what can be seen and heard of it, not its model: its airframe, and a fixed wing's engine.
+        // A drone unit's drones by what can be seen and heard of them, not their model: the airframe, and a fixed wing's engine.
         private val DRONES = listOf(MULTIROTOR, FIXED_WING_ELECTRIC, FIXED_WING_COMBUSTION)
+
+        // A drone itself: the airframe is the symbol, APP-6D's vertical-takeoff UAV for a multirotor or a VTOL wing and its
+        // UAV for a wing that needs a runway or a launcher, which every TAK client draws; the engine is its type text.
+        private val AIR_DRONES = listOf(UA_MULTIROTOR, UA_VTOL_WING, UA_WING_ELECTRIC, UA_WING_COMBUSTION)
         private val GENERAL_LIST = listOf(GENERAL, PERSON, CAR_SEDAN, CAR_ESTATE, CAR_SMALL, CAR_SUV, CAR_MILITARY, TRUCK)
 
         // Each list, keyed by the unit and equipment symbols it belongs to. Picking an option that changes the symbol
@@ -56,7 +64,8 @@ enum class Equipment(
                 listOf("10121102", "10121105", "15120103") to listOf(BTR, BMP1, BMP2, BMP3),
                 listOf("10130800", "15111400", "15111401", "15111402", "15111403") to listOf(MORTAR_82, MORTAR_120),
                 listOf("10130300") to listOf(D30, S2S1, S2S3, S2S19),
-                listOf("01110300", "10121900") to DRONES,
+                listOf("01110300", "01110400") to AIR_DRONES,
+                listOf("10121900") to DRONES,
             )
 
         // A neutral's own list, before the others: rescuers' and the police's vehicles.

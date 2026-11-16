@@ -24,6 +24,21 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class ModifiersTest {
+    // A drone's task (sector 1) and reach (sector 2), in the sheet's order, each checked against ATAK 5.8's smd.txt.
+    private val airTasks =
+        listOf(
+            RECONNAISSANCE,
+            ATTACK,
+            SectorModifier.BOMBER,
+            SectorModifier.JAMMER,
+            SectorModifier.COMMUNICATIONS,
+            SectorModifier.CARGO,
+            SectorModifier.CLOSE_RANGE,
+            SectorModifier.SHORT_RANGE,
+            SectorModifier.MEDIUM_RANGE,
+            SectorModifier.LONG_RANGE,
+        )
+
     private fun offered(
         identity: Identity,
         set: SymbolSet,
@@ -38,7 +53,7 @@ class ModifiersTest {
             listOf(FEINT_DUMMY, ARMOURED_VEHICLE, WHEELED_VEHICLE, TRACKED_VEHICLE),
             offered(Identity.HOSTILE, SymbolSet.LAND_EQUIPMENT),
         )
-        assertEquals(listOf(FEINT_DUMMY, RECONNAISSANCE, ATTACK), offered(Identity.HOSTILE, SymbolSet.AIR))
+        assertEquals(listOf(FEINT_DUMMY) + airTasks, offered(Identity.HOSTILE, SymbolSet.AIR))
         assertEquals(emptyList(), offered(Identity.HOSTILE, SymbolSet.LAND_CIVILIAN))
     }
 
@@ -46,7 +61,8 @@ class ModifiersTest {
     fun `unknown gets only what an observer sees, never an HQ, task force or dummy`() {
         assertEquals(listOf(ARMOURED, WHEELED, TRACKED, SKI), offered(Identity.UNKNOWN, SymbolSet.LAND_UNIT, "000000"))
         assertEquals(listOf(ARMOURED_VEHICLE, WHEELED_VEHICLE, TRACKED_VEHICLE), offered(Identity.UNKNOWN, SymbolSet.LAND_EQUIPMENT))
-        assertEquals(listOf(RECONNAISSANCE, ATTACK), offered(Identity.UNKNOWN, SymbolSet.AIR))
+        assertEquals(airTasks, offered(Identity.UNKNOWN, SymbolSet.AIR))
+        assertEquals(airTasks, offered(Identity.UNKNOWN, SymbolSet.AIR, "110400"), "a vertical-takeoff UAV")
         assertEquals(emptyList(), offered(Identity.UNKNOWN, SymbolSet.LAND_CIVILIAN, "110300"), "a person")
     }
 
