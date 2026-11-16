@@ -406,7 +406,6 @@ internal class SheetRenderer(
                 ink ?: Look.ACCENT,
                 when {
                     item.hasGatheringPoint -> Look.LineEnd.TEETH
-                    item.arrow -> Look.LineEnd.ARROW
                     item.navigable -> Look.LineEnd.ENDS
                     else -> Look.LineEnd.NONE
                 },
