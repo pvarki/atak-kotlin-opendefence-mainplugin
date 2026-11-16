@@ -513,6 +513,14 @@
     </plurals>
     <string name="menu_near">Vihollinen lähelläni</string>
     <string name="menu_timeline">Aikajanan historia</string>
+    <string name="prefs_title">OD Main -asetukset</string>
+    <string name="prefs_summary">Oma yksikkö, kartan haalistus, vihollinen lähelläni, aikajanan historia ja käyttöohje</string>
+    <string name="prefs_this_phone">Tämä puhelin</string>
+    <string name="prefs_my_unit">Oma yksikkö</string>
+    <string name="prefs_help">Ohje</string>
+    <string name="prefs_manual">Käyttöohje</string>
+    <string name="prefs_manual_summary">Avaa OD Mainin käyttöohje (englanniksi)</string>
+    <string name="prefs_manual_missing">Ei tässä versiossa: TAK.gov-versioissa ohje on mukana</string>
     <string name="history_24h">24 h</string>
     <string name="history_3d">3 vrk</string>
     <string name="history_7d">7 vrk</string>

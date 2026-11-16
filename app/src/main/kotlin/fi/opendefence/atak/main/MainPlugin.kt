@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.SystemClock
 import com.atak.plugins.impl.PluginContextProvider
 import com.atakmap.android.cot.detail.CotDetailManager
+import com.atakmap.app.preferences.ToolsPreferenceFragment
 import fi.opendefence.atak.main.admin.AdminCheck
 import fi.opendefence.atak.main.admin.ConfigMenu
 import fi.opendefence.atak.main.admin.Publisher
@@ -17,6 +18,8 @@ import fi.opendefence.atak.main.api.newToken
 import fi.opendefence.atak.main.bar.BarProviders
 import fi.opendefence.atak.main.bar.ThumbBar
 import fi.opendefence.atak.main.config.DraftStore
+import fi.opendefence.atak.main.config.OdmainPreferences
+import fi.opendefence.atak.main.config.PreferenceHooks
 import fi.opendefence.atak.main.config.PrivateWriter
 import fi.opendefence.atak.main.config.Settings
 import fi.opendefence.atak.main.config.SetupCard
@@ -115,6 +118,9 @@ class MainPlugin(
     private var barProviders: BarProviders? = null
     private var feeds: FeedsSheet? = null
     private var files: PrivateWriter? = null
+
+    // What ODMain's page in ATAK's Tool Preferences changes; the page holds it weakly, so this keeps it while ODMain runs.
+    private var preferenceHooks: PreferenceHooks? = null
 
     override fun onStart() {
         CotDetailManager.getInstance().registerHandler(detailHandler)
@@ -243,6 +249,17 @@ class MainPlugin(
                 ui?.addToolbarItem(it.toolbarItem)
             }
         sync.start()
+        val hooks = PreferenceHooks(context, settings, dimmer) { watcher?.refresh() }.also { preferenceHooks = it }
+        OdmainPreferences.remember(hooks)
+        ToolsPreferenceFragment.register(
+            ToolsPreferenceFragment.ToolPreference(
+                context.getString(R.string.prefs_title),
+                context.getString(R.string.prefs_summary),
+                OdmainPreferences.KEY,
+                context.getDrawable(R.drawable.ic_plugin),
+                OdmainPreferences(),
+            ),
+        )
         tool.opening = sync::fetchIfStale
         // What came directly in the last 7 days, read back from ATAK's private files: the Inbox's rows come back, and
         // what my feeds changed since ODMain last ran arrives unread.
@@ -423,6 +440,8 @@ class MainPlugin(
     }
 
     override fun onStop() {
+        ToolsPreferenceFragment.unregister(OdmainPreferences.KEY)
+        preferenceHooks = null
         barProviders?.stop()
         barProviders = null
         barButtons = null
