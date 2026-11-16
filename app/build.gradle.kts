@@ -216,12 +216,13 @@ fun versionCodeOf(
 
 android {
     namespace = "fi.opendefence.atak.main"
-    compileSdk = 36
+    compileSdk = 36 // AGP 8.13 compiles against API 36.1 at most; API 37 needs AGP 9, which takdev blocks
     // Compile-time only: ATAK's TakHttpClient.execute takes Apache requests, and ATAK declares the library at run time.
     useLibrary("org.apache.http.legacy")
     defaultConfig {
         minSdk = 21
-        targetSdk = 36
+        // Plugin code runs in ATAK's process under ATAK's own target; lint compares this with the newest platform.
+        targetSdk = 37
         // From gradle.properties: builds in TAK.gov's Third-Party Pipeline (TPP) have no .git, so never takdev's
         // git-based versions.
         versionName = pluginVersion
