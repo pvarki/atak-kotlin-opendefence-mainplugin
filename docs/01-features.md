@@ -42,6 +42,10 @@ What ODMain does, and what is planned. The [Overview](00-overview.md#words-used-
 - **Symbol details:** the size, an echelon or, on equipment and aircraft, a count; modifiers such as armoured or
   tracked; HQ, task force or dummy; the equipment type; the state, anticipated, present or destroyed; a name and a
   description.
+- **Drones:** the airframe sets the APP-6D symbol, a vertical-takeoff UAV for a multirotor or a VTOL wing and a UAV
+  for a wing, with an electric or a combustion engine as its type; what it carries or does is a modifier
+  (reconnaissance, attack, drops bombs, jammer, relay or cargo), and so is its range (close, short, medium or long).
+  Every TAK client draws them without ODMain.
 - **Marker kinds,** on a second slider under the sides:
   - Unit: a unit, a person, a vehicle or a drone;
   - Position: such as a fighting or firing position with its firing area, a post, a checkpoint, a meeting point, a

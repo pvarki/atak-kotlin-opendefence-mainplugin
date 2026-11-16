@@ -101,6 +101,14 @@ internal class MarkerLabels(
             SectorModifier.LEADER -> R.string.modifier_leader to R.string.modifier_leader_short
             SectorModifier.RECONNAISSANCE -> R.string.modifier_recon to R.string.modifier_recon_short
             SectorModifier.ATTACK -> R.string.modifier_attack to R.string.modifier_attack_short
+            SectorModifier.BOMBER -> R.string.modifier_bomber to R.string.modifier_bomber_short
+            SectorModifier.CARGO -> R.string.modifier_cargo to R.string.modifier_cargo_short
+            SectorModifier.JAMMER -> R.string.modifier_jammer to R.string.modifier_jammer_short
+            SectorModifier.COMMUNICATIONS -> R.string.modifier_relay to R.string.modifier_relay_short
+            SectorModifier.CLOSE_RANGE -> R.string.modifier_close_range to R.string.modifier_close_range_short
+            SectorModifier.SHORT_RANGE -> R.string.modifier_short_range to R.string.modifier_short_range_short
+            SectorModifier.MEDIUM_RANGE -> R.string.modifier_medium_range to R.string.modifier_medium_range_short
+            SectorModifier.LONG_RANGE -> R.string.modifier_long_range to R.string.modifier_long_range_short
         }
 
     /** A count as the size pill shows it, e.g. ×3, where an echelon's mark would be; empty for none. */
@@ -240,6 +248,10 @@ internal class MarkerLabels(
             Equipment.MULTIROTOR -> context.getString(R.string.equipment_multirotor)
             Equipment.FIXED_WING_ELECTRIC -> context.getString(R.string.equipment_fixed_wing_electric)
             Equipment.FIXED_WING_COMBUSTION -> context.getString(R.string.equipment_fixed_wing_combustion)
+            Equipment.UA_MULTIROTOR -> context.getString(R.string.equipment_multirotor)
+            Equipment.UA_VTOL_WING -> context.getString(R.string.equipment_vtol_wing)
+            Equipment.UA_WING_ELECTRIC -> context.getString(R.string.equipment_fixed_wing_electric)
+            Equipment.UA_WING_COMBUSTION -> context.getString(R.string.equipment_fixed_wing_combustion)
             else -> equipment.type.orEmpty()
         }
 
