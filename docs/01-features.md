@@ -192,6 +192,9 @@ What ODMain does, and what is planned. The [Overview](00-overview.md#words-used-
   Sync, where the user subscribes. ODMain itself never subscribes.
 - **Map wash-out:** lay 25, 50 or 75 % white over the map so that marks stand out on busy imagery, set per phone in
   ODMain's menu.
+- **ATAK's settings:** OpenDefence Main in ATAK's Settings > Tool Preferences sets this phone's own settings, the
+  same as ODMain's menu: My unit, the map's wash-out, Enemy near me and Timeline history. Its Help opens the user
+  manual, where the build carries it.
 
 ## Planned
 

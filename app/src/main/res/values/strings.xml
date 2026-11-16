@@ -524,6 +524,15 @@
     <string name="menu_near">Enemy near me</string>
     <!-- How far back Timelines reach and read feed history, per phone: three segments. -->
     <string name="menu_timeline">Timeline history</string>
+    <!-- ODMain's page in ATAK's Settings > Tool Preferences. -->
+    <string name="prefs_title">OD Main Preferences</string>
+    <string name="prefs_summary">My unit, the map\'s wash-out, Enemy near me, Timeline history and the user manual</string>
+    <string name="prefs_this_phone">This phone</string>
+    <string name="prefs_my_unit">My unit</string>
+    <string name="prefs_help">Help</string>
+    <string name="prefs_manual">User manual</string>
+    <string name="prefs_manual_summary">Open the OD Main user manual</string>
+    <string name="prefs_manual_missing">Not in this build: TAK.gov builds carry the manual</string>
     <string name="history_24h">24 hours</string>
     <string name="history_3d">3 days</string>
     <string name="history_7d">7 days</string>

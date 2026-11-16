@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ODMain's page in ATAK's Settings > Tool Preferences. No field persists itself: OdmainPreferences writes each change
+     through Settings, which ODMain's own menu uses too. -->
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
+    <PreferenceCategory android:title="@string/prefs_this_phone">
+        <com.atakmap.android.gui.PanListPreference
+            android:key="odmain_pref_unit"
+            android:persistent="false"
+            android:title="@string/prefs_my_unit" />
+        <com.atakmap.android.gui.PanListPreference
+            android:key="odmain_pref_dim"
+            android:persistent="false"
+            android:title="@string/menu_map" />
+        <com.atakmap.android.gui.PanListPreference
+            android:key="odmain_pref_near"
+            android:persistent="false"
+            android:title="@string/menu_near" />
+        <com.atakmap.android.gui.PanListPreference
+            android:key="odmain_pref_history"
+            android:persistent="false"
+            android:title="@string/menu_timeline" />
+    </PreferenceCategory>
+    <PreferenceCategory android:title="@string/prefs_help">
+        <Preference
+            android:key="odmain_pref_manual"
+            android:persistent="false"
+            android:title="@string/prefs_manual"
+            android:summary="@string/prefs_manual_summary" />
+    </PreferenceCategory>
+</PreferenceScreen>
