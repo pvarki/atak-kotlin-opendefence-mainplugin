@@ -413,10 +413,6 @@ internal class SheetRenderer(
             )
         }
         return when {
-            item.internal -> {
-                look.tile("", label, size, hero, selected, look.dot(PURPLE), onClick = onClick)
-            }
-
             symbol == null -> {
                 stroke()
             }

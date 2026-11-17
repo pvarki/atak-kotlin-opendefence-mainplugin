@@ -31,7 +31,7 @@ enum class GraphicGroup(
  * areas, and signals. Routes: an ATAK route and movement graphics, and the march: thresholds, and halt, rest and
  * assembly areas. Areas: command areas, manoeuvre graphics and control lines. Most draw as an APP-6D symbol from [set] and [entity], no two points or lines alike; areas may share
  * one when the name drawn inside tells them apart (`AA TAUKO 1J`). What APP-6D has no graphic for, or ATAK cannot
- * draw (a fighting position, a patrol, a cable), is a plain line in its [style]. [short] starts
+ * draw (a patrol, a cable), is a plain line in its [style]. [short] starts
  * the default name, e.g. `AS 1R/1J`; [type] goes in the mark's type text (field H on a land unit, V otherwise), drawn
  * beside the symbol, where the symbol alone does not say it, e.g. `5G`.
  */
@@ -44,16 +44,16 @@ enum class Graphic(
     val type: String? = null,
     val style: LineStyle? = null,
 ) {
-    FIGHTING_POSITION(GraphicGroup.POSITIONS, Geometry.LINE, null, null, "AS", style = LineStyle.SOLID),
-    ALTERNATE_POSITION(GraphicGroup.POSITIONS, Geometry.LINE, null, null, "VAIHTO-AS", style = LineStyle.DASHED),
-    SUPPLEMENTARY_POSITION(GraphicGroup.POSITIONS, Geometry.LINE, null, null, "VARA-AS", style = LineStyle.DOTTED),
+    FIGHTING_POSITION(GraphicGroup.POSITIONS, Geometry.LINE, SymbolSet.CONTROL, "291000", "AS"),
+    ALTERNATE_POSITION(GraphicGroup.POSITIONS, Geometry.LINE, SymbolSet.CONTROL, "291000", "VAIHTO-AS"),
+    SUPPLEMENTARY_POSITION(GraphicGroup.POSITIONS, Geometry.LINE, SymbolSet.CONTROL, "291000", "VARA-AS"),
     GATHERING_POINT(GraphicGroup.POSITIONS, Geometry.POINT, SymbolSet.CONTROL, "131400", "Y"),
     OBSERVATION_POST(GraphicGroup.POSTS, Geometry.POINT, SymbolSet.CONTROL, "160100", "OP"),
     LISTENING_POST(GraphicGroup.POSTS, Geometry.POINT, SymbolSet.CONTROL, "160204", "LP"),
     FORWARD_OBSERVER(GraphicGroup.POSTS, Geometry.POINT, SymbolSet.CONTROL, "160202", "FO"),
     FIRING_POSITION(GraphicGroup.FIRES, Geometry.POINT, SymbolSet.CONTROL, "250100", "TA"),
     ANTI_TANK_POSITION(GraphicGroup.FIRES, Geometry.POINT, SymbolSet.LAND_EQUIPMENT, "111700", "PST-TA"), // its weapon
-    COVER_POINT(GraphicGroup.FIRES, Geometry.POINT, SymbolSet.CONTROL, "160300", "PP"), // peitepiste: see [internal]
+    COVER_POINT(GraphicGroup.FIRES, Geometry.POINT, SymbolSet.CONTROL, "131300", "PP"), // peitepiste: a point of interest
     CHECKPOINT(GraphicGroup.GUARDING, Geometry.POINT, SymbolSet.CONTROL, "130300", "CKP"),
     MEETING_POINT(GraphicGroup.GUARDING, Geometry.POINT, SymbolSet.CONTROL, "131100", "RVP"),
     GUARD_POST(GraphicGroup.GUARDING, Geometry.POINT, SymbolSet.CONTROL, "160205", "VP"),
@@ -94,9 +94,6 @@ enum class Graphic(
 
     /** Whether it is drawn in a colour the user picks, e.g. one patrol's route apart from another's. */
     val coloured: Boolean get() = this == PATROL_LINE
-
-    /** Whether it is for the unit's own use, such as a cover point (peitepiste): a purple point, not APP-6D. */
-    val internal: Boolean get() = this == COVER_POINT
 
     /** Which kind offers it. */
     val catalogue: Catalogue get() = group.catalogue
