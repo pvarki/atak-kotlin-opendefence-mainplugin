@@ -1,6 +1,5 @@
 package fi.opendefence.atak.main.marker
 
-import android.graphics.Color
 import android.widget.Toast
 import com.atakmap.android.maps.MapView
 import com.atakmap.android.maps.Shape
@@ -22,9 +21,6 @@ import fi.opendefence.atak.main.core.symbol.Identity
 import fi.opendefence.atak.main.core.symbol.LineStyle
 import fi.opendefence.atak.main.core.symbol.MilSymbol
 import fi.opendefence.atak.main.core.symbol.Status
-
-/** iOS purple, the colour of what is the unit's own: its cover point on the map, and its tile on the sheet. */
-internal val PURPLE = Color.rgb(0xAF, 0x52, 0xDE)
 
 /** ATAK's line style for [item]: a plain line's stroke. */
 internal fun lineStyle(item: Graphic): Int =
@@ -190,7 +186,7 @@ internal class PlacementFlow(
             if (!fires) return@pen send(points)
             // A fighting position's symbol shows its firing area's limits, so it goes on the map once they are set.
             fire(points, ahead(points), cancel = undone) { set ->
-                send(set?.symbol ?: points)
+                send(points)
                 set?.let { firingArea(it, made.name ?: made.label, step.setId, made.unit, made.ink) }
             }
         }
@@ -205,7 +201,6 @@ internal class PlacementFlow(
         fires: Boolean,
         followUps: List<PlacementPlan.Step>,
     ) {
-        val spot = if (step.graphic.internal) PURPLE else null
         val mark =
             Mark(
                 symbol = symbol,
@@ -215,7 +210,6 @@ internal class PlacementFlow(
                 type = step.graphic.type,
                 owner = made.owner,
                 unit = made.unit,
-                colour = spot,
                 remarks = made.remarks,
                 placed = made.placedAt,
             )
@@ -290,9 +284,9 @@ internal class PlacementFlow(
             fire(points, ahead(points)) { set ->
                 engine.placeShape(
                     MarkShape(
-                        points = set?.symbol ?: points,
+                        points = points,
                         closed = false,
-                        symbol = null,
+                        symbol = Graphic.FIGHTING_POSITION.symbol(Identity.FRIEND),
                         style = style,
                         label = label,
                         uid = engine.newUid(),

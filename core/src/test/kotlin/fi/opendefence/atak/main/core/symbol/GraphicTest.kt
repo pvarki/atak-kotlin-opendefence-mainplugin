@@ -52,16 +52,24 @@ class GraphicTest {
         assertFalse(Graphic.GATHERING_POINT.firingArea || Graphic.GUARD_POST.firingArea || Graphic.COVER_POINT.firingArea)
         assertTrue(Graphic.GUARD_POST.sees)
         assertTrue(Graphic.PATROL_LINE.coloured && !Graphic.FIBRE_LINE.coloured)
-        assertTrue(Graphic.COVER_POINT.internal && !Graphic.FIRING_POSITION.internal)
+        assertEquals(
+            MilSymbol(Identity.FRIEND, SymbolSet.CONTROL, "131300"),
+            Graphic.COVER_POINT.symbol(Identity.FRIEND),
+            "a point of interest",
+        )
+        assertEquals(MilSymbol(Identity.HOSTILE, SymbolSet.CONTROL, "291000"), Graphic.FIGHTING_POSITION.symbol(Identity.HOSTILE))
         assertEquals("5G", Graphic.CELLULAR.type)
     }
 
     @Test
-    fun `no two points or lines look alike, and areas that do are named apart`() {
+    fun `no two points or lines look alike but positions, and what does is named apart`() {
         val drawn = Graphic.entries.filter { it.symbol(Identity.FRIEND) != null }
         val (areas, others) = drawn.partition { it.geometry == Geometry.AREA }
-        val symbols = others.map { it.symbol(Identity.FRIEND)!!.sidc }
+        // APP-6D has one fighting position: an alternate and a supplementary one are told apart by their names.
+        val (positions, rest) = others.partition { it.hasGatheringPoint }
+        val symbols = rest.map { it.symbol(Identity.FRIEND)!!.sidc }
         assertEquals(symbols.size, symbols.toSet().size, "the anti-tank and the firing position above all")
+        assertEquals(positions.size, positions.map { it.short }.toSet().size)
         assertEquals(areas.size, areas.map { it.symbol(Identity.FRIEND)!!.sidc to it.short }.toSet().size)
     }
 

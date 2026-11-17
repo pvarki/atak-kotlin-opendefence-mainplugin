@@ -80,7 +80,9 @@ What ODMain does, and what is planned. The [Overview](00-overview.md#words-used-
   identity, such as fires on enemy marks.
 - **Units for family plugins:** a family plugin can ask ODMain about the units of its ORBAT and have the user pick one.
 - **Standard CoT:** every item is standard CoT that any TAK client draws, and every APP-6D symbol carries its code.
-  What APP-6D has no graphic for, or ATAK cannot draw, such as a fighting position or a patrol line, is drawn plain.
+  What APP-6D has no graphic for, or ATAK cannot draw, such as a patrol line or a cable, is drawn plain. A fighting
+  position is APP-6D's own, its firing area an outline of its own beside it, and a code-name point a point of interest
+  that carries its code name.
   Items ODMain creates carry ATAK's own author stamp, set the way ATAK's own tools set it.
 
 ## Reading
