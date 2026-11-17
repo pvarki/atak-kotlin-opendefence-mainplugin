@@ -94,8 +94,10 @@ data class MarkDraft(
         name: (MilSymbol) -> String,
     ): MarkDraft {
         val next = copy(symbol = symbol.toggled(modifier))
-        val picked = favourite
-        if (!placing || picked == null || picked.unit != null || next.symbol.isOf(picked.symbol)) return next
+        val picked = favourite ?: return next
+        // Equipment that changes the symbol, a drone's airframe, keeps the picked type: it still names the mark.
+        val kept = equipment?.applyTo(picked.symbol) ?: picked.symbol
+        if (!placing || picked.unit != null || next.symbol.isOf(kept)) return next
         val now = next.symbol
         val type = now.type.copy(sectors = now.sectors intersect picked.symbol.sectors)
         val named = offered().filter { now.isOf(it.symbol) }.maxByOrNull { it.symbol.sectors.size } ?: Favourite(type, name(type))

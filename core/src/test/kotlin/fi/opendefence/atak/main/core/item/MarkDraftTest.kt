@@ -104,6 +104,14 @@ class MarkDraftTest {
     }
 
     @Test
+    fun `equipment that changes the symbol keeps the picked type through a modifier`() {
+        val unknown = Favourite(MilSymbol(Identity.UNKNOWN, SymbolSet.LAND_UNIT, "000000"), "Unknown")
+        val suv = MarkDraft(unknown.symbol, unknown).equipped(Equipment.CAR_SUV)
+        val armoured = suv.toggled(SectorModifier.ARMOURED_VEHICLE, placing = true, { error("not asked") }) { error("not asked") }
+        assertEquals(unknown, armoured.favourite, "still named as picked, not after the table")
+    }
+
+    @Test
     fun `dropping what the type brought, while placing, renames it after the favourite that fits best`() {
         val draft = MarkDraft(refugees.symbol, refugees)
         val nothing = { error("not asked") }
