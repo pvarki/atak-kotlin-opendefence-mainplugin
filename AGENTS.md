@@ -30,11 +30,22 @@ ODMain is an ATAK plugin: a battlegroup's map tools for its soldiers, one APK pe
 - Dependency change: empty `<components>` in `gradle/verification-metadata.xml` (Gradle never prunes, and the
   build refuses a missing file). From an empty `GRADLE_USER_HOME`, run
   `./gradlew --write-verification-metadata sha256 --rerun-tasks -PsdkFree=true check`, then each line's full gate
-  the same way. Add the other OS's `aapt2-<version>-{linux,osx}.jar` sha256 by hand, after checking its sha1 against
-  Google Maven's. Review the diff.
-- TPP (TAK.gov's Third-Party Pipeline) zips: CI attaches `OpenDefenceMain-<version>-atak<line>.zip` per ATAK line to
-  each release (`LINES` in `push_to_main.yml`), under the root folder `OpenDefenceMain/` that names the signed APK.
-  TPP builds the line that the zip's `gradle.properties` names (MAINTAINING.md, Release).
+  the same way with `--write-locks` added: the APK's lock refuses a library it does not list, so the lock is written
+  in that run, or the run stops there with the metadata half written (`--write-locks` also writes a root
+  `settings-gradle.lockfile`, which git ignores). Add the other OS's `aapt2-<version>-{linux,osx}.jar` sha256 by
+  hand, after checking its sha1 against Google Maven's. Review the diff, and `app/gradle.lockfile`: it is what the
+  APK ships, and the vulnerability scan reads it.
+- TPP (TAK.gov's Third-Party Pipeline) zips: CI attaches `OpenDefenceMain-<version>-atak<line>.zip` per ATAK line and
+  an SBOM to each release (`LINES` in `push_to_main.yml`), under the root folder `OpenDefenceMain/` that names the
+  signed APK. TPP builds the line that the zip's `gradle.properties` names. The release stays a pre-release until
+  `signed_build.yml` has checked each line's TPP-signed APK (MAINTAINING.md, Release).
+- Vulnerabilities: `vulnerabilities.yml`, daily. A finding in `app/gradle.lockfile` fails it; accept one only in
+  `osv-scanner.toml`, with `ignoreUntil` and a reason (MAINTAINING.md, Vulnerabilities).
+- TPP preflight: pull requests from this repository's own branches (not forks, not Dependabot) replay TPP's build
+  (`tpp_preflight.yml`; MAINTAINING.md, TPP preflight). Anyone who can push a branch here can read the ATAK SDK through
+  it: write access is only for people who may hold it.
+- Shared CI: `signed_build.yml` and `vulnerabilities.yml` only call python-atak-tpp-preflight's reusable workflows,
+  pinned by full sha. Change what they do there (that repository's `docs/ci.md`).
 
 - Agent sandbox: add `--gradle-user-home .gradle-home --no-daemon` to Gradle runs.
 
@@ -74,12 +85,14 @@ and when.
   `gradle/class-surface-app.txt` needs a maintainer's review.
 - J2, release and signing: release builds are unsigned and TPP signs them; the debug key loads only in developer
   ATAK; each TPP zip comes from `git archive` of a tag on reviewed `main`, with only `atakVersion` set per line,
-  and `v*` tags cannot move.
+  and `v*` tags cannot move; a release stays a pre-release until `signed_build.yml` has checked every line's APK
+  against TPP's pinned certificate, the package, the version and the line.
 - J3, the build supply chain: wrapper sha256, strict dependency verification, the sha256 pins of each ATAK line's
-  takdev (the SDK's Gradle plugin) and main.jar, exact versions, the `gradle-*` and `no-groovy-scripts` fences
-  (pre-commit hooks in `.pre-commit-config.yaml`) and actions pinned by SHA.
-- J4, SDK licence material: the `no-binaries` and `ci-sealed` fences and the ignored `espresso/`, the SDK's test
-  files that takdev applies from the project folder; every file here is written fresh.
+  takdev (the SDK's Gradle plugin) and main.jar, osv-scanner by sha256, the APK's dependency lock, exact versions, the
+  `gradle-*` and `no-groovy-scripts` fences (pre-commit hooks in `.pre-commit-config.yaml`) and actions pinned by SHA.
+- J4, SDK licence material: the `no-binaries` and `ci-sealed` fences, the ignored `espresso/` (the SDK's test files
+  that takdev applies from the project folder), and the SDKs only in the private package `ghcr.io/pvarki/atak-civ-sdk`,
+  read by the preflight job (MAINTAINING.md, TPP preflight); every file here is written fresh.
 - J5, the setup's integrity: what an admin publishes to TAK's `odmain-setup` tool profile reaches every phone of the
   operation. Guarded by TAK's isAdmin before every write, `:core`'s `SetupPublish` (check before write, one same-id
   repair, deletes only from a parsed files list), `server/TakServerCalls` alone with its constant paths, and the setup
@@ -189,8 +202,9 @@ pvarki/markdown-pvarki-best_practises has no Kotlin guide; these rules stand in 
   `AtakPreferences.get`, which both lines share, decrypts any `encrypted::` key, and no rule names it. The `KeyStore`
   rule only stops a plugin decrypting them itself, so review checks that no `encrypted::` key is read. A name that only
   5.8 has fails the 5.6 local gate and the 5.6 release build, and a lock line that only a 5.8 build writes shows in
-  review. CI compiles `:core` alone, and the lock has no descriptors, so a 5.8-only overload of a member both lines
-  have adds no lock line; the deny scan matches by name and still holds there.
+  review. CI's `sdk-free` job compiles `:core` alone and the TPP preflight builds `:app` without the scan or the lock,
+  and the lock has no descriptors, so a 5.8-only overload of a member both lines have adds no lock line; the deny
+  scan matches by name and still holds there.
 
 ## Related repos
 

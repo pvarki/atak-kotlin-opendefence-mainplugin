@@ -31,18 +31,52 @@ The APK checks need the Android SDK's `cmdline-tools;latest` (apkanalyzer).
    notes and attaches one TPP submission per ATAK line in `LINES` (`push_to_main.yml`),
    `OpenDefenceMain-<version>-atak5.6.zip` and `OpenDefenceMain-<version>-atak5.8.zip`: `git archive` of the tag
    under one root folder, `OpenDefenceMain/`, with `atakVersion` set to the line, without the deny scanner's probes
-   (`.gitattributes`), plus `POINT_OF_CONTACT.txt` (contact@opendefence.fi). If the run warns that the version was
-   already released, stop: the tag was not made by CI. The push that creates `main` is never released.
+   (`.gitattributes`), plus `POINT_OF_CONTACT.txt` (contact@opendefence.fi). It also attaches
+   `OpenDefenceMain-<version>-sbom.cdx.json`, a CycloneDX list of the libraries the APK ships (`app/gradle.lockfile`),
+   and marks the release a pre-release: it has no signed APK yet. If the run warns that the version was already
+   released, stop: the tag was not made by CI. The push that creates `main` is never released.
 3. A maintainer with a TAK.gov account downloads each zip from the `v<version>` release and submits it to the
    Third-Party Pipeline, which builds it in devkit mode ([AGENTS.md](AGENTS.md#gotchas)) and signs it. TPP names the
-   APK after the root folder.
-4. Optional, before submitting: unpack a copy of each, add `local.properties` with that line's SDK as `sdk.path`, and
+   APK after the root folder. It returns `app-civ-release-unsigned.apk`, signed despite its name (signer
+   `CN=TAK Product Center ATAK Untrusted Plugin Release, OU=Product Center, O=TAK`, certificate SHA-256
+   `f24a38057275fcecf67be975ab803d12f75dc23581bef69cba9eb03a15bb8c17`), with `app-civ-release.aab` and
+   `civRelease-app-mapping.txt`.
+4. Attach each line's APK to the same release as `OpenDefenceMain-<version>-atak<line>.apk`, then run the Signed build
+   workflow for the tag. `tpp-upload` (python-atak-tpp-preflight) does both from TPP's downloads, naming each APK from
+   its manifest. By hand:
+
+   ```sh
+   gh release upload v<version> OpenDefenceMain-<version>-atak5.6.apk OpenDefenceMain-<version>-atak5.8.apk
+   gh workflow run signed_build.yml -f tag=v<version>
+   ```
+
+   It checks each APK against the tag and removes one that fails. Once every line's APK has passed, it
+   publishes the release (python-atak-tpp-preflight's `docs/ci.md`, Signed build). Testers take the APKs from
+   the latest release.
+
+5. Optional, before submitting: unpack a copy of each, add `local.properties` with that line's SDK as `sdk.path`, and
    build `./gradlew assembleCivRelease` on JDK 17. Check each APK: one exported component and only the
    `android.permission.VIBRATE` permission (`apkanalyzer manifest print`), no `kotlin` package
    (`apkanalyzer dex packages --defined-only`).
 
 Debug builds carry the SDK development key and load only in developer ATAK. Never put one on an operational
 device.
+
+## Vulnerabilities
+
+`vulnerabilities.yml` runs python-atak-tpp-preflight's shared scan daily, on pull requests that change dependencies, and
+by hand (that repository's `docs/ci.md`). A known vulnerability in what the APK ships, `app/gradle.lockfile`, fails the
+run. Update the library, or accept the advisory in `osv-scanner.toml` with an end date and a reason; either way it is a
+pull request, so a release.
+
+## TPP preflight
+
+Each pull request from a branch of this repository replays TPP's build of every ATAK line (`tpp_preflight.yml`), with
+python-atak-tpp-preflight's action (that repository's `docs/ci.md`). The job reads the ATAK SDK from a private package,
+so everyone who can push a branch here can read the SDK: write access is only for people who may hold it. Dependabot's
+pull requests are skipped: run the workflow by hand on that branch, after reading the change. A fork's pull request
+would run its own copy of the workflow, so "Run workflows from fork pull requests" stays off (Settings, Actions,
+General). The check is not required.
 
 ## Versioning
 
