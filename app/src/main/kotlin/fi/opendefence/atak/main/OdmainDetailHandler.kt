@@ -1,10 +1,14 @@
 package fi.opendefence.atak.main
 
+import fi.opendefence.atak.main.api.Fires
 import fi.opendefence.atak.main.api.Refusals
 import fi.opendefence.atak.main.core.PluginLog
+import fi.opendefence.atak.main.core.item.Answer
 import fi.opendefence.atak.main.core.item.Drawn
 import fi.opendefence.atak.main.core.item.MetaKeys
 import fi.opendefence.atak.main.core.item.OdmainDetail
+import fi.opendefence.atak.main.core.item.Request
+import fi.opendefence.atak.main.core.item.isUid
 import gov.tak.api.cot.detail.ICotDetailHandler2
 import gov.tak.api.cot.event.CotDetail
 import gov.tak.api.cot.event.CotEvent
@@ -12,8 +16,10 @@ import gov.tak.api.util.AttributeSet
 
 /**
  * Reads and writes the `__odmain` detail through `:core`'s allow-list. Only re-encoded, validated values reach the
- * item's metadata, under `odmain.` keys; a malformed detail is dropped and audited, never copied, and a request or an
- * answer, which version 1 receivers do not act on, is ignored without a word. The roles a copy says it was sent to are
+ * item's metadata, under `odmain.` keys; a malformed detail is dropped and audited, never copied. A request is kept
+ * apart, under `odmain.req.` keys and never the observation's: it is not a mark, and a plugin that takes it reads it
+ * there. An answer is kept apart too, under `odmain.ans.` keys, and is applied to the request this device made, if it
+ * is one ([onAnswer]); a request is handed on to the fires plugins ([onRequest]). The roles a copy says it was sent to are
  * this copy's, kept for its map label under a local key and never written back out; a malformed `r` is dropped and
  * audited alone. The placing time `t` is the mark's: kept, the mark's age counted from it, and written back out on every
  * copy, someone else's mark too; a malformed one is dropped and audited alone. It bumps the item's `modifierVersion`,
@@ -25,6 +31,12 @@ internal class OdmainDetailHandler(
     // Any peer can send a malformed detail, and an older phone gets one from a newer detail version on every copy, so
     // the AUDIT log gets a count a minute, not a line each.
     private val refusals = Refusals(log, OdmainDetail.NAME)
+
+    /** Told of a well-formed request, with its CoT time's worth of what the copy says of its sender and point. Off the map's thread. */
+    var onRequest: ((Request, Fires.Facts) -> Unit)? = null
+
+    /** Told of a well-formed answer, the CoT time it carries, epoch milliseconds, and the item's uid. Off the map's thread. */
+    var onAnswer: ((Answer, Long, String?) -> Unit)? = null
 
     /** Tells the counts still held. */
     fun stop() = refusals.stop()
@@ -48,11 +60,14 @@ internal class OdmainDetailHandler(
     ): gov.tak.api.cot.detail.ICotDetailHandler.ImportResult {
         val drawnBefore = item.getStringAttribute(MetaKeys.DRAWN, null)
         MetaKeys.OBSERVATION.forEach { item.removeAttribute(it) }
+        MetaKeys.REQUEST_KEYS.forEach { item.removeAttribute(it) }
+        MetaKeys.ANSWER_KEYS.forEach { item.removeAttribute(it) }
         item.removeAttribute(MetaKeys.PLACED)
         item.removeAttribute(MetaKeys.ROLES)
         item.removeAttribute(MetaKeys.DRAWN) // gone after a copy dropped, so the next one redraws
         val attributes = detail.attributes.associate { it.name to it.value }
-        if (OdmainDetail.isRequestOrAnswer(attributes)) return gov.tak.api.cot.detail.ICotDetailHandler.ImportResult.IGNORE
+        if (OdmainDetail.isAnswer(attributes)) return answer(item, attributes, event)
+        if (OdmainDetail.isRequest(attributes)) return request(item, attributes, event)
         val observation = OdmainDetail.decodeObservation(attributes)
         if (observation == null) {
             refusals.note("malformed details")
@@ -86,6 +101,72 @@ internal class OdmainDetailHandler(
         return gov.tak.api.cot.detail.ICotDetailHandler.ImportResult.SUCCESS
     }
 
+    // A request: its attributes under the `odmain.req.` keys, re-encoded and validated, and this copy's CoT time, as on
+    // every item. Never the observation's keys, so ODMain's marks, labels and Inbox never take it for a mark.
+    @Suppress("DEPRECATION")
+    private fun request(
+        item: AttributeSet,
+        attributes: Map<String, String>,
+        event: CotEvent,
+    ): gov.tak.api.cot.detail.ICotDetailHandler.ImportResult {
+        val time = event.time?.milliseconds
+        val request = OdmainDetail.decodeRequest(attributes, time)
+        if (request == null) {
+            refusals.note("malformed requests")
+            return gov.tak.api.cot.detail.ICotDetailHandler.ImportResult.IGNORE
+        }
+        if (attributes.containsKey(TS) && request.asked == null) refusals.note("malformed ts")
+        val encoded = OdmainDetail.encode(request)
+        OdmainDetail.REQUEST_KEYS.forEach { key -> encoded[key]?.let { item.setAttribute(MetaKeys.REQUEST + key, it) } }
+        time?.let { item.setAttribute(MetaKeys.SENT, it.toString()) }
+        onRequest?.invoke(request, facts(event, request.unit))
+        return gov.tak.api.cot.detail.ICotDetailHandler.ImportResult.SUCCESS
+    }
+
+    // An answer: its attributes under the `odmain.ans.` keys, re-encoded and validated, and this copy's CoT time, as on
+    // every item. Never the observation's or the request's keys. Whether it moves a request of this device on is for
+    // [onAnswer] to say; elsewhere it is only kept.
+    @Suppress("DEPRECATION")
+    private fun answer(
+        item: AttributeSet,
+        attributes: Map<String, String>,
+        event: CotEvent,
+    ): gov.tak.api.cot.detail.ICotDetailHandler.ImportResult {
+        val time = event.time?.milliseconds
+        val answer = OdmainDetail.decodeAnswer(attributes)
+        if (answer == null) {
+            refusals.note("malformed answers")
+            return gov.tak.api.cot.detail.ICotDetailHandler.ImportResult.IGNORE
+        }
+        val encoded = OdmainDetail.encode(answer)
+        OdmainDetail.ANSWER_KEYS.forEach { key -> encoded[key]?.let { item.setAttribute(MetaKeys.ANSWER + key, it) } }
+        time?.let { item.setAttribute(MetaKeys.SENT, it.toString()) }
+        onAnswer?.invoke(answer, time ?: System.currentTimeMillis(), event.uid)
+        return gov.tak.api.cot.detail.ICotDetailHandler.ImportResult.SUCCESS
+    }
+
+    // What the request's copy says of its sender and point, and its `u` as [unit]: the sender's word, which `:core` checks
+    // before a plugin sees it.
+    private fun facts(
+        event: CotEvent,
+        unit: String?,
+    ): Fires.Facts {
+        val link =
+            event.detail
+                ?.getChildrenByName(LINK)
+                .orEmpty()
+                .firstOrNull { it.getAttribute(RELATION) == AUTHOR }
+        val point = event.point
+        val placed = point != null && point.latitude.isFinite() && point.longitude.isFinite()
+        return Fires.Facts(
+            link?.getAttribute(CALLSIGN),
+            link?.getAttribute(UID)?.takeIf(::isUid),
+            unit,
+            point?.latitude?.takeIf { placed },
+            point?.longitude?.takeIf { placed },
+        )
+    }
+
     // The copy's `<unitmodifier>` fields, code and text, read off the event: ATAK's handler of `__milicon` may already
     // have put them on the item, or not, as handlers run in no set order.
     private fun modifiers(event: CotEvent): List<Pair<String?, String?>> =
@@ -109,10 +190,22 @@ internal class OdmainDetailHandler(
         event: CotEvent,
         root: CotDetail,
     ): Boolean {
+        val time = event.time?.milliseconds
+        // A request goes out as it came in, or as this device made it: re-encoded from what the item kept.
+        val kept = OdmainDetail.decodeRequest(MetaKeys.request { item.getStringAttribute(it, null) }, time)
+        if (kept != null) {
+            root.addChild(CotDetail(OdmainDetail.NAME).apply { OdmainDetail.encode(kept).forEach { (k, v) -> setAttribute(k, v) } })
+            return true
+        }
+        // So does an answer.
+        val answered = OdmainDetail.decodeAnswer(MetaKeys.answer { item.getStringAttribute(it, null) })
+        if (answered != null) {
+            root.addChild(CotDetail(OdmainDetail.NAME).apply { OdmainDetail.encode(answered).forEach { (k, v) -> setAttribute(k, v) } })
+            return true
+        }
         val stored = MetaKeys.observation { item.getStringAttribute(it, null) }
         val observation = OdmainDetail.decodeObservation(stored) ?: return false
         // The mark's own placing time, never a new one: a re-send of someone else's mark keeps theirs.
-        val time = event.time?.milliseconds
         val placed = time?.let { item.getStringAttribute(MetaKeys.PLACED, null)?.let { text -> OdmainDetail.carried(text, it) } }
         root.addChild(
             CotDetail(OdmainDetail.NAME).apply {
@@ -128,5 +221,11 @@ internal class OdmainDetailHandler(
         const val MILICON = "__milicon"
         const val MODIFIER = "unitmodifier"
         const val CODE = "code"
+        const val TS = "ts"
+        const val LINK = "link"
+        const val RELATION = "relation"
+        const val AUTHOR = "p-p"
+        const val CALLSIGN = "parent_callsign"
+        const val UID = "uid"
     }
 }

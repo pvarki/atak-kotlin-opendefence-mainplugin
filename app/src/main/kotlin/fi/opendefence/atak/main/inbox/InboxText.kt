@@ -13,6 +13,7 @@ import fi.opendefence.atak.main.core.inbox.Author
 import fi.opendefence.atak.main.core.inbox.Display
 import fi.opendefence.atak.main.core.inbox.FeedEdit
 import fi.opendefence.atak.main.core.inbox.FeedNames
+import fi.opendefence.atak.main.core.inbox.InboxPost
 import fi.opendefence.atak.main.core.inbox.InboxPrefs
 import fi.opendefence.atak.main.core.inbox.Locator
 import fi.opendefence.atak.main.core.inbox.MineKind
@@ -33,7 +34,6 @@ import fi.opendefence.atak.main.core.inbox.Who
 import fi.opendefence.atak.main.core.item.NetText
 import fi.opendefence.atak.main.core.item.RequestState
 import fi.opendefence.atak.main.core.orbat.Orbat
-import fi.opendefence.atak.main.core.relevance.AgeUnit
 import fi.opendefence.atak.main.core.relevance.Freshness
 import fi.opendefence.atak.main.core.relevance.freshness
 import fi.opendefence.atak.main.core.send.ContentChange
@@ -47,6 +47,7 @@ import fi.opendefence.atak.main.marker.MarkerEngine
 import fi.opendefence.atak.main.marker.MarkerLabels
 import fi.opendefence.atak.main.marker.told
 import fi.opendefence.atak.main.send.clock
+import java.util.Calendar
 import java.util.Locale
 import com.atakmap.android.maps.Shape as MapShape
 import fi.opendefence.atak.main.core.relevance.age as ageOf
@@ -74,6 +75,15 @@ internal class InboxText(
     private val told = HashSet<String>()
 
     fun title(s: Sighting): String = Display.title(s.title, labels.identity(s.identity ?: Identity.UNKNOWN), s.count)
+
+    /**
+     * A post's title: ODMain's own as it is, a source's after the source's label from ODMain's table, in ODMain's
+     * language (`Drones: Bunker 2`), never a label from the post.
+     */
+    fun title(n: Notice): String {
+        val label = InboxPost.label(n.post.source, locale.language == FINNISH) ?: return n.post.title
+        return "$label: ${n.post.title}"
+    }
 
     /**
      * The feed [name] as the Inbox shows it, or null when NetText refuses it: hidden or stacked characters, Latin mixed
@@ -138,6 +148,9 @@ internal class InboxText(
 
     // The line or area [uid] on the map, if it is there.
     private fun shape(uid: String?): MapShape? = uid?.let { MapView.getMapView()?.rootGroup?.deepFindUID(it) } as? MapShape
+
+    /** Whether the item [uid] is on the map now. */
+    fun onMap(uid: String): Boolean = MapView.getMapView()?.rootGroup?.deepFindUID(uid) != null
 
     /** A row of Received's icon: its copy's symbol, else the frame its history's type gives. */
     fun icon(
@@ -241,15 +254,28 @@ internal class InboxText(
         item.arrow.rotation = arrow ?: 0f
     }
 
-    /** How old [time] is at [now], as a mark's label tells it: `now`, `6 min`, `2 h`. */
-    fun age(
+    /** How long it is from [time] to [now], as a mark's label tells it: `now`, `6 min`, `2 h`. For a duration, never for when. */
+    fun lasted(
         time: Long,
         now: Long,
     ): String = told(context, ageOf(time, now))
 
+    /** When [time] was, as an Inbox item states it: `1405` on [now]'s local day, else with its date, `30.10. 1405`. */
+    fun at(
+        time: Long,
+        now: Long,
+    ): String {
+        val then = Calendar.getInstance().apply { timeInMillis = time }
+        val today = Calendar.getInstance().apply { timeInMillis = now }
+        if (then.get(Calendar.YEAR) == today.get(Calendar.YEAR) && then.get(Calendar.DAY_OF_YEAR) == today.get(Calendar.DAY_OF_YEAR)) {
+            return clock(time)
+        }
+        return String.format(Locale.ROOT, "%02d.%02d. %s", then.get(Calendar.DAY_OF_MONTH), then.get(Calendar.MONTH) + 1, clock(time))
+    }
+
     /**
-     * A report's caption: what became of it, its age, how far it moved, the sub-unit it is [near], who saw it and what it
-     * does, a dot apart. Who saw it is its unit, or, given [by], the person who reported it and then their unit.
+     * A report's caption: what became of it, when, how far it moved, the sub-unit it is [near], who saw it and what it
+     * does, a comma apart. Who saw it is its unit, or, given [by], the person who reported it and then their unit.
      */
     fun caption(
         r: Report,
@@ -268,16 +294,16 @@ internal class InboxText(
                 reporter.takeIf { seen != null },
             )
         // The feed a change notice named, a hint, last.
-        return words(r, now, reporter, age(r.time, now), between, feed).joinToString(SEPARATOR)
+        return words(r, now, reporter, at(r.time, now), between, feed).joinToString(SEPARATOR)
     }
 
-    // A report's words, a dot apart in its caption: what became of it, its [age], if given, and for a live one whether
+    // A report's words, a comma apart in its caption: what became of it, its [time], if given, and for a live one whether
     // it was destroyed, whether it is ageing and how far it moved, then [between], its activity and [last].
     private fun words(
         r: Report,
         now: Long,
         reporter: String?,
-        age: String?,
+        time: String?,
         between: List<String>,
         last: String?,
     ): List<String> {
@@ -288,13 +314,13 @@ internal class InboxText(
             }
 
             Standing.TURNED -> {
-                listOfNotNull(turned(reporter), age)
+                listOfNotNull(turned(reporter), time)
             }
 
             Standing.LIVE -> {
                 listOfNotNull(
                     context.getString(R.string.status_destroyed).takeIf { s.status == Status.DESTROYED },
-                    age,
+                    time,
                     context.getString(R.string.inbox_ageing).takeIf { r.freshness == Freshness.AGING },
                     r.moved?.let { context.getString(R.string.inbox_moved, Display.distance(it, locale)) },
                 ) + between + listOfNotNull(s.activity?.let(labels::activity), last)
@@ -312,15 +338,11 @@ internal class InboxText(
             Author.How.NONE -> null
         }
 
-    /** How long ago a removed report or row went from the map, at [goneAt]. */
+    /** When a removed report or row went from the map, at [goneAt]: `removed 1405`. */
     fun removed(
         goneAt: Long?,
         now: Long,
-    ): String {
-        val gone = ageOf(goneAt ?: now, now)
-        if (gone.unit == AgeUnit.MINUTES && gone.count < 1) return context.getString(R.string.inbox_removed_now)
-        return context.getString(R.string.inbox_removed_ago, told(context, gone))
-    }
+    ): String = context.getString(R.string.inbox_removed_at, at(goneAt ?: now, now))
 
     private fun turned(by: String?) =
         if (by == null) context.getString(R.string.inbox_turned) else context.getString(R.string.inbox_turned_by, by)
@@ -331,11 +353,18 @@ internal class InboxText(
     /** Whether a report's caption is amber: no longer on the map as an enemy. */
     fun amber(r: Report): Boolean = r.standing != Standing.LIVE
 
-    /** A post's caption: its source's line, where it stands and its age. */
+    /**
+     * A post's caption: its source's line, where it stands and when. ODMain's own Fires row that has a line says only
+     * the line (`Drones: Launched 1412`, `Lapsed`), never its state word besides; a family plugin's post with a line
+     * still shows its state.
+     */
     fun caption(
         n: Notice,
         now: Long,
-    ): String = listOfNotNull(n.post.line, n.post.state?.let(::state), age(n.since, now)).joinToString(SEPARATOR)
+    ): String {
+        val standing = n.post.state?.takeIf { n.post.line == null || n.post.source != InboxPost.ODMAIN }
+        return listOfNotNull(n.post.line, standing?.let(::state), at(n.since, now)).joinToString(SEPARATOR)
+    }
 
     private fun state(state: RequestState): String =
         context.getString(
@@ -390,7 +419,7 @@ internal class InboxText(
             }
 
             is Notice -> {
-                item.title.text = row.post.title
+                item.title.text = title(row)
                 item.caption.text = caption(row, now)
             }
         }
@@ -398,7 +427,7 @@ internal class InboxText(
 
     /**
      * Puts Received's [r] in [item], in place: its title, who wrote it, the unit that reported it in [orbat], its source
-     * and age, and the arrow and distance to it unless it was removed; muted when removed or when it has nothing to
+     * and when, and the arrow and distance to it unless it was removed; muted when removed or when it has nothing to
      * show ([shows]), its title also when its observation is stale, as its map label says. Never its dot or its place in
      * a list.
      */
@@ -412,9 +441,9 @@ internal class InboxText(
         item.title.text = r.item?.let { title(it.sighting) } ?: r.change?.let { title(it.change) }.orEmpty()
         item.caption.text =
             if (removed) {
-                removed(r, r.item?.goneAt, now)
+                removed(r, r.item?.goneAt ?: r.since, now)
             } else {
-                listOfNotNull(author(r.author, row = true), r.unit?.let(orbat::unit)?.let(orbat::label), source(r), age(observed(r), now))
+                listOfNotNull(author(r.author, row = true), r.unit?.let(orbat::unit)?.let(orbat::label), source(r), at(r.since, now))
                     .joinToString(SEPARATOR)
             }
         if (removed) place(item, null, null) else place(item, r.distance, r.bearing)
@@ -429,19 +458,22 @@ internal class InboxText(
         now: Long,
     ): Boolean = r.item?.sighting?.let { freshness(it.cotType, it.time, now, lifetime()) } == Freshness.STALE
 
-    /** When [r]'s item was observed, for its age: its copy's time, else its history's newest change. */
+    /** When [r]'s item was observed, as its card and tile state it: its copy's time, else its history's newest change. A row states [ReceivedRow.since]. */
     fun observed(r: ReceivedRow): Long = r.item?.sighting?.time ?: r.since
 
-    /** A removed row of [r]'s source, gone at [goneAt]: 'removed from RECON', else how long ago, as [removed] says. */
+    /** A removed row of [r]'s source, gone at [goneAt]: 'removed from RECON, 1405', else when, as [removed] says. */
     fun removed(
         r: ReceivedRow,
         goneAt: Long?,
         now: Long,
-    ): String = cut(r)?.let { context.getString(R.string.inbox_removed_from, it) } ?: removed(goneAt, now)
+    ): String =
+        cut(r)
+            ?.let { listOf(context.getString(R.string.inbox_removed_from, it), at(goneAt ?: now, now)).joinToString(SEPARATOR) }
+            ?: removed(goneAt, now)
 
     /**
      * Puts Received's [r] in its card's [item], in place, as its row's [fill] does, but for the caption: where it came
-     * from, what became of it and when, and how old it is; 'not on your map' for what only my feeds' history holds.
+     * from, what became of it and when, and when it was observed; 'not on your map' for what only my feeds' history holds.
      */
     fun card(
         item: Look.ItemRow,
@@ -451,7 +483,7 @@ internal class InboxText(
     ) {
         fill(item, r, now, orbat)
         val removed = r.edit == FeedEdit.REMOVED
-        val at = if (removed) r.item?.goneAt ?: r.since else r.since
+        val edited = if (removed) r.item?.goneAt ?: r.since else r.since
         val edit =
             when (r.edit) {
                 FeedEdit.ADDED -> R.string.inbox_card_new
@@ -461,15 +493,15 @@ internal class InboxText(
         item.caption.text =
             listOfNotNull(
                 source(r),
-                context.getString(edit, clock(at)),
-                age(observed(r), now).takeUnless { removed },
+                context.getString(edit, at(edited, now)),
+                at(observed(r), now).takeUnless { removed || it == at(edited, now) },
                 context.getString(R.string.inbox_card_not_on_map).takeUnless { removed || r.item != null || onMap(r.key) },
             ).joinToString(SEPARATOR)
     }
 
     /**
      * An item's status in the words its card uses, for a mark's details: a report's destroyed, ageing, moved and what it
-     * does, or that it was removed or turned; a row of Received's removal, or that it is not on my map. Its age, source
+     * does, or that it was removed or turned; a row of Received's removal, or that it is not on my map. Its time, source
      * and author are left to the details' own lines. Null when there is nothing to say.
      */
     fun status(
@@ -486,7 +518,7 @@ internal class InboxText(
                 is Unread.Received -> {
                     val r = u.row
                     when {
-                        r.edit == FeedEdit.REMOVED -> listOf(removed(r, r.item?.goneAt, now))
+                        r.edit == FeedEdit.REMOVED -> listOf(removed(r, r.item?.goneAt ?: r.since, now))
                         r.item == null && !onMap(r.key) -> listOf(context.getString(R.string.inbox_card_not_on_map))
                         else -> emptyList()
                     }
@@ -499,7 +531,7 @@ internal class InboxText(
         return words.joinToString(SEPARATOR).ifEmpty { null }
     }
 
-    // A report's status words, as its caption says them, without its age and who saw it.
+    // A report's status words, as its caption says them, without its time and who saw it.
     private fun status(
         r: Report,
         now: Long,
@@ -537,7 +569,7 @@ internal class InboxText(
     fun source(r: ReceivedRow): String? =
         cut(r) ?: if (r.direct) context.getString(R.string.inbox_direct) else r.feed?.let { context.getString(R.string.inbox_feed) }
 
-    // Its feed's name as NetText lets it show, cut short so a caption keeps its age: the timeline shows it whole.
+    // Its feed's name as NetText lets it show, cut short so a caption keeps its time: the timeline shows it whole.
     private fun cut(r: ReceivedRow): String? = feed(r.feed)?.let { Display.ellipsised(it, MAX_FEED) }
 
     /** Puts FOR YOU's [n] in [item], in place: what became of my mark, who did it and when. */
@@ -547,7 +579,7 @@ internal class InboxText(
         now: Long,
     ) {
         item.title.text = mine(n)
-        item.caption.text = listOfNotNull(by(n.by), age(n.at, now)).joinToString(SEPARATOR)
+        item.caption.text = listOfNotNull(by(n.by), at(n.at, now)).joinToString(SEPARATOR)
     }
 
     /**
@@ -590,7 +622,7 @@ internal class InboxText(
 
     /**
      * Who wrote an item, `by ALFA-2` or `published by HQ`, ellipsised; null when that is not known. As a [row]'s caption
-     * it takes the row's own words, shorter in Finnish so its source and age fit.
+     * it takes the row's own words, shorter in Finnish so its source and time fit.
      */
     fun author(
         a: Author,
@@ -637,7 +669,7 @@ internal class InboxText(
     fun removeChip(
         n: MineNotice,
         remove: ((String) -> Boolean)?,
-        guard: (() -> Unit) -> () -> Unit = { it },
+        guard: (() -> Unit) -> () -> Unit,
     ): View? {
         val roles = n.roles.joinToString(", ")
         if (n.kind != MineKind.REMOVED_HERE_ONLY || remove == null || roles.isEmpty()) return null
@@ -658,7 +690,8 @@ internal class InboxText(
 
     private companion object {
         const val FRAME = "000000" // a land unit with no entity: the identity's plain frame
-        const val SEPARATOR = " · "
+        const val SEPARATOR = ", "
+        const val FINNISH = "fi"
         const val ARROW = "↑"
         const val MAX_CALLSIGN = 32 // shown, ellipsised
         const val MAX_FEED = 16 // a feed's name in a caption, ellipsised

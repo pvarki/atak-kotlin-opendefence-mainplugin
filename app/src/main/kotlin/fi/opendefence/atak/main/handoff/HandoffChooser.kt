@@ -119,8 +119,8 @@ internal class HandoffChooser(
                     },
                 )
                 by?.let { addView(look.caption(it)) }
-                val ageing = look.caption(seen).apply { if (state != Freshness.FRESH) setTextColor(AGING) }
-                addView(line(ageing, look.caption(mgrs, mono = true)))
+                addView(look.caption(seen).apply { if (state != Freshness.FRESH) setTextColor(AGING) })
+                addView(look.caption(mgrs, mono = true))
             }
         return LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL
@@ -134,22 +134,9 @@ internal class HandoffChooser(
         }
     }
 
-    // Caption parts on one line, a dot apart; an empty part is left out.
-    private fun line(vararg parts: TextView?): LinearLayout =
-        LinearLayout(context).apply {
-            parts.filterNotNull().filter { it.text.isNotEmpty() }.forEachIndexed { index, part ->
-                if (index > 0) {
-                    addView(look.caption(SEPARATOR).apply { setPadding(look.dp(4), 0, look.dp(4), 0) })
-                    part.setPadding(0, 0, 0, 0)
-                }
-                addView(part)
-            }
-        }
-
     private companion object {
         const val WIDTH_DP = 360
         const val ICON_DP = 40
         const val DOT = "●"
-        const val SEPARATOR = "·"
     }
 }

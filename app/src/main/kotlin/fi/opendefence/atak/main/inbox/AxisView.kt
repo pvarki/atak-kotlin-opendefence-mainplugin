@@ -167,7 +167,7 @@ internal class AxisView(
         const val MINOR_DP = 3f
         const val LABEL_GAP_DP = 4f
         const val DAY_GAP_DP = 8f
-        const val MIDNIGHT = "00:00"
+        const val MIDNIGHT = "0000"
         const val MIDNIGHT_SHORT = "00"
     }
 }

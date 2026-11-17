@@ -158,7 +158,7 @@ private fun offer() {
             "v" to "1",
             "provider" to PROVIDER,
             "topic" to TOPIC,
-            "label" to "Drone task", // the row reads "Drone task · Drone"
+            "label" to "Drone task", // the row reads "Drone task, Drone"
             "app" to "Drone",
             "symbol" to "10031000000000000000",
             "ids" to "hunf",
@@ -257,7 +257,7 @@ It suits an action that starts a task about a mark, rather than a share. Its she
 ## Test it
 
 1. Install ODMain and your plugin, both built for the same ATAK line, on a developer build of that ATAK.
-2. Place a mark, open its radial menu and tap Send to…, the share sign. Your row reads `<label> · <app>`.
+2. Place a mark, open its radial menu and tap Send to…, the share sign. Your row reads `<label>, <app>`.
 3. Tap it: your screen opens.
 4. Uninstall ODMain, then open an item's radial menu twice. From the second time on, your own button is back.
 

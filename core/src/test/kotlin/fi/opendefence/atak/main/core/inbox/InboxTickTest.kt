@@ -101,6 +101,22 @@ class InboxTickTest : InboxFixture() {
     }
 
     @Test
+    fun `a walk-in escalation is still unread, and counted, after a restart`() {
+        val read = ReadSet()
+        inbox = Inbox(read)
+        observe(enemy(north = 1_500.0))
+        inbox.markRead(listOf("u1"))
+        walk(1_050.0)
+        assertEquals(mapOf("u1" to Change.ESCALATED), tick())
+        assertFalse("u1" in read, "the escalation forgot it, as an update does")
+        inbox = Inbox(ReadSet.parse(read.format()).value)
+        observe(enemy(north = 1_500.0))
+        assertTrue(report().unread)
+        assertEquals(Band.CLOSE, report().band)
+        assertEquals(1, inbox.unreadClose())
+    }
+
+    @Test
     fun `close is news even after reading it, and so is a band closer than any read in`() {
         observe(enemy(north = 400.0))
         inbox.markRead(listOf("u1"))

@@ -76,6 +76,24 @@ class AlertPrefs {
         while (feeds.size > MAX_FEEDS) feeds.remove(feeds.keys.first())
     }
 
+    /**
+     * How an alert of [level] reaches me: its category's, or for a feed alert the [Category.DIRECT] one when it came
+     * [direct]ly, else its feed's, by the feed's shown name [source]. Null when none is offered: a feed alert from a feed
+     * with no name to show. [direct] and [source] matter to a feed alert only.
+     */
+    fun delivery(
+        level: Level,
+        direct: Boolean,
+        source: String?,
+    ): Delivery? =
+        when (level) {
+            Level.CLOSE -> this[Category.CLOSE]
+            Level.URGENT -> this[Category.REQUESTS]
+            Level.NEAR -> this[Category.NEAR]
+            Level.MY_MARK -> this[Category.MY_MARKS]
+            Level.FEED -> if (direct) this[Category.DIRECT] else source?.let(::feed)
+        }
+
     /** Close enemy alerts are off: the Inbox says so until they are on again. */
     val closeOff: Boolean get() = this[Category.CLOSE] == Delivery.LIST
 

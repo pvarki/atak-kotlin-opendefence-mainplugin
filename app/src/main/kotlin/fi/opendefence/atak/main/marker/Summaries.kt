@@ -26,8 +26,8 @@ import fi.opendefence.atak.main.core.relevance.freshness
 import fi.opendefence.atak.main.core.relevance.lifetimeMs
 
 /**
- * The second label line of each ODMain point and plain area, `<age> ago[ · Stale] · <status>[ · <origin>]`, e.g.
- * `12 min ago · Local · sent to HQ by KILO-4`, through `:core`'s one composer, mine and others', on this device only and
+ * The second label line of each ODMain point and plain area, `<age> ago[, Stale], <status>[, <origin>]`, e.g.
+ * `12 min ago, Local, sent to HQ by KILO-4`, through `:core`'s one composer, mine and others', on this device only and
  * never sent. Someone else's is by the author the Inbox resolves, or, when its copy names the roles
  * it was sent to in `__odmain r`, sent to them by the copy's sender; in one of my feeds, also added by whoever first
  * added it there, as the feed's history read it, when that is someone else, e.g. `by ALFA-2, added by CP-1`. A plain
@@ -62,32 +62,45 @@ internal class Summaries(
     private var settings: Settings? = null
 
     /** What the label of the mark of this uid says after its age: mine from my marks, someone else's from the feeds. */
-    var status: (String) -> LabelStatus = { LabelStatus.Local }
+    var status: (String) -> LabelStatus = NO_STATUS
 
     /** Whether the mark of this uid is mine: in my marks, or a uid this device sent. */
-    var mine: (String) -> Boolean = { false }
+    var mine: (String) -> Boolean = NOT_MINE
 
     /** The name ODMain shows for this provider plugin while it offers, for a mark handed to it. */
-    var provider: (String) -> String? = { null }
+    var provider: (String) -> String? = NO_PROVIDER
 
     /** The device uid that first added the mark of this uid to my feed of this name, as the feed's history read it. */
-    var adder: (feed: String, uid: String) -> String? = { _, _ -> null }
+    var adder: (feed: String, uid: String) -> String? = NO_ADDER
 
     fun start(settings: Settings) {
-        stop()
+        clear()
         this.settings = settings
         MapView.getMapView()?.post(tick)
     }
 
     /** My marks or a feed changed: the lines follow shortly. */
     fun refresh() {
+        if (settings == null) return
         val map = MapView.getMapView() ?: return
         map.removeCallbacks(soon)
         map.postDelayed(soon, SOON_MS)
     }
 
-    /** Stops, and takes ODMain's lines off the marks again, handing their label priority back to ATAK. */
+    /**
+     * Stops, and takes ODMain's lines off the marks again, handing their label priority back to ATAK. What it was given
+     * is let go, so it keeps none of a stopped plugin alive, and a [refresh] after this puts no line back.
+     */
     fun stop() {
+        clear()
+        settings = null
+        status = NO_STATUS
+        mine = NOT_MINE
+        provider = NO_PROVIDER
+        adder = NO_ADDER
+    }
+
+    private fun clear() {
         MapView.getMapView()?.removeCallbacks(tick)
         MapView.getMapView()?.removeCallbacks(soon)
         labels().forEach { (_, label) ->
@@ -191,7 +204,13 @@ internal class Summaries(
     private companion object {
         const val PERIOD_MS = 30_000L
         const val SOON_MS = 500L
-        const val SEP = " · "
+        const val SEP = ", "
+
+        // What each callback says until it is given another, and again once stopped.
+        val NO_STATUS: (String) -> LabelStatus = { LabelStatus.Local }
+        val NOT_MINE: (String) -> Boolean = { false }
+        val NO_PROVIDER: (String) -> String? = { null }
+        val NO_ADDER: (String, String) -> String? = { _, _ -> null }
     }
 }
 

@@ -53,10 +53,10 @@ class HandoffTest {
     @Test
     fun `a Send to row names the provider's app beside the label, in ODMain's language`() {
         val element = offer.copy(label = "To Element", labelFi = "Elementiin", app = "ODMatrix", send = true, anyItem = true)
-        assertEquals("To Element · ODMatrix", element.sendRow(finnish = false))
-        assertEquals("Elementiin · ODMatrix", element.sendRow(finnish = true))
+        assertEquals("To Element, ODMatrix", element.sendRow(finnish = false))
+        assertEquals("Elementiin, ODMatrix", element.sendRow(finnish = true))
         assertEquals("Elementiin", element.labelIn(finnish = true))
-        assertEquals("Feed · Drone", offer.copy(label = "Feed").sendRow(finnish = true), "no Finnish label: the English one")
+        assertEquals("Feed, Drone", offer.copy(label = "Feed").sendRow(finnish = true), "no Finnish label: the English one")
     }
 
     @Test
@@ -98,6 +98,13 @@ class HandoffTest {
         bad.forEachIndexed { i, build -> assertFailsWith<IllegalArgumentException>("case $i") { build() } }
         assertEquals(9, offer.copy(roles = (1..9).map { "Role $it" }.toSet()).roles.size, "62 characters joined fit")
         assertEquals("ODMain Maps", offer.copy(app = "ODMain Maps").app, "ODMain's names compare whole")
+    }
+
+    @Test
+    fun `an offer is an entry, or a row in Send to`() {
+        assertFalse(offer.send)
+        assertTrue(offer.copy(send = true).send)
+        assertEquals("Drone task, Drone", offer.copy(send = true).sendRow(finnish = false))
     }
 
     @Test

@@ -2,11 +2,11 @@
 
 What an admin publishes to every phone of the operation that runs ODMain (OpenDefence Main, the ATAK plugin in this
 repo), and what template files hold: the ORBAT (order of battle: the operation's units and how they nest), each side's
-favourites, the stale hours, each unit's usual targets and the feeds each unit follows. Version 1, unreleased. `:core`'s
-tests are the executable fixtures (`core/src/test/kotlin/…/config/SetupTest.kt`, `…/config/SetupBundleTest.kt`,
-`…/config/SetupInboxTest.kt`, `…/orbat/OrbatTest.kt`, `…/palette/PaletteTest.kt`, `…/send/TargetTest.kt`,
-`…/send/FollowTest.kt`). TAK Server, Data Sync feed and the other terms used here are defined in
-[the overview](../docs/00-overview.md#words-used-here).
+favourites, the stale hours, each unit's usual targets, the feeds each unit follows and the family plugins' settings.
+Version 1, unreleased. `:core`'s tests are the executable fixtures (`core/src/test/kotlin/…/config/SetupTest.kt`,
+`…/config/SetupBundleTest.kt`, `…/config/SetupInboxTest.kt`, `…/config/PluginSettingsTest.kt`, `…/orbat/OrbatTest.kt`,
+`…/palette/PaletteTest.kt`, `…/send/TargetTest.kt`, `…/send/FollowTest.kt`). TAK Server, Data Sync feed and the other
+terms used here are defined in [the overview](../docs/00-overview.md#words-used-here).
 
 ## Where it lives
 
@@ -48,6 +48,7 @@ After the meta line come the sections, each a key on a line of its own and then 
 | `odmain_settings`         | no       | `stale_hours\|<hours>`, `1`–`720`, written only when it is not `24`        |
 | `odmain_send_to`          | no       | `<unit id or *>\|<feed or role>\|<name>`, up to 20                         |
 | `odmain_feeds`            | no       | `<unit id or *>\|<feed name>`, up to 64                                    |
+| `odmain_plugins`          | no       | `<provider>\|<setting>\|<value>`, up to 32                                 |
 
 - A unit's `id` is `[A-Za-z0-9._-]{1,32}`, its designation a label without `/`, its code a friendly land unit ODMain
   draws ([the wire contract's land unit codes](README.md#land-unit-codes)), and its parent a unit listed before it, or
@@ -60,6 +61,9 @@ After the meta line come the sections, each a key on a line of its own and then 
   when they are equal after dropping spaces and hidden characters, taking each Cyrillic, Greek, fullwidth or letterlike
   letter drawn like a Latin one as that letter, and case-folding (`core/src/main/kotlin/…/item/NetText.kt`, `fold`).
 - Every unit id in `odmain_send_to` and `odmain_feeds` is in the ORBAT.
+- A plugin's setting is its `provider`, `setting` and `value` by the grammars of `IN-ATAK.md` (Grammars, Settings),
+  each provider and setting once, in order of provider and then setting. ODMain reads no meaning into a value, and
+  keeps the lines of plugins it does not know.
 
 ## What a phone does
 
@@ -77,5 +81,6 @@ After the meta line come the sections, each a key on a line of its own and then 
 A new key goes after the others and is written only when it holds something, so a setup that does not use it is
 written, checksum and all, as by an ODMain that does not know the key. An ODMain that does not know a key refuses the
 whole setup and keeps the one it has: it never applies part of a setup. So an admin's first publish with a new key
-leaves phones whose ODMain does not know it on their old setup; before the first publish with `odmain_feeds`, the
-admin pane warns of this. The format digit changes only when a key or a line changes its meaning.
+leaves phones whose ODMain does not know it on their old setup; before the first publish with `odmain_feeds`, and the
+first with `odmain_plugins`, the admin pane warns of this. The format digit changes only when a key or a line changes
+its meaning.

@@ -147,21 +147,6 @@
   <mission type="CHANGE" tool="public" name="OBS"><MissionChanges><MissionChange><contentUid>odmain-1</contentUid><missionName>RECON</missionName><type>ADD_CONTENT</type></MissionChange></MissionChanges></mission>
 </detail>
 
-## a callsign of 65 characters
-<detail>
-  <mission type="CHANGE" tool="public" name="OBS"><MissionChanges><MissionChange><contentUid>odmain-1</contentUid><type>ADD_CONTENT</type><details callsign="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"/></MissionChange></MissionChanges></mission>
-</detail>
-
-## a bidi override in the callsign
-<detail>
-  <mission type="CHANGE" tool="public" name="OBS"><MissionChanges><MissionChange><contentUid>odmain-1</contentUid><type>ADD_CONTENT</type><details callsign="T-72&#x202E;"/></MissionChange></MissionChanges></mission>
-</detail>
-
-## a malformed item type
-<detail>
-  <mission type="CHANGE" tool="public" name="OBS"><MissionChanges><MissionChange><contentUid>odmain-1</contentUid><type>ADD_CONTENT</type><details type="a h G"/></MissionChange></MissionChanges></mission>
-</detail>
-
 ## details twice
 <detail>
   <mission type="CHANGE" tool="public" name="OBS"><MissionChanges><MissionChange><contentUid>odmain-1</contentUid><type>ADD_CONTENT</type><details type="a-h-G"/><details type="a-f-G"/></MissionChange></MissionChanges></mission>

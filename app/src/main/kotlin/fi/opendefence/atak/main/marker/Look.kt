@@ -76,11 +76,11 @@ internal class Look(
     private var tappedAt = 0L
 
     /**
-     * Plain for most buttons, strong for the one that moves on, quiet for text on the sheet itself, destructive for
-     * quiet red text that deletes, danger for the one red button that removes something for everyone, cancel for
-     * Cancel, outlined in red.
+     * Plain for most buttons, strong for the one that moves on, quiet for text on the sheet itself, destructive for the one
+     * style of what deletes or removes, red words on a plain button, cancel for Cancel, plain on every sheet. Plain, destructive and
+     * cancel fill with the family hairline grey, which shows on a card, whose own colour is Surface.
      */
-    enum class Kind { PLAIN, STRONG, QUIET, DESTRUCTIVE, DANGER, CANCEL }
+    enum class Kind { PLAIN, STRONG, QUIET, DESTRUCTIVE, CANCEL }
 
     /** What a line's sample shows besides its stroke: a fighting position's teeth, an arrowhead, a route's ends. */
     enum class LineEnd { NONE, TEETH, ARROW, ENDS }
@@ -331,8 +331,33 @@ internal class Look(
         selected: Boolean = false,
         enabled: Boolean = true,
         glyph: Drawable? = null,
+    ): Button = chip(Button(context), label, onClick, kind, selected, enabled, glyph)
+
+    /**
+     * A chip for a row that shares its width among several, e.g. a card's: its words stay on one line, 6 dp of padding across,
+     * and shrink from 15 sp down to 75 % of that until they fit, so they are never cut while there is room at that size. Give
+     * it a weight of 1 and a width of 0.
+     */
+    fun fitChip(
+        label: CharSequence,
+        onClick: () -> Unit,
+        kind: Kind = Kind.PLAIN,
     ): Button =
-        Button(context).apply {
+        chip(FitChip(context), label, onClick, kind, selected = false, enabled = true, glyph = null).apply {
+            maxLines = 1
+            setPadding(dp(FIT_PAD_DP), 0, dp(FIT_PAD_DP), 0)
+        }
+
+    private fun chip(
+        button: Button,
+        label: CharSequence,
+        onClick: () -> Unit,
+        kind: Kind,
+        selected: Boolean,
+        enabled: Boolean,
+        glyph: Drawable?,
+    ): Button =
+        button.apply {
             text = label
             isAllCaps = false
             textSize = 15f // sp
@@ -348,11 +373,9 @@ internal class Look(
             setTextColor(TEXT)
             background =
                 when (kind) {
-                    Kind.PLAIN -> pressable(SURFACE, 12, selected)
+                    Kind.PLAIN, Kind.DESTRUCTIVE, Kind.CANCEL -> pressable(HAIRLINE, 12, selected)
                     Kind.STRONG -> pressable(ACCENT, 12, selected)
-                    Kind.DANGER -> pressable(RED, 12, selected)
-                    Kind.QUIET, Kind.DESTRUCTIVE -> pressable(null, 12, selected)
-                    Kind.CANCEL -> pressable(SURFACE, 12, selected, stroke = RED)
+                    Kind.QUIET -> pressable(null, 12, selected)
                 }
             if (kind == Kind.DESTRUCTIVE) setTextColor(RED)
             setPadding(dp(12), 0, dp(12), 0)
@@ -375,7 +398,7 @@ internal class Look(
         onClick: () -> Unit,
     ) = view.setOnClickListener(click(onClick))
 
-    /** Cancel, the same on every sheet and map card: outlined in red, white words. */
+    /** Cancel, the same on every sheet and map card: a plain button, white words. */
     fun cancel(onClick: () -> Unit): Button = chip(context.getString(R.string.cancel), onClick, Kind.CANCEL)
 
     /**
@@ -1069,7 +1092,8 @@ internal class Look(
         }
 
     /**
-     * A segmented control, like iOS: the selected option is the knob, filled with its colour. [enabled] greys the rest.
+     * A segmented control, like iOS: the selected option is the knob, filled with its colour, or, in the family's neutral
+     * [LIGHT], a dark knob ringed in the accent colour with white words. [enabled] greys the rest.
      * With [frames], drawables, each option's is above its word, in the option's colour, or in black on the knob, and
      * the knobs are 44 dp tall rather than 38; each word, one line, keeps clear of its knob's edges.
      */
@@ -1092,7 +1116,9 @@ internal class Look(
         options.forEachIndexed { index, (label, colour) ->
             val on = index == selected
             val frame = frames.getOrNull(index)?.let { context.getDrawable(it)?.mutate() }
-            frame?.setTint(if (on) Color.BLACK else colour)
+            val ringed = on && colour == LIGHT
+            val onText = if (ringed) TEXT else Color.BLACK
+            frame?.setTint(if (on) onText else colour)
             // A word too wide for its segment gets smaller rather than break, e.g. "Tuntematon" among four.
             val knob =
                 WordFitText(context).apply {
@@ -1114,8 +1140,12 @@ internal class Look(
                         val pad = ((dp(FRAMED_DP) - it.intrinsicHeight - compoundDrawablePadding - lineHeight) / 2).coerceAtLeast(0)
                         setPadding(dp(FRAMED_INSET_DP), pad, dp(FRAMED_INSET_DP), pad)
                     }
-                    setTextColor(if (on) Color.BLACK else MUTED)
-                    if (on) background = rounded(colour, 10)
+                    setTextColor(if (on) onText else MUTED)
+                    if (ringed) {
+                        background = rounded(HAIRLINE, 10).apply { setStroke(dp(2), ACCENT) }
+                    } else if (on) {
+                        background = rounded(colour, 10)
+                    }
                     isSelected = on // TalkBack says which is picked
                     if (enabled(index)) {
                         setOnClickListener(click { if (!on || toggles) onSelect(index) })
@@ -1260,18 +1290,26 @@ internal class Look(
             setPadding(dp(12), 0, 0, 0)
         }
 
-    /** [cells] in rows of [columns], all as wide; a short last row keeps the same cell width. */
+    /**
+     * [cells] in rows of [columns], all as wide; a short last row keeps the same cell width, or, with [spanLast], when it
+     * holds one cell, that cell takes the whole row.
+     */
     fun grid(
         cells: List<View>,
         columns: Int,
+        spanLast: Boolean = false,
     ): LinearLayout =
         LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             cells.chunked(columns).forEach { chunk ->
                 val line =
                     LinearLayout(context).apply { isBaselineAligned = false }
-                chunk.forEach { line.addView(it, cellParams(1f)) }
-                repeat(columns - chunk.size) { line.addView(Space(context), cellParams(1f)) } // margins and all
+                if (spanLast && chunk.size == 1 && columns > 1) {
+                    line.addView(chunk.single(), cellParams(columns.toFloat()))
+                } else {
+                    chunk.forEach { line.addView(it, cellParams(1f)) }
+                    repeat(columns - chunk.size) { line.addView(Space(context), cellParams(1f)) } // margins and all
+                }
                 addView(line, rowParams())
             }
         }
@@ -1667,6 +1705,7 @@ internal class Look(
         private const val DASH_DP = 6
         private const val CROSS = "✕"
         private const val TARGET_DP = 44 // gloves
+        private const val FIT_PAD_DP = 6 // beside a fit chip's words
         private const val GRABBER_WIDTH_DP = 36
         private const val GRABBER_HEIGHT_DP = 5
         private const val GRABBER_TOP_DP = 8
@@ -1809,6 +1848,46 @@ private class WordFitText(
     private companion object {
         const val SMALLEST = 0.75f // 9 sp of a tile's 12 sp, 12 sp of a cell's 16 sp
         const val SLACK_PX = 2f // what measuring a word and breaking a line may differ by
+        const val TRIES = 3
+    }
+}
+
+/**
+ * A button whose words stay on one line and shrink from 15 sp down to [SMALLEST] of that to fit the width it is laid out
+ * at, and are cut with an ellipsis only when they still do not fit.
+ */
+private class FitChip(
+    context: Context,
+) : Button(context) {
+    override fun onSizeChanged(
+        w: Int,
+        h: Int,
+        oldw: Int,
+        oldh: Int,
+    ) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        fit()
+    }
+
+    private fun fit() {
+        val room = width - compoundPaddingLeft - compoundPaddingRight - SLACK_PX
+        if (room <= 0f) return
+        val full = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, FULL_SP, resources.displayMetrics)
+        val probe = Paint(paint)
+        val words = text.toString()
+        // Text narrows not quite in proportion to its size, so the size found is measured again.
+        var size = full
+        repeat(TRIES) {
+            probe.textSize = size
+            size = wordFitSize(size, full * SMALLEST, probe.measureText(words), room)
+        }
+        if (size != textSize) setTextSize(TypedValue.COMPLEX_UNIT_PX, size)
+    }
+
+    private companion object {
+        const val FULL_SP = 15f
+        const val SMALLEST = 0.75f
+        const val SLACK_PX = 2f // what measuring a word and fitting a line may differ by
         const val TRIES = 3
     }
 }

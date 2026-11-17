@@ -93,15 +93,15 @@ internal class CardText(
     ): String = context.getString(id, *args)
 
     private companion object {
-        const val SEP = " · "
+        const val SEP = ", "
     }
 }
 
-/** The phone's local time of [epochMs], `12:09`, as the card shows a ✓ and a timeline its changes. */
+/** The phone's local time of [epochMs], `1209`, as the card shows a ✓ and a timeline its changes. */
 internal fun clock(epochMs: Long): String =
     Calendar.getInstance().run {
         timeInMillis = epochMs
-        String.format(Locale.ROOT, "%02d:%02d", get(Calendar.HOUR_OF_DAY), get(Calendar.MINUTE))
+        String.format(Locale.ROOT, "%02d%02d", get(Calendar.HOUR_OF_DAY), get(Calendar.MINUTE))
     }
 
 /**

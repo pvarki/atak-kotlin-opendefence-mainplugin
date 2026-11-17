@@ -220,6 +220,23 @@ class DraftTest {
     }
 
     @Test
+    fun `a plugin setting is one change and one undo step, kept to the publish, and a synced draft takes another admin's`() {
+        val drones = "fi.example.atak.drones"
+        val on = PluginSettings.NONE.with(drones, "quotas", "on")
+        val configured = draft.edit(state("1K").copy(plugins = on))
+        assertEquals(1, configured.changes(state("1K")))
+        assertEquals(0, configured.changes(state("1K").copy(plugins = on)))
+        assertEquals(1, configured.changes(state("1K").copy(plugins = on.with(drones, "quotas", "off"))), "another value")
+        assertEquals(2, configured.edit(state("2K").copy(plugins = on)).changes(state("1K")), "and the ORBAT")
+        assertEquals(PluginSettings.NONE, configured.undo()?.setup?.plugins)
+        assertSameDraft(configured, Draft.parse(configured.format()))
+        assertEquals(on, configured.toPublish(accepted, null, 300, "OMEGA", "new12345")?.plugins)
+        val synced = draft.follow(state("1K"))
+        assertEquals(on, synced.follow(state("1K").copy(plugins = on)).setup.plugins, "not lost at the next publish")
+        assertEquals(on, Draft(5, accepted.copy(plugins = on)).setup.plugins, "nor with the meta")
+    }
+
+    @Test
     fun `a publish is one version past every known setup and keeps the setup id`() {
         val edited = draft.edit(state("2K"))
         val server = Setup(state("3K").orbat, emptyMap(), SetupMeta(9, 200, "PAPA", "zz12cd34"))

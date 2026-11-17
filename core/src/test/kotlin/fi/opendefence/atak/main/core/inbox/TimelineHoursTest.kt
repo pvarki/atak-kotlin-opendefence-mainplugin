@@ -32,14 +32,6 @@ class TimelineHoursTest {
     private fun List<TimelineHour>.lines() = map { h -> h.entries.map { "${it.row.change.uid} ${it.kind} ${it.count}" } }
 
     @Test
-    fun `hours and days start on the phone's clock`() {
-        assertEquals(noon, TimelineHours.start(noon + 59 * minute, hour, 0))
-        assertEquals(noon - 30 * minute, TimelineHours.start(noon + 5 * minute, hour, 30 * minute), "a half-hour zone")
-        assertEquals(noon - 12 * hour - helsinki, TimelineHours.start(noon, TimelineHours.DAY_MS, helsinki), "local midnight")
-        assertEquals(noon - 12 * hour + 3 * hour, TimelineHours.start(noon, TimelineHours.DAY_MS, -3 * hour), "west of UTC")
-    }
-
-    @Test
     fun `an item is new once, changed after, removed, and new again when added back`() {
         val t =
             timeline(
@@ -140,6 +132,5 @@ class TimelineHoursTest {
         val hours = TimelineHours.of(t, fixed(helsinki), midnight + hour)
         assertEquals(listOf(midnight, midnight - hour, midnight + hour - window), hours.map { it.start }, "00:00, 23:00, a week back")
         assertEquals(listOf(listOf("u2 NEW 1"), listOf("u1 NEW 1"), listOf("u4 NEW 1")), hours.lines(), "u3 is 7 days and a minute old")
-        assertEquals(midnight, TimelineHours.start(midnight + hour, TimelineHours.DAY_MS, helsinki))
     }
 }

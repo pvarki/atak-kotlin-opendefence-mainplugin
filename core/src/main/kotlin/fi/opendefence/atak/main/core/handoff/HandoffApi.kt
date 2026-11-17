@@ -38,7 +38,22 @@ object HandoffApi {
 
     /** The extras `:app` copies from each message ODMain receives. */
     val OFFER_KEYS =
-        setOf("v", "provider", "topic", "label", "label_fi", "app", "symbol", "ids", "roles", "ver", "nonce", "key", "where", "any")
+        setOf(
+            "v",
+            "provider",
+            "topic",
+            "label",
+            "label_fi",
+            "app",
+            "symbol",
+            "ids",
+            "roles",
+            "ver",
+            "nonce",
+            "key",
+            "where",
+            "any",
+        )
     val WITHDRAW_KEYS = setOf("v", "provider", "topic", "nonce")
     val RESULT_KEYS = setOf("v", "call", "state", "key")
     val PING_KEYS = setOf("v", "id")
@@ -68,12 +83,13 @@ object HandoffApi {
         val app = extras["app"] ?: return null
         val symbol = extras["symbol"]?.let(::parseSidc) ?: return null
         val ids = extras["ids"] ?: return null
-        val accepts = ids.map { c -> Identity.entries.firstOrNull { it.cot == c } ?: return null }.toSet()
+        val accepts = identities(ids) ?: return null
         val roles = extras["roles"]?.split(',').orEmpty()
         val ver = extras["ver"] ?: return null
         val key = extras["key"] ?: return null
+        val where = extras["where"]
         val send =
-            when (extras["where"]) {
+            when (where) {
                 null -> false
                 "send" -> true
                 else -> return null
@@ -84,11 +100,25 @@ object HandoffApi {
                 "1" -> true
                 else -> return null
             }
-        if (accepts.size != ids.length || roles.toSet().size != roles.size) return null
+        if (roles.toSet().size != roles.size) return null
         // The offer checks itself; here a refusal is a malformed message.
         return try {
             Echoed(
-                Offer(provider, topic, label, extras["label_fi"], app, symbol, accepts, roles.toSet(), version, ver, key, send, anyItem),
+                Offer(
+                    provider,
+                    topic,
+                    label,
+                    extras["label_fi"],
+                    app,
+                    symbol,
+                    accepts,
+                    roles.toSet(),
+                    version,
+                    ver,
+                    key,
+                    send,
+                    anyItem,
+                ),
                 extras["nonce"],
             )
         } catch (e: IllegalArgumentException) {
@@ -110,7 +140,7 @@ object HandoffApi {
             offer.labelFi?.let { put("label_fi", it) }
             put("app", offer.app)
             put("symbol", offer.symbol.sidc)
-            put("ids", Identity.entries.filter { it in offer.accepts }.joinToString("") { "${it.cot}" })
+            put("ids", ids(offer.accepts))
             if (offer.roles.isNotEmpty()) put("roles", offer.roles.joinToString(","))
             put("ver", offer.appVersion)
             put("nonce", nonce)
@@ -119,6 +149,16 @@ object HandoffApi {
             if (offer.anyItem) put("any", "1")
         }
     }
+
+    /** The identities [ids] names, letters with no separator, each once; null for any other letter, a repeat or no letter. */
+    internal fun identities(ids: String): Set<Identity>? {
+        if (ids.isEmpty()) return null
+        val identities = ids.map { c -> Identity.entries.firstOrNull { it.cot == c } ?: return null }.toSet()
+        return identities.takeIf { it.size == ids.length }
+    }
+
+    /** [identities] as `ids` carries them: letters with no separator, in one order. */
+    internal fun ids(identities: Set<Identity>): String = Identity.entries.filter { it in identities }.joinToString("") { "${it.cot}" }
 
     /** The withdrawal and the nonce it echoes, as [decodeOffer]. */
     fun decodeWithdraw(extras: Map<String, String>): Echoed<Withdraw>? {

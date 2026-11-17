@@ -170,9 +170,9 @@ class UnreadOrderTest : InboxFixture() {
         assertEquals(7, strip.count)
         val left = rows.filterIndexed { i, _ -> i != 0 && i != 4 } // a tile's item and one behind '+n' read
         assertSame(strip, UnreadOrder.arrive(strip, left, true, filledWith(rows)))
-        assertSame(strip, UnreadOrder.arrive(strip, emptyList(), true, filledWith(rows)), "all read: still 'New · 7'")
+        assertSame(strip, UnreadOrder.arrive(strip, emptyList(), true, filledWith(rows)), "all read: still 'New (7)'")
         val opened = UnreadOrder.arrive(strip, emptyList(), false, filledWith(rows))
-        assertEquals(strip.copy(foldUnseen = false), opened, "the fold opened: still 'New · 7'")
+        assertEquals(strip.copy(foldUnseen = false), opened, "the fold opened: still 'New (7)'")
     }
 
     @Test

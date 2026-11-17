@@ -3,6 +3,7 @@ package fi.opendefence.atak.main.core.inbox
 import fi.opendefence.atak.main.core.send.ContentChange
 import fi.opendefence.atak.main.core.send.ContentKind
 import fi.opendefence.atak.main.core.send.HistoryRow
+import fi.opendefence.atak.main.core.send.ListedFeed
 import java.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -64,8 +65,8 @@ class TimelineAxisTest {
         val ticks = axis(now, helsinki).ticks()
         assertEquals(7 * 24, ticks.size)
         assertEquals(now - week + 40 * minute, ticks.first().time, "the first whole hour")
-        assertEquals("01:00", ticks.first().label)
-        assertEquals("00:00", ticks.last().label)
+        assertEquals("0100", ticks.first().label)
+        assertEquals("0000", ticks.last().label)
         assertEquals(axis(now, helsinki).x(ticks.last().time), ticks.last().x)
         val midnights = (6 downTo 0).map { now - 20 * minute - it * day }
         assertEquals(midnights, ticks.filter { it.midnight }.map { it.time })
@@ -79,12 +80,12 @@ class TimelineAxisTest {
     fun `ticks follow a zone of half hours, and a now on the hour has its tick`() {
         val ticks = axis(noon, 30 * minute).ticks()
         assertEquals(noon - week + 30 * minute, ticks.first().time)
-        assertEquals("13:00", ticks.first().label)
+        assertEquals("1300", ticks.first().label)
         val onTheHour = axis(noon).ticks()
         assertEquals(noon, onTheHour.last().time, "now itself")
-        assertEquals("12:00", onTheHour.last().label)
+        assertEquals("1200", onTheHour.last().label)
         assertEquals(noon - 12 * hour, onTheHour.last { it.midnight }.time)
-        assertEquals("10:00", axis(noon, -3 * hour).ticks().first().label, "west of UTC")
+        assertEquals("1000", axis(noon, -3 * hour).ticks().first().label, "west of UTC")
     }
 
     @Test
@@ -92,12 +93,12 @@ class TimelineAxisTest {
         val now = noon + 9 * hour + 20 * minute // 00:20 in Helsinki
         val halves = axis(now, helsinki).ticks(30 * minute)
         assertEquals(7 * 48, halves.size)
-        assertEquals(listOf("00:30", "01:00"), halves.take(2).map { it.label })
-        assertEquals("23:30", halves[halves.size - 2].label)
-        assertEquals(List(7) { "00:00" }, halves.filter { it.midnight }.map { it.label }, "a half hour is never midnight")
+        assertEquals(listOf("0030", "0100"), halves.take(2).map { it.label })
+        assertEquals("2330", halves[halves.size - 2].label)
+        assertEquals(List(7) { "0000" }, halves.filter { it.midnight }.map { it.label }, "a half hour is never midnight")
         val sixes = axis(now, helsinki).ticks(6 * hour)
-        assertEquals(listOf("06:00", "12:00", "18:00", "00:00"), sixes.takeLast(4).map { it.label })
-        assertEquals(List(7) { "00:00" }, axis(now, helsinki).ticks(day).map { it.label }, "a day, at each midnight")
+        assertEquals(listOf("0600", "1200", "1800", "0000"), sixes.takeLast(4).map { it.label })
+        assertEquals(List(7) { "0000" }, axis(now, helsinki).ticks(day).map { it.label }, "a day, at each midnight")
         assertFailsWith<IllegalArgumentException> { axis(now).ticks(7 * hour) }
         assertFailsWith<IllegalArgumentException> { axis(now).ticks(0) }
     }
@@ -112,10 +113,10 @@ class TimelineAxisTest {
         assertEquals(listOf(-1, 0).map { sunday + it * day } + (1..5).map { sunday + it * day + hour }, axis.midnights)
         val ticks = axis.ticks()
         assertEquals(
-            listOf("02:00", "03:00", "03:00", "04:00"),
+            listOf("0200", "0300", "0300", "0400"),
             ticks.filter { it.time in change - 2 * hour..change + hour }.map { it.label },
         )
-        assertEquals("13:00", ticks.single { it.time == sunday - 11 * hour }.label, "a week back, at that week's offset")
+        assertEquals("1300", ticks.single { it.time == sunday - 11 * hour }.label, "a week back, at that week's offset")
         assertEquals(listOf(7, 6, 5, 4, 3, 2, 1, 0), axis.days.map { it.back })
         assertEquals(listOf(5, 6, 7, 1, 2, 3, 4, 5), axis.days.map { it.weekday })
         assertEquals(AxisDay(5, 7, 25), TimelineAxis.day(sunday + 30 * minute, now, clock), "00:30 at +3 h is Sunday the 25th")
@@ -163,8 +164,8 @@ class TimelineAxisTest {
         )
         assertEquals(Scale(hour, short = false, minor = 30 * minute), TimelineAxis.scale(100f, 60f, 30f, 8f), "half hours between")
         assertEquals(Scale(hour, short = false, minor = null), TimelineAxis.scale(100f, 60f, 30f, minorApart = 60f), "too close")
-        assertEquals(Scale(2 * hour, short = false, minor = hour), TimelineAxis.scale(40f, 60f, 30f, 8f), "13:00 every 2 h")
-        assertEquals(Scale(3 * hour, short = false, minor = hour), TimelineAxis.scale(25f, 60f, 30f, 8f), "13:00 every 3 h")
+        assertEquals(Scale(2 * hour, short = false, minor = hour), TimelineAxis.scale(40f, 60f, 30f, 8f), "1300 every 2 h")
+        assertEquals(Scale(3 * hour, short = false, minor = hour), TimelineAxis.scale(25f, 60f, 30f, 8f), "1300 every 3 h")
         // 6 h with minutes: the hour alone, every 2 h.
         assertEquals(Scale(2 * hour, short = true, minor = hour), TimelineAxis.scale(16f, 60f, 30f, 8f), "every 2 h, a tick each")
         assertEquals(Scale(6 * hour, short = true, minor = null), TimelineAxis.scale(6f, 60f, 30f, 8f), "every 6 h, too close for each")
@@ -703,9 +704,9 @@ class TimelineAxisTest {
     @Test
     fun `a span names its end's day only on another day, today's too`() {
         val wed = AxisDay(2, 3)
-        assertEquals(DayWord.WEEKDAY to DayWord.TODAY, TimelineAxis.spanWords(wed, AxisDay(0, 5)), "Wed 09:32 – today 15:27")
-        assertEquals(DayWord.WEEKDAY to DayWord.NONE, TimelineAxis.spanWords(wed, wed), "Wed 09:32–09:50")
-        assertEquals(DayWord.NONE to DayWord.NONE, TimelineAxis.spanWords(AxisDay(0, 5), AxisDay(0, 5)), "14:49–14:56")
+        assertEquals(DayWord.WEEKDAY to DayWord.TODAY, TimelineAxis.spanWords(wed, AxisDay(0, 5)), "Wed 0932 – today 1527")
+        assertEquals(DayWord.WEEKDAY to DayWord.NONE, TimelineAxis.spanWords(wed, wed), "Wed 0932–0950")
+        assertEquals(DayWord.NONE to DayWord.NONE, TimelineAxis.spanWords(AxisDay(0, 5), AxisDay(0, 5)), "1449–1456")
         assertEquals(DayWord.YESTERDAY to DayWord.TODAY, TimelineAxis.spanWords(AxisDay(1, 4), AxisDay(0, 5)))
         assertEquals(DayWord.LAST_WEEKDAY to DayWord.YESTERDAY, TimelineAxis.spanWords(AxisDay(7, 5), AxisDay(1, 4)))
     }
@@ -865,5 +866,43 @@ class TimelineAxisTest {
         assertEquals(listOf("u2"), TimelineLanes.direct(log, noon, day).map { it.uid })
         assertEquals(emptyList(), TimelineLanes.unseen(log, noon, window = three), "a gap before the 3 days is not theirs")
         assertEquals(listOf(Unseen(noon - day, noon)), TimelineLanes.unseen(SeenLog(since = noon), noon, window = day))
+    }
+
+    @Test
+    fun `a lane's newest change is how a built sheet sees one arrive, and an older read is none`() {
+        val recon = ListedFeed("tak:8089:ssl", "RECON", "00000000-0000-0000-0000-000000000001")
+        val plan = ListedFeed("tak:8089:ssl", "PLAN", "00000000-0000-0000-0000-000000000002")
+        val timeline = FeedTimeline(listOf(row("u1", noon - hour)), emptySet(), noon, noon - day, listOf(noon - 2 * hour))
+        val built = listOf(FeedState(recon, timeline), FeedState(plan))
+        val froms = built.associate { it.feed.guid to it.timeline?.from }
+        val log = SeenLog(since = noon - week)
+
+        fun newest(
+            first: FeedTimeline?,
+            second: FeedTimeline? = null,
+            from: Map<String, Long?> = froms,
+        ) = TimelineLanes.newest(listOf(FeedState(recon, first), FeedState(plan, second)), from, log)
+
+        val kept = TimelineLanes.newest(built, froms, log)
+        assertEquals(listOf(noon - hour, null, null), kept, "my feeds' in their order, then Direct's")
+        assertEquals(listOf<Long?>(null), TimelineLanes.newest(emptyList(), emptyMap(), log), "Direct's, with no feed")
+
+        assertEquals(listOf(noon - minute, null, null), newest(timeline.copy(rows = listOf(row("u2", noon - minute)) + timeline.rows)))
+        assertEquals(listOf(noon - 5 * minute, null, null), newest(timeline.copy(files = listOf(noon - 5 * minute) + timeline.files)))
+        val first = FeedTimeline(listOf(row("u3", noon - 3 * hour)), emptySet(), noon, noon - day)
+        assertEquals(listOf(noon - hour, noon - 3 * hour, null), newest(timeline, first), "a feed's first read")
+
+        val older = timeline.copy(rows = timeline.rows + row("u0", noon - 2 * day), from = noon - 3 * day)
+        assertEquals(kept, newest(older), "an older read brings none")
+        val bare = FeedTimeline(emptyList(), emptySet(), noon, noon - day)
+        val bareFroms = mapOf(recon.guid to bare.from, plan.guid to null)
+        val readBack = bare.copy(rows = listOf(row("u0", noon - 2 * day)), from = noon - 3 * day)
+        assertEquals(listOf<Long?>(null, null, null), newest(bare, null, bareFroms))
+        assertEquals(listOf<Long?>(null, null, null), newest(readBack, null, bareFroms), "nor into a lane with no change")
+
+        log.arrived(SeenKind.NEW, "u9", "a-h-G", "T-72", null, unread = true, now = noon - 10 * minute)
+        assertEquals(listOf(noon - hour, null, noon - 10 * minute), TimelineLanes.newest(built, froms, log), "Direct's newest")
+        log.arrived(SeenKind.CHANGED, "u8", "a-h-G", "BMP-2", null, unread = true, now = noon - 20 * minute)
+        assertEquals(listOf(noon - hour, null, noon - 10 * minute), TimelineLanes.newest(built, froms, log), "not the last logged")
     }
 }

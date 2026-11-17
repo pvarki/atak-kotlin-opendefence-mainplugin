@@ -94,6 +94,7 @@ internal class InboxSheet(
     private var sectors: Map<String, String> = emptyMap()
     private var scroll: ScrollView? = null
     private var pill: Button? = null
+    private var markAll: View? = null
     private var guardUntil = 0L
 
     // A row of the Inbox's own on the sheet, and its section.
@@ -133,6 +134,9 @@ internal class InboxSheet(
                     ),
                 )
             }
+        // Mark all read, in the header while anything is unread: every dot on this sheet goes, close enemies too; no Undo,
+        // nothing leaves the list.
+        val markAll = look.fitChip(context.getString(R.string.inbox_mark_all), ::markAllRead) // one line beside the title
         // No buzz waits for the buzz itself: its place stays, so Done never moves.
         val chips =
             listOf(
@@ -149,10 +153,11 @@ internal class InboxSheet(
         this.list = list
         this.scroll = scroll
         this.pill = pill
+        this.markAll = markAll
         strip = null // the last sheet's, if its close is still on its way
         fill(list)
         lateinit var dialog: Dialog
-        dialog = look.sheet(body, WIDTH_DP, context.getString(R.string.inbox_name)) { closed(dialog) }
+        dialog = look.sheet(body, WIDTH_DP, context.getString(R.string.inbox_name), top = markAll) { closed(dialog) }
         sheet = dialog
         reader.start(dialog)
         MapView.getMapView()?.apply {
@@ -175,6 +180,7 @@ internal class InboxSheet(
      * kind, waits behind the pill; a row of Received read anywhere else loses its dot.
      */
     fun changed(received: List<ReceivedRow>) {
+        markAllShown(received)
         val pill = pill ?: return
         feedRows.relight(received)
         arrive(received)
@@ -217,6 +223,7 @@ internal class InboxSheet(
         timelinesRow = null
         scroll = null
         pill = null
+        markAll = null
     }
 
     // The new rows put in, the list back at the top; a tap meant for the old list is not taken for the new one.
@@ -294,11 +301,37 @@ internal class InboxSheet(
         feedRows.received(list, arrived, watcher.inbox.listed(), close, now, orbat, ::tap, received::show)
         rows[Section.OLDER]?.let { older -> list.addView(fold(list, older, now, orbat), look.rowParams()) }
         if (myUnit == null) list.addView(look.chip(context.getString(R.string.inbox_set_unit), { setUnit(orbat) }), look.rowParams())
+        markAllShown(arrived)
+    }
+
+    // Every key with a dot on this sheet, whatever its band: the strip's and the lists', and the folded older reports'.
+    private fun unreadKeys(received: List<ReceivedRow>): Set<String> {
+        val keys = UnreadOrder.unread(watcher.inbox, watcher.feeds, received).mapTo(HashSet()) { it.key }
+        val older = watcher.inbox.rows()[Section.OLDER].orEmpty()
+        older.filter { it.unread }.mapTo(keys) { it.key }
+        return keys
+    }
+
+    // Mark all read: the dots go, the rows stay listed, the catch-up fold counts as opened.
+    private fun markAllRead() {
+        watcher.markRead(unreadKeys(watcher.received(settings.orbat())))
+        if (watcher.feeds.foldUnseen) watcher.foldOpened()
+        strip = null // taken afresh as the list fills: nothing is unread, so no New
+        list?.let(::fill) // and the chip with it
+        pill?.visibility = View.GONE
+    }
+
+    // The chip shows while a dot does, rows read by looking included (they keep theirs until the sheet closes). Hidden it
+    // keeps its place, so the header's height never changes under a finger.
+    private fun markAllShown(received: List<ReceivedRow>) {
+        val chip = markAll ?: return
+        val dots = unreadKeys(received).isNotEmpty() || reader.looked.isNotEmpty() || watcher.feeds.foldUnseen
+        chip.visibility = if (dots) View.VISIBLE else View.INVISIBLE
     }
 
     // The NEW strip, taken as the sheet opens and kept until it closes, the list filled again or not: what the badge
     // counted then, unread close enemies first, outlined in red, then the newest of any kind, at most [UnreadOrder.TILES]
-    // tiles, the catch-up fold's last and '+n' for the rest. Its number, 'New · n', is what its tiles and '+n' stand for,
+    // tiles, the catch-up fold's last and '+n' for the rest. Its number, 'New (n)', is what its tiles and '+n' stand for,
     // and reading never changes it. None while nothing is unread. A tile with nothing to show is muted and does nothing,
     // as its row is; one whose observation is stale is muted and opens, as its row is.
     private fun strip(
@@ -366,7 +399,7 @@ internal class InboxSheet(
     }
 
     // A tile's words: how far a report in a band is, else where the item came from, Received's word for it first; then
-    // how old it is. Gone from the map, only how long ago, as its row says.
+    // when it was. Gone from the map, only when, as its row says.
     private fun label(
         u: Unread,
         arrived: List<ReceivedRow>,
@@ -389,7 +422,7 @@ internal class InboxSheet(
                 }
 
                 is Unread.Received -> {
-                    if (u.removed) return text.removed(u.row.item?.goneAt, now)
+                    if (u.removed) return text.removed(u.row.item?.goneAt ?: u.row.since, now)
                     text.source(u.row) to text.observed(u.row)
                 }
 
@@ -397,7 +430,7 @@ internal class InboxSheet(
                     context.getString(R.string.inbox_for_you) to u.since
                 }
             }
-        return listOfNotNull(from?.let { Display.ellipsised(it, MAX_TILE) }, text.age(time, now)).joinToString("\n")
+        return listOfNotNull(from?.let { Display.ellipsised(it, MAX_TILE) }, text.at(time, now)).joinToString("\n")
     }
 
     // A tile's picture: the item's symbol; for what is for me without one, the in-tray.
@@ -442,7 +475,7 @@ internal class InboxSheet(
         now: Long,
     ) {
         list.addView(look.heading(text.heading(Section.FOR_YOU, radius, null)), look.rowParams())
-        feedRows.mine(list, now, ::tap, removeFromRoles)
+        feedRows.mine(list, now, ::tap, ::guard, removeFromRoles)
     }
 
     // 'Older reports (n)', which opens in place.
@@ -534,6 +567,12 @@ internal class InboxSheet(
         orbat: Orbat,
     ): String? = sectors[key]?.takeIf { section == Section.AREA }?.let { orbat.unit(it)?.designation }
 
+    // [action], unless the list was just rebuilt under the finger: a tap meant for the old list is not for this one.
+    private fun guard(action: () -> Unit): () -> Unit =
+        {
+            if (SystemClock.uptimeMillis() >= guardUntil) action()
+        }
+
     private fun tap(key: String) {
         if (SystemClock.uptimeMillis() < guardUntil) return
         watcher.markRead(listOf(key))
@@ -549,7 +588,7 @@ internal class InboxSheet(
             when (line) {
                 StatusLine.NO_FIX -> context.getString(R.string.inbox_no_fix)
                 StatusLine.NO_GPS -> context.getString(R.string.inbox_no_gps)
-                StatusLine.OFFLINE -> context.getString(R.string.inbox_offline, text.age(0L, offlineMs))
+                StatusLine.OFFLINE -> context.getString(R.string.inbox_offline, text.lasted(0L, offlineMs))
             },
         ).apply { setTextColor(AGING) }
 

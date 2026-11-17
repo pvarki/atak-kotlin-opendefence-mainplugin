@@ -256,6 +256,7 @@ android/view/View$OnClickListener
 android/view/View$OnKeyListener
 android/view/View.<init>
 android/view/View.animate
+android/view/View.bringToFront
 android/view/View.canScrollVertically
 android/view/View.dispatchHoverEvent
 android/view/View.findViewById
@@ -383,6 +384,7 @@ android/view/accessibility/AccessibilityNodeProvider
 android/view/accessibility/AccessibilityNodeProvider.<init>
 android/widget/Button
 android/widget/Button.<init>
+android/widget/Button.onSizeChanged
 android/widget/Button.setAllCaps
 android/widget/Button.setAlpha
 android/widget/Button.setBackground
@@ -438,6 +440,7 @@ android/widget/FrameLayout$LayoutParams
 android/widget/FrameLayout$LayoutParams.<init>
 android/widget/FrameLayout$LayoutParams.bottomMargin
 android/widget/FrameLayout$LayoutParams.getMarginStart
+android/widget/FrameLayout$LayoutParams.gravity
 android/widget/FrameLayout$LayoutParams.setMarginEnd
 android/widget/FrameLayout$LayoutParams.setMarginStart
 android/widget/FrameLayout$LayoutParams.setMargins
@@ -451,6 +454,7 @@ android/widget/FrameLayout.getLayoutParams
 android/widget/FrameLayout.getPaddingBottom
 android/widget/FrameLayout.getPaddingTop
 android/widget/FrameLayout.getParent
+android/widget/FrameLayout.indexOfChild
 android/widget/FrameLayout.onAttachedToWindow
 android/widget/FrameLayout.onConfigurationChanged
 android/widget/FrameLayout.onDetachedFromWindow
@@ -494,8 +498,10 @@ android/widget/LinearLayout$LayoutParams.setMarginStart
 android/widget/LinearLayout$LayoutParams.setMargins
 android/widget/LinearLayout$LayoutParams.topMargin
 android/widget/LinearLayout$LayoutParams.weight
+android/widget/LinearLayout$LayoutParams.width
 android/widget/LinearLayout.<init>
 android/widget/LinearLayout.addView
+android/widget/LinearLayout.bringToFront
 android/widget/LinearLayout.dispatchTouchEvent
 android/widget/LinearLayout.getChildAt
 android/widget/LinearLayout.getChildCount
@@ -503,7 +509,6 @@ android/widget/LinearLayout.getContext
 android/widget/LinearLayout.getHeight
 android/widget/LinearLayout.getLayoutParams
 android/widget/LinearLayout.getMeasuredHeight
-android/widget/LinearLayout.getMeasuredWidth
 android/widget/LinearLayout.getPaddingBottom
 android/widget/LinearLayout.getPaddingTop
 android/widget/LinearLayout.getParent
@@ -631,6 +636,8 @@ com/atakmap/android/drawing/mapItems/DrawingShape.toggleMetaData
 com/atakmap/android/dropdown/DropDownManager
 com/atakmap/android/dropdown/DropDownManager.getInstance
 com/atakmap/android/dropdown/DropDownManager.shouldCloseFirst
+com/atakmap/android/editableShapes/EditablePolyline
+com/atakmap/android/editableShapes/EditablePolyline.isClosed
 com/atakmap/android/importexport/CotEventFactory
 com/atakmap/android/importexport/CotEventFactory.createCotEvent
 com/atakmap/android/ipc/AtakBroadcast
@@ -664,16 +671,22 @@ com/atakmap/android/maps/MapItem.getRemarks
 com/atakmap/android/maps/MapItem.getTitle
 com/atakmap/android/maps/MapItem.getType
 com/atakmap/android/maps/MapItem.getUID
+com/atakmap/android/maps/MapItem.getVisible
 com/atakmap/android/maps/MapItem.hasMetaValue
 com/atakmap/android/maps/MapItem.persist
 com/atakmap/android/maps/MapItem.removeFromGroup
 com/atakmap/android/maps/MapItem.removeMetaData
+com/atakmap/android/maps/MapItem.setClickable
 com/atakmap/android/maps/MapItem.setMetaBoolean
 com/atakmap/android/maps/MapItem.setMetaDouble
 com/atakmap/android/maps/MapItem.setMetaString
 com/atakmap/android/maps/MapItem.setRemarks
 com/atakmap/android/maps/MapItem.setTitle
+com/atakmap/android/maps/MapItem.setVisible
 com/atakmap/android/maps/MapTouchController
+com/atakmap/android/maps/MapTouchController$DeconflictionListener
+com/atakmap/android/maps/MapTouchController.addDeconflictionListener
+com/atakmap/android/maps/MapTouchController.removeDeconflictionListener
 com/atakmap/android/maps/MapTouchController.setToolActive
 com/atakmap/android/maps/MapTouchController.skipDeconfliction
 com/atakmap/android/maps/MapView
@@ -721,6 +734,7 @@ com/atakmap/android/maps/Marker.getTextColor
 com/atakmap/android/maps/Marker.setLabelPriority
 com/atakmap/android/maps/Marker.setSummary
 com/atakmap/android/maps/Marker.setTextColor
+com/atakmap/android/maps/Marker.setTextRenderFlag
 com/atakmap/android/maps/MetaDataHolder2
 com/atakmap/android/maps/MetaDataHolder2.getMetaString
 com/atakmap/android/maps/PointMapItem
@@ -759,6 +773,7 @@ com/atakmap/android/menu/MapMenuButtonWidget.getWidgetBackground
 com/atakmap/android/menu/MapMenuButtonWidget.getWidgetIcon
 com/atakmap/android/menu/MapMenuButtonWidget.setButtonSize
 com/atakmap/android/menu/MapMenuButtonWidget.setLayoutWeight
+com/atakmap/android/menu/MapMenuButtonWidget.setName
 com/atakmap/android/menu/MapMenuButtonWidget.setOnButtonClickHandler
 com/atakmap/android/menu/MapMenuButtonWidget.setOrientation
 com/atakmap/android/menu/MapMenuButtonWidget.setWidgetBackground
@@ -970,8 +985,10 @@ gov/tak/api/cot/event/CotDetail.getInnerText
 gov/tak/api/cot/event/CotDetail.setAttribute
 gov/tak/api/cot/event/CotEvent
 gov/tak/api/cot/event/CotEvent.getDetail
+gov/tak/api/cot/event/CotEvent.getPoint
 gov/tak/api/cot/event/CotEvent.getStart
 gov/tak/api/cot/event/CotEvent.getTime
+gov/tak/api/cot/event/CotEvent.getUID
 gov/tak/api/engine/map/IMapRendererEnums
 gov/tak/api/engine/map/IMapRendererEnums$DisplayOrigin
 gov/tak/api/engine/map/IMapRendererEnums$DisplayOrigin.UpperLeft
@@ -979,6 +996,9 @@ gov/tak/api/engine/map/IMapRendererEnums$InverseMode
 gov/tak/api/engine/map/IMapRendererEnums$InverseMode.RayCast
 gov/tak/api/engine/map/IMapRendererEnums$InverseResult
 gov/tak/api/engine/map/IMapRendererEnums$InverseResult.None
+gov/tak/api/engine/map/coords/IGeoPoint
+gov/tak/api/engine/map/coords/IGeoPoint.getLatitude
+gov/tak/api/engine/map/coords/IGeoPoint.getLongitude
 gov/tak/api/plugin/IPlugin
 gov/tak/api/plugin/IServiceController
 gov/tak/api/plugin/IServiceController.getService
@@ -1206,10 +1226,12 @@ java/nio/charset/CharsetDecoder.onMalformedInput
 java/nio/charset/CharsetDecoder.onUnmappableCharacter
 java/nio/charset/CodingErrorAction
 java/nio/charset/CodingErrorAction.REPORT
+java/security/MessageDigest
+java/security/MessageDigest.digest
+java/security/MessageDigest.getInstance
 java/text/DateFormat
 java/text/DateFormat.format
 java/text/DateFormat.getDateInstance
-java/text/DateFormat.getDateTimeInstance
 java/text/Normalizer
 java/text/Normalizer$Form
 java/text/Normalizer$Form.NFKD
@@ -1336,6 +1358,8 @@ java/util/Set.iterator
 java/util/Set.remove
 java/util/Set.retainAll
 java/util/Set.size
+java/util/SortedSet
+java/util/SortedSet.clear
 java/util/UUID
 java/util/UUID.randomUUID
 java/util/UUID.toString

@@ -2,6 +2,8 @@ package fi.opendefence.atak.main.core.handoff
 
 import fi.opendefence.atak.main.core.item.Activity
 import fi.opendefence.atak.main.core.item.Topic
+import fi.opendefence.atak.main.core.send.FireItem
+import fi.opendefence.atak.main.core.send.FireTarget
 import fi.opendefence.atak.main.core.symbol.Identity
 import fi.opendefence.atak.main.core.symbol.parseSidc
 import kotlin.test.Test
@@ -58,6 +60,11 @@ class MapMarkTest {
 
     private val element = offer("element", Identity.entries.toSet()).copy(send = true, anyItem = true)
 
+    private val area = drawing.copy(uid = "a-1", type = "u-d-r", title = "Alue", closed = true, how = "h-e")
+    private val freeform = drawing.copy(uid = "a-2", closed = true)
+    private val hostileArea = area.copy(uid = "a-3", sidc = "10062500001101000000") // the identity digit 6: hostile
+    private val friendlyArea = area.copy(uid = "a-4", sidc = "10032500001101000000") // 3: friend
+
     @Test
     fun `Send to shows on points, drawings, R&B lines and routes, never on me, a contact or a machine's track`() {
         listOf(
@@ -106,6 +113,36 @@ class MapMarkTest {
         registry.offer(element.copy(roles = setOf("HQ")))
         assertEquals(emptyList(), registry.destinationsFor(drawing, "Team Member"))
         assertEquals(listOf(element.copy(roles = setOf("HQ"))), registry.destinationsFor(drawing, "HQ"))
+    }
+
+    private val friendlyMark = mark.copy(type = "a-f-G", sidc = null)
+
+    @Test
+    fun `a request may be about a point mark of any identity or a closed area, nothing else`() {
+        assertEquals(FireItem(FireTarget.MARK, Identity.HOSTILE), mark.fireItem())
+        assertEquals(FireItem(FireTarget.MARK, Identity.UNKNOWN), mark.copy(type = "a-u-G", sidc = null).fireItem())
+        assertEquals(FireItem(FireTarget.MARK, Identity.FRIEND), friendlyMark.fireItem(), "which plugins take it is the registry's")
+        assertEquals(FireItem(FireTarget.MARK, Identity.HOSTILE), mark.copy(how = null).fireItem())
+        assertEquals(FireItem(FireTarget.AREA, null), area.fireItem())
+        assertEquals(FireItem(FireTarget.AREA, null), freeform.fireItem())
+        assertEquals(FireItem(FireTarget.AREA, Identity.HOSTILE), hostileArea.fireItem(), "an area's identity is its code's")
+        assertEquals(FireItem(FireTarget.AREA, Identity.FRIEND), friendlyArea.fireItem())
+        assertEquals(FireItem(FireTarget.AREA, null), area.copy(type = "u-d-c-e", sidc = null).fireItem())
+        listOf(
+            mark.copy(contact = true), // this device or a TAK contact
+            mark.copy(how = "m-g"), // a machine's track
+            mark.copy(uid = "spaced uid"),
+            area.copy(uid = "spaced uid"),
+            drawing, // an open u-d-f line
+            freeform.copy(closed = false),
+            route,
+            bearing,
+            mark.copy(type = "b-m-p-s-m", sidc = null),
+        ).forEach { assertNull(it.fireItem(), "$it") }
+        assertNull(
+            mark.copy(type = "a-h-G-U-C-I", sidc = "10031000141211000000").fireItem()?.identity,
+            "type and code disagree: still a mark, with no identity",
+        )
     }
 
     @Test

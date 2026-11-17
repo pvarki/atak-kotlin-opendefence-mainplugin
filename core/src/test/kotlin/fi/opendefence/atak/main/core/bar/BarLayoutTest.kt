@@ -39,6 +39,9 @@ class BarLayoutTest {
     // ATAK's zoom buttons at the map's left edge, their touch area, on the phone on its side.
     private val zoom = Box(left = 0, bottom = 106, right = 48, top = 202)
 
+    // ATAK's zoom buttons upright on a short map, their touch area: they reach 50 px up, under the rows' 105.
+    private val beside = Box(left = 0, bottom = 50, right = 48, top = 154)
+
     private fun place(
         width: Int,
         groups: List<BarGroup>,
@@ -48,7 +51,8 @@ class BarLayoutTest {
         row: Int = 53,
         source: Box? = null,
         zoom: Box? = null,
-    ) = BarLayout.place(width, parts(groups, row), column, selfBoxInCorner, handle, source, zoom)
+        beside: Box? = null,
+    ) = BarLayout.place(width, parts(groups, row), column, selfBoxInCorner, handle, source, zoom, beside = beside)
 
     @Test
     fun `the bar sits flush on the map's bottom edge, on ATAK's bottom bar, its bottom row as wide as its buttons`() {
@@ -186,6 +190,72 @@ class BarLayoutTest {
     }
 
     @Test
+    fun `upright, where the rows reach ATAK's zoom buttons, the bar keeps its shape and starts beside them`() {
+        val moved = place(384, listOf(one, markers), false, beside = beside)
+        assertEquals(48 + 6, moved.left)
+        assertFalse(moved.oneRow)
+        assertEquals(0, moved.bottom)
+        assertEquals(listOf(48, 58), moved.widths)
+        assertEquals(0, place(384, listOf(one, markers), false).left, "flush at the map's edge without them")
+    }
+
+    @Test
+    fun `where the zoom buttons end at the rows' height, or begin past the first column, the bar stays at the edge`() {
+        val none = place(384, listOf(one, markers), false)
+        assertEquals(none, place(384, listOf(one, markers), false, beside = beside.copy(bottom = twoRows)))
+        assertEquals(none, place(384, listOf(one, markers), false, beside = beside.copy(bottom = twoRows + 40)))
+        // The first column is 48 wide with its two insets: buttons that start at 52 or later are not under it.
+        assertEquals(none, place(384, listOf(one, markers), false, beside = beside.copy(left = 52, right = 100)))
+        assertEquals(100 + 6, place(384, listOf(one, markers), false, beside = beside.copy(left = 51, right = 100)).left)
+    }
+
+    @Test
+    fun `beside the zoom buttons, a bar too wide for the room left narrows its buttons by it, or goes to one row`() {
+        // 308 dp: the corner's 20 dp and the gap take 26, the zoom buttons' 54: 228 left for the bar, 224 for its buttons.
+        val narrowed = place(308, listOf(roomy, merkit), false, column = 200, beside = beside)
+        assertEquals(54, narrowed.left)
+        assertFalse(narrowed.oneRow)
+        assertEquals(0, narrowed.bottom)
+        assertEquals(listOf(88, 89, 47), narrowed.widths)
+        assertEquals(308 - 26 - 54, narrowed.width, "the room, and no more")
+        // Markers has no name to shrink: 140 left of the 146 the buttons need at least.
+        val tight = place(224, listOf(two, markers), false, column = 100, beside = beside)
+        assertEquals(54, tight.left)
+        assertTrue(tight.oneRow)
+        assertFalse(place(224, listOf(two, markers), false, column = 100).oneRow)
+    }
+
+    @Test
+    fun `the cards lift when the bar's start beside the zoom buttons puts it under their column`() {
+        // The column ends 92 from the map's edge: the bar's 62 does not reach it, 54 + 62 does.
+        assertEquals(96, place(384, listOf(markers), false, column = 200).cards)
+        val lifted = place(384, listOf(markers), false, column = 200, beside = beside)
+        assertEquals(54, lifted.left)
+        assertEquals(twoRows + 8, lifted.cards, "over the Inbox's tile")
+        // The column's edge is 112 from the map's: the tile, at 54 + 52, stays clear, so only the bottom row lifts the cards.
+        val low = place(384, listOf(one, markers), false, column = 160, row = 100, beside = beside)
+        assertEquals(108, low.cards, "over the bottom row")
+        assertEquals(96, place(384, listOf(one, markers), false, column = 160, row = 100).cards)
+    }
+
+    @Test
+    fun `on the phone upright and short, in px as measured, the bar starts past ATAK's zoom buttons`() {
+        // The phone profile, 2.8125 px to the dp, upright: a map 723 px tall, the zoom buttons 26 to 105 px from its left
+        // edge and 77 to 276 px above its bottom edge. The rows are 295 px tall.
+        val markers = BarGroup(listOf(159), listOf(159))
+        val echo = BarGroup(listOf(135), listOf(124))
+        val parts = BarParts(BarGroup(listOf(124), listOf(124)), BarGroup(listOf(135), listOf(124)), listOf(echo, markers), 150, 134)
+        val zoom = Box(26, 77, 105, 276)
+        val place = BarLayout.place(1080, parts, BarLayout.card(1080, 2.8125f), true, density = 2.8125f, beside = zoom)
+        assertEquals(105 + 16, place.left, "the gap is 6 dp, 16 px")
+        assertTrue(place.left >= zoom.right, "no button under them")
+        assertFalse(place.oneRow)
+        assertEquals(0, place.bottom)
+        assertEquals(listOf(135, 159), place.widths)
+        assertEquals(150 + 11 + 134 + 22, place.cards)
+    }
+
+    @Test
     fun `the cards lift above a row of the bar only where they would overlap it`() {
         assertEquals(twoRows + 8, place(384, listOf(markers), false).cards, "a wide card over the Inbox's tile")
         assertEquals(96, place(384, listOf(one, markers), false, column = 200).cards, "a chip over the bottom row")
@@ -230,6 +300,48 @@ class BarLayoutTest {
         assertEquals(387, BarLayout.card(411))
         assertEquals(0, BarLayout.card(20))
         assertEquals(1080 - 67, BarLayout.card(1080, 2.8125f))
+    }
+
+    // The map with a family plugin's pane open upright: 384 × 257 dp, the toolbar 72 and the cards' usual place 96 above
+    // the bottom edge, so a column up to 89 dp tall fits. ATAK's left column: its compass, lock and zoom buttons.
+    private val left = Box(left = 0, bottom = 100, right = 48, top = 240)
+
+    @Test
+    fun `a column that fits between the toolbar and the cards stays centred, where the cards are`() {
+        val fits = BarLayout.column(384, 257, 89, 96, left)
+        assertEquals(ColumnPlace(96, 12, 360, false), fits)
+        assertEquals(ColumnPlace(130, 12, 360, false), BarLayout.column(384, 257, 40, 130, left), "lifted over the bar")
+        assertFalse(BarLayout.column(384, 0, 500, 96, left).short, "a map not laid out yet")
+    }
+
+    @Test
+    fun `a column too tall stands as low as it must, beside ATAK's left column, as wide as the map leaves it`() {
+        val short = BarLayout.column(384, 257, 150, 96, left)
+        assertEquals(ColumnPlace(35, 56, 316, true), short, "under the toolbar, 8 dp right of the buttons, 12 dp from the edge")
+        assertEquals(56, short.left)
+        assertEquals(257 - 72 - 150, short.bottom)
+        assertEquals(35, BarLayout.column(384, 257, 150, 300, left).bottom, "wherever the cards would be, the bar does not lift it")
+        assertEquals(
+            ColumnPlace(0, 56, 316, true),
+            BarLayout.column(384, 257, 400, 96, left),
+            "taller than the map: flush, under the toolbar",
+        )
+        assertEquals(400, BarLayout.column(800, 257, 150, 96, left).width, "at most a wide card")
+    }
+
+    @Test
+    fun `where ATAK shows no left column a too tall column stays centred`() {
+        assertEquals(ColumnPlace(35, 12, 360, true), BarLayout.column(384, 257, 150, 96, null))
+    }
+
+    @Test
+    fun `the column's place follows the density, and where it stands does not depend on how tall it is`() {
+        val side = Box(0, 300, 144, 700)
+        val dense = BarLayout.column(1080, 720, 400, 288, side, 3f)
+        assertEquals(ColumnPlace(720 - 216 - 400, 144 + 24, 1080 - 168 - 36, true), dense)
+        val taller = BarLayout.column(1080, 720, 500, 288, side, 3f)
+        assertEquals(dense.left, taller.left)
+        assertEquals(dense.width, taller.width)
     }
 
     @Test

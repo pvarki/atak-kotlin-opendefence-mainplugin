@@ -8,7 +8,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
-import kotlin.test.assertTrue
 
 /** The sources the tests' compiled table holds, as the fixtures in `contract/inbox/` expect. */
 val TEST_SOURCES =
@@ -100,13 +99,54 @@ class InboxPostTest {
     }
 
     @Test
-    fun `nothing posts as ODMain, and nothing posts while the table is empty`() {
+    fun `nothing posts as ODMain, and only a source in the table posts`() {
         val odmain = Source(InboxPost.ODMAIN, "ODMain", "ODMain")
         assertNull(InboxPost.parse(least + ("source" to InboxPost.ODMAIN), TEST_SOURCES + (odmain.id to odmain)))
         assertNull(InboxPost.parse(least))
         assertNull(InboxPost.parseClear(clear + ("source" to InboxPost.ODMAIN), TEST_SOURCES + (odmain.id to odmain)))
         assertNull(InboxPost.parseClear(clear))
-        assertTrue(InboxPost.SOURCES.isEmpty())
+    }
+
+    @Test
+    fun `the compiled table holds UAVOps alone, and its entry is a source`() {
+        assertEquals(setOf(InboxPost.UAVOPS), InboxPost.SOURCES.keys)
+        val uavops = InboxPost.SOURCES.getValue(InboxPost.UAVOPS)
+        assertEquals(Source("fi.opendefence.atak.uavops", "Drones", "Lennokit"), uavops)
+        assertEquals(InboxPost.UAVOPS, uavops.id)
+    }
+
+    @Test
+    fun `a post from UAVOps parses with the default table, one from any other provider or ODMain does not`() {
+        val post = InboxPost.parse(least + ("source" to InboxPost.UAVOPS))?.message
+        assertEquals(Post(InboxPost.UAVOPS, "a", PostKind.INFO, "Huom"), post)
+        assertEquals(PostClear(InboxPost.UAVOPS, "req-1"), InboxPost.parseClear(clear + ("source" to InboxPost.UAVOPS))?.message)
+        for (other in listOf("fi.opendefence.atak.example", "fi.opendefence.atak.matrix", InboxPost.ODMAIN)) {
+            assertNull(InboxPost.parse(least + ("source" to other)), other)
+            assertNull(InboxPost.parseClear(clear + ("source" to other)), other)
+        }
+    }
+
+    @Test
+    fun `ready and open carry exactly their keys`() {
+        assertEquals(mapOf("v" to "1"), InboxPost.ready())
+        val post = Post(InboxPost.UAVOPS, "req-1", PostKind.NEEDS, "Bunker 2", target = "odmain-0a1b2c3d", urgent = true)
+        assertEquals(mapOf("v" to "1", "source" to InboxPost.UAVOPS, "id" to "req-1"), InboxPost.open(post))
+    }
+
+    @Test
+    fun `the label is the table's, in the language asked, and none for ODMain or an unknown id`() {
+        assertEquals("Drones", InboxPost.label(InboxPost.UAVOPS, finnish = false))
+        assertEquals("Lennokit", InboxPost.label(InboxPost.UAVOPS, finnish = true))
+        assertNull(InboxPost.label(InboxPost.ODMAIN, finnish = false))
+        assertNull(InboxPost.label("fi.opendefence.atak.unknown", finnish = true))
+    }
+
+    @Test
+    fun `the action names are the family API's, in full`() {
+        assertEquals("fi.opendefence.atak.main.api.INBOX_READY", InboxPost.READY)
+        assertEquals("fi.opendefence.atak.main.api.INBOX_POST", InboxPost.POST)
+        assertEquals("fi.opendefence.atak.main.api.INBOX_CLEAR", InboxPost.CLEAR)
+        assertEquals("fi.opendefence.atak.main.api.INBOX_OPEN", InboxPost.OPEN)
     }
 
     @Test
@@ -140,7 +180,7 @@ class InboxPostTest {
 
     @Test
     fun `ODMain's own request maps onto a sent row`() {
-        val request = Request("r1", Topic("example"), "odmain-0a1b2c3d")
+        val request = Request("r1", Topic("example"), "odmain-0a1b2c3d", "fi.example.atak.drones")
         val post = InboxPost.of(request, RequestState.RECEIVED, "Pyyntö")
         assertEquals(PostKind.SENT, post.kind)
         assertEquals("${InboxPost.ODMAIN}:r1", post.key)

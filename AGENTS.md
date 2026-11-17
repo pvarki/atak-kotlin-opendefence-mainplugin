@@ -67,9 +67,11 @@ ODMain is an ATAK plugin: a battlegroup's map tools for its soldiers, one APK pe
   from TAK's `odmain-setup` tool profile, never from ATAK's preferences; template files fill an admin's draft only.
 - ODMain never reads another plugin's files or databases: not Data Sync's `tools/datasync/` or
   `Databases/datasync2.sqlite`, nor any other plugin's directory. No scan rule can enforce this, so review does.
-- Fires stay out: ODMain is published openly, and NATO's fire-support procedures (AArtyP-01, STANAG 2934) are
-  restricted. A provider plugin owns fire procedures through the hand-off (`contract/IN-ATAK.md`), and the
-  `no-fires-terms` hook refuses their terms in `core/`, `app/` and `contract/`.
+- Fire procedures stay out: ODMain is published openly, and NATO's fire-support procedures (AArtyP-01, STANAG 2934)
+  are restricted. Asking for fires on a mark, with a priority and the effect wanted, is ODMain's own request
+  (`contract/README.md`, Request fires); everything that answers it, from a call for fire to a fire mission, belongs
+  to a provider plugin through the hand-off (`contract/IN-ATAK.md`), and the `no-fires-terms` hook refuses those
+  procedures' terms in `core/`, `app/` and `contract/`.
 
 ## Crown jewels
 
@@ -179,14 +181,14 @@ pvarki/markdown-pvarki-best_practises has no Kotlin guide; these rules stand in 
 - JUnit 4, kotlin-test and hand-written fakes; no mocking framework.
 - A maintainer with admin rights on the repository approves every dependency.
 - Sources are Kotlin and build scripts `.kts` only.
-- The deny scan is J1's hard stop over the entry points `gradle/class-scan-rules.txt` enumerates in the JDK,
-  Android, Kotlin and ATAK: reflection, class loading, process execution, custom trust, process-wide JVM hooks,
-  web content and the ATAK credential, certificate, key and token stores it names. It reads the compiled classes
-  of `:core` and of every `:app` variant, and also refuses invokedynamic, which the root compiler flags keep
+- The deny scan is J1's hard stop over the entry points `gradle/class-scan-rules.txt` enumerates in the JDK, Android,
+  Kotlin and ATAK: reflection, class loading, deserialization, process execution, custom trust, process-wide JVM
+  hooks, web content and the ATAK credential, certificate, key and token stores it names. It reads the compiled
+  classes of `:core` and of every `:app` variant, and also refuses invokedynamic, which the root compiler flags keep
   Kotlin from emitting. A class rule also matches subtypes, and a method or field rule also matches a reference
   through a subtype, resolved from the scanned classes, the compile classpath and the build's JDK (the SDK-free
-  `:core` scan has no android.jar; `:app` rescans `:core` with it). ATAK's `main.jar` itself is not scanned, so
-  an ATAK API the rules do not name passes: review covers the rest. A rule change needs security review. A plugin that
+  `:core` scan has no android.jar; `:app` rescans `:core` with it). ATAK's `main.jar` itself is not scanned, so an
+  ATAK API the rules do not name passes: review covers the rest. A rule change needs security review. A plugin that
   needs one rule lifted for one class lists it in `gradle/class-scan-exceptions-<module>.txt` with its reason: a
   security relaxation, reviewed like a rule change. Pinned rules cannot be lifted, and an unused exception fails.
   `kotlin-forbidden-apis` is advisory early feedback on the usual spellings in source.

@@ -31,6 +31,7 @@ import fi.opendefence.atak.main.core.send.MyMark
 import fi.opendefence.atak.main.core.send.RemovedBy
 import fi.opendefence.atak.main.core.send.SendState
 import fi.opendefence.atak.main.core.send.SheetRow
+import fi.opendefence.atak.main.core.send.UndoPlan
 import fi.opendefence.atak.main.marker.AGING
 import fi.opendefence.atak.main.marker.LockSheet
 import fi.opendefence.atak.main.marker.Look
@@ -39,7 +40,7 @@ import fi.opendefence.atak.main.marker.MarkerEngine
 
 /**
  * The card after Place, in the dock's MARK slot: it follows the mark placed last, shows its title and description,
- * then a small amber NOT SENT while it is not sent, or where it stands, and offers Undo · Edit · Send to…, always in
+ * then a small amber NOT SENT while it is not sent, or where it stands, and offers Undo, Edit, Send to…, always in
  * that order, with the usual target last. ✕ only closes it, and never discards anything. It hides while a sheet, the
  * popup, draw mode or ATAK's radial on another mark is up. `:core`'s MarkCard decides; this draws it and runs it.
  */
@@ -103,6 +104,9 @@ internal class CardDock(
             override fun run() = render()
         }
 
+    // The lines on the dock still waiting to go, taken off the queue at [stop].
+    private val notices = HashSet<Runnable>()
+
     private val radialMenu =
         object : MapMenuEventListener {
             override fun onShowMenu(item: MapItem?): Boolean {
@@ -129,7 +133,9 @@ internal class CardDock(
         MapView.getMapView()?.apply {
             removeCallbacks(tick)
             removeCallbacks(redraw)
+            notices.forEach { removeCallbacks(it) }
         }
+        notices.clear()
         forget()
         dock.clear(MapDock.Slot.MARK)
     }
@@ -272,7 +278,7 @@ internal class CardDock(
                     addView(image, LinearLayout.LayoutParams(wrap, wrap).apply { marginStart = look.dp(6) })
                 }
                 addView(column, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-                if (putBack) addView(chip(ChipState(Chip.PUT_BACK), mark, null, live, strong = false))
+                if (putBack) addView(chip(ChipState(Chip.PUT_BACK), mark, null, live, strong = false, fit = false))
                 addView(look.cross(::close, Look.Kind.PLAIN))
             }
         return LinearLayout(context).apply {
@@ -294,6 +300,7 @@ internal class CardDock(
         usual: SheetRow?,
         live: Boolean,
         strong: Boolean,
+        fit: Boolean = true,
     ): View {
         val label =
             when (state.chip) {
@@ -306,11 +313,10 @@ internal class CardDock(
             }
         val kind = if (strong) Look.Kind.STRONG else Look.Kind.PLAIN
         lateinit var button: View
-        button =
-            look.chip(label, { tapped(state, mark, usual, button) }, kind).apply {
-                maxLines = 1
-                alpha = if (live && !state.muted) 1f else FAINT
-            }
+        val tap = { tapped(state, mark, usual, button) }
+        // The chips of the row share its width and read whole at a smaller size; Put back sits beside the title as it is.
+        button = if (fit) look.fitChip(label, tap, kind) else look.chip(label, tap, kind).apply { maxLines = 1 }
+        button.alpha = if (live && !state.muted) 1f else FAINT
         return button
     }
 
@@ -368,87 +374,81 @@ internal class CardDock(
         }
     }
 
+    /** A set's sheet, for Edit and for Undo: its [title], and an [items] row for each mark, the one placed last marked. */
+    private class SetSheet(
+        val title: String,
+        val items: List<UndoSheet.Item>,
+    )
+
+    private fun setSheet(set: List<MyMark>): SetSheet {
+        val newest = set.maxOf { it.placedAt }
+        val items = set.map { shown(it.uid).let { s -> UndoSheet.Item(it.uid, s.title, s.sidc, it.placedAt == newest) } }
+        return SetSheet(shown(set.first().uid).title, items)
+    }
+
     // Edit on a set asks which item, as Undo does, with no 'all'; on a mark alone, it opens that one.
     private fun editSet(mark: MyMark) {
         val open = edit ?: return
         val set = mine.marks.together(mark.uid)
         if (set.size < 2) return open(mark.uid)
-        val newest = set.maxOf { it.placedAt }
-        val items = set.map { shown(it.uid).let { s -> UndoSheet.Item(it.uid, s.title, s.sidc, it.placedAt == newest) } }
-        sheets.set(shown(set.first().uid).title, items, open, null)
+        val sheet = setSheet(set)
+        sheets.set(sheet.title, sheet.items, open, null)
     }
 
     /** Undo on a set asks which item, or all; on a mark alone, it undoes that one. */
     private fun undo(mark: MyMark) {
         val set = mine.marks.together(mark.uid)
         if (set.size < 2) return undoOne(mark)
-        val newest = set.maxOf { it.placedAt }
-        val items = set.map { shown(it.uid).let { s -> UndoSheet.Item(it.uid, s.title, s.sidc, it.placedAt == newest) } }
-        val title = shown(set.first().uid).title
-        sheets.set(title, items, { uid -> mine[uid]?.let(::undoOne) }, { undoAll(set, title) })
+        val sheet = setSheet(set)
+        sheets.set(sheet.title, sheet.items, { uid -> mine[uid]?.let(::undoOne) }, { undoMarks(set, sheet.title) })
     }
 
+    private fun undoOne(mark: MyMark) = undoMarks(listOf(mark), shown(mark.uid).title)
+
     /**
-     * Undo always means 'remove this mark': one never sent goes at once, and Put back brings it back. An ORBAT unit
-     * placed again, with the move kept here, moves back to its spot before instead.
+     * Undo of [marks], called [title]: `:core`'s [UndoPlan] decides what it does and this draws the sheet it names. Undo
+     * always means 'remove this mark': one never sent goes at once, and Put back brings it back. An ORBAT unit placed
+     * again, with the move kept here, moves back to its spot before instead. In a feed, one confirmation first, unless its
+     * feed no longer takes my changes; then Data Sync's own prompt removes them from it. With that prompt switched off,
+     * they can leave only this map.
      */
-    private fun undoOne(mark: MyMark) {
-        val local = mark.state == SendState.Local || mark.state is SendState.Changed
-        val to = mark.previous
-        if (to != null && local) return moveBack(mark.uid, to)
-        val feed = mark.feed
-        if (to != null && feed != null && mark.canUpdate) return moveBackInFeed(mark, to, feed.name)
-        undoAll(listOf(mark), shown(mark.uid).title)
+    private fun undoMarks(
+        marks: List<MyMark>,
+        title: String,
+    ) {
+        val uids = marks.map { it.uid }
+        when (val plan = UndoPlan.of(marks, DataSyncFeeds.writable(), settings.dataSyncAsksToRemove())) {
+            is UndoPlan.MoveBack -> moveBack(uids.single(), plan.to)
+            is UndoPlan.MoveBackInFeed -> moveBackInFeed(marks.single(), plan, title)
+            UndoPlan.TakeOff -> takeOff(uids)
+            is UndoPlan.Locked -> LockSheet.show(context, look, plan.feed.name, null)
+            is UndoPlan.NeverRemoves -> sheets.neverRemoves(title, plan.feeds) { removeHere(uids) }
+            is UndoPlan.Confirm -> sheets.confirm(title, plan.feeds, plan.roles, plan.phones, plan.queued) { removeEverywhere(uids) }
+        }
     }
 
     // An ORBAT unit whose move went to its feed: Move back, and the feed gets the old spot too, after one confirmation;
     // a feed that no longer takes my changes keeps the move, and its lock says so.
     private fun moveBackInFeed(
         mark: MyMark,
-        to: Point,
-        feed: String,
+        plan: UndoPlan.MoveBackInFeed,
+        title: String,
     ) {
-        if (access(mark) == Access.LOCKED) return LockSheet.show(context, look, feed, null)
-        sheets.moveBack(shown(mark.uid).title, feed) {
-            val my = mine[mark.uid]?.takeIf { it.access(DataSyncFeeds.writable()) == Access.OPEN } ?: return@moveBack
-            val target = my.feed ?: return@moveBack
-            moveBack(my.uid, to)
+        sheets.moveBack(title, plan.feed.name) {
+            val my = mine[mark.uid] ?: return@moveBack
+            val target = UndoPlan.moveBackFeed(my, DataSyncFeeds.writable()) ?: return@moveBack
+            moveBack(my.uid, plan.to)
             engine.republish(my.uid) // once the map holds the old spot
             mine.change { it.sending(my.uid, target, System.currentTimeMillis()) }
         }
-    }
-
-    /**
-     * Undo of [marks], called [title]: never sent, they go at once. In a feed, one confirmation first, unless its feed
-     * no longer takes my changes; then Data Sync's own prompt removes them from it. With that prompt switched off, they
-     * can leave only this map.
-     */
-    private fun undoAll(
-        marks: List<MyMark>,
-        title: String,
-    ) {
-        val sent = marks.filter { it.feed != null }
-        val phones = marks.flatMap { it.roles?.uids.orEmpty() }.distinct()
-        if (sent.isEmpty() && phones.isEmpty()) return takeOff(marks.map { it.uid })
-        val writable = DataSyncFeeds.writable()
-        sent.firstOrNull { it.access(writable) == Access.LOCKED }?.feed?.let { return LockSheet.show(context, look, it.name, null) }
-        val feeds = sent.mapNotNull { it.feed?.name }.distinct()
-        if (feeds.isNotEmpty() &&
-            !settings.dataSyncAsksToRemove()
-        ) {
-            return sheets.neverRemoves(title, feeds) { removeHere(marks.map { it.uid }) }
-        }
-        val roles = marks.flatMap { it.roles?.roles.orEmpty() }.distinct()
-        val queued = sent.any { it.state is SendState.Queued }
-        sheets.confirm(title, feeds, roles, phones.size, queued) { removeEverywhere(marks.map { it.uid }) }
     }
 
     // The phones a role send reached get ATAK's delete first, only those recorded; then each mark leaves here, and one
     // in a feed raises Data Sync's prompt, removing until TAK's notice says so.
     private fun removeEverywhere(uids: List<String>) {
         val now = System.currentTimeMillis()
-        val deletes = uids.mapNotNull { uid -> mine[uid]?.roles?.let { uid to it.uids.toList() } }
-        deletes.forEach { (uid, to) -> engine.forceDelete(uid, to) }
+        val deletes = UndoPlan.deletes(uids.mapNotNull { mine[it] })
+        deletes.forEach { engine.forceDelete(it.uid, it.phones) }
         if (deletes.isNotEmpty()) log.audit("the user sent a delete for ${deletes.size} marks to the phones they went to")
         if (uids.any { mine[it]?.feed != null }) log.audit("the user removed ${uids.count { mine[it]?.feed != null }} marks from a feed")
         for (uid in uids) {
@@ -486,11 +486,15 @@ internal class CardDock(
     // A line on the dock for a few seconds, e.g. what Undo did when the card itself does not change.
     private fun notice(text: String) {
         val view = dock.card(text)
-        dock.show(MapDock.Slot.CARD, view)
+        dock.show(MapDock.Slot.CARD, view, wide = true)
         val gone =
             object : Runnable {
-                override fun run() = dock.clear(MapDock.Slot.CARD, view)
+                override fun run() {
+                    notices.remove(this)
+                    dock.clear(MapDock.Slot.CARD, view)
+                }
             }
+        notices.add(gone)
         MapView.getMapView()?.postDelayed(gone, NOTICE_MS)
     }
 

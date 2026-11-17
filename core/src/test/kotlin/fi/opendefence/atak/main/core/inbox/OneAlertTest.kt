@@ -90,7 +90,7 @@ class OneAlertTest : InboxFixture() {
         tick(wait)
         now += minute
         arrive(enemy("e", north = 350.0))
-        assertEquals(listOf("e" to Level.CLOSE, "e" to Level.FEED), alerts, "70 m: 'changed · Direct'")
+        assertEquals(listOf("e" to Level.CLOSE, "e" to Level.FEED), alerts, "70 m: 'changed, Direct'")
     }
 
     @Test

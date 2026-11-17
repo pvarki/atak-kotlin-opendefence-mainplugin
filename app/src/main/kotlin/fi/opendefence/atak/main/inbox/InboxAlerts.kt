@@ -19,12 +19,15 @@ import fi.opendefence.atak.main.core.inbox.Alert
 import fi.opendefence.atak.main.core.inbox.AlertGate
 import fi.opendefence.atak.main.core.inbox.AlertPrefs
 import fi.opendefence.atak.main.core.inbox.Band
-import fi.opendefence.atak.main.core.inbox.Category
+import fi.opendefence.atak.main.core.inbox.BannerChoice
 import fi.opendefence.atak.main.core.inbox.FeedEdit
 import fi.opendefence.atak.main.core.inbox.FeedTally
+import fi.opendefence.atak.main.core.inbox.HeldAlert
 import fi.opendefence.atak.main.core.inbox.Level
 import fi.opendefence.atak.main.core.inbox.Notice
+import fi.opendefence.atak.main.core.inbox.PostKind
 import fi.opendefence.atak.main.core.inbox.Report
+import fi.opendefence.atak.main.core.inbox.Row
 import fi.opendefence.atak.main.core.inbox.Standing
 import fi.opendefence.atak.main.marker.Look
 import fi.opendefence.atak.main.marker.MapDock
@@ -60,20 +63,20 @@ internal class InboxAlerts(
     private val buzz = Buzz(context)
     private var lastKey: String? = null
 
-    // The items offered since the last banner, by feed or Direct: '37 new · RECON 30 · Direct 7' of those still unread.
+    // The items offered since the last banner, by feed or Direct: '37 new, RECON 30, Direct 7' of those still unread.
     private val fromFeeds = FeedTally()
     private var banner: View? = null
     private var shownAt = 0L
 
-    // A banner held while something else has the screen, and when its alert came.
-    private var held: Pair<Alert, Long>? = null
+    // A banner held while something else has the screen: the stronger alert that came, when, and its last offer's key.
+    private var held: HeldAlert? = null
 
     private val check =
         object : Runnable {
             override fun run() {
                 val now = SystemClock.elapsedRealtime()
                 gate.due(now, quiet())?.let(::act)
-                held?.let { (alert, at) -> if (!busy()) release(alert, at, now) }
+                held?.let { if (!busy()) release(it, now) }
                 if (waiting()) MapView.getMapView()?.postDelayed(this, CHECK_MS)
             }
         }
@@ -99,15 +102,7 @@ internal class InboxAlerts(
                 level == Level.FEED -> source(key)
                 else -> null
             }
-        val prefs = prefs()
-        val delivery =
-            when (level) {
-                Level.CLOSE -> prefs[Category.CLOSE]
-                Level.URGENT -> prefs[Category.REQUESTS]
-                Level.NEAR -> prefs[Category.NEAR]
-                Level.MY_MARK -> prefs[Category.MY_MARKS]
-                Level.FEED -> if (direct) prefs[Category.DIRECT] else source?.let(prefs::feed) ?: return
-            }
+        val delivery = prefs().delivery(level, direct, source) ?: return
         val alert = gate.offer(level, delivery, SystemClock.elapsedRealtime(), quiet()) ?: return // list only
         lastKey = key
         source?.let { fromFeeds.add(it, key, ::unread) }
@@ -135,71 +130,80 @@ internal class InboxAlerts(
         if (alert.action == Action.NONE) return
         if (alert.action == Action.BUZZ_AND_BANNER && buzz.buzz(alert.alarm)) log.info("inbox vibrated") // never waits for the screen
         if (busy()) {
-            held = alert to SystemClock.elapsedRealtime()
+            // A weaker alert never replaces a stronger one held: the buzz was for that.
+            val came = HeldAlert(alert, SystemClock.elapsedRealtime(), lastKey)
+            held = held?.against(came) ?: came
             schedule()
         } else {
-            show(alert)
+            show(alert, lastKey)
         }
     }
 
     // A held banner shows once the screen is free, if what it was about came under 2 minutes ago; else it is forgotten.
     private fun release(
-        alert: Alert,
-        at: Long,
+        came: HeldAlert,
         now: Long,
     ) {
         held = null
-        if (now - at < STALE_BANNER_MS) show(alert) else fromFeeds.clear()
+        if (now - came.at < STALE_BANNER_MS) show(came.alert, came.key) else fromFeeds.clear()
     }
 
-    // The banner, if something it was about is still unread: one item, or 'n close enemy' for more.
-    private fun show(alert: Alert) {
+    // The banner, if something it was about is still unread: one item, or 'n close enemy' for more. [key] is the last
+    // item offered when [alert] was.
+    private fun show(
+        alert: Alert,
+        key: String?,
+    ) {
         val unread = watcher.inbox.unread()
-        val one = lastKey?.takeIf { key -> alert.count == 1 && unread.any { it.key == key } }
         val live = unread.filterIsInstance<Report>().filter { it.standing == Standing.LIVE }
         val close = live.filter { it.band == Band.CLOSE }
         val near = live.filter { it.band == Band.NEAR || it.band == Band.AREA }
+        val urgent = unread.filterIsInstance<Notice>().filter { it.post.kind == PostKind.NEEDS && it.post.urgent }
         // Only those still unread: a sheet that had the screen while the banner waited may have shown and read them.
         val feeds = fromFeeds.take(::unread)
         val view =
-            when {
-                alert.level == Level.FEED -> {
+            when (alert.level) {
+                Level.FEED -> {
                     feedBanner(feeds)
                 }
 
-                alert.level == Level.MY_MARK -> {
-                    mineBanner(alert)
-                }
-
-                one != null -> {
-                    single(one)
-                }
-
-                alert.level == Level.CLOSE && close.size == 1 -> {
-                    single(close[0].key)
-                }
-
-                alert.level == Level.CLOSE && close.size > 1 -> {
-                    merged(
-                        context.resources.getQuantityString(R.plurals.inbox_close_enemy, close.size, close.size),
-                    )
-                }
-
-                alert.level == Level.NEAR && near.size == 1 -> {
-                    single(near[0].key)
-                }
-
-                alert.level == Level.NEAR && near.size > 1 -> {
-                    merged(context.resources.getQuantityString(R.plurals.inbox_near_enemy, near.size, near.size))
+                Level.MY_MARK -> {
+                    mineBanner(alert, key)
                 }
 
                 else -> {
-                    null
+                    val lastUnread = key != null && unread.any { it.key == key }
+                    val choice = BannerChoice.of(alert.level, alert.count, lastUnread, close.size, near.size, urgent.size)
+                    kindBanner(choice, key, mapOf(Level.CLOSE to close, Level.NEAR to near, Level.URGENT to urgent))
                 }
             } ?: return
         put(view)
         log.info("inbox banner shown")
     }
+
+    // The banner [choice] names, of the unread [kinds] of rows by the level that alerts for each.
+    private fun kindBanner(
+        choice: BannerChoice,
+        key: String?,
+        kinds: Map<Level, List<Row>>,
+    ): View? =
+        when (choice) {
+            BannerChoice.SingleLast -> {
+                key?.let(::single)
+            }
+
+            is BannerChoice.SingleFirst -> {
+                single(kinds.getValue(choice.level)[0].key)
+            }
+
+            is BannerChoice.Merged -> {
+                merged(context.resources.getQuantityString(MERGED.getValue(choice.level), choice.count, choice.count))
+            }
+
+            BannerChoice.None -> {
+                null
+            }
+        }
 
     // [view] in the banner slot for its time, in place of any other.
     private fun put(view: View) {
@@ -227,7 +231,7 @@ internal class InboxAlerts(
                         ]
                     }
                 val where = listOfNotNull(glyph, text.distance(row.distance, row.bearing).takeIf { it.isNotEmpty() }).joinToString(" ")
-                val line = listOf(where, text.age(row.time, now)).filter { it.isNotEmpty() }.joinToString(SEPARATOR)
+                val line = listOf(where, text.at(row.time, now)).filter { it.isNotEmpty() }.joinToString(SEPARATOR)
                 val seen = settings.orbat().let { o -> o.unit(row.sighting.reporterUnit)?.let(o::label) }
                 card(
                     text.title(row.sighting),
@@ -242,7 +246,7 @@ internal class InboxAlerts(
             }
 
             is Notice -> {
-                card(row.post.title, row.post.line.orEmpty(), null, text.icon(row, look.dp(ICON_DP))) { open(key) }
+                card(text.title(row), row.post.line.orEmpty(), null, text.icon(row, look.dp(ICON_DP))) { open(key) }
             }
         }
     }
@@ -252,8 +256,8 @@ internal class InboxAlerts(
         line: String = "",
     ): View = card(title, line, null, null, openInbox)
 
-    // Of the unread items offered, by source: one item new or changed in a feed or directly, with how old its
-    // observation is, or 'n new · RECON 30 · Direct 7'; nothing when all were read meanwhile.
+    // Of the unread items offered, by source: one item new or changed in a feed or directly, with when its
+    // observation is, or 'n new, RECON 30, Direct 7'; nothing when all were read meanwhile.
     private fun feedBanner(feeds: List<Pair<String, List<String>>>): View? {
         val keys = feeds.flatMap { it.second }
         if (keys.size > 1) {
@@ -275,7 +279,7 @@ internal class InboxAlerts(
                 ?.let { it as? Report }
                 ?.let { text.distance(it.distance, it.bearing) }
                 ?.takeIf { it.isNotEmpty() }
-        val line = listOfNotNull(near, text.age(item.sighting.time, System.currentTimeMillis())).joinToString(SEPARATOR)
+        val line = listOfNotNull(near, text.at(item.sighting.time, System.currentTimeMillis())).joinToString(SEPARATOR)
         val title = listOfNotNull(text.title(item.sighting), what).joinToString(SEPARATOR)
         return card(title, line, null, text.icon(item.sighting, look.dp(ICON_DP))) { open(item.key) }
     }
@@ -287,12 +291,15 @@ internal class InboxAlerts(
     private fun source(key: String): String? = text.feed(watcher.tags.rowFeed(key))
 
     // A change to a mark of mine by someone else, or 'n changes to your marks'.
-    private fun mineBanner(alert: Alert): View? {
+    private fun mineBanner(
+        alert: Alert,
+        key: String?,
+    ): View? {
         val notices = watcher.feeds.mine().filter { it.unread }
         if (notices.isEmpty()) return null
-        val one = notices.firstOrNull { it.uid == lastKey }?.takeIf { alert.count == 1 }
+        val one = notices.firstOrNull { it.uid == key }?.takeIf { alert.count == 1 }
         if (one == null) return merged(context.resources.getQuantityString(R.plurals.inbox_mine_changes, notices.size, notices.size))
-        val line = listOfNotNull(text.by(one.by), text.age(one.at, System.currentTimeMillis())).joinToString(SEPARATOR)
+        val line = listOfNotNull(text.by(one.by), text.at(one.at, System.currentTimeMillis())).joinToString(SEPARATOR)
         return card(text.mine(one), line, null, null) { open(one.uid) }
     }
 
@@ -357,8 +364,16 @@ internal class InboxAlerts(
         const val ICON_DP = 32
         const val TITLE_SP = 17f
         const val CAPTION_SP = 14f
-        const val SEPARATOR = " · "
+        const val SEPARATOR = ", "
         const val EIGHTH = 45f
+
+        // The merged banner's words, by the level of the alert.
+        val MERGED =
+            mapOf(
+                Level.CLOSE to R.plurals.inbox_close_enemy,
+                Level.NEAR to R.plurals.inbox_near_enemy,
+                Level.URGENT to R.plurals.inbox_requests_for_you,
+            )
 
         // The arrow in eight directions, clockwise from up.
         val ARROWS = listOf("↑", "↗", "→", "↘", "↓", "↙", "←", "↖")

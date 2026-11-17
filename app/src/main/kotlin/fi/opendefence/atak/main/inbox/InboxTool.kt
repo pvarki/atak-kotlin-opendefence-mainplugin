@@ -6,6 +6,7 @@ import android.os.SystemClock
 import com.atakmap.android.maps.MapView
 import com.atakmap.android.navigation.NavButtonManager
 import fi.opendefence.atak.main.R
+import fi.opendefence.atak.main.api.broadcast
 import fi.opendefence.atak.main.config.Settings
 import fi.opendefence.atak.main.core.PluginLog
 import fi.opendefence.atak.main.core.inbox.AlertPrefs
@@ -13,7 +14,10 @@ import fi.opendefence.atak.main.core.inbox.BadgeCount
 import fi.opendefence.atak.main.core.inbox.BadgeImage
 import fi.opendefence.atak.main.core.inbox.FeedNames
 import fi.opendefence.atak.main.core.inbox.FeedState
+import fi.opendefence.atak.main.core.inbox.InboxPost
 import fi.opendefence.atak.main.core.inbox.Level
+import fi.opendefence.atak.main.core.inbox.Notice
+import fi.opendefence.atak.main.core.inbox.Post
 import fi.opendefence.atak.main.core.inbox.ReceivedRow
 import fi.opendefence.atak.main.core.relevance.lifetimeMs
 import fi.opendefence.atak.main.handoff.Handoffs
@@ -52,7 +56,10 @@ internal class InboxTool(
             engine,
             FeedNames({ settings.inUse().sendTo.feeds }, { DataSyncFeeds.writable().map { it.name } }, { log.audit(it) }),
         ) { lifetimeMs(settings.staleHours()) }
-    private val card = InboxCard(context, engine, settings, watcher, text, handoffs, ::dataSync) { guid, uid -> timelines.open(guid, uid) }
+    private val card =
+        InboxCard(context, engine, settings, watcher, text, handoffs, ::dataSync, { key -> open(key) }) { guid, uid ->
+            timelines.open(guid, uid)
+        }
     private val picture: InboxPicture =
         InboxPicture(context, engine.look, settings, watcher, text, { key ->
             sheet.stop()
@@ -162,7 +169,8 @@ internal class InboxTool(
     /**
      * Shows [key]'s card, of any kind, and flies to its item: the item is read. [from] is the timeline its row was
      * tapped on, which knows an item that no list or feed of mine does; an alert's, [withMe], keeps me in view where I
-     * am near it.
+     * am near it. A source's post has no card of ODMain's: the sheet and the card close, the map flies to its mark if it
+     * is on the map, and the source is told, so its own sheet is the only one open. Every way a key opens comes here.
      */
     fun open(
         key: String,
@@ -171,7 +179,18 @@ internal class InboxTool(
     ) {
         looked()
         watcher.markRead(listOf(key))
+        val post = (watcher.inbox.find(key) as? Notice)?.post
+        if (post != null && post.source != InboxPost.ODMAIN) return handBack(post)
         card.open(key, from, withMe)
+    }
+
+    // The user tapped a source's row: ODMain's sheet and card close, the map flies to the post's mark, then the source
+    // is told which row, only now.
+    private fun handBack(post: Post) {
+        sheet.stop()
+        card.stop()
+        card.flyTo(post.target)
+        broadcast(InboxPost.OPEN, InboxPost.open(post))
     }
 
     // Data Sync's own timeline: ODMain's sheets and card close, then it opens at [feed] on the TAK [server]

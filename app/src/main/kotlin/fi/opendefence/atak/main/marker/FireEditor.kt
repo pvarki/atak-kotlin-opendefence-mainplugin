@@ -42,6 +42,9 @@ internal class FireEditor(
 ) {
     private val look = engine.look
     private var layer: Layer? = null
+
+    // Told when the editor ends without a result: Cancel, BACK, another start, or [stop].
+    private var onCancel: (() -> Unit)? = null
     private val back = BackKey(::stop)
 
     /** Whether a firing area is being set: the map's touches are its own. */
@@ -56,15 +59,18 @@ internal class FireEditor(
 
     /**
      * Starts from [from], the position's point or its line, facing [facing]. [onDone] gets the result, or null when
-     * the user skips the firing area; it is not called when the user cancels.
+     * the user skips the firing area; it is not called when the user cancels, [onCancel] is: on Cancel, BACK, another
+     * start or [stop], and never after [onDone].
      */
     fun start(
         from: List<GeoPoint>,
         facing: Double,
+        onCancel: (() -> Unit)? = null,
         onDone: (Result?) -> Unit,
     ) {
         stop()
-        val host = look.mapHost() ?: return
+        val host = look.mapHost() ?: return run { onCancel?.invoke() }
+        this.onCancel = onCancel
         val view = Layer(MapView.getMapView(), from, facing, onDone)
         host.addView(view, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         layer = view
@@ -84,6 +90,7 @@ internal class FireEditor(
         (view.parent as? ViewGroup)?.removeView(view)
         TextContainer.getInstance().closePrompt()
         engine.busyChanged()
+        onCancel?.also { onCancel = null }?.invoke()
     }
 
     private enum class Handle { LEFT, RIGHT, RANGE }
@@ -177,29 +184,41 @@ internal class FireEditor(
 
         private fun area() = FiringArea(ordered, left, right, range)
 
-        // What can be seen all round, out to ODMain's sight, from the point or along the line.
+        // What can be seen all round, out to ODMain's sight, from the point or along the line. A thread of ODMain's own:
+        // what its work throws is counted and answered as no data, never rethrown, as that would end ATAK.
         private fun work() {
-            val whole = FiringArea(points, 0.0, 0.0)
-            val g = Grid.around(whole)
-            val terrain = Terrain(g, engine.heights(g, plane))
-            val from = lookouts(points, g.cell * LOOKOUT_CELLS)
-            val s = visible(terrain, from)
-            // As visible() has it: a lookout without ground under it sees nothing, whatever data there is around it.
-            val known = from.any { !terrain.height(it).isNaN() }
-            post(
-                object : Runnable {
-                    override fun run() {
-                        if (layer !== this@Layer) return
-                        grid = g
-                        seen = s
-                        TextContainer.getInstance().displayPrompt(
-                            context.getString(if (known) R.string.fire_prompt else R.string.fire_no_data),
-                        )
-                        cut()
-                        if (waiting) done()
-                    }
-                },
-            )
+            try {
+                val whole = FiringArea(points, 0.0, 0.0)
+                val g = Grid.around(whole)
+                val terrain = Terrain(g, engine.heights(g, plane))
+                val from = lookouts(points, g.cell * LOOKOUT_CELLS)
+                val s = visible(terrain, from)
+                // As visible() has it: a lookout without ground under it sees nothing, whatever data there is around it.
+                val known = from.any { !terrain.height(it).isNaN() }
+                post(
+                    object : Runnable {
+                        override fun run() {
+                            if (layer !== this@Layer) return
+                            grid = g
+                            seen = s
+                            TextContainer.getInstance().displayPrompt(
+                                context.getString(if (known) R.string.fire_prompt else R.string.fire_no_data),
+                            )
+                            cut()
+                            if (waiting) done()
+                        }
+                    },
+                )
+            } catch (_: RuntimeException) {
+                engine.failures.note("in the firing area's sight thread")
+                post(
+                    object : Runnable {
+                        override fun run() {
+                            if (layer === this@Layer) TextContainer.getInstance().displayPrompt(context.getString(R.string.fire_no_data))
+                        }
+                    },
+                )
+            }
         }
 
         // The seen ground cut to the area as it is now, off the main thread, so letting go never stalls the map.
@@ -211,16 +230,21 @@ internal class FireEditor(
             Thread(
                 object : Runnable {
                     override fun run() {
-                        val cut = seenIn(g, s, outline)
-                        post(
-                            object : Runnable {
-                                override fun run() {
-                                    if (layer !== this@Layer || asked != cuts) return
-                                    rings = cut
-                                    invalidate()
-                                }
-                            },
-                        )
+                        // A thread of ODMain's own: what its work throws is counted, never rethrown, as that would end ATAK.
+                        try {
+                            val cut = seenIn(g, s, outline)
+                            post(
+                                object : Runnable {
+                                    override fun run() {
+                                        if (layer !== this@Layer || asked != cuts) return
+                                        rings = cut
+                                        invalidate()
+                                    }
+                                },
+                            )
+                        } catch (_: RuntimeException) {
+                            engine.failures.note("in the firing area's cut thread")
+                        }
                     }
                 },
                 "odmain-cut",
@@ -228,6 +252,7 @@ internal class FireEditor(
         }
 
         private fun skip() {
+            onCancel = null // a skip is an answer, not a cancel
             stop()
             onDone(null)
         }
@@ -261,6 +286,7 @@ internal class FireEditor(
                     if (line) fightingPosition(ordered, area).map(::geo) else null,
                     seenIn(g, s, outline).map { ring -> ring.map(::geo) },
                 )
+            onCancel = null
             stop()
             onDone(result)
         }

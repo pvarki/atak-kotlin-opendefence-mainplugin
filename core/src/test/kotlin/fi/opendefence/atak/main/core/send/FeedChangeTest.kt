@@ -42,14 +42,14 @@ class FeedChangeTest {
     @Test
     fun `accepts every accept fixture`() {
         val accepted = fixtures("accept.txt")
-        assertTrue(accepted.size >= 8)
+        assertTrue(accepted.size >= 11)
         accepted.forEach { (name, detail) -> assertNotNull(FeedChanges.parse(detail), name) }
     }
 
     @Test
     fun `drops every reject fixture`() {
         val rejected = fixtures("reject.txt")
-        assertTrue(rejected.size >= 33)
+        assertTrue(rejected.size >= 30)
         rejected.forEach { (name, detail) -> assertNull(FeedChanges.parse(detail), name) }
     }
 
@@ -72,6 +72,59 @@ class FeedChangeTest {
         )
         val two = FeedChanges.parse(fixtures("accept.txt").getValue("two changes in one notice"))
         assertEquals(listOf(ContentKind.ADDED, ContentKind.REMOVED), two?.changes?.map { it.kind })
+    }
+
+    @Test
+    fun `an item's type or callsign that fails its check is left out, and the notice stays`() {
+        val accepted = fixtures("accept.txt")
+        listOf("a callsign of 65 characters, left out", "a bidi override in the callsign, left out", "a malformed item type, left out")
+            .forEach { name ->
+                val kept = FeedChange("OBS", null, listOf(ContentChange(ContentKind.ADDED, "odmain-1", null, null, null)))
+                assertEquals(kept, FeedChanges.parse(accepted.getValue(name)), name)
+            }
+
+        fun notice(details: Map<String, String>) =
+            Element(
+                "detail",
+                children =
+                    listOf(
+                        Element(
+                            "mission",
+                            mapOf("type" to "CHANGE", "tool" to "public", "name" to "OBS"),
+                            children =
+                                listOf(
+                                    Element(
+                                        "MissionChanges",
+                                        children =
+                                            listOf(
+                                                Element(
+                                                    "MissionChange",
+                                                    children =
+                                                        listOf(
+                                                            Element("type", text = "ADD_CONTENT"),
+                                                            Element("contentUid", text = "odmain-1"),
+                                                            Element("creatorUid", text = "ANDROID-1"),
+                                                            Element("details", details),
+                                                        ),
+                                                ),
+                                            ),
+                                    ),
+                                ),
+                        ),
+                    ),
+            )
+        val badCallsign = FeedChanges.parse(notice(mapOf("type" to "a-h-G", "callsign" to "T-72\u200D")))?.changes
+        assertEquals(listOf(ContentChange(ContentKind.ADDED, "odmain-1", "ANDROID-1", "a-h-G", null)), badCallsign, "the good type stays")
+        val badType = FeedChanges.parse(notice(mapOf("type" to "a h G", "callsign" to "T-72")))?.changes
+        assertEquals(listOf(ContentChange(ContentKind.ADDED, "odmain-1", "ANDROID-1", null, "T-72")), badType, "the good callsign stays")
+    }
+
+    @Test
+    fun `an item uid or a creator that fails its check still refuses the notice`() {
+        val rejected = fixtures("reject.txt")
+        listOf("a malformed item uid", "a malformed creator", "an empty creator", "details twice").forEach {
+            assertNull(FeedChanges.parse(rejected.getValue(it)), it)
+        }
     }
 
     @Test

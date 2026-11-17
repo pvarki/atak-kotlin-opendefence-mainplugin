@@ -76,6 +76,11 @@ a DISCOVER, and never log a token.
 | `P.BAR_WITHDRAW`     | provider → ODMain   | Takes its button off the bar          |
 | `P.BAR_BADGE`        | provider → ODMain   | Sets the button's badge count         |
 | `P.BAR_TAP`          | ODMain → provider   | Tells it the user tapped its button   |
+| `P.UNIT`             | any plugin → ODMain | Asks about a unit of the ORBAT        |
+| `P.UNIT.result`      | ODMain → all        | The unit's path, symbol and parents   |
+| `P.UNIT_PICK`        | provider → ODMain   | Asks the user to pick a unit          |
+| `P.UNIT_PICK.result` | ODMain → all        | The unit picked, or `cancel`, `busy`  |
+| `P.UNITS_CHANGED`    | ODMain → all        | The setup or My unit changed          |
 
 ### PING
 
@@ -114,10 +119,11 @@ One message per topic.
 | `where`    | no       | `send`: a row in Send to…; without it, a Hand to entry                                                                                                                                   |
 | `any`      | no       | `1`, only with `where=send`: every item Send to… lists, not only marks of `ids`                                                                                                          |
 
-A Send to… row reads `<label> · <app>`, e.g. `Drone task · Drone`.
+A Send to… row reads `<label>, <app>`, e.g. `Drone task, Drone`. Its caps, rates, nonce and label rules are a Hand to
+entry's. A fires plugin offers with `P.FIRES_OFFER`, not here (Fires).
 
-ODMain drops an OFFER whole when `where` is anything but `send`, when `any` is anything but `1`, or when `any=1`
-comes without `where=send`.
+ODMain drops an OFFER whole when `where` is anything but `send`, when `any` is anything but `1`, or when `any=1` comes
+without `where=send`.
 
 ### HANDOFF_WITHDRAW
 
@@ -210,6 +216,65 @@ UI. With each tap ODMain also sends a DISCOVER: answer it with your BAR_OFFER at
 BAR_OFFER or BAR_BADGE of the button within 3 s is a miss, and 3 in a row take the button off the bar until you offer
 again.
 
+### Units
+
+A family plugin asks ODMain about the units of its ORBAT instead of keeping units of its own: a unit's designation path
+and symbol, the units above it, this device's My unit, and the user's pick in ODMain's unit picker. The ids are the
+`u` that marks carry. ODMain answers at most 50 questions a second and never sends the ORBAT. The extras, replies and
+rules are in [`contract/IN-ATAK.md`](../contract/IN-ATAK.md#units); its fixtures are `UnitApiTest`.
+
+### Fires
+
+A fires plugin, such as a drone or an indirect fires plugin, offers to ODMain with its label, the identities of the marks
+it takes and whether it takes drawn areas. ODMain shows the plugins that take an item as the segments of the Request
+sheet's switch, asks the chosen one what the sheet shows under it (`P.FIRES_FORM`, answered by `P.FIRES_FORM.result`
+within 500 ms: up to three choices, each 1 to 16 options (more than 4 show as one row that opens a list), a line, and whether Send is on), makes the request for that plugin
+alone with the values chosen, sends `P.FIRES_REQUEST` to it, and carries its `P.FIRES_STATUS` answers back. ODMain offers no
+choice, kind of request or word of its own: what a request asks, what its values mean and what an answer says are the
+plugin's. ODMain carries the answer on the `FIRES` feed, as an item of its own that a plugin reads with `getMetaString`
+under `odmain.ans.` keys, and shows the asker the request's progress under the Inbox's Sent heading, headed by the plugin's
+label. The messages are `P.FIRES_OFFER`, `P.FIRES_FORM`, `P.FIRES_FORM.result`, `P.FIRES_REQUEST`, `P.FIRES_STATUS`, `P.FIRES_OPEN`
+(a plugin asks ODMain to open the sheet on an item) and `P.FIRES_WITHDRAW`; ODMain keeps at most 4 plugins. The extras, replies and rules are in
+[`contract/IN-ATAK.md`](../contract/IN-ATAK.md#fires), and the answer's wire in
+[`contract/README.md`](../contract/README.md#the-answer); the fixtures are `FiresApiTest` and `FiresRegistryTest`.
+
+### Settings
+
+A family plugin may have a setting that holds for the whole operation and that only an admin may change, such as whether
+its quotas apply. The plugin offers it with its own words and 2 to 4 options, one of them its default. ODMain shows it to
+admins in the admin section, publishes the value the admin picks inside the setup and tells each plugin the value of the
+setup in use. ODMain decides nothing about a setting: its name, words, options and meaning are the plugin's. A plugin keeps
+its default until a `P.SETTING` says otherwise. ODMain keeps at most 4 settings for a plugin and 8 in all.
+
+- `P.SETTING_OFFER`, provider → ODMain: one setting, with its `setting` name, `label`, `opts`, `nonce` and `key`.
+- `P.SETTING_WITHDRAW`, provider → ODMain: the plugin's settings leave the admin section; the values the setup holds stay.
+- `P.SETTING`, ODMain → provider: the `setting`, the `setup` in use and, when the setup holds one, the `value`.
+
+The extras and rules are in [`contract/IN-ATAK.md`](../contract/IN-ATAK.md#settings), and the setup's section in
+[`contract/setup.md`](../contract/setup.md); the fixtures are `SettingsApiTest` and `SettingsRegistryTest`.
+
+### Requests
+
+ODMain's Request puts a request on the map as a point of its own, uid `odmain-req-<id>`, and keeps what its
+`<__odmain k="req">` detail says on that item, which a plugin reads with `getMetaString` and never from the XML. The
+request's point, the mark's or the centre of the area, is not a mark: it has no Inbox row, alert or label line of
+ODMain's. `P.FIRES_REQUEST` carries `g=area` and the values the same way. The wire is in
+[`contract/README.md`](../contract/README.md#request-fires).
+
+| Key                 | Value                                                                           |
+| ------------------- | ------------------------------------------------------------------------------- |
+| `odmain.req.k`      | `req`: set only on a request's item                                             |
+| `odmain.req.id`     | the request id, `[A-Za-z0-9._-]{1,32}`                                          |
+| `odmain.req.r`      | the topic, `fires`                                                              |
+| `odmain.req.t`      | the uid of the mark or the drawn area it is about                               |
+| `odmain.req.g`      | `area` when `odmain.req.t` is a drawn area; absent for a mark                   |
+| `odmain.req.to`     | the fires plugin asked: its provider                                            |
+| `odmain.req.x`      | its sheet's values, comma-separated; absent when it showed none                 |
+| `odmain.req.ts`     | when it was asked, epoch seconds; absent when the copy's was outside its window |
+| `odmain.local.sent` | this copy's CoT time, epoch milliseconds                                        |
+
+Only a well-formed request is kept; a malformed one is dropped whole and counted in ODMain's AUDIT log.
+
 ## What ODMain shows, and when
 
 - **Hand to entry:** in Send to… and on the Inbox's card, for a point mark with a valid uid that is not the user's own
@@ -218,9 +283,13 @@ again.
   bearing line (`u-rb-a`) or a route (`b-m-r`), never on the user's own marker, a TAK contact or a machine's track (an
   `a-…` whose `how` starts `m-`). An offer with `any=1` is a row on every such item; one without it only on point marks
   whose identity its `ids` take.
-- **Both:** only when `roles`, if given, hold this device's role, and never while ODMain has the screen: its draw mode
-  (placing a mark), its pen (drawing a line or an area), its firing-area editor, or one of its sheets. ODMain never
-  acts on an offer without a tap.
+- **Target button:** on the radial menu of a point mark (`a-…`) whose identity a live fires plugin's `ids` take, never
+  the user's own marker, a TAK contact or a machine's track; and of a closed drawing (`u-d-r`, `u-d-c-c`, `u-d-c-e`, a
+  closed `u-d-f`) when a plugin offered `areas=1` and, if ODMain reads an identity from it, its `ids` take it. With no
+  such plugin there is no button. It opens the Request sheet.
+- **Every entry and row:** only when `roles`, if given, hold this device's role. The radial buttons, Hand to entries
+  and Send to… rows never show while ODMain has the screen: its draw mode (placing a mark), its pen (drawing a line
+  or an area), its firing-area editor, or one of its sheets. ODMain never acts on an offer without a tap.
 
 ## Limits
 
@@ -243,9 +312,10 @@ without its call's `key`, and counts each as forged in its AUDIT log (security e
 checks the `nonce` before any limit, so a forged offer takes no room. An offer outside ODMain's `vmin`–`v` is ignored
 and counted in the AUDIT log, without content; the user is not told.
 
-## Inbox posts: not enabled
+## Inbox posts
 
-`P.INBOX_POST` and `P.INBOX_CLEAR` are specified for a family plugin to put its own rows in ODMain's Inbox, in
-[`contract/in-atak/inbox-v1.md`](../contract/in-atak/inbox-v1.md). They are not enabled: ODMain's compiled table of
-sources is empty, and ODMain registers no receiver for these messages and sends no `P.INBOX_READY` or `P.INBOX_OPEN`,
-so a post changes nothing.
+`P.INBOX_POST` and `P.INBOX_CLEAR` put a family plugin's own rows in ODMain's Inbox, and `P.INBOX_READY` and
+`P.INBOX_OPEN` answer them, all in [`contract/in-atak/inbox-v1.md`](../contract/in-atak/inbox-v1.md). ODMain's compiled
+table of sources holds UAVOps (`fi.opendefence.atak.uavops`, Drones, Lennokit in Finnish), and a post or clear from any
+other source, or without this start's `nonce`, is dropped and counted in the AUDIT log. ODMain sends READY once at
+start, and OPEN to the source only after the user taps its row.

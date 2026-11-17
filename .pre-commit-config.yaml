@@ -146,13 +146,14 @@ repos:
         entry: "Sources are .kt only: .java files escape the kotlin-forbidden-apis fence"
         files: '\.java$'
       # Plugin code runs inside ATAK's process. Early feedback on the usual spellings of process execution, dynamic
-      # code, reflection (Kotlin property forms too), custom trust and HTML rendering; scanClasses is the hard stop.
+      # code, reflection (Kotlin property forms too), custom trust, socket and cache hooks, deserialization and HTML
+      # rendering; scanClasses is the hard stop.
       # Apache's org.apache.http.client.methods package, which TakServerCalls needs, is not reflection.
       - id: kotlin-forbidden-apis
         name: Kotlin uses no forbidden APIs
         language: pygrep
         stages: [pre-commit]
-        entry: 'ProcessBuilder|ProcessHandle|\bRuntime\b|System\.load|\w*ClassLoader\b|loadClass|Class(\.|::)forName|ServiceLoader|MethodHandles|\bget(Declared)?(Method|Field|Constructor)s?\b|setAccessible|java\.lang\.reflect|kotlin\.reflect|X509(Extended)?TrustManager|(?i:hostnameVerifier)|SSLContext\.getDefault|SSLSocketFactory\.getDefault|SSLCertificateSocketFactory|AndroidCAStore|WebView|Html\.fromHtml|defineClass|\bUnsafe\b|(?<!org\.apache\.http\.client)\.(declared(Methods|Fields|Constructors)|methods|fields|constructors)\b|\b(isAccessible|trySetAccessible)\b'
+        entry: 'ProcessBuilder|ProcessHandle|\bRuntime\b|System\.load|\w*ClassLoader\b|loadClass|Class(\.|::)forName|ServiceLoader|MethodHandles|\bget(Declared)?(Method|Field|Constructor)s?\b|setAccessible|java\.lang\.reflect|kotlin\.reflect|X509(Extended)?TrustManager|(?i:hostnameVerifier)|SSLContext\.getDefault|SSLSocketFactory\.getDefault|SSLCertificateSocketFactory|AndroidCAStore|WebView|Html\.fromHtml|defineClass|\bUnsafe\b|(?<!org\.apache\.http\.client)\.(declared(Methods|Fields|Constructors)|methods|fields|constructors)\b|\b(isAccessible|trySetAccessible)\b|setSocketImplFactory|setSocketFactory|setDatagramSocketImplFactory|ResponseCache|HttpResponseCache|setContentHandlerFactory|ObjectInputStream|getSerializable(Extra)?'
         files: '\.kt$'
         exclude: "^core/src/probe/" # the scanner's probes, which must stay forbidden
       # Advisory, for review: the one class allowed ATAK's TAK client keeps to its one `execute(request)`, https, no
@@ -190,15 +191,16 @@ repos:
         entry: 'actions/(upload-artifact|cache)(/[\w-]+)?@|gradle/actions/setup-gradle@|^\s*cache:|pull_request_target|workflow_run|secrets:\s*inherit|write-all|--scan\b|^\s*image:(?!\s*\S+@sha256:[0-9a-f]{64})'
         files: '^\.github/(workflows|actions)/'
       # ODMain is published openly, and NATO's fire-support procedures (AArtyP-01, STANAG 2934) are restricted: fire
-      # procedures belong to a provider plugin behind the hand-off (contract/IN-ATAK.md).
+      # procedures belong to a provider plugin behind the hand-off (contract/IN-ATAK.md). Asking for fires on a mark is
+      # ODMain's own request (contract/README.md, Request fires), so "request fires" is not matched.
       # Direct-fire basics that are public APP-6D symbols or SALUTE report terms (firing areas, Support by fire, Firing)
       # are not matched.
-      # Identifier spellings count: requestFire, fire_mission, FDCs, fdcLink, toFdc.
+      # Identifier spellings count: callForFire, fire_mission, FDCs, fdcLink, toFdc.
       - id: no-fires-terms
         name: ODMain names no fire procedures
         language: pygrep
         stages: [pre-commit]
-        entry: 'call.?for.?fire|fire.?mission|adjust.?fire|fire.?for.?effect|fire.?direction|request.?fire|STANAG|AArtyP|\bASCA|\bFDC|(?-i:[a-z_](ASCA|Asca|FDC|Fdc))'
+        entry: 'call.?for.?fire|fire.?mission|adjust.?fire|fire.?for.?effect|fire.?direction|STANAG|AArtyP|\bASCA|\bFDC|(?-i:[a-z_](ASCA|Asca|FDC|Fdc))'
         args: [--ignore-case]
         types: [text]
         files: "^(core|app|contract)/"

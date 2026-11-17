@@ -8,7 +8,7 @@ import fi.opendefence.atak.main.core.send.HistoryRow
 /**
  * One of my feeds' server history in memory: its [rows], newest first, as of the last good read
  * at [asOf], and those not yet read, [unread]. The rows hold every change [from] a time on: as far back as its reads
- * asked, 7 days at most ([reaches]), or later where a cap left older changes out ([capped], "Since 18:42"). Its [files]
+ * asked, 7 days at most ([reaches]), or later where a cap left older changes out ([capped], "Since 1842"). Its [files]
  * are the server times of its files' changes since then, newest first, at most [FeedHistory.MAX_ROWS]: never unread.
  * Times are epoch milliseconds. Never written down, and live notices never enter it. Counts only in [toString].
  */

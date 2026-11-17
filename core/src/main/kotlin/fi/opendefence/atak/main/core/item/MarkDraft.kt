@@ -123,8 +123,9 @@ data class MarkDraft(
          * The unit mark placed last, from this device's [recents] of an identity, newest first; null before the first.
          * Positions keep their own list. An ORBAT unit, for our own side ([picksUnits]), comes back as itself, found in
          * [orbat] by its id, so placing it again moves its one mark: in its type now, at the size the ORBAT gives it.
-         * Another type comes back as the [offered] favourite of its label and type, else as itself; the last
-         * [equipment] where it fits, and the last [ownType].
+         * Another type comes back as the [offered] favourite of its label and type, else as itself; a plain mark comes
+         * back with no type, so another side never reads as this one. The last [equipment] where it fits, and the last
+         * [ownType].
          */
         fun last(
             recents: List<Recent>,
@@ -138,9 +139,20 @@ data class MarkDraft(
             val last = recent.entry
             val unit = orbat.unit(recent.unit)?.takeIf { picksUnits }
             val favourite =
-                unit?.let { Favourite(it.symbol, orbat.label(it), it.markUid, it.id) }
-                    ?: offered().firstOrNull { it.label == last.label && it.symbol.type == last.symbol.type }
-                    ?: Favourite(last.symbol.type, last.label)
+                when {
+                    unit != null -> {
+                        Favourite(unit.symbol, orbat.label(unit), unit.markUid, unit.id)
+                    }
+
+                    last.symbol.type == plainSymbol(last.symbol.identity) -> {
+                        null
+                    }
+
+                    else -> {
+                        offered().firstOrNull { it.label == last.label && it.symbol.type == last.symbol.type }
+                            ?: Favourite(last.symbol.type, last.label)
+                    }
+                }
             val symbol =
                 when {
                     unit == null -> last.symbol

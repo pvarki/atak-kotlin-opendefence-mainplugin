@@ -1,6 +1,7 @@
 package fi.opendefence.atak.main.server
 
 import com.atakmap.android.maps.MapView
+import fi.opendefence.atak.main.Failures
 import fi.opendefence.atak.main.core.PluginLog
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -12,12 +13,15 @@ import java.util.concurrent.TimeUnit
 
 /**
  * The one thread that ODMain's TAK server calls run on, one job at a time and never on the UI thread; each result goes
- * back to the UI thread. A job that fails, the Apache classes missing at run time included, gives its fallback. A
- * second thread holds each request to its [deadline].
+ * back to the UI thread. A job that fails, whatever it throws and the Apache classes missing at run time included,
+ * gives its fallback and is counted for the AUDIT log by kind; nothing escapes the worker, as an exception that did
+ * would end ATAK. A second thread holds each request to its [deadline].
  */
 internal class ServerWork(
-    private val log: PluginLog,
+    log: PluginLog,
 ) {
+    private val failures = Failures(log)
+
     private val executor: ExecutorService =
         Executors.newSingleThreadExecutor(
             object : ThreadFactory {
@@ -54,10 +58,14 @@ internal class ServerWork(
                             try {
                                 job()
                             } catch (_: RuntimeException) {
-                                log.info("a TAK server call failed")
+                                failures.note("in a TAK server call")
+                                failed
+                            } catch (_: Exception) {
+                                // Kotlin does not make a job handle a checked exception: this is the one place that must.
+                                failures.note("in a TAK server call, a checked exception")
                                 failed
                             } catch (_: LinkageError) {
-                                log.info("a TAK server call failed: a class is missing")
+                                failures.note("in a TAK server call, a class missing")
                                 failed
                             }
                         MapView.getMapView()?.post(
@@ -99,6 +107,7 @@ internal class ServerWork(
         stopped = true
         executor.shutdown()
         alarms.shutdown()
+        failures.stop()
     }
 
     private companion object {

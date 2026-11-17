@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.SystemClock
 import android.view.View
 import com.atakmap.android.contact.Contacts
+import com.atakmap.android.editableShapes.EditablePolyline
 import com.atakmap.android.maps.MapItem
 import com.atakmap.android.maps.MapView
 import com.atakmap.android.maps.Marker
@@ -24,6 +25,7 @@ import fi.opendefence.atak.main.core.handoff.MapMark
 import fi.opendefence.atak.main.core.handoff.Offer
 import fi.opendefence.atak.main.core.handoff.Snapshot
 import fi.opendefence.atak.main.core.handoff.destinationsFor
+import fi.opendefence.atak.main.core.handoff.fireItem
 import fi.opendefence.atak.main.core.handoff.handoffIdentity
 import fi.opendefence.atak.main.core.handoff.noLongerTakes
 import fi.opendefence.atak.main.core.handoff.offerFor
@@ -33,6 +35,7 @@ import fi.opendefence.atak.main.core.handoff.sendable
 import fi.opendefence.atak.main.core.handoff.snapshot
 import fi.opendefence.atak.main.core.item.MetaKeys
 import fi.opendefence.atak.main.core.relevance.Summary
+import fi.opendefence.atak.main.core.send.FireItem
 import fi.opendefence.atak.main.marker.MapDock
 import fi.opendefence.atak.main.marker.MarkerEngine
 import fi.opendefence.atak.main.send.Mine
@@ -86,6 +89,15 @@ internal class Handoffs(
         if (busy()) return emptyList()
         return read(item)?.let { registry.destinationsFor(it, settings.atakRole()) }.orEmpty()
     }
+
+    /**
+     * What a request for fires may be about, if [item] is one (`contract/IN-ATAK.md`, Fires, Asking): its kind and the
+     * identity ODMain reads. Which plugins take it is the fires registry's.
+     */
+    fun fireItem(item: MapItem): FireItem? = read(item)?.fireItem()
+
+    /** [item] as the user sees it now, for a fires plugin's form: null when it fails the snapshot's checks. */
+    fun snapshot(item: MapItem): Snapshot? = read(item)?.snapshot(item.uid in mine)
 
     /** Whether Send to… shows on [item]. One a live offer would take but for its uid is counted. */
     fun sendable(item: MapItem): Boolean {
@@ -147,7 +159,7 @@ internal class Handoffs(
             }
 
             CallState.SENT -> {
-                // A Send to… row, e.g. To Element, shared the item: not HAND TO's last used, and nothing handed on.
+                // A Send to… row shared the item: not HAND TO's last used, and nothing handed on.
                 if (!call.send) settings.setLastHandoff(call.offerId)
                 mine.change { it.handed(call) } // its key checked; the mark itself never left
                 log.info(if (call.send) "item shared by the provider" else "hand-off sent by the provider")
@@ -229,10 +241,11 @@ internal class Handoffs(
     /** The offer's label in ODMain's language. */
     fun label(offer: Offer): String = offer.labelIn(finnish())
 
-    /** The offer's Send to… row in ODMain's language, its app beside it: `To Element · ODMatrix`. */
+    /** The offer's Send to… row in ODMain's language, its app beside it: `To Element, ODMatrix`. */
     fun sendRow(offer: Offer): String = offer.sendRow(finnish())
 
-    private fun finnish() = context.getString(R.string.handoff_language) == "fi"
+    /** Whether ODMain speaks Finnish, as the plugins' labels are shown. */
+    fun finnish() = context.getString(R.string.handoff_language) == "fi"
 
     private fun card(text: Int) = card(context.getString(text))
 
@@ -301,6 +314,8 @@ internal class Handoffs(
                     item.getMetaLong(MetaKeys.UPDATED, 0L).takeIf { it > 0 },
                 ) ?: 0L,
             point = marker != null,
+            // ATAK's own word for a drawing that closes on itself; a rectangle, a circle and an ellipse are closed by type.
+            closed = (item as? EditablePolyline)?.isClosed == true,
             contact = uid == MapView.getDeviceUid() || Contacts.getInstance().getContactByUuid(uid) != null,
             detail = MetaKeys.observation { item.getMetaString(it, null) },
         )

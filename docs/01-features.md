@@ -35,7 +35,7 @@ What ODMain does, and what is planned. The [Overview](00-overview.md#words-used-
 - **Popup:** no title while placing. The side slider sits in the header beside ✕, as tall as ✕ so each frame fits
   over its word, each word on one line, smaller where it is too long. Cancel, MGRS and Place sit at the bottom; a line
   or an area is drawn, so it has no MGRS. A side change keeps the popup's top where it is, so the slider stays under
-  the finger. In Edit, the header says where the mark stands, such as Edit · not sent, and a contact's slider sits
+  the finger. In Edit, the header says where the mark stands, such as Edit, not sent. A contact's slider sits
   under it.
 - **Phone on its side:** the popup keeps every control at full size, in two columns. The header row holds the side
   slider in its left half and Cancel, MGRS and Place in its right half, MGRS again only for a point.
@@ -66,8 +66,19 @@ What ODMain does, and what is planned. The [Overview](00-overview.md#words-used-
   - your unit's usual target;
   - an ATAK role, such as HQ or Medic;
   - a family plugin, such as ODMatrix's Chat… row.
+- **Request** on the target button of ATAK's radial menu, on a mark or a drawn area that a fires plugin takes: a
+  family plugin such as Indirect, Drones or Air tells ODMain which marks it takes, and ODMain offers nothing of its own,
+  so with no such plugin there is no button. The Request sheet has a switch with one segment for each plugin that takes
+  the item, the one you used last first; under it, whatever the chosen plugin says: its choices and a line of its own.
+  Send makes the request for that plugin alone, with what you chose, and sends it to the `FIRES` feed, where the plugin
+  reads it. Without that feed the sheet says so and Send is off. You see how the request is going under Sent in the
+  Inbox, in the words of the plugin that took it.
+- **Areas:** a plugin may take a closed drawing too, a rectangle, a circle, an ellipse or a closed freeform shape, so a
+  request can cover an area, e.g. for a recon mission. The request's point is the area's centre. A mark or area you
+  placed goes to the feed with the request.
 - **Hand to** entries for a mark, in Send to… and on the Inbox's card, for family plugins that act on marks of that
   identity, such as fires on enemy marks.
+- **Units for family plugins:** a family plugin can ask ODMain about the units of its ORBAT and have the user pick one.
 - **Standard CoT:** every item is standard CoT that any TAK client draws, and every APP-6D symbol carries its code.
   What APP-6D has no graphic for, or ATAK cannot draw, such as a fighting position or a patrol line, is drawn plain.
   Items ODMain creates carry ATAK's own author stamp, set the way ATAK's own tools set it.
@@ -83,7 +94,9 @@ What ODMain does, and what is planned. The [Overview](00-overview.md#words-used-
     among them. Each count opens its reports, each naming the person who reported it and their unit;
   - a New strip;
   - Received and All received, by original author, CASEVAC requests included;
-  - For you;
+  - For you, with the rows a family plugin puts there: UAVOps's drone requests waiting for this phone, as
+    `Drones: Bunker 2`, on the badge until UAVOps takes them out; a high-priority one alerts as Requests for me, and a
+    tap opens the request in UAVOps;
   - a card for each item: its symbol, its name, in two lines broken after its date-time group where it is long, with the
     distance at the end of its line, what became of it, and who added it on a small line of its own; an item with no
     symbol shows a plain glyph instead, a line, an area's outline or a point's ringed dot, in its map colour where it is
@@ -119,8 +132,8 @@ What ODMain does, and what is planned. The [Overview](00-overview.md#words-used-
   one line until you unfold it: its name, how many changes are in view, a change of 3 times as 3, and a strip of ticks
   where they are; the phone remembers each lane's fold, and an ⓘ at the line's end opens the lane's info. A folded
   lane's strip is hatched before what has been loaded of it, or before a read's cap left older changes out, and with no
-  change in view there its line says so after its status: Not loaded yet (Offline · Not loaded yet), Older not shown, or
-  for Direct when it began, Nothing seen before Tue 13:07. A lane kept unfolded always keeps its fold arrow. Unfolded,
+  change in view there its line says so after its status: Not loaded yet (Offline, Not loaded yet), Older not shown, or
+  for Direct when it began, Nothing seen before Tue 1307. A lane kept unfolded always keeps its fold arrow. Unfolded,
   each change is one pill at its time, its symbol (its plain glyph where it has none) and short name, the name before
   the symbol where there is room only there, and under the name, very small, who added it (By ALFA-2, By you; in
   Finnish, Merk. ALFA-2, Oma merkintä), for a line, an area or a route known only from its feed's history who first
@@ -161,6 +174,7 @@ What ODMain does, and what is planned. The [Overview](00-overview.md#words-used-
   - the ORBAT, up to 500 units;
   - each unit's usual targets, the first its one-tap target in Send to… and the next its alternative;
   - the feeds each unit follows;
+  - the family plugins' settings, such as UAVOps's Drone quotas: each shows to an admin whose phone runs that plugin;
   - the time after which a contact is stale: the admin picks 6 or 12 hours, 1, 2 or 7 days, and a setup from a
     template may hold any value from an hour to 30 days.
 - **My unit:** each user picks their own unit in ODMain. When the phone takes a new setup, a card on the map says so
@@ -175,8 +189,6 @@ What ODMain does, and what is planned. The [Overview](00-overview.md#words-used-
 
 ## Planned
 
-- **Inbox posts:** family plugins put their own rows in the Inbox, and urgent ones alert as Requests for me. The API
-  is specified; the receiver is not built yet, so the Alerts sheet offers no Requests for me.
 - **Unit from Deploy App:** Deploy App sets each user's unit.
 - **Toolbar per role:** each role gets its own toolbar from Deploy App.
 - **Drone video** on the map.

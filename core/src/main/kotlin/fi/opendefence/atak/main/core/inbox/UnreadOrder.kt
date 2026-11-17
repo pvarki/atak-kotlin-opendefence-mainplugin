@@ -66,7 +66,7 @@ data class Strip(
     /** The place '+n' takes, counted from 0: the next after its tiles and the fold's. */
     val moreAt: Int get() = tiles.size + if (fold) 1 else 0
 
-    /** Its number, 'New · n': its tiles, the fold's and '+n', so the heading and the strip agree. */
+    /** Its number, 'New (n)': its tiles, the fold's and '+n', so the heading and the strip agree. */
     val count: Int get() = moreAt + more
 
     override fun toString(): String = "Strip(tiles=$tiles, fold=$fold, more=$more)"

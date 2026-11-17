@@ -44,16 +44,6 @@ object TimelineHours {
     const val WINDOW_MS = FeedHistory.MAX_SECAGO * 1_000
 
     /**
-     * The start of the local [unit], an hour or a day, that holds [time], `offset` how far the phone's clock runs ahead
-     * of UTC; a time before 1970 is never asked.
-     */
-    fun start(
-        time: Long,
-        unit: Long,
-        offset: Long,
-    ): Long = (time + offset) / unit * unit - offset
-
-    /**
      * [timeline]'s entries of the [window] before [now] by local hour, newest first. Item by item, oldest first: an add
      * is new the first time that window holds it, or after its removal, and changed after that; a removal is removed. In
      * an hour, an item's changes with nothing else of that item between them are one entry at the newest, counted. An

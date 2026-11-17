@@ -167,6 +167,20 @@ class Inbox(
     }
 
     /**
+     * The map walk's end: every live report, and every report of my own, whose key is not in [seen] is gone from the map
+     * without an event, so it is [remove]d at [now]. Returns each one's change, in the order [reports] and [own] list
+     * them; a removed or turned row is not live and is left to [tick], whether seen or not.
+     */
+    fun removeUnseen(
+        seen: Set<String>,
+        now: Long,
+    ): Map<String, Change> {
+        val changes = LinkedHashMap<String, Change>()
+        (reports() + own()).filter { it.standing == Standing.LIVE && it.key !in seen }.forEach { changes[it.key] = remove(it.key, now) }
+        return changes
+    }
+
+    /**
      * The tick, the source of truth: measures every report again from where I am, ages it, and drops removed and turned
      * rows after [KEEP_GONE_MS] (or at once if the clock went back), destroyed ones once stale, and posts past their
      * lifetime (or more than a day ahead of it, if the clock went back). Returns the reports that came into a closer
@@ -195,6 +209,7 @@ class Inbox(
                 }
 
                 !stale && !destroyed && report.band.closerThan(old.band) && news(report.band, held.readIn) -> {
+                    read.forget(old.key) // unread again after a restart too
                     put(held.copy(report = report.copy(unread = true, since = at.now), seq = ++seq, readIn = null))
                     changes[old.key] = Change.ESCALATED
                 }
@@ -265,11 +280,13 @@ class Inbox(
     /**
      * Takes a post: ODMain's own, or a source's once its nonce is checked (the overload below). Its key is source:id,
      * so sources never collide. Quotas cap UI spam: [MAX_POSTS_PER_SOURCE] held per source, [MAX_SOURCES] sources, and
-     * [MAX_POSTS_PER_SECOND] a second from each. A change of state or kind is unread once; posts are never persisted.
+     * [MAX_POSTS_PER_SECOND] a second from each. A change of state or kind is unread once, and so is any change when
+     * [answered]: a new answer to a request of mine, which may only change its line. Posts are never persisted.
      */
     fun post(
         p: Post,
         now: Long,
+        answered: Boolean = false,
     ): Change {
         if (!rate(p.source, now)) return Change.IGNORED
         val old = notices[p.key]
@@ -281,7 +298,7 @@ class Inbox(
             return Change.RAISED
         }
         if (old.notice.post == p) return Change.IGNORED
-        if (old.notice.post.state != p.state || old.notice.post.kind != p.kind) {
+        if (answered || old.notice.post.state != p.state || old.notice.post.kind != p.kind) {
             notices[p.key] = Posted(Notice(p, true, now, now + p.ttlMs), ++seq)
             return Change.ESCALATED
         }
@@ -373,6 +390,13 @@ class Inbox(
 
     /** What the picture counts from: [reports] and [own], newest first. */
     fun pictured(): List<Report> = (reports() + own.values).sortedByDescending { it.since }
+
+    /** The keys of [pictured], in no order, as a copy. */
+    fun pictureKeys(): Set<String> =
+        HashSet<String>(reports.size + own.size).apply {
+            addAll(reports.keys)
+            addAll(own.keys)
+        }
 
     /** The keys of the rows listed outside Older: Received leaves these marks out, so each is listed once. */
     fun listed(): Set<String> =

@@ -70,9 +70,16 @@ object OdmainDetail {
      * version, kind, count, activity, heading, owner and unit. [ROLES] and [PLACED] are read apart.
      */
     val OBSERVATION_KEYS: List<String> = listOf("v", "k", "n", "a", "h", "o", "u")
+
+    /** The attributes a request carries, after `v`: all that [encode] writes for one and an item keeps. */
+    val REQUEST_KEYS: List<String> = listOf("k", "id", "r", "t", "g", "to", "x", "ts", "u")
+
+    /** The attributes an answer carries, after `v`: all that [encode] writes for one and an item keeps. */
+    val ANSWER_KEYS: List<String> = listOf("k", "id", "s", "l", "by")
     private const val VERSION = "1"
     private const val REQUEST = "req"
     private const val ANSWER = "ans"
+    private const val AREA = "area"
     private const val MAX_ATTRIBUTES = 16
     private const val MAX_VALUE_LENGTH = 64
     private const val SEPARATOR = ","
@@ -84,37 +91,76 @@ object OdmainDetail {
     // What a relay may add to a copy's CoT time, as TAK Server stamps its own as it relays (seen: 6 s).
     private const val RELAY_MS = 60 * SECOND_MS
 
+    /**
+     * [request] as `<__odmain>` carries it: `to` always, `g` only for an area, `x` only when the plugin showed choices,
+     * `ts` when it has an asking time, `u` when it has a unit.
+     */
     fun encode(request: Request): Map<String, String> =
-        mapOf("v" to VERSION, "k" to REQUEST, "id" to request.id, "r" to request.topic.token, "t" to request.target)
+        buildMap {
+            put("v", VERSION)
+            put("k", REQUEST)
+            put("id", request.id)
+            put("r", request.topic.token)
+            put("t", request.target)
+            if (request.area) put("g", AREA)
+            put("to", request.to)
+            if (request.x.isNotEmpty()) put("x", request.x.joinToString(SEPARATOR))
+            request.asked?.let { put("ts", it.toString()) }
+            request.unit?.let { put("u", it) }
+        }
 
+    /** [answer] as `<__odmain>` carries it: the request's `id`, the new state `s`, the plugin's line `l` and label `by`. */
     fun encode(answer: Answer): Map<String, String> =
         mapOf(
             "v" to VERSION,
             "k" to ANSWER,
             "id" to answer.requestId,
             "s" to answer.state.wire,
+            "l" to answer.line,
+            "by" to answer.by,
         )
 
-    /**
-     * Whether [attributes] name a request or an answer, which version 1 receivers ignore, quietly: `contract/README.md`
-     * specifies both, but ODMain neither sends nor acts on them, so one is neither an observation nor malformed.
-     */
-    fun isRequestOrAnswer(attributes: Map<String, String>): Boolean = attributes["k"] == REQUEST || attributes["k"] == ANSWER
+    /** Whether [attributes] name a request, to be read by [decodeRequest]; a malformed one is dropped and counted. */
+    fun isRequest(attributes: Map<String, String>): Boolean = attributes["k"] == REQUEST
 
-    fun decodeRequest(attributes: Map<String, String>): Request? {
+    /** Whether [attributes] name an answer, to be read by [decodeAnswer]; a malformed one is dropped and counted. */
+    fun isAnswer(attributes: Map<String, String>): Boolean = attributes["k"] == ANSWER
+
+    /**
+     * The request [attributes] carry, or null if any known value is malformed or a word unknown: `to` is a provider and
+     * required, `x` is 1 to [Request.MAX_VALUES] comma-separated values of a plugin's ([Request.isValue]) and absent when
+     * it showed none, `g` absent as a mark and its only word is `area`. `ts` is read apart as [decodePlaced] reads an `obs`'s `t`, against the copy's CoT time
+     * [timeMs]: one outside its window, or with no [timeMs], is dropped alone and the request kept without it. `u`, the
+     * asker's unit, is an ORBAT id, absent when unset: a malformed one drops the whole detail.
+     */
+    fun decodeRequest(
+        attributes: Map<String, String>,
+        timeMs: Long? = null,
+    ): Request? {
         if (!wellFormed(attributes, REQUEST)) return null
         val id = attributes["id"]?.takeIf(ConfigText::isId) ?: return null
         val topic = Topic.parse(attributes["r"]) ?: return null
         val target = attributes["t"]?.takeIf(::isUid) ?: return null
-        return Request(id, topic, target)
+        val area = attributes["g"]?.let { if (it == AREA) true else return null } ?: false
+        val to = attributes["to"]?.takeIf(::isProvider) ?: return null
+        val x = attributes["x"]?.let { text -> text.split(SEPARATOR).takeIf(Request::isValues) ?: return null }.orEmpty()
+        val asked = attributes["ts"]?.let { text -> timeMs?.let { decodePlaced(text, it) } }?.div(SECOND_MS)
+        val unit = attributes["u"]?.let { it.takeIf(ConfigText::isId) ?: return null }
+        return Request(id, topic, target, to, x, asked, unit, area)
     }
 
-    /** SENT is never an answer: only the requester's own device sets it. */
+    /**
+     * The answer [attributes] carry, or null if any known value is malformed or missing: `l` and `by` are texts
+     * ([NetText.isText]) of 1 to 48 and 1 to 24 characters. SENT is never an answer: only the requester's own device
+     * sets it.
+     */
     fun decodeAnswer(attributes: Map<String, String>): Answer? {
         if (!wellFormed(attributes, ANSWER)) return null
         val id = attributes["id"]?.takeIf(ConfigText::isId) ?: return null
         val state = RequestState.entries.firstOrNull { it.wire == attributes["s"] && it != RequestState.SENT } ?: return null
-        return Answer(id, state)
+        val line = attributes["l"]?.takeIf { NetText.isText(it, Answer.MAX_LINE) } ?: return null
+        val by = attributes["by"]?.takeIf { NetText.isText(it, Answer.MAX_BY) } ?: return null
+        return Answer(id, state, line, by)
     }
 
     private fun wellFormed(

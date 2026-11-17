@@ -40,7 +40,7 @@ internal class MarkItem(
     val icon: Drawable?,
     /** What became of it, the change the mark stands for. */
     val became: Became,
-    /** That change in words, when it was too: "Changed ×3 · today 14:49". */
+    /** That change in words, when it was too: "Changed ×3, today 1449". */
     val change: String,
     /** When that change was, epoch milliseconds. */
     val at: Long,
@@ -327,6 +327,6 @@ internal class MarkSheet(
         const val VALUE_SP = 15f
         const val VALUE_LINES = 2
         const val FACT_GAP_DP = 6
-        const val SEPARATOR = " · "
+        const val SEPARATOR = ", "
     }
 }

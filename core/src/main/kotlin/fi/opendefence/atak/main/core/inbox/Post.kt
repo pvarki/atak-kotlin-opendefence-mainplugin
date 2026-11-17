@@ -2,6 +2,7 @@ package fi.opendefence.atak.main.core.inbox
 
 import fi.opendefence.atak.main.core.config.ConfigText
 import fi.opendefence.atak.main.core.handoff.Echoed
+import fi.opendefence.atak.main.core.handoff.HandoffApi
 import fi.opendefence.atak.main.core.handoff.Offer
 import fi.opendefence.atak.main.core.item.NetText
 import fi.opendefence.atak.main.core.item.Request
@@ -23,7 +24,10 @@ enum class PostKind(
     SENT("sent"),
 }
 
-/** A source in ODMain's compiled table: only these may post, and the Inbox shows ODMain's label for them, never theirs. */
+/**
+ * A source in ODMain's compiled table: only these may post, and the Inbox shows ODMain's label for them, never theirs.
+ * The table holds UAVOps, compiled in, and only a code change adds another.
+ */
 data class Source(
     val id: String,
     val label: String,
@@ -80,7 +84,7 @@ data class PostClear(
 
 /**
  * The Inbox post of `contract/in-atak/inbox-v1.md`, version 1 (fixtures in `contract/inbox/`), as a plain extras map.
- * `:app` has no receiver for it, and [SOURCES] is empty, so no plugin can post; a receiver copies only [KEYS] or
+ * [SOURCES] holds UAVOps, compiled in, so only a code change lets another plugin post; a receiver copies only [KEYS] or
  * [CLEAR_KEYS] with `getStringExtra`, so `:core` never sees an Intent. A missing or malformed field, an over-long value,
  * a title or line [NetText] refuses, or a source outside the compiled table drops the whole message with null; any
  * other key is ignored. The echoed `nonce` is the exception: decoding passes it on as it came, missing or wrong, for
@@ -100,10 +104,37 @@ object InboxPost {
     /** ODMain's own requests' source: never accepted from a post. */
     const val ODMAIN = "fi.opendefence.atak.main"
 
-    /** The sources that may post, compiled in, so only a code change adds one. Empty: no source may post. */
-    val SOURCES: Map<String, Source> = emptyMap()
+    /** UAVOps, the one source that may post. */
+    const val UAVOPS = "fi.opendefence.atak.uavops"
+
+    /** The sources that may post: UAVOps, compiled in, so only a code change adds another. */
+    val SOURCES: Map<String, Source> = listOf(Source(UAVOPS, "Drones", "Lennokit")).associateBy { it.id }
+
+    /** ODMain tells every plugin it is ready for posts: `v` only. */
+    const val READY = HandoffApi.PREFIX + "INBOX_READY"
+
+    /** A source posts a row. */
+    const val POST = HandoffApi.PREFIX + "INBOX_POST"
+
+    /** A source takes a row out. */
+    const val CLEAR = HandoffApi.PREFIX + "INBOX_CLEAR"
+
+    /** ODMain tells a source its row was tapped: `v`, `source` and `id`. */
+    const val OPEN = HandoffApi.PREFIX + "INBOX_OPEN"
 
     private val TTL = Regex("[0-9]{1,9}")
+
+    /** The extras of [READY]. */
+    fun ready(): Map<String, String> = mapOf("v" to VERSION)
+
+    /** The extras of [OPEN] for [post]'s source. */
+    fun open(post: Post): Map<String, String> = mapOf("v" to VERSION, "source" to post.source, "id" to post.id)
+
+    /** The label of [source] in ODMain's table, in Finnish if [finnish]; null for ODMain's own and for any id not in the table. */
+    fun label(
+        source: String,
+        finnish: Boolean,
+    ): String? = SOURCES[source]?.let { if (finnish) it.labelFi else it.label }
 
     /** The post and the nonce it echoes; a missing or wrong nonce is the Inbox's to refuse, as forged. */
     fun parse(

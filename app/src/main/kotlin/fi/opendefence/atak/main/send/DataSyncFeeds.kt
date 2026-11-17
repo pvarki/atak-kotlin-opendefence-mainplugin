@@ -34,8 +34,10 @@ internal object DataSyncFeeds {
     private const val TARGETS = "targetsUID"
     private const val QUIET = "quiet"
 
-    /** Data Sync's writable feeds now; empty when it lists none or is not loaded. */
-    fun writable(): Set<Feed> {
+    /** Data Sync's writable feeds now, and the debug builds' test feed; empty when it lists none or is not loaded. */
+    fun writable(): Set<Feed> = dataSyncFeeds() + TestFeeds.writable()
+
+    private fun dataSyncFeeds(): Set<Feed> {
         val contacts = Contacts.getInstance() ?: return emptySet()
         return contacts
             .getIndividualContactsByUuid(contacts.allIndividualContactUuids)
@@ -59,7 +61,7 @@ internal object DataSyncFeeds {
         feed: Feed,
         uids: List<String>,
     ) {
-        if (uids.isEmpty()) return
+        if (uids.isEmpty() || TestFeeds.send(feed, uids)) return
         val intent = Intent(SEND_TO_MISSION).putExtra(CONTACT, feed.contactUid).putExtra(QUIET, true)
         if (uids.size == 1) intent.putExtra(TARGET, uids[0]) else intent.putExtra(TARGETS, uids.toTypedArray())
         AtakBroadcast.getInstance().sendBroadcast(intent)

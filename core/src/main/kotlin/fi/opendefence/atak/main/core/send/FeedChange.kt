@@ -25,7 +25,8 @@ enum class ContentKind(
 
 /**
  * One item's change in a feed: the item's [uid], the device uid that made the change, if given, and the item's CoT
- * [type] and [callsign] as the server saw them. All of it is the sender's word.
+ * [type] and [callsign] as the server saw them, each null when absent or when it failed its check. All of it is the
+ * sender's word.
  */
 data class ContentChange(
     val kind: ContentKind,
@@ -53,8 +54,9 @@ data class FeedChange(
  * `<MissionChanges>` of 1 to [MAX_CHANGES] `<MissionChange>` elements, each an `ADD_CONTENT` or `REMOVE_CONTENT` of a
  * map item's uid or of a file, which is skipped and never read. Unknown attributes and elements are ignored
  * and never copied; a known one malformed, missing or given twice gives null for the whole notice, as does a change
- * naming both a file and an item, or more than [MAX_CHILDREN] elements on a level it reads. It never throws. Fixtures
- * are in `contract/feed-change/`.
+ * naming both a file and an item, or more than [MAX_CHILDREN] elements on a level it reads. The exception is an item's
+ * `type` and `callsign`, which only label a row: one that fails its check is left out and the notice is kept, as the
+ * history read keeps its row. It never throws. Fixtures are in `contract/feed-change/`.
  */
 object FeedChanges {
     /** The CoT type of a feed content change; `:app` returns at once on any other, before it copies anything. */
@@ -113,8 +115,9 @@ object FeedChanges {
     ): ContentChange? {
         val uid = known[UID]?.single()?.text?.takeIf(::isUid) ?: return null
         val details = known["details"]?.single()?.attributes.orEmpty()
-        val type = details["type"]?.let { it.takeIf(::isCotType) ?: return null }
-        val callsign = details["callsign"]?.let { it.takeIf { c -> ConfigText.isText(c, MAX_VALUE) } ?: return null }
+        // Display fields nothing here depends on: one that fails its check is left out, the notice stays.
+        val type = details["type"]?.takeIf(::isCotType)
+        val callsign = details["callsign"]?.takeIf { ConfigText.isText(it, MAX_VALUE) }
         return ContentChange(kind, uid, known["creatorUid"]?.single()?.text, type, callsign)
     }
 }

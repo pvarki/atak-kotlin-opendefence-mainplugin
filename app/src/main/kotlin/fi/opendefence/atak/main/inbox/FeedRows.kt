@@ -100,12 +100,14 @@ internal class FeedRows(
 
     /**
      * FOR YOU's rows about my marks, newest first: changed or removed in a feed by someone else, or removed here only
-     * with the role phones still holding it, which offers Remove from HQ too ([InboxText.removeChip]).
+     * with the role phones still holding it, which offers Remove from HQ too ([InboxText.removeChip]), its tap through
+     * [guard].
      */
     fun mine(
         list: LinearLayout,
         now: Long,
         tap: (String) -> Unit,
+        guard: (() -> Unit) -> () -> Unit,
         removeFromRoles: ((String) -> Boolean)?,
     ) {
         for (notice in watcher.feeds.mine()) {
@@ -115,14 +117,14 @@ internal class FeedRows(
             notes.add(notice.uid to item)
             list.addView(item.view, look.rowParams())
             if (notice.unread) reader.track(notice.uid, item.view)
-            text.removeChip(notice, removeFromRoles)?.let { list.addView(it, look.rowParams()) }
+            text.removeChip(notice, removeFromRoles, guard)?.let { list.addView(it, look.rowParams()) }
         }
     }
 
     /**
      * Received in the Inbox, from [rows], all of it newest first: the newest [SHOWN] lines, without the
      * enemy marks a band [listed], a [close] one still keeping its source's rows out of a burst as in All received, or
-     * the catch-ups; 'All received · n ›', which opens [all]; then 'Caught up from feeds · n', folded, its dot on while it
+     * the catch-ups; 'All received (n) ›', which opens [all]; then 'Caught up from feeds (n)', folded, its dot on while it
      * holds catch-ups not seen: opening it, or [openFold], takes its unit off the badge. With none, since when nothing
      * has arrived, never an all clear.
      */
@@ -254,7 +256,7 @@ internal class FeedRows(
     private companion object {
         const val ICON_DP = 32
         const val SHOWN = 5 // Received's newest lines in the Inbox
-        const val SEPARATOR = " · "
+        const val SEPARATOR = ", "
         const val GONE = 0.5f
     }
 }

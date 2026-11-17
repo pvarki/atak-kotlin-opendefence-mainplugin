@@ -7,6 +7,7 @@ import fi.opendefence.atak.main.core.item.Topic
 import fi.opendefence.atak.main.core.item.isUid
 import fi.opendefence.atak.main.core.symbol.Identity
 import fi.opendefence.atak.main.core.symbol.MilSymbol
+import fi.opendefence.atak.main.core.item.isProvider as isProviderId
 
 /**
  * A family plugin's offer to act on marks under one [topic]: what ODMain shows as a HAND TO entry or a Send to… row
@@ -58,18 +59,16 @@ data class Offer(
     /** Its label in ODMain's language: [labelFi] in Finnish when it has one, else [label]. */
     fun labelIn(finnish: Boolean): String = labelFi?.takeIf { finnish } ?: label
 
-    /** Its Send to… row: the label with the provider's [app] beside it, e.g. `To Element · ODMatrix`. */
-    fun sendRow(finnish: Boolean): String = "${labelIn(finnish)} · $app"
+    /** Its Send to… row: the label with the provider's [app] beside it, e.g. `To Element, ODMatrix`. */
+    fun sendRow(finnish: Boolean): String = "${labelIn(finnish)}, $app"
 
     companion object {
         const val MAX_APP = 16
-        private const val MAX_PROVIDER = 48
-        private val PROVIDER = Regex("[a-z][a-z0-9_]*(\\.[a-z0-9_]+){2,}")
 
         // ODMain's own names, as reserved names compare: an app named like them could pose as ODMain's own rows.
         internal val OWN_NAMES = setOf("ODMain", "OpenDefence Main").mapTo(HashSet(), NetText::reserved)
 
-        fun isProvider(text: String): Boolean = text.length <= MAX_PROVIDER && PROVIDER.matches(text)
+        fun isProvider(text: String): Boolean = isProviderId(text)
 
         private fun isRole(text: String): Boolean = ConfigText.isLabel(text) && ',' !in text && text.trim() == text
     }

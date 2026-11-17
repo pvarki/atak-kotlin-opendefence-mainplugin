@@ -125,7 +125,7 @@ data class SendSheet(
 
         fun feedRow(feed: Feed): SheetRow {
             val name = if (feed.name.length > MAX_LABEL) feed.name.take(MAX_LABEL - 1) + ELLIPSIS else feed.name
-            val label = if (feed.name in clashes) "$name \u00B7 ${feed.host ?: feed.contactUid}" else name
+            val label = if (feed.name in clashes) "$name, ${feed.host ?: feed.contactUid}" else name
             val mute = Mute.IN_A_FEED.takeIf { inAFeed || (marks.isNotEmpty() && marks.none { it.canSendTo(feed) }) }
             return SheetRow(Target(TargetKind.FEED, feed.name), feed, label, mute = mute)
         }

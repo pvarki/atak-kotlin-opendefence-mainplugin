@@ -332,6 +332,18 @@ class ReceivedTest {
     }
 
     @Test
+    fun `rows are newest first by the time a row states, its last change with a removal, never its copy observation`() {
+        val quota = item("quota", since = t0)
+        val strike = item("strike", since = t0 - 2 * minute).let { it.copy(sighting = it.sighting.copy(observedAt = t0 - 180 * minute)) }
+        val harju = item("harju", since = t0 - 30 * minute).copy(edit = FeedEdit.REMOVED, goneAt = t0 - minute)
+        val ridge = item("ridge", since = t0 - 5 * minute)
+        val rows = rows(listOf(ridge, harju, strike, quota))
+        assertEquals(listOf("quota", "harju", "strike", "ridge"), rows.map { it.key })
+        assertEquals(listOf(t0, t0 - minute, t0 - 2 * minute, t0 - 5 * minute), rows.map { it.since })
+        assertEquals(rows.map { it.since }.sortedDescending(), rows.map { it.since })
+    }
+
+    @Test
     fun `a burst whose marks are all removed reads as removed, at the last removal`() {
         val four = (0 until 4).map { item("a$it", since = t0 - it * minute) }
         val burst = Received.lines(rows(four), emptySet()).single()
@@ -415,7 +427,7 @@ class ReceivedTest {
     fun `lines stand under the phone's days`() {
         val offset = 3 * 60 * minute // the phone runs 3 h ahead of UTC
         val day = 24 * 60 * minute
-        val midnight = TimelineHours.start(t0, day, offset)
+        val midnight = LocalClock({ offset }, t0, t0).start(t0, day)
         val rows =
             rows(
                 listOf(
@@ -434,7 +446,7 @@ class ReceivedTest {
     fun `lines stand under the day they fell on, across a summer-time change`() {
         val hour = 60 * minute
         val day = 24 * hour
-        val change = TimelineHours.start(t0, day, 0) + 1 * hour // the clock goes from 2 h to 3 h ahead of UTC
+        val change = t0 / day * day + 1 * hour // the clock goes from 2 h to 3 h ahead of UTC
         val clock = LocalClock({ if (it < change) 2 * hour else 3 * hour }, change - 2 * day, change + day)
         val lastNight = change - 1 * hour - 2 * hour // midnight before the change, at 2 h
         val rows =

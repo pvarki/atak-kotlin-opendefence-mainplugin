@@ -6,13 +6,16 @@ import fi.opendefence.atak.main.config.privateFile
 import fi.opendefence.atak.main.config.readCapped
 import fi.opendefence.atak.main.config.writeWhole
 import fi.opendefence.atak.main.core.PluginLog
+import fi.opendefence.atak.main.core.config.ConnectedServer
+import fi.opendefence.atak.main.core.config.ServerBinding
 import java.io.IOException
 
 /**
  * The TAK server ODMain calls: the one connected server, over ssl, and only while it is the bound one. The first is
  * bound when ODMain first calls. Another one later gets no call until the user says to use it ([pending], [rebind]), so
  * a server that a preference import adds or swaps in gets no call and hands out no setup. The binding is kept in ATAK's
- * private files, where a preference import cannot write. Safe on any thread.
+ * private files, where a preference import cannot write. `:core`'s [ServerBinding] decides; this reads ATAK's servers and
+ * connect strings, keeps the file and the lock, and writes the audit lines. Safe on any thread.
  */
 internal class BoundServer(
     private val log: PluginLog,
@@ -48,28 +51,13 @@ internal class BoundServer(
                 ?.servers
                 ?.filter { it.isConnected }
                 .orEmpty()
-        val connectString = connected.singleOrNull()?.connectString
-        val host = connectString?.let(::host)
-        if (connectString == null || host == null) {
-            waiting = null // asked again once one server is connected
-            return null
-        }
-        when (bound) {
-            null -> {
-                bind(connectString)
-            }
-
-            connectString -> {
-                waiting = null
-            }
-
-            else -> {
-                if (waiting != connectString) log.audit("another TAK server is connected; ODMain calls it once the user says so")
-                waiting = connectString
-                return null
-            }
-        }
-        return Target(host, connectString)
+                .map { server -> ConnectedServer(server.connectString, server.connectString?.let(::host)) }
+        val step = ServerBinding.look(connected, bound, waiting)
+        waiting = step.waiting
+        if (step.logWaiting) log.audit("another TAK server is connected; ODMain calls it once the user says so")
+        val target = step.target ?: return null
+        if (step.bind) bind(target.connectString)
+        return Target(target.host, target.connectString)
     }
 
     /**
@@ -79,10 +67,10 @@ internal class BoundServer(
      */
     @Synchronized
     fun rebind(shown: String): Boolean {
-        if (waiting != shown) return false
-        bind(shown)
-        waiting = null
-        return true
+        val step = ServerBinding.rebind(shown, waiting)
+        waiting = step.waiting
+        if (step.bind) bind(shown)
+        return step.bind
     }
 
     private fun bind(connectString: String) {
@@ -99,7 +87,7 @@ internal class BoundServer(
 
     private fun read(): String? =
         try {
-            if (file.isFile) readCapped(file, MAX_BYTES)?.trim()?.takeIf { host(it) != null } else null
+            if (file.isFile) ServerBinding.stored(readCapped(file, MAX_BYTES), ::host) else null
         } catch (_: IOException) {
             null
         }

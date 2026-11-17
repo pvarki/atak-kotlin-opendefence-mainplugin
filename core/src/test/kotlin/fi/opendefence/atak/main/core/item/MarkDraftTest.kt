@@ -2,6 +2,7 @@ package fi.opendefence.atak.main.core.item
 
 import fi.opendefence.atak.main.core.orbat.Orbat
 import fi.opendefence.atak.main.core.palette.Favourite
+import fi.opendefence.atak.main.core.palette.Palette
 import fi.opendefence.atak.main.core.palette.PaletteEntry
 import fi.opendefence.atak.main.core.palette.Recent
 import fi.opendefence.atak.main.core.symbol.Echelon
@@ -169,6 +170,27 @@ class MarkDraftTest {
                 emptyList()
             }, Equipment.T72, null)
         assertEquals(Equipment.T72, tank?.equipment)
+    }
+
+    @Test
+    fun `a plain mark comes back with no type, so another side never reads as this one`() {
+        val plain = MarkDraft.plain(Identity.UNKNOWN)
+        val recents = listOf(Recent(PaletteEntry(plain.symbol, "Unknown")))
+        val last =
+            MarkDraft.last(recents, Orbat.FINNISH_RIFLE_COMPANY, false, {
+                Palette.DEFAULT_UNKNOWN.offered(Identity.UNKNOWN, recents.map { it.entry })
+            }, null, null)
+        assertEquals(plain, last)
+        assertEquals("side HOSTILE", last?.reidentified(Identity.HOSTILE)?.label())
+
+        val enemy = MarkDraft.plain(Identity.HOSTILE)
+        val seen = listOf(Recent(PaletteEntry(enemy.symbol, "Enemy")))
+        val back =
+            MarkDraft.last(seen, Orbat.FINNISH_RIFLE_COMPANY, false, {
+                Palette.DEFAULT_ENEMY.offered(Identity.HOSTILE, seen.map { it.entry })
+            }, null, null)
+        assertEquals(enemy, back)
+        assertEquals("side UNKNOWN", back?.reidentified(Identity.UNKNOWN)?.label())
     }
 
     @Test

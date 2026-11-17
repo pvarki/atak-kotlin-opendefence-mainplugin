@@ -2,8 +2,10 @@ package fi.opendefence.atak.main.marker
 
 import android.content.Context
 import android.graphics.drawable.Drawable
+import com.atakmap.coremap.maps.coords.GeoPoint
 import fi.opendefence.atak.main.R
 import fi.opendefence.atak.main.config.Settings
+import fi.opendefence.atak.main.core.handoff.MarkOpenState
 import fi.opendefence.atak.main.core.item.MarkDraft
 import fi.opendefence.atak.main.core.orbat.Orbat
 import fi.opendefence.atak.main.core.palette.Favourite
@@ -33,6 +35,8 @@ internal class MarkerTool(
     internal val pen: Pen,
     internal val fire: FireEditor,
     internal val settings: Settings,
+    /** Whether draw mode, the pen, the firing-area editor or an ODMain sheet has the screen. */
+    private val busy: () -> Boolean,
 ) {
     private var popup: MarkerPopup? = null
 
@@ -80,7 +84,7 @@ internal class MarkerTool(
         )
 
     fun stop() {
-        popup?.dismiss()
+        popup?.stop()
         popup = null
         drawMode.stop()
         pen.stop()
@@ -114,6 +118,22 @@ internal class MarkerTool(
         stop()
         opening?.invoke()
         popup = MarkerPopup(this).also { it.show() }
+    }
+
+    /**
+     * Opens the popup at [at] for a family plugin's `P.MARK_OPEN`: on the Enemy side, with the plugin's [line] under the
+     * header, and Place putting the mark straight at [at]. [onDone] hears once how it ended: placed, with the mark's uid
+     * when it is one mark, or cancelled. While [busy], nothing opens and [onDone] hears [MarkOpenState.BUSY] at once.
+     */
+    fun openAt(
+        at: GeoPoint,
+        line: String,
+        onDone: (MarkOpenState, String?) -> Unit,
+    ) {
+        if (busy()) return onDone(MarkOpenState.BUSY, null)
+        engine.timings.edit() // a plugin's tap is no toolbar tap: no round of its own, and none left over
+        stop()
+        popup = MarkerPopup(this, ask = MarkerPopup.Asked(at, line, onDone)).also { it.show() }
     }
 
     companion object {

@@ -36,6 +36,10 @@ method java/lang/Class newInstance
 method java/lang/System load
 method java/lang/System loadLibrary
 method android/app/Fragment instantiate
+# Deserialization builds classes by name from data and runs their readObject and readResolve in ATAK's process.
+class java/io/ObjectInputStream
+method android/content/Intent getSerializableExtra
+method android/os/Bundle getSerializable
 
 ## Kotlin reflection: ATAK's main.jar carries kotlin-reflect, so in :app these compile and reach any member by name
 method kotlin/reflect/KClass getMembers
@@ -76,6 +80,12 @@ method java/net/Authenticator setDefault
 method java/net/ProxySelector setDefault
 method java/net/CookieHandler setDefault
 method java/net/URL setURLStreamHandlerFactory
+method java/net/Socket setSocketImplFactory
+method java/net/ServerSocket setSocketFactory
+method java/net/DatagramSocket setDatagramSocketImplFactory
+method java/net/ResponseCache setDefault
+method android/net/http/HttpResponseCache install
+method java/net/URLConnection setContentHandlerFactory
 method java/lang/System setProperty
 method java/lang/System setProperties
 method java/lang/Thread setDefaultUncaughtExceptionHandler

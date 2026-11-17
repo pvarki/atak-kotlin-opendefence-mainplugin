@@ -54,6 +54,20 @@ data class BarPlace(
     val column: Int = 0,
     /** In two rows, from the bottom row's top edge to the Inbox's tile, a small gap; 0 in one row, or with no bar. */
     val rise: Int = 0,
+    /** From the map's left edge to the bar's: 0, unless a short map would put the bar under ATAK's zoom buttons. */
+    val left: Int = 0,
+)
+
+/**
+ * Where the cards' column goes on the map, in px: [bottom] above the map's bottom edge, its [left] edge from the map's
+ * left edge and its wide cards [width] wide. [short] tells that the column did not fit between ATAK's toolbar and the
+ * cards' usual place, so it stands lower and beside ATAK's left column instead of centred.
+ */
+data class ColumnPlace(
+    val bottom: Int,
+    val left: Int,
+    val width: Int,
+    val short: Boolean,
 )
 
 /**
@@ -70,7 +84,8 @@ data class BarPlace(
  * Where two rows cannot sit flush beside them it has one row, the Inbox at its left end, beside them where that row
  * fits and else just above them. It has one row too while it is given a pane's handle, and where the Inbox's tile would
  * reach into the zoom buttons it is given above it, as on a map the phone on its side makes short: a tap there would
- * zoom the map. The cards keep their centred place, and lift above a row of the bar only when they would overlap it.
+ * zoom the map. Upright, where a short map would put the rows under the zoom buttons, the bar keeps its shape and starts
+ * to their right. The cards keep their centred place, and lift above a row of the bar only when they would overlap it.
  *
  * Measured on two screens, 1080 × 2340 at 450 dpi with font scale 1.15, and 1080 × 2400 at 420 dpi:
  * - ATAK's self box in the corner, `bottom_right` (ATAK's default), is 58 dp tall with its 4 lines, and with an MGRS
@@ -105,6 +120,8 @@ object BarLayout {
     private const val SERVER_DP = 20 // ATAK's server icon in the bottom-right corner, with the self box off the map
     private const val CLEAR_DP = 6 // above and beside them
     private const val CARD_GAP_DP = 8
+    private const val SIDE_GAP_DP = 8 // between ATAK's left column and a column that stands beside it
+    private const val SIDE_EDGE_DP = 12 // between that column and the map's right edge
     private const val CARD_DP = 400
     private const val EDGES_DP = 24 // beside a card, both sides together
     private val OFF_THE_MAP = setOf("bottom_bar", "none")
@@ -113,7 +130,8 @@ object BarLayout {
      * The bar's place on a map [width] px wide, at [density] px to the dp: its [parts], null for no bar, under a cards'
      * column [column] px wide. [selfBoxInCorner] tells whether ATAK's self box sits in the map's bottom-right corner;
      * [handle] is the handle of an ATAK pane open under the map, [source] ATAK's location-source line and [zoom] its
-     * zoom buttons at the map's left edge, their whole touch area, if ATAK shows them.
+     * zoom buttons at the map's left edge, their whole touch area, if ATAK shows them; [beside] is the same zoom buttons
+     * upright, where the bar starts to their right if the rows would reach them.
      */
     fun place(
         width: Int,
@@ -124,6 +142,7 @@ object BarLayout {
         source: Box? = null,
         zoom: Box? = null,
         density: Float = 1f,
+        beside: Box? = null,
     ): BarPlace {
         fun px(dp: Int) = (dp * density).toInt() // as the screen turns a dp into px
 
@@ -135,6 +154,18 @@ object BarLayout {
         val keepClear =
             listOfNotNull(Box(width - corner.first, lift, width, lift + corner.second + px(CLEAR_DP)), handle, source)
 
+        // The bottom row's first button as wide as the Inbox, if that is wider, and the tile just above the row, as the row
+        // lies at its full width.
+        val under = groups.flatMap { it.buttons }
+        val wide = listOf(maxOf(under.first(), parts.inbox.buttons.sum())) + under.drop(1)
+        val wideLeast = groups.flatMap { it.least }.let { listOf(maxOf(it.first(), parts.inbox.least.sum())) + it.drop(1) }
+        val gap = px(TILE_GAP_DP)
+        val high = parts.row + gap + parts.tile
+
+        // Upright on a short map, the rows reach ATAK's zoom buttons: the bar starts beside them instead.
+        val left =
+            if (beside != null && beside.bottom < high && beside.left < wide.first() + 2 * inset) beside.right + px(CLEAR_DP) else 0
+
         // A bar [height] tall over the [buttons] of its bottom row: up past the first thing in its way, until the row
         // fits beside whatever is still there, a gap from it; how far up, and the buttons' widths there.
         fun fit(
@@ -144,23 +175,16 @@ object BarLayout {
         ): Pair<Int, List<Int>> {
             fun first(at: Int) = keepClear.filter { it.bottom < at + height && it.top > at }.minByOrNull { it.left }
 
-            fun room(at: Int) = (first(at)?.let { it.left - px(CLEAR_DP) } ?: width) - 2 * inset
+            fun room(at: Int) = (first(at)?.let { it.left - px(CLEAR_DP) } ?: width) - left - 2 * inset
 
             fun widths(at: Int) = squeeze(buttons, room(at))?.takeIf { it.zip(least).all { (button, floor) -> button >= floor } }
             val levels = generateSequence(0) { first(it)?.top }
             val bottom = levels.firstOrNull { widths(it) != null } ?: levels.last()
             // A map too narrow for it: the bar at the map's width.
-            return bottom to (widths(bottom) ?: squeeze(buttons, width - 2 * inset) ?: buttons)
+            return bottom to (widths(bottom) ?: squeeze(buttons, width - left - 2 * inset) ?: buttons)
         }
 
-        // Two rows where they sit flush, with no pane open and under ATAK's zoom buttons: the bottom row's first button
-        // as wide as the Inbox, if that is wider, and the tile just above the row, as the row lies at its full width.
-        // Else one row.
-        val under = groups.flatMap { it.buttons }
-        val wide = listOf(maxOf(under.first(), parts.inbox.buttons.sum())) + under.drop(1)
-        val wideLeast = groups.flatMap { it.least }.let { listOf(maxOf(it.first(), parts.inbox.least.sum())) + it.drop(1) }
-        val gap = px(TILE_GAP_DP)
-        val high = parts.row + gap + parts.tile
+        // Two rows where they sit flush, with no pane open and under ATAK's zoom buttons. Else one row.
         val two = fit(wide, wideLeast, high)
         val underZoom = zoom != null && zoom.left < wide.first() + 2 * inset && zoom.bottom < high
         val oneRow = handle != null || two.first > 0 || underZoom
@@ -175,11 +199,11 @@ object BarLayout {
         val rowTop = bottom + parts.row
         val tops =
             listOfNotNull(
-                rowTop.takeIf { barWidth > edge },
-                (rowTop + rise + parts.tile).takeIf { !oneRow && columnWidth + 2 * inset > edge },
+                rowTop.takeIf { left + barWidth > edge },
+                (rowTop + rise + parts.tile).takeIf { !oneRow && left + columnWidth + 2 * inset > edge },
             )
         val cards = maxOf(px(CARDS_DP), (tops.maxOrNull() ?: 0) + px(CARD_GAP_DP))
-        return BarPlace(bottom, barWidth, cards, widths, oneRow, columnWidth, rise)
+        return BarPlace(bottom, barWidth, cards, widths, oneRow, columnWidth, rise, left)
     }
 
     /** A wide card's width on a map [width] px wide, at [density] px to the dp: 400 dp, or the map less 12 dp each side. */
@@ -189,6 +213,33 @@ object BarLayout {
     ): Int {
         val most = (CARD_DP * density).toInt()
         return if (width <= 0) most else (width - (EDGES_DP * density).toInt()).coerceIn(0, most)
+    }
+
+    /**
+     * The cards' column, [tall] px tall, on a map [width] × [height] px at [density] px to the dp, with the thumb bar
+     * having put [cards] px above the map's bottom edge as its usual place. When the column fits between ATAK's toolbar
+     * and [cards] it stays there, centred, its wide cards as wide as [card] says. When it does not, as on a map a pane
+     * open under it leaves short, it stands as low as it must to end under the toolbar, a gap right of ATAK's left
+     * column [side] (the compass, lock-on-self and zoom buttons) where ATAK shows it, its wide cards as wide as the map
+     * leaves them, at most [card]'s width. Where and how wide do not depend on [tall].
+     */
+    fun column(
+        width: Int,
+        height: Int,
+        tall: Int,
+        cards: Int,
+        side: Box?,
+        density: Float = 1f,
+    ): ColumnPlace {
+        fun px(dp: Int) = (dp * density).toInt() // as the screen turns a dp into px
+
+        val most = card(width, density)
+        val centred = (width - most) / 2
+        val free = height - px(TOOLBAR_DP)
+        if (height <= 0 || tall <= free - cards) return ColumnPlace(cards, centred, most, false)
+        val left = side?.let { it.right + px(SIDE_GAP_DP) } ?: centred
+        val room = width - left - px(SIDE_EDGE_DP)
+        return ColumnPlace(maxOf(0, free - tall), left, minOf(most, room).coerceAtLeast(0), true)
     }
 
     // The buttons narrower alike, the first ones by a pixel more, as a row of buttons of one weight shares a shortfall,

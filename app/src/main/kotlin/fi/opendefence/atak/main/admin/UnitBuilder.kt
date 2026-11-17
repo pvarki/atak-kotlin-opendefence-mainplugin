@@ -157,7 +157,7 @@ internal class UnitBuilder(
         return when {
             unit.id == at?.id -> {
                 val count = context.resources.getQuantityString(R.plurals.builder_under, under, under).takeIf { under > 0 }
-                listOfNotNull(count, context.getString(R.string.builder_edit)).joinToString(" · ")
+                listOfNotNull(count, context.getString(R.string.builder_edit)).joinToString(", ")
             }
 
             unit.id == added -> {

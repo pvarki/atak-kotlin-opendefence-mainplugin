@@ -57,7 +57,7 @@ internal class UndoSheet(
                 feeds.isEmpty() -> res.getQuantityString(R.plurals.undo_remove_phones, phones, phones, who)
                 else -> context.getString(R.string.undo_remove_both, names, who)
             }
-        val danger = look.chip(label, look.once { close(sheet, remove) }, Look.Kind.DANGER)
+        val danger = look.chip(label, look.once { close(sheet, remove) }, Look.Kind.DESTRUCTIVE)
         body.addView(armed(danger), look.rowParams())
         body.addView(cancel { sheet.dismiss() }, look.rowParams().apply { topMargin = look.dp(GAP_DP) })
         sheet = look.sheet(ScrollView(context).apply { addView(body) }, WIDTH_DP, context.getString(R.string.undo_title, name))

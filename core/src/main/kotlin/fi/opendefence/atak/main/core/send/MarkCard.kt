@@ -132,7 +132,7 @@ class MarkCard {
         const val PUT_BACK_MS = 2 * 60_000L
 
         /**
-         * The chips for [mark], in this order, Undo · Edit · Send to… · the usual target, with [access] read at
+         * The chips for [mark], in this order, Undo, Edit, Send to…, the usual target, with [access] read at
          * the tap, the card's [usual] row (from [SendSheet]), whether Put back is offered, and whether its removal is
          * overdue (then its feed may still have it).
          */

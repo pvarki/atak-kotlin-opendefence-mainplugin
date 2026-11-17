@@ -14,8 +14,8 @@ import com.atakmap.coremap.maps.time.CoordinatedTime
 import fi.opendefence.atak.main.config.Settings
 import fi.opendefence.atak.main.core.PluginLog
 import fi.opendefence.atak.main.core.Timings
+import fi.opendefence.atak.main.core.inbox.AlertRouting
 import fi.opendefence.atak.main.core.inbox.Author
-import fi.opendefence.atak.main.core.inbox.Band
 import fi.opendefence.atak.main.core.inbox.Change
 import fi.opendefence.atak.main.core.inbox.Connection
 import fi.opendefence.atak.main.core.inbox.FeedInbox
@@ -31,8 +31,11 @@ import fi.opendefence.atak.main.core.inbox.MineNotice
 import fi.opendefence.atak.main.core.inbox.MyFeeds
 import fi.opendefence.atak.main.core.inbox.NotMarks
 import fi.opendefence.atak.main.core.inbox.Origin
+import fi.opendefence.atak.main.core.inbox.OwnPosts
 import fi.opendefence.atak.main.core.inbox.OwnSends
 import fi.opendefence.atak.main.core.inbox.Point
+import fi.opendefence.atak.main.core.inbox.Post
+import fi.opendefence.atak.main.core.inbox.PostClear
 import fi.opendefence.atak.main.core.inbox.ReadSet
 import fi.opendefence.atak.main.core.inbox.Received
 import fi.opendefence.atak.main.core.inbox.ReceivedRow
@@ -40,7 +43,6 @@ import fi.opendefence.atak.main.core.inbox.SentSet
 import fi.opendefence.atak.main.core.inbox.Shape
 import fi.opendefence.atak.main.core.inbox.Sighting
 import fi.opendefence.atak.main.core.inbox.Situation
-import fi.opendefence.atak.main.core.inbox.Standing
 import fi.opendefence.atak.main.core.item.ImportFrom
 import fi.opendefence.atak.main.core.item.MetaKeys
 import fi.opendefence.atak.main.core.item.Observation
@@ -52,6 +54,7 @@ import fi.opendefence.atak.main.core.send.ContentKind
 import fi.opendefence.atak.main.core.send.FeedChange
 import fi.opendefence.atak.main.core.send.FeedTags
 import fi.opendefence.atak.main.core.send.HistoryRow
+import fi.opendefence.atak.main.core.send.OwnRequests
 import fi.opendefence.atak.main.core.symbol.Identity
 import fi.opendefence.atak.main.marker.authorFacts
 import com.atakmap.android.maps.Shape as MapShape
@@ -85,6 +88,10 @@ internal class SightingWatcher(
     private val store: SeenStore,
     /** Whether a uid is one of my marks: never a row from a feed. */
     private val mine: (String) -> Boolean,
+    /** The fire requests this device made: their rows under Sent. */
+    private val asks: OwnRequests,
+    /** The word for a request no plugin took in time, in the language the Inbox is shown in. */
+    private val lapsed: () -> String,
 ) {
     /** What the Inbox's views hear. */
     interface Listener {
@@ -136,6 +143,9 @@ internal class SightingWatcher(
 
     // The devices found among the uids that came, for the event thread.
     private val notMarks = NotMarks()
+
+    // The posts of this device's own requests as the Inbox holds them.
+    private val ownPosts: OwnPosts
     private var stopped = true
     private var refused = 0
     private var dropped = 0
@@ -154,6 +164,7 @@ internal class SightingWatcher(
         savedRead = readText.orEmpty()
         own = OwnSends(sent, mine)
         inbox = Inbox(read)
+        ownPosts = OwnPosts(inbox)
     }
 
     private val events =
@@ -207,6 +218,40 @@ internal class SightingWatcher(
         val now = System.currentTimeMillis()
         connection.offlineFor(SystemClock.elapsedRealtime())?.let { feeds.seen.gap(now - it, now, GapKind.OFFLINE) }
         store.stop()
+    }
+
+    /**
+     * The rows of this device's own fire requests ([OwnRequests]) under Sent changed, or one lapsed: each is posted in
+     * the Inbox ODMain's own way, and one that left is cleared. The request [fresh] was just made and is read; the one
+     * [answered] just came an answer, so it is unread once more.
+     */
+    fun asksChanged(
+        fresh: String? = null,
+        answered: String? = null,
+    ) {
+        if (stopped) return
+        val now = System.currentTimeMillis()
+        val rows = asks.rows(now)
+        val word = lapsed()
+        if (ownPosts.sync(rows, word, now, fresh, answered)) listener?.changed()
+    }
+
+    /**
+     * A source's post [p], its nonce already checked: held in the Inbox, an urgent one that needs me alerting as a close
+     * enemy does. The log never carries a title, a line or an id.
+     */
+    fun posted(p: Post) {
+        if (stopped) return
+        val change = inbox.post(p, System.currentTimeMillis())
+        if (change == Change.IGNORED) return
+        after(mapOf(p.key to change))
+        listener?.changed()
+    }
+
+    /** A source's clear [c], its nonce already checked: the row leaves the Inbox and the badge. */
+    fun cleared(c: PostClear) {
+        if (stopped) return
+        if (inbox.clear(c.source, c.id) == Change.REMOVED) listener?.changed()
     }
 
     /** This device placed the mark [uid]: its echo on the map is mine, and never an alert. */
@@ -458,8 +503,11 @@ internal class SightingWatcher(
     }
 
     // Whether [item] is a mark someone placed ([Incoming]), not a device's position: ATAK's contacts tell, and a device
-    // found goes into [notMarks], so its next positions stop on the event thread.
+    // found goes into [notMarks], so its next positions stop on the event thread. A request's point and an answer's are no
+    // mark: they have no row, band or alert, whatever their type; nor is a card a family plugin hides on its own map.
     private fun isMark(item: MapItem): Boolean {
+        if (item.hasMetaValue(MetaKeys.REQUEST_KIND) || item.hasMetaValue(MetaKeys.ANSWER_KIND)) return false
+        if (Incoming.isHiddenCard(item.getMetaString(MetaKeys.UAVOPS_KIND, null))) return false
         if (!Incoming.isMark(item.type.orEmpty(), item.getMetaString(MetaKeys.HOW, null))) return false
         if (Contacts.getInstance()?.getContactByUuid(item.uid) == null) return true
         notMarks.add(item.uid)
@@ -512,13 +560,16 @@ internal class SightingWatcher(
             val mine = own.origin(item.uid, SystemClock.elapsedRealtime(), imported = false, held = false, fromMap = true) == Origin.MINE
             read(item, now, mine, fromMap = true)?.let { changes[it.uid] = inbox.observe(it, at) }
         }
-        (inbox.reports() + inbox.own()).filter { it.standing == Standing.LIVE && it.key !in onMap }.forEach {
-            changes[it.key] = inbox.remove(it.key, now)
-        }
+        changes.putAll(inbox.removeUnseen(onMap, now))
         changes.putAll(inbox.tick(at))
-        after(changes) // the bands first, as for a copy
+        // The order of the steps is part of what the alerts mean, and nothing here reorders: the bands first, as for a
+        // copy, so Received never alerts for a change a band alerted for; then the marks the seen log brings back, as
+        // feed changes; the feeds' tick; my own requests, which may have lapsed; the saves (seen log, read set); the
+        // AUDIT counts; the timings; and the listener last, so the views read the state all of it left.
+        after(changes)
         after(back.associate { it.uid to restore(it, now) }, feed = true)
         feedTick(now)
+        asksChanged()
         store.save(now)
         saveRead()
         audit()
@@ -534,18 +585,13 @@ internal class SightingWatcher(
         feed: Boolean = false,
         caughtUp: Boolean = false,
     ): Boolean {
-        if (changes.values.all { it == Change.IGNORED }) return false
-        known = inbox.pictured().mapTo(HashSet()) { it.key } + (feeds.rows(emptySet()) + feeds.caughtUp()).map { it.key }
-        val raised = HashMap<Band, Int>()
         val now = System.currentTimeMillis()
-        val lifetime = lifetimeMs(settings.staleHours())
-        for ((key, change) in changes) {
-            val level =
-                if (feed) feeds.alert(key, change, now, lifetime, inbox.alerted(key)) else inbox.alert(key, change, caughtUp)
-            level?.let { listener?.raised(key, it) }
-            if (!feed && level != null) inbox.reports().firstOrNull { it.key == key }?.let { raised[it.band] = (raised[it.band] ?: 0) + 1 }
+        val routed = AlertRouting.route(inbox, feeds, changes, feed, caughtUp, now, lifetimeMs(settings.staleHours())) ?: return false
+        known = routed.known
+        routed.alerts.forEach { listener?.raised(it.key, it.level) }
+        if (routed.tally.isNotEmpty()) {
+            log.info("inbox raised ${routed.tally.entries.joinToString { "${it.value} ${it.key.name.lowercase()}" }}")
         }
-        if (raised.isNotEmpty()) log.info("inbox raised ${raised.entries.joinToString { "${it.value} ${it.key.name.lowercase()}" }}")
         return true
     }
 

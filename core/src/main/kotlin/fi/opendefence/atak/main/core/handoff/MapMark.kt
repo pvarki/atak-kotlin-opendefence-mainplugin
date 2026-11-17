@@ -3,6 +3,8 @@ package fi.opendefence.atak.main.core.handoff
 import fi.opendefence.atak.main.core.item.OdmainDetail
 import fi.opendefence.atak.main.core.item.isUid
 import fi.opendefence.atak.main.core.item.splitStamp
+import fi.opendefence.atak.main.core.send.FireItem
+import fi.opendefence.atak.main.core.send.FireRequest
 import fi.opendefence.atak.main.core.symbol.Identity
 import fi.opendefence.atak.main.core.symbol.titleCount
 import fi.opendefence.atak.main.core.symbol.withoutCount
@@ -32,6 +34,8 @@ data class MapMark(
     val time: Long,
     /** A point marker, not a line, an area or a route. */
     val point: Boolean,
+    /** A drawing ATAK holds as closed: an area. Only a freeform shape (`u-d-f`) needs it. */
+    val closed: Boolean = false,
     /** This device's own marker or a TAK contact: never handed on. */
     val contact: Boolean = false,
     /** Its `__odmain` detail as ODMain keeps it on the item, without the `odmain.` prefix. */
@@ -70,6 +74,13 @@ fun HandoffRegistry.refusesUid(
 }
 
 private fun MapMark.identity(): Identity? = if (!point || contact) null else Identity.fromCotType(type, sidc)
+
+/**
+ * What a request for fires may be about, as `contract/IN-ATAK.md` gives it (Fires, Asking): a point mark or a drawn area,
+ * with the identity ODMain reads from it, if any; null for any other item, and for one whose uid fails the CoT uid
+ * grammar. Which plugins take it is [FiresRegistry.takers]'s.
+ */
+fun MapMark.fireItem(): FireItem? = if (isUid(uid)) FireRequest.target(type, how, sidc, point, closed, contact) else null
 
 // Whether the offer takes [mark], its uid and this device's role aside: a Send to… offer only an item Send to… shows,
 // and with `any` every such item; an offer otherwise only a point of an identity it takes.

@@ -77,6 +77,8 @@ internal class InboxCard(
     private val handoffs: Handoffs?,
     /** Data Sync's timeline of [feed] on the TAK [server] if known, at the item [item], once ODMain's sheets and this card close. */
     private val dataSync: (feed: String, server: String?, item: String?) -> Unit,
+    /** Next stepped to the unread item [key]: it opens as a tapped row does, so a source's post hands control back. */
+    private val opened: (key: String) -> Unit,
     /** The history row was tapped: my feed [guid]'s timeline, at the item [uid]. */
     private val history: (guid: String, uid: String) -> Unit,
 ) {
@@ -263,7 +265,7 @@ internal class InboxCard(
         render(entry, received) { fly(entry, withMe) }
     }
 
-    /** Updates the card in place, with [received] Received's rows now: its age, distance and Next; never a tap guard. */
+    /** Updates the card in place, with [received] Received's rows now: its time, distance and Next; never a tap guard. */
     fun changed(received: List<ReceivedRow>) {
         val key = key ?: return
         val parts = view ?: return
@@ -336,10 +338,23 @@ internal class InboxCard(
                 }
             }
         if (there.isEmpty()) return
-        val points = there.filter { it.isValid }.map { Point(it.latitude, it.longitude) }
-        val me = watcher.fix()?.point?.takeIf { withMe }
-        place(MapFit.withMe(points, me), MapFit.marks(points, me))
+        go(there, watcher.fix()?.point?.takeIf { withMe })
         view?.place?.let(::mark)
+    }
+
+    // The camera to [there], all its points, with [me] kept in view if given.
+    private fun go(
+        there: List<GeoPoint>,
+        me: Point?,
+    ) {
+        val points = there.filter { it.isValid }.map { Point(it.latitude, it.longitude) }
+        place(MapFit.withMe(points, me), MapFit.marks(points, me))
+    }
+
+    /** Flies the map to the mark [uid] as an item's card does, with no card: a source's post, once its row is tapped. */
+    fun flyTo(uid: String?) {
+        val there = points(uid)
+        if (there.isNotEmpty()) go(there, null)
     }
 
     // A brief mark at [place], where an item not on the map last was, in its identity's colour with its symbol: drawn
@@ -519,6 +534,7 @@ internal class InboxCard(
         if (parts.dataSync.visibility != dataSync) {
             parts.dataSync.visibility = dataSync
             shownAt = SystemClock.uptimeMillis()
+            dock.show(MapDock.Slot.ITEM, parts.card, wide = true) // taller or shorter: the dock places it again
         }
         // A removed item offers Back only.
         val left = if (entry.removed) 0 else unread(received).count { it.key != key }
@@ -672,13 +688,13 @@ internal class InboxCard(
             parts.actions.addView(chip, look.rowParams())
         }
         shownAt = SystemClock.uptimeMillis()
+        dock.show(MapDock.Slot.ITEM, parts.card, wide = true) // taller: the dock places it again
         return true
     }
 
     private fun next() {
         val next = unread(watcher.received(settings.orbat())).firstOrNull { it.key != key }?.key ?: return
-        watcher.markRead(listOf(next))
-        open(next)
+        opened(next)
     }
 
     // The exact view I had before the first jump, then the card goes.
@@ -713,7 +729,7 @@ internal class InboxCard(
         const val BY_LINES = 2 // who wrote it
         const val ROW_START_DP = 8
         const val ROW_END_DP = 12
-        const val SEPARATOR = " · "
+        const val SEPARATOR = ", "
         const val NO_BREAK = '\u00A0'
         const val DESCRIPTION_SP = 15f
         const val SIDE_PAD_DP = 12 // a caption's, so the text lines up with its DTG

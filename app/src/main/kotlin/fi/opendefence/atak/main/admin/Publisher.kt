@@ -81,13 +81,19 @@ internal class Publisher(
             LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
                 val summary =
-                    context.resources.getQuantityString(R.plurals.menu_units, units, units) + " · " +
-                        context.resources.getQuantityString(R.plurals.menu_favourite_count, favourites, favourites) + " · " +
+                    context.resources.getQuantityString(R.plurals.menu_units, units, units) + ", " +
+                        context.resources.getQuantityString(R.plurals.menu_favourite_count, favourites, favourites) + ", " +
                         context.getString(R.string.stale_after, told(context, staleAge(draft.setup.staleHours)))
                 addView(look.caption(summary))
                 if (draft.setup.firstWithFeeds(settings.inUse())) {
                     addView(
                         look.caption(context.getString(R.string.publish_feeds_first)).apply { setTextColor(Look.ACCENT) },
+                        look.rowParams(),
+                    )
+                }
+                if (draft.setup.firstWithPlugins(settings.inUse())) {
+                    addView(
+                        look.caption(context.getString(R.string.publish_plugins_first)).apply { setTextColor(Look.ACCENT) },
                         look.rowParams(),
                     )
                 }

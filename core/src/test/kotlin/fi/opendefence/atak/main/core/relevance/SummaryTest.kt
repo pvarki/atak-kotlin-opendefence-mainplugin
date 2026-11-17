@@ -17,31 +17,31 @@ class SummaryTest {
         val line = { status: LabelStatus, f: Freshness, by: String?, sentTo: List<String> ->
             Summary.of(status, f, hostile, by, by, sentTo)
         }
-        // 5 min ago · NOT SENT: mine, only on this phone.
+        // 5 min ago, NOT SENT: mine, only on this phone.
         assertEquals(
             SummaryLine(LabelStatus.NotSent, Tone.AMBER, Priority.HIGH),
             line(LabelStatus.NotSent, Freshness.FRESH, null, emptyList()),
         )
-        // 20 min ago · Sent to HQ: mine, sent to a role.
+        // 20 min ago, Sent to HQ: mine, sent to a role.
         assertEquals(SummaryLine(roles, Tone.WHITE, Priority.HIGH), line(roles, Freshness.FRESH, null, emptyList()))
-        // 1 h ago · Feed: RECON: mine, in a feed.
+        // 1 h ago, Feed: RECON: mine, in a feed.
         assertEquals(SummaryLine(feed, Tone.WHITE, Priority.HIGH), line(feed, Freshness.FRESH, null, emptyList()))
-        // 12 min ago · Local · sent to HQ by KILO-4: someone else's, sent to my role, not in a feed.
+        // 12 min ago, Local, sent to HQ by KILO-4: someone else's, sent to my role, not in a feed.
         assertEquals(
             SummaryLine(LabelStatus.Local, Tone.AMBER, Priority.HIGH, by = "KILO-4", sentTo = listOf("HQ")),
             line(LabelStatus.Local, Freshness.FRESH, "KILO-4", listOf("HQ")),
         )
-        // 3 h ago · Local · by KILO-4: someone else's, not in a feed, role unknown.
+        // 3 h ago, Local, by KILO-4: someone else's, not in a feed, role unknown.
         assertEquals(
             SummaryLine(LabelStatus.Local, Tone.AMBER, Priority.HIGH, by = "KILO-4"),
             line(LabelStatus.Local, Freshness.AGING, "KILO-4", emptyList()),
         )
-        // 40 min ago · Feed: RECON · by ALFA-2, added by CP-1: someone else's, in a feed.
+        // 40 min ago, Feed: RECON, by ALFA-2, added by CP-1: someone else's, in a feed.
         assertEquals(
             SummaryLine(feed, Tone.WHITE, Priority.HIGH, by = "ALFA-2", addedBy = "CP-1"),
             Summary.of(feed, Freshness.FRESH, hostile, "ALFA-2", "ALFA-2", addedBy = "CP-1"),
         )
-        // 2 d ago · Stale · Feed: RECON · by ALFA-2.
+        // 2 d ago, Stale, Feed: RECON, by ALFA-2.
         assertEquals(
             SummaryLine(feed, Tone.GREY, Priority.LOW, stale = true, by = "ALFA-2"),
             line(feed, Freshness.STALE, "ALFA-2", emptyList()),
@@ -128,7 +128,7 @@ class SummaryTest {
             )
             assertEquals(SummaryLine(status, Tone.WHITE, Priority.HIGH, by = "ALFA-2"), Summary.of(status, null, hostile, "ALFA-2"))
         }
-        // 2 d ago · Stale · Feed: RECON · by ALFA-2, added by CP-1.
+        // 2 d ago, Stale, Feed: RECON, by ALFA-2, added by CP-1.
         assertEquals(
             SummaryLine(feed, Tone.GREY, Priority.LOW, stale = true, by = "ALFA-2", addedBy = "CP-1"),
             Summary.of(feed, Freshness.STALE, hostile, by = "ALFA-2", addedBy = "CP-1"),
