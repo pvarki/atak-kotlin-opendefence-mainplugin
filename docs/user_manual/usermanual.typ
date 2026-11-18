@@ -295,3 +295,33 @@
     "images/m11-prefs.png",
   )
 ]
+
+#tak-slide[
+  = Messages
+
+  #table(
+    columns: (auto, 1fr),
+    stroke: none,
+    [NOT SENT], [The mark is only on this device. Tap *Send to…* on its card.],
+    [Not an MGRS coordinate], [Check the grid reference you typed.],
+    [A line needs two corners apart.], [Draw the line again with two corners that are not on top of each other.],
+    [An area needs three corners, not in a row.], [Draw the area again with at least three corners.],
+    [No elevation data here: set the limits. The area gets no fill.], [Drag *L* and *R* by hand; the firing area is
+      drawn without fill.],
+    [Data Sync is not loaded on this phone.], [Load the Data Sync plugin in ATAK's *Plugins*.],
+    [No feed you can send to. Ask your leader to add you to one.], [Ask your leader for an invite to a feed in Data
+      Sync.],
+    [Not sent: \<feed\> doesn't take it now.], [Check that you are subscribed to the feed in Data Sync, then send again.],
+    [No TAK server is connected: a role reaches only phones online now.], [Connect ATAK to the TAK server, or send
+      anyway to the devices on your network.],
+    [Nobody here holds a role you can send to.], [No one online holds an ATAK role. Send to a feed instead.],
+    [\<plugin\> is not available], [The other OpenDefence plugin is not installed or not loaded. Check ATAK's
+      *Plugins*.],
+    [No feed FIRES], [Requests need the `FIRES` feed. Subscribe to it in Data Sync, or ask your leader for an invite.],
+    [No GPS: distances are from the last known or a set position.], [Wait for a GPS fix, or set your position by
+      hand.],
+    [Offline \<time\>: new reports can't reach you.], [Reconnect to the TAK server. Reports arrive once you are online.],
+    [You are not an admin on this server], [Only admins can publish a setup.],
+    [Connect to the TAK server to publish], [Connect ATAK to the TAK server, then publish again.],
+  )
+]
