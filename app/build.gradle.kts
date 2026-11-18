@@ -297,7 +297,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     packaging { jniLibs { useLegacyPackaging = true } } // takdev's lint fails release builds without it
-    bundle { storeArchive { enable = false } } // TAK's inner signing check needs it off
+    bundle {
+        storeArchive { enable = false } // TAK's inner signing check needs it off
+        language { enableSplit = false } // values-fi always on the phone: ODMain follows the phone's language
+    }
     lint {
         warningsAsErrors = true
     }
