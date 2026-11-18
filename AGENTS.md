@@ -90,8 +90,9 @@ and when.
   and `v*` tags cannot move; a release stays a pre-release until `signed_build.yml` has checked every line's APK
   against TPP's pinned certificate, the package, the version and the line.
 - J3, the build supply chain: wrapper sha256, strict dependency verification, the sha256 pins of each ATAK line's
-  takdev (the SDK's Gradle plugin) and main.jar, osv-scanner by sha256, the APK's dependency lock, exact versions, the
-  `gradle-*` and `no-groovy-scripts` fences (pre-commit hooks in `.pre-commit-config.yaml`) and actions pinned by SHA.
+  takdev (the SDK's Gradle plugin) and main.jar (another patch release of the line builds locally with a warning),
+  osv-scanner by sha256, the APK's dependency lock, exact versions, the `gradle-*` and `no-groovy-scripts` fences
+  (pre-commit hooks in `.pre-commit-config.yaml`) and actions pinned by SHA.
 - J4, SDK licence material: the `no-binaries` and `ci-sealed` fences, the ignored `espresso/` (the SDK's test files
   that takdev applies from the project folder), and the SDKs only in the private package `ghcr.io/pvarki/atak-civ-sdk`,
   read by the preflight job (MAINTAINING.md, TPP preflight); every file here is written fresh.

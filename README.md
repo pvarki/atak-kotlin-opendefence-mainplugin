@@ -20,9 +20,9 @@ path is below; [AGENTS.md](AGENTS.md#commands) lists every command.
 - A JDK 17 to 24: Gradle 8.14 does not run on JDK 25. Android Studio's bundled JDK 21 works; CI uses Temurin 17.
 - The Android SDK with `platforms;android-36` and `build-tools;35.0.0`. AGP installs a missing one from Google, as on
   TPP's build hosts; only Maven dependencies are hash-verified.
-- The ATAK CIV (civilian) SDK from TAK.gov for each ATAK line you build: 5.6.0.18 for 5.6 and 5.8.0.7 for 5.8, both
-  built from `main` ([MAINTAINING.md](MAINTAINING.md#atak-lines)). It may not be redistributed, so it is never in
-  this repo.
+- The ATAK CIV (civilian) SDK from TAK.gov for each ATAK line you build: 5.6.0.18 for 5.6 and 5.8.0.7 for 5.8 are the
+  reviewed releases, both built from `main` ([MAINTAINING.md](MAINTAINING.md#atak-lines)). It may not be
+  redistributed, so it is never in this repo.
 - `local.properties` (gitignored), with the SDK's own development key for debug builds:
 
   ```properties
@@ -38,9 +38,11 @@ path is below; [AGENTS.md](AGENTS.md#commands) lists every command.
   `sdk.path.5.8=<5.8 SDK folder>`: takdev reads a plain `sdk.path` before anything else, so it would build every line
   against that SDK, and the build refuses that. Both SDKs ship the same development key.
 
-  A build uses one SDK folder for takdev and `main.jar`, and fails unless that folder holds the line's SDK release
-  (the line table in `app/build.gradle.kts`). With no `sdk.path` set, a checkout in an SDK's `samples/` folder uses
-  that SDK. A checkout inside another SDK or an ATAK source tree fails, because takdev would take that `main.jar`.
+  A build uses one SDK folder for takdev and `main.jar`, and fails unless that folder holds an SDK of the line. The
+  line table in `app/build.gradle.kts` names the reviewed release: another patch release of the line builds with a
+  warning that names its hashes, so check that such an SDK is TAK.gov's. With no `sdk.path` set, a checkout in an
+  SDK's `samples/` folder uses that SDK. A checkout inside another SDK or an ATAK source tree fails, because takdev
+  would take that `main.jar`.
 
   Do not copy the SDK guide's `local.properties`. Its `takrepo.*` settings switch takdev, the SDK's Gradle plugin, to
   devkit mode, TPP's build from artifacts.tak.gov ([TPP and dependency verification](#tpp-and-dependency-verification)),

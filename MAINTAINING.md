@@ -16,7 +16,8 @@ ODMain ships one APK per ATAK line (major.minor), from one source tree. TPP buil
 Every supported line builds from `main`, and every change runs the full gate on each line
 ([AGENTS.md](AGENTS.md#commands)). 5.6 is the line `gradle.properties` names, because Google Play ships it; CI sets
 `atakVersion` for each other line's TPP zip ([Release](#release)). The line table in `app/build.gradle.kts` pins each
-line's SDK release, its `main.jar` and its takdev, so no other setting differs.
+line's reviewed SDK release, its `main.jar` and its takdev, so no other setting differs. A local build against another
+patch release of the line warns and names that SDK's hashes; another line's SDK or another takdev version fails.
 
 A line joins `LINES` in `push_to_main.yml`, and so the release, only after a reviewed sweep of its main.jar into the
 deny rules ([AGENTS.md](AGENTS.md#kotlin-rules)). Both lines' sweeps are in, and 5.8's is reviewed.
