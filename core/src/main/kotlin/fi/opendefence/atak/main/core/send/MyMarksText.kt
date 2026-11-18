@@ -62,6 +62,7 @@ object MyMarksText {
             when (s) {
                 is SendState.Removed -> s.by.wire
                 is SendState.Handed -> s.provider
+                is SendState.Shared -> s.provider
                 is SendState.Sending -> if (s.batch) BATCH else ""
                 else -> ""
             }
@@ -97,6 +98,7 @@ object MyMarksText {
             is SendState.Removing -> "R"
             is SendState.Removed -> "X"
             is SendState.Handed -> "H"
+            is SendState.Shared -> "D"
         }
 
     // The mark on [line], or null unless every field is exactly what [format] writes.
@@ -136,6 +138,10 @@ object MyMarksText {
 
             "H" -> {
                 SendState.Handed(x).takeIf { noFeed && bare }
+            }
+
+            "D" -> {
+                SendState.Shared(x).takeIf { noFeed && bare }
             }
 
             "X" -> {

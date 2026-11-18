@@ -181,6 +181,7 @@ internal class Summaries(
             is LabelStatus.Roles -> context.getString(R.string.label_sent_to, Summary.roles(status.roles))
             is LabelStatus.InFeed -> feed(status.feed)
             is LabelStatus.Handed -> provider(status.provider) ?: context.getString(R.string.label_handed)
+            is LabelStatus.Shared -> context.getString(R.string.label_shared, provider(status.provider) ?: status.provider)
             LabelStatus.Local -> context.getString(R.string.label_local)
         }
 

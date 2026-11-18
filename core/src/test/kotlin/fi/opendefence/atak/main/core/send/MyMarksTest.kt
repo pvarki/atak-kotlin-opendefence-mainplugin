@@ -257,14 +257,18 @@ class MyMarksTest {
     }
 
     @Test
-    fun `a Send to row's sent is a share, so the mark and its label stay as they are`() {
-        val local = place()
-        assertFalse(sent(provider = "fi.opendefence.atak.matrix", send = true))
-        assertEquals(local, marks["odmain-1"])
-        assertEquals(LabelStatus.NotSent, marks["odmain-1"]?.labelStatus)
+    fun `a Send to row's sent shares a mark only here, and leaves one handed on or in a feed as it is`() {
+        place()
+        assertTrue(sent(provider = "fi.opendefence.atak.matrix", send = true))
+        assertEquals(SendState.Shared("fi.opendefence.atak.matrix"), state())
+        assertEquals(LabelStatus.Shared("fi.opendefence.atak.matrix"), marks["odmain-1"]?.labelStatus)
+        assertTrue(marks["odmain-1"]!!.canSendTo(obs), "still free for a feed")
         sent()
-        assertFalse(sent(provider = "fi.opendefence.atak.matrix", send = true))
+        assertTrue(sent(provider = "fi.opendefence.atak.matrix", send = true))
         assertEquals(SendState.Handed("fi.example.fires"), state(), "handed to Fires, never to ODMatrix")
+        marks.sending("odmain-1", obs, t0)
+        assertTrue(sent(provider = "fi.opendefence.atak.matrix", send = true))
+        assertEquals(SendState.Sending(obs, t0), state())
     }
 
     @Test

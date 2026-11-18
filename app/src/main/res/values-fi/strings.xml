@@ -402,6 +402,7 @@
     <string name="label_feed">Syöte: %1$s</string>
     <string name="label_in_feed">Syötteessä</string>
     <string name="label_handed">Luovutettu</string>
+    <string name="label_shared">Jaettu · %1$s</string>
     <string name="label_local">Paikallinen</string>
     <plurals name="label_sent_by">
         <item quantity="one">%2$s lähetti roolille %1$s</item>
@@ -766,6 +767,7 @@
     <string name="card_left">Poistui kartaltasi</string>
     <string name="card_left_in">Poistui kartaltasi, syötteessä %1$s se voi olla yhä</string>
     <string name="card_handed">Luovutettu ✓</string>
+    <string name="card_shared">Jaettu ✓</string>
     <plurals name="card_roles">
         <item quantity="one">→ %1$s, %2$d puhelin, ei kuittausta</item>
         <item quantity="other">→ %1$s, %2$d puhelinta, ei kuittausta</item>

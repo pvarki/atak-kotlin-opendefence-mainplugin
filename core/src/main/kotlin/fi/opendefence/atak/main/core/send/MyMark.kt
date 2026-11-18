@@ -77,6 +77,11 @@ sealed interface SendState {
     data class Handed(
         val provider: String,
     ) : SendState
+
+    /** Shared by the provider plugin [provider] from a Send to… row, as in a chat; in no feed yet. */
+    data class Shared(
+        val provider: String,
+    ) : SendState
 }
 
 /** The phones a mark went to through ATAK [roles], online at [at]: the only ones a forced delete goes to. */
@@ -123,6 +128,7 @@ data class MyMark(
         require(placedAt >= 0) { "a time" }
         require(previous == null || previous.valid) { "a valid spot" }
         require(state !is SendState.Handed || Offer.isProvider(state.provider)) { "a provider id" }
+        require(state !is SendState.Shared || Offer.isProvider(state.provider)) { "a provider id" }
     }
 
     /** The feed it went to or is going to, while it is or may be there. */
@@ -140,7 +146,7 @@ data class MyMark(
 
     /** Never tried in a feed, and still on the map. */
     internal val beforeFeed: Boolean
-        get() = state == SendState.Local || state is SendState.Handed
+        get() = state == SendState.Local || state is SendState.Handed || state is SendState.Shared
 
     /**
      * Whether Send to… may send it to [target]: any feed before it went to one, only that feed again while it is not
@@ -173,13 +179,14 @@ data class MyMark(
         get() =
             when (state) {
                 SendState.Local, is SendState.Sending, is SendState.Queued, is SendState.NotConfirmed, is SendState.Changed -> true
-                is SendState.Handed -> roles != null
+                is SendState.Handed, is SendState.Shared -> roles != null
                 else -> false
             }
 
     /**
      * What its second label line says after the age, as the card tells it: a role send before a
-     * feed names the roles; NOT SENT until TAK confirms it in a feed; then its feed, or the provider it was handed to.
+     * feed names the roles; NOT SENT until TAK confirms it in a feed; then its feed, or the provider it was handed to or
+     * shared by.
      * A mark removed is off the map, and only here if it comes back.
      */
     val labelStatus: LabelStatus
@@ -191,6 +198,7 @@ data class MyMark(
                 s is SendState.InFeed -> LabelStatus.InFeed(s.feed.name)
                 s is SendState.Removing -> LabelStatus.InFeed(s.feed.name)
                 s is SendState.Handed -> LabelStatus.Handed(s.provider)
+                s is SendState.Shared -> LabelStatus.Shared(s.provider)
                 else -> LabelStatus.NotSent
             }
         }

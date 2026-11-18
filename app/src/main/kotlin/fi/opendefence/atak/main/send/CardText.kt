@@ -62,6 +62,7 @@ internal class CardText(
             is SendState.Removing -> removing(s, overdue)
             is SendState.Removed -> Line(removed(s), false)
             is SendState.Handed -> Line(text(R.string.card_handed), false)
+            is SendState.Shared -> Line(text(R.string.card_shared), false)
         }
 
     private fun inFeed(s: SendState.InFeed): String =

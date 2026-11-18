@@ -22,6 +22,11 @@ sealed interface LabelStatus {
         val provider: String,
     ) : LabelStatus
 
+    /** Mine, shared by the provider plugin [provider] from a Send to… row, as in a chat: in no feed yet. */
+    data class Shared(
+        val provider: String,
+    ) : LabelStatus
+
     /** Someone else's, not known to be in a feed: it came straight to this phone, to be checked and shared on. */
     data object Local : LabelStatus
 }

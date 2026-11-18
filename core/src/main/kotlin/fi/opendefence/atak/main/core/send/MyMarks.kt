@@ -118,13 +118,15 @@ class MyMarks(
 
     /**
      * The provider reported `sent` on [call], its key checked: a HAND TO call hands the mark on, and in a feed it stays
-     * as it is. A Send to… row's call, e.g. To Element, only shared it, so the mark and its label stay as they are.
-     * False then, and once it is removed.
+     * as it is. A Send to… row's call, e.g. To Element, shared it: a mark only here says so, one handed on or in a feed
+     * stays as it is. False once it is removed.
      */
     fun handed(call: Call): Boolean {
-        val mark = marks[call.uid]?.takeIf { it.canHandOff && !call.send && Offer.isProvider(call.provider) } ?: return false
-        if (mark.state == SendState.Local || mark.state is SendState.Handed) {
-            put(mark.copy(state = SendState.Handed(call.provider)))
+        val mark = marks[call.uid]?.takeIf { it.canHandOff && Offer.isProvider(call.provider) } ?: return false
+        val shared = mark.state == SendState.Local || mark.state is SendState.Shared
+        when {
+            call.send && shared -> put(mark.copy(state = SendState.Shared(call.provider)))
+            !call.send && (shared || mark.state is SendState.Handed) -> put(mark.copy(state = SendState.Handed(call.provider)))
         }
         return true
     }
@@ -316,7 +318,7 @@ class MyMarks(
         private fun rank(mark: MyMark): Int =
             when (mark.state) {
                 is SendState.Removed -> 0
-                is SendState.InFeed, is SendState.Handed -> 1
+                is SendState.InFeed, is SendState.Handed, is SendState.Shared -> 1
                 else -> 2
             }
     }
