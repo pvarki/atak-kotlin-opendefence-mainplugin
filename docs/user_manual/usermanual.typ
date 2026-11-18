@@ -153,7 +153,8 @@
     [
       A card shows the mark you placed: *Undo*, *Edit* and *Send to…*. *Undo* removes it, and *Put back* brings it
       back. *Edit* changes it; tap *Save*. A mark you have not sent says *NOT SENT* in yellow on the card, and on the
-      map for points and plain areas. The diamond on a mark's radial menu opens its card again, and the trash can
+      map for points and plain areas. A mark shared to another plugin, such as a chat, says *Shared ✓* on the card
+      and "Shared · ODMatrix" on the map; *Send to…* still offers the feeds. The diamond on a mark's radial menu opens its card again, and the trash can
       removes it.
 
       == Send to…
@@ -243,8 +244,7 @@
   #with-shots(
     [
       Pick your own unit once: tap *Set your unit to watch its area* in the Inbox, or *My unit* in the settings. Your
-      unit sets which area the Inbox watches and which feeds you should follow. Once picked, it can be changed but not
-      cleared.
+      unit sets which area the Inbox watches and which feeds you should follow. *No unit* clears it.
 
       When a feed your unit should follow is not subscribed, the Inbox and OD Main's menu say so; tap that line to open
       *Feeds*, then subscribe in ATAK's Data Sync. If a feed needs an invite, ask your leader. OD Main never
@@ -284,19 +284,21 @@
 
   #with-shots(
     [
-      Open ATAK's *Settings → Tool Preferences → Specific Tool Preferences → OD Main Preferences*:
+      Open ATAK's *Settings → Tool Preferences → Specific Tool Preferences → OD Main Preferences*, or
+      *OpenDefence Main* in ATAK's menu (Tools). Both set the same things on this device:
 
       #table(
         columns: (auto, 1fr),
         stroke: none,
-        [*My unit*], [Your unit in the ORBAT.],
+        [*My unit*], [Your unit in the ORBAT, or *No unit*.],
         [*Wash out the map*], [Off, or lays 25, 50 or 75 % white over the map so marks stand out on busy imagery.],
-        [*Enemy near me*], [What the Inbox counts as near: 1 km or 10 km.],
+        [*Enemy near me*], [What the Inbox counts as near: 1 km, 10 km or *Own distance…*, 1 to 50 km.],
         [*Timeline history*], [How far back Timelines reach: 24 hours, 3 days or 7 days.],
         [*User manual*], [Opens this guide.],
       )
-      *OpenDefence Main* in ATAK's menu (Tools) sets *Wash out the map*, *Timeline history* and *Enemy near me*,
-      where *…* also takes a distance of your own, 1 to 50 km.
+      The settings page also has a read-only *Operation* section: the settings other OpenDefence plugins on this device
+      take for the whole operation, such as OD UAVOps' drone quotas, with the value in the setup in use or the
+      plugin's default. For an admin, *Edit for the operation…* opens the admin section (Admin).
     ],
     "images/m11-prefs.png",
   )
