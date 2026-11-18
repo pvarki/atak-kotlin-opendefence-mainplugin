@@ -14,3 +14,4 @@ mermaid:
 aux_links:
   docs.opendefence.fi: https://docs.opendefence.fi
 footer_content: "Unreleased: API version 1 may still change."
+exclude: [user_manual] # the user manual's Typst sources, not developer docs
