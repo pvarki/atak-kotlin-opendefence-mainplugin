@@ -131,14 +131,14 @@ until it names who reviewed it and when.
 - Code in ATAK's process never bundles a library ATAK ships; declare it compileOnly. A module that runs in the
   plugin's own process is the one exception, and it needs an allowlist that a maintainer with admin rights on the
   repository approves.
-- takdev 3.5.3 (the 5.6 line) blocks Gradle 9 and AGP 9, and the configuration cache. Gradle stays on 8.14.x
-  patches, which run on JDK 17 to 24 only: JDK 25 fails with a bare version number.
+- takdev blocks Gradle 9 and AGP 9, and the configuration cache. Gradle stays on 8.14.x patches, which run on JDK 17
+  to 24 only: JDK 25 fails with a bare version number.
 - Gradle never verifies `files()`, `fileTree()` or `apply(from)`; the fences refuse them, apart from takdev's
   hash-checked jar.
 - `gradlew` and `gradle/wrapper/gradle-wrapper.jar` are Gradle's, under Apache-2.0: keep the licence header in
   `gradlew`; the jar carries its own copy of the licence.
-- takdev 3.6.0 (the 5.8 line) adds `installRequiredNdk`, which starts the Android SDK's sdkmanager on CI; the build
-  turns it off. ODMain has no native code.
+- takdev 3.6.0, which every line's SDK ships, adds `installRequiredNdk`, which starts the Android SDK's sdkmanager on
+  CI; the build turns it off. ODMain has no native code.
 - Use `object :`, never SAM lambdas, in ATAK callbacks. Never add `proguard-android-optimize.txt`.
 - Never use `android.R.style.Theme_Holo` in code: it is deprecated and fails the build. Use `R.style.PluginTheme`.
 - The plugin description is one line. Versions come from `gradle.properties`, never takdev's git-based ones,

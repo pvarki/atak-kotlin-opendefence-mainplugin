@@ -187,7 +187,7 @@ if (devKit) {
     }
 }
 apply(plugin = "atak-takdev-plugin")
-// takdev 3.6.0 (the ATAK 5.8 line) runs installRequiredNdk before every build: on CI, for a build file that names an
+// takdev 3.6.0 (every ATAK line) runs installRequiredNdk before every build: on CI, for a build file that names an
 // ndkVersion, it starts the Android SDK's sdkmanager, which downloads outside dependency verification. ODMain has no
 // native code.
 tasks.matching { it.name == "installRequiredNdk" }.configureEach { enabled = false }
