@@ -1,6 +1,7 @@
 package fi.opendefence.atak.main.send
 
 import android.content.Context
+import fi.opendefence.atak.main.PhoneLanguage
 import fi.opendefence.atak.main.R
 import fi.opendefence.atak.main.core.relevance.LabelStatus
 import fi.opendefence.atak.main.core.send.MyMark
@@ -111,7 +112,7 @@ internal fun clock(epochMs: Long): String =
  */
 internal fun wordsLocale(context: Context): Locale {
     val language = if (context.resources.getBoolean(R.bool.labels_in_finnish)) "fi" else "en"
-    val phone = Locale.getDefault()
+    val phone = PhoneLanguage.locale(context) // ATAK's process says en_US
     return if (phone.language == language) phone else Locale.forLanguageTag(language)
 }
 

@@ -74,8 +74,8 @@ class MainPlugin(
     services: IServiceController,
 ) : IPlugin {
     private val context: Context =
-        requireNotNull(services.getService(PluginContextProvider::class.java))
-            .pluginContext
+        PhoneLanguage
+            .of(requireNotNull(services.getService(PluginContextProvider::class.java)).pluginContext)
             .apply { setTheme(R.style.PluginTheme) }
     private val ui: IHostUIService? = services.getService(IHostUIService::class.java)
     private val log = PluginLog(TAG)
