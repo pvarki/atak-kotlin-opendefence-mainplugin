@@ -534,6 +534,10 @@
     <string name="prefs_manual">User manual</string>
     <string name="prefs_manual_summary">Open the OD Main user manual</string>
     <string name="prefs_manual_missing">Not in this build: TAK.gov builds carry the manual</string>
+    <string name="prefs_operation">Operation</string>
+    <string name="prefs_operation_default">%1$s (the plugin default)</string>
+    <string name="prefs_operation_edit">Edit for the operation…</string>
+    <string name="prefs_operation_edit_summary">Opens the admin section of OD Main</string>
     <string name="unit_none">No unit</string>
     <string name="near_own_row">Own distance…</string>
     <string name="near_own_segment">Own…</string>

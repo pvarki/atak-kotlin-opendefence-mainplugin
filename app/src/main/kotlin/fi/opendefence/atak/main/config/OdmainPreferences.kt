@@ -8,6 +8,7 @@ import android.widget.EditText
 import android.widget.Toast
 import com.atakmap.android.preference.PluginPreferenceFragment
 import fi.opendefence.atak.main.R
+import fi.opendefence.atak.main.core.handoff.SettingOffer
 import fi.opendefence.atak.main.core.inbox.InboxPrefs
 import fi.opendefence.atak.main.core.inbox.TimelineHistory
 import fi.opendefence.atak.main.marker.MapDimmer
@@ -21,11 +22,18 @@ internal class PreferenceHooks(
     val dimmer: MapDimmer,
     /** Enemy near me changed: the Inbox measures again. */
     val radiusChanged: () -> Unit,
+    /** The settings the family plugins on this phone offer for the whole operation. */
+    val offered: () -> List<SettingOffer>,
+    /** Whether the TAK server last said this user is an admin. */
+    val isAdmin: () -> Boolean,
+    /** Opens ODMain's menu over the map, where an admin sets the operation's settings. */
+    val openMenu: () -> Unit,
 )
 
 /**
  * ODMain's page in ATAK's Settings > Tool Preferences: this phone's own settings, the same ones ODMain's menu sets (My
- * unit, the map's wash-out, Enemy near me and Timeline history), and the user manual. No field persists itself: each
+ * unit, the map's wash-out, Enemy near me and Timeline history), the family plugins' operation settings as published,
+ * and the user manual. No field persists itself: each
  * change goes through [Settings], so the page and the menu always agree, and each row shows what is in use when the page
  * opens. Android recreates a fragment through its no-argument constructor, so the running plugin is held weakly
  * ([remember]); with ODMain stopped the rows are off.
@@ -43,6 +51,7 @@ class OdmainPreferences : PluginPreferenceFragment(context(), R.xml.odmain_prefe
             bindNear(hooks)
             bindHistory(hooks)
         }
+        bindOperation(hooks)
         bindManual()
     }
 
@@ -155,6 +164,50 @@ class OdmainPreferences : PluginPreferenceFragment(context(), R.xml.odmain_prefe
     }
 
     /**
+     * The family plugins' settings for the whole operation, read only: each one's value in the setup in use, or its
+     * plugin's default while none is published. An admin sets them in ODMain's menu, which the last row opens over the
+     * map. Without ODMain running or a setting offered, the section is left out.
+     */
+    @Suppress("DEPRECATION") // as onCreate
+    private fun bindOperation(hooks: PreferenceHooks?) {
+        val section = findPreference(OPERATION) as? android.preference.PreferenceCategory ?: return
+        val host = activity ?: return
+        val offers = hooks?.offered().orEmpty()
+        if (hooks == null || offers.isEmpty()) {
+            preferenceScreen.removePreference(section)
+            return
+        }
+        val c = context()
+        val plugins = hooks.settings.inUse().plugins
+        for (offer in offers) {
+            val value = plugins.value(offer.provider, offer.setting)
+            val label = offer.options.firstOrNull { it.value == value }?.label ?: value
+            section.addPreference(
+                android.preference.Preference(host).apply {
+                    title = offer.label
+                    summary = label ?: c.getString(R.string.prefs_operation_default, offer.options[offer.first].label)
+                    isSelectable = false
+                    isPersistent = false
+                },
+            )
+        }
+        if (!hooks.isAdmin()) return
+        section.addPreference(
+            android.preference.Preference(host).apply {
+                title = c.getString(R.string.prefs_operation_edit)
+                summary = c.getString(R.string.prefs_operation_edit_summary)
+                isPersistent = false
+                onPreferenceClickListener =
+                    android.preference.Preference.OnPreferenceClickListener {
+                        hooks.openMenu()
+                        host.finish()
+                        true
+                    }
+            },
+        )
+    }
+
+    /**
      * The user manual row ([UserManual]). Only TPP builds carry the PDF, so elsewhere the row says it is not in this
      * build.
      */
@@ -186,6 +239,7 @@ class OdmainPreferences : PluginPreferenceFragment(context(), R.xml.odmain_prefe
         private const val NEAR = "odmain_pref_near"
         private const val HISTORY = "odmain_pref_history"
         private const val MANUAL = "odmain_pref_manual"
+        private const val OPERATION = "odmain_pref_operation"
         private const val NO_UNIT = "" // the No unit row's value
         private const val OWN = "own" // Enemy near me's last row: type a distance
         private val DIM_LEVELS = listOf(0, 25, 50, 75)

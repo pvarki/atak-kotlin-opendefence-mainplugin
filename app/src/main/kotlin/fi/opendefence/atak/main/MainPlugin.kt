@@ -249,7 +249,16 @@ class MainPlugin(
                 ui?.addToolbarItem(it.toolbarItem)
             }
         sync.start()
-        val hooks = PreferenceHooks(context, settings, dimmer) { watcher?.refresh() }.also { preferenceHooks = it }
+        val hooks =
+            PreferenceHooks(
+                context,
+                settings,
+                dimmer,
+                radiusChanged = { watcher?.refresh() },
+                offered = { offered.offers },
+                isAdmin = admin::isAdmin,
+                openMenu = { menu?.open() },
+            ).also { preferenceHooks = it }
         OdmainPreferences.remember(hooks)
         ToolsPreferenceFragment.register(
             ToolsPreferenceFragment.ToolPreference(

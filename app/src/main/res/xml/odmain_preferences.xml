@@ -20,6 +20,10 @@
             android:persistent="false"
             android:title="@string/menu_timeline" />
     </PreferenceCategory>
+    <!-- Rows added by OdmainPreferences: the family plugins' settings for the whole operation, read only. -->
+    <PreferenceCategory
+        android:key="odmain_pref_operation"
+        android:title="@string/prefs_operation" />
     <PreferenceCategory android:title="@string/prefs_help">
         <Preference
             android:key="odmain_pref_manual"
