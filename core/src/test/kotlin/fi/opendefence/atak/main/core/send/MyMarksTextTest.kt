@@ -26,6 +26,7 @@ class MyMarksTextTest {
             SendState.Removed(RemovedBy.ME),
             SendState.Removed(RemovedBy.FEED, obs),
             SendState.Handed("fi.example.fires"),
+            SendState.Shared("fi.opendefence.atak.matrix"),
         )
 
     private fun marks(list: List<MyMark>) = MyMarks().also { m -> list.forEach { m.restore(it) } }

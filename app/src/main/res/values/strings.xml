@@ -405,6 +405,7 @@
     <string name="label_feed">Feed: %1$s</string>
     <string name="label_in_feed">In a feed</string>
     <string name="label_handed">Handed on</string>
+    <string name="label_shared">Shared · %1$s</string>
     <string name="label_local">Local</string>
     <plurals name="label_sent_by">
         <item quantity="one">sent to %1$s by %2$s</item>
@@ -829,6 +830,7 @@
     <string name="card_left">Left your map</string>
     <string name="card_left_in">Left your map, %1$s may still have it</string>
     <string name="card_handed">Handed on ✓</string>
+    <string name="card_shared">Shared ✓</string>
     <plurals name="card_roles">
         <item quantity="one">→ %1$s, %2$d phone, no receipt</item>
         <item quantity="other">→ %1$s, %2$d phones, no receipt</item>
