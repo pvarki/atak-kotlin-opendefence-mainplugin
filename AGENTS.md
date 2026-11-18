@@ -35,9 +35,9 @@ small.
   `./gradlew --write-verification-metadata sha256 --rerun-tasks -PsdkFree=true check`, then each line's full gate
   the same way with `--write-locks` added: the APK's lock refuses a library it does not list, so the lock is written
   in that run, or the run stops there with the metadata half written (`--write-locks` also writes a root
-  `settings-gradle.lockfile`, which git ignores). Add the other OS's `aapt2-<version>-{linux,osx}.jar` sha256 by
-  hand, after checking its sha1 against Google Maven's. Review the diff, and `app/gradle.lockfile`: it is what the
-  APK ships, and the vulnerability scan reads it.
+  `settings-gradle.lockfile`, which git ignores). Add the other OSes' `aapt2-<version>-{linux,osx,windows}.jar`
+  sha256 by hand, after checking its sha1 against Google Maven's. Review the diff, and `app/gradle.lockfile`: it is
+  what the APK ships, and the vulnerability scan reads it.
 - TPP (TAK.gov's Third-Party Pipeline) zips: CI attaches `OpenDefenceMain-<version>-atak<line>.zip` per ATAK line and
   an SBOM to each release (`gradle/atak-lines.txt`), under the root folder `OpenDefenceMain/` that names the
   signed APK. TPP builds the line that the zip's `gradle.properties` names. The release stays a pre-release until
