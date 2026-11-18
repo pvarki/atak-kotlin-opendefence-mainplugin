@@ -61,15 +61,30 @@ The APK checks need the Android SDK's `cmdline-tools;latest` (apkanalyzer).
    `OpenDefenceMain-<version>-sbom.cdx.json`, a CycloneDX list of the libraries the APK ships (`app/gradle.lockfile`),
    and marks the release a pre-release: it has no signed APK yet. If the run warns that the version was already
    released, stop: the tag was not made by CI. The push that creates `main` is never released.
-3. A maintainer with a TAK.gov account downloads each zip from the `v<version>` release and submits it to the
-   Third-Party Pipeline, which builds it in devkit mode ([AGENTS.md](AGENTS.md#gotchas)) and signs it. TPP names the
-   APK after the root folder. It returns `app-civ-release-unsigned.apk`, signed despite its name (signer
+3. A maintainer with a TAK.gov account downloads each zip from the `v<version>` release and adds the user manual to
+   it with `tpp-manual` from python-atak-tpp-preflight (0.4.0 or later):
+
+   ```sh
+   uv run tpp-manual --sdk <newest line's SDK folder> OpenDefenceMain-<version>-atak*.zip
+   ```
+
+   It builds the PDF from each zip's own `docs/user_manual/` with the SDK's manual template, which may not be
+   redistributed, and adds it as `app/src/main/assets/usermanual.pdf`; the submitted zips differ from the release's
+   by that one file ([docs/user_manual/README.md](docs/user_manual/README.md)). Before submitting, `tpp-check` (0.5.0
+   or later) on the checkout lists any POM trust line TPP would miss and the lines its Fortify scan reports as
+   passwords.
+
+   The maintainer then submits each zip to the Third-Party Pipeline, which builds it in devkit mode
+   ([AGENTS.md](AGENTS.md#gotchas)) and signs it. TPP names the APK after the root folder. It returns
+   `app-civ-release-unsigned.apk`, signed despite its name (signer
    `CN=TAK Product Center ATAK Untrusted Plugin Release, OU=Product Center, O=TAK`, certificate SHA-256
    `f24a38057275fcecf67be975ab803d12f75dc23581bef69cba9eb03a15bb8c17`), with `app-civ-release.aab` and
    `civRelease-app-mapping.txt`.
-4. Attach each line's APK to the same release as `OpenDefenceMain-<version>-atak<line>.apk`, then run the Signed build
-   workflow for the tag. `tpp-upload` (python-atak-tpp-preflight) does both from TPP's downloads, naming each APK from
-   its manifest. By hand:
+
+4. `tpp-result` (0.5.0 or later) reads TPP's downloads: each line's build, the APK's signer, Fortify's findings and
+   dependency-check's CVEs. Attach each line's APK to the same release as `OpenDefenceMain-<version>-atak<line>.apk`,
+   then run the Signed build workflow for the tag. `tpp-upload` (python-atak-tpp-preflight) does both from TPP's
+   downloads, naming each APK from its manifest. By hand:
 
    ```sh
    gh release upload v<version> OpenDefenceMain-<version>-atak*.apk
