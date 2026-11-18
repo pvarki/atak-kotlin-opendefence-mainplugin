@@ -164,7 +164,7 @@
       - a Data Sync feed;
       - your unit's usual target, set by your admin;
       - an ATAK role, such as HQ or Medic;
-      - another OpenDefence plugin, such as OD Matrix (*Chat… · ODMatrix*).
+      - another OpenDefence plugin, such as OD Matrix (*Chat…, ODMatrix*).
 
       Beside *Send to…* the card also offers one tap to your unit's usual target, such as *→ HQ*, or, where your admin
       set none, to where your last mark of that side went. While a send is on its way the card says "sending…"; if
