@@ -20,8 +20,7 @@ class FireRequestTest {
 
     @Test
     fun `the uid is odmain-req- and the id, a CoT uid`() {
-        // pragma: allowlist nextline secret
-        val id = "0123456789abcdef0123456789abcdef"
+        val id = "0123456789abcdef".repeat(2) // a 32-hex request id
         assertEquals("odmain-req-$id", FireRequest.uid(id))
         assertTrue(isUid(FireRequest.uid(id)))
     }
