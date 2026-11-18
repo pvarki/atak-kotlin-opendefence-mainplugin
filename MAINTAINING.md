@@ -103,7 +103,7 @@ The APK checks need the Android SDK's `cmdline-tools;latest` (apkanalyzer).
    (`apkanalyzer dex packages --defined-only`).
 
 Debug builds carry the SDK development key and load only in developer ATAK. Never put one on an operational
-device.
+device. TPP's signed APKs load only in Play or TAK.gov ATAK, so test a release there.
 
 ## Vulnerabilities
 

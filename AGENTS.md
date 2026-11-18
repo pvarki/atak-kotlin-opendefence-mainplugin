@@ -169,6 +169,8 @@ until it names who reviewed it and when.
 - A Dependabot PR needs a version-bump commit before it can merge.
 - Logging: logcat through JUL (`PluginLog` in `:core`), with the AUDIT level for security events.
   Never log keys, credentials, positions or message content.
+- What ATAK and TPP do unexpectedly at run time (preference dialogs, Clear Content, signers, class loading) is in
+  [ATAK-NOTES.md](ATAK-NOTES.md); add to it what a plugin learns.
 - Prettier formats Markdown tables to their widest cell, so one long row re-pads the whole table and prek fails on
   the reformat. Keep table cells short, or run `prek run --all-files` and commit what it writes.
 - Deliberate deviations from the pvarki standards: no Dockerfile (the ATAK SDK cannot go in an image; the

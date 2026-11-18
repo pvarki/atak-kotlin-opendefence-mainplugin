@@ -9,6 +9,8 @@ here: [Overview](docs/00-overview.md), which the developer docs open with.
 - [Features](docs/01-features.md): what ODMain does, and what is planned.
 - [Integration guide](docs/02-integration-guide.md): add your plugin to Send to… in five steps.
 - [API reference](docs/03-api-reference.md): every message and extra of the in-ATAK API, version 1.
+- [ATAK-NOTES.md](ATAK-NOTES.md) lists what ATAK and TAK.gov's Third-Party Pipeline do that a plugin has to work
+  around.
 
 ## Build and run
 
@@ -68,7 +70,7 @@ adb install -r app/build/outputs/apk/civ/debug/app-civ-debug.apk
 
 Debug builds carry the SDK's development key and load only in developer ATAK: put them on test devices only, never
 on an operational one. Release builds are unsigned; TAK.gov's Third-Party Pipeline (TPP) builds and signs them
-([MAINTAINING.md](MAINTAINING.md)).
+([MAINTAINING.md](MAINTAINING.md)). TPP's signed APKs load only in Play or TAK.gov ATAK, so test a release there.
 
 ### TPP and dependency verification
 
