@@ -142,7 +142,7 @@ internal class ConfigMenu(
     }
 
     // The pane where the admin left it, or on the menu; the admin check and the setup are asked again each time.
-    private fun open() {
+    fun open() {
         drawMode.stop()
         pen.stop()
         discover(handoffs.registry) // heals a family plugin's offer missed earlier

@@ -522,6 +522,10 @@
     <string name="prefs_manual">Käyttöohje</string>
     <string name="prefs_manual_summary">Avaa OD Mainin käyttöohje (englanniksi)</string>
     <string name="prefs_manual_missing">Ei tässä versiossa: TAK.gov-versioissa ohje on mukana</string>
+    <string name="prefs_operation">Operaatio</string>
+    <string name="prefs_operation_default">%1$s (pluginin oletus)</string>
+    <string name="prefs_operation_edit">Muokkaa operaatiolle…</string>
+    <string name="prefs_operation_edit_summary">Avaa OD Mainin admin-osion</string>
     <string name="unit_none">Ei yksikköä</string>
     <string name="near_own_row">Oma etäisyys…</string>
     <string name="near_own_segment">Oma…</string>

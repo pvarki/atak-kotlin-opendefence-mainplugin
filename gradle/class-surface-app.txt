@@ -1,6 +1,7 @@
 android/animation/ValueAnimator
 android/animation/ValueAnimator.areAnimatorsEnabled
 android/app/Activity
+android/app/Activity.finish
 android/app/AlertDialog
 android/app/AlertDialog$Builder
 android/app/AlertDialog$Builder.<init>
@@ -212,9 +213,17 @@ android/preference/ListPreference.setValue
 android/preference/Preference
 android/preference/Preference$OnPreferenceChangeListener
 android/preference/Preference$OnPreferenceClickListener
+android/preference/Preference.<init>
 android/preference/Preference.setEnabled
 android/preference/Preference.setOnPreferenceClickListener
+android/preference/Preference.setPersistent
+android/preference/Preference.setSelectable
 android/preference/Preference.setSummary
+android/preference/Preference.setTitle
+android/preference/PreferenceCategory
+android/preference/PreferenceCategory.addPreference
+android/preference/PreferenceScreen
+android/preference/PreferenceScreen.removePreference
 android/provider/Settings
 android/provider/Settings$Global
 android/provider/Settings$Global.getInt
