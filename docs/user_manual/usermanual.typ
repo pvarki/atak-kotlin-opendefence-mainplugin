@@ -41,7 +41,7 @@
       - *Inbox* shows what arrived: new arrivals first, then the enemy near you.
       - *Request* asks another OpenDefence plugin, such as OD UAVOps, to act on a mark.
 
-      Every mark is standard CoT, and every APP-6D symbol carries its code, so plain ATAK, WinTAK and iTAK users,
+      Every mark is standard Cursor on Target (CoT), and every APP-6D symbol carries its code, so plain ATAK, WinTAK and iTAK users,
       allies included, see it without OD Main. A few items with no APP-6D graphic, such as a patrol line, show as plain
       lines.
 
@@ -82,7 +82,7 @@
   #with-shots(
     [
       Tap the symbol to pick another. For a contact you get the favourite types your admin set for that side, then
-      the ones this device placed lately, and a search over every point symbol ATAK knows. For *Friendly* you pick a
+      the ones this device placed recently, and a search over every point symbol ATAK knows. For *Friendly* you pick a
       unit from your ORBAT. Each ORBAT unit has one mark: placing it again moves it.
 
       *Modifiers* adds what is seen of it, such as armoured, wheeled or tracked, and, except on *Unknown*, an HQ, a
@@ -90,8 +90,8 @@
 
       == On Its Side
 
-      With the phone on its side the popup keeps every control at full size in two columns, the side slider and
-      *Cancel*, *MGRS* and *Place* in its top row; *MGRS* only for a point.
+      With the device on its side, the popup shows every control at full size in two columns. The top row holds the
+      side slider, *Cancel*, *MGRS* (for a point only) and *Place*.
     ],
     "images/m3-symbols.png",
   )
@@ -105,7 +105,7 @@
       Mark a drone by what you see and hear, not by its model. Pick *UAV* from the symbols, then:
 
       - *Equipment* sets the airframe. *Multirotor* and *VTOL wing* make it a vertical-takeoff UAV; *Wing / electric*
-        and *Wing / combustion* a winged UAV, with the engine you heard written beside it.
+        and *Wing / combustion* a winged UAV, and the engine you heard is written beside the symbol.
       - *Modifiers* sets what it carries or does: *Reconnaissance* for a camera, *Attack* for a strike or FPV drone,
         *Drops bombs*, *Jammer*, *Relay* or *Cargo*, and its reach: *Close*, *Short*, *Medium* or *Long range*.
       - *Size* sets how many, which shows before the name, such as `3× FPV`.
@@ -132,10 +132,9 @@
       + Lift your finger and tap *Done*.
 
       A fighting, firing or anti-tank position asks for its firing area next, unless you turned *Firing area* off: drag
-      *L* and *R* to the limits of fire, then *Done*, or *Skip*. On your own side a fighting position then asks for its
+      *L* and *R* to the limits of fire, then tap *Done*, or tap *Skip*. On your own side a fighting position then asks for its
       *Y-point*, where the unit gathers. A *Code-name point* (PP) marks a place you
-      call by its code name on the radio. The
-      enemy's positions, obstacles and movement are drawn in the enemy's colour. Without a name, a direction of
+      call by its code name on the radio. The enemy's positions, obstacles and movement are drawn in the enemy's colour. Without a name, a direction of
       attack is labelled HS (Finnish for direction of attack) and a main supply route MSR; on your own side your
       unit's label follows, such as HS 1J.
     ],
@@ -209,8 +208,8 @@
 
       == Alerts
 
-      A banner shows new arrivals, and a close enemy makes the phone buzz. *Alerts* sets each kind of arrival to
-      *Buzz*, *Banner* or *List only*. *No buzz…* keeps OD Main still for 1, 4 or 8 hours; the badge and banners still show.
+      A banner shows new arrivals, and a close enemy makes the device vibrate. *Alerts* sets each kind of arrival to
+      *Buzz*, *Banner* or *List only*. *No buzz…* keeps OD Main silent for 1, 4 or 8 hours; the badge and banners still show.
     ],
     "images/m8-inbox.png",
   )
@@ -227,7 +226,7 @@
       Pinch, or tap *−* and *+*, to zoom. *Close and go to* flies the map to the item. A change that arrives while
       Timelines are open shows *Update*.
 
-      How far back Timelines reach is set in the settings: 24 hours, 3 days or 7 days.
+      How far back Timelines reach is set with *Timeline history* in Settings: 24 hours, 3 days or 7 days.
     ],
     "images/m9-timelines.png",
   )
@@ -241,7 +240,7 @@
       Pick your own unit once: tap *Set your unit to watch its area* in the Inbox, or *My unit* in the settings. Your
       unit sets which area the Inbox watches and which feeds you should follow.
 
-      When a feed your unit should follow is not subscribed, the Inbox and the menu say so; tap that line to open
+      When a feed your unit should follow is not subscribed, the Inbox and OD Main's menu say so; tap that line to open
       *Feeds*, then subscribe in ATAK's Data Sync. If a feed needs an invite, ask your leader. OD Main never
       subscribes for you. The built-in setup is a Finnish rifle company; your admin's ORBAT replaces it.
 
@@ -258,9 +257,9 @@
 
   An admin sets up the operation and publishes it to the TAK server: the ORBAT, up to 500 units; the favourite
   symbols, up to 12 for each side; each unit's usual targets; the feeds each unit follows; and when a contact turns stale.
-  Other plugins' settings, such as OD UAVOps' drone quotas, show here too, to an admin whose phone runs that plugin.
-  Every phone fetches the setup shortly after start, when OD Main's menu opens, and when Markers opens if the
-  last fetch is older than 15 minutes. Until a setup is published, phones use the built-in one.
+  Other plugins' settings, such as OD UAVOps' drone quotas, show here too, to an admin whose device runs that plugin.
+  Every device fetches the setup shortly after start, when OD Main's menu opens, and when Markers opens, if the
+  last fetch is more than 15 minutes old. Until a setup is published, devices use the built-in one.
 ]
 
 #tak-slide[
@@ -270,8 +269,8 @@
   their buttons on the thumb bar, their rows in *Send to…* and, for OD UAVOps, *Request* on a mark's radial menu. A tap hands the item over as you saw it; everything
   after that is the other plugin's own screen.
 
-  Each plugin also works alone: without OD Main they keep their own buttons, and OD Main works with none of them
-  installed.
+  OD Matrix and OD Voice also work alone, with their own buttons; OD UAVOps needs OD Main. OD Main works with none
+  of them installed.
 ]
 
 #tak-slide[
