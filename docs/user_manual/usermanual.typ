@@ -131,7 +131,7 @@
       + Tap *Position*, *Route* or *Area*, tap the symbol to pick the item in the sheet, then tap *Place*.
       + For a point, tap the map. For a line or an area, draw it with one finger or corner by corner; a fighting
         position is drawn as its front line.
-      + Lift your finger and tap *Done*. *Undo* takes back the last corner, *Cancel* drops the drawing.
+      + Lift your finger and tap *Done*. *Undo* takes back the last corner; *Cancel* drops the drawing.
 
       A fighting, firing or anti-tank position asks for its firing area next, unless you turned *Firing area* off: drag
       *L* and *R* to the limits of fire and *Range* to how far it reaches; *Flip* turns it to the other side and *No
@@ -153,7 +153,7 @@
     [
       A card shows the mark you placed: *Undo*, *Edit* and *Send to…*. *Undo* removes it, and *Put back* brings it
       back. *Edit* changes it; tap *Save*. A mark you have not sent says *NOT SENT* in yellow on the card, and on the
-      map for points and plain areas. A mark shared to another plugin, such as a chat, says *Shared ✓* on the card
+      map for points and plain areas. A mark shared to another plugin, such as a chat in OD Matrix, says *Shared ✓* on the card
       and "Shared · ODMatrix" on the map; *Send to…* still offers the feeds. The diamond on a mark's radial menu opens its card again, and the trash can
       removes it.
 
@@ -186,8 +186,8 @@
       + Tap the mark, then the crosshair button.
       + If more than one plugin takes it, pick the plugin on the switch at the top. With one, its name heads the
         sheet (here *Drones*).
-      + Fill in what the plugin asks, such as *Ask for*, *Priority* and *To*, and tap *Send*. If you hold a quota,
-        the sheet shows how many requests you have left today.
+      + Fill in what the plugin asks, such as *Ask for*, *Priority* and *To*, and tap *Send*. The sheet shows
+        your quota: the requests you have left today, or "You hold no quota".
 
       The request goes to the `FIRES` feed, where the plugin reads it. Without that feed the sheet says "No feed FIRES" and
       *Send* is greyed out. A mark or area you placed goes to `FIRES` with the request. How the request is going shows under *Sent*
@@ -267,7 +267,7 @@
   An admin sets up the operation and publishes it to the TAK server: the ORBAT, up to 500 units; the favourite
   symbols, up to 12 for each side; each unit's usual targets; the feeds each unit follows; and when a contact turns stale.
   Other plugins' settings, such as OD UAVOps' drone quotas, show here too, to an admin whose device runs that plugin.
-  Every device fetches the setup shortly after start, when OD Main's menu opens, and when Markers opens, if the
+  Every device fetches the setup shortly after start, when OD Main's menu opens, and when Markers opens if the
   last fetch is more than 15 minutes old. Until a setup is published, devices use the built-in one.
 ]
 
@@ -299,9 +299,9 @@
         [*Timeline history*], [How far back Timelines reach: 24 hours, 3 days or 7 days.],
         [*User manual*], [Opens this guide.],
       )
-      The settings page also has a read-only *Operation* section: the settings other OpenDefence plugins on this device
-      take for the whole operation, such as OD UAVOps' drone quotas, with the value in the setup in use or the
-      plugin's default. For an admin, *Edit for the operation…* opens the admin section (Admin).
+      The settings page also has a read-only *Operation* section: the operation-wide settings of the other
+      OpenDefence plugins on this device, such as OD UAVOps' quotas, with the value from the published setup or the
+      plugin's default. For an admin, *Edit for the operation…* opens the admin section (see Admin).
     ],
     "images/m11-prefs.png",
   )
