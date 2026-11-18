@@ -5,32 +5,57 @@ Releases, versions and the repository settings. [README.md](README.md#build-and-
 
 ## ATAK lines
 
-ODMain ships one APK per ATAK line (major.minor), from one source tree. TPP builds the line that `atakVersion` in
-`gradle.properties` names.
-
-| Line | `atakVersion` |
-| ---- | ------------- |
-| 5.6  | `5.6.0`       |
-| 5.8  | `5.8.0`       |
+ODMain ships one APK per ATAK line (major.minor), from one source tree: the three newest lines TAK.gov publishes.
+`gradle/atak-lines.txt` is the one list of them, oldest first, with each line's reviewed SDK release and the sha256 of
+its `main.jar` and takdev jar, so no other setting differs. The build reads its pins from there, CI bakes one TPP zip
+per line in the tag's list (`push_to_main.yml`), and `checkAtakLines`, part of `check` and the sdk-free job, fails while
+a line lacks its trust lines or its sweep record, or a retired line leaves either behind. TPP builds the line that
+`atakVersion` in `gradle.properties` names, so each zip differs only by `atakVersion`. 5.8 is the line
+`gradle.properties` names, the one a checkout builds by default. A local build against another patch release of the
+line warns and names that SDK's hashes; another line's SDK or another takdev version fails.
 
 Every supported line builds from `main`, and every change runs the full gate on each line
-([AGENTS.md](AGENTS.md#commands)). 5.8 is the line `gradle.properties` names, the one a checkout builds by default; CI
-sets `atakVersion` for each line's TPP zip ([Release](#release)). The line table in `app/build.gradle.kts` pins each
-line's reviewed SDK release, its `main.jar` and its takdev, so no other setting differs. A local build against another
-patch release of the line warns and names that SDK's hashes; another line's SDK or another takdev version fails.
+([AGENTS.md](AGENTS.md#commands)). Code that only one line needs goes in `app/src/atak<major.minor>/kotlin`
+([AGENTS.md](AGENTS.md#gotchas)).
 
-A line joins `LINES` in `push_to_main.yml`, and so the release, only after a reviewed sweep of its main.jar into the
-deny rules ([AGENTS.md](AGENTS.md#kotlin-rules)). Both lines' sweeps are in, and 5.8's is reviewed.
+When TAK.gov publishes a new line, add it and retire the oldest in one pull request, with a minor version bump.
+
+Add a line, with its SDK zip unpacked:
+
+1. A row in `gradle/atak-lines.txt`: the SDK release, `sha256sum <SDK>/main.jar`, the takdev version
+   (`takdevVersion` in `unzip -p <SDK>/atak-gradle-takdev.jar META-INF/MANIFEST.MF`; the samples name only `3.+`) and
+   `sha256sum <SDK>/atak-gradle-takdev.jar`.
+2. Its trust lines in `gradle/verification-metadata.xml`, copied from the newest line's block with the line's
+   numbers: `atak-connected-test` at the SDK release, the SDK's artifacts at the line's patch releases, and takdev
+   when the version is new. `checkAtakLines` names what is missing.
+3. Sweep its `main.jar` into `gradle/class-scan-rules.txt` ([AGENTS.md](AGENTS.md#kotlin-rules)), and record it in
+   that file's header: `# Swept: ATAK <line>, main.jar <SDK release>, security review pending.` Replace "security
+   review pending" with who reviewed it and when once someone has; until then the release is blocked (step 1 of
+   [Release](#release)).
+4. `kotlinStdlib` and every compileOnly version stay at or below what the oldest line ships (its SDK's
+   `docs/dependencies.txt`).
+5. `sdk.path.<line>` in `local.properties`, then `./gradlew -PatakVersion=<line>.0 writeClassSurface` and review the
+   diff, and the full gate on every line.
+6. A row in the README support table, and the line in the manual's and ODMain's own texts where they name lines.
+
+Retire the oldest line:
+
+1. Its row in `gradle/atak-lines.txt`, its trust lines (`checkAtakLines` names them), its sweep record, and its row in
+   the README support table.
+2. `app/src/atak<line>/kotlin`, if any, goes too.
+3. The deny rules and `kotlinStdlib` may follow the new oldest line; the surface lock may shrink
+   (`writeClassSurface`).
 
 ## Release
 
 The APK checks need the Android SDK's `cmdline-tools;latest` (apkanalyzer).
 
-1. Check that no heading in `gradle/class-scan-*.txt` says "security review pending": each one blocks the release
-   until it names who reviewed it and when ([AGENTS.md](AGENTS.md#crown-jewels)).
+1. Check that nothing in `gradle/class-scan-*.txt` says "security review pending", neither a heading nor a line's
+   sweep record: each one blocks the release until it names who reviewed it and when
+   ([AGENTS.md](AGENTS.md#crown-jewels)).
 2. Merge to `main`, with the version bumped ([Versioning](#versioning)). CI tags `v<version>`, writes the release
-   notes and attaches one TPP submission per ATAK line in `LINES` (`push_to_main.yml`),
-   `OpenDefenceMain-<version>-atak5.6.zip` and `OpenDefenceMain-<version>-atak5.8.zip`: `git archive` of the tag
+   notes and attaches one TPP submission per ATAK line in the tag's `gradle/atak-lines.txt`,
+   `OpenDefenceMain-<version>-atak<line>.zip`: `git archive` of the tag
    under one root folder, `OpenDefenceMain/`, with `atakVersion` set to the line, without the deny scanner's probes
    (`.gitattributes`), plus `POINT_OF_CONTACT.txt` (contact@opendefence.fi). It also attaches
    `OpenDefenceMain-<version>-sbom.cdx.json`, a CycloneDX list of the libraries the APK ships (`app/gradle.lockfile`),
@@ -47,7 +72,7 @@ The APK checks need the Android SDK's `cmdline-tools;latest` (apkanalyzer).
    its manifest. By hand:
 
    ```sh
-   gh release upload v<version> OpenDefenceMain-<version>-atak5.6.apk OpenDefenceMain-<version>-atak5.8.apk
+   gh release upload v<version> OpenDefenceMain-<version>-atak*.apk
    gh workflow run signed_build.yml -f tag=v<version>
    ```
 
