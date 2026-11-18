@@ -20,9 +20,9 @@ path is below; [AGENTS.md](AGENTS.md#commands) lists every command.
 - A JDK 17 to 24: Gradle 8.14 does not run on JDK 25. Android Studio's bundled JDK 21 works; CI uses Temurin 17.
 - The Android SDK with `platforms;android-36` and `build-tools;35.0.0`. AGP installs a missing one from Google, as on
   TPP's build hosts; only Maven dependencies are hash-verified.
-- The ATAK CIV (civilian) SDK from TAK.gov for each ATAK line you build: 5.6.0.18 for 5.6 and 5.8.0.7 for 5.8 are the
-  reviewed releases, both built from `main` ([MAINTAINING.md](MAINTAINING.md#atak-lines)). It may not be redistributed, so it is never in
-  this repo.
+- The ATAK CIV (civilian) SDK from TAK.gov for each ATAK line you build, the reviewed release `gradle/atak-lines.txt`
+  names; every line builds from `main` ([MAINTAINING.md](MAINTAINING.md#atak-lines)). It may not be redistributed, so it
+  is never in this repo.
 - `local.properties` (gitignored), with the SDK's own development key for debug builds:
 
   ```properties
@@ -34,12 +34,12 @@ path is below; [AGENTS.md](AGENTS.md#commands) lists every command.
   takDebugKeyPassword=<the same place>
   ```
 
-  To build both lines from one checkout, replace `sdk.path` with `sdk.path.5.6=<5.6 SDK folder>` and
-  `sdk.path.5.8=<5.8 SDK folder>`: takdev reads a plain `sdk.path` before anything else, so it would build every line
-  against that SDK, and the build refuses that. Both SDKs ship the same development key.
+  To build every line from one checkout, replace `sdk.path` with one `sdk.path.<line>=<that line's SDK folder>` per
+  line (`sdk.path.5.6=…`): takdev reads a plain `sdk.path` before anything else, so it would build every line against
+  that SDK, and the build refuses that. The SDKs ship the same development key.
 
   A build uses one SDK folder for takdev and `main.jar`, and fails unless that folder holds an SDK of the line. The
-  line table in `app/build.gradle.kts` names the reviewed release: another patch release of the line builds with a
+  line table, `gradle/atak-lines.txt`, names the reviewed release: another patch release of the line builds with a
   warning that names its hashes, so check that such an SDK is TAK.gov's. With no `sdk.path` set, a checkout in an SDK's `samples/` folder uses
   that SDK. A checkout inside another SDK or an ATAK source tree fails, because takdev would take that `main.jar`.
 
@@ -77,11 +77,11 @@ cannot be recorded. `gradle/verification-metadata.xml` trusts exactly those coor
 pinned version (3.5.3 for 5.6, 3.6.0 for 5.8), and the SDK at the line's patch releases (`5.6.0.<n>`, `5.8.0.<n>`),
 because takdev takes the newest patch release of `atakVersion` there, as in the SDK's samples. The build takes
 `com.atakmap` from the TAK repo only. Everything else stays hash-verified. A new takdev for a line needs its own trust
-lines, which move with the line table in `app/build.gradle.kts`. The `gradle-verification-strict` hook refuses any other
+lines, which move with the line table, `gradle/atak-lines.txt`. The `gradle-verification-strict` hook refuses any other
 trust: it accepts takdev at a three-part version, `atak-connected-test` at a four-part one, and `api`, `javadoc`, `apk`,
 `coreRules` and `mapping` only at one line's escaped patch releases with an optional `.` or `-` suffix, such as
-`5\.8\.0\.[0-9]+([.-].*)?`. It does not check that a version is the line's, so review checks each trust line against the
-line table.
+`5\.8\.0\.[0-9]+([.-].*)?`. It does not check that a version is the line's: `checkAtakLines` and review check each
+trust line against the line table.
 
 ### Hooks
 
