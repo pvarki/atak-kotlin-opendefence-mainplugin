@@ -93,4 +93,5 @@ Once per clone, with prek installed per user (`uv tool install prek`):
 | ATAK        | minSdk | Verified | By  |
 | ----------- | ------ | -------- | --- |
 | 5.6.0 (CIV) | 21     | Not yet  | –   |
+| 5.7.0 (CIV) | 21     | Not yet  | –   |
 | 5.8.0 (CIV) | 21     | Not yet  | –   |

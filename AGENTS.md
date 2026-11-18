@@ -121,7 +121,7 @@ until it names who reviewed it and when.
   lines share the catalog's `kotlinStdlib`, the ATAK-ships list in the root `build.gradle.kts`, the first part of
   `proguard-rules.pro`, `minSdk` and both surface locks: check each against the new SDK's `docs/dependencies.txt` and
   `proguard-release-keep.txt`. Shared library versions follow the oldest line: `kotlinStdlib` and every compileOnly
-  version are no newer than any line ships (5.6 ships kotlin-stdlib 2.2.0, 5.8 ships 2.2.21). A line that needs other
+  version are no newer than any line ships (5.6, 5.7 and 5.8 ship kotlin-stdlib 2.2.0 or newer). A line that needs other
   values cannot share `main`. Add it to the README support table, and sweep its main.jar into the deny rules before
   its first tag (Kotlin rules).
 - takdev reads `sdk.path` from `local.properties` before `-P` or anything the build sets, and takes `main.jar` from an
