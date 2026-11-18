@@ -45,7 +45,7 @@
       allies included, see it without OD Main. A few items with no APP-6D graphic, such as a patrol line, show as plain
       lines.
 
-      == The thumb bar
+      == The Thumb Bar
 
       OD Main's buttons sit in the map's bottom-left corner, within your thumb's reach: *Inbox* on top; below it,
       other OpenDefence plugins' buttons (here *Chat*, *Drones*, *Voice*) and *Markers*. The bar hides while a sheet
@@ -88,7 +88,7 @@
       *Modifiers* adds what is seen of it, such as armoured, wheeled or tracked, and, except on *Unknown*, an HQ, a
       task force or a feint or dummy. *Size* sets the echelon, or how many on equipment and aircraft.
 
-      == On its side
+      == On Its Side
 
       With the phone on its side the popup keeps every control at full size in two columns, the side slider and
       *Cancel*, *MGRS* and *Place* in its top row; *MGRS* only for a point.
