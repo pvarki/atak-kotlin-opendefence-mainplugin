@@ -220,6 +220,12 @@ class MilSymbolTest {
     }
 
     @Test
+    fun `a symbol table entry in 2525E's 30 digits reads as its first 20`() {
+        assertEquals(infantry.copy(echelon = Echelon.NONE), fromSymbolTable("100010000012110000000000000000", Identity.HOSTILE))
+        assertNull(fromSymbolTable("10001000001211000000000000000", Identity.HOSTILE))
+    }
+
+    @Test
     fun `identity from any TAK client's type, checked against its code`() {
         val types =
             mapOf(
