@@ -53,9 +53,9 @@ path is below; [AGENTS.md](AGENTS.md#commands) lists every command.
 - Without the SDK: `./gradlew -PsdkFree=true check` builds and tests `:core`, with its coverage floor, and runs the
   checks that need no SDK. CI runs the same.
 - With the SDK, the full gate: `./gradlew check :app:assembleCivDebug :app:assembleCivRelease`. It builds the line
-  that `atakVersion` in `gradle.properties` names: 5.6.
-- The 5.8 line from the same checkout, with `sdk.path.5.8` in `local.properties` or `-Psdk.path=<5.8 SDK folder>`:
-  `./gradlew -PatakVersion=5.8.0 check :app:assembleCivDebug :app:assembleCivRelease`. Run the gate on both lines
+  that `atakVersion` in `gradle.properties` names: 5.8.
+- The 5.6 line from the same checkout, with `sdk.path.5.6` in `local.properties` or `-Psdk.path=<5.6 SDK folder>`:
+  `./gradlew -PatakVersion=5.6.0 check :app:assembleCivDebug :app:assembleCivRelease`. Run the gate on both lines
   before a pull request.
 
 ### Run on a test device

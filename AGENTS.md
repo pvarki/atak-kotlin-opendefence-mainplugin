@@ -107,9 +107,9 @@ and when.
 ## Gotchas
 
 - The ATAK SDK may not be redistributed: never in git, CI caches, artifacts or zips.
-- One build per ATAK line (major.minor), from one source tree. `gradle.properties` names 5.6, the line Google Play
-  ships, and `-PatakVersion` builds another (Commands, MAINTAINING.md). Code in `src/main` compiles and behaves on
-  both lines through the API both main.jars share: no reflection, no version checks.
+- One build per ATAK line (major.minor), from one source tree. `gradle.properties` names 5.8, the line developers
+  build by default, and `-PatakVersion` builds another (Commands, MAINTAINING.md). Code in `src/main` compiles and
+  behaves on both lines through the API both main.jars share: no reflection, no version checks.
 - Every supported line builds from `main`: CI bakes each line's TPP zip from the same tag. Code that only one line
   needs goes in `app/src/atak<major.minor>/kotlin`, which only that line compiles; run the full gate per line.
   The surface lock is one file per module, so line-only code that reaches other APIs needs per-line locks first.
