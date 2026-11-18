@@ -1,10 +1,12 @@
 package fi.opendefence.atak.main.config
 
+import android.app.AlertDialog
 import android.content.Context
 import android.os.Bundle
+import android.text.InputType
+import android.widget.EditText
+import android.widget.Toast
 import com.atakmap.android.preference.PluginPreferenceFragment
-import com.atakmap.android.util.PdfHelper
-import com.atakmap.coremap.filesystem.FileSystemUtils
 import fi.opendefence.atak.main.R
 import fi.opendefence.atak.main.core.inbox.InboxPrefs
 import fi.opendefence.atak.main.core.inbox.TimelineHistory
@@ -70,10 +72,11 @@ class OdmainPreferences : PluginPreferenceFragment(context(), R.xml.odmain_prefe
             }
     }
 
+    // No unit first, so a unit once picked can be cleared.
     private fun bindUnit(hooks: PreferenceHooks) {
         val orbat = hooks.settings.orbat()
-        val units = orbat.units.map { it.id to orbat.label(it) }
-        list(UNIT, units, hooks.settings.myUnitId()) { hooks.settings.setMyUnitId(it) }
+        val units = listOf(NO_UNIT to context().getString(R.string.unit_none)) + orbat.units.map { it.id to orbat.label(it) }
+        list(UNIT, units, hooks.settings.myUnitId()) { hooks.settings.setMyUnitId(it.takeIf { id -> id != NO_UNIT }) }
     }
 
     private fun bindDim(hooks: PreferenceHooks) {
@@ -86,15 +89,55 @@ class OdmainPreferences : PluginPreferenceFragment(context(), R.xml.odmain_prefe
         }
     }
 
+    // As ODMain's menu: the usual distances, the phone's own if it has one, and a last row to type another.
     private fun bindNear(hooks: PreferenceHooks) {
-        val locale = Locale.forLanguageTag(context().getString(R.string.handoff_language))
+        val c = context()
+        val locale = Locale.forLanguageTag(c.getString(R.string.handoff_language))
         val radius = hooks.settings.inboxRadius()
-        // A value of the phone's own, set in ODMain's menu, stays a choice here.
         val radii = (InboxPrefs.RADII + radius).distinct().sorted()
-        list(NEAR, radii.map { "$it" to InboxPrefs.told(it, locale) }, "$radius") {
-            hooks.settings.setInboxRadius(it.toInt())
-            hooks.radiusChanged()
+        val choices = radii.map { "$it" to InboxPrefs.told(it, locale) } + (OWN to c.getString(R.string.near_own_row))
+        list(NEAR, choices, "$radius") {
+            if (it == OWN) {
+                askNear(hooks, if (radius in InboxPrefs.RADII) "" else InboxPrefs.km(radius, locale))
+            } else {
+                setNear(hooks, it.toInt())
+            }
         }
+    }
+
+    @Suppress("DEPRECATION") // android.preference, as onCreate
+    private fun askNear(
+        hooks: PreferenceHooks,
+        initial: String,
+    ) {
+        val host = activity ?: return
+        val c = context()
+        val field =
+            EditText(host).apply {
+                inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+                setText(initial)
+                hint = c.getString(R.string.near_own)
+            }
+        AlertDialog
+            .Builder(host)
+            .setTitle(c.getString(R.string.menu_near))
+            .setView(field)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                val metres = InboxPrefs.typed(field.text.toString())
+                if (metres == null) Toast.makeText(host, c.getString(R.string.bad_near), Toast.LENGTH_LONG).show()
+                if (metres != null) setNear(hooks, metres) else bindNear(hooks)
+            }.setNegativeButton(android.R.string.cancel) { _, _ -> bindNear(hooks) }
+            .setOnCancelListener { bindNear(hooks) }
+            .show()
+    }
+
+    private fun setNear(
+        hooks: PreferenceHooks,
+        metres: Int,
+    ) {
+        hooks.settings.setInboxRadius(metres)
+        hooks.radiusChanged()
+        bindNear(hooks)
     }
 
     private fun bindHistory(hooks: PreferenceHooks) {
@@ -112,14 +155,14 @@ class OdmainPreferences : PluginPreferenceFragment(context(), R.xml.odmain_prefe
     }
 
     /**
-     * The user manual row: ATAK's PdfHelper copies the PDF from the plugin's assets under ATAK's tools folder and opens
-     * it in the device's PDF viewer. Only TPP builds carry the PDF, so elsewhere the row says it is not in this build.
+     * The user manual row ([UserManual]). Only TPP builds carry the PDF, so elsewhere the row says it is not in this
+     * build.
      */
     @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION") // as onCreate
     private fun bindManual() {
         val row = findPreference(MANUAL) ?: return
         val c = context()
-        if (c.assets.list("")?.contains(MANUAL_ASSET) != true) {
+        if (!UserManual.inBuild(c)) {
             row.summary = c.getString(R.string.prefs_manual_missing)
             row.isEnabled = false
             return
@@ -128,7 +171,7 @@ class OdmainPreferences : PluginPreferenceFragment(context(), R.xml.odmain_prefe
             object : android.preference.Preference.OnPreferenceClickListener {
                 override fun onPreferenceClick(row: android.preference.Preference): Boolean {
                     val host = activity ?: return true
-                    PdfHelper.extractAndShow(c, host, MANUAL_ASSET, FileSystemUtils.getItem(MANUAL_FILE).path, true)
+                    UserManual.open(c, host)
                     return true
                 }
             }
@@ -143,8 +186,8 @@ class OdmainPreferences : PluginPreferenceFragment(context(), R.xml.odmain_prefe
         private const val NEAR = "odmain_pref_near"
         private const val HISTORY = "odmain_pref_history"
         private const val MANUAL = "odmain_pref_manual"
-        private const val MANUAL_ASSET = "usermanual.pdf"
-        private const val MANUAL_FILE = "tools/odmain/usermanual.pdf"
+        private const val NO_UNIT = "" // the No unit row's value
+        private const val OWN = "own" // Enemy near me's last row: type a distance
         private val DIM_LEVELS = listOf(0, 25, 50, 75)
 
         private var plugin = WeakReference<Context>(null)

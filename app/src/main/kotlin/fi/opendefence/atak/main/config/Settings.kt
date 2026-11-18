@@ -50,8 +50,8 @@ internal class Settings(
     /** Told on the map's thread when my unit changes here: the feeds it follows are checked again. */
     var unitChanged: (() -> Unit)? = null
 
-    /** My unit, picked on this device: personal, never an admin key. */
-    fun setMyUnitId(id: String) {
+    /** My unit, picked on this device, or none: personal, never an admin key. */
+    fun setMyUnitId(id: String?) {
         val changed = id != myUnitId()
         prefs.edit().putString(MY_UNIT, id).apply()
         if (changed) unitChanged?.invoke()

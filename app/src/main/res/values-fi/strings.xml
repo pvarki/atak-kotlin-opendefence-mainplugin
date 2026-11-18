@@ -521,6 +521,9 @@
     <string name="prefs_manual">Käyttöohje</string>
     <string name="prefs_manual_summary">Avaa OD Mainin käyttöohje (englanniksi)</string>
     <string name="prefs_manual_missing">Ei tässä versiossa: TAK.gov-versioissa ohje on mukana</string>
+    <string name="unit_none">Ei yksikköä</string>
+    <string name="near_own_row">Oma etäisyys…</string>
+    <string name="near_own_segment">Oma…</string>
     <string name="history_24h">24 h</string>
     <string name="history_3d">3 vrk</string>
     <string name="history_7d">7 vrk</string>
