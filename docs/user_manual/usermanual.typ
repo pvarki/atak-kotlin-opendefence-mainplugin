@@ -48,8 +48,8 @@
       == The Thumb Bar
 
       OD Main's buttons sit in the map's bottom-left corner, within your thumb's reach: *Inbox* on top; below it,
-      other OpenDefence plugins' buttons (here *Chat*, *Drones*, *Voice*) and *Markers*. The bar hides while a sheet
-      or the pen is open.
+      other OpenDefence plugins' buttons (here *Chat*, *Drones*, *Voice*) and *Markers*. The bar hides while the
+      Markers popup or the pen is open.
     ],
     "images/m1-thumbbar.png",
   )
@@ -64,9 +64,9 @@
       + Pick the side on the slider at the top: *Friendly*, *Neutral*, *Unknown* or *Enemy*.
       + Pick the kind under it: *Unit*, *Position*, *Route* or *Area*.
       + Tap the symbol to change it, or set *Size*, *Modifiers* and *Equipment* around it.
-      + Tap *Place*, then tap the map. Swipe on the map instead of tapping to give a moving mark its direction.
+      + Tap *Place*, then tap the map. Swipe on the map instead of tapping to give a moving mark its direction and speed.
 
-      To place a point by its grid reference, tap *MGRS* and type it.
+      To place a point by its grid reference, tap *MGRS*, type it and tap *OK*, then *Place*.
 
       Under the symbol, set what you saw: *Anticipated*, *Present* or *Destroyed*, and for a unit what it is doing:
       *Moving*, *Halted*, *Digging in* or *Firing*. The name field and the description are optional; the description
@@ -83,7 +83,8 @@
     [
       Tap the symbol to pick another. For a contact you get the favourite types your admin set for that side, then
       the ones this device placed recently, and a search over every point symbol ATAK knows. For *Friendly* you pick a
-      unit from your ORBAT. Each ORBAT unit has one mark: placing it again moves it.
+      unit from your ORBAT, or *Other type or search…* for any other symbol. Each ORBAT unit has one mark: placing it
+      again moves it.
 
       *Modifiers* adds what is seen of it, such as armoured, wheeled or tracked, and, except on *Unknown*, an HQ, a
       task force or a feint or dummy. *Size* sets the echelon, or how many on equipment and aircraft.
@@ -105,7 +106,8 @@
       Mark a drone by what you see and hear, not by its model. Pick *UAV* from the symbols, then:
 
       - *Equipment* sets the airframe. *Multirotor* and *VTOL wing* make it a vertical-takeoff UAV; *Wing / electric*
-        and *Wing / combustion* a winged UAV, and the engine you heard is written beside the symbol.
+        and *Wing / combustion* a winged UAV. The airframe, and for a winged UAV the engine you heard, is written
+        beside the symbol.
       - *Modifiers* sets what it carries or does: *Reconnaissance* for a camera, *Attack* for a strike or FPV drone,
         *Drops bombs*, *Jammer*, *Relay* or *Cargo*, and its reach: *Close*, *Short*, *Medium* or *Long range*.
       - *Size* sets how many, which shows before the name, such as `3× FPV`.
@@ -129,10 +131,11 @@
       + Tap *Position*, *Route* or *Area*, tap the symbol to pick the item in the sheet, then tap *Place*.
       + For a point, tap the map. For a line or an area, draw it with one finger or corner by corner; a fighting
         position is drawn as its front line.
-      + Lift your finger and tap *Done*.
+      + Lift your finger and tap *Done*. *Undo* takes back the last corner, *Cancel* drops the drawing.
 
       A fighting, firing or anti-tank position asks for its firing area next, unless you turned *Firing area* off: drag
-      *L* and *R* to the limits of fire, then tap *Done*, or tap *Skip*. On your own side a fighting position then asks for its
+      *L* and *R* to the limits of fire and *Range* to how far it reaches; *Flip* turns it to the other side and *No
+      range* removes the limit. Then tap *Done*, or tap *Skip*. On your own side a fighting position then asks for its
       *Y-point*, where the unit gathers. A *Code-name point* (PP) marks a place you
       call by its code name on the radio. The enemy's positions, obstacles and movement are drawn in the enemy's colour. Without a name, a direction of
       attack is labelled HS (Finnish for direction of attack) and a main supply route MSR; on your own side your
@@ -148,12 +151,14 @@
 
   #with-shots(
     [
-      A card shows the mark you placed: *Undo*, *Edit* and *Send to…*. A mark you have not sent says *NOT SENT* in
-      yellow on the card, and on the map for points and plain areas.
+      A card shows the mark you placed: *Undo*, *Edit* and *Send to…*. *Undo* removes it, and *Put back* brings it
+      back. *Edit* changes it; tap *Save*. A mark you have not sent says *NOT SENT* in yellow on the card, and on the
+      map for points and plain areas. The diamond on a mark's radial menu opens its card again, and the trash can
+      removes it.
 
       == Send to…
 
-      Tap *Send to…* on the card, or on the mark's radial menu. The list has every place it can go:
+      Tap *Send to…* on the card, or the share icon on the mark's radial menu. The list has every place it can go:
 
       - a Data Sync feed;
       - your unit's usual target, set by your admin;
@@ -174,15 +179,15 @@
   #with-shots(
     [
       Another OpenDefence plugin can take requests on a mark or a drawn area, such as OD UAVOps for drones. Then the
-      target button on the mark's radial menu opens *Request*. With no such plugin installed, there is no button.
+      crosshair button on the mark's radial menu opens *Request*. With no such plugin installed, there is no button.
 
-      + Tap the mark, then the target button.
+      + Tap the mark, then the crosshair button.
       + If more than one plugin takes it, pick the plugin on the switch at the top. With one, its name heads the
         sheet (here *Drones*).
       + Fill in what the plugin asks, such as *Ask for*, *Priority* and *To*, and tap *Send*.
 
-      The request goes to the `FIRES` feed, where the plugin reads it. Without that feed the sheet says so and *Send*
-      is off. A mark or area you placed goes to `FIRES` with the request. How the request is going shows under *Sent*
+      The request goes to the `FIRES` feed, where the plugin reads it. Without that feed the sheet says "No feed FIRES" and
+      *Send* is greyed out. A mark or area you placed goes to `FIRES` with the request. How the request is going shows under *Sent*
       in the Inbox, in the words of the plugin that took it.
 
       A closed drawing, such as a rectangle or a circle, can be requested too, for example for a recon mission.
@@ -209,7 +214,7 @@
       == Alerts
 
       A banner shows new arrivals, and a close enemy makes the device vibrate. *Alerts* sets each kind of arrival to
-      *Buzz*, *Banner* or *List only*. *No buzz…* keeps OD Main silent for 1, 4 or 8 hours; the badge and banners still show.
+      *Buzz*, *Banner* or *List only*. *No buzz…* keeps OD Main silent for 1, 4 or 8 hours; the badge and banners still show. *Buzz on* ends it early.
     ],
     "images/m8-inbox.png",
   )
@@ -238,7 +243,8 @@
   #with-shots(
     [
       Pick your own unit once: tap *Set your unit to watch its area* in the Inbox, or *My unit* in the settings. Your
-      unit sets which area the Inbox watches and which feeds you should follow.
+      unit sets which area the Inbox watches and which feeds you should follow. Once picked, it can be changed but not
+      cleared.
 
       When a feed your unit should follow is not subscribed, the Inbox and OD Main's menu say so; tap that line to open
       *Feeds*, then subscribe in ATAK's Data Sync. If a feed needs an invite, ask your leader. OD Main never
@@ -266,7 +272,7 @@
   = Other OpenDefence Plugins
 
   OD Main is the host for the other OpenDefence plugins, such as OD Matrix for chat, OD Voice for voice and OD UAVOps for drones. They put
-  their buttons on the thumb bar, their rows in *Send to…* and, for OD UAVOps, *Request* on a mark's radial menu. A tap hands the item over as you saw it; everything
+  their buttons on the thumb bar, their rows in *Send to…* and, for OD UAVOps, the crosshair *Request* button on a mark's radial menu. A tap hands the item over as you saw it; everything
   after that is the other plugin's own screen.
 
   OD Matrix and OD Voice also work alone, with their own buttons; OD UAVOps needs OD Main. OD Main works with none
@@ -278,19 +284,19 @@
 
   #with-shots(
     [
-      Open ATAK's *Settings → Tool Preferences → Specific Tool Preferences → OD Main Preferences*, or
-      *OpenDefence Main* in ATAK's menu. Both set the
-      same things on this device:
+      Open ATAK's *Settings → Tool Preferences → Specific Tool Preferences → OD Main Preferences*:
 
       #table(
         columns: (auto, 1fr),
         stroke: none,
         [*My unit*], [Your unit in the ORBAT.],
         [*Wash out the map*], [Off, or lays 25, 50 or 75 % white over the map so marks stand out on busy imagery.],
-        [*Enemy near me*], [What the Inbox counts as near: 1 km, 10 km or a distance of your own.],
+        [*Enemy near me*], [What the Inbox counts as near: 1 km or 10 km.],
         [*Timeline history*], [How far back Timelines reach: 24 hours, 3 days or 7 days.],
-        [*User manual*], [Opens this guide, in builds from TAK.gov.],
+        [*User manual*], [Opens this guide.],
       )
+      *OpenDefence Main* in ATAK's menu (Tools) sets *Wash out the map*, *Timeline history* and *Enemy near me*,
+      where *…* also takes a distance of your own, 1 to 50 km.
     ],
     "images/m11-prefs.png",
   )
