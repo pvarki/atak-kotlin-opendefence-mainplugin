@@ -24,11 +24,19 @@
 # Each line in gradle/atak-lines.txt has one sweep record: its main.jar swept into these rules and who reviewed it.
 # checkAtakLines refuses a line without one, and a record for a line no longer shipped. A pending review blocks the
 # release (MAINTAINING.md, Release).
-# Swept: ATAK 5.6, main.jar 5.6.0.18, reviewed 2026-10-26.
+# Swept: ATAK 5.6, main.jar 5.6.0.26, security review: Street3r, 2026-11-04. The rules were reviewed against
+#   5.6.0.18 (2026-10-26); 5.6.0.26 has every 5.6 rule target, and its sweep, from OD Navigation, found no rule-owned,
+#   trust, preference or client class changing its public or protected members. A direct sweep of 5.6.0.18 to 5.6.0.26
+#   (OD UAVOps, 2026-11-18) closes the gap Navigation's had: no rule target added or removed and no rule-owned class
+#   changed; the 75 added classes are MIL-STD-2525 symbology and two anonymous classes (AlertDialogHelper,
+#   EnrollmentDialog), and the 20 removed are symbology.
 # Swept: ATAK 5.7, main.jar 5.7.0.17, security review pending. Every class it adds to 5.6 is also in 5.8, so the 5.8
 #   rules cover it, as OD Navigation's review of the same main.jar found (2026-11-04); its AtakPreferences, like 5.6's,
 #   decrypts no "encrypted::" key.
-# Swept: ATAK 5.8, main.jar 5.8.0.7, reviewed 2026-10-26.
+# Swept: ATAK 5.8, main.jar 5.8.0.10, security review pending. The rules were reviewed against 5.8.0.7 (2026-10-26)
+#   and 5.8.0.8 (2026-11-04). OD Navigation's sweep of 5.8.0.8 to 5.8.0.10 found no class removed, every rule target
+#   present in both or in neither, and no public or protected member changed; its four new classes, a PKCS12 key
+#   store provider in gov/tak/platform/engine/net, are not public.
 
 ## Reflection, method handles and dynamic code
 package java/lang/reflect/
@@ -73,7 +81,7 @@ class android/net/SSLCertificateSocketFactory
 package android/webkit/
 method android/text/Html fromHtml
 
-## Web content that ATAK 5.8 ships (main.jar 5.8.0.7; security review: benjamsf, 2026-10-26)
+## Web content that ATAK 5.8 ships (main.jar 5.8.0.10; security review: benjamsf, 2026-10-26)
 # ATAK 5.8 ships Custom Tabs and Trusted Web Activities.
 package androidx/browser/
 package android/support/customtabs/
@@ -99,7 +107,7 @@ method java/lang/System setProperty
 method java/lang/System setProperties
 method java/lang/Thread setDefaultUncaughtExceptionHandler
 
-## ATAK credential, certificate, key and token stores (main.jar 5.6.0.18)
+## ATAK credential, certificate, key and token stores (main.jar 5.6.0.26)
 class com/atakmap/net/AtakAuthenticationDatabase
 class com/atakmap/net/AtakAuthenticationDatabaseAdapter
 class com/atakmap/net/AtakAuthenticationDatabaseIFace
@@ -122,14 +130,14 @@ class gov/tak/api/engine/net/auth/OAuthTokenManager
 method gov/tak/platform/engine/net/CertificateManager getCredentialsStore
 method gov/tak/platform/engine/net/CertificateManager getCertificateStore
 
-## The key store behind ATAK 5.8's encrypted preferences (main.jar 5.8.0.7; security review: benjamsf, 2026-10-26)
+## The key store behind ATAK 5.8's encrypted preferences (main.jar 5.8.0.10; security review: benjamsf, 2026-10-26)
 # ATAK 5.8's AtakPreferences.get decrypts "encrypted::" keys through it.
 class java/security/KeyStore
 # AtakPreferences.get(String, String) itself decrypts any "encrypted::" key (e.g. encrypted::mpio_https_cert) on 5.8,
 # and its signature is the same on both lines, so no rule here can tell: review checks plugin code reads no
 # "encrypted::" key.
 
-## ATAK trust and keys (main.jar 5.6.0.18); a plugin that needs ATAK's trust relaxes this in a reviewed commit
+## ATAK trust and keys (main.jar 5.6.0.26); a plugin that needs ATAK's trust relaxes this in a reviewed commit
 class gov/tak/platform/engine/net/CentralTrustManager
 class com/atakmap/net/CertificateManager$CentralTrustManager
 field com/atakmap/net/CertificateManager SelfSignedAcceptingTrustManager
@@ -140,7 +148,7 @@ class com/atakmap/net/CertificateEnrollmentClient
 method com/atakmap/comms/app/TLSUtils createSSLContext
 method com/atakmap/comms/app/TLSUtils createSSLSocketFactory
 
-## ATAK main.jar wrappers of the capabilities above (5.6.0.18; sweep again on every ATAK upgrade)
+## ATAK main.jar wrappers of the capabilities above (main.jar 5.6.0.26; sweep again on every ATAK upgrade)
 package org/apache/commons/lang/reflect/
 method org/apache/commons/lang/ClassUtils getClass
 class com/atak/plugins/impl/ClassLoaderHelper
@@ -151,7 +159,7 @@ method com/atakmap/coremap/filesystem/FileSystemUtils makeSDCardWritable
 class com/atakmap/android/gui/WebViewer
 method androidx/core/text/HtmlCompat fromHtml
 
-## ATAK network clients that present the user's TAK client key to any host the caller names (main.jar 5.6.0.18)
+## ATAK network clients that present the user's TAK client key to any host the caller names (main.jar 5.6.0.26)
 # The socket factory falls back to the default client certificate for any server, and the 2-argument getSockFactory
 # turns hostname checks off. Feature APIs that reach the configured TAK server for their own purpose (mission packages,
 # updates, video, raster map sources) are not named here: review covers them.
@@ -165,13 +173,13 @@ package com/atakmap/android/http/rest/
 class com/atakmap/android/network/TakServerHttpsProtocolHandler
 method com/atakmap/io/UriFactory open
 
-## ATAK 5.8's second key-carrying socket factory, its getter and its TLSUtils factory (main.jar 5.8.0.7; security review: benjamsf, 2026-10-26)
+## ATAK 5.8's second key-carrying socket factory, its getter and its TLSUtils factory (main.jar 5.8.0.10; security review: benjamsf, 2026-10-26)
 # ATAK 5.8 adds a second key-carrying factory beside the first, not a subtype of it, and a second getter.
 class com/atakmap/net/CertificateManager$ExtendedSSLSocketFactory2
 method com/atakmap/net/CertificateManager getSockFactory2
 method com/atakmap/comms/app/TLSUtils createSSLSocketFactory2
 
-## ATAK's TAK Server device profile clients (main.jar 5.6.0.18 and 5.8.0.7; security review: benjamsf, 2026-10-26)
+## ATAK's TAK Server device profile clients (main.jar 5.6.0.26 and 5.8.0.10; security review: benjamsf, 2026-10-26)
 # TAK Server device profiles: settings, certificates and data packages applied to this device. 5.8 adds the "2"
 # variants, not subtypes of the first.
 class com/atakmap/net/DeviceProfileOperation
@@ -181,7 +189,7 @@ class com/atakmap/net/DeviceProfileOperation2
 class com/atakmap/net/DeviceProfileRequest2
 method com/atakmap/comms/app/CotPortListActivity register
 
-## ATAK importers that install settings, certificates, apps, product lists or packages, or fetch remote files (main.jar 5.6.0.18; security review: benjamsf, 2026-10-26)
+## ATAK importers that install settings, certificates, apps, product lists or packages, or fetch remote files (main.jar 5.6.0.26; security review: benjamsf, 2026-10-26)
 # The resolvers that replace the sorts extend gov/tak/api/importfiles/ImportResolver, not the sorts, so the class
 # rules on the sorts do not reach them: each is named.
 class com/atakmap/android/importfiles/sort/ImportPrefSort
@@ -204,14 +212,14 @@ class com/atakmap/android/maps/ImportFileActivity
 package com/atakmap/android/importfiles/task/
 package com/atakmap/android/missionpackage/
 
-## ATAK enrolment and OAuth flows: OAuth tokens, enrolment and their request service (main.jar 5.6.0.18 and 5.8.0.7; security review: benjamsf, 2026-10-26)
+## ATAK enrolment and OAuth flows: OAuth tokens, enrolment and their request service (main.jar 5.6.0.26 and 5.8.0.10; security review: benjamsf, 2026-10-26)
 package com/atakmap/comms/authflow/
 method com/atakmap/comms/CommsMapComponent enroll
 package com/atakmap/comms/datadroidlite/
 # 5.6's request framework behind the device profile clients; 5.8 replaces it with datadroidlite.
 package com/foxykeep/datadroid/
 
-## Pinned, so refused even where com/atakmap/comms/http/ is lifted: the direct stored-credential calls, the process-wide plain-HTTP switch and API ports, raw clients and the redirect-following GET shortcuts (main.jar 5.6.0.18)
+## Pinned, so refused even where com/atakmap/comms/http/ is lifted: the direct stored-credential calls, the process-wide plain-HTTP switch and API ports, raw clients and the redirect-following GET shortcuts (main.jar 5.6.0.26)
 # No barrier to the stored credentials on its own: inside main.jar, which is not scanned, the one-argument execute
 # sets ATAK's stored server password as a Basic Authorization header on a request whose base is not https, and
 # execute(request, true) does so on any base. Review checks that the base is https and no request header is read.
@@ -226,13 +234,13 @@ method com/atakmap/comms/SslNetCotPort setSecureServerApiPort
 method com/atakmap/comms/SslNetCotPort setUnsecureServerApiPort
 method com/atakmap/comms/SslNetCotPort setCertEnrollmentApiPort
 
-## Pinned, so refused even where com/atakmap/comms/http/ is lifted: the get, getGZip and head shortcuts of 5.8's second TAK client (main.jar 5.8.0.7; security review: benjamsf, 2026-10-26)
+## Pinned, so refused even where com/atakmap/comms/http/ is lifted: the get, getGZip and head shortcuts of 5.8's second TAK client (main.jar 5.8.0.10; security review: benjamsf, 2026-10-26)
 # 5.8's second TAK client, not a subtype of TakHttpClient: pinned, so an exception for the package never reaches it.
 method com/atakmap/comms/http/TakHttpClient2 get
 method com/atakmap/comms/http/TakHttpClient2 getGZip
 method com/atakmap/comms/http/TakHttpClient2 head
 
-## Pinned, so no exception lifts them: ATAK's stored TAK server passwords, as its server list hands them out (main.jar 5.6.0.18)
+## Pinned, so no exception lifts them: ATAK's stored TAK server passwords, as its server list hands them out (main.jar 5.6.0.26)
 # getPassword is a server's stored password; getData is the server's own Bundle, which holds it and also clientPassword
 # and caPassword, the passwords of the client certificate and the truststore. getAllPortsBundle copies every server's
 # Bundle, and the serializer writes clientPassword and caPassword to JSON. ATAK registers that serializer with
@@ -254,6 +262,6 @@ class com/atakmap/comms/CotServiceRemote$OutputsChangedListener
 class com/atakmap/comms/CotServiceRemote$ConnectionListener
 class com/atakmap/comms/CotStreamListener
 
-## ATAK's device profile downloader: ODMain reads its setup through its one TAK client class instead; no exception (security review: benjamsf, 2026-10-26; main.jar 5.6.0.18)
+## ATAK's device profile downloader: ODMain reads its setup through its one TAK client class instead; no exception (security review: benjamsf, 2026-10-26; main.jar 5.6.0.26)
 class com/atakmap/net/DeviceProfileClient
 method com/atakmap/android/cot/CotMapComponent addToolProfileRequest

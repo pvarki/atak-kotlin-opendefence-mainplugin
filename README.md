@@ -74,7 +74,7 @@ on an operational one. Release builds are unsigned; TAK.gov's Third-Party Pipeli
 
 TPP fetches takdev and the SDK from artifacts.tak.gov, which only US government personnel can reach, so their hashes
 cannot be recorded. `gradle/verification-metadata.xml` trusts exactly those coordinates instead: takdev at each line's
-pinned version (3.5.3 for 5.6, 3.6.0 for 5.8), and the SDK at the line's patch releases (`5.6.0.<n>`, `5.8.0.<n>`),
+pinned version (3.6.0 for every line), and the SDK at the line's patch releases (such as `5.6.0.<n>`),
 because takdev takes the newest patch release of `atakVersion` there, as in the SDK's samples. The build takes
 `com.atakmap` from the TAK repo only. Everything else stays hash-verified. A new takdev for a line needs its own trust
 lines, which move with the line table, `gradle/atak-lines.txt`. The `gradle-verification-strict` hook refuses any other
