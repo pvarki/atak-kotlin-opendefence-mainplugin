@@ -166,8 +166,9 @@
       - an ATAK role, such as HQ or Medic;
       - another OpenDefence plugin, such as OD Matrix (*Chat… · ODMatrix*).
 
-      Beside *Send to…* the card also offers one tap to your unit's usual target or, where your admin set none, to
-      where your last mark of that side went.
+      Beside *Send to…* the card also offers one tap to your unit's usual target, such as *→ HQ*, or, where your admin
+      set none, to where your last mark of that side went. While a send is on its way the card says "sending…"; if
+      the server does not confirm it, the card says "not confirmed" and the button becomes *Try again*.
     ],
     "images/m6-card.png",
     "images/m7-sendto.png",
@@ -185,7 +186,8 @@
       + Tap the mark, then the crosshair button.
       + If more than one plugin takes it, pick the plugin on the switch at the top. With one, its name heads the
         sheet (here *Drones*).
-      + Fill in what the plugin asks, such as *Ask for*, *Priority* and *To*, and tap *Send*.
+      + Fill in what the plugin asks, such as *Ask for*, *Priority* and *To*, and tap *Send*. If you hold a quota,
+        the sheet shows how many requests you have left today.
 
       The request goes to the `FIRES` feed, where the plugin reads it. Without that feed the sheet says "No feed FIRES" and
       *Send* is greyed out. A mark or area you placed goes to `FIRES` with the request. How the request is going shows under *Sent*
@@ -209,7 +211,8 @@
       *For you* also lists what another plugin asks of this device, such as an OD UAVOps drone request waiting for you;
       tap it to open it in that plugin. A high-priority one alerts you; *Alerts → Requests for me* sets how.
 
-      Tap a card to fly the map to the item. A leader also sees *Reported by your unit*: the present enemy reports
+      Tap a card to fly the map to the item; *‹ Back* returns to the Inbox. *Mark all read* clears the new arrivals.
+      A leader also sees *Reported by your unit*: the present enemy reports
       counted by the sub-unit that reported them.
 
       == Alerts
@@ -312,7 +315,6 @@
     stroke: none,
     [NOT SENT], [The mark is only on this device. Tap *Send to…* on its card.],
     [Not an MGRS coordinate], [Check the grid reference you typed.],
-    [A line needs two corners apart.], [Draw the line again with two corners that are not on top of each other.],
     [An area needs three corners, not in a row.], [Draw the area again with at least three corners.],
     [No elevation data here: set the limits. The area gets no fill.], [Drag *L* and *R* by hand; the firing area is
       drawn without fill.],
@@ -325,10 +327,12 @@
     [Nobody here holds a role you can send to.], [No one online holds an ATAK role. Send to a feed instead.],
     [\<plugin\> is not available], [The other OpenDefence plugin is not installed or not loaded. Check ATAK's
       *Plugins*.],
-    [No feed FIRES], [Requests need the `FIRES` feed. Subscribe to it in Data Sync, or ask your leader for an invite.],
+    [No feed FIRES], [Subscribe to the `FIRES` feed in Data Sync, or ask your leader for an invite.],
     [No GPS: distances are from the last known or a set position.], [Wait for a GPS fix, or set your position by
       hand.],
     [Offline \<time\>: new reports can't reach you.], [Reconnect to the TAK server. Reports arrive once you are online.],
+    [Nobody with \<role\> is online. A feed reaches people later.], [Send to a feed instead, or try again later.],
+    [\<feed\> not confirmed], [The server has not confirmed the send. Check Data Sync, then tap *Try again*.],
     [You are not an admin on this server], [Only admins can publish a setup.],
     [Connect to the TAK server to publish], [Connect ATAK to the TAK server, then publish again.],
   )
