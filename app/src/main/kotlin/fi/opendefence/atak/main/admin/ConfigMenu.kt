@@ -1,5 +1,6 @@
 package fi.opendefence.atak.main.admin
 
+import android.app.Activity
 import android.app.Dialog
 import android.content.Context
 import android.graphics.drawable.Drawable
@@ -13,6 +14,7 @@ import fi.opendefence.atak.main.config.DraftStore
 import fi.opendefence.atak.main.config.Settings
 import fi.opendefence.atak.main.config.SetupSync
 import fi.opendefence.atak.main.config.TemplateFiles
+import fi.opendefence.atak.main.config.UserManual
 import fi.opendefence.atak.main.core.config.Setup
 import fi.opendefence.atak.main.core.handoff.SettingOffer
 import fi.opendefence.atak.main.core.inbox.InboxPrefs
@@ -29,6 +31,7 @@ import fi.opendefence.atak.main.marker.Look
 import fi.opendefence.atak.main.marker.MapDimmer
 import fi.opendefence.atak.main.marker.MarkerEngine
 import fi.opendefence.atak.main.marker.Pen
+import fi.opendefence.atak.main.marker.UnitPicker
 import fi.opendefence.atak.main.marker.told
 import fi.opendefence.atak.main.send.clock
 import fi.opendefence.atak.main.send.wordsLocale
@@ -44,8 +47,9 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * ODMain in ATAK's menu, on a pane of its own ([AdminPane]): how the map looks on this device, what counts as near me
- * and how far back Timelines reach, my unit's feeds to follow and, only for those the TAK server calls admin, the
+ * ODMain in ATAK's menu, on a pane of its own ([AdminPane]): my unit, how the map looks on this device, what counts as
+ * near me and how far back Timelines reach, my unit's feeds to follow, the user manual and, only for those the TAK
+ * server calls admin, the
  * server's setup, which an admin builds here on a private draft (the ORBAT, the favourites, the stale hours, each
  * unit's usual targets, the feeds it follows and the family plugins' settings that this phone's plugins offer) and
  * publishes to every phone through the TAK server. The menu is the pane's first page; the ORBAT builder, the favourites,
@@ -84,6 +88,7 @@ internal class ConfigMenu(
     private var adminSection: LinearLayout? = null
     private var serverSection: LinearLayout? = null
     private var feedsSection: LinearLayout? = null
+    private var unitSection: LinearLayout? = null
 
     private val menu =
         object : AdminPage {
@@ -133,6 +138,7 @@ internal class ConfigMenu(
         adminSection = null
         serverSection = null
         feedsSection = null
+        unitSection = null
     }
 
     // The pane where the admin left it, or on the menu; the admin check and the setup are asked again each time.
@@ -155,13 +161,19 @@ internal class ConfigMenu(
     // top.
     private fun menuChanged() {
         if (!pane.shows(menu)) return
+        unitSection?.let(::showUnit)
         feedsSection?.let(::showFeeds)
         serverSection?.let(::showServer)
         adminSection?.let(::showAdmin)
     }
 
     private fun fillMenu(body: LinearLayout) {
-        body.addView(look.heading(context.getString(R.string.menu_map)))
+        body.addView(look.heading(context.getString(R.string.prefs_my_unit)))
+        val unit = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        showUnit(unit)
+        body.addView(unit, look.rowParams())
+        unitSection = unit
+        body.addView(look.heading(context.getString(R.string.menu_map)), look.rowParams())
         val dim = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         showDim(dim)
         body.addView(dim, look.rowParams())
@@ -185,6 +197,9 @@ internal class ConfigMenu(
         showServer(server)
         body.addView(server)
         serverSection = server
+
+        body.addView(look.heading(context.getString(R.string.prefs_help)), look.rowParams())
+        body.addView(manualRow(), look.rowParams())
 
         // The admin settings only for those TAK calls admin, asked again each time the menu opens, as is the setup.
         val section = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
@@ -375,6 +390,38 @@ internal class ConfigMenu(
         section.addView(use, look.rowParams())
     }
 
+    // My unit, this device's own: the ORBAT picker, with No unit to clear it once one is picked.
+    private fun showUnit(row: LinearLayout) {
+        val orbat = settings.orbat()
+        val title = orbat.unit(settings.myUnitId())?.let(orbat::label) ?: context.getString(R.string.pick_your_unit)
+        row.removeAllViews()
+        row.addView(look.glyphRow(UNIT, title, CHEVRON, { pickUnit(row) }))
+    }
+
+    private fun pickUnit(row: LinearLayout) {
+        val mine = settings.myUnitId()
+        val none = mine?.let { context.getString(R.string.unit_none) to { setUnit(row, null) } }
+        UnitPicker(context, look).show(settings.orbat(), mine, none) { setUnit(row, it.id) }
+    }
+
+    private fun setUnit(
+        row: LinearLayout,
+        id: String?,
+    ) {
+        settings.setMyUnitId(id)
+        showUnit(row)
+    }
+
+    // The user manual, as on the settings page: TPP builds carry it, others say so.
+    private fun manualRow() =
+        if (UserManual.inBuild(context)) {
+            look.glyphRow(MANUAL, context.getString(R.string.prefs_manual), CHEVRON, {
+                (MapView.getMapView()?.context as? Activity)?.let { UserManual.open(context, it) }
+            })
+        } else {
+            look.caption(context.getString(R.string.prefs_manual_missing))
+        }
+
     // The wash-out control in [row], redrawn there on each tap: the pane stays, so no tap falls through to the map.
     private fun showDim(row: LinearLayout) {
         val levels = DIM_LEVELS.map { (if (it == 0) context.getString(R.string.off) else "$it %") to Look.LIGHT }
@@ -390,12 +437,12 @@ internal class ConfigMenu(
     }
 
     // The Inbox's one setting, this device's own and applied at once: what counts as near me. A value of its own is the
-    // third segment, which a tap opens with that value in it; until there is one, the segment reads "…".
+    // third segment, which a tap opens with that value in it; until there is one, the segment reads "Own…".
     private fun showNear(row: LinearLayout) {
         val radii = InboxPrefs.RADII
         val radius = settings.inboxRadius()
         val own = radius !in radii
-        val third = if (own) InboxPrefs.told(radius, locale) else "…"
+        val third = if (own) InboxPrefs.told(radius, locale) else context.getString(R.string.near_own_segment)
         val options = (radii.map { InboxPrefs.told(it, locale) } + third).map { it to Look.LIGHT }
         row.removeAllViews()
         row.addView(
@@ -506,6 +553,8 @@ internal class ConfigMenu(
         // The import confirm sheet's width.
         private const val WIDTH_DP = 400
         private const val FEED = "▤"
+        private const val UNIT = "⚑"
+        private const val MANUAL = "?"
         private const val CHEVRON = "›"
     }
 }

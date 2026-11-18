@@ -1,6 +1,15 @@
 android/animation/ValueAnimator
 android/animation/ValueAnimator.areAnimatorsEnabled
 android/app/Activity
+android/app/AlertDialog
+android/app/AlertDialog$Builder
+android/app/AlertDialog$Builder.<init>
+android/app/AlertDialog$Builder.setNegativeButton
+android/app/AlertDialog$Builder.setOnCancelListener
+android/app/AlertDialog$Builder.setPositiveButton
+android/app/AlertDialog$Builder.setTitle
+android/app/AlertDialog$Builder.setView
+android/app/AlertDialog$Builder.show
 android/app/Dialog
 android/app/Dialog.<init>
 android/app/Dialog.cancel
@@ -25,6 +34,8 @@ android/content/Context.getString
 android/content/Context.getSystemService
 android/content/Context.setTheme
 android/content/DialogInterface
+android/content/DialogInterface$OnCancelListener
+android/content/DialogInterface$OnClickListener
 android/content/DialogInterface$OnDismissListener
 android/content/Intent
 android/content/Intent.<init>

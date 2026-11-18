@@ -533,6 +533,9 @@
     <string name="prefs_manual">User manual</string>
     <string name="prefs_manual_summary">Open the OD Main user manual</string>
     <string name="prefs_manual_missing">Not in this build: TAK.gov builds carry the manual</string>
+    <string name="unit_none">No unit</string>
+    <string name="near_own_row">Own distance…</string>
+    <string name="near_own_segment">Own…</string>
     <string name="history_24h">24 hours</string>
     <string name="history_3d">3 days</string>
     <string name="history_7d">7 days</string>
