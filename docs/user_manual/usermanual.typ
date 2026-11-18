@@ -32,7 +32,7 @@
 
   #with-shots(
     [
-      OD Main (OpenDefence Main) makes the common things in ATAK fast: mark what you see, send it where it belongs and
+      OpenDefence Main (OD Main) makes the common things in ATAK fast: mark what you see, send it where it belongs and
       read what arrived, in a few taps, with gloves on.
 
       - *Markers* places a unit, a position, a route or an area with its APP-6D symbol.
@@ -56,7 +56,7 @@
 ]
 
 #tak-slide[
-  = Placing a mark
+  = Placing a Mark
 
   #with-shots(
     [
@@ -77,12 +77,12 @@
 ]
 
 #tak-slide[
-  = Symbols and modifiers
+  = Symbols and Modifiers
 
   #with-shots(
     [
       Tap the symbol to pick another. For a contact you get the favourite types your admin set for that side, then
-      the ones this phone placed lately, and a search over every point symbol ATAK knows. For *Friendly* you pick a
+      the ones this device placed lately, and a search over every point symbol ATAK knows. For *Friendly* you pick a
       unit from your ORBAT. Each ORBAT unit has one mark: placing it again moves it.
 
       *Modifiers* adds what is seen of it, such as armoured, wheeled or tracked, and, except on *Unknown*, an HQ, a
@@ -118,7 +118,7 @@
 ]
 
 #tak-slide[
-  = Positions, routes and areas
+  = Positions, Routes and Areas
 
   #with-shots(
     [
@@ -145,7 +145,7 @@
 ]
 
 #tak-slide[
-  = After placing
+  = After Placing
 
   #with-shots(
     [
@@ -201,8 +201,8 @@
       marks by distance: close, under 500 m; near you; and in your unit's area. *Received* comes last. Without GPS,
       distances are from the last known position or one you set by hand.
 
-      *For you* also lists what another plugin asks of this phone, such as an OD UAVOps drone request waiting for you;
-      tap it to open it in that plugin. A high-priority one alerts you; *Alerts › Requests for me* sets how.
+      *For you* also lists what another plugin asks of this device, such as an OD UAVOps drone request waiting for you;
+      tap it to open it in that plugin. A high-priority one alerts you; *Alerts → Requests for me* sets how.
 
       Tap a card to fly the map to the item. A leader also sees *Reported by your unit*: the present enemy reports
       counted by the sub-unit that reported them.
@@ -234,7 +234,7 @@
 ]
 
 #tak-slide[
-  = Your unit and feeds
+  = Your Unit and Feeds
 
   #with-shots(
     [
@@ -252,29 +252,6 @@
 ]
 
 #tak-slide[
-  = Settings
-
-  #with-shots(
-    [
-      Open ATAK's *Settings › Tool Preferences › Specific Tool Preferences › OD Main Preferences*, or
-      *OpenDefence Main* in ATAK's menu. Both set the
-      same things on this phone:
-
-      #table(
-        columns: (auto, 1fr),
-        stroke: none,
-        [*My unit*], [Your unit in the ORBAT.],
-        [*Wash out the map*], [Off, or lays 25, 50 or 75 % white over the map so marks stand out on busy imagery.],
-        [*Enemy near me*], [What the Inbox counts as near: 1 km, 10 km or a distance of your own.],
-        [*Timeline history*], [How far back Timelines reach: 24 hours, 3 days or 7 days.],
-        [*User manual*], [Opens this manual, in builds from TAK.gov.],
-      )
-    ],
-    "images/m11-prefs.png",
-  )
-]
-
-#tak-slide[
   = Admin
 
   Admins are the users your enrolment service made admins. Only they see the admin section in OD Main's menu.
@@ -287,7 +264,7 @@
 ]
 
 #tak-slide[
-  = Other OpenDefence plugins
+  = Other OpenDefence Plugins
 
   OD Main is the host for the other OpenDefence plugins, such as OD Matrix for chat, OD Voice for voice and OD UAVOps for drones. They put
   their buttons on the thumb bar, their rows in *Send to…* and, for OD UAVOps, *Request* on a mark's radial menu. A tap hands the item over as you saw it; everything
@@ -295,4 +272,27 @@
 
   Each plugin also works alone: without OD Main they keep their own buttons, and OD Main works with none of them
   installed.
+]
+
+#tak-slide[
+  = Settings
+
+  #with-shots(
+    [
+      Open ATAK's *Settings → Tool Preferences → Specific Tool Preferences → OD Main Preferences*, or
+      *OpenDefence Main* in ATAK's menu. Both set the
+      same things on this device:
+
+      #table(
+        columns: (auto, 1fr),
+        stroke: none,
+        [*My unit*], [Your unit in the ORBAT.],
+        [*Wash out the map*], [Off, or lays 25, 50 or 75 % white over the map so marks stand out on busy imagery.],
+        [*Enemy near me*], [What the Inbox counts as near: 1 km, 10 km or a distance of your own.],
+        [*Timeline history*], [How far back Timelines reach: 24 hours, 3 days or 7 days.],
+        [*User manual*], [Opens this guide, in builds from TAK.gov.],
+      )
+    ],
+    "images/m11-prefs.png",
+  )
 ]
