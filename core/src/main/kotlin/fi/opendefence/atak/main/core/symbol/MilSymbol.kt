@@ -355,12 +355,13 @@ fun parseSidc(sidc: String): MilSymbol? {
 
 /**
  * An entry of ATAK's symbol table as [identity], present, with nothing else set: what the picker's search offers. Null
- * for anything ODMain cannot draw.
+ * for anything ODMain cannot draw. ATAK 5.8 gives the table's codes in 2525E's 30 digits, whose first 20 are laid out
+ * as APP-6D's.
  */
 fun fromSymbolTable(
     code: String,
     identity: Identity,
 ): MilSymbol? {
-    if (code.length != 20) return null
+    if (code.length != 20 && code.length != 30) return null
     return parseSidc("100${identity.sidc}${code.substring(4, 6)}0000${code.substring(10, 16)}0000")
 }
