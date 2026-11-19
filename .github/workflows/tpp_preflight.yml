@@ -8,7 +8,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   replay:
-    # The pull request's build runs beside the ATAK SDKs, which the job reads from a private package: everyone who can
+    # The pull request's build runs beside the ATAK SDKs, which the job reads from an internal package: everyone who can
     # push a branch here can read them (MAINTAINING.md, TPP preflight). Dependabot's pull requests, whoever pushes to
     # them, wait for a manual run after someone has read the change. A fork's would run its own copy of this file, so
     # the repository does not run workflows from fork pull requests.
