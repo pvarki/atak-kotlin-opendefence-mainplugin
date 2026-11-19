@@ -96,9 +96,9 @@ until it names who reviewed it and when.
   takdev (the SDK's Gradle plugin) and main.jar (another patch release of the line builds locally with a warning), osv-scanner by sha256, the APK's dependency lock, exact versions, the
   `gradle-*` and `no-groovy-scripts` fences (pre-commit hooks in `.pre-commit-config.yaml`) and actions pinned by SHA.
 - J4, SDK licence material: the `no-binaries` and `ci-sealed` fences, the ignored `espresso/` (the SDK's test files
-  that takdev applies from the project folder), and the SDKs only in the private packages
-  `ghcr.io/pvarki/atak-civ-sdk-<line>`, read by the preflight job (MAINTAINING.md, TPP preflight); every file here is
-  written fresh.
+  that takdev applies from the project folder), and the SDKs only in the internal packages
+  `ghcr.io/pvarki/atak-civ-sdk-<line>`, which every member of the organisation can pull, read by the preflight job
+  (MAINTAINING.md, TPP preflight); every file here is written fresh.
 - J5, the setup's integrity: what an admin publishes to TAK's `odmain-setup` tool profile reaches every phone of the
   operation. Guarded by TAK's isAdmin before every write, `:core`'s `SetupPublish` (check before write, one same-id
   repair, deletes only from a parsed files list), `server/TakServerCalls` alone with its constant paths, and the setup
