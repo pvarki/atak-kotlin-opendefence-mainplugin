@@ -150,16 +150,17 @@ until it names who reviewed it and when.
 - Never set `takrepo.requireMavenLocal` or `requireMavenLocal`; the build refuses both.
 - TPP builds in devkit mode (`takrepo.force`, `.url`, `.user`, `.password` and `.snapshot`, written into
   gradle.properties): takdev and the SDK (`com.atakmap.app.civ.common:api` and `:javadoc`, and `:coreRules`, `:mapping`
-  and `:apk` from `com.atakmap.app.civ.release` in TPP's production builds, `.sdk` for debug, `.odk` otherwise) come
-  from artifacts.tak.gov, and from that repo only: takdev at `gradle/atak-lines.txt`'s version, the SDK at the newest
-  patch release of `atakVersion` there, as in the SDK's samples (that repo need not have the local SDK's exact release).
-  Only US government personnel can reach that repo, so their hashes cannot be recorded: `verification-metadata.xml`
-  trusts takdev's version and the line's SDK patch releases (README, TPP and dependency verification). The fence refuses
-  any other trust: it accepts takdev at a three-part version, `atak-connected-test` at a four-part one, and the SDK's
-  artifacts only at one line's escaped patch releases with an optional `.` or `-` suffix. It does not check that a
-  version is the line's, so `checkAtakLines` and review check each trust line against `gradle/atak-lines.txt`. An init
-  script routes every repository through TAK's mirror first, which serves the Gradle Plugin Portal's copies:
-  `also-trust` holds their exact sha256 where the bytes differ from Central's or Google's.
+  and `:apk` from `com.atakmap.app.civ.release` in TPP's production builds, `.sdk` for debug, `.odk` otherwise, and
+  `com.atakmap.app.civ.release:keystore`, which takdev's `civReleaseKeystore` configuration names and only TPP's SBOM
+  step resolves) come from artifacts.tak.gov, and from that repo only: takdev at `gradle/atak-lines.txt`'s version, the
+  SDK at the newest patch release of `atakVersion` there, as in the SDK's samples (that repo need not have the local
+  SDK's exact release). Only US government personnel can reach that repo, so their hashes cannot be recorded:
+  `verification-metadata.xml` trusts takdev's version and the line's SDK patch releases (README, TPP and dependency
+  verification). The fence refuses any other trust: it accepts takdev at a three-part version, `atak-connected-test` at
+  a four-part one, and the SDK's artifacts only at one line's escaped patch releases with an optional `.` or `-` suffix.
+  It does not check that a version is the line's, so `checkAtakLines` and review check each trust line against
+  `gradle/atak-lines.txt`. An init script routes every repository through TAK's mirror first, which serves the Gradle
+  Plugin Portal's copies: `also-trust` holds their exact sha256 where the bytes differ from Central's or Google's.
 - TPP runs Fortify over the zip's sources. The deny scanner's probes, deliberately unsafe code that never ships, stay
   out of the zip through `.gitattributes`, so `check` fails in an unpacked zip (`scanProbes` has nothing to scan): run
   it from the repo.
