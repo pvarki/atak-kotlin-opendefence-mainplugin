@@ -186,6 +186,13 @@ class MapMarkTest {
     }
 
     @Test
+    fun `a mark ATAK 5_6 keeps in version 11 hands on in version 10`() {
+        assertEquals("10061000141211000000", assertNotNull(mark.copy(sidc = "11061000141211000000").snapshot(own = true)).sidc)
+        assertEquals("10061000141211000000", assertNotNull(mark.snapshot(own = true)).sidc)
+        assertNull(assertNotNull(mark.copy(sidc = "S-F-G-U-C-I-----").snapshot(own = true)).sidc, "a 2525C code is no code")
+    }
+
+    @Test
     fun `a drawing, an R&B line or a route hands on its centre, without a code, a height or an error`() {
         val coded = drawing.copy(sidc = "10062500001101000000")
         val shape = assertNotNull(coded.snapshot(own = false))

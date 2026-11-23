@@ -7,6 +7,7 @@ import fi.opendefence.atak.main.core.send.FireItem
 import fi.opendefence.atak.main.core.send.FireRequest
 import fi.opendefence.atak.main.core.symbol.Identity
 import fi.opendefence.atak.main.core.symbol.titleCount
+import fi.opendefence.atak.main.core.symbol.toCanonical
 import fi.opendefence.atak.main.core.symbol.withoutCount
 
 /**
@@ -141,7 +142,7 @@ fun MapMark.snapshot(own: Boolean): Snapshot? {
         Snapshot(
             uid = uid,
             type = type,
-            sidc = sidc?.takeIf { point && Snapshot.isCode(it) },
+            sidc = sidc?.takeIf { point && Snapshot.isCode(it) }?.let(::toCanonical),
             name = name,
             lat = lat,
             lon = lon,
