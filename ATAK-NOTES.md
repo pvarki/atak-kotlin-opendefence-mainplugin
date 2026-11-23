@@ -92,9 +92,10 @@ item says what happens and what to do. Observed on ATAK-CIV 5.6, 5.7 and 5.8.
   not render"). 5.6.0.18 and Play's 5.6.0.23 also took `10` on the 2525D table. ATAK registers 2525D `11` and 2525E
   `13`; 5.8 adds APP-6D `10` and 2525E ch.1 `15`. ODMain keeps `10` and gives ATAK `11` on every line
   (`ATAK_TABLE_VERSION` in `:core`), so one wire form draws on 5.6.0.24 and later and on 5.8, and it reads `10` and
-  `11` alike. 5.8 draws `11` through its 2525D provider (it registers 2525D ahead of APP-6D): the art matches APP-6D's
-  for every symbol ODMain has built in, and only ATAK's own details name the standard "2525D". Go back to `10` only
-  when no ATAK build in use lacks an APP-6D provider (5.6.0.24 to 5.6.0.26 phones would go plain). Another client's
-  `10` mark still loses its symbol on 5.6.0.24 and later. A mark placed before the build that writes `11` keeps `10` in
-  ATAK's archive, and stays a plain CoT icon on 5.6.0.24 and later (logcat: `could not render: 10…`) until ODMain
-  writes it again, by placing it again or editing it.
+  `11` alike. 5.8 draws `11` through its 2525D provider, because that table's strict version check takes it
+  (`MilStd2525dSymbolTableBase.getSymbol`), not because of the order the providers are registered in: the art matches
+  APP-6D's for every symbol ODMain has built in, and only ATAK's own details name the standard "2525D". Go back to `10`
+  only when no ATAK build in use lacks an APP-6D provider (5.6.0.24 to 5.6.0.26 phones would go plain). Another
+  client's `10` mark still loses its symbol on 5.6.0.24 and later. A mark placed before the build that writes `11`
+  keeps `10` in ATAK's archive, and stays a plain CoT icon on 5.6.0.24 and later (logcat: `could not render: 10…`)
+  until ODMain writes it again, by placing it again or editing it.
