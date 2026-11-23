@@ -92,4 +92,8 @@ item says what happens and what to do. Observed on ATAK-CIV 5.6, 5.7 and 5.8.
   not render"). 5.6.0.18 and Play's 5.6.0.23 also took `10` on the 2525D table. ATAK registers 2525D `11` and 2525E
   `13`; 5.8 adds APP-6D `10` and 2525E ch.1 `15`. ODMain keeps `10` and gives ATAK the line's version (`SymbolVersion.kt`
   under `app/src/atak<line>/kotlin`: `11` on 5.6 and 5.7, `10` on 5.8), and reads `10` and `11` alike. Another client's
-  `10` mark still loses its symbol on 5.6.0.24 and later.
+  `10` mark still loses its symbol on 5.6.0.24 and later, and so does a mark from ODMain's own 5.8 build, which sends
+  `10`. A mark from the 5.6 or 5.7 build arrives on 5.8 as `11`, which 5.8 resolves through its 2525D provider (it
+  registers 2525D ahead of APP-6D), while ODMain's own cards and Inbox on 5.8 draw the same mark through APP-6D. A mark
+  placed before the build that writes the line's version keeps `10` in ATAK's archive, and stays a plain CoT icon on
+  5.6.0.24 and later (logcat: `could not render: 10…`) until ODMain writes it again, by placing it again or editing it.
