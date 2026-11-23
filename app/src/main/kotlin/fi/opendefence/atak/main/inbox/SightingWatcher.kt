@@ -56,6 +56,7 @@ import fi.opendefence.atak.main.core.send.FeedTags
 import fi.opendefence.atak.main.core.send.HistoryRow
 import fi.opendefence.atak.main.core.send.OwnRequests
 import fi.opendefence.atak.main.core.symbol.Identity
+import fi.opendefence.atak.main.core.symbol.toCanonical
 import fi.opendefence.atak.main.marker.authorFacts
 import com.atakmap.android.maps.Shape as MapShape
 
@@ -605,7 +606,8 @@ internal class SightingWatcher(
         val uid = item.uid ?: return null
         val type = item.type ?: return null
         val points = points(item) ?: return null
-        val sidc = item.getMetaString(MetaKeys.MILSYM, null)
+        // Kept in version 10 whichever version the sender's ATAK held it in, so one mark is one code.
+        val sidc = item.getMetaString(MetaKeys.MILSYM, null)?.let(::toCanonical)
         val detail = detail(item)
         val updated = item.getMetaLong(MetaKeys.UPDATED, 0L).takeIf { it > 0 }
         val received = if (fromMap) updated ?: now else now
