@@ -101,7 +101,7 @@ data class Snapshot(
     val uid: String,
     /** The CoT type, e.g. `a-h-G-U-C-I`. */
     val type: String,
-    /** The 20-digit APP-6D code from `<__milicon>`. */
+    /** The 20-digit APP-6D code from `<__milicon>`, in version 10 whichever version the phone's ATAK keeps. */
     val sidc: String? = null,
     /** Its name, a text ([isText]). */
     val name: String? = null,
