@@ -50,6 +50,8 @@ class SightingTest {
         assertEquals(Status.PRESENT, Sighting.statusOf("10061020001211000000"), "fully capable is present")
         listOf(null, "", "1006101000121100000x", "1006101").forEach { assertEquals(Status.PRESENT, Sighting.statusOf(it)) }
         assertEquals(Echelon.PLATOON, Sighting.echelonOf("10061000141211000000"))
+        assertEquals(Status.DESTROYED, Sighting.statusOf("11061040001211000000"), "as ATAK 5.6 keeps it")
+        assertEquals(Echelon.PLATOON, Sighting.echelonOf("11061000141211000000"))
         assertEquals(Echelon.NONE, Sighting.echelonOf("10061000001211000000"))
         assertNull(Sighting.echelonOf("10061500141601000000"), "equipment has no echelon")
         assertNull(Sighting.echelonOf("10061000991211000000"))

@@ -68,6 +68,7 @@ class GroundTest {
         val ao = Graphic.AREA_OF_OPERATIONS.symbol(Identity.FRIEND)!!
         assertTrue(Ground.isAreaOfOperations(ao.sidc))
         assertTrue(Ground.isAreaOfOperations(ao.copy(status = Status.ANTICIPATED).sidc))
+        assertTrue(Ground.isAreaOfOperations("11${ao.sidc.substring(2)}"), "as ATAK 5.6 keeps it")
         assertFalse(Ground.isAreaOfOperations(Graphic.AREA_OF_OPERATIONS.symbol(Identity.HOSTILE)!!.sidc))
         assertFalse(Ground.isAreaOfOperations(Graphic.NAMED_AREA.symbol(Identity.FRIEND)!!.sidc))
         assertFalse(Ground.isAreaOfOperations("not a code"))

@@ -113,6 +113,20 @@ class MarkReaderTest {
     }
 
     @Test
+    fun `a mark ATAK keeps in version 11 reads as the one ODMain places, and a status change keeps 11`() {
+        val atak = "11061040141211000000" // the destroyed platoon as ATAK 5.6 keeps it
+        val fill = read("X", null, "milsym" to atak)
+        assertEquals(tank, fill.symbol)
+        assertEquals(Status.DESTROYED, fill.status)
+        assertEquals("11061000141211000000", MarkReader.withStatus(atak, Status.PRESENT))
+        assertEquals("10061000141211000000", MarkReader.withStatus("10061040141211000000", Status.PRESENT), "version 10 keeps 10")
+        val line = "11032500001517000000"
+        assertEquals(Status.PRESENT, read("X", null, "milsym" to line).status)
+        assertEquals("11032540001517000000", MarkReader.withStatus(line, Status.DESTROYED))
+        assertEquals(Status.DESTROYED, read("X", null, "milsym" to "11032540001517000000").status)
+    }
+
+    @Test
     fun `it copies only its own keys`() {
         assertTrue("milsym" in MarkReader.KEYS)
         assertTrue("odmain.u" in MarkReader.KEYS)

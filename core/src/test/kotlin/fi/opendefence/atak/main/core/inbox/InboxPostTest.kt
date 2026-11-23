@@ -93,6 +93,12 @@ class InboxPostTest {
     }
 
     @Test
+    fun `a post may give its symbol in version 11, as ATAK 5_6 keeps it`() {
+        assertEquals(parse(every)?.copy(sidc = "11061000001211000000"), parse(every + ("sidc" to "11061000001211000000")))
+        assertNull(parse(every + ("sidc" to "13061000001211000000")))
+    }
+
+    @Test
     fun `a value over 64 characters drops the post, unless no one reads its key`() {
         assertNull(parse(every + ("id" to "i".repeat(65))))
         assertEquals(parse(least), parse(least + ("colour" to "‮" + "x".repeat(100))))
