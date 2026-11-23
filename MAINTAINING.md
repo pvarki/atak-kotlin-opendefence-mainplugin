@@ -34,9 +34,16 @@ Add a line, with its SDK zip unpacked:
    [Release](#release)).
 4. `kotlinStdlib` and every compileOnly version stay at or below what the oldest line ships (its SDK's
    `docs/dependencies.txt`).
-5. `sdk.path.<line>` in `local.properties`, then `./gradlew -PatakVersion=<line>.0 writeClassSurface` and review the
+5. `app/src/atak<line>/kotlin/fi/opendefence/atak/main/marker/SymbolVersion.kt`, the line's `SYMBOL_VERSION`: the
+   version digits of the symbol table its ATAK resolves ODMain's codes through. Read it from that SDK's
+   `ATAKUtilities.getDefaultSymbologyProvider` (which providers it registers) and `MilStd2525dSymbolTableBase.getSymbol`
+   (which version it takes): `10` only where it registers `APP6dSymbologyProvider`, else `11`. Copying the newest
+   line's file is wrong when they differ, and nothing at build time catches it: a code of the wrong version draws
+   blank on a strict line. Check a placed mark on that line's emulator, and put the evidence in the commit body
+   ([ATAK-NOTES.md](ATAK-NOTES.md), "A symbol code needs its table's own version digits").
+6. `sdk.path.<line>` in `local.properties`, then `./gradlew -PatakVersion=<line>.0 writeClassSurface` and review the
    diff, and the full gate on every line.
-6. A row in the README support table, and the line in the manual's and ODMain's own texts where they name lines.
+7. A row in the README support table, and the line in the manual's and ODMain's own texts where they name lines.
 
 Retire the oldest line:
 
