@@ -186,7 +186,7 @@ class MapMarkTest {
     }
 
     @Test
-    fun `a mark ATAK 5_6 keeps in version 11 hands on in version 10`() {
+    fun `a mark ATAK keeps in version 11 hands on in version 10`() {
         assertEquals("10061000141211000000", assertNotNull(mark.copy(sidc = "11061000141211000000").snapshot(own = true)).sidc)
         assertEquals("10061000141211000000", assertNotNull(mark.snapshot(own = true)).sidc)
         assertNull(assertNotNull(mark.copy(sidc = "S-F-G-U-C-I-----").snapshot(own = true)).sidc, "a 2525C code is no code")

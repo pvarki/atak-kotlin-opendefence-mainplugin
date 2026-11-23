@@ -114,7 +114,7 @@ class MarkReaderTest {
 
     @Test
     fun `a mark ATAK keeps in version 11 reads as the one ODMain places, and a status change keeps 11`() {
-        val atak = "11061040141211000000" // the destroyed platoon as ATAK 5.6 keeps it
+        val atak = "11061040141211000000" // the destroyed platoon as ATAK keeps it
         val fill = read("X", null, "milsym" to atak)
         assertEquals(tank, fill.symbol)
         assertEquals(Status.DESTROYED, fill.status)
