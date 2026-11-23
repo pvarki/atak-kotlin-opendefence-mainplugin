@@ -17,6 +17,7 @@ import fi.opendefence.atak.main.marker.MILSYM_CP
 import fi.opendefence.atak.main.marker.Mark
 import fi.opendefence.atak.main.marker.MarkerEngine
 import fi.opendefence.atak.main.marker.MarkerTool
+import fi.opendefence.atak.main.marker.forAtak
 
 /**
  * Edit on a mark of mine (only my own marks, and only while Data Sync lists its feed as writable,
@@ -110,7 +111,10 @@ internal class MarkEdit(
         item.remarks = remarks
         // ATAK drops a graphic's control point, an axis's width, when its code changes: it is put back as it was.
         val control = MILSYM_CP.filter(item::hasMetaValue).associateWith { item.getMetaDouble(it, Double.NaN) }
-        item.getMetaString(MetaKeys.MILSYM, null)?.let { MarkReader.withStatus(it, state) }?.let { item.setMetaString(MetaKeys.MILSYM, it) }
+        // Its code in this line's version, as ATAK holds it, whichever version the sender's phone kept.
+        item.getMetaString(MetaKeys.MILSYM, null)?.let { MarkReader.withStatus(it, state) }?.let { code ->
+            item.setMetaString(MetaKeys.MILSYM, forAtak(code))
+        }
         control.forEach { (k, v) -> item.setMetaDouble(k, v) }
         if (!republish(uid)) {
             engine.persist(uid)
