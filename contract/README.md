@@ -28,7 +28,8 @@ Every item is an ordinary CoT event that plain ATAK, WinTAK and iTAK draw correc
 
 ## Land unit codes
 
-`100` + identity + `1000` + echelon + entity + sector 1 + sector 2 (`0000` for none, see below), 20 digits:
+`100` (or `110`, see below) + identity + `1000` + echelon + entity + sector 1 + sector 2 (`0000` for none, see
+below), 20 digits:
 
 | Part     | Values                                                                                                                                                                                              |
 | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -36,8 +37,11 @@ Every item is an ordinary CoT event that plain ATAK, WinTAK and iTAK draw correc
 | echelon  | `00` none, `11` team, `12` squad, `13` section, `14` platoon, `15` company, `16` battalion, `17` regiment, `18` brigade                                                                             |
 | entity   | e.g. `000000` unspecified, `121100` infantry, `121102` mechanised infantry, `120500` armour, `120400` anti-armour, `130300` field artillery, `130800` mortar, `121300` reconnaissance, `121900` UAS |
 
-ODMain keeps and sends version `10`, and reads `110` in place of `100` too: ATAK 5.6 and 5.7 keep a mark's code in
-version `11`, the table's own.
+The first two digits are the version of the symbol table: `10` APP-6D, `11` 2525D. The layout after them is the
+same, and a reader accepts both. ATAK 5.6.0.24 and later draw a code only in the version of their own table, so on
+TAK a mark's code carries its sender's table version: `11` from ODMain's 5.6 and 5.7 builds, `10` from its 5.8 build.
+Everything else ODMain keeps or passes on (files, setups, hand-offs, Inbox posts and the in-ATAK API) carries `10`,
+and ODMain reads `110` as `100`.
 
 Finnish units follow SML, the Finnish military symbol reference: a ryhmä (squad, two dots) is `13`, and a partio
 (patrol, one dot) is `12`.
