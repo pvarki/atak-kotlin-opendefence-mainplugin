@@ -11,7 +11,7 @@ const val CANONICAL_VERSION = 10
  * on every line. From 5.6.0.24 on a table takes only a code of its own version, and every line has a 2525D table, so one
  * wire form draws everywhere. 5.8 draws `11` through its 2525D provider, whose art matches APP-6D's for every symbol ODMain
  * has built in. Go back to [CANONICAL_VERSION] only when no ATAK build in use lacks an APP-6D provider (5.6.0.24 to
- * 5.6.0.26 phones would go plain).
+ * 5.6.0.26 and 5.7.0.17 phones would go plain).
  */
 const val ATAK_TABLE_VERSION = 11
 
