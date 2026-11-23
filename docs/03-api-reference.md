@@ -110,7 +110,7 @@ One message per topic.
 | `label`    | yes      | label, e.g. `Drone task`                                                                                                                                                                 |
 | `label_fi` | no       | the label in Finnish; ODMain shows the one matching its language                                                                                                                         |
 | `app`      | yes      | your name as ODMain shows it, a label of at most 16 characters; never `ODMain` or `OpenDefence Main`                                                                                     |
-| `symbol`   | yes      | a 20-digit APP-6D code that ODMain and ATAK draw                                                                                                                                         |
+| `symbol`   | yes      | a 20-digit APP-6D code that ODMain and ATAK draw, version `10` or `11`                                                                                                                   |
 | `ids`      | yes      | the identities you take, as letters with no separator, each once, e.g. `hunf`: `h` hostile, `u` unknown, `n` neutral, `f` friend                                                         |
 | `roles`    | no       | ATAK role names, each a label named once and spelt as ATAK spells it, comma-separated with no space around a comma; only these roles see the entry. A display filter, not access control |
 | `ver`      | yes      | your version                                                                                                                                                                             |
@@ -141,7 +141,7 @@ ODMain sends it only after the user taps your entry. Act only on one with your o
 | `key`                     | yes      | your `key`                                                                                                                           |
 | `uid`                     | yes      | the item's uid                                                                                                                       |
 | `type`                    | yes      | its CoT type, `[a-z](-[A-Za-z0-9]+)*`, e.g. `a-h-G-U-C-I`                                                                            |
-| `sidc`                    | no       | its 20-digit APP-6D code                                                                                                             |
+| `sidc`                    | no       | its 20-digit APP-6D code, in version `10` whatever version that holds                                                                |
 | `name`                    | no       | its name, a text                                                                                                                     |
 | `lat`, `lon`              | yes      | WGS 84 decimal degrees with 6 places, `-90`–`90` and `-180`–`180`                                                                    |
 | `hae`                     | no       | height above the ellipsoid, metres with 1 place, `-100000`–`100000`                                                                  |
