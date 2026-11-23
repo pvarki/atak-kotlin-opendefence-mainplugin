@@ -328,10 +328,11 @@ private fun carries(
 
 /**
  * Reads a code ODMain can draw: one of [SymbolSet], [Identity], [Status] and [Echelon], with the indicators and sector
- * modifiers its set carries, all as [MilSymbol] allows them. Anything else, including admin config that is not a code at
- * all, is null. It never throws.
+ * modifiers its set carries, all as [MilSymbol] allows them. Version 10 and 11 read alike, as ODMain keeps `10` and ATAK
+ * 5.6 and 5.7 keep `11`. Anything else, including admin config that is not a code at all, is null. It never throws.
  */
-fun parseSidc(sidc: String): MilSymbol? {
+fun parseSidc(code: String): MilSymbol? {
+    val sidc = toCanonical(code)
     if (sidc.length != 20 || !sidc.all { it in '0'..'9' } || !sidc.startsWith("100")) return null
     val identity = Identity.entries.firstOrNull { it.sidc == sidc[3] } ?: return null
     val set = SymbolSet.entries.firstOrNull { it.sidc == sidc.substring(4, 6) } ?: return null
@@ -355,8 +356,8 @@ fun parseSidc(sidc: String): MilSymbol? {
 
 /**
  * An entry of ATAK's symbol table as [identity], present, with nothing else set: what the picker's search offers. Null
- * for anything ODMain cannot draw. ATAK 5.8 gives the table's codes in 2525E's 30 digits, whose first 20 are laid out
- * as APP-6D's.
+ * for anything ODMain cannot draw. The code's version digits are the table's own, whichever, and the result is
+ * canonical. ATAK 5.8 gives the table's codes in 2525E's 30 digits, whose first 20 are laid out as APP-6D's.
  */
 fun fromSymbolTable(
     code: String,

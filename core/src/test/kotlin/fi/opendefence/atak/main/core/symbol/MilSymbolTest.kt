@@ -118,6 +118,7 @@ class MilSymbolTest {
                         val entity = if (set == SymbolSet.CONTROL) "160100" else "121100"
                         val symbol = MilSymbol(identity, set, entity, echelon, status)
                         assertEquals(symbol, parseSidc(symbol.sidc))
+                        assertEquals(symbol, parseSidc(toAtakForm(symbol.sidc, 11)), "as ATAK 5.6 keeps it")
                         val all = symbol.copy(indicators = set.indicators)
                         assertEquals(all, parseSidc(all.sidc))
                     }
@@ -182,13 +183,29 @@ class MilSymbolTest {
     }
 
     @Test
+    fun `a code reads alike in version 10 and 11`() {
+        listOf(
+            "10061000141211000000" to infantry,
+            "11061000141211000000" to infantry,
+            "10010100001103001800" to MilSymbol(Identity.UNKNOWN, SymbolSet.AIR, "110300", sectors = setOf(SectorModifier.RECONNAISSANCE)),
+            "11010100001103001800" to MilSymbol(Identity.UNKNOWN, SymbolSet.AIR, "110300", sectors = setOf(SectorModifier.RECONNAISSANCE)),
+        ).forEach { (code, symbol) ->
+            assertEquals(symbol, parseSidc(code), code)
+            assertEquals("10${code.substring(2)}", parseSidc(code)?.sidc, "ODMain keeps version 10")
+        }
+        assertEquals(parseSidc("10061000141211000000"), parseSidc("11061000141211000000"))
+    }
+
+    @Test
     fun `codes ODMain cannot draw are refused`() {
         val refused =
             listOf(
                 "",
                 "1006100014121100000", // 19 digits
                 "1006100014121100000x", // not a digit
-                "11061000141211000000", // version 11
+                "12061000141211000000", // version 12
+                "13061000141211000000", // version 13, 2525E
+                "11161000141211000000", // version 11, context 1, exercise
                 "10161000141211000000", // context 1, exercise
                 "10051000141211000000", // identity 5, suspect
                 "10062500001101000000", // symbol set 25, a boundary line, not a point
@@ -217,6 +234,17 @@ class MilSymbolTest {
         assertEquals(infantry.copy(echelon = Echelon.NONE), fromSymbolTable("10031012161211001234", Identity.HOSTILE))
         assertNull(fromSymbolTable("10032500001101000000", Identity.HOSTILE)) // a control measure
         assertNull(fromSymbolTable("1003101216121100123", Identity.HOSTILE))
+    }
+
+    @Test
+    fun `a symbol table entry keeps ODMain's version whatever version the table's code has`() {
+        val plain = infantry.copy(echelon = Echelon.NONE)
+        listOf("10", "11", "13", "15").forEach { version ->
+            assertEquals(plain, fromSymbolTable("${version}031012161211001234", Identity.HOSTILE), version)
+            assertEquals(plain.sidc, fromSymbolTable("${version}031012161211001234", Identity.HOSTILE)?.sidc, version)
+            assertEquals(plain, fromSymbolTable("${version}0310121612110012340000000000", Identity.HOSTILE), version)
+            assertEquals(plain.sidc, fromSymbolTable("${version}0310121612110012340000000000", Identity.HOSTILE)?.sidc, version)
+        }
     }
 
     @Test
