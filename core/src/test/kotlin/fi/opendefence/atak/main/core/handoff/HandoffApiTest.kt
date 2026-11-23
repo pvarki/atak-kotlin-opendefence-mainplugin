@@ -108,6 +108,13 @@ class HandoffApiTest {
     }
 
     @Test
+    fun `takes an offer whose symbol is in version 11, as the same offer`() {
+        val (taken, _) = assertNotNull(HandoffApi.decodeOffer(offerExtras + ("symbol" to "11031000001219000000")))
+        assertEquals(offer, taken)
+        assertEquals("10031000001219000000", taken.symbol.sidc)
+    }
+
+    @Test
     fun `takes ODMatrix's To Element offer`() {
         val matrix =
             mapOf(
