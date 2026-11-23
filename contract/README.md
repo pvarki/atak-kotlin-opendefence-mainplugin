@@ -38,10 +38,9 @@ below), 20 digits:
 | entity   | e.g. `000000` unspecified, `121100` infantry, `121102` mechanised infantry, `120500` armour, `120400` anti-armour, `130300` field artillery, `130800` mortar, `121300` reconnaissance, `121900` UAS |
 
 The first two digits are the version of the symbol table: `10` APP-6D, `11` 2525D. The layout after them is the
-same, and a reader accepts both. ATAK 5.6.0.24 and later draw a code only in the version of their own table, so on
-TAK a mark's code carries its sender's table version: `11` from ODMain's 5.6 and 5.7 builds, `10` from its 5.8 build.
-Everything else ODMain keeps or passes on (files, setups, hand-offs, Inbox posts and the in-ATAK API) carries `10`,
-and ODMain reads `110` as `100`.
+same, and a reader accepts both. ATAK 5.6.0.24 and later draw a code only in the version of their own table, so
+ODMain's builds for every ATAK line hand ATAK `11`, and on TAK a mark's code carries it. Everything else ODMain keeps or
+passes on (files, setups, hand-offs, Inbox posts and the in-ATAK API) carries `10`, and ODMain reads `110` as `100`.
 
 Finnish units follow SML, the Finnish military symbol reference: a ryhmä (squad, two dots) is `13`, and a partio
 (patrol, one dot) is `12`.
