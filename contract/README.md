@@ -36,6 +36,9 @@ Every item is an ordinary CoT event that plain ATAK, WinTAK and iTAK draw correc
 | echelon  | `00` none, `11` team, `12` squad, `13` section, `14` platoon, `15` company, `16` battalion, `17` regiment, `18` brigade                                                                             |
 | entity   | e.g. `000000` unspecified, `121100` infantry, `121102` mechanised infantry, `120500` armour, `120400` anti-armour, `130300` field artillery, `130800` mortar, `121300` reconnaissance, `121900` UAS |
 
+ODMain keeps and sends version `10`, and reads `110` in place of `100` too: ATAK 5.6 and 5.7 keep a mark's code in
+version `11`, the table's own.
+
 Finnish units follow SML, the Finnish military symbol reference: a ryhmä (squad, two dots) is `13`, and a partio
 (patrol, one dot) is `12`.
 
