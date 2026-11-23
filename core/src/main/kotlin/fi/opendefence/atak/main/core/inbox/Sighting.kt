@@ -16,7 +16,7 @@ data class Sighting(
      * null when its type and code do not tell, or disagree. Colour is never identity.
      */
     val identity: Identity?,
-    /** Its APP-6D code, from `<__milicon>` or ATAK's `milsym`, raw. */
+    /** Its APP-6D code, from `<__milicon>` or ATAK's `milsym`, in version 10 whichever version the item held. */
     val sidc: String? = null,
     val cotType: String,
     val points: List<Point>,
