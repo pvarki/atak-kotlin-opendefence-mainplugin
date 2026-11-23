@@ -35,7 +35,8 @@ Add a line, with its SDK zip unpacked:
 4. `kotlinStdlib` and every compileOnly version stay at or below what the oldest line ships (its SDK's
    `docs/dependencies.txt`).
 5. `sdk.path.<line>` in `local.properties`, then `./gradlew -PatakVersion=<line>.0 writeClassSurface` and review the
-   diff, and the full gate on every line.
+   diff, and the full gate on every line. On an emulator with the line's ATAK, place a mark: its symbol must draw
+   (`ATAK_TABLE_VERSION`, [ATAK-NOTES.md](ATAK-NOTES.md)); nothing in the build catches a blank one.
 6. A row in the README support table, and the line in the manual's and ODMain's own texts where they name lines.
 
 Retire the oldest line:
