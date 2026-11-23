@@ -93,7 +93,7 @@ class InboxPostTest {
     }
 
     @Test
-    fun `a post may give its symbol in version 11, as ATAK 5_6 keeps it, and keeps it in version 10`() {
+    fun `a post may give its symbol in version 11, as ATAK keeps it, and keeps it in version 10`() {
         assertEquals(parse(every), parse(every + ("sidc" to "11061000001211000000")))
         assertNull(parse(every + ("sidc" to "13061000001211000000")))
     }

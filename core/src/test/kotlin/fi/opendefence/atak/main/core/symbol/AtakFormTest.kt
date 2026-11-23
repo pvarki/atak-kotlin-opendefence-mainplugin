@@ -8,13 +8,13 @@ class AtakFormTest {
     private val canonical = "10061000141211000000" // hostile infantry platoon
 
     @Test
-    fun `ATAK 5_6 and 5_7 take the code with their table's version 11`() {
+    fun `every ATAK line takes the code in version 11, its table's own`() {
         assertEquals("11061000141211000000", toAtakForm(canonical, 11))
         assertEquals("11061000141211000000", toAtakForm("11061000141211000000", 11))
     }
 
     @Test
-    fun `ATAK 5_8 takes ODMain's version 10 whichever version it is given`() {
+    fun `version 10, ODMain's own, turns a code of version 11 back`() {
         assertEquals(canonical, toAtakForm(canonical, 10))
         assertEquals(canonical, toAtakForm("11061000141211000000", 10))
     }

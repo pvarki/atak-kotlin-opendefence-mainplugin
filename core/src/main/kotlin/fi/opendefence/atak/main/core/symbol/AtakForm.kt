@@ -12,9 +12,9 @@ private val VERSIONS = setOf("10", "11")
 private fun isCode(text: String) = text.length == 20 && text.all { it in '0'..'9' }
 
 /**
- * The 20-digit code [code] with [version] as its first two digits, where [version] is the version of the symbol table
- * the ATAK on this phone resolves its codes through: ATAK's symbol tables take no other version, and since 5.6.0.24 not
- * the one beside it either. Anything that is not a 20-digit code of version 10 or 11 is returned as it is.
+ * The 20-digit code [code] with [version] as its first two digits, where [version] is the one ODMain hands the ATAK on
+ * this phone, `11` on every line: ATAK's 5.6.0.24 and later symbol tables take no other version, not the one beside it
+ * either. Anything that is not a 20-digit code of version 10 or 11 is returned as it is.
  */
 fun toAtakForm(
     code: String,

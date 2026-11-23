@@ -329,7 +329,7 @@ private fun carries(
 /**
  * Reads a code ODMain can draw: one of [SymbolSet], [Identity], [Status] and [Echelon], with the indicators and sector
  * modifiers its set carries, all as [MilSymbol] allows them. Version 10 and 11 read alike, as ODMain keeps `10` and ATAK
- * 5.6 and 5.7 keep `11`. Anything else, including admin config that is not a code at all, is null. It never throws.
+ * keeps `11`. Anything else, including admin config that is not a code at all, is null. It never throws.
  */
 fun parseSidc(code: String): MilSymbol? {
     val sidc = toCanonical(code)

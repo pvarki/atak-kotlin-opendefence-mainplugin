@@ -118,7 +118,7 @@ class MilSymbolTest {
                         val entity = if (set == SymbolSet.CONTROL) "160100" else "121100"
                         val symbol = MilSymbol(identity, set, entity, echelon, status)
                         assertEquals(symbol, parseSidc(symbol.sidc))
-                        assertEquals(symbol, parseSidc(toAtakForm(symbol.sidc, 11)), "as ATAK 5.6 keeps it")
+                        assertEquals(symbol, parseSidc(toAtakForm(symbol.sidc, 11)), "as ATAK keeps it")
                         val all = symbol.copy(indicators = set.indicators)
                         assertEquals(all, parseSidc(all.sidc))
                     }
