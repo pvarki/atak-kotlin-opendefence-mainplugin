@@ -248,7 +248,7 @@ internal class MarkerEngine(
         // ATAK's default fill is opaque white. A plain outline, a firing area, is left clear: its seen ground fills it.
         drawing.fillColor = if (shape.symbol == null) Color.TRANSPARENT else tint(shape.colour ?: FRIENDLY)
         shape.symbol?.let { symbol ->
-            drawing.setMetaString(MetaKeys.MILSYM, symbol.sidc)
+            drawing.setMetaString(MetaKeys.MILSYM, forAtak(symbol.sidc))
             drawing.setMetaString(MetaKeys.DESIGNATION, shape.designation ?: shape.name ?: shape.label) // shown on the graphic
         }
         shape.control?.let { at ->
@@ -554,7 +554,7 @@ internal class MarkerEngine(
     fun icon(
         sidc: String,
         size: Int,
-    ): Drawable? = cached("i$size|$sidc") { drawIcon(sidc, size) }
+    ): Drawable? = forAtak(sidc).let { code -> cached("i$size|$code") { drawIcon(code, size) } }
 
     /**
      * The symbol table's picture of a line or an area, which has no icon, in white as ATAK's own palette shows it,
@@ -563,7 +563,7 @@ internal class MarkerEngine(
     fun preview(
         sidc: String,
         size: Int,
-    ): Drawable? = cached("p$size|$sidc") { drawPreview(sidc, size) }
+    ): Drawable? = forAtak(sidc).let { code -> cached("p$size|$code") { drawPreview(code, size) } }
 
     // [key]'s picture, drawn once; a code too long for any symbol is drawn every time and never kept.
     @Synchronized
@@ -622,7 +622,7 @@ internal class MarkerEngine(
                 if (colour == null) {
                     addChild(
                         CotDetail("__milicon").apply {
-                            setAttribute("id", mark.symbol.sidc)
+                            setAttribute("id", forAtak(mark.symbol.sidc))
                             // Count and equipment type, each field the mark does not use empty, or an item kept under
                             // the uid (an edit, an ORBAT unit placed again) keeps the old one.
                             UnitModifiers.of(mark.symbol, mark.type).forEach { (code, text) ->
@@ -738,8 +738,9 @@ internal class MarkerEngine(
 
 /** ATAK's symbol table entry for the APP-6D code [sidc], with its full name and its picture; null if it has none. */
 internal fun tableSymbol(sidc: String): ISymbolTable.Symbol? {
-    val table = SymbologyProvider.getProviderFromSymbol(sidc)?.symbolTable ?: return null
-    return table.getSymbol(sidc) ?: table.getSymbol(sidc.replaceRange(IDENTITY, IDENTITY + 1, "0"))
+    val code = forAtak(sidc)
+    val table = SymbologyProvider.getProviderFromSymbol(code)?.symbolTable ?: return null
+    return table.getSymbol(code) ?: table.getSymbol(code.replaceRange(IDENTITY, IDENTITY + 1, "0"))
 }
 
 private const val IDENTITY = 3 // the SIDC digit a symbol table may leave at 0

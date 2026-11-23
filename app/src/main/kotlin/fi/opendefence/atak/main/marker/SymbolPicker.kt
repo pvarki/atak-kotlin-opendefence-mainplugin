@@ -139,7 +139,7 @@ internal class SymbolPicker(
         query: String,
         identity: Identity,
     ): List<Favourite> {
-        val table = SymbologyProvider.getProviderFromSymbol(PLAIN_UNIT)?.symbolTable ?: return emptyList()
+        val table = SymbologyProvider.getProviderFromSymbol(forAtak(PLAIN_UNIT))?.symbolTable ?: return emptyList()
         return table
             .find(query, EnumSet.of(ShapeType.Point))
             // The full name says what a bare "Light" is: "Tank, Light".
@@ -155,6 +155,6 @@ internal class SymbolPicker(
         const val COLUMNS = 4
         const val MAX_RESULTS = 24
         const val SEARCH_MS = 250L
-        const val PLAIN_UNIT = "10031000000000000000" // any APP-6D code finds the APP-6D provider
+        const val PLAIN_UNIT = "10031000000000000000" // any code finds the provider of this line's version
     }
 }
