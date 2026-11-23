@@ -9,6 +9,7 @@ import fi.opendefence.atak.main.core.item.Request
 import fi.opendefence.atak.main.core.item.RequestState
 import fi.opendefence.atak.main.core.item.isUid
 import fi.opendefence.atak.main.core.symbol.parseSidc
+import fi.opendefence.atak.main.core.symbol.toCanonical
 
 /** What a post is. */
 enum class PostKind(
@@ -52,7 +53,7 @@ data class Post(
     val line: String? = null,
     /** Where a request stands; a [PostKind.SENT] post always has one. */
     val state: RequestState? = null,
-    /** Its icon: a 20-digit APP-6D code that ODMain draws. */
+    /** Its icon: a 20-digit APP-6D code that ODMain draws, kept in version 10 whichever version the source gave. */
     val sidc: String? = null,
     /** The uid of a mark to fly to. */
     val target: String? = null,
@@ -148,7 +149,8 @@ object InboxPost {
         val state = extras["state"]?.let { wire -> RequestState.entries.firstOrNull { it.wire == wire } ?: return null }
         val title = extras["title"]?.takeIf { NetText.isText(it, MAX_TITLE) } ?: return null
         val line = extras["line"]?.let { it.takeIf { NetText.isText(it, MAX_LINE) } ?: return null }
-        val sidc = extras["sidc"]?.let { it.takeIf { parseSidc(it) != null } ?: return null }
+        // Kept in version 10, whichever version the source gave, so one symbol is one code.
+        val sidc = extras["sidc"]?.let { it.takeIf { parseSidc(it) != null }?.let(::toCanonical) ?: return null }
         val target = extras["target"]?.let { it.takeIf(::isUid) ?: return null }
         val urgent =
             when (extras["urgent"]) {
