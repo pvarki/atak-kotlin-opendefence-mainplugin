@@ -9,8 +9,9 @@ class AtakFormTest {
 
     @Test
     fun `every ATAK line takes the code in version 11, its table's own`() {
-        assertEquals("11061000141211000000", toAtakForm(canonical, 11))
-        assertEquals("11061000141211000000", toAtakForm("11061000141211000000", 11))
+        assertEquals(11, ATAK_TABLE_VERSION)
+        assertEquals("11061000141211000000", toAtakForm(canonical, ATAK_TABLE_VERSION))
+        assertEquals("11061000141211000000", toAtakForm("11061000141211000000", ATAK_TABLE_VERSION))
     }
 
     @Test
