@@ -39,7 +39,7 @@ so a provider takes it only as a cue, as it takes a DISCOVER.
 | `state`  | for `sent` | `snt` sent, `rcv` received, `acc` accepted, `rej` rejected or `don` done               |
 | `title`  | yes        | 1–32 characters of text, as below                                                      |
 | `line`   | no         | the same, 1–48 characters                                                              |
-| `sidc`   | no         | a 20-digit APP-6D code that ODMain draws, the row's icon                               |
+| `sidc`   | no         | a 20-digit APP-6D code that ODMain draws, the row's icon; version `10` or `11` alike   |
 | `target` | no         | the CoT uid grammar `[A-Za-z0-9._:-]{1,64}`: a mark to fly to                          |
 | `urgent` | no         | `1` or `0`; `1` on a `needs` post interrupts, as a close enemy does                    |
 | `ttl`    | no         | seconds it lives unless cleared, `1` to `999999999`; more than a day counts as a day   |

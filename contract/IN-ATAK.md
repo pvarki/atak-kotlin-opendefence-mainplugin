@@ -98,7 +98,7 @@ One message per topic.
 | `label`    | yes      | label, e.g. `Drone task`                                                                 |
 | `label_fi` | no       | label in Finnish; ODMain shows the one matching its language                             |
 | `app`      | yes      | label of at most 16 characters: the name ODMain shows for the provider                   |
-| `symbol`   | yes      | a 20-digit APP-6D code that ODMain and ATAK draw                                         |
+| `symbol`   | yes      | a 20-digit APP-6D code that ODMain and ATAK draw, version `10` or `11` (`README.md`)     |
 | `ids`      | yes      | the identities it takes, as letters with no separator, e.g. `hunf`                       |
 | `roles`    | no       | comma-separated ATAK role names, each a label; only these roles see the entry            |
 | `ver`      | yes      | the provider's version                                                                   |
@@ -135,7 +135,7 @@ with its own `provider` and `key`.
 | `key`                     | yes      | the `key` of the offer                                                                    |
 | `uid`                     | yes      | uid of the item                                                                           |
 | `type`                    | yes      | its CoT type, `[a-z](-[A-Za-z0-9]+)*`, e.g. `a-h-G-U-C-I`                                 |
-| `sidc`                    | no       | its 20-digit APP-6D code, from `<__milicon>`                                              |
+| `sidc`                    | no       | its 20-digit APP-6D code, from `<__milicon>`, in version `10` whatever version that holds |
 | `name`                    | no       | its name, a text                                                                          |
 | `lat`, `lon`              | yes      | WGS 84 decimal degrees with 6 places, `-90`–`90` and `-180`–`180`                         |
 | `hae`                     | no       | height above the ellipsoid, metres with 1 place, `-100000`–`100000`                       |
