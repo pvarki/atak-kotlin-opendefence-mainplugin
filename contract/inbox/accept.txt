@@ -27,7 +27,7 @@ kind=info
 title=Huom
 nonce=5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a
 
-## a symbol in version 11, as ATAK 5.6 keeps it
+## a symbol in version 11, as ODMain hands it to ATAK
 v=1
 source=fi.opendefence.atak.example
 id=sym11
