@@ -211,9 +211,13 @@ internal class ApiBridge(
             }
 
             MarkOpenApi.OPEN -> {
-                val (open, echoed) = MarkOpenApi.decodeOpen(extras(intent, MarkOpenApi.OPEN_KEYS)) ?: return dropped("malformed mark opens")
+                val read = extras(intent, MarkOpenApi.OPEN_KEYS)
+                val (open, echoed) = MarkOpenApi.decodeOpen(read) ?: return dropped("malformed mark opens")
                 if (echoed != nonce) return dropped("forged mark opens")
-                tool.openAt(GeoPoint(open.lat, open.lon), open.line) { state, uid ->
+                if (MarkOpenApi.leftOut(read, open)) dropped("malformed heights or error radii of mark opens")
+                // The plugin's height and error radius ride on the point: latitude, longitude, HAE, CE, LE. One not given is NaN.
+                val at = GeoPoint(open.lat, open.lon, open.hae ?: Double.NaN, open.ce?.toDouble() ?: Double.NaN, Double.NaN)
+                tool.openAt(at, open.line) { state, uid ->
                     // Once, when it ended: the state and a placed mark's uid, never the point.
                     broadcast(MarkOpenApi.RESULT, MarkOpenApi.encode(MarkOpenResult(open.call, state, uid?.takeIf(::isUid))))
                 }

@@ -122,8 +122,9 @@ internal class MarkerTool(
 
     /**
      * Opens the popup at [at] for a family plugin's `P.MARK_OPEN`: on the Enemy side, with the plugin's [line] under the
-     * header, and Place putting the mark straight at [at]. [onDone] hears once how it ended: placed, with the mark's uid
-     * when it is one mark, or cancelled. While [busy], nothing opens and [onDone] hears [MarkOpenState.BUSY] at once.
+     * header, and Place putting the mark straight at [at], with the height and the error radius [at] holds. [onDone]
+     * hears once how it ended: placed, with the mark's uid when it is one mark, or cancelled. While [busy], nothing
+     * opens and [onDone] hears [MarkOpenState.BUSY] at once.
      */
     fun openAt(
         at: GeoPoint,
