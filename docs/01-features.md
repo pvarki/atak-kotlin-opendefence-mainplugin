@@ -200,7 +200,6 @@ What ODMain does, and what is planned. The [Overview](00-overview.md#words-used-
 
 - **Unit from Deploy App:** Deploy App sets each user's unit.
 - **Toolbar per role:** each role gets its own toolbar from Deploy App.
-- **Drone video** on the map.
 
 ## Known limitations
 
@@ -208,5 +207,6 @@ What ODMain does, and what is planned. The [Overview](00-overview.md#words-used-
 
 ## Not in ODMain
 
-A feature that needs its own backend is its own plugin: chat and calls are in ODMatrix, voice is in ODVoice, and
-sensors belong in a plugin of their own. Each can plug into ODMain through the [in-ATAK API](03-api-reference.md).
+A feature that needs its own backend is its own plugin: chat and calls are in ODMatrix, voice is in ODVoice, drone
+video is in UAVOps, which plays it in ATAK's own player, and sensors belong in a plugin of their own. Each can plug
+into ODMain through the [in-ATAK API](03-api-reference.md).
