@@ -3,7 +3,9 @@ package fi.opendefence.atak.main.core.handoff
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 private val NONCE = "5a".repeat(16)
 private val CALL = "0a".repeat(16)
@@ -20,6 +22,7 @@ class MarkOpenApiTest {
             "lon" to "24.940000",
             "line" to "From Strike 7",
         )
+    private val bare = MarkOpen(PROVIDER, CALL, 60.17, 24.94, "From Strike 7")
 
     @Test
     fun `decodes a good call with the nonce it echoes`() {
@@ -123,6 +126,75 @@ class MarkOpenApiTest {
     }
 
     @Test
+    fun `reads a height and an error radius, each on its own`() {
+        val both = extras + ("hae" to "123.4") + ("ce" to "30")
+        assertEquals(bare.copy(hae = 123.4, ce = 30) to NONCE, MarkOpenApi.decodeOpen(both))
+        assertFalse(MarkOpenApi.leftOut(both, bare.copy(hae = 123.4, ce = 30)))
+        assertEquals(bare.copy(hae = 123.4) to NONCE, MarkOpenApi.decodeOpen(extras + ("hae" to "123.4")))
+        assertEquals(bare.copy(ce = 30) to NONCE, MarkOpenApi.decodeOpen(extras + ("ce" to "30")))
+        assertFalse(MarkOpenApi.leftOut(extras, bare))
+    }
+
+    @Test
+    fun `reads the ends of the height and error radius ranges`() {
+        fun hae(text: String) = MarkOpenApi.decodeOpen(extras + ("hae" to text))?.first?.hae
+
+        fun ce(text: String) = MarkOpenApi.decodeOpen(extras + ("ce" to text))?.first?.ce
+        assertEquals(-14000.0, hae("-14000"))
+        assertEquals(76000.0, hae("76000.0"))
+        assertEquals(0.0, hae("0"))
+        assertEquals(-12.5, hae("-12.5"))
+        assertEquals(7.0, hae("7"))
+        assertEquals(0, ce("0"))
+        assertEquals(9999, ce("9999"))
+        assertEquals(100, ce("100"))
+    }
+
+    @Test
+    fun `leaves out a malformed height or error radius and still opens`() {
+        listOf(
+            "-14000.1",
+            "76000.1",
+            "100000",
+            "123.45",
+            "1e2",
+            "1E2",
+            "+5",
+            "NaN",
+            "Infinity",
+            "0x10",
+            "12,5",
+            "12.",
+            ".5",
+            "-",
+            "",
+            " ",
+            "5 ",
+            "١٢",
+            "12\u202E",
+            "1".repeat(65),
+        ).forEach {
+            val sent = extras + ("hae" to it) + ("ce" to "30")
+            assertEquals(bare.copy(ce = 30) to NONCE, MarkOpenApi.decodeOpen(sent), "hae $it")
+            assertTrue(MarkOpenApi.leftOut(sent, bare.copy(ce = 30)), "hae $it")
+        }
+        listOf("-1", "10000", "30.0", "3e1", "+30", "NaN", "", " ", "30 ", "٣٠", "3".repeat(65)).forEach {
+            val sent = extras + ("hae" to "123.4") + ("ce" to it)
+            assertEquals(bare.copy(hae = 123.4) to NONCE, MarkOpenApi.decodeOpen(sent), "ce $it")
+            assertTrue(MarkOpenApi.leftOut(sent, bare.copy(hae = 123.4)), "ce $it")
+        }
+        assertEquals(bare to NONCE, MarkOpenApi.decodeOpen(extras + ("hae" to "x") + ("ce" to "x")))
+    }
+
+    @Test
+    fun `a height and an error radius save no message that is malformed without them`() {
+        val with = extras + ("hae" to "123.4") + ("ce" to "30")
+        listOf(with - "lat", with + ("call" to "x"), with + ("line" to "")).forEach {
+            assertNull(MarkOpenApi.decodeOpen(it), it.toString())
+        }
+    }
+
+    @Test
     fun `an open checks itself`() {
         val open = MarkOpen(PROVIDER, CALL, 60.17, 24.94, "From Strike 7")
         assertFailsWith<IllegalArgumentException> { open.copy(provider = "x") }
@@ -132,6 +204,12 @@ class MarkOpenApiTest {
         assertFailsWith<IllegalArgumentException> { open.copy(lat = 90.5) }
         assertFailsWith<IllegalArgumentException> { open.copy(lon = -180.5) }
         assertFailsWith<IllegalArgumentException> { open.copy(line = "") }
+        assertFailsWith<IllegalArgumentException> { open.copy(hae = Double.NaN) }
+        assertFailsWith<IllegalArgumentException> { open.copy(hae = Double.NEGATIVE_INFINITY) }
+        assertFailsWith<IllegalArgumentException> { open.copy(hae = -14000.5) }
+        assertFailsWith<IllegalArgumentException> { open.copy(hae = 76000.5) }
+        assertFailsWith<IllegalArgumentException> { open.copy(ce = -1) }
+        assertFailsWith<IllegalArgumentException> { open.copy(ce = 10000) }
     }
 
     @Test
@@ -168,6 +246,6 @@ class MarkOpenApiTest {
     fun `the actions and key set are the contract's`() {
         assertEquals("fi.opendefence.atak.main.api.MARK_OPEN", MarkOpenApi.OPEN)
         assertEquals("fi.opendefence.atak.main.api.MARK_OPEN.result", MarkOpenApi.RESULT)
-        assertEquals(setOf("v", "provider", "nonce", "call", "lat", "lon", "line"), MarkOpenApi.OPEN_KEYS)
+        assertEquals(setOf("v", "provider", "nonce", "call", "lat", "lon", "line", "hae", "ce"), MarkOpenApi.OPEN_KEYS)
     }
 }
