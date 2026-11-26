@@ -24,7 +24,8 @@ provider's data, and sends no CoT for a hand-off. A provider's rows in ODMain's 
 - Every message carries `v`, the API version: `1` to `999` in ASCII digits, with no leading zero.
 - A receiver reads only the extras listed for the message, with `getStringExtra`. It never reads a Parcelable or
   Serializable extra and never walks the Bundle, so it ignores any other extra. A message with a listed extra
-  missing or malformed is dropped whole, never half-applied.
+  missing or malformed is dropped whole, never half-applied. The one exception is a malformed `hae` or `ce` of
+  `P.MARK_OPEN`, which is left out, as that message says.
 - A new optional extra keeps `v`, since receivers ignore it; a changed meaning bumps `v`. After a release bumps `v`,
   ODMain also accepts `v`−1 until its next minor version (`X.Y`).
 - While recording, ATAK copies every broadcast to the metrics receivers in its process. So extras never carry
@@ -528,6 +529,16 @@ can change. ODMain draws the popup and places the mark; the plugin supplies the 
 sends it only on the user's tap, never on its own. Place puts the mark straight at the point, with no draw mode. ODMain
 opens nothing while draw mode, the pen or one of its sheets is up, and answers `busy`.
 
+`hae` and `ce` are optional, and say what the plugin knows of the point: `hae` its height above the WGS 84 ellipsoid,
+metres, `-14000`–`76000` (the heights ATAK holds valid), plain digits with up to 1 place; `ce` the radius of the circle
+round the point that holds the true spot 9 times in 10, whole metres, `0`–`9999`, plain digits. The mark placed at the
+point carries them as the `hae` and `ce` of its CoT point (`README.md`, Rule one), so a fire request made on that mark
+carries the height. They belong to the plugin's point alone: a mark the user puts elsewhere, by an MGRS entered in the
+popup or by a tap on the map, carries no `ce`, and ATAK's terrain height or none. The popup shows neither, so the plugin
+says what the user should know in `line`, e.g. `From video, about 30 m`. A `hae` or `ce` that is not as above is left
+out, counted for the AUDIT log without content, and the popup opens without it, as it does on an ODMain that reads
+neither.
+
 ### `P.MARK_OPEN.result`, ODMain to every plugin
 
 `v`, `call` and `state`: `placed`, with `uid` (the mark's) when the user placed one mark, and none when the kind has a
@@ -543,7 +554,7 @@ down; or `busy`. Exactly one result is sent for each ask ODMain read, and a popu
 
 - It drops a FIRES_OFFER, FIRES_STATUS, FIRES_OPEN, MARK_OPEN or FIRES_WITHDRAW without this start's `nonce` as forged, a FIRES_FORM.result
   without its call's `key` as forged, and any message with a listed extra missing or malformed as malformed, counted
-  for the AUDIT log without content.
+  for the AUDIT log without content. A MARK_OPEN's malformed `hae` or `ce` alone is left out instead (`P.MARK_OPEN`).
 - It shows nothing of its own in the sheet beyond its title (`Request: ` and the item's name), the switch, the word
   `Choose`, the line saying the feed is missing, and Cancel and Send; every choice and every word under the switch is
   the plugin's.
