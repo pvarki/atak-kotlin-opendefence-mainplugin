@@ -161,10 +161,10 @@ object MapFit {
 
     /**
      * The camera for a popup a plugin opens at [point], with the [card] over the map: the point, and the circle of its
-     * error radius [ce] metres where it has one, in the part of [open] that shows them largest ([camera]). The circle
-     * is at least [RING_SPAN_M] across, so a small one is shown whole; without [ce] the view spans [MIN_SPAN_M] round
-     * the point. The point is a marker, [clear] px inside the room. Where the card leaves no room that holds one, the
-     * whole map is left, as [camera] does.
+     * error radius [ce] metres where it has one, in the part of [open] that shows them largest ([camera]), the point at
+     * that part's middle. The circle is at least [RING_SPAN_M] across, so a small one is shown whole; without [ce] the
+     * view spans [MIN_SPAN_M] round the point. Any room the card leaves is used, however short: the point is at its
+     * middle, so no margin is kept.
      */
     fun markOpen(
         point: Point,
@@ -173,11 +173,9 @@ object MapFit {
         card: MapArea?,
         focus: Px,
         rotation: Double,
-        clear: Float,
     ): MapCamera? {
-        val marks = listOf(point)
-        if (ce == null) return camera(marks, open, card, focus, rotation, clear, marks, MIN_SPAN_M)
-        return camera(ring(point, ce.coerceAtLeast(0).toDouble(), rotation), open, card, focus, rotation, clear, marks, RING_SPAN_M)
+        if (ce == null) return camera(listOf(point), open, card, focus, rotation, span = MIN_SPAN_M)
+        return camera(ring(point, ce.coerceAtLeast(0).toDouble(), rotation), open, card, focus, rotation, span = RING_SPAN_M)
     }
 
     /** An alert's item's [points], and [me] too where I am within [NEAR_M] of them. */

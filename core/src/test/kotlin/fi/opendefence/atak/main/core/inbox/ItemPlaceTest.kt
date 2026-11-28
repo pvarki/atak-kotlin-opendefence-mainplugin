@@ -291,14 +291,13 @@ class ItemPlaceTest {
     private val low = MapArea(34f, 446f, 1046f, 2124f)
     private val shownRoom = MapArea(135f, 203f, 945f, 446f)
     private val shownFocus = Px(540f, 502f)
-    private val shownClear = 112.5f // a marker's 40 dp
     private val roomHeight = 243.0
     private val spot = at(1_000.0, 300.0)
 
     private fun markOpen(
         ce: Int?,
         rotation: Double = 0.0,
-    ) = MapFit.markOpen(spot, ce, shown, low, shownFocus, rotation, shownClear)!!
+    ) = MapFit.markOpen(spot, ce, shown, low, shownFocus, rotation)!!
 
     @Test
     fun `a mark open's ring fills the map above a low popup`() {
@@ -370,6 +369,19 @@ class ItemPlaceTest {
     }
 
     @Test
+    fun `a room under 80 dp still shows the point and its circle`() {
+        // Three-button navigation: the popup's top at 380 px leaves 177 px (63 dp) of map above it. The point is at the
+        // room's middle, so no marker margin applies, and the 61 m circle is drawn 72 px (25 dp) in radius.
+        val short = MapArea(34f, 380f, 1046f, 2124f)
+        val room = MapArea(135f, 203f, 945f, 380f)
+        val camera = MapFit.markOpen(spot, 61, shown, short, shownFocus, 0.0)!!
+        assertEquals(MapFit.RING_SPAN_M / 177.0, camera.gsd, 1e-6)
+        assertAt(Px(540f, 291.5f), landed(camera, spot, shownFocus))
+        for (p in MapFit.ring(spot, 61.0)) assertTrue(inside(landed(camera, p, shownFocus), room), "$p")
+        assertEquals(72.0, 61.0 / camera.gsd, 0.5)
+    }
+
+    @Test
     fun `a ring lies its radius away on four sides`() {
         val ring = MapFit.ring(me, 61.0)
         // North, east, south and west, in the plane's own metres.
@@ -388,7 +400,7 @@ class ItemPlaceTest {
         val side = MapArea(135f, 203f, 2205f, 1058f)
         val wide = MapArea(45f, 0f, 2295f, 1080f)
         val focus = Px(1170f, 540f)
-        val camera = MapFit.markOpen(spot, 61, side, wide, focus, 0.0, shownClear)!!
+        val camera = MapFit.markOpen(spot, 61, side, wide, focus, 0.0)!!
         assertEquals(MapFit.RING_SPAN_M / side.height, camera.gsd, 1e-6)
         assertAt(Px(1170f, 630.5f), landed(camera, spot, focus))
     }

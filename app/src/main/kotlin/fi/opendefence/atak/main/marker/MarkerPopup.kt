@@ -245,7 +245,7 @@ internal class MarkerPopup(
         val error = asked.at.ce
         val ce = if (error.isFinite()) error.toInt() else null
         val at = Point(asked.at.latitude, asked.at.longitude)
-        fly.go(map, MapFit.markOpen(at, ce, room.open, card, room.focus, room.rotation, room.clear))
+        fly.go(map, MapFit.markOpen(at, ce, room.open, card, room.focus, room.rotation))
     }
 
     fun dismiss() {
