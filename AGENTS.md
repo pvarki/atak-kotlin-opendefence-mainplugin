@@ -193,16 +193,18 @@ pvarki/markdown-pvarki-best_practises has no Kotlin guide; these rules stand in 
 - A maintainer with admin rights on the repository approves every dependency.
 - Sources are Kotlin and build scripts `.kts` only.
 - The deny scan is J1's hard stop over the entry points `gradle/class-scan-rules.txt` enumerates in the JDK, Android,
-  Kotlin and ATAK: reflection, class loading, deserialization, process execution, custom trust, process-wide JVM
-  hooks, web content and the ATAK credential, certificate, key and token stores it names. It reads the compiled
-  classes of `:core` and of every `:app` variant, and also refuses invokedynamic, which the root compiler flags keep
-  Kotlin from emitting. A class rule also matches subtypes, and a method or field rule also matches a reference
-  through a subtype, resolved from the scanned classes, the compile classpath and the build's JDK (the SDK-free
-  `:core` scan has no android.jar; `:app` rescans `:core` with it). ATAK's `main.jar` itself is not scanned, so an
-  ATAK API the rules do not name passes: review covers the rest. A rule change needs security review. A plugin that
-  needs one rule lifted for one class lists it in `gradle/class-scan-exceptions-<module>.txt` with its reason: a
-  security relaxation, reviewed like a rule change. Pinned rules cannot be lifted, and an unused exception fails.
-  `kotlin-forbidden-apis` is advisory early feedback on the usual spellings in source.
+  Kotlin and ATAK: reflection, class loading, deserialization, process execution, custom trust, process-wide JVM hooks,
+  web content and the ATAK credential, certificate, key and token stores it names. It reads the compiled classes of
+  `:core` and of every `:app` variant, and also refuses invokedynamic, which the root compiler flags keep Kotlin from
+  emitting, and any class of its own named under the platform's or ATAK's packages (a stand-in that the platform's own
+  class would replace at runtime); only the probes may carry such names. A class rule also matches subtypes, and a
+  method or field rule also matches a reference through a subtype, resolved from the scanned classes, the compile
+  classpath and the build's JDK (the SDK-free `:core` scan has no android.jar; `:app` rescans `:core` with it). ATAK's
+  `main.jar` itself is not scanned, so an ATAK API the rules do not name passes: review covers the rest. A rule change
+  needs security review. A plugin that needs one rule lifted for one class lists it in
+  `gradle/class-scan-exceptions-<module>.txt` with its reason: a security relaxation, reviewed like a rule change.
+  Pinned rules cannot be lifted, and an unused exception fails. `kotlin-forbidden-apis` is advisory early feedback on
+  the usual spellings in source.
 - The surface lock is J1's reviewed guard: `gradle/class-surface-core.txt` (`:core`, checked by the SDK-free job)
   and `gradle/class-surface-app.txt` (`:app` civRelease) list every external class, field and method the
   classes reference, without descriptors. `check` fails on an added or a stale line and prints both. Known

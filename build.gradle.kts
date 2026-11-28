@@ -240,6 +240,16 @@ class ClassScanRules(
     // Every rule as written, words single-spaced: what an exception names.
     val all: Set<String>
 
+    // The platform's and ATAK's own namespaces. The scan reads every scanned class as the plugin's own, so a stand-in
+    // compiled under one of these names (as the probes do) leaves its calls out of the surface lock and lends its own
+    // supertypes to the rules; at runtime the platform's class wins and the call reaches the real one. Nothing scanned
+    // may carry one of these names. scanProbes does not apply this: its stand-ins must reach the rules they stand for.
+    private val platformNames =
+        listOf("android/", "java/", "javax/", "dalvik/", "libcore/", "sun/", "com/android/", "com/atakmap/", "gov/tak/")
+
+    /** The platform namespace that [cls] sits in, or null. */
+    fun standInFor(cls: String): String? = platformNames.firstOrNull { cls.startsWith(it) }
+
     // -Xlambdas=class, -Xsam-conversions=class and -Xstring-concat=inline leave Kotlin no reason for these. Always on.
     private val handleConstants =
         mapOf(15 to "method handle constant", 16 to "method type constant", 17 to "dynamic constant", 18 to "invokedynamic")
@@ -472,7 +482,9 @@ abstract class ScanClasses : DefaultTask() {
                                 val (waived, left) =
                                     rules.hits(pool.getOrThrow(), hierarchy::lineage).entries.partition { exemptions.allows(cls, it.value) }
                                 if (waived.isNotEmpty()) exempted[label] = waived.mapTo(sortedSetOf()) { "${it.key} by '${it.value}'" }
-                                left.mapTo(sortedSetOf()) { it.key }
+                                // No rule names this, so no exception lifts it.
+                                val standIn = cls.takeUnless { refuseAll.get() }?.let(rules::standInFor)
+                                left.mapTo(sortedSetOf()) { it.key } + listOfNotNull(standIn?.let { "$cls is a stand-in under $it" })
                             } catch (e: Exception) {
                                 // A probe the scan cannot judge is a scanner fault, not a refusal.
                                 if (refuseAll.get()) throw GradleException("Cannot scan probe $label", e)

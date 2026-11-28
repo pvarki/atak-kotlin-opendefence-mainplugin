@@ -15,7 +15,8 @@
 # Every rule sits in a "## " section. The scan fails on a blank file, an empty section, a lost rule kind, or a lost
 # pinned rule: java/lang/reflect/, dalvik/system/, java/lang/ClassLoader, Context.createPackageContext,
 # android/renderscript/, android/system/Os, libcore/ and the "Pinned" sections below. It always refuses invokedynamic
-# and every method handle, method type or dynamic constant.
+# and every method handle, method type or dynamic constant, and outside scanProbes any scanned class under a name of the
+# platform or ATAK (android/, java/, javax/, dalvik/, libcore/, sun/, com/android/, com/atakmap/, gov/tak/): a stand-in.
 #
 # A plugin that needs one rule lifted for one class lists it in gradle/class-scan-exceptions-<module>.txt, under a
 # "## " heading that says why and where it was reviewed: "allow <a/b/Class> <the rule as written here>". Only that
