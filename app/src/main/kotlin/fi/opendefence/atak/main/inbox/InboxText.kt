@@ -355,7 +355,7 @@ internal class InboxText(
 
     /**
      * A post's caption: its source's line, where it stands and when. ODMain's own Fires row that has a line says only
-     * the line (`Drones: Launched 1412`, `Lapsed`), never its state word besides; a family plugin's post with a line
+     * the line (`Launched 1412`, `Lapsed`), never its state word besides; a family plugin's post with a line
      * still shows its state.
      */
     fun caption(
