@@ -13,10 +13,11 @@
 # main.jar in :app) and the JDK running the build.
 #
 # Every rule sits in a "## " section. The scan fails on a blank file, an empty section, a lost rule kind, or a lost
-# pinned rule: java/lang/reflect/, dalvik/system/, java/lang/ClassLoader, Context.createPackageContext,
-# android/renderscript/, android/system/Os, libcore/ and the "Pinned" sections below. It always refuses invokedynamic
-# and every method handle, method type or dynamic constant, and outside scanProbes any scanned class under a name of the
-# platform or ATAK (android/, java/, javax/, dalvik/, libcore/, sun/, com/android/, com/atakmap/, gov/tak/): a stand-in.
+# pinned rule: java/lang/reflect/, java/lang/invoke/, dalvik/system/, java/lang/ClassLoader,
+# Context.createPackageContext, android/renderscript/, android/system/Os, libcore/, java/lang/Process, System load and
+# loadLibrary, NativeLoader and the "Pinned" sections below. It always refuses invokedynamic and every method handle,
+# method type or dynamic constant, and outside scanProbes any scanned class under a name of the platform or ATAK
+# (android/, java/, javax/, dalvik/, libcore/, sun/, com/android/, com/atakmap/, gov/tak/): a stand-in.
 #
 # A plugin that needs one rule lifted for one class lists it in gradle/class-scan-exceptions-<module>.txt, under a
 # "## " heading that says why and where it was reviewed: "allow <a/b/Class> <the rule as written here>". Only that
@@ -79,6 +80,12 @@ class java/lang/ProcessBuilder
 class java/lang/Process
 class java/lang/ProcessHandle
 class java/lang/Runtime
+# A method reference is a hit of its own, apart from the class constant: an exception for the class
+# (availableProcessors, say) does not lift these calls, which start a program or load native code; each needs its line.
+# Starting a program also returns a Process, which the pinned rule on that class refuses wherever the others are lifted.
+method java/lang/Runtime exec
+method java/lang/Runtime load
+method java/lang/Runtime loadLibrary
 # Os.execv and Os.execve replace the process with another program from plain Strings, so no Process type shows anywhere.
 # Its other raw system calls open sockets, map memory, signal processes and set the environment in ATAK's process.
 class android/system/Os

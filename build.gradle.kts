@@ -205,19 +205,25 @@ class ClassScanRules(
     private val descriptorType = Regex("L([^;]+);")
     private val internalName = Regex("[\\w/\$]*") // java/lang/String; a tab or a dot fails to parse
 
-    // The rules no edit of the file may drop, and no exception may lift: dynamic code (another app's classes through
-    // createPackageContext, RenderScript's bitcode included), raw system calls (android.system.Os and libcore),
-    // the members of ATAK's TAK clients that stay refused where the clients are lifted, and ATAK's stored TAK server
-    // passwords.
+    // The rules no edit of the file may drop, and no exception may lift: dynamic code (method handles, another app's
+    // classes through createPackageContext and RenderScript's bitcode included), starting a program or loading native
+    // code, raw system calls (android.system.Os and libcore), the members of ATAK's TAK clients that stay refused
+    // where the clients are lifted, and ATAK's stored TAK server passwords. This file cannot spell every name: the
+    // fence on process execution in Gradle scripts refuses some of them in a .kts file.
     val pinned =
         listOf(
             "package java/lang/reflect/",
+            "package java/lang/invoke/", // method handles do what reflection does
             "package dalvik/system/",
             "class java/lang/ClassLoader",
             "method android/content/Context createPackageContext", // another app's code, with no ClassLoader in sight
             "package android/renderscript/", // bitcode from a byte array becomes native code
             "class android/system/Os", // Os.execv starts a program from Strings: no Process type shows, so the class is refused
             "package libcore/", // what Os calls into: a stand-in for it still reaches the platform's at runtime
+            "class java/lang/Process", // every JDK way to start a program returns one, so a descriptor names it
+            "method java/lang/System load", // native code in ATAK's process
+            "method java/lang/System loadLibrary",
+            "class com/atakmap/coremap/loader/NativeLoader", // ATAK's own loader of native libraries
         ) +
             listOf("addBasicAuthentication", "AddBasicAuthentication", "setGlobalHttpPermissiveMode", "GetHttpClient")
                 .map { "method com/atakmap/comms/http/ $it" } +
