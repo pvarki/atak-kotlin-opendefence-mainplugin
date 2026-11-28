@@ -342,6 +342,34 @@ class ItemPlaceTest {
     }
 
     @Test
+    fun `a map turned any way fits the whole circle above the popup`() {
+        // The circle itself, not its four compass points: its top and bottom, left and right, in the room.
+        for (rotation in listOf(0.0, 30.0, 45.0, 58.0, 90.0, 135.0, 200.0, 315.0)) {
+            for (ce in listOf(61, 100, 300)) {
+                val camera = markOpen(ce, rotation)
+                val centre = landed(camera, spot, shownFocus, rotation)
+                val radius = ce / camera.gsd
+                val why = "ce $ce at $rotation"
+                assertTrue(centre.y - radius >= shownRoom.top - 0.5 && centre.y + radius <= shownRoom.bottom + 0.5, why)
+                assertTrue(centre.x - radius >= shownRoom.left - 0.5 && centre.x + radius <= shownRoom.right + 0.5, why)
+            }
+        }
+    }
+
+    @Test
+    fun `a ring turned with the map lies up, right, down and left on the screen`() {
+        val flat = MapCamera(me, 1.0)
+        val origin = Px(0f, 0f)
+        for (rotation in listOf(0.0, 45.0, 120.0, 310.0)) {
+            val ring = MapFit.ring(me, 61.0, rotation).map { landed(flat, it, origin, rotation) }
+            assertAt(Px(0f, -61f), ring[0])
+            assertAt(Px(61f, 0f), ring[1])
+            assertAt(Px(0f, 61f), ring[2])
+            assertAt(Px(-61f, 0f), ring[3])
+        }
+    }
+
+    @Test
     fun `a ring lies its radius away on four sides`() {
         val ring = MapFit.ring(me, 61.0)
         // North, east, south and west, in the plane's own metres.

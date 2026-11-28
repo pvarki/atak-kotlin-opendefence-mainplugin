@@ -139,15 +139,23 @@ object MapFit {
     }
 
     /**
-     * The points N, E, S and W of [point], [radiusM] metres from it on a plane about it: the extent of its error circle,
-     * for a fit that keeps the whole circle in view.
+     * The points [radiusM] metres from [point], on a plane about it, that lie up, right, down and left of it on a screen
+     * whose top faces the bearing [rotation] degrees (N, E, S and W when that is 0): the extent of its error circle on
+     * that screen, for a fit that keeps the whole circle in view. On a map turned from north, the four compass points
+     * would span less than the circle, 0.71 of it at 45 degrees.
      */
     fun ring(
         point: Point,
         radiusM: Double,
+        rotation: Double = 0.0,
     ): List<Point> {
         val plane = Plane(point.lat, point.lon)
+        val turn = Math.toRadians(rotation)
+        val cos = cos(turn)
+        val sin = sin(turn)
+        // A screen offset is, on the ground, the same offset turned back by the rotation ([camera]'s `ground`).
         return listOf(Xy(0.0, radiusM), Xy(radiusM, 0.0), Xy(0.0, -radiusM), Xy(-radiusM, 0.0))
+            .map { Xy(it.x * cos + it.y * sin, -it.x * sin + it.y * cos) }
             .map { Point(plane.lat(it).coerceIn(-MAX_LAT, MAX_LAT), plane.lon(it)) }
     }
 
@@ -169,7 +177,7 @@ object MapFit {
     ): MapCamera? {
         val marks = listOf(point)
         if (ce == null) return camera(marks, open, card, focus, rotation, clear, marks, MIN_SPAN_M)
-        return camera(ring(point, ce.coerceAtLeast(0).toDouble()), open, card, focus, rotation, clear, marks, RING_SPAN_M)
+        return camera(ring(point, ce.coerceAtLeast(0).toDouble(), rotation), open, card, focus, rotation, clear, marks, RING_SPAN_M)
     }
 
     /** An alert's item's [points], and [me] too where I am within [NEAR_M] of them. */
