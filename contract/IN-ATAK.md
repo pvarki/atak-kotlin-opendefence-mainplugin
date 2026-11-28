@@ -537,10 +537,10 @@ carries the height. They belong to the plugin's point alone: a mark the user put
 popup or by a tap on the map, carries no `ce`, and ATAK's terrain height or none. The popup shows neither in words, so
 the plugin says what the user should know in `line`, e.g. `From video, about 30 m`. Upright, the popup opens at the
 bottom of the screen, and ODMain moves the map once so the point, with the circle of `ce` round it, fills the map above
-the popup, at least 150 m across, or 600 m across without `ce`. Where the popup leaves the map no room, as on a phone's
-side, the map stays as it is. ODMain draws no circle; a plugin that wants one on the map draws it. A `hae` or `ce` that
-is not as above is left out, counted for the AUDIT log without content, and the popup opens without it, as it does on an
-ODMain that reads neither.
+the popup, at least 150 m across, or 600 m across without `ce`. Where the popup leaves the map no usable room, as its
+wide form does on a phone's side, the map stays as it is. ODMain draws no circle; a plugin that wants one on the map
+draws it. A `hae` or `ce` that is not as above is left out, counted for the AUDIT log without content, and the popup
+opens without it, as it does on an ODMain that reads neither.
 
 ### `P.MARK_OPEN.result`, ODMain to every plugin
 

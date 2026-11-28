@@ -304,7 +304,8 @@ internal class MarkerPopup(
     private fun title(): String? = editing?.header
 
     // [keepTop] keeps the sheet's top where it is, so the slider just tapped stays under the finger; anything else
-    // centres it again, as the phone turning does.
+    // centres it again, as the phone turning does. A popup a plugin opens at a point rests on the bottom edge: a side
+    // change that adds a row lifts its top by the row, and the map is not fitted again.
     private fun render(keepTop: Boolean = false) {
         val wide = look.wide(WIDTH_DP, WIDE_DP)
         dialog?.let {

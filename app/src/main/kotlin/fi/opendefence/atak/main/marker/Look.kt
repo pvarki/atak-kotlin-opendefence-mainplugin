@@ -103,8 +103,8 @@ internal class Look(
      * Where the screen has room for its [wide] form (a phone on its side), the sheet is [wideDp] wide, without the margin
      * above and below it; [onTurn] runs when turning the phone changes that while the sheet is open. A sheet [alone] on
      * screen hides the one beneath it while it is open, so the two never look stacked, and shows it again as it closes.
-     * A [low] sheet sits at the bottom of the screen instead of its middle, where the map above it stays in view; not on
-     * a phone's side, where the sheet takes the whole height.
+     * A [low] sheet sits at the bottom of the screen instead of its middle, where the map above it stays in view; not in
+     * its wide form, on a phone's side, where it lies in the middle over the map.
      */
     fun sheet(
         content: View,
@@ -228,7 +228,8 @@ internal class Look(
 
     /**
      * Keeps [sheet]'s top where it is, while [keep], as what it shows grows or shrinks, e.g. under the finger on the
-     * slider that changed it; it grows downward, as far as the screen lets it. Else it lies in the middle again, or at the
+     * slider that changed it; it grows downward, as far as the screen lets it. A `low` sheet already rests on the bottom
+     * edge, so it grows upward instead, its top rising by what it grew. Else it lies in the middle again, or at the
      * bottom for a sheet that is `low`, upright.
      */
     fun keepTop(
