@@ -164,8 +164,9 @@ until it names who reviewed it and when.
 - TPP runs Fortify over the zip's sources. The deny scanner's probes, deliberately unsafe code that never ships, stay
   out of the zip through `.gitattributes`, so `check` fails in an unpacked zip (`scanProbes` has nothing to scan): run
   it from the repo.
-- ATAK rules get probes through stand-ins under main.jar's names in `core/src/probe/kotlin/com/atakmap/`; nothing
-  there is ATAK's, and none of it reaches `:core`'s main classes or `:app`.
+- ATAK rules get probes through stand-ins under main.jar's names in `core/src/probe/kotlin/com/atakmap/`, and the
+  Android rule on `android.system.Os` through one under android.jar's name in `core/src/probe/kotlin/android/`; nothing
+  there is ATAK's or Android's, and none of it reaches `:core`'s main classes or `:app`.
 - Debug (SDK-key) builds go on test devices only. A signer change needs an uninstall.
 - Dispatch the PR workflow from a branch: on `main` it fails `no-commit-to-branch`.
 - A Dependabot PR needs a version-bump commit before it can merge.

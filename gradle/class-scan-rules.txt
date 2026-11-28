@@ -13,8 +13,8 @@
 # main.jar in :app) and the JDK running the build.
 #
 # Every rule sits in a "## " section. The scan fails on a blank file, an empty section, a lost rule kind, or a lost
-# pinned rule: java/lang/reflect/, dalvik/system/, java/lang/ClassLoader and the "Pinned" sections below. It always refuses invokedynamic and every method
-# handle, method type or dynamic constant.
+# pinned rule: java/lang/reflect/, dalvik/system/, java/lang/ClassLoader, android/system/Os and the "Pinned" sections
+# below. It always refuses invokedynamic and every method handle, method type or dynamic constant.
 #
 # A plugin that needs one rule lifted for one class lists it in gradle/class-scan-exceptions-<module>.txt, under a
 # "## " heading that says why and where it was reviewed: "allow <a/b/Class> <the rule as written here>". Only that
@@ -70,6 +70,9 @@ class java/lang/ProcessBuilder
 class java/lang/Process
 class java/lang/ProcessHandle
 class java/lang/Runtime
+# Os.execv and Os.execve replace the process with another program from plain Strings, so no Process type shows anywhere.
+# Its other raw system calls open sockets, map memory, signal processes and set the environment in ATAK's process.
+class android/system/Os
 
 ## Custom certificate and hostname trust
 class javax/net/ssl/X509TrustManager
