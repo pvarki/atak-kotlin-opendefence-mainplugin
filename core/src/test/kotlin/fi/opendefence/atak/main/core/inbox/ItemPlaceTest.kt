@@ -395,13 +395,20 @@ class ItemPlaceTest {
     }
 
     @Test
-    fun `a popup over the whole map leaves the whole map`() {
-        // A phone on its side, 2340 by 1080 px: the wide popup, 800 dp, leaves no room beside it that holds a marker.
+    fun `a popup over the whole map leaves the map alone`() {
+        // A phone on its side, 2340 by 1080 px: the wide popup, 800 dp, leaves no room above, beside or below it, so the
+        // map is not moved to a point the popup covers. This pins the known landscape limit.
         val side = MapArea(135f, 203f, 2205f, 1058f)
         val wide = MapArea(45f, 0f, 2295f, 1080f)
         val focus = Px(1170f, 540f)
-        val camera = MapFit.markOpen(spot, 61, side, wide, focus, 0.0)!!
-        assertEquals(MapFit.RING_SPAN_M / side.height, camera.gsd, 1e-6)
-        assertAt(Px(1170f, 630.5f), landed(camera, spot, focus))
+        assertNull(MapFit.markOpen(spot, 61, side, wide, focus, 0.0))
+        assertNull(MapFit.markOpen(spot, null, side, wide, focus, 0.0))
+    }
+
+    @Test
+    fun `a popup off the map leaves the whole map to the point`() {
+        val camera = MapFit.markOpen(spot, 61, shown, null, shownFocus, 0.0)!!
+        assertEquals(MapFit.RING_SPAN_M / shown.height, camera.gsd, 1e-6)
+        assertAt(Px(540f, 592f), landed(camera, spot, shownFocus))
     }
 }

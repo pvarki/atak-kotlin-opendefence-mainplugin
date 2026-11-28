@@ -164,7 +164,8 @@ object MapFit {
      * error radius [ce] metres where it has one, in the part of [open] that shows them largest ([camera]), the point at
      * that part's middle. The circle is at least [RING_SPAN_M] across, so a small one is shown whole; without [ce] the
      * view spans [MIN_SPAN_M] round the point. Any room the card leaves is used, however short: the point is at its
-     * middle, so no margin is kept.
+     * middle, so no margin is kept. None where the card leaves no room at all, as a wide popup on a phone's side: the
+     * map is left as it is, not moved to a point the card covers.
      */
     fun markOpen(
         point: Point,
@@ -174,6 +175,7 @@ object MapFit {
         focus: Px,
         rotation: Double,
     ): MapCamera? {
+        if (rooms(open, card).isEmpty()) return null
         if (ce == null) return camera(listOf(point), open, card, focus, rotation, span = MIN_SPAN_M)
         return camera(ring(point, ce.coerceAtLeast(0).toDouble(), rotation), open, card, focus, rotation, span = RING_SPAN_M)
     }
