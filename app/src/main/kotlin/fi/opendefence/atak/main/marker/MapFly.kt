@@ -38,7 +38,7 @@ internal class MapFly(
         return Room(open, focus, map.mapRotation, look.dp(MARK_DP).toFloat())
     }
 
-    /** Moves the [map] to [camera] at once, no animation; none, none. */
+    /** Moves the [map] to [camera] at once, without animation; nothing where there is no camera. */
     fun go(
         map: MapView,
         camera: MapCamera?,

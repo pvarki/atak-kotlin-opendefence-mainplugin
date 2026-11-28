@@ -228,7 +228,8 @@ internal class Look(
 
     /**
      * Keeps [sheet]'s top where it is, while [keep], as what it shows grows or shrinks, e.g. under the finger on the
-     * slider that changed it; it grows downward, as far as the screen lets it. Else it lies in the middle again.
+     * slider that changed it; it grows downward, as far as the screen lets it. Else it lies in the middle again, or at the
+     * bottom for a sheet that is `low`, upright.
      */
     fun keepTop(
         sheet: Dialog,
@@ -1450,9 +1451,9 @@ internal class Look(
      * once the pull starts, so no button fires, and nothing on a sheet sliding off takes a touch. A second finger ends a
      * pull, which springs back. A touch beside the sheet tells [onBeside], with when it went down. The sheet is [widthDp]
      * wide, or in its [wide] form [wideDp] wide and without a margin above and below, at most the window less a margin;
-     * it lies in the middle of the screen, as clear of a cutout on one side as of the other, whether the window begins
-     * beside the cutout or over it, unless told to keep its top ([keepTop]). Turning the phone fits it again, and tells
-     * [onTurn] when that changes its form.
+     * it lies in the middle of the screen, or at the bottom when [low], upright, as clear of a cutout on one side as of
+     * the other, whether the window begins beside the cutout or over it, unless told to keep its top ([keepTop]). Turning
+     * the phone fits it again, and tells [onTurn] when that changes its form.
      */
     private inner class SwipeFrame(
         private val sheet: View,

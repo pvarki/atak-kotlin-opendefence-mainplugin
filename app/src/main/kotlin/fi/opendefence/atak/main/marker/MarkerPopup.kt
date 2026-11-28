@@ -53,7 +53,7 @@ import java.util.Locale
  * with Save. [ask] opens it for a family plugin's `P.MARK_OPEN` instead: on the Enemy side, the plugin's line under the
  * header and its point as the typed MGRS, so Place puts the mark straight there; [Asked.done] hears the end once. Upright,
  * that popup sits at the bottom of the screen, and once it is laid out the map moves once, so the point and the circle
- * of its error radius show above it.
+ * of its error radius show above it; where the popup leaves no room, the map stays as it is.
  */
 internal class MarkerPopup(
     private val tool: MarkerTool,
@@ -219,7 +219,8 @@ internal class MarkerPopup(
     }
 
     // Once the popup is laid out, the map moves, once, so the asked point and the circle of its error radius fill the
-    // map above it ([MapFit.markOpen]). The view is not put back: ODMain draws no circle, the plugin draws its own.
+    // map above it ([MapFit.markOpen]); none where the popup leaves no room, and the map stays. The view is not put back:
+    // ODMain draws no circle, the plugin draws its own.
     private fun showPoint(asked: Asked) {
         val sheet = dialog ?: return
         val decor = sheet.window?.decorView ?: return
