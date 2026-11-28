@@ -14,12 +14,12 @@
 #
 # Every rule sits in a "## " section. The scan fails on a blank file, an empty section, a lost rule kind, or a lost
 # pinned rule: java/lang/reflect/, java/lang/invoke/, dalvik/system/, java/lang/ClassLoader,
-# Context.createPackageContext, android/renderscript/, android/system/Os, libcore/, java/lang/Process, System and Runtime
-# load and loadLibrary, NativeLoader and the "Pinned" sections below. A few pinned rules are in
-# gradle/class-scan-pinned.txt, because the build script cannot spell them. It always refuses invokedynamic and every method handle,
-# method type or dynamic constant, and outside scanProbes any scanned class outside the plugin's own package (the
-# namespace of app/build.gradle.kts, with slashes): a stand-in for a class of the platform or of ATAK, whose own
-# replaces it at runtime.
+# Context.createPackageContext, android/renderscript/, android/system/Os, libcore/, java/lang/Process, System and
+# Runtime load and loadLibrary, NativeLoader, MediaProcessor's PGSCMediaInit and PGSCMediaInit2, and the "Pinned"
+# sections below. The build script cannot spell some of them, so those are in gradle/class-scan-pinned.txt. The scan
+# always refuses invokedynamic and every method handle, method type or dynamic constant, and outside scanProbes any
+# scanned class outside the plugin's own package (the namespace of app/build.gradle.kts, with slashes): a stand-in for a
+# class of the platform or of ATAK, whose own replaces it at runtime.
 #
 # A plugin that needs one rule lifted for one class lists it in gradle/class-scan-exceptions-<module>.txt, under a
 # "## " heading that says why and where it was reviewed: "allow <a/b/Class> <the rule as written here>". Only that
@@ -181,6 +181,12 @@ class com/atak/plugins/impl/ClassLoaderHelper
 class org/acra/util/ReflectionHelper
 method androidx/fragment/app/Fragment instantiate
 class com/atakmap/coremap/loader/NativeLoader
+# MediaProcessor.PGSCMediaInit and 5.8's PGSCMediaInit2 load the PGSC media libraries from the folder the caller names:
+# System.load of a File in it, with nothing that stops a second call. A library the plugin wrote there runs its
+# constructors in ATAK's process. A sweep of main.jar 5.6.0.26, 5.7.0.17 and 5.8.0.10 finds four callers of the
+# System and Runtime loads: NativeLoader, this one, and jassimp's and gdal's loaders, which load one fixed name each.
+method com/partech/pgscmedia/MediaProcessor PGSCMediaInit
+method com/partech/pgscmedia/MediaProcessor PGSCMediaInit2
 method com/atakmap/coremap/filesystem/FileSystemUtils makeSDCardWritable
 class com/atakmap/android/gui/WebViewer
 method androidx/core/text/HtmlCompat fromHtml

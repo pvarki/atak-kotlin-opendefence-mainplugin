@@ -237,6 +237,8 @@ class ClassScanRules(
             "method java/lang/System load", // native code in ATAK's process
             "method java/lang/System loadLibrary",
             "class com/atakmap/coremap/loader/NativeLoader", // ATAK's own loader of native libraries
+            "method com/partech/pgscmedia/MediaProcessor PGSCMediaInit", // loads native libraries from a folder the caller names
+            "method com/partech/pgscmedia/MediaProcessor PGSCMediaInit2",
         ) +
             listOf("addBasicAuthentication", "AddBasicAuthentication", "setGlobalHttpPermissiveMode", "GetHttpClient")
                 .map { "method com/atakmap/comms/http/ $it" } +
