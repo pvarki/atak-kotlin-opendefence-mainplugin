@@ -46,6 +46,7 @@ import android.widget.TextView
 import com.atakmap.android.maps.MapView
 import com.atakmap.android.maps.Shape
 import fi.opendefence.atak.main.R
+import fi.opendefence.atak.main.core.inbox.MapArea
 import fi.opendefence.atak.main.core.sheet.swipeDismisses
 import fi.opendefence.atak.main.core.sheet.wordFitSize
 import kotlin.math.abs
@@ -102,6 +103,8 @@ internal class Look(
      * Where the screen has room for its [wide] form (a phone on its side), the sheet is [wideDp] wide, without the margin
      * above and below it; [onTurn] runs when turning the phone changes that while the sheet is open. A sheet [alone] on
      * screen hides the one beneath it while it is open, so the two never look stacked, and shows it again as it closes.
+     * A [low] sheet sits at the bottom of the screen instead of its middle, where the map above it stays in view; not on
+     * a phone's side, where the sheet takes the whole height.
      */
     fun sheet(
         content: View,
@@ -112,6 +115,7 @@ internal class Look(
         top: View? = null,
         onTurn: (() -> Unit)? = null,
         alone: Boolean = false,
+        low: Boolean = false,
         mayCancel: (() -> Boolean)? = null,
         onClose: (() -> Unit)? = null,
     ): Dialog {
@@ -153,6 +157,7 @@ internal class Look(
                 wideDp,
                 onTurn,
                 slides = mayCancel == null,
+                low = low,
                 // A touch beside a sheet closes it, but not the second tap of a double tap, which can land beside the
                 // sheet the first one opened or shrank.
                 onBeside = { downTime -> if (downTime - tappedAt >= TAP_GUARD_MS) dialog.cancel() },
@@ -203,6 +208,12 @@ internal class Look(
         beneath?.hide() // its window and its dim, until this one closes
         return dialog
     }
+
+    /**
+     * Where [sheet]'s card is on the screen now, in pixels from the screen's top-left corner; null where it is not laid
+     * out yet or is not one of the sheets on screen.
+     */
+    fun area(sheet: Dialog): MapArea? = frames[sheet]?.area()
 
     /** A new [title] in [sheet]'s header, e.g. a count that changed; null takes it away, and the top view has its room. */
     fun retitle(
@@ -1450,6 +1461,7 @@ internal class Look(
         private val wideDp: Int,
         private val onTurn: (() -> Unit)?,
         private val slides: Boolean,
+        private val low: Boolean,
         private val onBeside: (Long) -> Unit,
         private val onPulled: () -> Unit,
     ) : FrameLayout(context) {
@@ -1476,6 +1488,9 @@ internal class Look(
             val (left, right) = outside
             val cut = cutout()
             val side = maxOf(left, right, cut.first, cut.second) // the same room on both sides of the screen
+            // A low sheet rests on the bottom edge, upright; on its side it has the whole height anyway.
+            (sheet.layoutParams as FrameLayout.LayoutParams).gravity =
+                if (low && !wide) Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL else Gravity.CENTER
             (sheet.layoutParams as MarginLayoutParams).apply {
                 width = minOf(dp(if (wide) wideDp else widthDp), frame + left + right - 2 * side - dp(EDGES_DP))
                 leftMargin = maxOf(0, right - left) / 2 // centred on the screen, not in the window
@@ -1500,6 +1515,15 @@ internal class Look(
                 sheet.offsetTopAndBottom(top - sheet.top)
             }
             if (sides(r - l) != outside) requestLayout() // the window moved since it measured, e.g. as the phone turned
+        }
+
+        /** The sheet's card on the screen as it is laid out now; null before it is. */
+        fun area(): MapArea? {
+            if (sheet.width <= 0 || sheet.height <= 0) return null
+            getLocationOnScreen(at)
+            val left = (at[0] + sheet.left).toFloat()
+            val top = (at[1] + sheet.top).toFloat()
+            return MapArea(left, top, left + sheet.width, top + sheet.height)
         }
 
         /** Keeps the sheet's top where it first was while [keep], through every layout until told otherwise. */

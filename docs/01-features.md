@@ -36,7 +36,9 @@ What ODMain does, and what is planned. The [Overview](00-overview.md#words-used-
   over its word, each word on one line, smaller where it is too long. Cancel, MGRS and Place sit at the bottom; a line
   or an area is drawn, so it has no MGRS. A side change keeps the popup's top where it is, so the slider stays under
   the finger. In Edit, the header says where the mark stands, such as Edit, not sent. A contact's slider sits
-  under it.
+  under it. A popup a plugin opens at a point (`P.MARK_OPEN`) sits at the bottom of the screen upright, and ODMain
+  moves the map once so the point, with the circle of its `ce` round it, fills the map above the popup, at least 150 m
+  across, or 600 m across without `ce`; ODMain draws no circle, the plugin does.
 - **Phone on its side:** the popup keeps every control at full size, in two columns. The header row holds the side
   slider in its left half and Cancel, MGRS and Place in its right half, MGRS again only for a point.
 - **Symbol details:** the size, an echelon or, on equipment and aircraft, a count; modifiers such as armoured or

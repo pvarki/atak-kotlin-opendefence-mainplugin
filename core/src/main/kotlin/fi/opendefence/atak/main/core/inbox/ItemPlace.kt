@@ -87,6 +87,9 @@ object MapFit {
     /** The least the view spans each way: a point's surroundings, a few hundred metres on each side. */
     const val MIN_SPAN_M = 600.0
 
+    /** The least the view spans each way round a point's error circle ([markOpen]): the circle stays whole and readable. */
+    const val RING_SPAN_M = 150.0
+
     /** How much of the view the shape takes each way. */
     const val ROOM = 0.85
 
@@ -99,7 +102,8 @@ object MapFit {
      * The camera that shows the valid [points] in the part of [open], the map clear of ATAK's toolbar, that the [card],
      * if any, leaves above, beside or below it, whichever shows them largest, each of [marks], those of them drawn as
      * markers, at least [clear] px inside it; for a map turned [rotation] degrees, the bearing the screen's top faces,
-     * with its [focus], the pixel the camera's centre is at. None when no point is valid.
+     * with its [focus], the pixel the camera's centre is at. The view spans at least [span] metres each way. None when no
+     * point is valid.
      */
     fun camera(
         points: List<Point>,
@@ -109,6 +113,7 @@ object MapFit {
         rotation: Double,
         clear: Float = 0f,
         marks: List<Point> = emptyList(),
+        span: Double = MIN_SPAN_M,
     ): MapCamera? {
         val valid = points.filter { it.valid }
         if (valid.isEmpty() || open.width <= 0f || open.height <= 0f) return null
@@ -119,8 +124,8 @@ object MapFit {
         // A point as the screen holds it: metres right of and up from the first.
         val shown = { p: Point -> plane.xy(p.lat, p.lon).let { Xy(it.x * cos - it.y * sin, it.x * sin + it.y * cos) } }
         val bounds = Bounds.of(valid.map(shown))
-        val wide = maxOf(bounds.width / ROOM, MIN_SPAN_M)
-        val high = maxOf(bounds.height / ROOM, MIN_SPAN_M)
+        val wide = maxOf(bounds.width / ROOM, span)
+        val high = maxOf(bounds.height / ROOM, span)
         // Each marker's metres right of and up from the shape's middle, which goes to the room's middle.
         val offsets = marks.filter { it.valid }.map(shown).map { Xy(it.x - bounds.middle.x, it.y - bounds.middle.y) }
         val (room, gsd) =
@@ -131,6 +136,40 @@ object MapFit {
         val y = bounds.middle.y - (focus.y - (room.top + room.bottom) / 2) * gsd
         val ground = Xy(x * cos + y * sin, -x * sin + y * cos)
         return MapCamera(Point(plane.lat(ground).coerceIn(-MAX_LAT, MAX_LAT), plane.lon(ground)), gsd)
+    }
+
+    /**
+     * The points N, E, S and W of [point], [radiusM] metres from it on a plane about it: the extent of its error circle,
+     * for a fit that keeps the whole circle in view.
+     */
+    fun ring(
+        point: Point,
+        radiusM: Double,
+    ): List<Point> {
+        val plane = Plane(point.lat, point.lon)
+        return listOf(Xy(0.0, radiusM), Xy(radiusM, 0.0), Xy(0.0, -radiusM), Xy(-radiusM, 0.0))
+            .map { Point(plane.lat(it).coerceIn(-MAX_LAT, MAX_LAT), plane.lon(it)) }
+    }
+
+    /**
+     * The camera for a popup a plugin opens at [point], with the [card] over the map: the point, and the circle of its
+     * error radius [ce] metres where it has one, in the part of [open] that shows them largest ([camera]). The circle
+     * is at least [RING_SPAN_M] across, so a small one is shown whole; without [ce] the view spans [MIN_SPAN_M] round
+     * the point. The point is a marker, [clear] px inside the room. Where the card leaves no room that holds one, the
+     * whole map is left, as [camera] does.
+     */
+    fun markOpen(
+        point: Point,
+        ce: Int?,
+        open: MapArea,
+        card: MapArea?,
+        focus: Px,
+        rotation: Double,
+        clear: Float,
+    ): MapCamera? {
+        val marks = listOf(point)
+        if (ce == null) return camera(marks, open, card, focus, rotation, clear, marks, MIN_SPAN_M)
+        return camera(ring(point, ce.coerceAtLeast(0).toDouble()), open, card, focus, rotation, clear, marks, RING_SPAN_M)
     }
 
     /** An alert's item's [points], and [me] too where I am within [NEAR_M] of them. */

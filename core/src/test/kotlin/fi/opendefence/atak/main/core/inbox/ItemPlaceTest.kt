@@ -283,4 +283,85 @@ class ItemPlaceTest {
         val line = listOf(at(8_000.0, -1_000.0), at(4_500.0, 0.0), at(8_000.0, 1_000.0))
         assertEquals(line + me, MapFit.withMe(line, me))
     }
+
+    // A phone upright, 1080 by 1004 px of map at 2.8125 px a dp: ATAK's toolbar and side buttons off it, and the marker
+    // popup low on the screen, opened by a plugin at a point and its error circle. The room is the map above the popup,
+    // 810 by 243 px (288 by 87 dp), whose middle is where the point goes; the focus is the map's own middle.
+    private val shown = MapArea(135f, 203f, 945f, 981f)
+    private val low = MapArea(34f, 446f, 1046f, 2124f)
+    private val shownRoom = MapArea(135f, 203f, 945f, 446f)
+    private val shownFocus = Px(540f, 502f)
+    private val shownClear = 112.5f // a marker's 40 dp
+    private val roomHeight = 243.0
+    private val spot = at(1_000.0, 300.0)
+
+    private fun markOpen(
+        ce: Int?,
+        rotation: Double = 0.0,
+    ) = MapFit.markOpen(spot, ce, shown, low, shownFocus, rotation, shownClear)!!
+
+    @Test
+    fun `a mark open's ring fills the map above a low popup`() {
+        val camera = markOpen(61)
+        assertAt(Px(540f, 324.5f), landed(camera, spot, shownFocus))
+        assertEquals(MapFit.RING_SPAN_M / roomHeight, camera.gsd, 1e-6)
+        val ring = MapFit.ring(spot, 61.0).map { landed(camera, it, shownFocus) }
+        for (p in ring) assertTrue(inside(p, shownRoom), "$p")
+        // The circle's radius is at least 0.4 of the room's height.
+        assertTrue(61.0 / camera.gsd >= 0.4 * roomHeight)
+    }
+
+    @Test
+    fun `a small error radius keeps the least span`() {
+        for (ce in listOf(0, 5)) {
+            val camera = markOpen(ce)
+            assertEquals(MapFit.RING_SPAN_M / roomHeight, camera.gsd, 1e-6, "ce $ce")
+            assertAt(Px(540f, 324.5f), landed(camera, spot, shownFocus))
+        }
+    }
+
+    @Test
+    fun `a large error radius is shown whole`() {
+        val camera = markOpen(100)
+        assertEquals(200.0 / MapFit.ROOM / roomHeight, camera.gsd, 1e-6)
+        for (p in MapFit.ring(spot, 100.0)) assertTrue(inside(landed(camera, p, shownFocus), shownRoom), "$p")
+    }
+
+    @Test
+    fun `without an error radius the point flies with its surroundings above the popup`() {
+        val camera = markOpen(null)
+        assertEquals(MapFit.MIN_SPAN_M / roomHeight, camera.gsd, 1e-6)
+        assertAt(Px(540f, 324.5f), landed(camera, spot, shownFocus))
+    }
+
+    @Test
+    fun `a turned map keeps the ring above the popup`() {
+        val camera = markOpen(61, rotation = 30.0)
+        assertAt(Px(540f, 324.5f), landed(camera, spot, shownFocus, 30.0))
+        for (p in MapFit.ring(spot, 61.0)) assertTrue(inside(landed(camera, p, shownFocus, 30.0), shownRoom), "$p")
+    }
+
+    @Test
+    fun `a ring lies its radius away on four sides`() {
+        val ring = MapFit.ring(me, 61.0)
+        // North, east, south and west, in the plane's own metres.
+        val north = ring.map { (it.lat - me.lat) * perLat }
+        val east = ring.map { (it.lon - me.lon) * perLat * Math.cos(Math.toRadians(me.lat)) }
+        assertEquals(listOf(61.0, 0.0, -61.0, 0.0), north.map { Math.round(it * 100) / 100.0 })
+        assertEquals(listOf(0.0, 61.0, 0.0, -61.0), east.map { Math.round(it * 100) / 100.0 })
+        for (i in ring.indices) assertEquals(61.0, Math.hypot(north[i], east[i]), 0.01)
+        // The sphere the great-circle distance measures is a little smaller than the plane.
+        for (p in ring) assertEquals(61.0, metres(me, p), 0.2)
+    }
+
+    @Test
+    fun `a popup over the whole map leaves the whole map`() {
+        // A phone on its side, 2340 by 1080 px: the wide popup, 800 dp, leaves no room beside it that holds a marker.
+        val side = MapArea(135f, 203f, 2205f, 1058f)
+        val wide = MapArea(45f, 0f, 2295f, 1080f)
+        val focus = Px(1170f, 540f)
+        val camera = MapFit.markOpen(spot, 61, side, wide, focus, 0.0, shownClear)!!
+        assertEquals(MapFit.RING_SPAN_M / side.height, camera.gsd, 1e-6)
+        assertAt(Px(1170f, 630.5f), landed(camera, spot, focus))
+    }
 }

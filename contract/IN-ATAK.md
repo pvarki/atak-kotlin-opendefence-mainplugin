@@ -534,10 +534,12 @@ metres, `-14000`–`76000` (the heights ATAK holds valid), plain digits with up 
 round the point that holds the true spot 9 times in 10, whole metres, `0`–`9999`, plain digits. The mark placed at the
 point carries them as the `hae` and `ce` of its CoT point (`README.md`, Rule one), so a fire request made on that mark
 carries the height. They belong to the plugin's point alone: a mark the user puts elsewhere, by an MGRS entered in the
-popup or by a tap on the map, carries no `ce`, and ATAK's terrain height or none. The popup shows neither, so the plugin
-says what the user should know in `line`, e.g. `From video, about 30 m`. A `hae` or `ce` that is not as above is left
-out, counted for the AUDIT log without content, and the popup opens without it, as it does on an ODMain that reads
-neither.
+popup or by a tap on the map, carries no `ce`, and ATAK's terrain height or none. The popup shows neither in words, so
+the plugin says what the user should know in `line`, e.g. `From video, about 30 m`. Upright, the popup opens at the
+bottom of the screen, and ODMain moves the map once so the point, with the circle of `ce` round it, fills the map above
+the popup, at least 150 m across, or 600 m across without `ce`. ODMain draws no circle; a plugin that wants one on the
+map draws it. A `hae` or `ce` that is not as above is left out, counted for the AUDIT log without content, and the
+popup opens without it, as it does on an ODMain that reads neither.
 
 ### `P.MARK_OPEN.result`, ODMain to every plugin
 
