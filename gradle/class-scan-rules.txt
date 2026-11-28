@@ -13,8 +13,9 @@
 # main.jar in :app) and the JDK running the build.
 #
 # Every rule sits in a "## " section. The scan fails on a blank file, an empty section, a lost rule kind, or a lost
-# pinned rule: java/lang/reflect/, dalvik/system/, java/lang/ClassLoader, android/system/Os and the "Pinned" sections
-# below. It always refuses invokedynamic and every method handle, method type or dynamic constant.
+# pinned rule: java/lang/reflect/, dalvik/system/, java/lang/ClassLoader, Context.createPackageContext,
+# android/system/Os and the "Pinned" sections below. It always refuses invokedynamic and every method handle, method
+# type or dynamic constant.
 #
 # A plugin that needs one rule lifted for one class lists it in gradle/class-scan-exceptions-<module>.txt, under a
 # "## " heading that says why and where it was reviewed: "allow <a/b/Class> <the rule as written here>". Only that
@@ -53,6 +54,10 @@ method java/lang/Class newInstance
 method java/lang/System load
 method java/lang/System loadLibrary
 method android/app/Fragment instantiate
+# createPackageContext with CONTEXT_INCLUDE_CODE or CONTEXT_IGNORE_SECURITY gives a context whose class loader is
+# another installed app's: a layout or drawable inflated from it loads that app's classes into ATAK's process, unscanned
+# and unsigned by TPP. Kotlin inlines the flags and no ClassLoader type shows, so the call itself is the only trace.
+method android/content/Context createPackageContext
 # Deserialization builds classes by name from data and runs their readObject and readResolve in ATAK's process.
 class java/io/ObjectInputStream
 method android/content/Intent getSerializableExtra
