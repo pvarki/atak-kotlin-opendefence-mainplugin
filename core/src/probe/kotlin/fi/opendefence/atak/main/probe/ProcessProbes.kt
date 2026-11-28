@@ -10,7 +10,7 @@ object ProcessProbe {
 }
 
 object RuntimeProbe {
-    fun probe(name: String) = Runtime.getRuntime().loadLibrary(name)
+    fun probe(): Int = Runtime.getRuntime().availableProcessors() // no method rule: only the class rule refuses this
 }
 
 object ProcessHandleProbe {
