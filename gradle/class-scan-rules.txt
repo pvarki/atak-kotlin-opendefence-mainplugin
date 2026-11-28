@@ -14,8 +14,9 @@
 #
 # Every rule sits in a "## " section. The scan fails on a blank file, an empty section, a lost rule kind, or a lost
 # pinned rule: java/lang/reflect/, java/lang/invoke/, dalvik/system/, java/lang/ClassLoader,
-# Context.createPackageContext, android/renderscript/, android/system/Os, libcore/, java/lang/Process, System load and
-# loadLibrary, NativeLoader and the "Pinned" sections below. It always refuses invokedynamic and every method handle,
+# Context.createPackageContext, android/renderscript/, android/system/Os, libcore/, java/lang/Process, System and Runtime
+# load and loadLibrary, NativeLoader and the "Pinned" sections below. A few pinned rules are in
+# gradle/class-scan-pinned.txt, because the build script cannot spell them. It always refuses invokedynamic and every method handle,
 # method type or dynamic constant, and outside scanProbes any scanned class outside the plugin's own package (the
 # namespace of app/build.gradle.kts, with slashes): a stand-in for a class of the platform or of ATAK, whose own
 # replaces it at runtime.
@@ -83,7 +84,8 @@ class java/lang/ProcessHandle
 class java/lang/Runtime
 # A method reference is a hit of its own, apart from the class constant: an exception for the class
 # (availableProcessors, say) does not lift these calls, which start a program or load native code; each needs its line.
-# Starting a program also returns a Process, which the pinned rule on that class refuses wherever the others are lifted.
+# Starting a program also returns a Process, which the pinned rule on that class refuses wherever exec is lifted. The
+# two loads are pinned, as System's are (gradle/class-scan-pinned.txt): no exception lifts them.
 method java/lang/Runtime exec
 method java/lang/Runtime load
 method java/lang/Runtime loadLibrary

@@ -200,6 +200,7 @@ class Hierarchy(
 // file, an empty section, a lost rule kind or a lost pinned rule stops the build.
 class ClassScanRules(
     lines: List<String>,
+    unspelled: List<String>,
 ) {
     private val packages = mutableListOf<String>()
     private val classes = mutableSetOf<String>()
@@ -209,11 +210,19 @@ class ClassScanRules(
     private val descriptorType = Regex("L([^;]+);")
     private val internalName = Regex("[\\w/\$]*") // java/lang/String; a tab or a dot fails to parse
 
+    // gradle/class-scan-pinned.txt: a rule a line, as in the rules file, words single-spaced.
+    private val unspelledRules =
+        unspelled
+            .map { it.substringBefore('#').trim() }
+            .filter { it.isNotEmpty() }
+            .map { it.split(' ').filter(String::isNotEmpty).joinToString(" ") }
+
     // The rules no edit of the file may drop, and no exception may lift: dynamic code (method handles, another app's
     // classes through createPackageContext and RenderScript's bitcode included), starting a program or loading native
     // code, raw system calls (android.system.Os and libcore), the members of ATAK's TAK clients that stay refused
     // where the clients are lifted, and ATAK's stored TAK server passwords. This file cannot spell every name: the
-    // fence on process execution in Gradle scripts refuses some of them in a .kts file.
+    // fence on process execution in Gradle scripts refuses some of them in a .kts file, so those are in
+    // gradle/class-scan-pinned.txt, read with these.
     val pinned =
         listOf(
             "package java/lang/reflect/",
@@ -245,7 +254,8 @@ class ClassScanRules(
             listOf("loadCotStreamProperties", "getConnectionsDir", "getConnectionConfig")
                 .map { "method com/atakmap/comms/CotService $it" } +
             listOf("CotServiceRemote\$OutputsChangedListener", "CotServiceRemote\$ConnectionListener", "CotStreamListener")
-                .map { "class com/atakmap/comms/$it" }
+                .map { "class com/atakmap/comms/$it" } +
+            unspelledRules
 
     // Every rule as written, words single-spaced: what an exception names.
     val all: Set<String>
@@ -277,6 +287,7 @@ class ClassScanRules(
             }
         }
         check(sections.isNotEmpty()) { "class-scan-rules.txt has no rules" }
+        check(unspelledRules.isNotEmpty()) { "class-scan-pinned.txt has no rules" }
         sections.filter { it.second.isEmpty() }.forEach { error("class-scan-rules.txt: section '${it.first}' has no rules") }
         check(listOf(packages, classes, methods, packageMethods, fields).none { it.isEmpty() }) { "class-scan-rules.txt lost a rule kind" }
         all = sections.flatMap { it.second }.toSet()
@@ -393,6 +404,11 @@ abstract class ScanClasses : DefaultTask() {
     @get:PathSensitive(PathSensitivity.NONE)
     abstract val rules: RegularFileProperty
 
+    // The pinned rules the build script cannot spell.
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val pinnedRules: RegularFileProperty
+
     @get:Classpath
     abstract val jars: ListProperty<RegularFile>
 
@@ -443,7 +459,9 @@ abstract class ScanClasses : DefaultTask() {
         out.delete() // a failed run never leaves the last run's clean report behind
         val file = rules.get().asFile
         if (!file.isFile) throw GradleException("$file is missing")
-        val rules = ClassScanRules(file.readLines())
+        val pinned = pinnedRules.get().asFile
+        if (!pinned.isFile) throw GradleException("$pinned is missing")
+        val rules = ClassScanRules(file.readLines(), pinned.readLines())
         val exemptions =
             ClassScanExceptions(
                 exceptions.files
@@ -602,6 +620,7 @@ subprojects {
         group = LifecycleBasePlugin.VERIFICATION_GROUP
         description = "Scans the classes that run in ATAK for forbidden references."
         rules = rootProject.layout.projectDirectory.file("gradle/class-scan-rules.txt")
+        pinnedRules = rootProject.layout.projectDirectory.file("gradle/class-scan-pinned.txt")
         report = project.layout.buildDirectory.file("reports/class-scan/$name.txt")
         surface = project.layout.buildDirectory.file("reports/class-surface/$name.txt")
         refuseAll.convention(false)

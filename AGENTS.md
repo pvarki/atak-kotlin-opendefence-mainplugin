@@ -86,8 +86,8 @@ until it names who reviewed it and when.
   hard stop) and the surface lock (reviewed) of everything that gets dexed, review, no runtime dependencies, the
   compileOnly stdlib, `no-java-sources` and the ATAK-ships guard. The `:app` scan and lock need the ATAK SDK, so only
   the full local gate runs them; CI's `sdk-free` job checks `:core` alone (MAINTAINING.md). A change to
-  `gradle/class-scan-rules.txt`, `gradle/class-scan-exceptions-*.txt`, `gradle/class-surface-core.txt` or
-  `gradle/class-surface-app.txt` needs a maintainer's review.
+  `gradle/class-scan-rules.txt`, `gradle/class-scan-pinned.txt`, `gradle/class-scan-exceptions-*.txt`,
+  `gradle/class-surface-core.txt` or `gradle/class-surface-app.txt` needs a maintainer's review.
 - J2, release and signing: release builds are unsigned and TPP signs them; the debug key loads only in developer
   ATAK; each TPP zip comes from `git archive` of a tag on reviewed `main`, with only `atakVersion` set per line,
   and `v*` tags cannot move; a release stays a pre-release until `signed_build.yml` has checked every line's APK

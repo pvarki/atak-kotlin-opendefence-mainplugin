@@ -1,0 +1,6 @@
+# Pinned rules that build.gradle.kts cannot spell: its fence on process execution refuses the name Runtime in a .kts
+# file. They are read with the pinned list there, and held to the same terms (build.gradle.kts, ClassScanRules): the
+# scan fails when class-scan-rules.txt lacks one, and no exception lifts one. A rule a line, as written in
+# class-scan-rules.txt.
+method java/lang/Runtime load
+method java/lang/Runtime loadLibrary
