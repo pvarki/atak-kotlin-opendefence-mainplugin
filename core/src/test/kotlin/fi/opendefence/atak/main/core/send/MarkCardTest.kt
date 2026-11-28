@@ -35,6 +35,13 @@ class MarkCardTest {
     }
 
     @Test
+    fun `a mark in its feed with no notice offers no Try again`() {
+        val chips = chips(SendState.InFeed(obs, null))
+        assertEquals(listOf(Chip.UNDO, Chip.EDIT, Chip.SEND_TO, Chip.USUAL), chips.map { it.chip })
+        assertTrue(chips.none { it.chip == Chip.TRY_AGAIN })
+    }
+
+    @Test
     fun `a locked feed mutes Undo and Edit, and Edit waits while the mark is on its way`() {
         val locked = chips(SendState.InFeed(obs, 1), Access.LOCKED)
         assertEquals(listOf(true, true, false), locked.take(3).map { it.muted })
