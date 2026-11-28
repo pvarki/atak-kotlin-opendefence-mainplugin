@@ -82,8 +82,9 @@ class MyMarks(
         }
 
     /**
-     * The send of [uid] to [feed] went on a path that has no change notice, the debug builds' test feed: a mark sending
-     * to [feed] is in it, unconfirmed. False, and nothing changed, for any other mark.
+     * The send of [uid] to [feed] went through the debug builds' test feed, whose change notice goes to the other phones
+     * and never back to this one: a mark sending to [feed] is in it, unconfirmed. False, and nothing changed, for any
+     * other mark.
      */
     fun sentWithoutNotice(
         uid: String,
