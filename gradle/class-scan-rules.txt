@@ -14,8 +14,8 @@
 #
 # Every rule sits in a "## " section. The scan fails on a blank file, an empty section, a lost rule kind, or a lost
 # pinned rule: java/lang/reflect/, dalvik/system/, java/lang/ClassLoader, Context.createPackageContext,
-# android/renderscript/, android/system/Os and the "Pinned" sections below. It always refuses invokedynamic and every
-# method handle, method type or dynamic constant.
+# android/renderscript/, android/system/Os, libcore/ and the "Pinned" sections below. It always refuses invokedynamic
+# and every method handle, method type or dynamic constant.
 #
 # A plugin that needs one rule lifted for one class lists it in gradle/class-scan-exceptions-<module>.txt, under a
 # "## " heading that says why and where it was reviewed: "allow <a/b/Class> <the rule as written here>". Only that
@@ -81,6 +81,10 @@ class java/lang/Runtime
 # Os.execv and Os.execve replace the process with another program from plain Strings, so no Process type shows anywhere.
 # Its other raw system calls open sockets, map memory, signal processes and set the environment in ATAK's process.
 class android/system/Os
+# android.system.Os is only a shell over libcore.io.Libcore.os: Os.execv is Libcore.os.execv. android.jar carries no
+# libcore, but a stand-in compiled for it is dead code at runtime, where the platform's own class wins and the call
+# reaches the same system calls.
+package libcore/
 
 ## Custom certificate and hostname trust
 class javax/net/ssl/X509TrustManager

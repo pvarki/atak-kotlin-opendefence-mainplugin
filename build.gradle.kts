@@ -206,8 +206,9 @@ class ClassScanRules(
     private val internalName = Regex("[\\w/\$]*") // java/lang/String; a tab or a dot fails to parse
 
     // The rules no edit of the file may drop, and no exception may lift: dynamic code (another app's classes through
-    // createPackageContext, RenderScript's bitcode included), raw system calls (android.system.Os), the members of
-    // ATAK's TAK clients that stay refused where the clients are lifted, and ATAK's stored TAK server passwords.
+    // createPackageContext, RenderScript's bitcode included), raw system calls (android.system.Os and libcore),
+    // the members of ATAK's TAK clients that stay refused where the clients are lifted, and ATAK's stored TAK server
+    // passwords.
     val pinned =
         listOf(
             "package java/lang/reflect/",
@@ -216,6 +217,7 @@ class ClassScanRules(
             "method android/content/Context createPackageContext", // another app's code, with no ClassLoader in sight
             "package android/renderscript/", // bitcode from a byte array becomes native code
             "class android/system/Os", // Os.execv starts a program from Strings: no Process type shows, so the class is refused
+            "package libcore/", // what Os calls into: a stand-in for it still reaches the platform's at runtime
         ) +
             listOf("addBasicAuthentication", "AddBasicAuthentication", "setGlobalHttpPermissiveMode", "GetHttpClient")
                 .map { "method com/atakmap/comms/http/ $it" } +
