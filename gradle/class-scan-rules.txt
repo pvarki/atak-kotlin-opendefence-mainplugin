@@ -16,8 +16,9 @@
 # pinned rule: java/lang/reflect/, java/lang/invoke/, dalvik/system/, java/lang/ClassLoader,
 # Context.createPackageContext, android/renderscript/, android/system/Os, libcore/, java/lang/Process, System load and
 # loadLibrary, NativeLoader and the "Pinned" sections below. It always refuses invokedynamic and every method handle,
-# method type or dynamic constant, and outside scanProbes any scanned class under a name of the platform or ATAK
-# (android/, java/, javax/, dalvik/, libcore/, sun/, com/android/, com/atakmap/, gov/tak/): a stand-in.
+# method type or dynamic constant, and outside scanProbes any scanned class outside the plugin's own package (the
+# namespace of app/build.gradle.kts, with slashes): a stand-in for a class of the platform or of ATAK, whose own
+# replaces it at runtime.
 #
 # A plugin that needs one rule lifted for one class lists it in gradle/class-scan-exceptions-<module>.txt, under a
 # "## " heading that says why and where it was reviewed: "allow <a/b/Class> <the rule as written here>". Only that

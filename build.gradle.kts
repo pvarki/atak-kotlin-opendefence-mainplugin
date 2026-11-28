@@ -44,6 +44,10 @@ val atakShips =
         ).joinToString("|"),
     )
 
+// The plugin's package, app/build.gradle.kts's namespace: the one place the scans allow classes (ScanClasses.namespace).
+// :app's own scans take the variant's namespace, and rescan :core under it, so the two cannot drift apart unseen.
+val pluginNamespace = "fi.opendefence.atak.main"
+
 subprojects {
     tasks.withType<KotlinJvmCompile>().configureEach {
         compilerOptions {
@@ -246,16 +250,6 @@ class ClassScanRules(
     // Every rule as written, words single-spaced: what an exception names.
     val all: Set<String>
 
-    // The platform's and ATAK's own namespaces. The scan reads every scanned class as the plugin's own, so a stand-in
-    // compiled under one of these names (as the probes do) leaves its calls out of the surface lock and lends its own
-    // supertypes to the rules; at runtime the platform's class wins and the call reaches the real one. Nothing scanned
-    // may carry one of these names. scanProbes does not apply this: its stand-ins must reach the rules they stand for.
-    private val platformNames =
-        listOf("android/", "java/", "javax/", "dalvik/", "libcore/", "sun/", "com/android/", "com/atakmap/", "gov/tak/")
-
-    /** The platform namespace that [cls] sits in, or null. */
-    fun standInFor(cls: String): String? = platformNames.firstOrNull { cls.startsWith(it) }
-
     // -Xlambdas=class, -Xsam-conversions=class and -Xstring-concat=inline leave Kotlin no reason for these. Always on.
     private val handleConstants =
         mapOf(15 to "method handle constant", 16 to "method type constant", 17 to "dynamic constant", 18 to "invokedynamic")
@@ -419,16 +413,22 @@ abstract class ScanClasses : DefaultTask() {
     @get:OutputFile
     abstract val report: RegularFileProperty
 
-    // The plugin's namespace: its generated R classes stay out of the surface.
+    // The plugin's namespace. Every scanned class must sit under it, and its generated R classes stay out of the surface.
+    // The scan reads every class it finds as the plugin's own, so a class under any other name, a stand-in for one of the
+    // platform's or ATAK's, would lend its own supertypes to the rules and leave its calls out of the surface lock, while
+    // at runtime ATAK's class of that name wins (its loader asks its parent first) and the call reaches the real one.
+    // ATAK's classes are not all on any classpath, so no list of their names can be complete: only the plugin's own
+    // package is allowed.
     @get:Input
-    @get:Optional
     abstract val namespace: Property<String>
 
     @get:OutputFile
     abstract val surface: RegularFileProperty
 
     // scanProbes: every class must be refused, so a scanner or rule that lets one through fails the build. A probe an
-    // exception names must pass instead, which checks the exceptions too.
+    // exception names must pass instead, which checks the exceptions too. The probes' stand-ins sit outside the
+    // namespace on purpose and must reach the rules they stand for: the namespace check is not one of their refusals,
+    // and is checked apart.
     @get:Input
     abstract val refuseAll: Property<Boolean>
 
@@ -478,6 +478,8 @@ abstract class ScanClasses : DefaultTask() {
         // Every class is read before any is judged: the rules match through the scanned classes' supertypes too.
         val pools = read.mapNotNull { it.second.getOrNull() }
         val exempted = mutableMapOf<String, Set<String>>()
+        val home = namespace.get().replace('.', '/') + "/"
+        val outside = mutableSetOf<String>() // the classes found outside [home]
         val results =
             Hierarchy(pools, classpath.files)
                 .use { hierarchy ->
@@ -489,8 +491,11 @@ abstract class ScanClasses : DefaultTask() {
                                     rules.hits(pool.getOrThrow(), hierarchy::lineage).entries.partition { exemptions.allows(cls, it.value) }
                                 if (waived.isNotEmpty()) exempted[label] = waived.mapTo(sortedSetOf()) { "${it.key} by '${it.value}'" }
                                 // No rule names this, so no exception lifts it.
-                                val standIn = cls.takeUnless { refuseAll.get() }?.let(rules::standInFor)
-                                left.mapTo(sortedSetOf()) { it.key } + listOfNotNull(standIn?.let { "$cls is a stand-in under $it" })
+                                val standIn = !cls.startsWith(home)
+                                if (standIn) outside += label
+                                val refused = standIn && !refuseAll.get()
+                                left.mapTo(sortedSetOf()) { it.key } +
+                                    listOfNotNull("$cls is outside $home: a stand-in for a platform or ATAK class".takeIf { refused })
                             } catch (e: Exception) {
                                 // A probe the scan cannot judge is a scanner fault, not a refusal.
                                 if (refuseAll.get()) throw GradleException("Cannot scan probe $label", e)
@@ -507,10 +512,10 @@ abstract class ScanClasses : DefaultTask() {
                 "${results.size} classes, ${failed.size} with forbidden references, ${exempted.size} with exceptions\n",
         )
         val own = pools.map { it.thisClass }.toSet()
-        val generated = namespace.orNull?.let { Regex(Regex.escape(it.replace('.', '/')) + "/R(\\$.*)?") }
+        val generated = Regex(Regex.escape(home.removeSuffix("/")) + "/R(\\$.*)?")
         surface.get().asFile.writeText(
             pools
-                .flatMapTo(sortedSetOf()) { pool -> pool.surface { it in own || generated?.matches(it) == true } }
+                .flatMapTo(sortedSetOf()) { pool -> pool.surface { it in own || generated.matches(it) } }
                 .joinToString("") { "$it\n" },
         )
         if (results.isEmpty()) throw GradleException("No classes to scan: the scan's inputs are wired wrong")
@@ -524,11 +529,21 @@ abstract class ScanClasses : DefaultTask() {
                     val named = mustPass.any { label == it || label.endsWith("!$it") }
                     if (named) hits.isNotEmpty() else hits.isEmpty()
                 }
-            if (wrong.isEmpty()) return
-            throw GradleException(
-                "The scan judged these probes wrongly (gradle/class-scan-rules.txt and the probes' exceptions):\n" +
-                    wrong.joinToString("\n") { "  ${it.first}: ${it.second.joinToString().ifEmpty { "passed" }}" },
-            )
+            // The check for a class outside the namespace is no refusal a probe proves, so it is proven apart: each class whose
+            // file lies outside the plugin's package is found as a stand-in, and no other is. Lost or broken, it fails here.
+            val strange = results.map { it.first }.filterNot { it.substringAfter('!').startsWith(home) }.toSet()
+            val unjudged =
+                (strange - outside).map { "  $it: outside $home, not found" } +
+                    (outside - strange).map { "  $it: inside $home, found outside it" } +
+                    listOfNotNull("  no probe sits outside $home: nothing proves the check".takeIf { strange.isEmpty() })
+            if (wrong.isNotEmpty()) {
+                throw GradleException(
+                    "The scan judged these probes wrongly (gradle/class-scan-rules.txt and the probes' exceptions):\n" +
+                        wrong.joinToString("\n") { "  ${it.first}: ${it.second.joinToString().ifEmpty { "passed" }}" },
+                )
+            }
+            if (unjudged.isNotEmpty()) throw GradleException("The scan misjudged where the probes sit:\n" + unjudged.joinToString("\n"))
+            return
         }
         if (failed.isNotEmpty()) {
             throw GradleException(
@@ -590,6 +605,7 @@ subprojects {
         report = project.layout.buildDirectory.file("reports/class-scan/$name.txt")
         surface = project.layout.buildDirectory.file("reports/class-surface/$name.txt")
         refuseAll.convention(false)
+        namespace.convention(pluginNamespace)
         exceptions.from(rootProject.layout.projectDirectory.file("gradle/class-scan-exceptions-${project.name}.txt"))
     }
     tasks.withType<CheckClassSurface>().configureEach {
