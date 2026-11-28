@@ -18,13 +18,15 @@ internal class MapFly(
 ) {
     /**
      * What a fit is given of the map: the part of it [open] to the camera, the [focus] pixel the camera's centre is at,
-     * the [rotation] the screen's top faces, and the [clear] margin in px a marker is kept inside the room.
+     * the [rotation] the screen's top faces, the [clear] margin in px a marker is kept inside the room, and the [least]
+     * room in px a popup must leave the camera: a thinner band of map is none.
      */
     class Room(
         val open: MapArea,
         val focus: Px,
         val rotation: Double,
         val clear: Float,
+        val least: Float,
     )
 
     /** What the [map] offers now, or null before it has a size. */
@@ -35,7 +37,7 @@ internal class MapFly(
         val centre = map.forward(map.centerPoint.get())
         val inside = centre != null && centre.x in 0f..map.width.toFloat() && centre.y in 0f..map.height.toFloat()
         val focus = if (inside) Px(centre.x, centre.y) else Px(map.width / 2f, map.height / 2f)
-        return Room(open, focus, map.mapRotation, look.dp(MARK_DP).toFloat())
+        return Room(open, focus, map.mapRotation, look.dp(MARK_DP).toFloat(), look.dp(LEAST_DP).toFloat())
     }
 
     /** Moves the [map] to [camera] at once, without animation; nothing where there is no camera. */
@@ -52,5 +54,6 @@ internal class MapFly(
         const val SIDE_DP = 48 // ATAK's buttons at the map's left edge, and as much on the right
         const val EDGE_DP = 8
         const val MARK_DP = 40 // a marker and its label, mine too: what a fly keeps clear of the card and edges
+        const val LEAST_DP = 32 // the thinnest band of map a popup may leave the point: under it nothing is shown there
     }
 }

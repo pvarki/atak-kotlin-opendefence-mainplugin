@@ -219,8 +219,9 @@ internal class MarkerPopup(
     }
 
     // Once the popup is laid out, the map moves, once, so the asked point and the circle of its error radius fill the
-    // map above it ([MapFit.markOpen]); none where the popup leaves no room, and the map stays. The view is not put back:
-    // ODMain draws no circle, the plugin draws its own.
+    // map above it ([MapFit.markOpen]); none where the popup leaves no room, and the map stays: in its wide form, centred
+    // over the map, and where only a sliver of map is left. The view is not put back: ODMain draws no circle, the
+    // plugin draws its own.
     private fun showPoint(asked: Asked) {
         val sheet = dialog ?: return
         val decor = sheet.window?.decorView ?: return
@@ -238,6 +239,7 @@ internal class MarkerPopup(
         sheet: Dialog,
         asked: Asked,
     ) {
+        if (look.wide(WIDTH_DP, WIDE_DP)) return // the wide popup is centred over the map: the map stays as it is
         val map = MapView.getMapView() ?: return
         val room = fly.room(map) ?: return
         val area = look.area(sheet) ?: return
@@ -246,7 +248,7 @@ internal class MarkerPopup(
         val error = asked.at.ce
         val ce = if (error.isFinite()) error.toInt() else null
         val at = Point(asked.at.latitude, asked.at.longitude)
-        fly.go(map, MapFit.markOpen(at, ce, room.open, card, room.focus, room.rotation))
+        fly.go(map, MapFit.markOpen(at, ce, room.open, card, room.focus, room.rotation, room.least))
     }
 
     fun dismiss() {

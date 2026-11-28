@@ -77,11 +77,12 @@ data class MapCamera(
 
 /**
  * Where the map flies so an item fills a sensible part of what the card leaves of it: its whole shape with a little
- * room around it, the shape [ROOM] of that each way, and at least [MIN_SPAN_M] across each way, so a point is zoomed in
- * on with its surroundings and a large area is shown whole; in the part of the map clear of the card that shows it
- * largest, the middle of that part. A point drawn as a marker that this would leave within a margin of that part's edge
- * is kept the margin inside, zoomed out only as far as that takes, so the marker shows whole; a line's or an area's
- * outline is left to [ROOM]. An alert's item keeps me in view where I am within [NEAR_M] of it.
+ * room around it, the shape [ROOM] of that each way, and at least [MIN_SPAN_M] across each way (a plugin's popup at a
+ * point, [markOpen], [RING_SPAN_M] round the point's error circle), so a point is zoomed in on with its surroundings and
+ * a large area is shown whole; in the part of the map clear of the card that shows it largest, the middle of that
+ * part. A point drawn as a marker that this would leave within a margin of that part's edge is kept the margin inside,
+ * zoomed out only as far as that takes, so the marker shows whole; a line's or an area's outline is left to [ROOM]. An
+ * alert's item keeps me in view where I am within [NEAR_M] of it.
  */
 object MapFit {
     /** The least the view spans each way: a point's surroundings, a few hundred metres on each side. */
@@ -102,8 +103,8 @@ object MapFit {
      * The camera that shows the valid [points] in the part of [open], the map clear of ATAK's toolbar, that the [card],
      * if any, leaves above, beside or below it, whichever shows them largest, each of [marks], those of them drawn as
      * markers, at least [clear] px inside it; for a map turned [rotation] degrees, the bearing the screen's top faces,
-     * with its [focus], the pixel the camera's centre is at. The view spans at least [span] metres each way. None when no
-     * point is valid.
+     * with its [focus], the pixel the camera's centre is at. The view spans at least [span] metres each way, and a part
+     * of the map under [least] px either way is no room. None when no point is valid.
      */
     fun camera(
         points: List<Point>,
@@ -114,6 +115,7 @@ object MapFit {
         clear: Float = 0f,
         marks: List<Point> = emptyList(),
         span: Double = MIN_SPAN_M,
+        least: Float = 0f,
     ): MapCamera? {
         val valid = points.filter { it.valid }
         if (valid.isEmpty() || open.width <= 0f || open.height <= 0f) return null
@@ -129,7 +131,7 @@ object MapFit {
         // Each marker's metres right of and up from the shape's middle, which goes to the room's middle.
         val offsets = marks.filter { it.valid }.map(shown).map { Xy(it.x - bounds.middle.x, it.y - bounds.middle.y) }
         val (room, gsd) =
-            rooms(open, card).mapNotNull { r -> gsd(r, wide, high, offsets, clear)?.let { r to it } }.minByOrNull { it.second }
+            rooms(open, card, least).mapNotNull { r -> gsd(r, wide, high, offsets, clear)?.let { r to it } }.minByOrNull { it.second }
                 ?: (open to maxOf(wide / open.width, high / open.height))
         // The shape's middle at the room's middle: the camera's centre as far from it as the focus is from there.
         val x = bounds.middle.x + (focus.x - (room.left + room.right) / 2) * gsd
@@ -162,10 +164,11 @@ object MapFit {
     /**
      * The camera for a popup a plugin opens at [point], with the [card] over the map: the point, and the circle of its
      * error radius [ce] metres where it has one, in the part of [open] that shows them largest ([camera]), the point at
-     * that part's middle. The circle is at least [RING_SPAN_M] across, so a small one is shown whole; without [ce] the
-     * view spans [MIN_SPAN_M] round the point. Any room the card leaves is used, however short: the point is at its
-     * middle, so no margin is kept. None where the card leaves no room at all, as a wide popup on a phone's side: the
-     * map is left as it is, not moved to a point the card covers.
+     * that part's middle. The view spans at least [RING_SPAN_M] round the circle, so a small one is shown whole and
+     * readable; without [ce] it spans [MIN_SPAN_M] round the point. Any room the card leaves is used, however short, if
+     * it is [least] px either way: the point is at its middle, so no margin is kept, and a sliver of map is no place to
+     * zoom out to. None where the card leaves no such room, as a wide popup on a phone's side: the map is left as it is,
+     * not moved to a point the card covers.
      */
     fun markOpen(
         point: Point,
@@ -174,10 +177,12 @@ object MapFit {
         card: MapArea?,
         focus: Px,
         rotation: Double,
+        least: Float = 0f,
     ): MapCamera? {
-        if (rooms(open, card).isEmpty()) return null
-        if (ce == null) return camera(listOf(point), open, card, focus, rotation, span = MIN_SPAN_M)
-        return camera(ring(point, ce.coerceAtLeast(0).toDouble(), rotation), open, card, focus, rotation, span = RING_SPAN_M)
+        if (rooms(open, card, least).isEmpty()) return null
+        if (ce == null) return camera(listOf(point), open, card, focus, rotation, span = MIN_SPAN_M, least = least)
+        val circle = ring(point, ce.coerceAtLeast(0).toDouble(), rotation)
+        return camera(circle, open, card, focus, rotation, span = RING_SPAN_M, least = least)
     }
 
     /** An alert's item's [points], and [me] too where I am within [NEAR_M] of them. */
@@ -222,21 +227,25 @@ object MapFit {
         return maxOf(fit, offsets.maxOf { maxOf(abs(it.x) / across, abs(it.y) / down) })
     }
 
-    // The parts of [open] that [card] leaves above, right of, left of and below it, in that order; [open] whole where the
-    // card is not on it.
+    // The parts of [open] that [card] leaves above, right of, left of and below it, in that order, at least [least] px
+    // either way; [open] whole where the card is not on it.
     private fun rooms(
         open: MapArea,
         card: MapArea?,
+        least: Float = 0f,
     ): List<MapArea> {
-        if (card == null || card.left >= open.right || card.right <= open.left || card.top >= open.bottom || card.bottom <= open.top) {
-            return listOf(open)
-        }
-        return listOf(
-            MapArea(open.left, open.top, open.right, card.top),
-            MapArea(card.right, open.top, open.right, open.bottom),
-            MapArea(open.left, open.top, card.left, open.bottom),
-            MapArea(open.left, card.bottom, open.right, open.bottom),
-        ).filter { it.width > 0f && it.height > 0f }
+        val parts =
+            if (card == null || card.left >= open.right || card.right <= open.left || card.top >= open.bottom || card.bottom <= open.top) {
+                listOf(open)
+            } else {
+                listOf(
+                    MapArea(open.left, open.top, open.right, card.top),
+                    MapArea(card.right, open.top, open.right, open.bottom),
+                    MapArea(open.left, open.top, card.left, open.bottom),
+                    MapArea(open.left, card.bottom, open.right, open.bottom),
+                )
+            }
+        return parts.filter { it.width > 0f && it.height > 0f && it.width >= least && it.height >= least }
     }
 }
 

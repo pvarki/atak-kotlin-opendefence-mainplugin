@@ -406,6 +406,38 @@ class ItemPlaceTest {
     }
 
     @Test
+    fun `a sliver of map above a popup is no room`() {
+        // The popup's top 8 px under the map's top: ce 61 would be fitted into an 8 px strip, 18.75 m a pixel, and the
+        // map zoomed out a hundred times for it. A room under the least is left alone, one of exactly the least is used.
+        val sliver = MapArea(34f, 211f, 1046f, 2124f)
+        assertEquals(MapFit.RING_SPAN_M / 8.0, MapFit.markOpen(spot, 61, shown, sliver, shownFocus, 0.0)!!.gsd, 1e-6, "no least")
+        assertNull(MapFit.markOpen(spot, 61, shown, sliver, shownFocus, 0.0, least = 90f))
+        assertNull(MapFit.markOpen(spot, null, shown, sliver, shownFocus, 0.0, least = 90f))
+        val exact = MapArea(34f, 293f, 1046f, 2124f) // 90 px of room
+        assertEquals(MapFit.RING_SPAN_M / 90.0, MapFit.markOpen(spot, 61, shown, exact, shownFocus, 0.0, least = 90f)!!.gsd, 1e-6)
+        assertNull(MapFit.markOpen(spot, 61, shown, MapArea(34f, 292f, 1046f, 2124f), shownFocus, 0.0, least = 90f))
+    }
+
+    @Test
+    fun `a band left beside or below a popup that is not the whole map is no room`() {
+        // A popup on a phone's side a little shorter than the map's open part leaves a band under it, 18 px tall.
+        val side = MapArea(135f, 203f, 2205f, 1058f)
+        val popup = MapArea(45f, 0f, 2295f, 1040f)
+        val focus = Px(1170f, 540f)
+        assertNull(MapFit.markOpen(spot, 61, side, popup, focus, 0.0, least = 90f))
+        assertEquals(MapFit.RING_SPAN_M / 18.0, MapFit.markOpen(spot, 61, side, popup, focus, 0.0)!!.gsd, 1e-6, "no least")
+        // The same beside it: 20 px of map right of a card that covers the rest, over the map's whole height.
+        val tall = MapArea(135f, 203f, 925f, 981f)
+        assertNull(MapFit.markOpen(spot, 61, shown, tall, shownFocus, 0.0, least = 90f))
+    }
+
+    @Test
+    fun `a room that is big enough is used whatever the least`() {
+        assertEquals(markOpen(61), MapFit.markOpen(spot, 61, shown, low, shownFocus, 0.0, least = 90f))
+        assertEquals(markOpen(null), MapFit.markOpen(spot, null, shown, low, shownFocus, 0.0, least = 90f))
+    }
+
+    @Test
     fun `a popup off the map leaves the whole map to the point`() {
         val camera = MapFit.markOpen(spot, 61, shown, null, shownFocus, 0.0)!!
         assertEquals(MapFit.RING_SPAN_M / shown.height, camera.gsd, 1e-6)
