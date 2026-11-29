@@ -203,12 +203,14 @@ pvarki/markdown-pvarki-best_practises has no Kotlin guide; these rules stand in 
   list of names could be complete. No exception lifts either. A class rule also matches subtypes; a `subtype` rule
   refuses only a class that extends or implements the type; a method or field rule also matches a reference through a
   subtype, resolved from the scanned classes, the compile classpath and the build's JDK (the SDK-free `:core` scan has
-  no android.jar; `:app` rescans `:core` with it). ATAK's `main.jar` itself is not scanned, so an ATAK API the rules
-  do not name passes: review covers the rest. A rule change needs security review. A plugin that needs one rule
-  lifted for one class lists it in `gradle/class-scan-exceptions-<module>.txt` with its reason: a security
-  relaxation, reviewed like a rule change. Pinned rules (`ClassScanRules.pinned`, and `gradle/class-scan-pinned.txt`
-  for the names the `gradle-no-exec` fence keeps out of a `.kts` file) cannot be lifted, and an unused exception
-  fails. `kotlin-forbidden-apis` is advisory early feedback on the usual spellings in source.
+  no android.jar; `:app` rescans `:core` with it). A reference breaks every rule that matches it, and an exception
+  lifts only its own rule: a pinned rule behind a lifted one still refuses. ATAK's `main.jar` itself is not scanned,
+  so an ATAK API the rules do not name passes: review covers the rest. A rule change needs security review. A plugin
+  that needs one rule lifted for one class lists it in `gradle/class-scan-exceptions-<module>.txt` with its reason: a
+  security relaxation, reviewed like a rule change. Pinned rules (`ClassScanRules.pinned`, and
+  `gradle/class-scan-pinned.txt` for the names the `gradle-no-exec` fence keeps out of a `.kts` file) cannot be
+  lifted, and an unused exception fails. `kotlin-forbidden-apis` is advisory early feedback on the usual spellings in
+  source.
 - The surface lock is J1's reviewed guard: `gradle/class-surface-core.txt` (`:core`, checked by the SDK-free job)
   and `gradle/class-surface-app.txt` (`:app` civRelease) list every external class, field and method the
   classes reference, without descriptors. `check` fails on an added or a stale line and prints both. Known
