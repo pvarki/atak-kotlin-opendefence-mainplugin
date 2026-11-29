@@ -388,9 +388,6 @@ class ClassScanExceptions(
         }
     }
 
-    /** The classes some exception names. */
-    val classes: Set<String> get() = allowed.mapTo(sortedSetOf()) { it.first }
-
     /** Whether [cls] may break [rule]; a use is remembered, so an exception nothing uses can be refused. */
     fun allows(
         cls: String,
@@ -398,6 +395,55 @@ class ClassScanExceptions(
     ): Boolean = rule != null && (cls to rule).let { it in allowed && used.add(it).let { true } }
 
     fun unused(): List<String> = (allowed - used).map { "allow ${it.first} ${it.second}" }
+}
+
+// What one scanned class is refused for: each reference, by the rule behind it (the rule as written, or OUTSIDE).
+class Verdict(
+    val label: String,
+    val cls: String?, // null when the class could not be read
+    val refusals: Map<String, String>,
+) {
+    companion object {
+        const val OUTSIDE = "outside"
+    }
+}
+
+// core/src/probe/expected.txt: what scanProbes must find in each probe class, exactly, once the probes' exceptions are
+// applied: the rules it breaks as written in class-scan-rules.txt, "outside" for a class outside the plugin's package,
+// or "pass" for none. One expectation a line: "<class> <rule | outside | pass>". The file fails closed: a line for a rule
+// the rules file lacks, one listed twice, or a "pass" beside another line stops the build.
+class ProbeExpectations(
+    lines: List<String>,
+    rules: ClassScanRules,
+) {
+    /** Each probe class's refusals; empty for a class that must pass. */
+    val refusals: Map<String, Set<String>>
+
+    init {
+        val className = Regex("[\\w\$]+(/[\\w\$]+){1,}") // a/b/C: at least one package
+        val found = linkedMapOf<String, MutableList<String>>()
+        lines.forEach { raw ->
+            val entry = raw.substringBefore('#').trim().takeIf { it.isNotEmpty() } ?: return@forEach
+            val words = entry.split(' ').filter(String::isNotEmpty)
+            check(words.size >= 2 && className.matches(words[0])) { "expected.txt: cannot read '$entry'" }
+            val what = words.drop(1).joinToString(" ")
+            check(
+                what == Verdict.OUTSIDE || what == "pass" || what in rules.all,
+            ) { "expected.txt: '$what' is not a rule in class-scan-rules.txt" }
+            val list = found.getOrPut(words[0]) { mutableListOf() }
+            check(what !in list) { "expected.txt: '$entry' is listed twice" }
+            list += what
+        }
+        refusals =
+            found.mapValues { (cls, list) ->
+                if ("pass" in list) {
+                    check(list.size == 1) { "expected.txt: $cls must pass, so it has no other line" }
+                    emptySet()
+                } else {
+                    list.toSet()
+                }
+            }
+    }
 }
 
 // J1's hard stop (AGENTS.md): code that runs in ATAK's process may not reach the entry points the rules enumerate.
@@ -436,19 +482,19 @@ abstract class ScanClasses : DefaultTask() {
     // platform's or ATAK's, would lend its own supertypes to the rules and leave its calls out of the surface lock, while
     // at runtime ATAK's class of that name wins (its loader asks its parent first) and the call reaches the real one.
     // ATAK's classes are not all on any classpath, so no list of their names can be complete: only the plugin's own
-    // package is allowed.
+    // package is allowed, and the plugin bundles no library.
     @get:Input
     abstract val namespace: Property<String>
 
     @get:OutputFile
     abstract val surface: RegularFileProperty
 
-    // scanProbes: every class must be refused, so a scanner or rule that lets one through fails the build. A probe an
-    // exception names must pass instead, which checks the exceptions too. The probes' stand-ins sit outside the
-    // namespace on purpose and must reach the rules they stand for: the namespace check is not one of their refusals,
-    // and is checked apart.
-    @get:Input
-    abstract val refuseAll: Property<Boolean>
+    // scanProbes: what each probe class must be refused for, exactly (ProbeExpectations). Only that task sets it: the
+    // scan then judges the probes against it instead of failing on them.
+    @get:InputFile
+    @get:Optional
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val expected: RegularFileProperty
 
     // The module's reviewed exceptions (ClassScanExceptions); none when the file does not exist.
     @get:InputFiles
@@ -481,6 +527,9 @@ abstract class ScanClasses : DefaultTask() {
             read += label to runCatching { open().use(::ConstantPool) }
         }
 
+        val home = namespace.get().replace('.', '/') + "/"
+        val probing = expected.isPresent
+
         // AGP dexes every file whose name ends in .class, in any case: match the same way.
         fun isClass(name: String) = name.endsWith(".class", ignoreCase = true)
         dirs.get().map { it.asFile }.filter { it.isDirectory }.forEach { root ->
@@ -498,36 +547,33 @@ abstract class ScanClasses : DefaultTask() {
         // Every class is read before any is judged: the rules match through the scanned classes' supertypes too.
         val pools = read.mapNotNull { it.second.getOrNull() }
         val exempted = mutableMapOf<String, Set<String>>()
-        val home = namespace.get().replace('.', '/') + "/"
-        val outside = mutableSetOf<String>() // the classes found outside [home]
         val results =
             Hierarchy(pools, classpath.files)
                 .use { hierarchy ->
                     read.map { (label, pool) ->
-                        label to
-                            try {
-                                val cls = pool.getOrThrow().thisClass
-                                val (waived, left) =
-                                    rules.hits(pool.getOrThrow(), hierarchy::lineage).entries.partition { exemptions.allows(cls, it.value) }
-                                if (waived.isNotEmpty()) exempted[label] = waived.mapTo(sortedSetOf()) { "${it.key} by '${it.value}'" }
-                                // No rule names this, so no exception lifts it.
-                                val standIn = !cls.startsWith(home)
-                                if (standIn) outside += label
-                                val refused = standIn && !refuseAll.get()
-                                left.mapTo(sortedSetOf()) { it.key } +
-                                    listOfNotNull("$cls is outside $home: a stand-in for a platform or ATAK class".takeIf { refused })
-                            } catch (e: Exception) {
-                                // A probe the scan cannot judge is a scanner fault, not a refusal.
-                                if (refuseAll.get()) throw GradleException("Cannot scan probe $label", e)
-                                setOf("unreadable ($e)") // a class the scan cannot read is refused
+                        try {
+                            val cls = pool.getOrThrow().thisClass
+                            val (waived, left) =
+                                rules.hits(pool.getOrThrow(), hierarchy::lineage).entries.partition { exemptions.allows(cls, it.value) }
+                            if (waived.isNotEmpty()) exempted[label] = waived.mapTo(sortedSetOf()) { "${it.key} by '${it.value}'" }
+                            val refusals = left.associate { it.key to (it.value ?: it.key) }.toMutableMap()
+                            // No rule names this, so no exception lifts it. module-info is a descriptor, not a class.
+                            if (cls != "module-info" && !cls.startsWith(home)) {
+                                refusals["$cls is outside $home: a stand-in for a platform or ATAK class"] = Verdict.OUTSIDE
                             }
+                            Verdict(label, cls, refusals)
+                        } catch (e: Exception) {
+                            // A probe the scan cannot judge is a scanner fault, not a refusal.
+                            if (probing) throw GradleException("Cannot scan probe $label", e)
+                            Verdict(label, null, mapOf("unreadable ($e)" to "unreadable")) // a class the scan cannot read is refused
+                        }
                     }
-                }.sortedBy { it.first }
-        val failed = results.filter { it.second.isNotEmpty() }
+                }.sortedBy { it.label }
+        val failed = results.filter { it.refusals.isNotEmpty() }
         out.writeText(
-            results.joinToString("") { (label, hits) ->
-                val note = exempted[label]?.let { " (exempted: ${it.joinToString()})" }.orEmpty()
-                "$label: ${hits.joinToString().ifEmpty { "ok" }}$note\n"
+            results.joinToString("") { verdict ->
+                val note = exempted[verdict.label]?.let { " (exempted: ${it.joinToString()})" }.orEmpty()
+                "${verdict.label}: ${verdict.refusals.keys.joinToString().ifEmpty { "ok" }}$note\n"
             } +
                 "${results.size} classes, ${failed.size} with forbidden references, ${exempted.size} with exceptions\n",
         )
@@ -542,33 +588,40 @@ abstract class ScanClasses : DefaultTask() {
         exemptions.unused().takeIf { it.isNotEmpty() }?.let {
             throw GradleException("Exceptions no scanned class uses; remove them:\n" + it.joinToString("\n") { e -> "  $e" })
         }
-        if (refuseAll.get()) {
-            val mustPass = exemptions.classes.map { "$it.class" }.toSet()
-            val wrong =
-                results.filter { (label, hits) ->
-                    val named = mustPass.any { label == it || label.endsWith("!$it") }
-                    if (named) hits.isNotEmpty() else hits.isEmpty()
+        if (probing) {
+            val expectations = ProbeExpectations(expected.get().asFile.readLines(), rules)
+            val wrong = mutableListOf<String>()
+            for (verdict in results) {
+                val found = verdict.refusals.values.toSet()
+                val want = expectations.refusals[verdict.cls]
+                when {
+                    want == null -> {
+                        wrong +=
+                            "${verdict.label}: no line in expected.txt, refused for ${found.joinToString().ifEmpty { "nothing" }}"
+                    }
+
+                    found != want -> {
+                        wrong +=
+                            "${verdict.label}: expected ${want.joinToString().ifEmpty { "pass" }}, " +
+                            "missing ${(want - found).joinToString().ifEmpty { "nothing" }}, " +
+                            "unexpected ${(found - want).joinToString().ifEmpty { "nothing" }}"
+                    }
                 }
-            // The check for a class outside the namespace is no refusal a probe proves, so it is proven apart: each class whose
-            // file lies outside the plugin's package is found as a stand-in, and no other is. Lost or broken, it fails here.
-            val strange = results.map { it.first }.filterNot { it.substringAfter('!').startsWith(home) }.toSet()
-            val unjudged =
-                (strange - outside).map { "  $it: outside $home, not found" } +
-                    (outside - strange).map { "  $it: inside $home, found outside it" } +
-                    listOfNotNull("  no probe sits outside $home: nothing proves the check".takeIf { strange.isEmpty() })
+            }
+            val scanned = results.mapNotNull { it.cls }.toSet()
+            (expectations.refusals.keys - scanned).forEach { wrong += "$it: a line in expected.txt, but no such class was scanned" }
             if (wrong.isNotEmpty()) {
                 throw GradleException(
-                    "The scan judged these probes wrongly (gradle/class-scan-rules.txt and the probes' exceptions):\n" +
-                        wrong.joinToString("\n") { "  ${it.first}: ${it.second.joinToString().ifEmpty { "passed" }}" },
+                    "The scan judged these probes wrongly (core/src/probe/expected.txt, gradle/class-scan-rules.txt and the probes' " +
+                        "exceptions):\n" + wrong.joinToString("\n") { "  $it" },
                 )
             }
-            if (unjudged.isNotEmpty()) throw GradleException("The scan misjudged where the probes sit:\n" + unjudged.joinToString("\n"))
             return
         }
         if (failed.isNotEmpty()) {
             throw GradleException(
                 "Forbidden references (gradle/class-scan-rules.txt):\n" +
-                    failed.joinToString("\n") { (label, hits) -> "  $label: ${hits.joinToString()}" },
+                    failed.joinToString("\n") { verdict -> "  ${verdict.label}: ${verdict.refusals.keys.joinToString()}" },
             )
         }
     }
@@ -625,7 +678,6 @@ subprojects {
         pinnedRules = rootProject.layout.projectDirectory.file("gradle/class-scan-pinned.txt")
         report = project.layout.buildDirectory.file("reports/class-scan/$name.txt")
         surface = project.layout.buildDirectory.file("reports/class-surface/$name.txt")
-        refuseAll.convention(false)
         namespace.convention(pluginNamespace)
         exceptions.from(rootProject.layout.projectDirectory.file("gradle/class-scan-exceptions-${project.name}.txt"))
     }
@@ -647,14 +699,14 @@ subprojects {
         val checkSurface = tasks.register<CheckClassSurface>("checkClassSurface") { surface = scan.flatMap { it.surface } }
         tasks.register<WriteClassSurface>("writeClassSurface") { surface = scan.flatMap { it.surface } }
         tasks.named("check") { dependsOn(scan, checkSurface) }
-        // The scanner itself: the same scan over :core's probe classes must refuse every one of them.
+        // The scanner itself: the same scan over :core's probe classes must judge each one as expected.txt says.
         extensions.getByType<SourceSetContainer>().matching { it.name == "probe" }.configureEach {
             val probes =
                 tasks.register<ScanClasses>("scanProbes") {
-                    description = "Checks that the scan refuses every probe class."
+                    description = "Checks that the scan judges every probe class as core/src/probe/expected.txt says."
                     dirs.add(tasks.named<KotlinJvmCompile>(getCompileTaskName("kotlin")).flatMap { it.destinationDirectory })
                     classpath.from(configurations.named(compileClasspathConfigurationName))
-                    refuseAll = true
+                    expected = project.file("src/probe/expected.txt")
                     exceptions.setFrom(project.file("src/probe/class-scan-exceptions.txt"))
                 }
             tasks.named("check") { dependsOn(probes) }

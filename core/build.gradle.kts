@@ -10,8 +10,8 @@ java {
     targetCompatibility = JavaVersion.VERSION_17
 }
 
-// Code the deny scan must refuse, one file per family: scanProbes (root build.gradle.kts) checks the scanner against
-// it. Compiled like main, but never on main's classpath, in the jar or in :app.
+// Code the deny scan is checked against, one file per family: scanProbes (root build.gradle.kts) holds each class to the
+// refusals src/probe/expected.txt lists for it. Compiled like main, but never on main's classpath, in the jar or in :app.
 val probe = sourceSets.create("probe")
 
 listOf("compileKotlin", "compileProbeKotlin").forEach {
