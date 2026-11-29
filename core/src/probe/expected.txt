@@ -10,6 +10,8 @@ android/system/Os class android/system/Os
 android/system/Os outside
 com/atakmap/android/cot/CotMapComponent method com/atakmap/android/cot/CotMapComponent addToolProfileRequest
 com/atakmap/android/cot/CotMapComponent outside
+com/atakmap/android/importexport/ImportExportMapComponent outside
+com/atakmap/android/importexport/ImportExportMapComponent subtype com/atakmap/comms/CotServiceRemote$ConnectionListener
 com/atakmap/app/preferences/json/JSONPreferenceControl class com/atakmap/app/preferences/json/JSONPreferenceControl
 com/atakmap/app/preferences/json/JSONPreferenceControl outside
 com/atakmap/app/preferences/json/PreferenceExportProbe class com/atakmap/app/preferences/json/JSONPreferenceControl
@@ -22,21 +24,14 @@ com/atakmap/comms/CommsMapComponent method com/atakmap/comms/CommsMapComponent g
 com/atakmap/comms/CommsMapComponent outside
 com/atakmap/comms/ConnectionConfigProbe method com/atakmap/comms/CotService getConnectionConfig
 com/atakmap/comms/ConnectionConfigProbe outside
-com/atakmap/comms/ConnectionListenerProbe class com/atakmap/comms/CotServiceRemote$ConnectionListener
-com/atakmap/comms/ConnectionListenerProbe outside
 com/atakmap/comms/ConnectionsDirProbe method com/atakmap/comms/CotService getConnectionsDir
 com/atakmap/comms/ConnectionsDirProbe outside
 com/atakmap/comms/CotService method com/atakmap/comms/CotService getConnectionsDir
 com/atakmap/comms/CotService method com/atakmap/comms/CotService loadCotStreamProperties
 com/atakmap/comms/CotService outside
-com/atakmap/comms/CotServiceRemote class com/atakmap/comms/CotServiceRemote$ConnectionListener
-com/atakmap/comms/CotServiceRemote class com/atakmap/comms/CotServiceRemote$OutputsChangedListener
 com/atakmap/comms/CotServiceRemote outside
-com/atakmap/comms/CotServiceRemote$ConnectionListener class com/atakmap/comms/CotServiceRemote$ConnectionListener
 com/atakmap/comms/CotServiceRemote$ConnectionListener outside
-com/atakmap/comms/CotServiceRemote$OutputsChangedListener class com/atakmap/comms/CotServiceRemote$OutputsChangedListener
 com/atakmap/comms/CotServiceRemote$OutputsChangedListener outside
-com/atakmap/comms/CotStreamListener class com/atakmap/comms/CotStreamListener
 com/atakmap/comms/CotStreamListener outside
 com/atakmap/comms/EnrollmentApiPortProbe method com/atakmap/comms/SslNetCotPort setCertEnrollmentApiPort
 com/atakmap/comms/EnrollmentApiPortProbe outside
@@ -48,8 +43,6 @@ com/atakmap/comms/GetProbe method com/atakmap/comms/http/TakHttpClient get
 com/atakmap/comms/GetProbe outside
 com/atakmap/comms/HeadProbe method com/atakmap/comms/http/TakHttpClient head
 com/atakmap/comms/HeadProbe outside
-com/atakmap/comms/OutputsListenerProbe class com/atakmap/comms/CotServiceRemote$OutputsChangedListener
-com/atakmap/comms/OutputsListenerProbe outside
 com/atakmap/comms/PasswordProbe method com/atakmap/comms/TAKServer getPassword
 com/atakmap/comms/PasswordProbe outside
 com/atakmap/comms/PermissiveModeProbe method com/atakmap/comms/http/ setGlobalHttpPermissiveMode
@@ -64,8 +57,6 @@ com/atakmap/comms/SslNetCotPort method com/atakmap/comms/SslNetCotPort setUnsecu
 com/atakmap/comms/SslNetCotPort outside
 com/atakmap/comms/StaticBasicAuthenticationProbe method com/atakmap/comms/http/ AddBasicAuthentication
 com/atakmap/comms/StaticBasicAuthenticationProbe outside
-com/atakmap/comms/StreamListenerProbe class com/atakmap/comms/CotStreamListener
-com/atakmap/comms/StreamListenerProbe outside
 com/atakmap/comms/TAKServer method com/atakmap/comms/TAKServer getData
 com/atakmap/comms/TAKServer method com/atakmap/comms/TAKServer getPassword
 com/atakmap/comms/TAKServer outside
@@ -85,6 +76,7 @@ com/partech/pgscmedia/MediaProcessor method com/partech/pgscmedia/MediaProcessor
 com/partech/pgscmedia/MediaProcessor outside
 fi/opendefence/atak/main/probe/AccessibleProbe package java/lang/reflect/
 fi/opendefence/atak/main/probe/AuthenticatorProbe method java/net/Authenticator setDefault
+fi/opendefence/atak/main/probe/ConnectionListenerProbe subtype com/atakmap/comms/CotServiceRemote$ConnectionListener
 fi/opendefence/atak/main/probe/ConstructorsProbe package java/lang/reflect/
 fi/opendefence/atak/main/probe/ContextClassLoaderProbe class java/lang/ClassLoader
 fi/opendefence/atak/main/probe/DeclaredFieldsProbe package java/lang/reflect/
@@ -94,12 +86,14 @@ fi/opendefence/atak/main/probe/HostnameVerifierProbe class javax/net/ssl/Hostnam
 fi/opendefence/atak/main/probe/InsertProviderProbe method java/security/Security insertProviderAt
 fi/opendefence/atak/main/probe/JavaReflectionProbe package java/lang/reflect/
 fi/opendefence/atak/main/probe/LibcoreExecProbe package libcore/
+fi/opendefence/atak/main/probe/ListenerReferenceProbe pass
 fi/opendefence/atak/main/probe/MediaInit2Probe method com/partech/pgscmedia/MediaProcessor PGSCMediaInit2
 fi/opendefence/atak/main/probe/MediaInitProbe method com/partech/pgscmedia/MediaProcessor PGSCMediaInit
 fi/opendefence/atak/main/probe/MethodHandlesProbe package java/lang/invoke/
 fi/opendefence/atak/main/probe/MethodsProbe package java/lang/reflect/
 fi/opendefence/atak/main/probe/ObjectInputStreamProbe class java/io/ObjectInputStream
 fi/opendefence/atak/main/probe/OsExecProbe class android/system/Os
+fi/opendefence/atak/main/probe/OutputsListenerProbe subtype com/atakmap/comms/CotServiceRemote$OutputsChangedListener
 fi/opendefence/atak/main/probe/PackageContextProbe method android/content/Context createPackageContext
 fi/opendefence/atak/main/probe/ProcessBuilderProbe class java/lang/ProcessBuilder
 fi/opendefence/atak/main/probe/ProcessHandleProbe class java/lang/ProcessHandle
@@ -115,6 +109,7 @@ fi/opendefence/atak/main/probe/RuntimeProbe class java/lang/Runtime
 fi/opendefence/atak/main/probe/ServiceLoaderProbe class java/util/ServiceLoader
 fi/opendefence/atak/main/probe/SetPropertyProbe method java/lang/System setProperty
 fi/opendefence/atak/main/probe/SocketImplFactoryProbe method java/net/Socket setSocketImplFactory
+fi/opendefence/atak/main/probe/StreamListenerProbe subtype com/atakmap/comms/CotStreamListener
 fi/opendefence/atak/main/probe/SystemLoadLibraryProbe method java/lang/System loadLibrary
 fi/opendefence/atak/main/probe/SystemLoadProbe method java/lang/System load
 fi/opendefence/atak/main/probe/TrustManagerProbe class javax/net/ssl/X509TrustManager

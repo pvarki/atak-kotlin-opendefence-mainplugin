@@ -3,7 +3,9 @@
 # refuses some of these names in a .kts file. It is a deny list: what it does not name, review covers.
 #
 #   package <a/b/>          any class in the package or below it, by name
-#   class <a/b/C>           that class and its subtypes, never by name prefix
+#   class <a/b/C>           that class and its subtypes, and any reference to either; never by name prefix
+#   subtype <a/b/C>         a class that extends or implements C, directly or through other types; a reference to C or
+#                           a call of its methods is allowed
 #   method <a/b/C> <name>   a call to that method, any overload
 #   method <a/b/> <name>    a call to a method of that name on any class in the package or below it
 #   field <a/b/C> <name>    a read or write of that field
@@ -280,8 +282,7 @@ method com/atakmap/comms/http/TakHttpClient2 head
 # hands the same serializer out under its interface type, so neither call names TAKServerSerializer.
 # loadCotStreamProperties reads the saved connection files that hold the passwords, and getConnectionsDir and
 # getConnectionConfig name those files. Plain file I/O under filesDir/cotservice/ reaches them without any of these
-# calls: review checks that no code reads files there. The same Bundle reaches every CotServiceRemote listener and
-# CotStreamListener, so those are denied too.
+# calls: review checks that no code reads files there.
 method com/atakmap/comms/TAKServer getPassword
 method com/atakmap/comms/TAKServer getData
 method com/atakmap/comms/CommsMapComponent getAllPortsBundle
@@ -290,9 +291,13 @@ class com/atakmap/app/preferences/json/JSONPreferenceControl
 method com/atakmap/comms/CotService loadCotStreamProperties
 method com/atakmap/comms/CotService getConnectionsDir
 method com/atakmap/comms/CotService getConnectionConfig
-class com/atakmap/comms/CotServiceRemote$OutputsChangedListener
-class com/atakmap/comms/CotServiceRemote$ConnectionListener
-class com/atakmap/comms/CotStreamListener
+
+## ATAK's server listeners (main.jar 5.6.0.26 and 5.8.0.10)
+# ATAK hands every server's Bundle, its passwords included, to each of these listeners. A plugin class may not be one;
+# ATAK's own classes that implement them may still be referenced.
+subtype com/atakmap/comms/CotServiceRemote$OutputsChangedListener
+subtype com/atakmap/comms/CotServiceRemote$ConnectionListener
+subtype com/atakmap/comms/CotStreamListener
 
 ## ATAK's device profile downloader: ODMain reads its setup through its one TAK client class instead; no exception (security review: benjamsf, 2026-10-26; main.jar 5.6.0.26)
 class com/atakmap/net/DeviceProfileClient

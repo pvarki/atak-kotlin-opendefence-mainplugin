@@ -204,6 +204,7 @@ class ClassScanRules(
 ) {
     private val packages = mutableListOf<String>()
     private val classes = mutableSetOf<String>()
+    private val subtypes = mutableSetOf<String>()
     private val methods = mutableSetOf<Pair<String, String>>()
     private val packageMethods = mutableListOf<Pair<String, String>>()
     private val fields = mutableSetOf<Pair<String, String>>()
@@ -260,8 +261,6 @@ class ClassScanRules(
             ) +
             listOf("loadCotStreamProperties", "getConnectionsDir", "getConnectionConfig")
                 .map { "method com/atakmap/comms/CotService $it" } +
-            listOf("CotServiceRemote\$OutputsChangedListener", "CotServiceRemote\$ConnectionListener", "CotStreamListener")
-                .map { "class com/atakmap/comms/$it" } +
             unspelledRules
 
     // Every rule as written, words single-spaced: what an exception names.
@@ -296,6 +295,10 @@ class ClassScanRules(
                     classes += words[1]
                 }
 
+                words.size == 2 && words[0] == "subtype" -> {
+                    subtypes += words[1]
+                }
+
                 words.size == 3 && words[0] == "method" && words[1].endsWith("/") -> {
                     sharedSupertypes.firstOrNull { it.startsWith(words[1]) }?.let {
                         error("class-scan-rules.txt: '$rule' would match every call of ${words[2]}: ${words[1]} holds or contains $it")
@@ -319,7 +322,11 @@ class ClassScanRules(
         check(sections.isNotEmpty()) { "class-scan-rules.txt has no rules" }
         check(unspelledRules.isNotEmpty()) { "class-scan-pinned.txt has no rules" }
         sections.filter { it.second.isEmpty() }.forEach { error("class-scan-rules.txt: section '${it.first}' has no rules") }
-        check(listOf(packages, classes, methods, packageMethods, fields).none { it.isEmpty() }) { "class-scan-rules.txt lost a rule kind" }
+        check(
+            listOf(packages, classes, subtypes, methods, packageMethods, fields).none {
+                it.isEmpty()
+            },
+        ) { "class-scan-rules.txt lost a rule kind" }
         all = sections.flatMap { it.second }.toSet()
         pinned.filter { it !in all }.forEach { error("class-scan-rules.txt lost the pinned rule '$it'") }
     }
@@ -342,12 +349,18 @@ class ClassScanRules(
                 ?.let { "method ${it.first} ${it.second}" }
         }
 
-    /** Every forbidden reference in [pool], with the rule it breaks; null for the constants no rule names. */
+    /**
+     * Every forbidden reference in [pool], with the rule it breaks; null for the constants no rule names. A subtype rule
+     * judges the class itself: what it extends or implements, however far up.
+     */
     fun hits(
         pool: ConstantPool,
         lineage: (String) -> Set<String>,
     ): Map<String, String?> {
         val hits = sortedMapOf<String, String?>()
+        lineage(pool.thisClass).firstOrNull { it != pool.thisClass && it in subtypes }?.let {
+            hits["${pool.thisClass} (a $it)"] = "subtype $it"
+        }
         for (n in pool.indices) {
             when (pool.tag(n)) {
                 // Any class used, array forms included.
