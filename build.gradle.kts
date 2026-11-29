@@ -364,68 +364,71 @@ class ClassScanRules(
     }
 
     // A class rule also matches every subtype. A package rule matches by name only: java/lang/Class implements
-    // java/lang/reflect/Type. Each hit comes with the rule that made it.
+    // java/lang/reflect/Type. Every rule the name breaks comes back, each with the label of what broke it: the package
+    // rules on the name, and the class rule of the name or of any supertype. No rule hides another, so an exception for
+    // one never lifts a pinned one beside it.
     private fun forbidden(
         name: String,
         lineage: (String) -> Set<String>,
-    ): Pair<String, String>? =
-        packages.firstOrNull { name.startsWith(it) }?.let { name to "package $it" }
-            ?: lineage(name).firstOrNull { it in classes }?.let { (if (it == name) name else "$name (a $it)") to "class $it" }
+    ): List<Pair<String, String>> =
+        packages.filter { name.startsWith(it) }.map { name to "package $it" } +
+            lineage(name).filter { it in classes }.map { (if (it == name) name else "$name (a $it)") to "class $it" }
 
-    private fun callRule(member: Pair<String, String>): String? =
-        if (member in methods) {
-            "method ${member.first} ${member.second}"
-        } else {
+    // Every method rule on the member: the one that names its owner, and each package-form rule for the owner's package.
+    private fun callRules(member: Pair<String, String>): List<String> =
+        listOfNotNull("method ${member.first} ${member.second}".takeIf { member in methods }) +
             packageMethods
-                .firstOrNull { (owner, name) -> member.first.startsWith(owner) && member.second == name }
-                ?.let { "method ${it.first} ${it.second}" }
-        }
+                .filter { (owner, name) -> member.first.startsWith(owner) && member.second == name }
+                .map { "method ${it.first} ${it.second}" }
+
+    private fun fieldRules(member: Pair<String, String>): List<String> =
+        listOfNotNull("field ${member.first} ${member.second}".takeIf { member in fields })
 
     /**
-     * Every forbidden reference in [pool], with the rule it breaks; null for the constants no rule names. A subtype rule
-     * judges the class itself: what it extends or implements, however far up.
+     * Every forbidden reference in [pool], one entry for each rule it breaks (null for the constants no rule names), by
+     * label and then rule. A subtype rule judges the class itself: what it extends or implements, however far up.
      */
     fun hits(
         pool: ConstantPool,
         lineage: (String) -> Set<String>,
-    ): Map<String, String?> {
-        val hits = sortedMapOf<String, String?>()
-        lineage(pool.thisClass).firstOrNull { it != pool.thisClass && it in subtypes }?.let {
-            hits["${pool.thisClass} (a $it)"] = "subtype $it"
+    ): List<Pair<String, String?>> {
+        val hits = linkedSetOf<Pair<String, String?>>()
+        lineage(pool.thisClass).filter { it != pool.thisClass && it in subtypes }.forEach {
+            hits += "${pool.thisClass} (a $it)" to "subtype $it"
         }
         for (n in pool.indices) {
             when (pool.tag(n)) {
                 // Any class used, array forms included.
                 7 -> {
-                    pool
-                        .className(n)
-                        .trimStart('[')
-                        .removeSurrounding("L", ";")
-                        .let { forbidden(it, lineage) }
-                        ?.let { hits += it }
+                    hits +=
+                        pool
+                            .className(n)
+                            .trimStart('[')
+                            .removeSurrounding("L", ";")
+                            .let { forbidden(it, lineage) }
                 }
 
                 // The JVM resolves a member through its owner's supertypes: Sub.setDefault reaches Authenticator's.
                 9, 10, 11 -> {
                     val (owner, name) = pool.member(n)
-                    val rule: (String) -> String? =
-                        if (pool.tag(n) == 9) { o -> "field $o $name".takeIf { (o to name) in fields } } else { o -> callRule(o to name) }
-                    lineage(owner).firstNotNullOfOrNull { o -> rule(o)?.let { o to it } }?.let { (o, r) ->
-                        hits[if (o == owner) "$owner.$name" else "$owner.$name (in $o)"] = r
+                    val field = pool.tag(n) == 9
+                    for (o in lineage(owner)) {
+                        val rules = if (field) fieldRules(o to name) else callRules(o to name)
+                        rules.forEach { hits += (if (o == owner) "$owner.$name" else "$owner.$name (in $o)") to it }
                     }
                 }
 
                 // The type of every field or method used, even when no class constant names it.
                 12 -> {
-                    descriptorType.findAll(pool.descriptor(n)).mapNotNull { forbidden(it.groupValues[1], lineage) }.forEach { hits += it }
+                    descriptorType.findAll(pool.descriptor(n)).forEach { hits += forbidden(it.groupValues[1], lineage) }
                 }
 
                 15, 16, 17, 18 -> {
-                    hits[handleConstants.getValue(pool.tag(n))] = null
+                    hits += handleConstants.getValue(pool.tag(n)) to null
                 }
             }
         }
-        return hits
+        return hits.sortedWith(compareBy({ it.first }, { it.second.orEmpty() }))
     }
 }
 
@@ -470,14 +473,22 @@ class ClassScanExceptions(
     fun unused(): List<String> = (allowed - used).map { "allow ${it.first} ${it.second}" }
 }
 
-// What one scanned class is refused for: each reference, by the rule behind it (the rule as written, or OUTSIDE).
+// What one scanned class is refused for: each reference, by the rule behind it (the rule as written, or OUTSIDE). A
+// reference breaks every rule that matches it, so a label can appear once for each rule.
 class Verdict(
     val label: String,
     val cls: String?, // null when the class could not be read
-    val refusals: Map<String, String>,
+    val refusals: List<Pair<String, String>>,
 ) {
+    // Each refusal's label, and its rule in brackets where the label does not already say it.
+    fun describe(): String {
+        val plain = setOf(OUTSIDE, UNREADABLE)
+        return refusals.joinToString { (what, rule) -> if (rule == what || rule in plain) what else "$what [$rule]" }
+    }
+
     companion object {
         const val OUTSIDE = "outside"
+        const val UNREADABLE = "unreadable"
     }
 }
 
@@ -638,19 +649,20 @@ abstract class ScanClasses : DefaultTask() {
                     read.map { (label, pool) ->
                         try {
                             val cls = pool.getOrThrow().thisClass
+                            // An exception lifts the reference that breaks its own rule; what else the reference breaks stays.
                             val (waived, left) =
-                                rules.hits(pool.getOrThrow(), hierarchy::lineage).entries.partition { exemptions.allows(cls, it.value) }
-                            if (waived.isNotEmpty()) exempted[label] = waived.mapTo(sortedSetOf()) { "${it.key} by '${it.value}'" }
-                            val refusals = left.associate { it.key to (it.value ?: it.key) }.toMutableMap()
+                                rules.hits(pool.getOrThrow(), hierarchy::lineage).partition { exemptions.allows(cls, it.second) }
+                            if (waived.isNotEmpty()) exempted[label] = waived.mapTo(sortedSetOf()) { "${it.first} by '${it.second}'" }
+                            val refusals = left.map { it.first to (it.second ?: it.first) }.toMutableList()
                             // No rule names this, so no exception lifts it. module-info is a descriptor, not a class.
                             if (cls != "module-info" && !cls.startsWith(home)) {
-                                refusals["$cls is outside $home: a stand-in for a platform or ATAK class"] = Verdict.OUTSIDE
+                                refusals += "$cls is outside $home: a stand-in for a platform or ATAK class" to Verdict.OUTSIDE
                             }
                             Verdict(label, cls, refusals)
                         } catch (e: Exception) {
                             // A probe the scan cannot judge is a scanner fault, not a refusal.
                             if (probing) throw GradleException("Cannot scan probe $label", e)
-                            Verdict(label, null, mapOf("unreadable ($e)" to "unreadable")) // a class the scan cannot read is refused
+                            Verdict(label, null, listOf("unreadable ($e)" to Verdict.UNREADABLE)) // a class the scan cannot read is refused
                         }
                     }
                 }.sortedBy { it.label }
@@ -658,7 +670,7 @@ abstract class ScanClasses : DefaultTask() {
         out.writeText(
             results.joinToString("") { verdict ->
                 val note = exempted[verdict.label]?.let { " (exempted: ${it.joinToString()})" }.orEmpty()
-                "${verdict.label}: ${verdict.refusals.keys.joinToString().ifEmpty { "ok" }}$note\n"
+                "${verdict.label}: ${verdict.describe().ifEmpty { "ok" }}$note\n"
             } +
                 "${results.size} classes, ${failed.size} with forbidden references, ${exempted.size} with exceptions\n",
         )
@@ -677,7 +689,7 @@ abstract class ScanClasses : DefaultTask() {
             val expectations = ProbeExpectations(expected.get().asFile.readLines(), rules)
             val wrong = mutableListOf<String>()
             for (verdict in results) {
-                val found = verdict.refusals.values.toSet()
+                val found = verdict.refusals.map { it.second }.toSet()
                 val want = expectations.refusals[verdict.cls]
                 when {
                     want == null -> {
@@ -714,7 +726,7 @@ abstract class ScanClasses : DefaultTask() {
         if (failed.isNotEmpty()) {
             throw GradleException(
                 "Forbidden references (gradle/class-scan-rules.txt):\n" +
-                    failed.joinToString("\n") { verdict -> "  ${verdict.label}: ${verdict.refusals.keys.joinToString()}" },
+                    failed.joinToString("\n") { verdict -> "  ${verdict.label}: ${verdict.describe()}" },
             )
         }
     }

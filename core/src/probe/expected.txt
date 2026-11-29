@@ -109,6 +109,7 @@ fi/opendefence/atak/main/probe/KCallProbe method kotlin/reflect/ call
 fi/opendefence/atak/main/probe/KConstructorsProbe method kotlin/reflect/KClass getConstructors
 fi/opendefence/atak/main/probe/KContainerMembersProbe method kotlin/reflect/KDeclarationContainer getMembers
 fi/opendefence/atak/main/probe/KMembersProbe method kotlin/reflect/KClass getMembers
+fi/opendefence/atak/main/probe/KMembersProbe method kotlin/reflect/KDeclarationContainer getMembers
 fi/opendefence/atak/main/probe/LibcoreProbe package libcore/
 fi/opendefence/atak/main/probe/ListenerReferenceProbe pass
 fi/opendefence/atak/main/probe/MediaInit2Probe method com/partech/pgscmedia/MediaProcessor PGSCMediaInit2
