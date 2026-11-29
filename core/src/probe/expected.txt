@@ -1,5 +1,6 @@
 # What scanProbes must find in each probe class, exactly: the rules it breaks once src/probe/class-scan-exceptions.txt
 # is applied, "outside" when it sits outside the plugin's package, or "pass" for none. One expectation a line.
+android/app/Fragment outside
 android/content/Context method android/content/Context createPackageContext
 android/content/Context outside
 android/content/ContextWrapper method android/content/Context createPackageContext
@@ -8,6 +9,10 @@ android/renderscript/ScriptC outside
 android/renderscript/ScriptC package android/renderscript/
 android/system/Os class android/system/Os
 android/system/Os outside
+android/view/LayoutInflater outside
+androidx/fragment/app/Fragment outside
+com/atak/plugins/impl/ClassLoaderHelper class com/atak/plugins/impl/ClassLoaderHelper
+com/atak/plugins/impl/ClassLoaderHelper outside
 com/atakmap/android/cot/CotMapComponent method com/atakmap/android/cot/CotMapComponent addToolProfileRequest
 com/atakmap/android/cot/CotMapComponent outside
 com/atakmap/android/importexport/ImportExportMapComponent outside
@@ -72,17 +77,32 @@ com/atakmap/net/DeviceProfileClient class com/atakmap/net/DeviceProfileClient
 com/atakmap/net/DeviceProfileClient outside
 com/partech/pgscmedia/MediaProcessor class com/partech/pgscmedia/MediaProcessor
 com/partech/pgscmedia/MediaProcessor outside
+dalvik/system/DexFile outside
+dalvik/system/DexFile package dalvik/system/
 fi/opendefence/atak/main/probe/AccessibleProbe package java/lang/reflect/
+fi/opendefence/atak/main/probe/AndroidxFragmentInstantiateProbe method androidx/fragment/app/Fragment instantiate
 fi/opendefence/atak/main/probe/AuthenticatorProbe method java/net/Authenticator setDefault
+fi/opendefence/atak/main/probe/ClassLoaderHelperProbe class com/atak/plugins/impl/ClassLoaderHelper
+fi/opendefence/atak/main/probe/ClassUtilsProbe method org/apache/commons/lang/ClassUtils getClass
+fi/opendefence/atak/main/probe/CommonsReflectProbe package org/apache/commons/lang/reflect/
 fi/opendefence/atak/main/probe/ConnectionListenerProbe subtype com/atakmap/comms/CotServiceRemote$ConnectionListener
 fi/opendefence/atak/main/probe/ConstructorsProbe package java/lang/reflect/
 fi/opendefence/atak/main/probe/ContextClassLoaderProbe class java/lang/ClassLoader
+fi/opendefence/atak/main/probe/CreateViewProbe method android/view/LayoutInflater createView
 fi/opendefence/atak/main/probe/DeclaredFieldsProbe package java/lang/reflect/
+fi/opendefence/atak/main/probe/DexFileProbe package dalvik/system/
 fi/opendefence/atak/main/probe/ExemptedProbe pass
 fi/opendefence/atak/main/probe/ForNameProbe method java/lang/Class forName
+fi/opendefence/atak/main/probe/FragmentInstantiateProbe method android/app/Fragment instantiate
 fi/opendefence/atak/main/probe/HostnameVerifierProbe class javax/net/ssl/HostnameVerifier
 fi/opendefence/atak/main/probe/InsertProviderProbe method java/security/Security insertProviderAt
 fi/opendefence/atak/main/probe/JavaReflectionProbe package java/lang/reflect/
+fi/opendefence/atak/main/probe/JdkInternalProbe package jdk/internal/
+fi/opendefence/atak/main/probe/KCallByProbe method kotlin/reflect/ callBy
+fi/opendefence/atak/main/probe/KCallProbe method kotlin/reflect/ call
+fi/opendefence/atak/main/probe/KConstructorsProbe method kotlin/reflect/KClass getConstructors
+fi/opendefence/atak/main/probe/KContainerMembersProbe method kotlin/reflect/KDeclarationContainer getMembers
+fi/opendefence/atak/main/probe/KMembersProbe method kotlin/reflect/KClass getMembers
 fi/opendefence/atak/main/probe/LibcoreProbe package libcore/
 fi/opendefence/atak/main/probe/ListenerReferenceProbe pass
 fi/opendefence/atak/main/probe/MediaInit2Probe method com/partech/pgscmedia/MediaProcessor PGSCMediaInit2
@@ -91,7 +111,9 @@ fi/opendefence/atak/main/probe/MediaProcessorProbe class com/partech/pgscmedia/M
 fi/opendefence/atak/main/probe/MethodHandlesProbe package java/lang/invoke/
 fi/opendefence/atak/main/probe/MethodsProbe package java/lang/reflect/
 fi/opendefence/atak/main/probe/NativeLoaderProbe class com/atakmap/coremap/loader/NativeLoader
+fi/opendefence/atak/main/probe/NewInstanceProbe method java/lang/Class newInstance
 fi/opendefence/atak/main/probe/ObjectInputStreamProbe class java/io/ObjectInputStream
+fi/opendefence/atak/main/probe/OnCreateViewProbe method android/view/LayoutInflater onCreateView
 fi/opendefence/atak/main/probe/OsExecProbe class android/system/Os
 fi/opendefence/atak/main/probe/OutputsListenerProbe subtype com/atakmap/comms/CotServiceRemote$OutputsChangedListener
 fi/opendefence/atak/main/probe/PackageContextProbe method android/content/Context createPackageContext
@@ -99,6 +121,7 @@ fi/opendefence/atak/main/probe/ProcessBuilderProbe class java/lang/ProcessBuilde
 fi/opendefence/atak/main/probe/ProcessHandleProbe class java/lang/ProcessHandle
 fi/opendefence/atak/main/probe/ProcessProbe class java/lang/Process
 fi/opendefence/atak/main/probe/ProxySelectorProbe method java/net/ProxySelector setDefault
+fi/opendefence/atak/main/probe/ReflectionHelperProbe class org/acra/util/ReflectionHelper
 fi/opendefence/atak/main/probe/RenderScriptProbe package android/renderscript/
 fi/opendefence/atak/main/probe/ResponseCacheProbe method java/net/ResponseCache setDefault
 fi/opendefence/atak/main/probe/RuntimeExecProbe class java/lang/Process
@@ -116,5 +139,13 @@ fi/opendefence/atak/main/probe/SystemLoadProbe method java/lang/System load
 fi/opendefence/atak/main/probe/TrustManagerProbe class javax/net/ssl/X509TrustManager
 fi/opendefence/atak/main/probe/UnsafeProbe package sun/misc/
 fi/opendefence/atak/main/probe/UrlClassLoaderProbe class java/lang/ClassLoader
+jdk/internal/probe/Standin outside
+jdk/internal/probe/Standin package jdk/internal/
 libcore/io/Libcore outside
 libcore/io/Libcore package libcore/
+org/acra/util/ReflectionHelper class org/acra/util/ReflectionHelper
+org/acra/util/ReflectionHelper outside
+org/apache/commons/lang/ClassUtils outside
+org/apache/commons/lang/reflect/MethodUtils outside
+org/apache/commons/lang/reflect/MethodUtils package org/apache/commons/lang/reflect/
+org/example/Outside outside
