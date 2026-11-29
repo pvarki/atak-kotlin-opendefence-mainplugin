@@ -1,7 +1,10 @@
 package com.atakmap.comms.http
 
-// A stand-in for ATAK's TakHttpClient, under main.jar's name, with the members the pinned client rules name. Refused by
-// com/atakmap/comms/http/'s package rule, as any class there is; the probes reach its members through ClientProbe.
+// A stand-in for ATAK's TakHttpClient, under its name, with the members the pinned client rules name: the calls that add
+// ATAK's stored server password as Basic authentication, turn plain HTTP on for the whole process, hand out the raw
+// client, and follow redirects with the user's TAK client key. The real names are used where Kotlin's differ (@JvmName).
+// It declares the members and calls nothing; its package is what refuses the class, and the probes reach its members
+// through ClientProbe.
 open class TakHttpClient {
     fun get(url: String): String = url
 

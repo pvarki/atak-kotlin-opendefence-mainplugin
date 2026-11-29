@@ -31,43 +31,20 @@ com/atakmap/android/importexport/ImportExportMapComponent outside
 com/atakmap/android/importexport/ImportExportMapComponent subtype com/atakmap/comms/CotServiceRemote$ConnectionListener
 com/atakmap/app/preferences/json/JSONPreferenceControl class com/atakmap/app/preferences/json/JSONPreferenceControl
 com/atakmap/app/preferences/json/JSONPreferenceControl outside
-com/atakmap/comms/BasicAuthenticationProbe method com/atakmap/comms/http/ addBasicAuthentication
-com/atakmap/comms/BasicAuthenticationProbe outside
-com/atakmap/comms/ClientProbe outside
-com/atakmap/comms/ClientProbe package com/atakmap/comms/http/
 com/atakmap/comms/CommsMapComponent outside
 com/atakmap/comms/CotService outside
 com/atakmap/comms/CotServiceRemote outside
 com/atakmap/comms/CotServiceRemote$ConnectionListener outside
 com/atakmap/comms/CotServiceRemote$OutputsChangedListener outside
 com/atakmap/comms/CotStreamListener outside
-com/atakmap/comms/EnrollmentApiPortProbe method com/atakmap/comms/SslNetCotPort setCertEnrollmentApiPort
-com/atakmap/comms/EnrollmentApiPortProbe outside
-com/atakmap/comms/GetGZipProbe method com/atakmap/comms/http/TakHttpClient getGZip
-com/atakmap/comms/GetGZipProbe outside
-com/atakmap/comms/GetHttpClientProbe method com/atakmap/comms/http/ GetHttpClient
-com/atakmap/comms/GetHttpClientProbe outside
-com/atakmap/comms/GetProbe method com/atakmap/comms/http/TakHttpClient get
-com/atakmap/comms/GetProbe outside
-com/atakmap/comms/HeadProbe method com/atakmap/comms/http/TakHttpClient head
-com/atakmap/comms/HeadProbe outside
-com/atakmap/comms/PermissiveModeProbe method com/atakmap/comms/http/ setGlobalHttpPermissiveMode
-com/atakmap/comms/PermissiveModeProbe outside
-com/atakmap/comms/SecureApiPortProbe method com/atakmap/comms/SslNetCotPort setSecureServerApiPort
-com/atakmap/comms/SecureApiPortProbe outside
-com/atakmap/comms/SslNetCotPort method com/atakmap/comms/SslNetCotPort setCertEnrollmentApiPort
-com/atakmap/comms/SslNetCotPort method com/atakmap/comms/SslNetCotPort setSecureServerApiPort
-com/atakmap/comms/SslNetCotPort method com/atakmap/comms/SslNetCotPort setUnsecureServerApiPort
 com/atakmap/comms/SslNetCotPort outside
-com/atakmap/comms/StaticBasicAuthenticationProbe method com/atakmap/comms/http/ AddBasicAuthentication
-com/atakmap/comms/StaticBasicAuthenticationProbe outside
 com/atakmap/comms/TAKServer outside
 com/atakmap/comms/TAKServerSerializer class com/atakmap/comms/TAKServerSerializer
 com/atakmap/comms/TAKServerSerializer outside
-com/atakmap/comms/UnsecureApiPortProbe method com/atakmap/comms/SslNetCotPort setUnsecureServerApiPort
-com/atakmap/comms/UnsecureApiPortProbe outside
 com/atakmap/comms/http/TakHttpClient outside
 com/atakmap/comms/http/TakHttpClient package com/atakmap/comms/http/
+com/atakmap/comms/http/TakHttpClient2 outside
+com/atakmap/comms/http/TakHttpClient2 package com/atakmap/comms/http/
 com/atakmap/coremap/loader/NativeLoader class com/atakmap/coremap/loader/NativeLoader
 com/atakmap/coremap/loader/NativeLoader outside
 com/atakmap/net/DeviceProfileClient class com/atakmap/net/DeviceProfileClient
@@ -81,12 +58,18 @@ fi/opendefence/atak/main/probe/AllPortsProbe method com/atakmap/comms/CommsMapCo
 fi/opendefence/atak/main/probe/AndroidxFragmentInstantiateProbe method androidx/fragment/app/Fragment instantiate
 fi/opendefence/atak/main/probe/AuthenticatorProbe method java/net/Authenticator setDefault
 fi/opendefence/atak/main/probe/BaseBundleGetProbe method android/os/BaseBundle get
+fi/opendefence/atak/main/probe/BasicAuthenticationProbe method com/atakmap/comms/http/ addBasicAuthentication
 fi/opendefence/atak/main/probe/BindProcessToNetworkProbe method android/net/ConnectivityManager bindProcessToNetwork
 fi/opendefence/atak/main/probe/BundleCompatSerializableProbe method androidx/core/os/BundleCompat getSerializable
 fi/opendefence/atak/main/probe/BundleGetProbe method android/os/BaseBundle get
 fi/opendefence/atak/main/probe/BundleSerializableProbe method android/os/Bundle getSerializable
 fi/opendefence/atak/main/probe/ClassLoaderHelperProbe class com/atak/plugins/impl/ClassLoaderHelper
 fi/opendefence/atak/main/probe/ClassUtilsProbe method org/apache/commons/lang/ClassUtils getClass
+fi/opendefence/atak/main/probe/Client2GetGZipProbe method com/atakmap/comms/http/TakHttpClient2 getGZip
+fi/opendefence/atak/main/probe/Client2GetProbe method com/atakmap/comms/http/TakHttpClient2 get
+fi/opendefence/atak/main/probe/Client2HeadProbe method com/atakmap/comms/http/TakHttpClient2 head
+fi/opendefence/atak/main/probe/Client2Probe package com/atakmap/comms/http/
+fi/opendefence/atak/main/probe/ClientProbe package com/atakmap/comms/http/
 fi/opendefence/atak/main/probe/CommonsReflectProbe package org/apache/commons/lang/reflect/
 fi/opendefence/atak/main/probe/ConnectionConfigProbe method com/atakmap/comms/CotService getConnectionConfig
 fi/opendefence/atak/main/probe/ConnectionEntryCreatorProbe field gov/tak/api/video/ConnectionEntry CREATOR
@@ -102,9 +85,14 @@ fi/opendefence/atak/main/probe/DatagramSocketFactoryProbe method java/net/Datagr
 fi/opendefence/atak/main/probe/DeclaredFieldsProbe package java/lang/reflect/
 fi/opendefence/atak/main/probe/DefaultUncaughtHandlerProbe method java/lang/Thread setDefaultUncaughtExceptionHandler
 fi/opendefence/atak/main/probe/DexFileProbe package dalvik/system/
+fi/opendefence/atak/main/probe/EnrollmentApiPortProbe method com/atakmap/comms/SslNetCotPort setCertEnrollmentApiPort
 fi/opendefence/atak/main/probe/ExemptedProbe pass
 fi/opendefence/atak/main/probe/ForNameProbe method java/lang/Class forName
 fi/opendefence/atak/main/probe/FragmentInstantiateProbe method android/app/Fragment instantiate
+fi/opendefence/atak/main/probe/GetGZipProbe method com/atakmap/comms/http/TakHttpClient getGZip
+fi/opendefence/atak/main/probe/GetHttpClientProbe method com/atakmap/comms/http/ GetHttpClient
+fi/opendefence/atak/main/probe/GetProbe method com/atakmap/comms/http/TakHttpClient get
+fi/opendefence/atak/main/probe/HeadProbe method com/atakmap/comms/http/TakHttpClient head
 fi/opendefence/atak/main/probe/HeapDumpProbe method android/os/Debug dumpHprofData
 fi/opendefence/atak/main/probe/HostnameVerifierProbe class javax/net/ssl/HostnameVerifier
 fi/opendefence/atak/main/probe/HttpResponseCacheProbe method android/net/http/HttpResponseCache install
@@ -151,6 +139,7 @@ fi/opendefence/atak/main/probe/ParcelReadSparseArrayProbe method android/os/Parc
 fi/opendefence/atak/main/probe/ParcelReadValueProbe method android/os/Parcel readValue
 fi/opendefence/atak/main/probe/ParcelSerializableProbe method android/os/Parcel readSerializable
 fi/opendefence/atak/main/probe/PasswordProbe method com/atakmap/comms/TAKServer getPassword
+fi/opendefence/atak/main/probe/PermissiveModeProbe method com/atakmap/comms/http/ setGlobalHttpPermissiveMode
 fi/opendefence/atak/main/probe/PreferenceExportProbe class com/atakmap/app/preferences/json/JSONPreferenceControl
 fi/opendefence/atak/main/probe/ProcessBuilderProbe class java/lang/ProcessBuilder
 fi/opendefence/atak/main/probe/ProcessHandleProbe class java/lang/ProcessHandle
@@ -165,6 +154,7 @@ fi/opendefence/atak/main/probe/RuntimeLoadLibraryProbe method java/lang/Runtime 
 fi/opendefence/atak/main/probe/RuntimeLoadProbe method java/lang/Runtime load
 fi/opendefence/atak/main/probe/RuntimeProbe class java/lang/Runtime
 fi/opendefence/atak/main/probe/SavedStateReaderProbe class androidx/savedstate/SavedStateReader
+fi/opendefence/atak/main/probe/SecureApiPortProbe method com/atakmap/comms/SslNetCotPort setSecureServerApiPort
 fi/opendefence/atak/main/probe/SecurityAddProviderProbe method java/security/Security addProvider
 fi/opendefence/atak/main/probe/SecurityGetProvidersProbe method java/security/Security getProviders
 fi/opendefence/atak/main/probe/SecurityRemoveProviderProbe method java/security/Security removeProvider
@@ -180,6 +170,7 @@ fi/opendefence/atak/main/probe/SocketImplFactoryProbe method java/net/Socket set
 fi/opendefence/atak/main/probe/SslContextSetDefaultProbe method javax/net/ssl/SSLContext setDefault
 fi/opendefence/atak/main/probe/SslGetProviderProbe method javax/net/ssl/ getProvider
 fi/opendefence/atak/main/probe/StartPipelineProbe method java/lang/ProcessBuilder startPipeline
+fi/opendefence/atak/main/probe/StaticBasicAuthenticationProbe method com/atakmap/comms/http/ AddBasicAuthentication
 fi/opendefence/atak/main/probe/StreamListenerProbe subtype com/atakmap/comms/CotStreamListener
 fi/opendefence/atak/main/probe/StreamPropertiesProbe method com/atakmap/comms/CotService loadCotStreamProperties
 fi/opendefence/atak/main/probe/SystemClearPropertyProbe method java/lang/System clearProperty
@@ -189,6 +180,7 @@ fi/opendefence/atak/main/probe/SystemLoadProbe method java/lang/System load
 fi/opendefence/atak/main/probe/SystemSetPropertiesProbe method java/lang/System setProperties
 fi/opendefence/atak/main/probe/TrustManagerProbe class javax/net/ssl/X509TrustManager
 fi/opendefence/atak/main/probe/UnsafeProbe package sun/misc/
+fi/opendefence/atak/main/probe/UnsecureApiPortProbe method com/atakmap/comms/SslNetCotPort setUnsecureServerApiPort
 fi/opendefence/atak/main/probe/UrlClassLoaderProbe class java/lang/ClassLoader
 fi/opendefence/atak/main/probe/UrlStreamHandlerFactoryProbe method java/net/URL setURLStreamHandlerFactory
 fi/opendefence/atak/main/probe/VersionedParcelProbe package androidx/versionedparcelable/
