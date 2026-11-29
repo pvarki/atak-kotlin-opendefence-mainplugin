@@ -4,6 +4,8 @@ android/app/Fragment outside
 android/content/Context outside
 android/content/ContextWrapper outside
 android/content/Intent outside
+android/net/ConnectivityManager outside
+android/net/http/HttpResponseCache outside
 android/os/BaseBundle outside
 android/os/Bundle outside
 android/os/Parcel outside
@@ -92,6 +94,7 @@ fi/opendefence/atak/main/probe/AccessibleProbe package java/lang/reflect/
 fi/opendefence/atak/main/probe/AndroidxFragmentInstantiateProbe method androidx/fragment/app/Fragment instantiate
 fi/opendefence/atak/main/probe/AuthenticatorProbe method java/net/Authenticator setDefault
 fi/opendefence/atak/main/probe/BaseBundleGetProbe method android/os/BaseBundle get
+fi/opendefence/atak/main/probe/BindProcessToNetworkProbe method android/net/ConnectivityManager bindProcessToNetwork
 fi/opendefence/atak/main/probe/BundleCompatSerializableProbe method androidx/core/os/BundleCompat getSerializable
 fi/opendefence/atak/main/probe/BundleGetProbe method android/os/BaseBundle get
 fi/opendefence/atak/main/probe/BundleSerializableProbe method android/os/Bundle getSerializable
@@ -101,18 +104,26 @@ fi/opendefence/atak/main/probe/CommonsReflectProbe package org/apache/commons/la
 fi/opendefence/atak/main/probe/ConnectionEntryCreatorProbe field gov/tak/api/video/ConnectionEntry CREATOR
 fi/opendefence/atak/main/probe/ConnectionListenerProbe subtype com/atakmap/comms/CotServiceRemote$ConnectionListener
 fi/opendefence/atak/main/probe/ConstructorsProbe package java/lang/reflect/
+fi/opendefence/atak/main/probe/ContentHandlerFactoryProbe method java/net/URLConnection setContentHandlerFactory
 fi/opendefence/atak/main/probe/ContextClassLoaderProbe class java/lang/ClassLoader
+fi/opendefence/atak/main/probe/CookieHandlerProbe method java/net/CookieHandler setDefault
 fi/opendefence/atak/main/probe/CreateViewProbe method android/view/LayoutInflater createView
+fi/opendefence/atak/main/probe/CryptoGetProviderProbe method javax/crypto/ getProvider
+fi/opendefence/atak/main/probe/DatagramSocketFactoryProbe method java/net/DatagramSocket setDatagramSocketImplFactory
 fi/opendefence/atak/main/probe/DeclaredFieldsProbe package java/lang/reflect/
+fi/opendefence/atak/main/probe/DefaultUncaughtHandlerProbe method java/lang/Thread setDefaultUncaughtExceptionHandler
 fi/opendefence/atak/main/probe/DexFileProbe package dalvik/system/
 fi/opendefence/atak/main/probe/ExemptedProbe pass
 fi/opendefence/atak/main/probe/ForNameProbe method java/lang/Class forName
 fi/opendefence/atak/main/probe/FragmentInstantiateProbe method android/app/Fragment instantiate
 fi/opendefence/atak/main/probe/HostnameVerifierProbe class javax/net/ssl/HostnameVerifier
+fi/opendefence/atak/main/probe/HttpResponseCacheProbe method android/net/http/HttpResponseCache install
+fi/opendefence/atak/main/probe/HttpsDefaultSocketFactoryProbe method javax/net/ssl/HttpsURLConnection setDefaultSSLSocketFactory
 fi/opendefence/atak/main/probe/InsertProviderProbe method java/security/Security insertProviderAt
 fi/opendefence/atak/main/probe/IntentCompatSerializableProbe method androidx/core/content/IntentCompat getSerializableExtra
 fi/opendefence/atak/main/probe/IntentSerializableExtraProbe method android/content/Intent getSerializableExtra
 fi/opendefence/atak/main/probe/JavaReflectionProbe package java/lang/reflect/
+fi/opendefence/atak/main/probe/JavaSecurityGetProviderProbe method java/security/ getProvider
 fi/opendefence/atak/main/probe/JdkInternalProbe package jdk/internal/
 fi/opendefence/atak/main/probe/KCallByProbe method kotlin/reflect/ callBy
 fi/opendefence/atak/main/probe/KCallProbe method kotlin/reflect/ call
@@ -162,17 +173,29 @@ fi/opendefence/atak/main/probe/RuntimeLoadLibraryProbe method java/lang/Runtime 
 fi/opendefence/atak/main/probe/RuntimeLoadProbe method java/lang/Runtime load
 fi/opendefence/atak/main/probe/RuntimeProbe class java/lang/Runtime
 fi/opendefence/atak/main/probe/SavedStateReaderProbe class androidx/savedstate/SavedStateReader
+fi/opendefence/atak/main/probe/SecurityAddProviderProbe method java/security/Security addProvider
+fi/opendefence/atak/main/probe/SecurityGetProvidersProbe method java/security/Security getProviders
+fi/opendefence/atak/main/probe/SecurityRemoveProviderProbe method java/security/Security removeProvider
+fi/opendefence/atak/main/probe/SecuritySetPropertyProbe method java/security/Security setProperty
+fi/opendefence/atak/main/probe/ServerSocketFactoryProbe method java/net/ServerSocket setSocketFactory
 fi/opendefence/atak/main/probe/ServiceLoaderProbe class java/util/ServiceLoader
+fi/opendefence/atak/main/probe/SetProcessDefaultNetworkProbe method android/net/ConnectivityManager setProcessDefaultNetwork
 fi/opendefence/atak/main/probe/SetPropertyProbe method java/lang/System setProperty
 fi/opendefence/atak/main/probe/SimpleXmlProbe package org/simpleframework/xml/
 fi/opendefence/atak/main/probe/SocketImplFactoryProbe method java/net/Socket setSocketImplFactory
+fi/opendefence/atak/main/probe/SslContextSetDefaultProbe method javax/net/ssl/SSLContext setDefault
+fi/opendefence/atak/main/probe/SslGetProviderProbe method javax/net/ssl/ getProvider
 fi/opendefence/atak/main/probe/StartPipelineProbe method java/lang/ProcessBuilder startPipeline
 fi/opendefence/atak/main/probe/StreamListenerProbe subtype com/atakmap/comms/CotStreamListener
+fi/opendefence/atak/main/probe/SystemClearPropertyProbe method java/lang/System clearProperty
+fi/opendefence/atak/main/probe/SystemGetPropertiesProbe method java/lang/System getProperties
 fi/opendefence/atak/main/probe/SystemLoadLibraryProbe method java/lang/System loadLibrary
 fi/opendefence/atak/main/probe/SystemLoadProbe method java/lang/System load
+fi/opendefence/atak/main/probe/SystemSetPropertiesProbe method java/lang/System setProperties
 fi/opendefence/atak/main/probe/TrustManagerProbe class javax/net/ssl/X509TrustManager
 fi/opendefence/atak/main/probe/UnsafeProbe package sun/misc/
 fi/opendefence/atak/main/probe/UrlClassLoaderProbe class java/lang/ClassLoader
+fi/opendefence/atak/main/probe/UrlStreamHandlerFactoryProbe method java/net/URL setURLStreamHandlerFactory
 fi/opendefence/atak/main/probe/VersionedParcelProbe package androidx/versionedparcelable/
 gov/tak/api/video/ConnectionEntry field gov/tak/api/video/ConnectionEntry CREATOR
 gov/tak/api/video/ConnectionEntry outside
