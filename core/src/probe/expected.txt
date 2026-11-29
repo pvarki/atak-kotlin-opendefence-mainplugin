@@ -1,5 +1,6 @@
 # What scanProbes must find in each probe class, exactly: the rules it breaks once src/probe/class-scan-exceptions.txt
 # is applied, "outside" when it sits outside the plugin's package, or "pass" for none. One expectation a line.
+# "unprobed <pinned rule> <reason>" excuses a pinned rule from needing a probe.
 android/app/Fragment outside
 android/content/Context outside
 android/content/ContextWrapper outside
@@ -10,8 +11,8 @@ android/os/BaseBundle outside
 android/os/Bundle outside
 android/os/Debug outside
 android/os/Parcel outside
-android/renderscript/ScriptC outside
 android/renderscript/ScriptC package android/renderscript/
+android/renderscript/ScriptC outside
 android/system/Os class android/system/Os
 android/system/Os outside
 android/view/LayoutInflater outside
@@ -21,13 +22,13 @@ androidx/core/os/ParcelCompat outside
 androidx/fragment/app/Fragment outside
 androidx/savedstate/SavedStateReader class androidx/savedstate/SavedStateReader
 androidx/savedstate/SavedStateReader outside
-androidx/versionedparcelable/VersionedParcel outside
 androidx/versionedparcelable/VersionedParcel package androidx/versionedparcelable/
+androidx/versionedparcelable/VersionedParcel outside
 com/atak/plugins/impl/ClassLoaderHelper class com/atak/plugins/impl/ClassLoaderHelper
 com/atak/plugins/impl/ClassLoaderHelper outside
 com/atakmap/android/cot/CotMapComponent outside
-com/atakmap/android/importexport/ImportExportMapComponent outside
 com/atakmap/android/importexport/ImportExportMapComponent subtype com/atakmap/comms/CotServiceRemote$ConnectionListener
+com/atakmap/android/importexport/ImportExportMapComponent outside
 com/atakmap/app/preferences/json/JSONPreferenceControl class com/atakmap/app/preferences/json/JSONPreferenceControl
 com/atakmap/app/preferences/json/JSONPreferenceControl outside
 com/atakmap/comms/CommsMapComponent outside
@@ -40,18 +41,18 @@ com/atakmap/comms/SslNetCotPort outside
 com/atakmap/comms/TAKServer outside
 com/atakmap/comms/TAKServerSerializer class com/atakmap/comms/TAKServerSerializer
 com/atakmap/comms/TAKServerSerializer outside
-com/atakmap/comms/http/TakHttpClient outside
 com/atakmap/comms/http/TakHttpClient package com/atakmap/comms/http/
-com/atakmap/comms/http/TakHttpClient2 outside
+com/atakmap/comms/http/TakHttpClient outside
 com/atakmap/comms/http/TakHttpClient2 package com/atakmap/comms/http/
+com/atakmap/comms/http/TakHttpClient2 outside
 com/atakmap/coremap/loader/NativeLoader class com/atakmap/coremap/loader/NativeLoader
 com/atakmap/coremap/loader/NativeLoader outside
 com/atakmap/net/DeviceProfileClient class com/atakmap/net/DeviceProfileClient
 com/atakmap/net/DeviceProfileClient outside
 com/partech/pgscmedia/MediaProcessor class com/partech/pgscmedia/MediaProcessor
 com/partech/pgscmedia/MediaProcessor outside
-dalvik/system/DexFile outside
 dalvik/system/DexFile package dalvik/system/
+dalvik/system/DexFile outside
 fi/opendefence/atak/main/probe/AccessibleProbe package java/lang/reflect/
 fi/opendefence/atak/main/probe/AllPortsProbe method com/atakmap/comms/CommsMapComponent getAllPortsBundle
 fi/opendefence/atak/main/probe/AndroidxFragmentInstantiateProbe method androidx/fragment/app/Fragment instantiate
@@ -187,15 +188,17 @@ fi/opendefence/atak/main/probe/UrlStreamHandlerFactoryProbe method java/net/URL 
 fi/opendefence/atak/main/probe/VersionedParcelProbe package androidx/versionedparcelable/
 gov/tak/api/video/ConnectionEntry field gov/tak/api/video/ConnectionEntry CREATOR
 gov/tak/api/video/ConnectionEntry outside
-jdk/internal/probe/Standin outside
 jdk/internal/probe/Standin package jdk/internal/
-libcore/io/Libcore outside
+jdk/internal/probe/Standin outside
 libcore/io/Libcore package libcore/
+libcore/io/Libcore outside
 org/acra/util/ReflectionHelper class org/acra/util/ReflectionHelper
 org/acra/util/ReflectionHelper outside
 org/apache/commons/lang/ClassUtils outside
-org/apache/commons/lang/reflect/MethodUtils outside
 org/apache/commons/lang/reflect/MethodUtils package org/apache/commons/lang/reflect/
+org/apache/commons/lang/reflect/MethodUtils outside
 org/example/Outside outside
-org/simpleframework/xml/core/Persister outside
 org/simpleframework/xml/core/Persister package org/simpleframework/xml/
+org/simpleframework/xml/core/Persister outside
+unprobed package kotlin/reflect/full/ Kotlin refuses a stand-in in its own package, and kotlin-reflect is not a probe dependency
+unprobed package kotlin/reflect/jvm/ Kotlin refuses a stand-in in its own package, and kotlin-reflect is not a probe dependency

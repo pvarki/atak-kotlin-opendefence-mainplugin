@@ -483,8 +483,9 @@ class Verdict(
 
 // core/src/probe/expected.txt: what scanProbes must find in each probe class, exactly, once the probes' exceptions are
 // applied: the rules it breaks as written in class-scan-rules.txt, "outside" for a class outside the plugin's package,
-// or "pass" for none. One expectation a line: "<class> <rule | outside | pass>". The file fails closed: a line for a rule
-// the rules file lacks, one listed twice, or a "pass" beside another line stops the build.
+// or "pass" for none. One expectation a line: "<class> <rule | outside | pass>". "unprobed <pinned rule> <reason>" excuses
+// a pinned rule from needing a probe. The file fails closed: a line for a rule the rules file lacks, one listed twice, a
+// "pass" beside another line, or an "unprobed" line for a rule that is not pinned stops the build.
 class ProbeExpectations(
     lines: List<String>,
     rules: ClassScanRules,
@@ -492,12 +493,23 @@ class ProbeExpectations(
     /** Each probe class's refusals; empty for a class that must pass. */
     val refusals: Map<String, Set<String>>
 
+    /** The pinned rules no probe can exercise, each with its reason. */
+    val unprobed = linkedMapOf<String, String>()
+
     init {
         val className = Regex("[\\w\$]+(/[\\w\$]+){1,}") // a/b/C: at least one package
         val found = linkedMapOf<String, MutableList<String>>()
         lines.forEach { raw ->
             val entry = raw.substringBefore('#').trim().takeIf { it.isNotEmpty() } ?: return@forEach
             val words = entry.split(' ').filter(String::isNotEmpty)
+            if (words[0] == "unprobed") {
+                val size = if (words.getOrNull(1) == "method" || words.getOrNull(1) == "field") 3 else 2
+                val rule = words.drop(1).take(size).joinToString(" ")
+                check(words.size > 1 + size) { "expected.txt: '$entry' has no reason" }
+                check(rule in rules.pinned) { "expected.txt: '$rule' is not a pinned rule, so it needs a probe" }
+                check(unprobed.put(rule, words.drop(1 + size).joinToString(" ")) == null) { "expected.txt: '$entry' is listed twice" }
+                return@forEach
+            }
             check(words.size >= 2 && className.matches(words[0])) { "expected.txt: cannot read '$entry'" }
             val what = words.drop(1).joinToString(" ")
             check(
@@ -681,6 +693,14 @@ abstract class ScanClasses : DefaultTask() {
                     }
                 }
             }
+            val covered =
+                expectations.refusals.values
+                    .flatten()
+                    .toSet()
+            rules.pinned.filter { it !in covered && it !in expectations.unprobed }.forEach { wrong += "the pinned rule '$it' has no probe" }
+            expectations.unprobed.keys
+                .filter { it in covered }
+                .forEach { wrong += "'$it' is unprobed in expected.txt, but has a probe" }
             val scanned = results.mapNotNull { it.cls }.toSet()
             (expectations.refusals.keys - scanned).forEach { wrong += "$it: a line in expected.txt, but no such class was scanned" }
             if (wrong.isNotEmpty()) {
