@@ -1,10 +1,11 @@
-# Exceptions for scanProbes only, applied before expected.txt is checked: ExemptedProbe passes, and each lifted class rule
-# leaves its probe the one refusal that expected.txt lists.
+# Exceptions for scanProbes only, applied before expected.txt is checked: ExemptedProbe passes, and every other probe
+# keeps the pinned refusals that expected.txt lists once its lifted class rule is gone. That is its own pinned method
+# rule, and for RuntimeExecProbe the pinned class java/lang/Process too, which no exception lifts.
 
 ## The scanner's own check of exceptions; SetPropertyProbe makes the same call and stays refused
 allow fi/opendefence/atak/main/probe/ExemptedProbe method java/lang/System setProperty
 
-## The class rules on Runtime and ProcessBuilder, lifted so that each probe's own pinned method rule is its only refusal
+## The class rules on Runtime and ProcessBuilder, lifted so each probe keeps its pinned method rule (RuntimeExecProbe also the pinned class Process)
 allow fi/opendefence/atak/main/probe/RuntimeLoadProbe class java/lang/Runtime
 allow fi/opendefence/atak/main/probe/RuntimeLoadLibraryProbe class java/lang/Runtime
 allow fi/opendefence/atak/main/probe/RuntimeExecProbe class java/lang/Runtime
