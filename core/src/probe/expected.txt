@@ -8,6 +8,7 @@ android/net/ConnectivityManager outside
 android/net/http/HttpResponseCache outside
 android/os/BaseBundle outside
 android/os/Bundle outside
+android/os/Debug outside
 android/os/Parcel outside
 android/renderscript/ScriptC outside
 android/renderscript/ScriptC package android/renderscript/
@@ -116,6 +117,7 @@ fi/opendefence/atak/main/probe/DexFileProbe package dalvik/system/
 fi/opendefence/atak/main/probe/ExemptedProbe pass
 fi/opendefence/atak/main/probe/ForNameProbe method java/lang/Class forName
 fi/opendefence/atak/main/probe/FragmentInstantiateProbe method android/app/Fragment instantiate
+fi/opendefence/atak/main/probe/HeapDumpProbe method android/os/Debug dumpHprofData
 fi/opendefence/atak/main/probe/HostnameVerifierProbe class javax/net/ssl/HostnameVerifier
 fi/opendefence/atak/main/probe/HttpResponseCacheProbe method android/net/http/HttpResponseCache install
 fi/opendefence/atak/main/probe/HttpsDefaultSocketFactoryProbe method javax/net/ssl/HttpsURLConnection setDefaultSSLSocketFactory
