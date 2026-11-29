@@ -83,7 +83,7 @@ fi/opendefence/atak/main/probe/ForNameProbe method java/lang/Class forName
 fi/opendefence/atak/main/probe/HostnameVerifierProbe class javax/net/ssl/HostnameVerifier
 fi/opendefence/atak/main/probe/InsertProviderProbe method java/security/Security insertProviderAt
 fi/opendefence/atak/main/probe/JavaReflectionProbe package java/lang/reflect/
-fi/opendefence/atak/main/probe/LibcoreExecProbe package libcore/
+fi/opendefence/atak/main/probe/LibcoreProbe package libcore/
 fi/opendefence/atak/main/probe/ListenerReferenceProbe pass
 fi/opendefence/atak/main/probe/MediaInit2Probe method com/partech/pgscmedia/MediaProcessor PGSCMediaInit2
 fi/opendefence/atak/main/probe/MediaInitProbe method com/partech/pgscmedia/MediaProcessor PGSCMediaInit
@@ -101,12 +101,15 @@ fi/opendefence/atak/main/probe/ProcessProbe class java/lang/Process
 fi/opendefence/atak/main/probe/ProxySelectorProbe method java/net/ProxySelector setDefault
 fi/opendefence/atak/main/probe/RenderScriptProbe package android/renderscript/
 fi/opendefence/atak/main/probe/ResponseCacheProbe method java/net/ResponseCache setDefault
+fi/opendefence/atak/main/probe/RuntimeExecProbe class java/lang/Process
+fi/opendefence/atak/main/probe/RuntimeExecProbe method java/lang/Runtime exec
 fi/opendefence/atak/main/probe/RuntimeLoadLibraryProbe method java/lang/Runtime loadLibrary
 fi/opendefence/atak/main/probe/RuntimeLoadProbe method java/lang/Runtime load
 fi/opendefence/atak/main/probe/RuntimeProbe class java/lang/Runtime
 fi/opendefence/atak/main/probe/ServiceLoaderProbe class java/util/ServiceLoader
 fi/opendefence/atak/main/probe/SetPropertyProbe method java/lang/System setProperty
 fi/opendefence/atak/main/probe/SocketImplFactoryProbe method java/net/Socket setSocketImplFactory
+fi/opendefence/atak/main/probe/StartPipelineProbe method java/lang/ProcessBuilder startPipeline
 fi/opendefence/atak/main/probe/StreamListenerProbe subtype com/atakmap/comms/CotStreamListener
 fi/opendefence/atak/main/probe/SystemLoadLibraryProbe method java/lang/System loadLibrary
 fi/opendefence/atak/main/probe/SystemLoadProbe method java/lang/System load

@@ -4,9 +4,11 @@
 ## The scanner's own check of exceptions; SetPropertyProbe makes the same call and stays refused
 allow fi/opendefence/atak/main/probe/ExemptedProbe method java/lang/System setProperty
 
-## The class rules on Runtime, lifted so that each probe's own pinned method rule is its only refusal
+## The class rules on Runtime and ProcessBuilder, lifted so that each probe's own pinned method rule is its only refusal
 allow fi/opendefence/atak/main/probe/RuntimeLoadProbe class java/lang/Runtime
 allow fi/opendefence/atak/main/probe/RuntimeLoadLibraryProbe class java/lang/Runtime
+allow fi/opendefence/atak/main/probe/RuntimeExecProbe class java/lang/Runtime
+allow fi/opendefence/atak/main/probe/StartPipelineProbe class java/lang/ProcessBuilder
 
 ## MediaProcessor's class rule, lifted so that each probe's own pinned method rule is its only refusal
 allow fi/opendefence/atak/main/probe/MediaInitProbe class com/partech/pgscmedia/MediaProcessor
