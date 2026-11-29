@@ -7,21 +7,27 @@
 #   subtype <a/b/C>         a class that extends or implements C, directly or through other types; a reference to C or
 #                           a call of its methods is allowed
 #   method <a/b/C> <name>   a call to that method, any overload
-#   method <a/b/> <name>    a call to a method of that name on any class in the package or below it
+#   method <a/b/> <name>    a call to a method of that name on a class in the package or below it; never on java/,
+#                           java/lang/, java/io/, kotlin/, kotlin/jvm/ or kotlin/jvm/internal/, which hold the
+#                           supertypes every class or every lambda has, so the rule would match every call of the name
 #   field <a/b/C> <name>    a read or write of that field
 #
 # Method and field rules also match a reference whose owner is a subtype, as the JVM resolves it: Sub.setDefault
 # reaches Authenticator.setDefault. Supertypes come from the scanned classes, the compile classpath (android.jar and
 # main.jar in :app) and the JDK running the build.
 #
-# Every rule sits in a "## " section. The scan fails on a blank file, an empty section, a lost rule kind, or a lost
-# pinned rule: java/lang/reflect/, java/lang/invoke/, dalvik/system/, java/lang/ClassLoader,
-# Context.createPackageContext, android/renderscript/, android/system/Os, libcore/, java/lang/Process, System and
-# Runtime load and loadLibrary, NativeLoader, MediaProcessor's PGSCMediaInit and PGSCMediaInit2, and the "Pinned"
-# sections below. The build script cannot spell some of them, so those are in gradle/class-scan-pinned.txt. The scan
-# always refuses invokedynamic and every method handle, method type or dynamic constant, and outside scanProbes any
-# scanned class outside the plugin's own package (the namespace of app/build.gradle.kts, with slashes): a stand-in for a
-# class of the platform or of ATAK, whose own replaces it at runtime.
+# Every rule sits in a "## " section. The scan fails on a blank file, an empty section, a lost rule kind or a lost
+# pinned rule. It always refuses invokedynamic and every method handle, method type or dynamic constant, and any
+# scanned class outside the plugin's own package (the namespace in app/build.gradle.kts). The plugin bundles no
+# library, so a class under another name stands in for one of the platform's or ATAK's: ATAK's class loader asks its
+# parent first, so on a device the real class runs, and the scan would have judged the stand-in. No exception lifts
+# either refusal.
+#
+# Pinned rules are the ones that run code the plugin did not compile (found by name, built from bytes, another app's,
+# native code, another program), read ATAK's memory or stored passwords wholesale, or keep ATAK's TAK clients from
+# sending credentials where their package is lifted. ClassScanRules.pinned in build.gradle.kts lists them, and
+# gradle/class-scan-pinned.txt lists the ones a .kts file cannot spell. No exception lifts a pinned rule, and each one
+# has a probe (core/src/probe/expected.txt).
 #
 # A plugin that needs one rule lifted for one class lists it in gradle/class-scan-exceptions-<module>.txt, under a
 # "## " heading that says why and where it was reviewed: "allow <a/b/Class> <the rule as written here>". Only that
@@ -42,83 +48,135 @@
 #   AtakPreferences, like 5.6's, decrypts no "encrypted::" key.
 # Swept: ATAK 5.8, main.jar 5.8.0.10, security review: Street3r, 2026-11-18. The rules were reviewed against 5.8.0.7
 #   (2026-10-26) and 5.8.0.8 (2026-11-04). OD Navigation's sweep of 5.8.0.8 to 5.8.0.10 found no class removed, every
-#   rule target present in both or in neither, and no public or protected member changed; its four new classes, a PKCS12
-#   key store provider in gov/tak/platform/engine/net, are not public.
+#   rule target present in both or in neither, and no public or protected member changed; its four new classes, a
+#   PKCS12 key store provider in gov/tak/platform/engine/net, are not public.
 
-## Reflection, method handles and dynamic code
+## Reflection, method handles and class loading
+# Reflection reaches any member by name; method handles do the same without naming java/lang/reflect.
 package java/lang/reflect/
 package java/lang/invoke/
+# ART's class loaders (DexClassLoader, InMemoryDexClassLoader) and the VM's internals.
 package dalvik/system/
+# kotlin-reflect's entry points. ATAK's main.jar carries kotlin-reflect, so in :app they compile and work.
 package kotlin/reflect/full/
 package kotlin/reflect/jvm/
+# Unsafe reads and writes memory and builds objects without constructors; jdk/internal is the JDK's own.
 package sun/misc/
 package jdk/internal/
-# RenderScript compiles bitcode, which ScriptC takes from a plain byte array or a resource, to native code that runs in
-# the caller's process. Deprecated, but android.jar and the devices that still ship its runtime keep it.
-package android/renderscript/
+# A class loader defines or loads classes by name; the rule reaches the JDK's and ART's subclasses too.
 class java/lang/ClassLoader
+# ServiceLoader instantiates the classes that META-INF/services files on the class path name.
 class java/util/ServiceLoader
+# Each builds a class from a name given at run time.
 method java/lang/Class forName
 method java/lang/Class newInstance
-method java/lang/System load
-method java/lang/System loadLibrary
 method android/app/Fragment instantiate
-# createPackageContext with CONTEXT_INCLUDE_CODE or CONTEXT_IGNORE_SECURITY gives a context whose class loader is
-# another installed app's: a layout or drawable inflated from it loads that app's classes into ATAK's process, unscanned
-# and unsigned by TPP. Kotlin inlines the flags and no ClassLoader type shows, so the call itself is the only trace.
-method android/content/Context createPackageContext
-# Deserialization builds classes by name from data and runs their readObject and readResolve in ATAK's process.
-class java/io/ObjectInputStream
-method android/content/Intent getSerializableExtra
-method android/os/Bundle getSerializable
+# LayoutInflater builds the View class a string names and runs its (Context, AttributeSet) constructor: createView
+# with the prefix the caller gives, onCreateView under the platform's own (android.view., and on a phone's inflater
+# android.widget., android.webkit. and android.app.), so a WebView can be built without naming android/webkit.
+method android/view/LayoutInflater createView
+method android/view/LayoutInflater onCreateView
 
-## Kotlin reflection: ATAK's main.jar carries kotlin-reflect, so in :app these compile and reach any member by name
+## Kotlin reflection: the interfaces are in kotlin-stdlib, and ATAK's main.jar has kotlin-reflect behind them
+# A KClass's members and constructors, and calling any KCallable, reach members by name.
 method kotlin/reflect/KClass getMembers
 method kotlin/reflect/KDeclarationContainer getMembers
 method kotlin/reflect/KClass getConstructors
 method kotlin/reflect/ call
 method kotlin/reflect/ callBy
 
-## Process execution
-class java/lang/ProcessBuilder
-class java/lang/Process
-class java/lang/ProcessHandle
-class java/lang/Runtime
-# A method reference is a hit of its own, apart from the class constant: an exception for the class
-# (availableProcessors, say) does not lift these calls, which start a program or load native code; each needs its line.
-# Starting a program also returns a Process, which the pinned rule on that class refuses wherever exec is lifted. The
-# two loads are pinned, as System's are (gradle/class-scan-pinned.txt): no exception lifts them.
-method java/lang/Runtime exec
+## Another app's code and native code
+# createPackageContext(pkg, CONTEXT_INCLUDE_CODE | CONTEXT_IGNORE_SECURITY) returns a context whose class loader is
+# another installed app's: layouts and drawables inflated from it load that app's classes into ATAK's process,
+# unscanned and unsigned by TPP. Kotlin inlines the flags and no ClassLoader shows, so the call is the only trace.
+method android/content/Context createPackageContext
+# ScriptC compiles bitcode from a byte array or a resource to native code that runs in the caller's process.
+# Deprecated, but android.jar and the devices that still ship RenderScript keep it.
+package android/renderscript/
+# Native code from a path or a library name runs in ATAK's process with all of ATAK's permissions. Runtime's loads have
+# rules of their own beside its class rule, so lifting Runtime for a harmless member leaves them refused.
+method java/lang/System load
+method java/lang/System loadLibrary
 method java/lang/Runtime load
 method java/lang/Runtime loadLibrary
-# Os.execv and Os.execve replace the process with another program from plain Strings, so no Process type shows anywhere.
-# Its other raw system calls open sockets, map memory, signal processes and set the environment in ATAK's process.
+
+## Deserialization
+# Deserialization builds the classes the data names and runs their readObject and readResolve in ATAK's process.
+class java/io/ObjectInputStream
+# Each reads a Serializable: the platform runs ObjectInputStream inside, so it never shows in the plugin.
+method android/content/Intent getSerializableExtra
+method android/os/Bundle getSerializable
+# BaseBundle.get (Bundle.get and bundle[key] too) returns any value, deserializing a Serializable one.
+method android/os/BaseBundle get
+# Parcel's value readers deserialize any value the data tags as Serializable, nested ones included.
+method android/os/Parcel readSerializable
+method android/os/Parcel readValue
+method android/os/Parcel readList
+method android/os/Parcel readArrayList
+method android/os/Parcel readHashMap
+method android/os/Parcel readMap
+method android/os/Parcel readArray
+method android/os/Parcel readSparseArray
+# No rule catches these: on Android 12 and lower the first read of any key unparcels the whole Bundle and deserializes
+# every value in it, and a Parcelable read loads the class the data names and runs its CREATOR. Review reads extras
+# only from intents ATAK or the plugin sent, and Parcelables, on Android 13 and later, only through the typed readers.
+
+## Process execution and raw system calls
+# ProcessBuilder and Runtime start other programs; Process is what each start returns.
+class java/lang/ProcessBuilder
+class java/lang/Process
+class java/lang/Runtime
+# The JDK's handle to other processes (list them, kill them, read their command lines). No Android level through 36.1
+# has it, but :core compiles against the JDK.
+class java/lang/ProcessHandle
+# Starting a program has rules of its own beside the class rules, so lifting Runtime or ProcessBuilder for a harmless
+# member leaves them refused. startPipeline is the JDK's and names no Process; no Android level through 36.1 has it.
+method java/lang/Runtime exec
+method java/lang/ProcessBuilder startPipeline
+# Os.execv and Os.execve replace ATAK's process with another program from plain Strings, so no Process shows anywhere.
+# Os's other raw system calls open sockets, map memory, signal processes and set the environment.
 class android/system/Os
-# android.system.Os is only a shell over libcore.io.Libcore.os: Os.execv is Libcore.os.execv. android.jar carries no
-# libcore, but a stand-in compiled for it is dead code at runtime, where the platform's own class wins and the call
-# reaches the same system calls.
+# Os forwards to libcore.io.Libcore.os. android.jar has no libcore, so code that names it needs a stand-in, which the
+# package check refuses already; this rule names the danger, and covers a compile classpath that ever carries libcore.
 package libcore/
 
+## ATAK's memory
+# Debug.dumpHprofData writes the whole Java heap of ATAK's process to a file the plugin names: every credential,
+# certificate password and token held in memory, past every store rule below. (Debug.attachJvmtiAgent, which loads a
+# native agent, takes a ClassLoader and is refused with it.)
+method android/os/Debug dumpHprofData
+
 ## Custom certificate and hostname trust
+# A TrustManager or HostnameVerifier of the plugin's own decides which servers it believes. A setter or a default that
+# takes one names the type in its descriptor and is refused with it.
 class javax/net/ssl/X509TrustManager
 class javax/net/ssl/X509ExtendedTrustManager
 class javax/net/ssl/HostnameVerifier
+# The platform's socket factory with its own trust managers and an insecure mode.
 class android/net/SSLCertificateSocketFactory
 
 ## Web content and HTML rendering
+# A WebView loads remote content on ATAK's behalf, and its JavaScript bridge calls plugin code in ATAK's process.
 package android/webkit/
+# Html.fromHtml turns markup from data into spans, links included.
 method android/text/Html fromHtml
-
-## Web content that ATAK 5.8 ships (main.jar 5.8.0.10; security review: benjamsf, 2026-10-26)
 # ATAK 5.8 ships Custom Tabs and Trusted Web Activities.
 package androidx/browser/
 package android/support/customtabs/
 
-## Process-wide JVM hooks: one call changes every connection, lookup or thread in ATAK
+## Process-wide hooks: one call changes every connection, lookup or thread in ATAK
+# The security providers: adding, removing or reconfiguring one swaps the crypto and trust of every connection.
 method java/security/Security insertProviderAt
 method java/security/Security addProvider
 method java/security/Security removeProvider
 method java/security/Security setProperty
+# A Provider is the live table those services are built from: a put or a remove on one does what removeProvider does.
+# No way to hold one is open: Security's getters, and the getProvider of every java.security, javax.crypto and
+# javax.net.ssl service class.
+method java/security/Security getProviders
+method java/security/ getProvider
+method javax/crypto/ getProvider
+method javax/net/ssl/ getProvider
 method javax/net/ssl/SSLContext setDefault
 method javax/net/ssl/HttpsURLConnection setDefaultSSLSocketFactory
 method java/net/Authenticator setDefault
@@ -131,11 +189,24 @@ method java/net/DatagramSocket setDatagramSocketImplFactory
 method java/net/ResponseCache setDefault
 method android/net/http/HttpResponseCache install
 method java/net/URLConnection setContentHandlerFactory
+# Binding the process to one network sends every socket ATAK opens without a network of its own over that one.
+method android/net/ConnectivityManager bindProcessToNetwork
+method android/net/ConnectivityManager setProcessDefaultNetwork
+# System properties steer every connection (proxyHost, socksProxyHost and the rest). getProperties hands out the live
+# table, where a put is a setProperty the rule above never sees; clearProperty drops one the platform set.
 method java/lang/System setProperty
 method java/lang/System setProperties
+method java/lang/System getProperties
+method java/lang/System clearProperty
+# The default handler sees every crash of every ATAK thread, with its stack and message.
 method java/lang/Thread setDefaultUncaughtExceptionHandler
 
 ## ATAK credential, certificate, key and token stores (main.jar 5.6.0.26)
+# ATAK 5.8's AtakPreferences.get decrypts "encrypted::" keys through it.
+class java/security/KeyStore
+# AtakPreferences.get(String, String) itself decrypts any "encrypted::" key (e.g. encrypted::mpio_https_cert) on 5.8,
+# and its signature is the same on both lines, so no rule here can tell: review checks plugin code reads no
+# "encrypted::" key.
 class com/atakmap/net/AtakAuthenticationDatabase
 class com/atakmap/net/AtakAuthenticationDatabaseAdapter
 class com/atakmap/net/AtakAuthenticationDatabaseIFace
@@ -158,12 +229,28 @@ class gov/tak/api/engine/net/auth/OAuthTokenManager
 method gov/tak/platform/engine/net/CertificateManager getCredentialsStore
 method gov/tak/platform/engine/net/CertificateManager getCertificateStore
 
-## The key store behind ATAK 5.8's encrypted preferences (main.jar 5.8.0.10; security review: benjamsf, 2026-10-26)
-# ATAK 5.8's AtakPreferences.get decrypts "encrypted::" keys through it.
-class java/security/KeyStore
-# AtakPreferences.get(String, String) itself decrypts any "encrypted::" key (e.g. encrypted::mpio_https_cert) on 5.8,
-# and its signature is the same on both lines, so no rule here can tell: review checks plugin code reads no
-# "encrypted::" key.
+## ATAK's stored TAK server passwords, as its server list hands them out (main.jar 5.6.0.26 and 5.8.0.10)
+# getPassword is a server's stored password. getData is the server's own Bundle, which holds it and also clientPassword
+# and caPassword, the passwords of the client certificate and the truststore. getAllPortsBundle copies every server's
+# Bundle, and the serializer writes clientPassword and caPassword to JSON. ATAK registers that serializer with
+# JSONPreferenceControl at startup: its save writes every serializer to a file the caller names, and getSerializers
+# hands the same serializer out under its interface type, so neither call names TAKServerSerializer.
+# loadCotStreamProperties reads the saved connection files that hold the passwords, and getConnectionsDir and
+# getConnectionConfig name those files. Plain file I/O under filesDir/cotservice/ reaches them without any of these
+# calls: review checks that no code reads files there.
+method com/atakmap/comms/TAKServer getPassword
+method com/atakmap/comms/TAKServer getData
+method com/atakmap/comms/CommsMapComponent getAllPortsBundle
+class com/atakmap/comms/TAKServerSerializer
+class com/atakmap/app/preferences/json/JSONPreferenceControl
+method com/atakmap/comms/CotService loadCotStreamProperties
+method com/atakmap/comms/CotService getConnectionsDir
+method com/atakmap/comms/CotService getConnectionConfig
+# ATAK hands every server's Bundle, its passwords included, to each of these listeners. A plugin class may not be one;
+# ATAK's own classes that implement them may still be referenced.
+subtype com/atakmap/comms/CotServiceRemote$OutputsChangedListener
+subtype com/atakmap/comms/CotServiceRemote$ConnectionListener
+subtype com/atakmap/comms/CotStreamListener
 
 ## ATAK trust and keys (main.jar 5.6.0.26); a plugin that needs ATAK's trust relaxes this in a reviewed commit
 class gov/tak/platform/engine/net/CentralTrustManager
@@ -175,23 +262,7 @@ method gov/tak/platform/engine/net/CertificateManager addCertificate
 class com/atakmap/net/CertificateEnrollmentClient
 method com/atakmap/comms/app/TLSUtils createSSLContext
 method com/atakmap/comms/app/TLSUtils createSSLSocketFactory
-
-## ATAK main.jar wrappers of the capabilities above (main.jar 5.6.0.26; sweep again on every ATAK upgrade)
-package org/apache/commons/lang/reflect/
-method org/apache/commons/lang/ClassUtils getClass
-class com/atak/plugins/impl/ClassLoaderHelper
-class org/acra/util/ReflectionHelper
-method androidx/fragment/app/Fragment instantiate
-class com/atakmap/coremap/loader/NativeLoader
-# MediaProcessor.PGSCMediaInit and 5.8's PGSCMediaInit2 load the PGSC media libraries from the folder the caller names:
-# System.load of a File in it, with nothing that stops a second call. A library the plugin wrote there runs its
-# constructors in ATAK's process. A sweep of main.jar 5.6.0.26, 5.7.0.17 and 5.8.0.10 finds four callers of the
-# System and Runtime loads: NativeLoader, this one, and jassimp's and gdal's loaders, which load one fixed name each.
-method com/partech/pgscmedia/MediaProcessor PGSCMediaInit
-method com/partech/pgscmedia/MediaProcessor PGSCMediaInit2
-method com/atakmap/coremap/filesystem/FileSystemUtils makeSDCardWritable
-class com/atakmap/android/gui/WebViewer
-method androidx/core/text/HtmlCompat fromHtml
+method com/atakmap/comms/app/TLSUtils createSSLSocketFactory2
 
 ## ATAK network clients that present the user's TAK client key to any host the caller names (main.jar 5.6.0.26)
 # The socket factory falls back to the default client certificate for any server, and the 2-argument getSockFactory
@@ -199,6 +270,9 @@ method androidx/core/text/HtmlCompat fromHtml
 # updates, video, raster map sources) are not named here: review covers them.
 class com/atakmap/net/CertificateManager$ExtendedSSLSocketFactory
 method com/atakmap/net/CertificateManager getSockFactory
+# ATAK 5.8 adds a second key-carrying factory beside the first, not a subtype of it, and a second getter.
+class com/atakmap/net/CertificateManager$ExtendedSSLSocketFactory2
+method com/atakmap/net/CertificateManager getSockFactory2
 package com/atakmap/comms/http/
 class gov/tak/api/engine/net/IHttpClientBuilder
 class gov/tak/api/engine/net/IHttpClient
@@ -206,26 +280,80 @@ class gov/tak/api/engine/net/HttpClientBuilder
 package com/atakmap/android/http/rest/
 class com/atakmap/android/network/TakServerHttpsProtocolHandler
 method com/atakmap/io/UriFactory open
-
-## ATAK 5.8's second key-carrying socket factory, its getter and its TLSUtils factory (main.jar 5.8.0.10; security review: benjamsf, 2026-10-26)
-# ATAK 5.8 adds a second key-carrying factory beside the first, not a subtype of it, and a second getter.
-class com/atakmap/net/CertificateManager$ExtendedSSLSocketFactory2
-method com/atakmap/net/CertificateManager getSockFactory2
-method com/atakmap/comms/app/TLSUtils createSSLSocketFactory2
-
-## ATAK's TAK Server device profile clients (main.jar 5.6.0.26 and 5.8.0.10; security review: benjamsf, 2026-10-26)
+# Pinned, so refused even where com/atakmap/comms/http/ is lifted: the calls that add ATAK's stored server password
+# as Basic authentication, the process-wide plain-HTTP switch, the raw client, and both clients' redirect-following
+# GET shortcuts (5.8's second client is not a subtype of the first). Inside main.jar, which is not scanned, the
+# one-argument execute sets the stored password on a request whose base is not https, and execute(request, true) does
+# so on any base: review checks that the base is https and that no request header is read.
+method com/atakmap/comms/http/ addBasicAuthentication
+method com/atakmap/comms/http/ AddBasicAuthentication
+method com/atakmap/comms/http/ setGlobalHttpPermissiveMode
+method com/atakmap/comms/http/ GetHttpClient
+method com/atakmap/comms/http/TakHttpClient get
+method com/atakmap/comms/http/TakHttpClient getGZip
+method com/atakmap/comms/http/TakHttpClient head
+method com/atakmap/comms/http/TakHttpClient2 get
+method com/atakmap/comms/http/TakHttpClient2 getGZip
+method com/atakmap/comms/http/TakHttpClient2 head
+# Each setter changes an API port for every TAK server connection in ATAK.
+method com/atakmap/comms/SslNetCotPort setSecureServerApiPort
+method com/atakmap/comms/SslNetCotPort setUnsecureServerApiPort
+method com/atakmap/comms/SslNetCotPort setCertEnrollmentApiPort
 # TAK Server device profiles: settings, certificates and data packages applied to this device. 5.8 adds the "2"
-# variants, not subtypes of the first.
+# variants, not subtypes of the first. addToolProfileRequest has ATAK download a tool's profile itself.
+class com/atakmap/net/DeviceProfileClient
 class com/atakmap/net/DeviceProfileOperation
 class com/atakmap/net/DeviceProfileRequest
 class com/atakmap/net/DeviceProfileClient2
 class com/atakmap/net/DeviceProfileOperation2
 class com/atakmap/net/DeviceProfileRequest2
+method com/atakmap/android/cot/CotMapComponent addToolProfileRequest
 method com/atakmap/comms/app/CotPortListActivity register
 
-## ATAK importers that install settings, certificates, apps, product lists or packages, or fetch remote files (main.jar 5.6.0.26; security review: benjamsf, 2026-10-26)
+## ATAK main.jar wrappers of the capabilities above (main.jar 5.6.0.26 and 5.8.0.10; sweep again on every ATAK upgrade)
+# Swept 2026-11-29 in 5.6.0.26 and 5.8.0.10 for callers of the System and Runtime loads, createPackageContext,
+# ObjectInputStream and the Parcel and Bundle readers above. Besides NativeLoader, only the classes named below hand a
+# caller's path or data to them. JassimpLibraryLoader and gdalJNI load fixed library names, ATAKUtilities.getUriBitmap
+# and IconCompat pass flag 0 (resources only) to createPackageContext, and the rest are readObject methods and ATAK's
+# own receivers, services and map items reading their own extras. Callers of Class.forName and ClassLoader.loadClass
+# have not been swept: VersionedParcel, ParcelUtils and Simple XML below were found apart.
+package org/apache/commons/lang/reflect/
+method org/apache/commons/lang/ClassUtils getClass
+class com/atak/plugins/impl/ClassLoaderHelper
+class org/acra/util/ReflectionHelper
+method androidx/fragment/app/Fragment instantiate
+class com/atakmap/coremap/loader/NativeLoader
+# MediaProcessor.PGSCMediaInit and 5.8's PGSCMediaInit2 System.load the PGSC media libraries from the folder the caller
+# names, with nothing that stops a second call: a library the plugin wrote there runs in ATAK's process.
+method com/partech/pgscmedia/MediaProcessor PGSCMediaInit
+method com/partech/pgscmedia/MediaProcessor PGSCMediaInit2
+# androidx's compat readers, which ATAK ships as public API, deserialize as the platform readers above do, without
+# naming Intent, Bundle or Parcel as the owner of the call.
+method androidx/core/content/IntentCompat getSerializableExtra
+method androidx/core/os/BundleCompat getSerializable
+method androidx/core/os/ParcelCompat readSerializable
+method androidx/core/os/ParcelCompat readList
+method androidx/core/os/ParcelCompat readArrayList
+method androidx/core/os/ParcelCompat readArray
+method androidx/core/os/ParcelCompat readSparseArray
+method androidx/core/os/ParcelCompat readMap
+method androidx/core/os/ParcelCompat readHashMap
+# getJavaSerializable-impl reads a Bundle value as a Serializable. A name with a dash cannot be a rule, so the class is.
+class androidx/savedstate/SavedStateReader
+# VersionedParcel's public readList, readMap, readArray and readSet reach its readSerializable (ObjectInputStream), and
+# ParcelUtils.fromInputStream loads a class by name from stream data. Simple XML builds any class a class="..."
+# attribute names.
+package androidx/versionedparcelable/
+package org/simpleframework/xml/
+# CREATOR reads a Serializable out of any Parcel it is given.
+field gov/tak/api/video/ConnectionEntry CREATOR
+method com/atakmap/coremap/filesystem/FileSystemUtils makeSDCardWritable
+class com/atakmap/android/gui/WebViewer
+method androidx/core/text/HtmlCompat fromHtml
+
+## ATAK importers that install settings, certificates, apps, product lists or packages, or fetch remote files (main.jar 5.6.0.26)
 # The resolvers that replace the sorts extend gov/tak/api/importfiles/ImportResolver, not the sorts, so the class
-# rules on the sorts do not reach them: each is named.
+# rules on the sorts do not reach them: each is named. 5.8 has only the resolvers.
 class com/atakmap/android/importfiles/sort/ImportPrefSort
 class com/atakmap/android/importfiles/sort/ImportJSONPrefSort
 class com/atakmap/android/importfiles/sort/ImportCertSort
@@ -246,59 +374,9 @@ class com/atakmap/android/maps/ImportFileActivity
 package com/atakmap/android/importfiles/task/
 package com/atakmap/android/missionpackage/
 
-## ATAK enrolment and OAuth flows: OAuth tokens, enrolment and their request service (main.jar 5.6.0.26 and 5.8.0.10; security review: benjamsf, 2026-10-26)
+## ATAK enrolment and OAuth flows (main.jar 5.8.0.10): OAuth tokens, enrolment and their request service
 package com/atakmap/comms/authflow/
 method com/atakmap/comms/CommsMapComponent enroll
 package com/atakmap/comms/datadroidlite/
 # 5.6's request framework behind the device profile clients; 5.8 replaces it with datadroidlite.
 package com/foxykeep/datadroid/
-
-## Pinned, so refused even where com/atakmap/comms/http/ is lifted: the direct stored-credential calls, the process-wide plain-HTTP switch and API ports, raw clients and the redirect-following GET shortcuts (main.jar 5.6.0.26)
-# No barrier to the stored credentials on its own: inside main.jar, which is not scanned, the one-argument execute
-# sets ATAK's stored server password as a Basic Authorization header on a request whose base is not https, and
-# execute(request, true) does so on any base. Review checks that the base is https and no request header is read.
-method com/atakmap/comms/http/ addBasicAuthentication
-method com/atakmap/comms/http/ AddBasicAuthentication
-method com/atakmap/comms/http/ setGlobalHttpPermissiveMode
-method com/atakmap/comms/http/ GetHttpClient
-method com/atakmap/comms/http/TakHttpClient get
-method com/atakmap/comms/http/TakHttpClient getGZip
-method com/atakmap/comms/http/TakHttpClient head
-method com/atakmap/comms/SslNetCotPort setSecureServerApiPort
-method com/atakmap/comms/SslNetCotPort setUnsecureServerApiPort
-method com/atakmap/comms/SslNetCotPort setCertEnrollmentApiPort
-
-## Pinned, so refused even where com/atakmap/comms/http/ is lifted: the get, getGZip and head shortcuts of 5.8's second TAK client (main.jar 5.8.0.10; security review: benjamsf, 2026-10-26)
-# 5.8's second TAK client, not a subtype of TakHttpClient: pinned, so an exception for the package never reaches it.
-method com/atakmap/comms/http/TakHttpClient2 get
-method com/atakmap/comms/http/TakHttpClient2 getGZip
-method com/atakmap/comms/http/TakHttpClient2 head
-
-## Pinned, so no exception lifts them: ATAK's stored TAK server passwords, as its server list hands them out (main.jar 5.6.0.26)
-# getPassword is a server's stored password; getData is the server's own Bundle, which holds it and also clientPassword
-# and caPassword, the passwords of the client certificate and the truststore. getAllPortsBundle copies every server's
-# Bundle, and the serializer writes clientPassword and caPassword to JSON. ATAK registers that serializer with
-# JSONPreferenceControl at startup: its save writes every serializer to a file the caller names, and getSerializers
-# hands the same serializer out under its interface type, so neither call names TAKServerSerializer.
-# loadCotStreamProperties reads the saved connection files that hold the passwords, and getConnectionsDir and
-# getConnectionConfig name those files. Plain file I/O under filesDir/cotservice/ reaches them without any of these
-# calls: review checks that no code reads files there.
-method com/atakmap/comms/TAKServer getPassword
-method com/atakmap/comms/TAKServer getData
-method com/atakmap/comms/CommsMapComponent getAllPortsBundle
-class com/atakmap/comms/TAKServerSerializer
-class com/atakmap/app/preferences/json/JSONPreferenceControl
-method com/atakmap/comms/CotService loadCotStreamProperties
-method com/atakmap/comms/CotService getConnectionsDir
-method com/atakmap/comms/CotService getConnectionConfig
-
-## ATAK's server listeners (main.jar 5.6.0.26 and 5.8.0.10)
-# ATAK hands every server's Bundle, its passwords included, to each of these listeners. A plugin class may not be one;
-# ATAK's own classes that implement them may still be referenced.
-subtype com/atakmap/comms/CotServiceRemote$OutputsChangedListener
-subtype com/atakmap/comms/CotServiceRemote$ConnectionListener
-subtype com/atakmap/comms/CotStreamListener
-
-## ATAK's device profile downloader: ODMain reads its setup through its one TAK client class instead; no exception (security review: benjamsf, 2026-10-26; main.jar 5.6.0.26)
-class com/atakmap/net/DeviceProfileClient
-method com/atakmap/android/cot/CotMapComponent addToolProfileRequest

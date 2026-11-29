@@ -223,45 +223,77 @@ class ClassScanRules(
             .filter { it.isNotEmpty() }
             .map { it.split(' ').filter(String::isNotEmpty).joinToString(" ") }
 
-    // The rules no edit of the file may drop, and no exception may lift: dynamic code (method handles, another app's
-    // classes through createPackageContext and RenderScript's bitcode included), starting a program or loading native
-    // code, raw system calls (android.system.Os and libcore), the members of ATAK's TAK clients that stay refused
-    // where the clients are lifted, and ATAK's stored TAK server passwords. This file cannot spell every name: the
-    // fence on process execution in Gradle scripts refuses some of them in a .kts file, so those are in
-    // gradle/class-scan-pinned.txt, read with these.
+    // The rules no edit of class-scan-rules.txt may drop and no exception may lift: each runs code the plugin did not
+    // compile (found by name, built from bytes, another app's, native code, another program), reads ATAK's memory or stored
+    // passwords wholesale, or keeps ATAK's TAK clients from sending credentials where their package is lifted. The fence on
+    // process execution in Gradle scripts refuses some names in a .kts file: those rules are in
+    // gradle/class-scan-pinned.txt, read with these and held to the same terms. Every pinned rule has a probe.
     val pinned =
         listOf(
+            // Reflection and class loading
             "package java/lang/reflect/",
             "package java/lang/invoke/", // method handles do what reflection does
             "package dalvik/system/",
+            "package kotlin/reflect/full/",
+            "package kotlin/reflect/jvm/",
+            "package sun/misc/",
+            "package jdk/internal/",
             "class java/lang/ClassLoader",
+            "class java/util/ServiceLoader",
+            "method java/lang/Class forName",
+            "method java/lang/Class newInstance",
+            "method android/app/Fragment instantiate",
+            "method androidx/fragment/app/Fragment instantiate",
+            "method android/view/LayoutInflater createView",
+            "method android/view/LayoutInflater onCreateView",
+            "method kotlin/reflect/KClass getMembers",
+            "method kotlin/reflect/KDeclarationContainer getMembers",
+            "method kotlin/reflect/KClass getConstructors",
+            "method kotlin/reflect/ call",
+            "method kotlin/reflect/ callBy",
+            "package org/apache/commons/lang/reflect/",
+            "method org/apache/commons/lang/ClassUtils getClass",
+            "class com/atak/plugins/impl/ClassLoaderHelper",
+            "class org/acra/util/ReflectionHelper",
+            // Another app's code, bytes to native code, native code
             "method android/content/Context createPackageContext", // another app's code, with no ClassLoader in sight
             "package android/renderscript/", // bitcode from a byte array becomes native code
-            "class android/system/Os", // Os.execv starts a program from Strings: no Process type shows, so the class is refused
-            "package libcore/", // what Os calls into: a stand-in for it still reaches the platform's at runtime
-            "class java/lang/Process", // every JDK way to start a program returns one, so a descriptor names it
-            "method java/lang/System load", // native code in ATAK's process
+            "method java/lang/System load",
             "method java/lang/System loadLibrary",
-            "class com/atakmap/coremap/loader/NativeLoader", // ATAK's own loader of native libraries
+            "class com/atakmap/coremap/loader/NativeLoader",
             "method com/partech/pgscmedia/MediaProcessor PGSCMediaInit", // loads native libraries from a folder the caller names
             "method com/partech/pgscmedia/MediaProcessor PGSCMediaInit2",
-        ) +
-            listOf("addBasicAuthentication", "AddBasicAuthentication", "setGlobalHttpPermissiveMode", "GetHttpClient")
-                .map { "method com/atakmap/comms/http/ $it" } +
-            listOf("TakHttpClient", "TakHttpClient2").flatMap { client ->
-                listOf("get", "getGZip", "head").map { "method com/atakmap/comms/http/$client $it" }
-            } +
-            listOf("setSecureServerApiPort", "setUnsecureServerApiPort", "setCertEnrollmentApiPort")
-                .map { "method com/atakmap/comms/SslNetCotPort $it" } +
-            listOf("getPassword", "getData").map { "method com/atakmap/comms/TAKServer $it" } +
-            listOf(
-                "method com/atakmap/comms/CommsMapComponent getAllPortsBundle",
-                "class com/atakmap/comms/TAKServerSerializer",
-                "class com/atakmap/app/preferences/json/JSONPreferenceControl",
-            ) +
-            listOf("loadCotStreamProperties", "getConnectionsDir", "getConnectionConfig")
-                .map { "method com/atakmap/comms/CotService $it" } +
-            unspelledRules
+            // Programs and raw system calls
+            "class java/lang/Process",
+            "class java/lang/ProcessHandle",
+            "class android/system/Os", // Os.execv starts a program from Strings: no Process shows, so the class is refused
+            "package libcore/", // what Os calls into: a stand-in for it still reaches the platform's at runtime
+            // ATAK's memory
+            "method android/os/Debug dumpHprofData",
+            // ATAK's stored passwords
+            "method com/atakmap/comms/TAKServer getPassword",
+            "method com/atakmap/comms/TAKServer getData",
+            "method com/atakmap/comms/CommsMapComponent getAllPortsBundle",
+            "class com/atakmap/comms/TAKServerSerializer",
+            "class com/atakmap/app/preferences/json/JSONPreferenceControl",
+            "method com/atakmap/comms/CotService loadCotStreamProperties",
+            "method com/atakmap/comms/CotService getConnectionsDir",
+            "method com/atakmap/comms/CotService getConnectionConfig",
+            // The guards of ATAK's TAK clients, which stay where their package is lifted
+            "method com/atakmap/comms/http/ addBasicAuthentication",
+            "method com/atakmap/comms/http/ AddBasicAuthentication",
+            "method com/atakmap/comms/http/ setGlobalHttpPermissiveMode",
+            "method com/atakmap/comms/http/ GetHttpClient",
+            "method com/atakmap/comms/http/TakHttpClient get",
+            "method com/atakmap/comms/http/TakHttpClient getGZip",
+            "method com/atakmap/comms/http/TakHttpClient head",
+            "method com/atakmap/comms/http/TakHttpClient2 get",
+            "method com/atakmap/comms/http/TakHttpClient2 getGZip",
+            "method com/atakmap/comms/http/TakHttpClient2 head",
+            "method com/atakmap/comms/SslNetCotPort setSecureServerApiPort",
+            "method com/atakmap/comms/SslNetCotPort setUnsecureServerApiPort",
+            "method com/atakmap/comms/SslNetCotPort setCertEnrollmentApiPort",
+        ) + unspelledRules
 
     // Every rule as written, words single-spaced: what an exception names.
     val all: Set<String>
