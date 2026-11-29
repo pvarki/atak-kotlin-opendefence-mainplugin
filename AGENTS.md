@@ -19,11 +19,9 @@ small.
 - ATAK lines: `gradle/atak-lines.txt` lists them; `./gradlew -PsdkFree=true checkAtakLines`, also part of `check`,
   checks their trust lines and sweep records. Adding or retiring a line: MAINTAINING.md, ATAK lines.
 - Deny scan (J1), also part of `check`: `./gradlew scanClasses` (`:core` alone with `-PsdkFree=true`). Rules in
-  `gradle/class-scan-rules.txt`, findings in `<module>/build/reports/class-scan/`. `scanProbes`, also part of
-  `check`, guards the scanner itself. It scans the probes, the classes in `core/src/probe/` that each call a denied API
-  on purpose, and fails unless every one is refused, so a broken rule or scanner fails the build; the one probe that
-  `core/src/probe/class-scan-exceptions.txt` names must pass instead. scanClasses would refuse the probes anywhere
-  they shipped.
+  `gradle/class-scan-rules.txt`, pinned rules also in `gradle/class-scan-pinned.txt`, findings in
+  `<module>/build/reports/class-scan/`. `scanProbes`, also part of `check`, guards the scanner itself: each probe's
+  refusals must match `core/src/probe/expected.txt`, and every pinned rule needs a probe.
 - Surface lock (J1), also part of `check`: `./gradlew checkClassSurface`. After a reviewed change,
   `./gradlew writeClassSurface` rewrites `gradle/class-surface-*.txt`; review the diff.
 - Lint and format: `prek run --all-files`; `./gradlew ktlintFormat`.
@@ -64,7 +62,8 @@ small.
 - Contracts: the SDK's current pattern, `IPlugin` with `IHostUIService`, `Pane` and `ToolbarItem`. Never
   `AbstractPlugin`, `DropDownMapComponent` or `DropDownReceiver`: the SDK keeps them for migration only.
 - Do not copy: the ATAK SDK samples (SDK licence section 6) or the GPL-3.0 atak-civ examples.
-- Tripwire: `git grep -nE '^import (androidx?|dalvik|com\.atak|com\.atakmap|gov\.tak)\.' -- core/` prints nothing.
+- Tripwire: `git grep -nE '^import (androidx?|dalvik|com\.atak|com\.atakmap|gov\.tak)\.' -- core/ ':!core/src/probe'`
+  prints nothing. `core/src/probe` is the exception: its probes import Android types on purpose, and never ship.
 - TAK server calls: `server/TakServerCalls` alone, through its one scan exception: constant paths, the bound
   ssl server, writes only in `publish`, in the order `:core`'s `SetupPublish` keeps and tests. The setup comes only
   from TAK's `odmain-setup` tool profile, never from ATAK's preferences; template files fill an admin's draft only.
@@ -86,8 +85,9 @@ until it names who reviewed it and when.
   hard stop) and the surface lock (reviewed) of everything that gets dexed, review, no runtime dependencies, the
   compileOnly stdlib, `no-java-sources` and the ATAK-ships guard. The `:app` scan and lock need the ATAK SDK, so only
   the full local gate runs them; CI's `sdk-free` job checks `:core` alone (MAINTAINING.md). A change to
-  `gradle/class-scan-rules.txt`, `gradle/class-scan-pinned.txt`, `gradle/class-scan-exceptions-*.txt`,
-  `gradle/class-surface-core.txt` or `gradle/class-surface-app.txt` needs a maintainer's review.
+  `gradle/class-scan-rules.txt`, `gradle/class-scan-pinned.txt`, `core/src/probe/expected.txt`,
+  `gradle/class-scan-exceptions-*.txt`, `gradle/class-surface-core.txt` or `gradle/class-surface-app.txt` needs a
+  maintainer's review.
 - J2, release and signing: release builds are unsigned and TPP signs them; the debug key loads only in developer
   ATAK; each TPP zip comes from `git archive` of a tag on reviewed `main`, with only `atakVersion` set per line,
   and `v*` tags cannot move; a release stays a pre-release until `signed_build.yml` has checked every line's APK
@@ -161,13 +161,14 @@ until it names who reviewed it and when.
   It does not check that a version is the line's, so `checkAtakLines` and review check each trust line against
   `gradle/atak-lines.txt`. An init script routes every repository through TAK's mirror first, which serves the Gradle
   Plugin Portal's copies: `also-trust` holds their exact sha256 where the bytes differ from Central's or Google's.
-- TPP runs Fortify over the zip's sources. The deny scanner's probes, deliberately unsafe code that never ships, stay
-  out of the zip through `.gitattributes`, so `check` fails in an unpacked zip (`scanProbes` has nothing to scan): run
-  it from the repo.
-- ATAK rules get probes through stand-ins under main.jar's names in `core/src/probe/kotlin/com/atakmap/`, and the
-  Android rules (`android.system.Os`, `Context.createPackageContext`, `android.renderscript`, `libcore`) through ones
-  under the platform's names in `core/src/probe/kotlin/android/` and `libcore/`; nothing there is ATAK's or Android's,
-  and none of it reaches `:core`'s main classes or `:app`.
+- TPP runs Fortify over the zip's sources. The deny scanner's probes, deliberately unsafe code that never ships, and
+  their `expected.txt` stay out of the zip through `.gitattributes`, so `check` fails in an unpacked zip (`scanProbes`
+  has nothing to scan): run it from the repo.
+- A rule on a class that `:core` cannot compile against gets its probe through a stand-in under the real name in
+  `core/src/probe/kotlin/` (under `com/atakmap/`, `android/`, `androidx/`, `libcore/` and so on): it declares members
+  and calls nothing, and `expected.txt` lists it as `outside`. Each call is one probe object in
+  `fi/opendefence/atak/main/probe/`, with the rules it must break listed in `expected.txt`. Nothing there is ATAK's
+  or Android's, and none of it reaches `:core`'s main classes or `:app`.
 - Debug (SDK-key) builds go on test devices only. A signer change needs an uninstall.
 - Dispatch the PR workflow from a branch: on `main` it fails `no-commit-to-branch`.
 - A Dependabot PR needs a version-bump commit before it can merge.
@@ -193,19 +194,21 @@ pvarki/markdown-pvarki-best_practises has no Kotlin guide; these rules stand in 
 - A maintainer with admin rights on the repository approves every dependency.
 - Sources are Kotlin and build scripts `.kts` only.
 - The deny scan is J1's hard stop over the entry points `gradle/class-scan-rules.txt` enumerates in the JDK, Android,
-  Kotlin and ATAK: reflection, class loading, deserialization, process execution, custom trust, process-wide JVM hooks,
-  web content and the ATAK credential, certificate, key and token stores it names. It reads the compiled classes of
-  `:core` and of every `:app` variant, and also refuses invokedynamic, which the root compiler flags keep Kotlin from
-  emitting, and any class outside the plugin's own package (a stand-in for a platform or ATAK class, which ATAK's own
-  would replace at runtime, so no list of their names can be complete); only the probes sit outside it, and
-  `scanProbes` checks that the refusal finds them. A class rule also matches subtypes, and a
-  method or field rule also matches a reference through a subtype, resolved from the scanned classes, the compile
-  classpath and the build's JDK (the SDK-free `:core` scan has no android.jar; `:app` rescans `:core` with it). ATAK's
-  `main.jar` itself is not scanned, so an ATAK API the rules do not name passes: review covers the rest. A rule change
-  needs security review. A plugin that needs one rule lifted for one class lists it in
-  `gradle/class-scan-exceptions-<module>.txt` with its reason: a security relaxation, reviewed like a rule change.
-  Pinned rules cannot be lifted, and an unused exception fails. `kotlin-forbidden-apis` is advisory early feedback on
-  the usual spellings in source.
+  Kotlin and ATAK: reflection, class loading, another app's code, native code, deserialization, process execution
+  and raw system calls, ATAK's heap, custom trust, process-wide hooks, web content, and the ATAK credential,
+  certificate, key, token and stored-password APIs it names. It reads the compiled classes of `:core` and of every
+  `:app` variant. It also refuses invokedynamic, which the root compiler flags keep Kotlin from emitting, and any
+  class outside the plugin's own package: the plugin bundles no library, and a class under another name stands in for
+  one of the platform's or ATAK's, whose own copy runs on a device (ATAK's class loader asks its parent first), so no
+  list of names could be complete. No exception lifts either. A class rule also matches subtypes; a `subtype` rule
+  refuses only a class that extends or implements the type; a method or field rule also matches a reference through a
+  subtype, resolved from the scanned classes, the compile classpath and the build's JDK (the SDK-free `:core` scan has
+  no android.jar; `:app` rescans `:core` with it). ATAK's `main.jar` itself is not scanned, so an ATAK API the rules
+  do not name passes: review covers the rest. A rule change needs security review. A plugin that needs one rule
+  lifted for one class lists it in `gradle/class-scan-exceptions-<module>.txt` with its reason: a security
+  relaxation, reviewed like a rule change. Pinned rules (`ClassScanRules.pinned`, and `gradle/class-scan-pinned.txt`
+  for the names the `gradle-no-exec` fence keeps out of a `.kts` file) cannot be lifted, and an unused exception
+  fails. `kotlin-forbidden-apis` is advisory early feedback on the usual spellings in source.
 - The surface lock is J1's reviewed guard: `gradle/class-surface-core.txt` (`:core`, checked by the SDK-free job)
   and `gradle/class-surface-app.txt` (`:app` civRelease) list every external class, field and method the
   classes reference, without descriptors. `check` fails on an added or a stale line and prints both. Known
@@ -214,7 +217,7 @@ pvarki/markdown-pvarki-best_practises has no Kotlin guide; these rules stand in 
 - Every ATAK line checks against one rules file and one pair of surface locks, and a line needs a reviewed sweep of
   its main.jar into the rules before its first tag: the sweep records in the header of `gradle/class-scan-rules.txt`
   name each main.jar and its review. 5.8's own names, such as `TakHttpClient2` and `com/atakmap/comms/authflow/`,
-  have their own sections. Code that compiles on 5.6 still reaches 5.8's encrypted preferences: on 5.8,
+  say so in the rules file's comments and headings. Code that compiles on 5.6 still reaches 5.8's encrypted preferences: on 5.8,
   `AtakPreferences.get`, which both lines share, decrypts any `encrypted::` key, and no rule names it. The `KeyStore`
   rule only stops a plugin decrypting them itself, so review checks that no `encrypted::` key is read. A name that only
   5.8 has fails the 5.6 local gate and the 5.6 release build, and a lock line that only a 5.8 build writes shows in
