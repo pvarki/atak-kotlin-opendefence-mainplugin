@@ -68,11 +68,9 @@ com/atakmap/comms/http/TakHttpClient outside
 com/atakmap/comms/http/TakHttpClient package com/atakmap/comms/http/
 com/atakmap/coremap/loader/NativeLoader class com/atakmap/coremap/loader/NativeLoader
 com/atakmap/coremap/loader/NativeLoader outside
-com/atakmap/coremap/loader/NativeLoaderProbe class com/atakmap/coremap/loader/NativeLoader
-com/atakmap/coremap/loader/NativeLoaderProbe outside
 com/atakmap/net/DeviceProfileClient class com/atakmap/net/DeviceProfileClient
 com/atakmap/net/DeviceProfileClient outside
-com/partech/pgscmedia/MediaProcessor method com/partech/pgscmedia/MediaProcessor PGSCMediaInit
+com/partech/pgscmedia/MediaProcessor class com/partech/pgscmedia/MediaProcessor
 com/partech/pgscmedia/MediaProcessor outside
 fi/opendefence/atak/main/probe/AccessibleProbe package java/lang/reflect/
 fi/opendefence/atak/main/probe/AuthenticatorProbe method java/net/Authenticator setDefault
@@ -89,8 +87,10 @@ fi/opendefence/atak/main/probe/LibcoreExecProbe package libcore/
 fi/opendefence/atak/main/probe/ListenerReferenceProbe pass
 fi/opendefence/atak/main/probe/MediaInit2Probe method com/partech/pgscmedia/MediaProcessor PGSCMediaInit2
 fi/opendefence/atak/main/probe/MediaInitProbe method com/partech/pgscmedia/MediaProcessor PGSCMediaInit
+fi/opendefence/atak/main/probe/MediaProcessorProbe class com/partech/pgscmedia/MediaProcessor
 fi/opendefence/atak/main/probe/MethodHandlesProbe package java/lang/invoke/
 fi/opendefence/atak/main/probe/MethodsProbe package java/lang/reflect/
+fi/opendefence/atak/main/probe/NativeLoaderProbe class com/atakmap/coremap/loader/NativeLoader
 fi/opendefence/atak/main/probe/ObjectInputStreamProbe class java/io/ObjectInputStream
 fi/opendefence/atak/main/probe/OsExecProbe class android/system/Os
 fi/opendefence/atak/main/probe/OutputsListenerProbe subtype com/atakmap/comms/CotServiceRemote$OutputsChangedListener
@@ -101,9 +101,7 @@ fi/opendefence/atak/main/probe/ProcessProbe class java/lang/Process
 fi/opendefence/atak/main/probe/ProxySelectorProbe method java/net/ProxySelector setDefault
 fi/opendefence/atak/main/probe/RenderScriptProbe package android/renderscript/
 fi/opendefence/atak/main/probe/ResponseCacheProbe method java/net/ResponseCache setDefault
-fi/opendefence/atak/main/probe/RuntimeLoadLibraryProbe class java/lang/Runtime
 fi/opendefence/atak/main/probe/RuntimeLoadLibraryProbe method java/lang/Runtime loadLibrary
-fi/opendefence/atak/main/probe/RuntimeLoadProbe class java/lang/Runtime
 fi/opendefence/atak/main/probe/RuntimeLoadProbe method java/lang/Runtime load
 fi/opendefence/atak/main/probe/RuntimeProbe class java/lang/Runtime
 fi/opendefence/atak/main/probe/ServiceLoaderProbe class java/util/ServiceLoader

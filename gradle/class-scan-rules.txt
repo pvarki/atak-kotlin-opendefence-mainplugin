@@ -324,7 +324,9 @@ class org/acra/util/ReflectionHelper
 method androidx/fragment/app/Fragment instantiate
 class com/atakmap/coremap/loader/NativeLoader
 # MediaProcessor.PGSCMediaInit and 5.8's PGSCMediaInit2 System.load the PGSC media libraries from the folder the caller
-# names, with nothing that stops a second call: a library the plugin wrote there runs in ATAK's process.
+# names, with nothing that stops a second call: a library the plugin wrote there runs in ATAK's process. The class rule
+# can be lifted for the rest of ATAK's video pipeline; the two loads stay pinned.
+class com/partech/pgscmedia/MediaProcessor
 method com/partech/pgscmedia/MediaProcessor PGSCMediaInit
 method com/partech/pgscmedia/MediaProcessor PGSCMediaInit2
 # androidx's compat readers, which ATAK ships as public API, deserialize as the platform readers above do, without
