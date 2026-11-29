@@ -3,7 +3,7 @@ package fi.opendefence.atak.main.probe
 import android.content.Context
 import android.content.ContextWrapper
 
-// CONTEXT_INCLUDE_CODE or CONTEXT_IGNORE_SECURITY, which Kotlin inlines.
+// The flags are CONTEXT_INCLUDE_CODE (1) and CONTEXT_IGNORE_SECURITY (2) OR-ed, which Kotlin inlines as 3.
 object PackageContextProbe {
     fun probe(context: Context): Context = context.createPackageContext("com.example", 3)
 }
