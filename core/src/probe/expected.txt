@@ -1,9 +1,7 @@
 # What scanProbes must find in each probe class, exactly: the rules it breaks once src/probe/class-scan-exceptions.txt
 # is applied, "outside" when it sits outside the plugin's package, or "pass" for none. One expectation a line.
 android/app/Fragment outside
-android/content/Context method android/content/Context createPackageContext
 android/content/Context outside
-android/content/ContextWrapper method android/content/Context createPackageContext
 android/content/ContextWrapper outside
 android/renderscript/ScriptC outside
 android/renderscript/ScriptC package android/renderscript/
@@ -117,6 +115,7 @@ fi/opendefence/atak/main/probe/OnCreateViewProbe method android/view/LayoutInfla
 fi/opendefence/atak/main/probe/OsExecProbe class android/system/Os
 fi/opendefence/atak/main/probe/OutputsListenerProbe subtype com/atakmap/comms/CotServiceRemote$OutputsChangedListener
 fi/opendefence/atak/main/probe/PackageContextProbe method android/content/Context createPackageContext
+fi/opendefence/atak/main/probe/PackageContextWrapperProbe method android/content/Context createPackageContext
 fi/opendefence/atak/main/probe/ProcessBuilderProbe class java/lang/ProcessBuilder
 fi/opendefence/atak/main/probe/ProcessHandleProbe class java/lang/ProcessHandle
 fi/opendefence/atak/main/probe/ProcessProbe class java/lang/Process

@@ -1,18 +1,14 @@
 package android.content
 
-// Stand-ins for the Android framework's Context and ContextWrapper, under android.jar's names, with the call that gives
-// a plugin another installed app's code: createPackageContext(package, CONTEXT_INCLUDE_CODE or
-// CONTEXT_IGNORE_SECURITY). Each is refused by its own call, ContextWrapper's through its supertype; the probe in
-// fi.opendefence.atak.main.probe makes the call too.
+// Stand-ins for the framework's Context and ContextWrapper, under android.jar's names, with the call that loads another
+// installed app's code into the caller's process: the code's class loader inflates the layouts and drawables of the
+// context it returns, and no ClassLoader shows in the plugin's classes. They declare the member and call nothing; a
+// ContextWrapper inherits it, so one probe calls it through the wrapper.
 open class Context {
     fun createPackageContext(
         packageName: String,
         flags: Int,
-    ): Context = if (packageName.isEmpty() || flags < 0) this else Context()
-
-    fun own(): Context = createPackageContext("probe", 3)
+    ): Context = this
 }
 
-open class ContextWrapper : Context() {
-    fun wrapped(): Context = createPackageContext("probe", 3)
-}
+open class ContextWrapper : Context()
