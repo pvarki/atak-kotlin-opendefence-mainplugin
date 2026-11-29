@@ -16,6 +16,9 @@ android/renderscript/ScriptC outside
 android/system/Os class android/system/Os
 android/system/Os outside
 android/view/LayoutInflater outside
+android/webkit/WebView package android/webkit/
+android/webkit/WebView class java/lang/ClassLoader
+android/webkit/WebView outside
 androidx/core/content/IntentCompat outside
 androidx/core/os/BundleCompat outside
 androidx/core/os/ParcelCompat outside
@@ -41,6 +44,9 @@ com/atakmap/comms/SslNetCotPort outside
 com/atakmap/comms/TAKServer outside
 com/atakmap/comms/TAKServerSerializer class com/atakmap/comms/TAKServerSerializer
 com/atakmap/comms/TAKServerSerializer outside
+com/atakmap/comms/app/TrustStore class com/atakmap/comms/app/TrustStore
+com/atakmap/comms/app/TrustStore class java/lang/ClassLoader
+com/atakmap/comms/app/TrustStore outside
 com/atakmap/comms/http/TakHttpClient package com/atakmap/comms/http/
 com/atakmap/comms/http/TakHttpClient outside
 com/atakmap/comms/http/TakHttpClient2 package com/atakmap/comms/http/
@@ -60,9 +66,11 @@ fi/opendefence/atak/main/probe/AuthenticatorProbe method java/net/Authenticator 
 fi/opendefence/atak/main/probe/BaseBundleGetProbe method android/os/BaseBundle get
 fi/opendefence/atak/main/probe/BasicAuthenticationProbe method com/atakmap/comms/http/ addBasicAuthentication
 fi/opendefence/atak/main/probe/BindProcessToNetworkProbe method android/net/ConnectivityManager bindProcessToNetwork
+fi/opendefence/atak/main/probe/BothListenersProbe subtype com/atakmap/comms/CotServiceRemote$OutputsChangedListener
 fi/opendefence/atak/main/probe/BundleCompatSerializableProbe method androidx/core/os/BundleCompat getSerializable
 fi/opendefence/atak/main/probe/BundleGetProbe method android/os/BaseBundle get
 fi/opendefence/atak/main/probe/BundleSerializableProbe method android/os/Bundle getSerializable
+fi/opendefence/atak/main/probe/ClassLineageProbe class java/lang/ClassLoader
 fi/opendefence/atak/main/probe/ClassLoaderHelperProbe class com/atak/plugins/impl/ClassLoaderHelper
 fi/opendefence/atak/main/probe/ClassUtilsProbe method org/apache/commons/lang/ClassUtils getClass
 fi/opendefence/atak/main/probe/Client2GetGZipProbe method com/atakmap/comms/http/TakHttpClient2 getGZip
@@ -125,6 +133,7 @@ fi/opendefence/atak/main/probe/OsExecProbe class android/system/Os
 fi/opendefence/atak/main/probe/OutputsListenerProbe subtype com/atakmap/comms/CotServiceRemote$OutputsChangedListener
 fi/opendefence/atak/main/probe/PackageContextProbe method android/content/Context createPackageContext
 fi/opendefence/atak/main/probe/PackageContextWrapperProbe method android/content/Context createPackageContext
+fi/opendefence/atak/main/probe/PackageLineageProbe class java/lang/ClassLoader
 fi/opendefence/atak/main/probe/ParcelCompatArrayListProbe method androidx/core/os/ParcelCompat readArrayList
 fi/opendefence/atak/main/probe/ParcelCompatArrayProbe method androidx/core/os/ParcelCompat readArray
 fi/opendefence/atak/main/probe/ParcelCompatHashMapProbe method androidx/core/os/ParcelCompat readHashMap
