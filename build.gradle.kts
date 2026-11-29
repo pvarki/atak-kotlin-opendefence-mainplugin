@@ -210,6 +210,11 @@ class ClassScanRules(
     private val descriptorType = Regex("L([^;]+);")
     private val internalName = Regex("[\\w/\$]*") // java/lang/String; a tab or a dot fails to parse
 
+    // A method rule matches through the owner's supertypes, and these are shared: every class has java/lang/Object,
+    // every Serializable one java/io/Serializable, every Kotlin lambda kotlin/jvm/internal/Lambda. A package-form method
+    // rule on the package of one, or on a package above it (java/, java/lang/, kotlin/), would match every call of its name.
+    private val sharedSupertypes = listOf("java/lang/Object", "java/io/Serializable", "kotlin/jvm/internal/Lambda")
+
     // gradle/class-scan-pinned.txt: a rule a line, as in the rules file, words single-spaced.
     private val unspelledRules =
         unspelled
@@ -279,13 +284,36 @@ class ClassScanRules(
             val section = sections.lastOrNull() ?: error("class-scan-rules.txt: '$rule' is outside a ## section")
             section.second += words.joinToString(" ")
             when {
-                !words.all(internalName::matches) -> error("class-scan-rules.txt: cannot read '$rule'")
-                words.size == 2 && words[0] == "package" && words[1].endsWith("/") -> packages += words[1]
-                words.size == 2 && words[0] == "class" -> classes += words[1]
-                words.size == 3 && words[0] == "method" && words[1].endsWith("/") -> packageMethods += words[1] to words[2]
-                words.size == 3 && words[0] == "method" -> methods += words[1] to words[2]
-                words.size == 3 && words[0] == "field" -> fields += words[1] to words[2]
-                else -> error("class-scan-rules.txt: cannot read '$rule'")
+                !words.all(internalName::matches) -> {
+                    error("class-scan-rules.txt: cannot read '$rule'")
+                }
+
+                words.size == 2 && words[0] == "package" && words[1].endsWith("/") -> {
+                    packages += words[1]
+                }
+
+                words.size == 2 && words[0] == "class" -> {
+                    classes += words[1]
+                }
+
+                words.size == 3 && words[0] == "method" && words[1].endsWith("/") -> {
+                    sharedSupertypes.firstOrNull { it.startsWith(words[1]) }?.let {
+                        error("class-scan-rules.txt: '$rule' would match every call of ${words[2]}: ${words[1]} holds or contains $it")
+                    }
+                    packageMethods += words[1] to words[2]
+                }
+
+                words.size == 3 && words[0] == "method" -> {
+                    methods += words[1] to words[2]
+                }
+
+                words.size == 3 && words[0] == "field" -> {
+                    fields += words[1] to words[2]
+                }
+
+                else -> {
+                    error("class-scan-rules.txt: cannot read '$rule'")
+                }
             }
         }
         check(sections.isNotEmpty()) { "class-scan-rules.txt has no rules" }
