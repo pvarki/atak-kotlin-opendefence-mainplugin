@@ -25,7 +25,6 @@ androidx/versionedparcelable/VersionedParcel outside
 androidx/versionedparcelable/VersionedParcel package androidx/versionedparcelable/
 com/atak/plugins/impl/ClassLoaderHelper class com/atak/plugins/impl/ClassLoaderHelper
 com/atak/plugins/impl/ClassLoaderHelper outside
-com/atakmap/android/cot/CotMapComponent method com/atakmap/android/cot/CotMapComponent addToolProfileRequest
 com/atakmap/android/cot/CotMapComponent outside
 com/atakmap/android/importexport/ImportExportMapComponent outside
 com/atakmap/android/importexport/ImportExportMapComponent subtype com/atakmap/comms/CotServiceRemote$ConnectionListener
@@ -84,6 +83,7 @@ fi/opendefence/atak/main/probe/CryptoGetProviderProbe method javax/crypto/ getPr
 fi/opendefence/atak/main/probe/DatagramSocketFactoryProbe method java/net/DatagramSocket setDatagramSocketImplFactory
 fi/opendefence/atak/main/probe/DeclaredFieldsProbe package java/lang/reflect/
 fi/opendefence/atak/main/probe/DefaultUncaughtHandlerProbe method java/lang/Thread setDefaultUncaughtExceptionHandler
+fi/opendefence/atak/main/probe/DeviceProfileProbe class com/atakmap/net/DeviceProfileClient
 fi/opendefence/atak/main/probe/DexFileProbe package dalvik/system/
 fi/opendefence/atak/main/probe/EnrollmentApiPortProbe method com/atakmap/comms/SslNetCotPort setCertEnrollmentApiPort
 fi/opendefence/atak/main/probe/ExemptedProbe pass
@@ -178,6 +178,7 @@ fi/opendefence/atak/main/probe/SystemGetPropertiesProbe method java/lang/System 
 fi/opendefence/atak/main/probe/SystemLoadLibraryProbe method java/lang/System loadLibrary
 fi/opendefence/atak/main/probe/SystemLoadProbe method java/lang/System load
 fi/opendefence/atak/main/probe/SystemSetPropertiesProbe method java/lang/System setProperties
+fi/opendefence/atak/main/probe/ToolProfileRequestProbe method com/atakmap/android/cot/CotMapComponent addToolProfileRequest
 fi/opendefence/atak/main/probe/TrustManagerProbe class javax/net/ssl/X509TrustManager
 fi/opendefence/atak/main/probe/UnsafeProbe package sun/misc/
 fi/opendefence/atak/main/probe/UnsecureApiPortProbe method com/atakmap/comms/SslNetCotPort setUnsecureServerApiPort
