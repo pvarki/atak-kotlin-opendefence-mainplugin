@@ -3,12 +3,23 @@
 android/app/Fragment outside
 android/content/Context outside
 android/content/ContextWrapper outside
+android/content/Intent outside
+android/os/BaseBundle outside
+android/os/Bundle outside
+android/os/Parcel outside
 android/renderscript/ScriptC outside
 android/renderscript/ScriptC package android/renderscript/
 android/system/Os class android/system/Os
 android/system/Os outside
 android/view/LayoutInflater outside
+androidx/core/content/IntentCompat outside
+androidx/core/os/BundleCompat outside
+androidx/core/os/ParcelCompat outside
 androidx/fragment/app/Fragment outside
+androidx/savedstate/SavedStateReader class androidx/savedstate/SavedStateReader
+androidx/savedstate/SavedStateReader outside
+androidx/versionedparcelable/VersionedParcel outside
+androidx/versionedparcelable/VersionedParcel package androidx/versionedparcelable/
 com/atak/plugins/impl/ClassLoaderHelper class com/atak/plugins/impl/ClassLoaderHelper
 com/atak/plugins/impl/ClassLoaderHelper outside
 com/atakmap/android/cot/CotMapComponent method com/atakmap/android/cot/CotMapComponent addToolProfileRequest
@@ -80,9 +91,14 @@ dalvik/system/DexFile package dalvik/system/
 fi/opendefence/atak/main/probe/AccessibleProbe package java/lang/reflect/
 fi/opendefence/atak/main/probe/AndroidxFragmentInstantiateProbe method androidx/fragment/app/Fragment instantiate
 fi/opendefence/atak/main/probe/AuthenticatorProbe method java/net/Authenticator setDefault
+fi/opendefence/atak/main/probe/BaseBundleGetProbe method android/os/BaseBundle get
+fi/opendefence/atak/main/probe/BundleCompatSerializableProbe method androidx/core/os/BundleCompat getSerializable
+fi/opendefence/atak/main/probe/BundleGetProbe method android/os/BaseBundle get
+fi/opendefence/atak/main/probe/BundleSerializableProbe method android/os/Bundle getSerializable
 fi/opendefence/atak/main/probe/ClassLoaderHelperProbe class com/atak/plugins/impl/ClassLoaderHelper
 fi/opendefence/atak/main/probe/ClassUtilsProbe method org/apache/commons/lang/ClassUtils getClass
 fi/opendefence/atak/main/probe/CommonsReflectProbe package org/apache/commons/lang/reflect/
+fi/opendefence/atak/main/probe/ConnectionEntryCreatorProbe field gov/tak/api/video/ConnectionEntry CREATOR
 fi/opendefence/atak/main/probe/ConnectionListenerProbe subtype com/atakmap/comms/CotServiceRemote$ConnectionListener
 fi/opendefence/atak/main/probe/ConstructorsProbe package java/lang/reflect/
 fi/opendefence/atak/main/probe/ContextClassLoaderProbe class java/lang/ClassLoader
@@ -94,6 +110,8 @@ fi/opendefence/atak/main/probe/ForNameProbe method java/lang/Class forName
 fi/opendefence/atak/main/probe/FragmentInstantiateProbe method android/app/Fragment instantiate
 fi/opendefence/atak/main/probe/HostnameVerifierProbe class javax/net/ssl/HostnameVerifier
 fi/opendefence/atak/main/probe/InsertProviderProbe method java/security/Security insertProviderAt
+fi/opendefence/atak/main/probe/IntentCompatSerializableProbe method androidx/core/content/IntentCompat getSerializableExtra
+fi/opendefence/atak/main/probe/IntentSerializableExtraProbe method android/content/Intent getSerializableExtra
 fi/opendefence/atak/main/probe/JavaReflectionProbe package java/lang/reflect/
 fi/opendefence/atak/main/probe/JdkInternalProbe package jdk/internal/
 fi/opendefence/atak/main/probe/KCallByProbe method kotlin/reflect/ callBy
@@ -116,6 +134,21 @@ fi/opendefence/atak/main/probe/OsExecProbe class android/system/Os
 fi/opendefence/atak/main/probe/OutputsListenerProbe subtype com/atakmap/comms/CotServiceRemote$OutputsChangedListener
 fi/opendefence/atak/main/probe/PackageContextProbe method android/content/Context createPackageContext
 fi/opendefence/atak/main/probe/PackageContextWrapperProbe method android/content/Context createPackageContext
+fi/opendefence/atak/main/probe/ParcelCompatArrayListProbe method androidx/core/os/ParcelCompat readArrayList
+fi/opendefence/atak/main/probe/ParcelCompatArrayProbe method androidx/core/os/ParcelCompat readArray
+fi/opendefence/atak/main/probe/ParcelCompatHashMapProbe method androidx/core/os/ParcelCompat readHashMap
+fi/opendefence/atak/main/probe/ParcelCompatListProbe method androidx/core/os/ParcelCompat readList
+fi/opendefence/atak/main/probe/ParcelCompatMapProbe method androidx/core/os/ParcelCompat readMap
+fi/opendefence/atak/main/probe/ParcelCompatSerializableProbe method androidx/core/os/ParcelCompat readSerializable
+fi/opendefence/atak/main/probe/ParcelCompatSparseArrayProbe method androidx/core/os/ParcelCompat readSparseArray
+fi/opendefence/atak/main/probe/ParcelReadArrayListProbe method android/os/Parcel readArrayList
+fi/opendefence/atak/main/probe/ParcelReadArrayProbe method android/os/Parcel readArray
+fi/opendefence/atak/main/probe/ParcelReadHashMapProbe method android/os/Parcel readHashMap
+fi/opendefence/atak/main/probe/ParcelReadListProbe method android/os/Parcel readList
+fi/opendefence/atak/main/probe/ParcelReadMapProbe method android/os/Parcel readMap
+fi/opendefence/atak/main/probe/ParcelReadSparseArrayProbe method android/os/Parcel readSparseArray
+fi/opendefence/atak/main/probe/ParcelReadValueProbe method android/os/Parcel readValue
+fi/opendefence/atak/main/probe/ParcelSerializableProbe method android/os/Parcel readSerializable
 fi/opendefence/atak/main/probe/ProcessBuilderProbe class java/lang/ProcessBuilder
 fi/opendefence/atak/main/probe/ProcessHandleProbe class java/lang/ProcessHandle
 fi/opendefence/atak/main/probe/ProcessProbe class java/lang/Process
@@ -128,8 +161,10 @@ fi/opendefence/atak/main/probe/RuntimeExecProbe method java/lang/Runtime exec
 fi/opendefence/atak/main/probe/RuntimeLoadLibraryProbe method java/lang/Runtime loadLibrary
 fi/opendefence/atak/main/probe/RuntimeLoadProbe method java/lang/Runtime load
 fi/opendefence/atak/main/probe/RuntimeProbe class java/lang/Runtime
+fi/opendefence/atak/main/probe/SavedStateReaderProbe class androidx/savedstate/SavedStateReader
 fi/opendefence/atak/main/probe/ServiceLoaderProbe class java/util/ServiceLoader
 fi/opendefence/atak/main/probe/SetPropertyProbe method java/lang/System setProperty
+fi/opendefence/atak/main/probe/SimpleXmlProbe package org/simpleframework/xml/
 fi/opendefence/atak/main/probe/SocketImplFactoryProbe method java/net/Socket setSocketImplFactory
 fi/opendefence/atak/main/probe/StartPipelineProbe method java/lang/ProcessBuilder startPipeline
 fi/opendefence/atak/main/probe/StreamListenerProbe subtype com/atakmap/comms/CotStreamListener
@@ -138,6 +173,9 @@ fi/opendefence/atak/main/probe/SystemLoadProbe method java/lang/System load
 fi/opendefence/atak/main/probe/TrustManagerProbe class javax/net/ssl/X509TrustManager
 fi/opendefence/atak/main/probe/UnsafeProbe package sun/misc/
 fi/opendefence/atak/main/probe/UrlClassLoaderProbe class java/lang/ClassLoader
+fi/opendefence/atak/main/probe/VersionedParcelProbe package androidx/versionedparcelable/
+gov/tak/api/video/ConnectionEntry field gov/tak/api/video/ConnectionEntry CREATOR
+gov/tak/api/video/ConnectionEntry outside
 jdk/internal/probe/Standin outside
 jdk/internal/probe/Standin package jdk/internal/
 libcore/io/Libcore outside
@@ -148,3 +186,5 @@ org/apache/commons/lang/ClassUtils outside
 org/apache/commons/lang/reflect/MethodUtils outside
 org/apache/commons/lang/reflect/MethodUtils package org/apache/commons/lang/reflect/
 org/example/Outside outside
+org/simpleframework/xml/core/Persister outside
+org/simpleframework/xml/core/Persister package org/simpleframework/xml/
