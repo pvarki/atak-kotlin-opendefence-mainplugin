@@ -283,4 +283,164 @@ class ItemPlaceTest {
         val line = listOf(at(8_000.0, -1_000.0), at(4_500.0, 0.0), at(8_000.0, 1_000.0))
         assertEquals(line + me, MapFit.withMe(line, me))
     }
+
+    // A phone upright, 1080 by 1004 px of map at 2.8125 px a dp: ATAK's toolbar and side buttons off it, and the marker
+    // popup low on the screen, opened by a plugin at a point and its error circle. The room is the map above the popup,
+    // 810 by 243 px (288 by 87 dp), whose middle is where the point goes; the focus is the map's own middle.
+    private val shown = MapArea(135f, 203f, 945f, 981f)
+    private val low = MapArea(34f, 446f, 1046f, 2124f)
+    private val shownRoom = MapArea(135f, 203f, 945f, 446f)
+    private val shownFocus = Px(540f, 502f)
+    private val roomHeight = 243.0
+    private val spot = at(1_000.0, 300.0)
+
+    private fun markOpen(
+        ce: Int?,
+        rotation: Double = 0.0,
+    ) = MapFit.markOpen(spot, ce, shown, low, shownFocus, rotation)!!
+
+    @Test
+    fun `a mark open's ring fills the map above a low popup`() {
+        val camera = markOpen(61)
+        assertAt(Px(540f, 324.5f), landed(camera, spot, shownFocus))
+        assertEquals(MapFit.RING_SPAN_M / roomHeight, camera.gsd, 1e-6)
+        val ring = MapFit.ring(spot, 61.0).map { landed(camera, it, shownFocus) }
+        for (p in ring) assertTrue(inside(p, shownRoom), "$p")
+        // The circle's radius is at least 0.4 of the room's height.
+        assertTrue(61.0 / camera.gsd >= 0.4 * roomHeight)
+    }
+
+    @Test
+    fun `a small error radius keeps the least span`() {
+        for (ce in listOf(0, 5)) {
+            val camera = markOpen(ce)
+            assertEquals(MapFit.RING_SPAN_M / roomHeight, camera.gsd, 1e-6, "ce $ce")
+            assertAt(Px(540f, 324.5f), landed(camera, spot, shownFocus))
+        }
+    }
+
+    @Test
+    fun `a large error radius is shown whole`() {
+        val camera = markOpen(100)
+        assertEquals(200.0 / MapFit.ROOM / roomHeight, camera.gsd, 1e-6)
+        for (p in MapFit.ring(spot, 100.0)) assertTrue(inside(landed(camera, p, shownFocus), shownRoom), "$p")
+    }
+
+    @Test
+    fun `without an error radius the point flies with its surroundings above the popup`() {
+        val camera = markOpen(null)
+        assertEquals(MapFit.MIN_SPAN_M / roomHeight, camera.gsd, 1e-6)
+        assertAt(Px(540f, 324.5f), landed(camera, spot, shownFocus))
+    }
+
+    @Test
+    fun `a turned map keeps the ring above the popup`() {
+        val camera = markOpen(61, rotation = 30.0)
+        assertAt(Px(540f, 324.5f), landed(camera, spot, shownFocus, 30.0))
+        for (p in MapFit.ring(spot, 61.0)) assertTrue(inside(landed(camera, p, shownFocus, 30.0), shownRoom), "$p")
+    }
+
+    @Test
+    fun `a map turned any way fits the whole circle above the popup`() {
+        // The circle itself, not its four compass points: its top and bottom, left and right, in the room.
+        for (rotation in listOf(0.0, 30.0, 45.0, 58.0, 90.0, 135.0, 200.0, 315.0)) {
+            for (ce in listOf(61, 100, 300)) {
+                val camera = markOpen(ce, rotation)
+                val centre = landed(camera, spot, shownFocus, rotation)
+                val radius = ce / camera.gsd
+                val why = "ce $ce at $rotation"
+                assertTrue(centre.y - radius >= shownRoom.top - 0.5 && centre.y + radius <= shownRoom.bottom + 0.5, why)
+                assertTrue(centre.x - radius >= shownRoom.left - 0.5 && centre.x + radius <= shownRoom.right + 0.5, why)
+            }
+        }
+    }
+
+    @Test
+    fun `a ring turned with the map lies up, right, down and left on the screen`() {
+        val flat = MapCamera(me, 1.0)
+        val origin = Px(0f, 0f)
+        for (rotation in listOf(0.0, 45.0, 120.0, 310.0)) {
+            val ring = MapFit.ring(me, 61.0, rotation).map { landed(flat, it, origin, rotation) }
+            assertAt(Px(0f, -61f), ring[0])
+            assertAt(Px(61f, 0f), ring[1])
+            assertAt(Px(0f, 61f), ring[2])
+            assertAt(Px(-61f, 0f), ring[3])
+        }
+    }
+
+    @Test
+    fun `a room under 80 dp still shows the point and its circle`() {
+        // Three-button navigation: the popup's top at 380 px leaves 177 px (63 dp) of map above it. The point is at the
+        // room's middle, so no marker margin applies, and the 61 m circle is drawn 72 px (25 dp) in radius.
+        val short = MapArea(34f, 380f, 1046f, 2124f)
+        val room = MapArea(135f, 203f, 945f, 380f)
+        val camera = MapFit.markOpen(spot, 61, shown, short, shownFocus, 0.0)!!
+        assertEquals(MapFit.RING_SPAN_M / 177.0, camera.gsd, 1e-6)
+        assertAt(Px(540f, 291.5f), landed(camera, spot, shownFocus))
+        for (p in MapFit.ring(spot, 61.0)) assertTrue(inside(landed(camera, p, shownFocus), room), "$p")
+        assertEquals(72.0, 61.0 / camera.gsd, 0.5)
+    }
+
+    @Test
+    fun `a ring lies its radius away on four sides`() {
+        val ring = MapFit.ring(me, 61.0)
+        // North, east, south and west, in the plane's own metres.
+        val north = ring.map { (it.lat - me.lat) * perLat }
+        val east = ring.map { (it.lon - me.lon) * perLat * Math.cos(Math.toRadians(me.lat)) }
+        assertEquals(listOf(61.0, 0.0, -61.0, 0.0), north.map { Math.round(it * 100) / 100.0 })
+        assertEquals(listOf(0.0, 61.0, 0.0, -61.0), east.map { Math.round(it * 100) / 100.0 })
+        for (i in ring.indices) assertEquals(61.0, Math.hypot(north[i], east[i]), 0.01)
+        // The sphere the great-circle distance measures is a little smaller than the plane.
+        for (p in ring) assertEquals(61.0, metres(me, p), 0.2)
+    }
+
+    @Test
+    fun `a popup over the whole map leaves the map alone`() {
+        // A phone on its side, 2340 by 1080 px: the wide popup, 800 dp, leaves no room above, beside or below it, so the
+        // map is not moved to a point the popup covers. This pins the known landscape limit.
+        val side = MapArea(135f, 203f, 2205f, 1058f)
+        val wide = MapArea(45f, 0f, 2295f, 1080f)
+        val focus = Px(1170f, 540f)
+        assertNull(MapFit.markOpen(spot, 61, side, wide, focus, 0.0))
+        assertNull(MapFit.markOpen(spot, null, side, wide, focus, 0.0))
+    }
+
+    @Test
+    fun `a sliver of map above a popup is no room`() {
+        // The popup's top 8 px under the map's top: ce 61 would be fitted into an 8 px strip, 18.75 m a pixel, and the
+        // map zoomed out a hundred times for it. A room under the least is left alone, one of exactly the least is used.
+        val sliver = MapArea(34f, 211f, 1046f, 2124f)
+        assertEquals(MapFit.RING_SPAN_M / 8.0, MapFit.markOpen(spot, 61, shown, sliver, shownFocus, 0.0)!!.gsd, 1e-6, "no least")
+        assertNull(MapFit.markOpen(spot, 61, shown, sliver, shownFocus, 0.0, least = 90f))
+        assertNull(MapFit.markOpen(spot, null, shown, sliver, shownFocus, 0.0, least = 90f))
+        val exact = MapArea(34f, 293f, 1046f, 2124f) // 90 px of room
+        assertEquals(MapFit.RING_SPAN_M / 90.0, MapFit.markOpen(spot, 61, shown, exact, shownFocus, 0.0, least = 90f)!!.gsd, 1e-6)
+        assertNull(MapFit.markOpen(spot, 61, shown, MapArea(34f, 292f, 1046f, 2124f), shownFocus, 0.0, least = 90f))
+    }
+
+    @Test
+    fun `a band left beside or below a popup that is not the whole map is no room`() {
+        // A popup on a phone's side a little shorter than the map's open part leaves a band under it, 18 px tall.
+        val side = MapArea(135f, 203f, 2205f, 1058f)
+        val popup = MapArea(45f, 0f, 2295f, 1040f)
+        val focus = Px(1170f, 540f)
+        assertNull(MapFit.markOpen(spot, 61, side, popup, focus, 0.0, least = 90f))
+        assertEquals(MapFit.RING_SPAN_M / 18.0, MapFit.markOpen(spot, 61, side, popup, focus, 0.0)!!.gsd, 1e-6, "no least")
+        // The same beside it: 20 px of map right of a card that covers the rest, over the map's whole height.
+        val tall = MapArea(135f, 203f, 925f, 981f)
+        assertNull(MapFit.markOpen(spot, 61, shown, tall, shownFocus, 0.0, least = 90f))
+    }
+
+    @Test
+    fun `a room that is big enough is used whatever the least`() {
+        assertEquals(markOpen(61), MapFit.markOpen(spot, 61, shown, low, shownFocus, 0.0, least = 90f))
+        assertEquals(markOpen(null), MapFit.markOpen(spot, null, shown, low, shownFocus, 0.0, least = 90f))
+    }
+
+    @Test
+    fun `a popup off the map leaves the whole map to the point`() {
+        val camera = MapFit.markOpen(spot, 61, shown, null, shownFocus, 0.0)!!
+        assertEquals(MapFit.RING_SPAN_M / shown.height, camera.gsd, 1e-6)
+        assertAt(Px(540f, 592f), landed(camera, spot, shownFocus))
+    }
 }

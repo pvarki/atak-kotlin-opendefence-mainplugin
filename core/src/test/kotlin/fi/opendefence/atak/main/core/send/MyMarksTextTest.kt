@@ -49,6 +49,20 @@ class MyMarksTextTest {
         )
     }
 
+    @Test
+    fun `a send taken as in its feed without a notice reads back the same`() {
+        val sent = MyMarks()
+        sent.place("odmain-1", null, MarkKind.POINT, Identity.HOSTILE, t0)
+        sent.sending("odmain-1", obs, t0)
+        sent.sentWithoutNotice("odmain-1", obs)
+        val text = MyMarksText.format(sent)
+        assertEquals(line(5 to "F", 6 to obs.contactUid, 7 to "OBS"), text)
+        val back = MyMarksText.parse(text)
+        assertEquals(0, back.skipped)
+        assertEquals(SendState.InFeed(obs, null), back.value["odmain-1"]!!.state)
+        assertEquals(sent.all, back.value.all)
+    }
+
     // A line for a mark only here, with the fields at the given indexes changed.
     private fun line(vararg changes: Pair<Int, String>): String {
         val fields = mutableListOf("odmain-1", "", "p", "h", "$t0", "L", "", "", "", "", "", "", "", "", "")

@@ -147,14 +147,14 @@ repos:
         entry: "Sources are .kt only: .java files escape the kotlin-forbidden-apis fence"
         files: '\.java$'
       # Plugin code runs inside ATAK's process. Early feedback on the usual spellings of process execution, dynamic
-      # code, reflection (Kotlin property forms too), custom trust, socket and cache hooks, deserialization and HTML
-      # rendering; scanClasses is the hard stop.
+      # code, native code, reflection (Kotlin property forms too), custom trust, HTML rendering, process-wide hooks,
+      # deserialization and heap dumps; scanClasses is the hard stop.
       # Apache's org.apache.http.client.methods package, which TakServerCalls needs, is not reflection.
       - id: kotlin-forbidden-apis
         name: Kotlin uses no forbidden APIs
         language: pygrep
         stages: [pre-commit]
-        entry: 'ProcessBuilder|ProcessHandle|\bRuntime\b|System\.load|\w*ClassLoader\b|loadClass|Class(\.|::)forName|ServiceLoader|MethodHandles|\bget(Declared)?(Method|Field|Constructor)s?\b|setAccessible|java\.lang\.reflect|kotlin\.reflect|X509(Extended)?TrustManager|(?i:hostnameVerifier)|SSLContext\.getDefault|SSLSocketFactory\.getDefault|SSLCertificateSocketFactory|AndroidCAStore|WebView|Html\.fromHtml|defineClass|\bUnsafe\b|(?<!org\.apache\.http\.client)\.(declared(Methods|Fields|Constructors)|methods|fields|constructors)\b|\b(isAccessible|trySetAccessible)\b|setSocketImplFactory|setSocketFactory|setDatagramSocketImplFactory|ResponseCache|HttpResponseCache|setContentHandlerFactory|ObjectInputStream|getSerializable(Extra)?'
+        entry: 'ProcessBuilder|ProcessHandle|\bRuntime\b|android\.system\.(Os\b|\*)|\blibcore\.|System\.load|createPackageContext|android\.renderscript|\w*ClassLoader\b|loadClass|Class(\.|::)forName|ServiceLoader|MethodHandles|\bget(Declared)?(Method|Field|Constructor)s?\b|setAccessible|java\.lang\.reflect|kotlin\.reflect|X509(Extended)?TrustManager|(?i:hostnameVerifier)|SSLContext\.getDefault|SSLSocketFactory\.getDefault|SSLCertificateSocketFactory|AndroidCAStore|WebView|Html\.fromHtml|defineClass|\bUnsafe\b|(?<!org\.apache\.http\.client)\.(declared(Methods|Fields|Constructors)|methods|fields|constructors)\b|\b(isAccessible|trySetAccessible)\b|setSocketImplFactory|setSocketFactory|setDatagramSocketImplFactory|ResponseCache|HttpResponseCache|setContentHandlerFactory|ObjectInputStream|getSerializable(Extra)?|readSerializable|readSparseArray|dumpHprofData|startPipeline|PGSCMediaInit|System\.(getProperties|clearProperty)|Security\.getProviders?\b|\.createView\(|bindProcessToNetwork|setProcessDefaultNetwork'
         files: '\.kt$'
         exclude: "^core/src/probe/" # the scanner's probes, which must stay forbidden
       # Advisory, for review: the one class allowed ATAK's TAK client keeps to its one `execute(request)`, https, no

@@ -4,6 +4,7 @@ import android.app.Dialog
 import android.graphics.Color
 import android.text.InputFilter
 import android.view.View
+import android.view.ViewTreeObserver
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.widget.LinearLayout
@@ -16,6 +17,9 @@ import com.atakmap.coremap.maps.coords.GeoPoint
 import com.atakmap.coremap.maps.time.CoordinatedTime
 import fi.opendefence.atak.main.R
 import fi.opendefence.atak.main.core.handoff.MarkOpenState
+import fi.opendefence.atak.main.core.inbox.MapArea
+import fi.opendefence.atak.main.core.inbox.MapFit
+import fi.opendefence.atak.main.core.inbox.Point
 import fi.opendefence.atak.main.core.item.Activity
 import fi.opendefence.atak.main.core.item.MarkDraft
 import fi.opendefence.atak.main.core.item.MarkUnit
@@ -47,7 +51,9 @@ import java.util.Locale
  * Cancel, MGRS and Place. Only what fits the symbol is shown. It opens on Unknown, on the type placed last there, if
  * there is one. Place goes to draw mode, or straight onto a typed MGRS. [editing] opens it on a mark of mine instead,
  * with Save. [ask] opens it for a family plugin's `P.MARK_OPEN` instead: on the Enemy side, the plugin's line under the
- * header and its point as the typed MGRS, so Place puts the mark straight there; [Asked.done] hears the end once.
+ * header and its point as the typed MGRS, so Place puts the mark straight there; [Asked.done] hears the end once. Upright,
+ * that popup sits at the bottom of the screen, and once it is laid out the map moves once, so the point and the circle
+ * of its error radius show above it; where the popup leaves no room, the map stays as it is.
  */
 internal class MarkerPopup(
     private val tool: MarkerTool,
@@ -68,6 +74,7 @@ internal class MarkerPopup(
     private val engine = tool.engine
     private val look = engine.look
     private val labels = MarkerLabels(context)
+    private val fly = MapFly(look)
 
     private var dialog: Dialog? = null
 
@@ -200,6 +207,7 @@ internal class MarkerPopup(
                 wideDp = WIDE_DP,
                 top = renderer.top,
                 onTurn = { render() },
+                low = ask != null, // a plugin's point stays in view above it
                 mayCancel = ::mayLeave,
                 onClose = {
                     gone = true
@@ -207,6 +215,40 @@ internal class MarkerPopup(
                 },
             )
         render() // once the sheet is there, so it sets the title, or takes it away
+        ask?.let(::showPoint)
+    }
+
+    // Once the popup is laid out, the map moves, once, so the asked point and the circle of its error radius fill the
+    // map above it ([MapFit.markOpen]); none where the popup leaves no room, and the map stays: in its wide form, centred
+    // over the map, and where only a sliver of map is left. The view is not put back: ODMain draws no circle, the
+    // plugin draws its own.
+    private fun showPoint(asked: Asked) {
+        val sheet = dialog ?: return
+        val decor = sheet.window?.decorView ?: return
+        decor.viewTreeObserver.addOnGlobalLayoutListener(
+            object : ViewTreeObserver.OnGlobalLayoutListener {
+                override fun onGlobalLayout() {
+                    decor.viewTreeObserver.removeOnGlobalLayoutListener(this)
+                    if (!gone) flyToPoint(sheet, asked)
+                }
+            },
+        )
+    }
+
+    private fun flyToPoint(
+        sheet: Dialog,
+        asked: Asked,
+    ) {
+        if (look.wide(WIDTH_DP, WIDE_DP)) return // the wide popup is centred over the map: the map stays as it is
+        val map = MapView.getMapView() ?: return
+        val room = fly.room(map) ?: return
+        val area = look.area(sheet) ?: return
+        val origin = IntArray(2).also(map::getLocationOnScreen)
+        val card = MapArea(area.left - origin[0], area.top - origin[1], area.right - origin[0], area.bottom - origin[1])
+        val error = asked.at.ce
+        val ce = if (error.isFinite()) error.toInt() else null
+        val at = Point(asked.at.latitude, asked.at.longitude)
+        fly.go(map, MapFit.markOpen(at, ce, room.open, card, room.focus, room.rotation, room.least))
     }
 
     fun dismiss() {
@@ -262,7 +304,8 @@ internal class MarkerPopup(
     private fun title(): String? = editing?.header
 
     // [keepTop] keeps the sheet's top where it is, so the slider just tapped stays under the finger; anything else
-    // centres it again, as the phone turning does.
+    // centres it again, as the phone turning does. A popup a plugin opens at a point rests on the bottom edge: a side
+    // change that adds a row lifts its top by the row, and the map is not fitted again.
     private fun render(keepTop: Boolean = false) {
         val wide = look.wide(WIDTH_DP, WIDE_DP)
         dialog?.let {

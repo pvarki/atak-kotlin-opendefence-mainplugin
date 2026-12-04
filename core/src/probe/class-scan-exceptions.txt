@@ -1,4 +1,21 @@
-# Exceptions for scanProbes only: ExemptedProbe must pass, and every other probe must still be refused.
+# Exceptions for scanProbes only, applied before expected.txt is checked: ExemptedProbe passes, and every other probe
+# keeps the refusals that expected.txt lists once its lifted rule is gone: its own pinned method rule (RuntimeExecProbe
+# also the pinned class java/lang/Process, which no exception lifts), or the rule that sat beside the one lifted.
 
 ## The scanner's own check of exceptions; SetPropertyProbe makes the same call and stays refused
 allow fi/opendefence/atak/main/probe/ExemptedProbe method java/lang/System setProperty
+
+## The class rules on Runtime and ProcessBuilder, lifted so each probe keeps its pinned method rule (RuntimeExecProbe also the pinned class Process)
+allow fi/opendefence/atak/main/probe/RuntimeLoadProbe class java/lang/Runtime
+allow fi/opendefence/atak/main/probe/RuntimeLoadLibraryProbe class java/lang/Runtime
+allow fi/opendefence/atak/main/probe/RuntimeExecProbe class java/lang/Runtime
+allow fi/opendefence/atak/main/probe/StartPipelineProbe class java/lang/ProcessBuilder
+
+## MediaProcessor's class rule, lifted so that each probe's own pinned method rule is its only refusal
+allow fi/opendefence/atak/main/probe/MediaInitProbe class com/partech/pgscmedia/MediaProcessor
+allow fi/opendefence/atak/main/probe/MediaInit2Probe class com/partech/pgscmedia/MediaProcessor
+
+## Each probe breaks two rules at once and has one lifted; the other (the pinned class ClassLoader, or a second subtype rule) still refuses
+allow fi/opendefence/atak/main/probe/ClassLineageProbe class com/atakmap/comms/app/TrustStore
+allow fi/opendefence/atak/main/probe/PackageLineageProbe package android/webkit/
+allow fi/opendefence/atak/main/probe/BothListenersProbe subtype com/atakmap/comms/CotServiceRemote$ConnectionListener

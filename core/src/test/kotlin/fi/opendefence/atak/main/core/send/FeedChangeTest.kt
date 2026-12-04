@@ -183,6 +183,49 @@ class FeedChangeTest {
         assertNull(FeedChanges.parse(good.copy(children = listOf(mission.copy(children = listOf(longChange))))))
     }
 
+    // The notice the debug test feed sends (`TestFeeds` in civDebug), built as it writes it: no guid or timestamp.
+    private fun testFeedNotice(
+        device: String,
+        n: Int,
+    ) = Element(
+        "detail",
+        children =
+            listOf(
+                Element(
+                    "mission",
+                    mapOf("type" to "CHANGE", "tool" to "public", "name" to "FIRES", "authorUid" to device),
+                    children =
+                        listOf(
+                            Element(
+                                "MissionChanges",
+                                children =
+                                    List(n) {
+                                        Element(
+                                            "MissionChange",
+                                            children =
+                                                listOf(
+                                                    Element("type", text = "ADD_CONTENT"),
+                                                    Element("contentUid", text = "odmain-$it"),
+                                                    Element("creatorUid", text = device),
+                                                    Element("missionName", text = "FIRES"),
+                                                    Element("details", mapOf("type" to "a-h-G-U-C-A", "callsign" to "T-72-$it")),
+                                                ),
+                                        )
+                                    },
+                            ),
+                        ),
+                ),
+            ),
+    )
+
+    @Test
+    fun `the debug test feed's notice is read as TAK Server's, 50 changes to a notice`() {
+        val device = "ANDROID-0a1b2c3d4e5f"
+        val changes = List(50) { ContentChange(ContentKind.ADDED, "odmain-$it", device, "a-h-G-U-C-A", "T-72-$it") }
+        assertEquals(FeedChange("FIRES", device, changes), FeedChanges.parse(testFeedNotice(device, 50)))
+        assertNull(FeedChanges.parse(testFeedNotice(device, 51)), "the 51st goes in the next notice")
+    }
+
     @Test
     fun `at most 50 notices a second are read`() {
         val gate = NoticeGate()

@@ -32,11 +32,16 @@ What ODMain does, and what is planned. The [Overview](00-overview.md#words-used-
   handle and ATAK's "Network Signal Derived" line. On a phone on its side, where the map is short, it never covers them
   or ATAK's zoom buttons either: it has one row while a pane is open or where the Inbox would reach the zoom buttons. It
   hides while a sheet, draw mode, the pen or the firing-area editor is up.
-- **Popup:** no title while placing. The side slider sits in the header beside ✕, as tall as ✕ so each frame fits
-  over its word, each word on one line, smaller where it is too long. Cancel, MGRS and Place sit at the bottom; a line
-  or an area is drawn, so it has no MGRS. A side change keeps the popup's top where it is, so the slider stays under
-  the finger. In Edit, the header says where the mark stands, such as Edit, not sent. A contact's slider sits
-  under it.
+- **Popup:** no title while placing. The side slider sits in the header beside ✕, as tall as ✕ so each frame fits over
+  its word, each word on one line, smaller where it is too long. Cancel, MGRS and Place sit at the bottom; a line or an
+  area is drawn, so it has no MGRS. A side change keeps the popup's top where it is, so the slider stays under the
+  finger, as far as the popup can grow downward. In Edit, the header says where the mark stands, such as Edit, not sent.
+  A contact's slider sits under it. A popup a plugin opens at a point (`P.MARK_OPEN`) sits at the bottom of the screen
+  upright, and ODMain moves the map once so the point, with the circle of its `ce` round it, fills the map above the
+  popup, at least 150 m across, or 600 m across without `ce`. Where the popup leaves the map no room, in its wide form
+  on a phone's side or with less than 32 dp of map left, the map stays as it is. Resting on the bottom edge, that popup
+  cannot grow downward: a side change that adds a row lifts its top by the row, the slider moves with it, and the popup
+  can cover the point. ODMain draws no circle, the plugin does.
 - **Phone on its side:** the popup keeps every control at full size, in two columns. The header row holds the side
   slider in its left half and Cancel, MGRS and Place in its right half, MGRS again only for a point.
 - **Symbol details:** the size, an echelon or, on equipment and aircraft, a count; modifiers such as armoured or
@@ -200,7 +205,6 @@ What ODMain does, and what is planned. The [Overview](00-overview.md#words-used-
 
 - **Unit from Deploy App:** Deploy App sets each user's unit.
 - **Toolbar per role:** each role gets its own toolbar from Deploy App.
-- **Drone video** on the map.
 
 ## Known limitations
 
@@ -208,5 +212,6 @@ What ODMain does, and what is planned. The [Overview](00-overview.md#words-used-
 
 ## Not in ODMain
 
-A feature that needs its own backend is its own plugin: chat and calls are in ODMatrix, voice is in ODVoice, and
-sensors belong in a plugin of their own. Each can plug into ODMain through the [in-ATAK API](03-api-reference.md).
+A feature that needs its own backend is its own plugin: chat and calls are in ODMatrix, voice is in ODVoice, drone
+video is in UAVOps, which plays it in ATAK's own player, and sensors belong in a plugin of their own. Each can plug
+into ODMain through the [in-ATAK API](03-api-reference.md).

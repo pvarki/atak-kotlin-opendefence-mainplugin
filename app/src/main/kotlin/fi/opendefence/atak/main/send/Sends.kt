@@ -135,8 +135,10 @@ internal class Sends(
     /**
      * Hands my marks [uids] still on this map to Data Sync for [feed], if Data Sync still lists it as writable: those
      * never in a feed with one SEND_TO_MISSION, a set as one; an ORBAT unit moved here while in [feed] is re-published
-     * there by persist. Each waits for TAK's notice. How many went; the field timings hear those that went [via]. The
-     * feed becomes the usual one for their identity unless [remember] is off: a request for fires is no choice of a feed.
+     * there by persist. Each waits for TAK's notice, but those the debug builds' test feed took while a TAK server is
+     * connected, which no notice ever confirms: they are in the feed, unconfirmed; offline they wait like the rest. How
+     * many went; the field timings hear those that went [via]. The feed becomes the usual one for their identity unless
+     * [remember] is off: a request for fires is no choice of a feed.
      */
     fun toFeed(
         uids: List<String>,
@@ -148,10 +150,11 @@ internal class Sends(
         val marks = uids.mapNotNull { mine[it] }.filter { engine.find(it.uid) != null }
         val update = marks.filter { it.state is SendState.Changed && it.feed == feed }
         val fresh = marks.filter { it !in update && it.canSendTo(feed) }
-        DataSyncFeeds.send(feed, fresh.map { it.uid })
+        val noNotice = DataSyncFeeds.send(feed, fresh.map { it.uid })
         update.forEach { engine.republish(it.uid) }
         val now = System.currentTimeMillis()
         val sent = (fresh + update).filter { mark -> mine.change { it.sending(mark.uid, feed, now, if (mark in fresh) fresh.size else 1) } }
+        if (noNotice && connected()) sent.filter { it in fresh }.forEach { mark -> mine.change { it.sentWithoutNotice(mark.uid, feed) } }
         val target = Target.of(TargetKind.FEED, feed.name)
         if (remember && target != null) sent.firstOrNull()?.let { used(it.identity, Used(target, feed.contactUid)) }
         if (sent.isNotEmpty()) log.info("sent ${sent.size} marks to a feed")

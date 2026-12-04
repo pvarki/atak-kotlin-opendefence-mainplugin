@@ -2,17 +2,13 @@ package com.atakmap.app.preferences.json
 
 import java.io.File
 
-// A stand-in for ATAK's JSONPreferenceControl, under main.jar's name, which holds ATAK's TAKServerSerializer: save
-// writes the stored TAK server passwords to a file the caller names. Refused by its class rule, as is the probe below,
-// which exports them without naming the serializer.
-object JSONPreferenceControl {
+// A stand-in for ATAK's JSONPreferenceControl, under its name, which holds ATAK's TAKServerSerializer: save writes every
+// serializer, the stored TAK server passwords among them, to a file the caller names, and getSerializers hands them out
+// under their interface type. It declares the members and calls nothing: its own name is what the class rule refuses.
+class JSONPreferenceControl {
     fun getInstance(): JSONPreferenceControl = this
 
     fun getSerializers(): List<Any> = emptyList()
 
-    fun save(file: File): Boolean = file.path.isEmpty()
-}
-
-object PreferenceExportProbe {
-    fun probe(file: File) = JSONPreferenceControl.getInstance().save(file)
+    fun save(file: File): Boolean = file.path.isNotEmpty()
 }

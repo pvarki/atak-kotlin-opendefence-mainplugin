@@ -55,16 +55,19 @@ internal object DataSyncFeeds {
     /**
      * Hands the items [uids], my marks or someone else's item, already on this map, to Data Sync for [feed], exactly as
      * ATAK's contact list does: Data Sync picks the server, sends large content as a package, queues while offline and
-     * tracks each item. Quiet: no Data Sync dialog.
+     * tracks each item. Quiet: no Data Sync dialog. True when the debug builds' [TestFeeds] took the items, which no
+     * change notice ever confirms; false when Data Sync has them, or [uids] is empty.
      */
     fun send(
         feed: Feed,
         uids: List<String>,
-    ) {
-        if (uids.isEmpty() || TestFeeds.send(feed, uids)) return
+    ): Boolean {
+        if (uids.isEmpty()) return false
+        if (TestFeeds.send(feed, uids)) return true
         val intent = Intent(SEND_TO_MISSION).putExtra(CONTACT, feed.contactUid).putExtra(QUIET, true)
         if (uids.size == 1) intent.putExtra(TARGET, uids[0]) else intent.putExtra(TARGETS, uids.toTypedArray())
         AtakBroadcast.getInstance().sendBroadcast(intent)
+        return false
     }
 
     /** Opens Data Sync's own list of feeds, where the user subscribes. */

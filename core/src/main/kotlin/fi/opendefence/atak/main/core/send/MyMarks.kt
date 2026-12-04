@@ -82,6 +82,16 @@ class MyMarks(
         }
 
     /**
+     * The send of [uid] to [feed] went through the debug builds' test feed, whose change notice goes to the other phones
+     * and never back to this one: a mark sending to [feed] is in it, unconfirmed. False, and nothing changed, for any
+     * other mark.
+     */
+    fun sentWithoutNotice(
+        uid: String,
+        feed: Feed,
+    ): Boolean = move(uid) { m -> (m.state as? SendState.Sending)?.takeIf { it.feed == feed }?.let { SendState.InFeed(feed, null) } }
+
+    /**
      * [uid] went to the phones [uids] holding [roles], online at [at]; false when it may not, or when every phone it went
      * to would pass [Roles.MAX_RECIPIENTS], so a later Undo still reaches each.
      */

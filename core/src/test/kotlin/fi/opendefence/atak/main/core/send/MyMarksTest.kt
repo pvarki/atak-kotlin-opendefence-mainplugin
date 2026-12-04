@@ -49,6 +49,39 @@ class MyMarksTest {
     }
 
     @Test
+    fun `a send on a path with no notice is in its feed unconfirmed, and no tick times it out`() {
+        place()
+        marks.sending("odmain-1", obs, t0)
+        assertTrue(marks.sentWithoutNotice("odmain-1", obs))
+        assertEquals(SendState.InFeed(obs, null), state())
+        assertFalse(marks["odmain-1"]!!.labelled)
+        assertEquals(LabelStatus.InFeed("OBS"), marks["odmain-1"]!!.labelStatus)
+        assertEquals(emptyList(), marks.tick(t0 + MyMarks.TIMEOUT_MS + 1, online = true))
+        assertEquals(emptyList(), marks.tick(t0 + MyMarks.SET_TIMEOUT_MS + 1, online = false))
+        assertEquals(SendState.InFeed(obs, null), state())
+        assertFalse(marks.sentWithoutNotice("odmain-1", obs), "it is no longer sending")
+        assertTrue(marks.confirmAdded("odmain-1", server, "OBS", t0 + 9), "a notice that does come still confirms")
+        assertEquals(SendState.InFeed(obs, t0 + 9), state())
+    }
+
+    @Test
+    fun `only a mark sending to that feed is taken as sent without a notice`() {
+        place("odmain-1")
+        assertFalse(marks.sentWithoutNotice("nobody", obs), "unknown")
+        assertFalse(marks.sentWithoutNotice("odmain-1", obs), "only here")
+        assertEquals(SendState.Local, state())
+        marks.sending("odmain-1", obs, t0)
+        assertFalse(marks.sentWithoutNotice("odmain-1", recon), "another feed")
+        assertEquals(SendState.Sending(obs, t0), state())
+        place("odmain-2")
+        marks.sending("odmain-2", obs, t0)
+        marks.confirmAdded("odmain-2", server, "OBS", t0)
+        marks.removing("odmain-2", t0 + 1)
+        assertFalse(marks.sentWithoutNotice("odmain-2", obs), "removing")
+        assertEquals(SendState.Removing(obs, t0 + 1), state("odmain-2"))
+    }
+
+    @Test
     fun `no notice in time is not confirmed, offline it is queued, and Try again sends once more`() {
         place()
         marks.sending("odmain-1", obs, t0)

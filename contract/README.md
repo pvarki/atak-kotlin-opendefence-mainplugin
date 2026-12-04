@@ -15,6 +15,10 @@ Every item is an ordinary CoT event that plain ATAK, WinTAK and iTAK draw correc
 - the CoT `type` is the MIL-STD-2525C-derived type ATAK itself maps the symbol to, e.g. `a-h-G-U-C-I`;
 - points carry the APP-6D (MIL-STD-2525D) code in `<__milicon id='…'/>`, all but a cover point (below); lines and
   areas in `<__milsym id='…'/>`, with `<unitmodifier code='T'>…</unitmodifier>` children for names and designations;
+- a point's `<point>` carries `hae`, metres above the WGS 84 ellipsoid, where ATAK's terrain or the family plugin that
+  asked for the mark (`IN-ATAK.md`, `P.MARK_OPEN`) gave its height, and `ce`, the radius in metres of the circle that
+  holds the true spot 9 times in 10, only where the point has one: from such a plugin, or set in ATAK's own details.
+  One that is not known is `9999999.0`, as ATAK writes it;
 - ODMain's own fields go in one `<__odmain …/>` detail. A client that does not know it loses nothing it could draw;
 - the name is the user's, or the type's, with no stamp; `<remarks>` starts with the placing date-time group (DTG)
   `DDHHMMMONYY` (local time, e.g. `181423OCT26`) on a line of its own, then the user's description, if any, on the

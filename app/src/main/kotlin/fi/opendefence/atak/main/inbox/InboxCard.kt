@@ -20,7 +20,6 @@ import com.atakmap.coremap.maps.coords.GeoPoint
 import com.atakmap.map.CameraController
 import fi.opendefence.atak.main.R
 import fi.opendefence.atak.main.config.Settings
-import fi.opendefence.atak.main.core.bar.BarLayout
 import fi.opendefence.atak.main.core.inbox.CardDescription
 import fi.opendefence.atak.main.core.inbox.FeedState
 import fi.opendefence.atak.main.core.inbox.ItemCard
@@ -30,7 +29,6 @@ import fi.opendefence.atak.main.core.inbox.MineKind
 import fi.opendefence.atak.main.core.inbox.MineNotice
 import fi.opendefence.atak.main.core.inbox.Notice
 import fi.opendefence.atak.main.core.inbox.Point
-import fi.opendefence.atak.main.core.inbox.Px
 import fi.opendefence.atak.main.core.inbox.ReceivedRow
 import fi.opendefence.atak.main.core.inbox.Report
 import fi.opendefence.atak.main.core.inbox.Standing
@@ -41,6 +39,7 @@ import fi.opendefence.atak.main.core.relevance.LabelStatus
 import fi.opendefence.atak.main.handoff.Handoffs
 import fi.opendefence.atak.main.marker.Look
 import fi.opendefence.atak.main.marker.MapDock
+import fi.opendefence.atak.main.marker.MapFly
 import fi.opendefence.atak.main.marker.MarkerEngine
 import fi.opendefence.atak.main.send.DataSyncFeeds
 import com.atakmap.android.maps.Shape as MapShape
@@ -84,6 +83,7 @@ internal class InboxCard(
 ) {
     private val look = engine.look
     private val dock = engine.dock
+    private val fly = MapFly(look)
     private var key: String? = null
     private var from: FeedState? = null // the timeline the card was opened from
     private var view: Parts? = null
@@ -387,16 +387,9 @@ internal class InboxCard(
         marks: List<Point>,
     ) {
         val map = MapView.getMapView() ?: return
-        if (map.width <= 0 || map.height <= 0) return
-        val side = look.dp(SIDE_DP).toFloat()
-        val open = MapArea(side, look.dp(BarLayout.TOOLBAR_DP).toFloat(), map.width - side, map.height - look.dp(EDGE_DP).toFloat())
+        val room = fly.room(map) ?: return
         val card = view?.card?.takeIf { it.isAttachedToWindow && it.height > 0 }?.let { area(it, map) }
-        val centre = map.forward(map.centerPoint.get())
-        val inside = centre != null && centre.x in 0f..map.width.toFloat() && centre.y in 0f..map.height.toFloat()
-        val focus = if (inside) Px(centre.x, centre.y) else Px(map.width / 2f, map.height / 2f)
-        val camera = MapFit.camera(points, open, card, focus, map.mapRotation, look.dp(MARK_DP).toFloat(), marks) ?: return
-        CameraController.Programmatic.panTo(map.renderer3, geo(camera.centre), false)
-        CameraController.Programmatic.zoomTo(map.renderer3, camera.gsd, false) // its gsd, not a map scale
+        fly.go(map, MapFit.camera(points, room.open, card, room.focus, room.rotation, room.clear, marks))
     }
 
     // Where [v] is on the [map], in pixels from the map's top-left corner.
@@ -719,9 +712,6 @@ internal class InboxCard(
         const val GUARD_MS = 500L
         const val ICON_DP = 32
         const val SPOT_DP = 24 // the symbol in the spot's ring
-        const val SIDE_DP = 48 // ATAK's buttons at the map's left edge, and as much on the right
-        const val EDGE_DP = 8
-        const val MARK_DP = 40 // a marker and its label, mine too: what a fly keeps clear of the card and edges
         const val CLOSE_DP = 44 // the ✕, which the row's words keep clear of
         const val CHIPS = 3
         const val TITLE_LINES = 2 // its whole name, as long as it is

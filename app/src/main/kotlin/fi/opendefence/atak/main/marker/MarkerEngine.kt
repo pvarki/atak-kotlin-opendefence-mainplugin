@@ -670,7 +670,9 @@ internal class MarkerEngine(
             start = now
             stale = CoordinatedTime(staleAt(placed ?: now.milliseconds, cotType(mark.symbol), staleHours()))
             val hae = at.altitude.takeIf { it.isFinite() } ?: CotPoint.UNKNOWN
-            setPoint(CotPoint(at.latitude, at.longitude, hae, CotPoint.UNKNOWN, CotPoint.UNKNOWN))
+            // The point's own error radius: a plugin's (`P.MARK_OPEN`) or one set in ATAK's details. A drawn or typed spot has none.
+            val ce = at.ce.takeIf { it.isFinite() } ?: CotPoint.UNKNOWN
+            setPoint(CotPoint(at.latitude, at.longitude, hae, ce, CotPoint.UNKNOWN))
             setDetail(detail)
         }
     }
