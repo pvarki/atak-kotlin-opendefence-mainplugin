@@ -286,6 +286,83 @@ class BarLayoutTest {
         assertEquals(16 + 58 + 6, place(384, listOf(roomy, markers), true, handle = handle).bottom)
     }
 
+    // Whether two boxes share any area: boxes that only touch do not.
+    private fun overlap(
+        a: Box,
+        b: Box,
+    ) = a.left < b.right && b.left < a.right && a.bottom < b.top && b.bottom < a.top
+
+    @Test
+    fun `above the handle, the bar starts beside the zoom buttons where its one row, at the height it ends at, reaches them`() {
+        // Two rows would sit under the zoom buttons' 110, so their start was left at 0: but the handle forces one row, and
+        // the self box lifts it to 80, where it does reach them.
+        val zoomBox = Box(0, 110, 48, 210)
+        val place = place(384, listOf(two, one, markers), true, handle = handle, beside = zoomBox)
+        assertTrue(place.oneRow)
+        assertEquals(16 + 58 + 6, place.bottom, "above the self box, which ATAK lifts by half the handle")
+        assertEquals(48 + 6, place.left, "right of the zoom buttons, a gap from them")
+        assertEquals(listOf(48, 48, 48, 48, 58), place.widths, "the Inbox first, no name smaller")
+        val row = Box(place.left, place.bottom, place.left + place.width, place.bottom + 53)
+        assertFalse(overlap(row, zoomBox), "the row starts where the zoom buttons end")
+        assertFalse(overlap(row, handle), "the row is above the handle")
+        assertTrue(place.bottom >= handle.top, "the row is at or above the handle's top")
+    }
+
+    @Test
+    fun `a start the row no longer needs at the height it ends at is dropped`() {
+        // The zoom buttons end at 30, over the row at the map's bottom edge, but under the row lifted to the handle's 33.
+        val low = Box(0, 10, 48, 30)
+        val place = place(384, listOf(one, markers), false, handle = handle, beside = low)
+        assertTrue(place.oneRow)
+        assertEquals(33, place.bottom, "just above the handle")
+        assertEquals(0, place.left, "flush at the map's edge: the row clears the zoom buttons")
+    }
+
+    @Test
+    fun `on the phone upright with a pane's handle, in px as measured, the one row starts past the zoom buttons it would reach`() {
+        // The phone profile, 2.8125 px to the dp, upright: 1080 px of map, ATAK's handle 427 to 652 px from its left edge,
+        // 93 px tall. The Inbox, then Chat, Drones and Markers, the family plugins' buttons as wide as Echo above; the row
+        // is 150 tall. The zoom buttons as measured on the short map above.
+        val markers = BarGroup(listOf(159), listOf(159))
+        val family = BarGroup(listOf(135), listOf(124))
+        val parts =
+            BarParts(BarGroup(listOf(124), listOf(124)), BarGroup(listOf(135), listOf(124)), listOf(family, family, markers), 150, 134)
+        val handle = Box(left = 427, bottom = 0, right = 652, top = 93)
+        val zoom = Box(26, 77, 105, 276)
+
+        fun place(
+            selfBoxInCorner: Boolean,
+            beside: Box,
+        ): BarPlace {
+            val across = BarLayout.card(1080, 2.8125f)
+            return BarLayout.place(1080, parts, across, selfBoxInCorner, handle = handle, density = 2.8125f, beside = beside)
+        }
+
+        // The self box is off the map, in ATAK's `bottom_bar`: the row sits just above the handle.
+        val bar = place(false, zoom)
+        assertTrue(bar.oneRow)
+        assertEquals(listOf(135, 135, 135, 159), bar.widths)
+        assertEquals(93, bar.bottom, "just above the handle")
+        assertEquals(105 + 16, bar.left, "the zoom buttons reach 77 to 276 px, over the row's 93 to 243: it starts past them, 6 dp")
+        assertFalse(overlap(Box(bar.left, bar.bottom, bar.left + bar.width, bar.bottom + 150), zoom))
+        // Where the zoom buttons begin above the row, it stays flush at the map's edge.
+        val clear = place(false, zoom.copy(bottom = 299, top = 498))
+        assertEquals(93, clear.bottom)
+        assertEquals(0, clear.left, "the zoom buttons are over the row")
+
+        // The self box in the corner, 150 dp wide and 58 tall, lifted by half the handle's height: the row clears it too.
+        val self = Box(1080 - 421, 46, 1080, 46 + 163)
+        val corner = place(true, zoom)
+        val row = Box(corner.left, corner.bottom, corner.left + corner.width, corner.bottom + 150)
+        assertTrue(corner.oneRow)
+        assertEquals(46 + 163 + 16, corner.bottom, "just above the self box, a gap of 6 dp: 512 px of room beside it is not enough")
+        assertEquals(105 + 16, corner.left, "past the zoom buttons, which still reach the row's 225 to 375 px")
+        assertEquals(listOf(135, 135, 135, 159), corner.widths)
+        assertFalse(overlap(row, handle), "clear of the handle")
+        assertFalse(overlap(row, self), "clear of the self box")
+        assertFalse(overlap(row, zoom), "clear of the zoom buttons")
+    }
+
     @Test
     fun `with no bar, or a map not laid out yet, the cards keep their place`() {
         assertEquals(BarPlace(0, 0, 96), BarLayout.place(411, null, 387, true))
