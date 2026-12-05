@@ -256,6 +256,12 @@ kotlin/Pair.component1
 kotlin/Pair.component2
 kotlin/Pair.getFirst
 kotlin/Pair.getSecond
+kotlin/Triple
+kotlin/Triple.<init>
+kotlin/Triple.component1
+kotlin/Triple.component2
+kotlin/Triple.component3
+kotlin/Triple.getFirst
 kotlin/TuplesKt
 kotlin/TuplesKt.to
 kotlin/Unit
