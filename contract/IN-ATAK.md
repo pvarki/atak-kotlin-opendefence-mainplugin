@@ -257,11 +257,11 @@ the Inbox, above the bottom row's first button. The bottom row starts with at mo
 ODMatrix's Chat and then ODVoice's Voice, ordered by provider id, so the order never depends on which offer came first.
 ODMain's Markers follows. Where two rows cannot sit flush beside ATAK's widgets in the map's bottom-right corner, such
 as its self box (its own-position readout), the bar has one row, the Inbox at its left end, beside them where that row
-fits and else just above them. Upright it keeps clear of nothing else: it stays where it is over an open pane's handle
-and ATAK's location-source line. On its side it keeps clear of those too, and has one row while an ATAK pane is open or
-where the Inbox would reach ATAK's zoom buttons. Each button is an icon with its label under it and an optional red
-badge with a count; a label never gets smaller to fit. A tap on a provider's button only tells the provider, which opens
-its own UI. A provider that answers PING keeps its own ATAK toolbar button as it wishes: the bar is extra.
+fits and else just above them. Upright and on its side it keeps clear of an open ATAK pane's handle, and has one row
+while a pane is open: beside the handle where that row fits and else just above it. Upright it stays where it is over
+ATAK's location-source line. On its side it keeps clear of that line too, and has one row where the Inbox would reach
+ATAK's zoom buttons. Each button is an icon with its label under it and an optional red badge with a count; a label
+never gets smaller to fit. A tap on a provider's button only tells the provider, which opens its own UI. A provider that answers PING keeps its own ATAK toolbar button as it wishes: the bar is extra.
 
 ### `P.BAR_OFFER`, provider to ODMain
 
