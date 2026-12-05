@@ -85,8 +85,9 @@ data class ColumnPlace(
  * Where two rows cannot sit flush beside them it has one row, the Inbox at its left end, beside them where that row
  * fits and else just above them. It has one row too while it is given a pane's handle, and where the Inbox's tile would
  * reach into the zoom buttons it is given above it, as on a map the phone on its side makes short: a tap there would
- * zoom the map. Upright, where a short map would put the rows under the zoom buttons, the bar keeps its shape and starts
- * to their right. The cards keep their centred place, and lift above a row of the bar only when they would overlap it.
+ * zoom the map. Upright, where its rows, or its one row at the height it ends at, would reach the zoom buttons it is
+ * given beside it, it starts to their right. The cards keep their centred place, and lift above a row of the bar only
+ * when they would overlap it.
  *
  * Measured on two screens, 1080 × 2340 at 450 dpi with font scale 1.15, and 1080 × 2400 at 420 dpi:
  * - ATAK's self box in the corner, `bottom_right` (ATAK's default), is 58 dp tall with its 4 lines, and with an MGRS
@@ -132,7 +133,7 @@ object BarLayout {
      * column [column] px wide. [selfBoxInCorner] tells whether ATAK's self box sits in the map's bottom-right corner;
      * [handle] is the handle of an ATAK pane open under the map, [source] ATAK's location-source line and [zoom] its
      * zoom buttons at the map's left edge, their whole touch area, if ATAK shows them; [beside] is the same zoom buttons
-     * upright, where the bar starts to their right if the rows would reach them.
+     * upright, where the bar starts to their right if the rows it ends with would reach them.
      */
     fun place(
         width: Int,
@@ -163,26 +164,36 @@ object BarLayout {
         val gap = px(TILE_GAP_DP)
         val high = parts.row + gap + parts.tile
 
-        // Upright on a short map, the rows reach ATAK's zoom buttons: the bar starts beside them instead.
-        val left =
-            if (beside != null && beside.bottom < high && beside.left < wide.first() + 2 * inset) beside.right + px(CLEAR_DP) else 0
+        // Upright on a short map: where a row [height] px tall at [at] px up, its first button [first] px wide, would reach
+        // ATAK's zoom buttons, the bar starts beside them.
+        fun start(
+            at: Int,
+            height: Int,
+            first: Int,
+        ) = if (beside != null && beside.bottom < at + height && beside.top > at && beside.left < first + 2 * inset) {
+            beside.right + px(CLEAR_DP)
+        } else {
+            0
+        }
 
         // A bar [height] tall over the [buttons] of its bottom row: up past the first thing in its way, until the row
-        // fits beside whatever is still there, a gap from it; how far up, and the buttons' widths there.
+        // fits beside whatever is still there, a gap from it; how far up, the buttons' widths there and where the bar
+        // starts.
         fun fit(
             buttons: List<Int>,
             least: List<Int>,
             height: Int,
-        ): Pair<Int, List<Int>> {
+        ): Triple<Int, List<Int>, Int> {
             fun first(at: Int) = keepClear.filter { it.bottom < at + height && it.top > at }.minByOrNull { it.left }
 
-            fun room(at: Int) = (first(at)?.let { it.left - px(CLEAR_DP) } ?: width) - left - 2 * inset
+            fun room(at: Int) = (first(at)?.let { it.left - px(CLEAR_DP) } ?: width) - start(at, height, buttons.first()) - 2 * inset
 
             fun widths(at: Int) = squeeze(buttons, room(at))?.takeIf { it.zip(least).all { (button, floor) -> button >= floor } }
             val levels = generateSequence(0) { first(it)?.top }
             val bottom = levels.firstOrNull { widths(it) != null } ?: levels.last()
+            val left = start(bottom, height, buttons.first())
             // A map too narrow for it: the bar at the map's width.
-            return bottom to (widths(bottom) ?: squeeze(buttons, width - left - 2 * inset) ?: buttons)
+            return Triple(bottom, widths(bottom) ?: squeeze(buttons, width - left - 2 * inset) ?: buttons, left)
         }
 
         // Two rows where they sit flush, with no pane open and under ATAK's zoom buttons. Else one row.
@@ -190,7 +201,7 @@ object BarLayout {
         val underZoom = zoom != null && zoom.left < wide.first() + 2 * inset && zoom.bottom < high
         val oneRow = handle != null || two.first > 0 || underZoom
         val row = if (oneRow) listOf(parts.inboxInRow) + groups else groups
-        val (bottom, widths) = if (oneRow) fit(row.flatMap { it.buttons }, row.flatMap { it.least }, parts.row) else two
+        val (bottom, widths, left) = if (oneRow) fit(row.flatMap { it.buttons }, row.flatMap { it.least }, parts.row) else two
         val columnWidth = if (oneRow) 0 else widths.first()
         val rise = if (oneRow) 0 else gap
 
