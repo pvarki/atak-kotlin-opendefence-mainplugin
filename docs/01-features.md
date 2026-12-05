@@ -28,11 +28,12 @@ What ODMain does, and what is planned. The [Overview](00-overview.md#words-used-
   name, and no name gets smaller to fit. The bar never covers ATAK's own position readout in the map's bottom-right
   corner: where two rows cannot sit beside it, as upright with Finnish labels and two family plugin buttons on the bar
   (such as ODMatrix's Chat and ODVoice's Voice), it has one row, the Inbox at its left end, beside the readout. A family
-  plugin's button that would leave no room for that upright is refused. It never covers an open pane's handle, which
-  closes the pane: while a pane is open it has one row, beside the handle or just above it. Upright it stays where it is
-  over ATAK's "Network Signal Derived" line. On a phone on its side, where the map is short, it never covers that line
-  or ATAK's zoom buttons either: it has one row where the Inbox would reach the zoom buttons. It hides while a sheet,
-  draw mode, the pen or the firing-area editor is up.
+  plugin's button that would leave no room for that upright is refused. It never covers the handle of an ATAK pane,
+  which hides and reopens the pane: while ATAK shows the handle, the bar has one row, beside the handle or just above
+  it, or above the readout where that is in the way. Upright it stays where it is over ATAK's "Network Signal Derived"
+  line. On a phone on its side, where the map is short, it never covers that line or ATAK's zoom buttons either: it has
+  one row where the Inbox would reach the zoom buttons. It hides while a sheet, draw mode, the pen or the firing-area
+  editor is up.
 - **Popup:** no title while placing. The side slider sits in the header beside ✕, as tall as ✕ so each frame fits over
   its word, each word on one line, smaller where it is too long. Cancel, MGRS and Place sit at the bottom; a line or an
   area is drawn, so it has no MGRS. A side change keeps the popup's top where it is, so the slider stays under the
