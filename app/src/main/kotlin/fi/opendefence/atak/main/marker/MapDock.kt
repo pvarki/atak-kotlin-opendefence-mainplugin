@@ -82,17 +82,22 @@ internal class MapDock(
     // ATAK's location-source line, zoom buttons and left column where the bar and the banner were last placed, to place
     // them again when ATAK shows, moves or hides them.
     private var atak: List<Box?> = emptyList()
+
+    // The handle of a pane open under the map where the bar was last placed, to place it again when it goes: ATAK keeps
+    // the handle while the pane is hidden, so closing the hidden pane takes it away without the map changing size.
+    private var handled: Box? = null
+
     private val source = Found(com.atakmap.app.R.id.gps_source)
     private val zoom = Found(com.atakmap.app.R.id.tak_nav_zoom)
     private val side = Found(com.atakmap.app.R.id.side_layout)
 
-    // After each layout of ATAK's window: the location-source line and the zoom buttons come and go without the map
-    // changing size.
+    // After each layout of ATAK's window: the location-source line, the zoom buttons and a pane's handle come and go
+    // without the map changing size.
     private val watch =
         object : ViewTreeObserver.OnGlobalLayoutListener {
             override fun onGlobalLayout() {
                 val host = look.mapHost() ?: return
-                if ((bar != null || views.keys.any { it.top }) && atak(host) != atak) layer?.post(relay)
+                if ((bar != null || views.keys.any { it.top }) && (atak(host) != atak || handle(host) != handled)) layer?.post(relay)
             }
         }
 
@@ -267,6 +272,7 @@ internal class MapDock(
         val host = look.mapHost()
         val atak = host?.let(::atak).orEmpty()
         this.atak = atak
+        handled = host?.let(::handle)
         val place = layout(atak)
         if (host != null) banner?.let { placeBanner(it, host, atak, place.cards) }
         val spot = host?.let { fitColumn(it, column, place.cards, atak.getOrNull(2)) }
