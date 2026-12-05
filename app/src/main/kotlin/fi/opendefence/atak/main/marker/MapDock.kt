@@ -202,11 +202,12 @@ internal class MapDock(
     // bar's parts and the column as big as they need. It changes nothing on the screen.
     private fun layout(atak: List<Box?>): BarPlace {
         val host = look.mapHost()
-        // Upright the bar keeps clear only of ATAK's widgets in the bottom-right corner, in one row where two cannot
-        // sit beside them, and stays where it is over an open pane's handle and the location-source line in ATAK's
-        // bottom strip. Only on its side, where the map is short, does it keep clear of the handle and the line too,
-        // and keep under the zoom buttons. On its side is the phone's, not the map's: a pane open upright leaves the map
-        // wider than tall. Upright on a short map, where the rows would lie under the zoom buttons, it starts beside them.
+        // Upright and on its side the bar keeps clear of ATAK's widgets in the bottom-right corner and of an open pane's
+        // handle, which closes the pane: in one row, beside the handle where it fits and else just above it. Upright it
+        // stays where it is over the location-source line in ATAK's bottom strip. Only on its side, where the map is
+        // short, does it keep clear of the line too, and keep under the zoom buttons. On its side is the phone's, not the
+        // map's: a pane open upright leaves the map wider than tall. Upright on a short map, where the rows would lie under
+        // the zoom buttons, it starts beside them.
         val screen = MapView.getMapView()?.resources?.configuration
         val turned = screen != null && screen.screenWidthDp > screen.smallestScreenWidthDp
         return BarLayout.place(
@@ -214,7 +215,7 @@ internal class MapDock(
             bar?.parts?.invoke(),
             across(),
             bar?.selfBoxInCorner?.invoke() ?: true,
-            host?.let(::handle)?.takeIf { turned },
+            host?.let(::handle),
             atak.getOrNull(0)?.takeIf { turned },
             atak.getOrNull(1)?.takeIf { turned },
             look.density,

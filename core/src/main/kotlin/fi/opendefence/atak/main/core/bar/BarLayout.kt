@@ -78,9 +78,10 @@ data class ColumnPlace(
  * row. The rest of the bottom stays map. The same, upright or on its side.
  *
  * It covers ATAK's scale bar in the map's bottom-left corner. It never covers ATAK's widgets in the bottom-right corner,
- * nor the other boxes it is given: the handle of an ATAK pane open under the map and ATAK's location-source line, which
- * the caller passes only on its side, as it does the zoom buttons. It keeps a small gap beside them, where its buttons
- * may get narrower, each by the same amount but none so far that its name gets smaller, so a row keeps one text size.
+ * nor the other boxes it is given: the handle of an ATAK pane open under the map, which the caller passes upright and on
+ * its side, and ATAK's location-source line, which it passes only on its side, as it does the zoom buttons. It keeps a
+ * small gap beside them, where its buttons may get narrower, each by the same amount but none so far that its name gets
+ * smaller, so a row keeps one text size.
  * Where two rows cannot sit flush beside them it has one row, the Inbox at its left end, beside them where that row
  * fits and else just above them. It has one row too while it is given a pane's handle, and where the Inbox's tile would
  * reach into the zoom buttons it is given above it, as on a map the phone on its side makes short: a tap there would
