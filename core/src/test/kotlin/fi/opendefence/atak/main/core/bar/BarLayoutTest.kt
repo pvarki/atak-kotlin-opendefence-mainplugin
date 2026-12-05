@@ -345,8 +345,9 @@ class BarLayoutTest {
         assertEquals(93, bar.bottom, "just above the handle")
         assertEquals(105 + 16, bar.left, "the zoom buttons reach 77 to 276 px, over the row's 93 to 243: it starts past them, 6 dp")
         assertFalse(overlap(Box(bar.left, bar.bottom, bar.left + bar.width, bar.bottom + 150), zoom))
-        // Where the zoom buttons begin above the row, it stays flush at the map's edge.
-        val clear = place(false, zoom.copy(bottom = 299, top = 498))
+        // Where the zoom buttons begin above the row's 243 px, though under the 295 px two rows would reach, the one row
+        // stays flush at the map's edge: a start decided for two rows would have pushed it past them.
+        val clear = place(false, zoom.copy(bottom = 260, top = 459))
         assertEquals(93, clear.bottom)
         assertEquals(0, clear.left, "the zoom buttons are over the row")
 
