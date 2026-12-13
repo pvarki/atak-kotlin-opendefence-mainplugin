@@ -5,7 +5,7 @@ Releases, versions and the repository settings. [README.md](README.md#build-and-
 
 ## ATAK lines
 
-ODMain ships one APK per ATAK line (major.minor), from one source tree: the three newest lines TAK.gov publishes.
+ODMain ships one APK per ATAK line (major.minor), from one source tree: the newest lines TAK.gov publishes.
 `gradle/atak-lines.txt` is the one list of them, oldest first, with each line's reviewed SDK release and the sha256 of
 its `main.jar` and takdev jar, so no other setting differs. The build reads its pins from there, CI bakes one TPP zip
 per line in the tag's list (`push_to_main.yml`), and `checkAtakLines`, part of `check` and the sdk-free job, fails while
@@ -18,7 +18,8 @@ Every supported line builds from `main`, and every change runs the full gate on 
 ([AGENTS.md](AGENTS.md#commands)). Code that only one line needs goes in `app/src/atak<major.minor>/kotlin`
 ([AGENTS.md](AGENTS.md#gotchas)).
 
-When TAK.gov publishes a new line, add it and retire the oldest in one pull request, with a minor version bump.
+When TAK.gov publishes a new line, add it in one pull request, with a minor version bump. Retiring the oldest line is a
+separate decision and pull request.
 
 Add a line, with its SDK zip unpacked:
 

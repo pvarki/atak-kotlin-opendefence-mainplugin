@@ -11,7 +11,7 @@ chat.
 
 ## Before you start
 
-- Your plugin is an ATAK 5.6, 5.7 or 5.8 plugin, so it runs in ATAK's process, as ODMain does.
+- Your plugin is an ATAK 5.6, 5.7, 5.8 or 5.9 plugin, so it runs in ATAK's process, as ODMain does.
 - It does not depend on ODMain. There is no library to add, no shared class and no manifest entry: plugins load in
   separate class loaders and talk only over `AtakBroadcast`, ATAK's in-process bus.
 - Choose a **provider** id, such as your package name (`com.example.atak.drone`), and a **topic** for the action

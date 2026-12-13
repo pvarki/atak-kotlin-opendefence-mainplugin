@@ -74,6 +74,8 @@ internal class Pen(
         object : MapEventDispatcher.MapEventDispatchListener {
             override fun onMapEvent(event: MapEvent) {
                 if (overlay == null) return // a stopped pen draws nothing, whatever is left on the map's listeners
+                // ATAK 5.9 deprecates getPointF() for getPointF(int), which 5.6 to 5.8 lack; 5.12 removes it.
+                @Suppress("DEPRECATION")
                 val at = event.pointF ?: return
                 if (event.type == MapEvent.MAP_PRESS || event.type == MapEvent.ITEM_PRESS) {
                     early = SystemClock.uptimeMillis() - started < ViewConfiguration.getDoubleTapTimeout()
