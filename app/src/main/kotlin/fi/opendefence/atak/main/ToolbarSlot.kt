@@ -88,6 +88,6 @@ internal class ToolbarSlot(
     private fun slot(index: Int) = "${ATAKConstants.getPackageName()}:id/tak_nav_button_$index"
 
     private companion object {
-        const val SLOTS = 6 // the toolbar of ATAK 5.6 to 5.8: tak_nav_button_0 to 5
+        const val SLOTS = 6 // the toolbar of ATAK 5.6 to 5.9: tak_nav_button_0 to 5
     }
 }
