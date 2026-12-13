@@ -74,25 +74,19 @@ The APK checks need the Android SDK's `cmdline-tools;latest` (apkanalyzer).
    notes and attaches one TPP submission per ATAK line in the tag's `gradle/atak-lines.txt`,
    `OpenDefenceMain-<version>-atak<line>.zip`: `git archive` of the tag
    under one root folder, `OpenDefenceMain/`, with `atakVersion` set to the line, without the deny scanner's probes
-   (`.gitattributes`), plus `POINT_OF_CONTACT.txt` (contact@opendefence.fi). It also attaches
-   `OpenDefenceMain-<version>-sbom.cdx.json`, a CycloneDX list of the libraries the APK ships (`app/gradle.lockfile`),
+   (`.gitattributes`), plus `POINT_OF_CONTACT.txt` (contact@opendefence.fi) and the user manual. Before uploading the
+   zips, the `tpp-manual` action from python-atak-tpp-preflight builds the PDF from each zip's own
+   `docs/user_manual/` with OpenDefence's template and adds it as `app/src/main/assets/usermanual.pdf`
+   ([docs/user_manual/README.md](docs/user_manual/README.md)). The release also gets the newest line's PDF as
+   `OpenDefenceMain-<version>-usermanual.pdf`, so its manual opens without a zip; the lines share their features. It
+   also attaches `OpenDefenceMain-<version>-sbom.cdx.json`, a CycloneDX list of the libraries the APK ships (`app/gradle.lockfile`),
    and marks the release a pre-release: it has no signed APK yet. If the run warns that the version was already
    released, stop: the tag was not made by CI. The push that creates `main` is never released.
-4. A maintainer with a TAK.gov account downloads each zip from the `v<version>` release and adds the user manual to
-   it with `tpp-manual` from python-atak-tpp-preflight (0.4.0 or later):
+4. A maintainer with a TAK.gov account downloads each zip from the `v<version>` release. Before submitting, `tpp-check`
+   (0.5.0 or later) on the checkout lists any POM trust line TPP would miss and the lines its Fortify scan reports as
+   passwords.
 
-   ```sh
-   uv run tpp-manual --sdk <newest line's SDK folder> OpenDefenceMain-<version>-atak*.zip
-   ```
-
-   It builds the PDF from each zip's own `docs/user_manual/` with the SDK's manual template, which may not be
-   redistributed, and adds it as `app/src/main/assets/usermanual.pdf`; the submitted zips differ from the release's
-   by that one file ([docs/user_manual/README.md](docs/user_manual/README.md)). Keep the newest line's PDF also as a
-   file of its own beside the zips, `OpenDefenceMain-<version>-usermanual.pdf`, so a release's manual can be found
-   without opening a zip; the lines share their features. Before submitting, `tpp-check` (0.5.0 or later) on the
-   checkout lists any POM trust line TPP would miss and the lines its Fortify scan reports as passwords.
-
-   The maintainer then submits each zip to the Third-Party Pipeline, which builds it in devkit mode
+   The maintainer then submits each zip to the Third-Party Pipeline as it is, which builds it in devkit mode
    ([AGENTS.md](AGENTS.md#gotchas)) and signs it. TPP names the APK after the root folder. It returns
    `app-civ-release-unsigned.apk`, signed despite its name (signer
    `CN=TAK Product Center ATAK Untrusted Plugin Release, OU=Product Center, O=TAK`, certificate SHA-256
