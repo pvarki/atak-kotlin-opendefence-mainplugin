@@ -99,4 +99,4 @@ Once per clone, with prek installed per user (`uv tool install prek`):
 | 5.8.0 (CIV) | 21     | Not yet  | –   |
 | 5.9.0 (CIV) | 21     | Not yet  | –   |
 
-Origin: template v1.5.0+261201 (973a240)
+Origin: template v1.6.0+261213 (2f5febc)
