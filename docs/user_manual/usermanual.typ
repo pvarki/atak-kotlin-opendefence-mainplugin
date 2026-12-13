@@ -1,6 +1,6 @@
-// OpenDefence Main user manual. Only the content is in this repo: formatting.typ, titlepage.svg and the fonts come
-// from the ATAK SDK's plugin template when the PDF is built for a TPP submission (docs/user_manual/README.md).
-// The template draws headings inline, so a heading that text follows needs a blank line after it.
+// OpenDefence Main user manual. Only its content is in this repo: formatting.typ, the logo and the fonts are
+// OpenDefence's template in python-atak-tpp-preflight, which its tpp-manual action adds when the release builds the PDF
+// into each TPP zip (MAINTAINING.md, Release; docs/user_manual/README.md says how to write it).
 #import "formatting.typ": *
 
 // Screenshots (images/) sit beside the text they belong to, as in the ATAK plugin manuals: text on the left, cropped
