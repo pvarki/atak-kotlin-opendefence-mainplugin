@@ -9,9 +9,19 @@ package fi.opendefence.atak.main.core.symbol
 class CotTypes private constructor(
     // 2525D key (set, entity, sector 1 and sector 2 modifiers, 12 digits) to the CoT type after `a-<affiliation>-`.
     private val types: Map<String, String>,
+    // The CoT type after `a-<affiliation>-` to the 2525D key a symbol of that type is drawn from.
+    private val keys: Map<String, String>,
 ) {
     /** How many symbols the table names. */
     val size: Int get() = types.size
+
+    /**
+     * The 2525D key (set, entity, sector 1 and sector 2 modifiers, 12 digits) ATAK draws for [function], a CoT type after
+     * `a-<affiliation>-` such as `G-U-C-I`; null when the table has none. A function the table gives several keys, as
+     * ATAK's does for a 2525C code with several 2525D successors, gets the key of its last line, because ATAK's own loader
+     * of such a table keeps a later line over an earlier one, and the table's order is part of its meaning.
+     */
+    fun keyOf(function: String): String? = keys[function]
 
     /**
      * [symbol]'s CoT type: its entity with both its sector modifiers, else with its sector 1 one, else alone; null for a
@@ -35,24 +45,27 @@ class CotTypes private constructor(
         private const val MAX_CHARS = 1_000_000
 
         /** An empty table: every symbol keeps ODMain's own type. */
-        val NONE_KNOWN = CotTypes(emptyMap())
+        val NONE_KNOWN = CotTypes(emptyMap(), emptyMap())
 
         /**
          * The table in [csv], ATAK's `C Code,D code` lines: each warfighting 2525C code (scheme S) whose 2525D code
-         * has 8, 11 or 12 digits. Where two 2525C codes share one 2525D code, the more specific one wins. Any other line
-         * is skipped, and a table over a megabyte is none; it never throws.
+         * has 8, 11 or 12 digits. Where two 2525C codes share one 2525D code, the more specific one wins for [of]; [keyOf]
+         * reads every line, so a less specific 2525C code finds its key too, and where one 2525C code has several lines,
+         * the last wins. Any other line is skipped, and a table over a megabyte is none; it never throws.
          */
         fun parse(csv: String): CotTypes {
             if (csv.length > MAX_CHARS) return NONE_KNOWN
             val types = mutableMapOf<String, String>()
+            val keys = mutableMapOf<String, String>()
             csv.lineSequence().forEach { line ->
                 val (c, d) = line.split(',').map { it.trim() }.takeIf { it.size == 2 } ?: return@forEach
                 val key = key(d) ?: return@forEach
                 val type = type(c) ?: return@forEach
                 val old = types[key]
                 if (old == null || type.length > old.length) types[key] = type
+                keys[type] = key
             }
-            return CotTypes(types)
+            return CotTypes(types, keys)
         }
 
         // A 2525D code as 12 digits: set, entity, sector 1, sector 2. The table drops a set's leading zero, and gives
