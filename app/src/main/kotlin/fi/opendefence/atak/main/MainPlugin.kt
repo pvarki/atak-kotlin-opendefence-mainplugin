@@ -49,6 +49,7 @@ import fi.opendefence.atak.main.marker.MarkerEngine
 import fi.opendefence.atak.main.marker.MarkerTool
 import fi.opendefence.atak.main.marker.Pen
 import fi.opendefence.atak.main.marker.Summaries
+import fi.opendefence.atak.main.marker.TypeFollower
 import fi.opendefence.atak.main.marker.UnitPicker
 import fi.opendefence.atak.main.send.CardDock
 import fi.opendefence.atak.main.send.FeedListener
@@ -85,6 +86,9 @@ class MainPlugin(
     private val pen = Pen(context, engine)
     private val fire = FireEditor(context, engine)
     private val dimmer = MapDimmer()
+
+    // Moves an ODMain mark's code to its type's side and function after each import; first of ODMain's import listeners.
+    private val typeFollower = TypeFollower { engine.cotTypes }
     private val summaries = Summaries(context)
 
     // The fire requests this device made, and how each is going: the Inbox's rows under Sent.
@@ -124,6 +128,7 @@ class MainPlugin(
 
     override fun onStart() {
         CotDetailManager.getInstance().registerHandler(detailHandler)
+        typeFollower.start()
         // Built here, not in the constructor: they read ATAK's map and preferences, which exist once ATAK starts us.
         val setups = SetupStore(log)
         val files = PrivateWriter(log).also { this.files = it }
@@ -515,6 +520,7 @@ class MainPlugin(
         summaries.stop()
         toolbarSlot?.stop()
         toolbarSlot = null
+        typeFollower.stop()
         CotDetailManager.getInstance().unregisterHandler(detailHandler)
         detailHandler.stop()
         files?.stop() // last: what stopped before it may have saved
