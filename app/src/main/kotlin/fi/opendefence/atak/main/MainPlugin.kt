@@ -87,8 +87,8 @@ class MainPlugin(
     private val fire = FireEditor(context, engine)
     private val dimmer = MapDimmer()
 
-    // Moves an ODMain mark's code to its type's side after each import; first of ODMain's import listeners.
-    private val typeFollower = TypeFollower()
+    // Moves an ODMain mark's code to its type's side and function after each import; first of ODMain's import listeners.
+    private val typeFollower = TypeFollower { engine.cotTypes }
     private val summaries = Summaries(context)
 
     // The fire requests this device made, and how each is going: the Inbox's rows under Sent.

@@ -155,7 +155,7 @@ internal class MarkerEngine(
     val failures = Failures(log)
 
     // ATAK's own CoT types for APP-6D symbols, read once from the ATAK this runs in; none where it has no table.
-    private val cotTypes: CotTypes by lazy {
+    internal val cotTypes: CotTypes by lazy {
         try {
             MapView
                 .getMapView()
