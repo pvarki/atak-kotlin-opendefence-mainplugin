@@ -140,6 +140,9 @@ internal class SightingWatcher(
     /** Data Sync's catch-up fetched an item: its map label now says it is in a feed. */
     var onCaughtUp: (() -> Unit)? = null
 
+    /** A catch-up copy began to wait for my feeds' history to show who added it: an early round reads it. */
+    var onWaiting: (() -> Unit)? = null
+
     // The uids the Inbox holds, for the event thread: a copy, replaced whole.
     @Volatile private var known: Set<String> = emptySet()
 
@@ -153,6 +156,8 @@ internal class SightingWatcher(
     private var dropped = 0
     private var orphans = 0
     private var overflowed = 0
+    private var leftOut = 0
+    private var waitedOut = 0
 
     init {
         val readText = settings.inboxRead()
@@ -220,6 +225,11 @@ internal class SightingWatcher(
         val now = System.currentTimeMillis()
         connection.offlineFor(SystemClock.elapsedRealtime())?.let { feeds.seen.gap(now - it, now, GapKind.OFFLINE) }
         store.stop()
+    }
+
+    /** A round of my feeds' history ended: the catch-up copies waiting for it are settled now, not at the next tick. */
+    fun historyRead() {
+        if (!stopped && settle(System.currentTimeMillis())) listener?.changed()
     }
 
     /**
@@ -371,8 +381,9 @@ internal class SightingWatcher(
     /**
      * TAK's change notice [change] at [now], a display hint: a mark that arrived waiting for it becomes a row of its feed,
      * and one that came directly moves to its feed; one already on my map before its notice, as when a feed is copied or
-     * caught up, folds quietly; one not here yet is awaited 30 s. An item on my map that is not a mark is not the
-     * Inbox's, and neither is one this device made, as another plugin here may put an item in a feed.
+     * caught up, waits for my feeds' history like a catch-up copy ([FeedInbox]), and an early round reads it; one not here
+     * yet is awaited 30 s. An item on my map that is not a mark is not the Inbox's, and neither is one this device made, as
+     * another plugin here may put an item in a feed.
      */
     fun noticed(
         change: FeedChange,
@@ -385,6 +396,7 @@ internal class SightingWatcher(
                 .filter { it.kind == ContentKind.ADDED && !mine(it.uid) && !sentHere(it.uid) && !it.madeBy(self) }
                 .map { it.uid }
         val changes = LinkedHashMap<String, Change>()
+        var waits = false
         for (uid in added) {
             val item = MapView.getMapView()?.rootGroup?.deepFindUID(uid)
             if (item != null && !isMark(item)) continue
@@ -393,11 +405,16 @@ internal class SightingWatcher(
                 // Taken in just now, it is live; on the map since before, it was copied or caught up: quiet.
                 val fresh = FeedInbox.isFresh(item.getMetaLong(MetaKeys.UPDATED, 0L), now)
                 val s = read(item, now, mine = false)
-                if (s != null) result = feeds.seen(s, item.remarks, true, !fresh, now, facts(item), ::stillMark)
+                if (s != null) {
+                    val held = uid in feeds
+                    result = feeds.seen(s, item.remarks, true, !fresh, now, facts(item), ::stillMark)
+                    if (!fresh && !held && uid in feeds) waits = true
+                }
             }
             changes[uid] = result
         }
         if (after(changes, feed = true)) listener?.changed()
+        if (waits) onWaiting?.invoke() // an early round, which may end at once and settle them
     }
 
     /** FOR YOU's [notice] about a mark of mine; [alert] offers a banner, for a change named by a fresh notice. */
@@ -483,19 +500,34 @@ internal class SightingWatcher(
         val s = read(item, now, mine = false) ?: return
         // A mark the seen log brings back: its row first, so the copy measures against it.
         if (uid in restoring) after(mapOf(uid to restore(item, now)), feed = true)
-        val first = !catchUp && uid !in feeds
+        val held = uid in feeds
+        val first = !catchUp && !held
         val at = CoordinatedTime.currentTimeMillis()
         val change = feeds.seen(s, item.remarks, false, catchUp, now, facts(item), ::stillMark)
+        val waits = catchUp && !held && uid in feeds
         // Timed only once the feeds hold it, so a copy they refuse is never a first copy again.
         if (first && uid in feeds) item.getMetaString(MetaKeys.SENT, null)?.toLongOrNull()?.let { timings.arrived(s.identity, it, at) }
         if (after(mapOf(uid to change), feed = true)) listener?.changed()
+        if (waits) onWaiting?.invoke() // an early round, which may end at once and settle it
     }
 
     // The feeds' tick at [now]: the copies whose wait is over are rows, if still marks on the map: of the feed their
-    // map label names, else direct; then the catch-up copies whose wait is over, as caught-up rows.
+    // map label names, else direct; then the catch-up copies my feeds' history has settled, or whose wait is over.
     private fun feedTick(now: Long) {
         after(feeds.tick(now, ::stillMark) { tags.status(it) is LabelStatus.InFeed }, feed = true)
-        after(feeds.settle(now, ::stillMark, emptyMap()), feed = true)
+        settle(now)
+    }
+
+    // The catch-up copies waiting for my feeds' history, settled at [now] by what that history says so far of who added each
+    // to one of my feeds; whether any changed something. Counts only in the log.
+    private fun settle(now: Long): Boolean {
+        if (feeds.waiting().isEmpty()) return false
+        val changed = after(feeds.settle(now, ::stillMark, history.ownAdds(MapView.getDeviceUid())), feed = true)
+        if (feeds.ownLeftOut > leftOut) log.info("inbox left out ${feeds.ownLeftOut - leftOut} catch-ups of items this device added")
+        if (feeds.waitedOut > waitedOut) log.info("inbox folded ${feeds.waitedOut - waitedOut} catch-ups its history did not settle")
+        leftOut = feeds.ownLeftOut
+        waitedOut = feeds.waitedOut
+        return changed
     }
 
     // Whether [uid] is still a mark on the map.

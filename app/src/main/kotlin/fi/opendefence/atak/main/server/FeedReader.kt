@@ -6,6 +6,7 @@ import com.atakmap.android.maps.MapView
 import fi.opendefence.atak.main.config.Settings
 import fi.opendefence.atak.main.core.PluginLog
 import fi.opendefence.atak.main.core.inbox.FeedCall
+import fi.opendefence.atak.main.core.inbox.FeedPoll
 import fi.opendefence.atak.main.core.inbox.FeedRounds
 import fi.opendefence.atak.main.core.inbox.FeedState
 import fi.opendefence.atak.main.core.inbox.LocalFeeds
@@ -20,10 +21,11 @@ import fi.opendefence.atak.main.send.DataSyncFeeds
 /**
  * Reads my feeds from the bound TAK server: [FeedRounds] names each read, which runs on
  * [ServerWork], one at a time; each next one is asked for on the map's thread. A tick every 15 s tells it whether a
- * server is connected; the Inbox opening and TAK's change notices ask for a round. Those reads ask for a day at most;
- * Timelines alone ask for older history ([readOlder]), one read under way at a time beside the rounds' one, each told
- * to [onOlder] as it comes in, and read a feed not mine on a tap ([readOnce]). No server listener, as in SetupSync:
- * ATAK hands its listeners a server's stored passwords. Logs counts only.
+ * server is connected; the Inbox opening, a catch-up copy waiting for the history ([caughtUp]) and TAK's change notices
+ * ask for a round. Those reads ask for a day at most; Timelines alone ask for older history ([readOlder]), one read under
+ * way at a time beside the rounds' one, each told to [onOlder] as it comes in, and read a feed not mine on a tap
+ * ([readOnce]). No server listener, as in SetupSync: ATAK hands its listeners a server's stored passwords. Logs counts
+ * only.
  */
 internal class FeedReader(
     private val calls: TakServerCalls,
@@ -63,6 +65,7 @@ internal class FeedReader(
     private var read = 0
     private var rows = 0
     private var failed = 0
+    private var askedAt: Long? = null // when a waiting catch-up copy last asked for a round, monotonic milliseconds
 
     private val tick =
         object : Runnable {
@@ -88,6 +91,17 @@ internal class FeedReader(
     /** The Inbox opened: my feeds read a minute ago or more are read now. */
     fun inboxOpened() {
         if (!stopped && rounds.opened()) step()
+    }
+
+    /**
+     * A catch-up copy waits for my feeds' history: they are read as the Inbox's opening reads them, but asked for once a
+     * minute at most, so a flood of copies makes one round; those that wait on are settled at the tick.
+     */
+    fun caughtUp() {
+        val now = elapsed()
+        if (stopped || askedAt?.let { now - it in 0 until FeedPoll.INBOX_MS } == true) return
+        askedAt = now
+        inboxOpened()
     }
 
     /**
