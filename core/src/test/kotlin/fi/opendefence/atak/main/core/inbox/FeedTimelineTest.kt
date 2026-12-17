@@ -57,6 +57,24 @@ class FeedTimelineTest {
     }
 
     @Test
+    fun `a change naming no creator, or a device that is no uid, is never this device's`() {
+        val first = FeedTimeline.of(null, page(row("u0", t - 1)), full, emptySet(), null, null, t)
+        val page =
+            page(row("none", t + 1, creator = null), row("odd", t + 2, creator = "bad uid"), row("mine", t + 3, creator = "ANDROID-me"))
+
+        fun unread(self: String?) =
+            FeedTimeline
+                .of(first, page, full, emptySet(), self, null, t + 4)
+                .unread
+                .map { it.change.uid }
+                .toSet()
+
+        assertEquals(setOf("none", "odd", "mine"), unread(null), "this device unknown: nothing is its")
+        assertEquals(setOf("none", "odd", "mine"), unread("bad uid"), "no uid: nothing is its")
+        assertEquals(setOf("none", "odd"), unread("ANDROID-me"), "only its own uid is")
+    }
+
+    @Test
     fun `a sheet keeps to what it showed, older changes join it, and one newer is a change arrived`() {
         val built = FeedTimeline.of(null, page(row("u1", t - 60_000), files = listOf(t - 30_000)), 86_400, emptySet(), null, null, t)
         assertEquals(t - 30_000, built.newest(), "a file's change is a change too")

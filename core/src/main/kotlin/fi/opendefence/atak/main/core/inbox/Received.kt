@@ -1,6 +1,6 @@
 package fi.opendefence.atak.main.core.inbox
 
-import fi.opendefence.atak.main.core.item.isUid
+import fi.opendefence.atak.main.core.item.isThisDevice
 import fi.opendefence.atak.main.core.send.ContentKind
 import fi.opendefence.atak.main.core.send.FeedTags
 import fi.opendefence.atak.main.core.send.HistoryRow
@@ -318,7 +318,7 @@ object Received {
             return false
         }
         val type = type(changes)
-        return (self == null || first(changes) != self) && type != null && Incoming.isMark(type, null) && contact(uid) == null
+        return !isThisDevice(first(changes), self) && type != null && Incoming.isMark(type, null) && contact(uid) == null
     }
 
     // The newest type its [changes] gave: a later change whose type failed its check never makes an enemy Other.
@@ -336,7 +336,7 @@ object Received {
         changes: List<Pair<String, HistoryRow>>,
         mine: (String) -> Boolean,
         self: String?,
-    ): Boolean = mine(uid) || (self != null && isUid(self) && first(changes) == self)
+    ): Boolean = mine(uid) || isThisDevice(first(changes), self)
 
     // Who first added it, of [changes] oldest first; none when they hold only its removal.
     private fun first(changes: List<Pair<String, HistoryRow>>): String? =
