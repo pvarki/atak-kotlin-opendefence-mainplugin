@@ -30,6 +30,20 @@ class FeedInboxTest {
         inFeeds: Set<String> = emptySet(),
     ) = feeds.tick(now, { marks }, { it in inFeeds })
 
+    // The catch-up copies settled at [now]: [own] says for each uid whether every add of it in my feeds' history names this
+    // device, absent where none is read; every uid still a mark on the map unless not [marks].
+    private fun settle(
+        now: Long,
+        own: Map<String, Boolean> = emptyMap(),
+        marks: Boolean = true,
+    ) = feeds.settle(now, { marks }, own)
+
+    private fun catchUp(
+        uid: String = "odmain-1",
+        now: Long = t0,
+        lat: Double = 60.0,
+    ) = feeds.seen(copy(uid, lat = lat), null, tagged = false, catchUp = true, now = now)
+
     @Test
     fun `a tagged item is a new unread row, and a copy before its notice waits for it`() {
         assertEquals(Change.RAISED, feeds.seen(copy(), "2 BMP", tagged = true, catchUp = false, now = t0))
@@ -118,8 +132,10 @@ class FeedInboxTest {
 
     @Test
     fun `catch-up folds into one quiet line until a live change`() {
+        val folded = t0 + FeedInbox.CATCH_UP_MS
         assertFalse(feeds.foldUnseen)
-        assertEquals(Change.SILENT, feeds.seen(copy(), null, tagged = false, catchUp = true, now = t0))
+        assertEquals(Change.IGNORED, catchUp())
+        assertEquals(mapOf("odmain-1" to Change.SILENT), settle(folded))
         assertEquals(emptyList(), feeds.rows(emptySet()))
         assertEquals(listOf("odmain-1"), feeds.caughtUp().map { it.key })
         assertFalse(feeds.caughtUp().single().unread)
@@ -127,15 +143,223 @@ class FeedInboxTest {
         assertTrue(feeds.foldUnseen, "the fold holds it unseen")
         assertTrue(feeds.foldOpened())
         assertFalse(feeds.foldOpened(), "seen")
-        assertEquals(Change.SILENT, feeds.seen(copy(lat = 60.0), null, tagged = false, catchUp = true, now = t0 + 1))
+        assertEquals(Change.SILENT, feeds.seen(copy(lat = 60.0), null, tagged = false, catchUp = true, now = folded + 1))
         assertFalse(feeds.foldUnseen, "the same again is nothing new")
-        assertEquals(Change.SILENT, feeds.seen(copy(lat = 61.0), null, tagged = false, catchUp = true, now = t0 + 1))
+        assertEquals(Change.SILENT, feeds.seen(copy(lat = 61.0), null, tagged = false, catchUp = true, now = folded + 1))
         assertEquals(1, feeds.caughtUp().size, "still caught up")
         assertTrue(feeds.foldUnseen, "changed in a later catch-up: unseen again")
-        assertEquals(Change.ESCALATED, feeds.seen(copy(lat = 62.0), null, tagged = true, catchUp = false, now = t0 + 2))
+        assertEquals(Change.ESCALATED, feeds.seen(copy(lat = 62.0), null, tagged = true, catchUp = false, now = folded + 2))
         assertEquals(emptyList(), feeds.caughtUp())
         assertFalse(feeds.foldUnseen, "an empty fold holds nothing unseen")
         assertTrue(feeds.rows(emptySet()).single().unread)
+    }
+
+    @Test
+    fun `a catch-up copy waits for the history, with no row and no key, but held, until settled`() {
+        val log = SeenLog()
+        log.arrived(SeenKind.NEW, "odmain-1", "a-f-G", null, null, unread = true, now = t0)
+        val back = FeedInbox(log)
+        assertEquals(Change.IGNORED, back.seen(copy(), null, tagged = false, catchUp = true, now = t0))
+        assertEquals(emptyList(), back.rows(emptySet()))
+        assertEquals(emptyList(), back.caughtUp())
+        assertEquals(emptySet(), back.keys(), "the event thread's filter does not know it yet")
+        assertNull(back["odmain-1"])
+        assertTrue("odmain-1" in back)
+        assertEquals(setOf("odmain-1"), back.waiting())
+        assertFalse(back.foldUnseen, "nothing folded yet")
+        assertEquals(Change.IGNORED, back.restored(copy(), null), "the seen log's entry never makes it a row beside its wait")
+        assertEquals(emptyList(), back.rows(emptySet()))
+        assertEquals(1, log.entries.size, "nothing written")
+        assertEquals(emptySet(), FeedInbox(log).waiting(), "a restart loses what waited, as it loses rows")
+    }
+
+    @Test
+    fun `a copy this device alone added is dropped, whether the wait is over or not`() {
+        val own = mapOf("odmain-1" to true, "odmain-2" to true, "odmain-3" to false)
+        listOf("odmain-1", "odmain-2", "odmain-3").forEach { catchUp(it) }
+        assertEquals(mapOf("odmain-3" to Change.SILENT), settle(t0 + 1, own))
+        assertEquals(emptySet(), feeds.waiting(), "dropped, whether or not any row was made")
+        catchUp("odmain-4")
+        assertEquals(emptyMap(), settle(t0 + FeedInbox.CATCH_UP_MS + 5, mapOf("odmain-4" to true)), "after the wait, too")
+        assertEquals(listOf("odmain-3"), feeds.caughtUp().map { it.key })
+        assertEquals(3, feeds.ownLeftOut)
+        assertEquals(0, feeds.waitedOut)
+        assertFalse("odmain-1" in feeds)
+    }
+
+    @Test
+    fun `a copy with an add by another device or by none in the history folds, though this device added it too`() {
+        // true: every add names this device; false: another's, or none's, is among them, whichever came first.
+        catchUp("own-and-other")
+        catchUp("own-and-nameless")
+        catchUp("own-only")
+        val own = mapOf("own-and-other" to false, "own-and-nameless" to false, "own-only" to true)
+        assertEquals(setOf("own-and-other", "own-and-nameless"), settle(t0 + 1, own).keys)
+        assertEquals(setOf("own-and-other", "own-and-nameless"), feeds.caughtUp().map { it.key }.toSet())
+        assertEquals(emptySet(), feeds.waiting())
+        assertEquals(1, feeds.ownLeftOut)
+        assertEquals(0, feeds.waitedOut, "the history held an add of each")
+    }
+
+    @Test
+    fun `a copy another device added is a read caught-up row at the time it came, with the fold's unit`() {
+        catchUp(now = t0)
+        assertEquals(mapOf("odmain-1" to Change.SILENT), settle(t0 + 5_000, mapOf("odmain-1" to false)))
+        val row = feeds.caughtUp().single()
+        assertTrue(row.caughtUp && !row.unread && !row.direct)
+        assertEquals(FeedEdit.ADDED, row.edit)
+        assertEquals(t0, row.since, "when it came")
+        assertNull(feeds.alert("odmain-1", Change.SILENT, t0 + 5_000, day))
+        assertTrue(feeds.foldUnseen)
+        assertEquals(setOf("odmain-1"), feeds.keys())
+        assertEquals(emptySet(), feeds.waiting())
+        assertEquals(0, feeds.waitedOut, "the history held an add")
+        assertEquals(emptyMap(), settle(t0 + 6_000), "nothing left to settle")
+    }
+
+    @Test
+    fun `with no add read, a copy waits out its time, then folds`() {
+        val wait = FeedInbox.CATCH_UP_MS
+        assertEquals(3 * 60_000L, wait)
+        listOf("odmain-1", "odmain-2", "odmain-3").forEach { catchUp(it) }
+        val own = mapOf("odmain-2" to false, "odmain-3" to true)
+        assertEquals(setOf("odmain-2"), settle(t0 + wait - 1, own).keys, "an add by another folds at once")
+        assertEquals(setOf("odmain-1"), feeds.waiting(), "no add of it is read")
+        assertEquals(mapOf("odmain-1" to Change.SILENT), settle(t0 + wait, own))
+        assertEquals(1, feeds.waitedOut, "folded for want of an add")
+        assertEquals(1, feeds.ownLeftOut)
+        assertEquals(listOf(t0, t0), feeds.caughtUp().map { it.since })
+        catchUp("odmain-5", now = t0 + wait)
+        assertEquals(setOf("odmain-5"), settle(t0 + wait - 1).keys, "a clock set back ends the wait")
+        assertEquals(2, feeds.waitedOut)
+    }
+
+    @Test
+    fun `a copy of an item that has a row is applied at once, whoever added it`() {
+        feeds.seen(copy(), null, tagged = true, catchUp = false, now = t0)
+        assertEquals(Change.SILENT, catchUp(now = t0 + 1, lat = 60.0003), "a live row")
+        feeds.removed("odmain-1", t0 + 2)
+        assertEquals(Change.SILENT, catchUp(now = t0 + 3), "greyed: back as it was")
+        assertEquals(FeedEdit.ADDED, feeds["odmain-1"]?.edit)
+        feeds.seen(copy("odmain-2"), null, tagged = false, catchUp = false, now = t0)
+        tick(t0 + FeedInbox.PENDING_MS)
+        assertEquals(Change.SILENT, catchUp("odmain-2", now = t0 + FeedInbox.PENDING_MS + 1), "a direct row moves to its feed")
+        assertEquals(emptySet(), feeds.waiting())
+    }
+
+    @Test
+    fun `a newer catch-up copy replaces the waiting one and keeps its start, and a live one that changed nothing does too`() {
+        assertEquals(Change.IGNORED, catchUp(now = t0, lat = 60.0))
+        assertEquals(Change.IGNORED, catchUp(now = t0 + 10_000, lat = 61.0))
+        assertEquals(Change.IGNORED, feeds.seen(copy(lat = 61.0003), "text", tagged = false, catchUp = false, now = t0 + 20_000))
+        assertEquals(
+            Change.IGNORED,
+            feeds.seen(copy(lat = 61.0003), "text", tagged = true, catchUp = false, now = t0 + 25_000),
+            "a notice's",
+        )
+        assertEquals(emptyMap(), settle(t0 + FeedInbox.CATCH_UP_MS - 1))
+        assertEquals(setOf("odmain-1"), feeds.waiting(), "not pending, and not a row")
+        assertEquals(mapOf("odmain-1" to Change.SILENT), settle(t0 + FeedInbox.CATCH_UP_MS))
+        val row = feeds.caughtUp().single()
+        assertEquals(
+            61.0003,
+            row.sighting.points
+                .first()
+                .lat,
+            "the newest copy",
+        )
+        assertEquals("text", row.remarks)
+        assertEquals(t0, row.since, "the first came at t0")
+    }
+
+    @Test
+    fun `a live copy that changed materially makes the live row it would beside a row, and alerts`() {
+        catchUp(now = t0, lat = 60.0)
+        assertEquals(Change.ESCALATED, feeds.seen(copy(lat = 60.0006), null, tagged = false, catchUp = false, now = t0 + 1))
+        assertEquals(emptySet(), feeds.waiting())
+        val row = feeds.rows(emptySet()).single()
+        assertTrue(row.unread && !row.caughtUp && !row.direct)
+        assertEquals(FeedEdit.CHANGED, row.edit)
+        assertEquals(t0 + 1, row.since)
+        assertEquals(Level.FEED, feeds.alert("odmain-1", Change.ESCALATED, t0 + 1, day))
+        assertFalse(feeds.foldUnseen)
+        assertEquals(emptyMap(), settle(t0 + FeedInbox.CATCH_UP_MS, mapOf("odmain-1" to false)), "nothing waits any more")
+        catchUp("odmain-2", lat = 60.0)
+        assertEquals(Change.IGNORED, catchUp("odmain-2", lat = 61.0, now = t0 + 1), "a later catch-up is no live change")
+        assertEquals(setOf("odmain-2"), feeds.waiting())
+    }
+
+    @Test
+    fun `a notice for a copy waiting for the history is nothing, and counts no orphan`() {
+        catchUp()
+        assertEquals(Change.IGNORED, feeds.tagged("odmain-1", t0 + 1))
+        tick(t0 + 2 * FeedInbox.PENDING_MS)
+        assertEquals(0, feeds.orphans)
+        assertEquals(setOf("odmain-1"), feeds.waiting())
+        assertEquals(Change.IGNORED, catchUp(now = t0 + 3), "the copy after the notice waits as before")
+    }
+
+    @Test
+    fun `a removal drops a waiting copy, and an item no longer a mark at settle makes no row`() {
+        catchUp("odmain-1")
+        catchUp("odmain-2")
+        assertEquals(Change.IGNORED, feeds.removed("odmain-1", t0 + 1))
+        assertFalse("odmain-1" in feeds)
+        assertEquals(emptyMap(), settle(t0 + 2, mapOf("odmain-2" to false), marks = false))
+        assertEquals(emptySet(), feeds.waiting())
+        assertEquals(emptyList(), feeds.caughtUp())
+        catchUp("odmain-3")
+        assertEquals(emptyMap(), settle(t0 + FeedInbox.CATCH_UP_MS, marks = false))
+        assertEquals(0, feeds.waitedOut, "no row, nothing folded")
+    }
+
+    @Test
+    fun `at most 200 copies wait, and one more folds the oldest at once, counted`() {
+        repeat(FeedInbox.MAX_ROWS) { assertEquals(Change.IGNORED, catchUp("odmain-$it", now = t0 + it)) }
+        assertEquals(emptyList(), feeds.caughtUp())
+        assertEquals(Change.SILENT, catchUp("odmain-over", now = t0 + 999), "something folded")
+        assertEquals(listOf("odmain-0"), feeds.caughtUp().map { it.key })
+        assertEquals(t0, feeds.caughtUp().single().since)
+        assertTrue(feeds.foldUnseen)
+        assertEquals(FeedInbox.MAX_ROWS, feeds.waiting().size)
+        assertTrue("odmain-over" in feeds.waiting() && "odmain-0" !in feeds.waiting())
+        assertEquals(1, feeds.waitedOut)
+        assertEquals(Change.IGNORED, catchUp("odmain-1", now = t0 + 1000), "a copy already waiting is no more")
+    }
+
+    @Test
+    fun `the cap folds the oldest waiting copy only while it is still a mark on the map`() {
+        repeat(FeedInbox.MAX_ROWS) { catchUp("odmain-$it", now = t0 + it) }
+        val over = copy("odmain-over")
+        val left = { uid: String -> uid != "odmain-0" }
+        assertEquals(Change.IGNORED, feeds.seen(over, null, tagged = false, catchUp = true, now = t0 + 999, isMark = left), "no row")
+        assertEquals(emptyList(), feeds.caughtUp())
+        assertFalse("odmain-0" in feeds, "dropped, not folded")
+        assertEquals(FeedInbox.MAX_ROWS, feeds.waiting().size)
+        assertEquals(0, feeds.waitedOut, "nothing folded")
+        assertFalse(feeds.foldUnseen)
+        val next = copy("odmain-next")
+        assertEquals(Change.SILENT, feeds.seen(next, null, tagged = false, catchUp = true, now = t0 + 1000, isMark = left), "a mark")
+        assertEquals(listOf("odmain-1"), feeds.caughtUp().map { it.key })
+        assertEquals(1, feeds.waitedOut)
+    }
+
+    @Test
+    fun `a notice about an item with no row, copied or caught up, waits for the history as a catch-up does`() {
+        assertEquals(Change.IGNORED, feeds.seen(copy(), null, tagged = true, catchUp = true, now = t0))
+        assertEquals(setOf("odmain-1"), feeds.waiting())
+        assertEquals(emptyList(), feeds.rows(emptySet()))
+        assertEquals(emptyList(), feeds.caughtUp())
+        assertEquals(0, feeds.orphans)
+        assertEquals(mapOf("odmain-1" to Change.SILENT), settle(t0 + 1, mapOf("odmain-1" to false)))
+        val row = feeds.caughtUp().single()
+        assertTrue(row.caughtUp && !row.unread && !row.direct)
+        assertEquals(t0, row.since)
+        assertEquals(emptyList(), feeds.rows(emptySet()))
+        assertEquals(Change.IGNORED, feeds.seen(copy("odmain-2"), null, tagged = true, catchUp = true, now = t0))
+        assertEquals(emptyMap(), settle(t0 + 1, mapOf("odmain-2" to true)), "this device's own: no row")
+        assertEquals(1, feeds.ownLeftOut)
+        assertFalse("odmain-2" in feeds)
     }
 
     @Test

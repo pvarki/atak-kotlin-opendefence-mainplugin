@@ -391,7 +391,8 @@ internal class SightingWatcher(
             if (result == Change.IGNORED && item != null) {
                 // Taken in just now, it is live; on the map since before, it was copied or caught up: quiet.
                 val fresh = FeedInbox.isFresh(item.getMetaLong(MetaKeys.UPDATED, 0L), now)
-                result = read(item, now, mine = false)?.let { feeds.seen(it, item.remarks, true, !fresh, now, facts(item)) } ?: result
+                val s = read(item, now, mine = false)
+                if (s != null) result = feeds.seen(s, item.remarks, true, !fresh, now, facts(item), ::stillMark)
             }
             changes[uid] = result
         }
@@ -483,19 +484,26 @@ internal class SightingWatcher(
         if (uid in restoring) after(mapOf(uid to restore(item, now)), feed = true)
         val first = !catchUp && uid !in feeds
         val at = CoordinatedTime.currentTimeMillis()
-        val change = feeds.seen(s, item.remarks, false, catchUp, now, facts(item))
+        val change = feeds.seen(s, item.remarks, false, catchUp, now, facts(item), ::stillMark)
         // Timed only once the feeds hold it, so a copy they refuse is never a first copy again.
         if (first && uid in feeds) item.getMetaString(MetaKeys.SENT, null)?.toLongOrNull()?.let { timings.arrived(s.identity, it, at) }
         if (after(mapOf(uid to change), feed = true)) listener?.changed()
     }
 
     // The feeds' tick at [now]: the copies whose wait is over are rows, if still marks on the map: of the feed their
-    // map label names, else direct.
+    // map label names, else direct; then the catch-up copies whose wait is over, as caught-up rows.
     private fun feedTick(now: Long) {
-        val map = MapView.getMapView()?.rootGroup
-        val stillMark = { uid: String -> map?.deepFindUID(uid)?.let(::isMark) == true }
-        after(feeds.tick(now, stillMark) { tags.status(it) is LabelStatus.InFeed }, feed = true)
+        after(feeds.tick(now, ::stillMark) { tags.status(it) is LabelStatus.InFeed }, feed = true)
+        after(feeds.settle(now, ::stillMark, emptyMap()), feed = true)
     }
+
+    // Whether [uid] is still a mark on the map.
+    private fun stillMark(uid: String): Boolean =
+        MapView
+            .getMapView()
+            ?.rootGroup
+            ?.deepFindUID(uid)
+            ?.let(::isMark) == true
 
     // [item], a mark that came directly before ODMain last stopped: its row back as the seen log left it, quiet.
     private fun restore(
