@@ -51,6 +51,19 @@ class FeedTest {
     }
 
     @Test
+    fun `the Kelvin and Angstrom signs are no case of k and a-ring, but o-umlaut has its cases`() {
+        val kelvin = Feed("tak-8443-ssl-\u212Anow", "\u212Anow")
+        val angstrom = Feed("tak-8443-ssl-\u212Bs", "\u212Bs")
+        assertEquals(emptyList(), Feed.named("know", listOf(kelvin)))
+        assertEquals(emptyList(), Feed.named("KNOW", listOf(kelvin)))
+        assertEquals(emptyList(), Feed.named("\u00E5s", listOf(angstrom)))
+        assertEquals(emptyList(), Feed.named("\u00C5S", listOf(angstrom)))
+        assertEquals(listOf(kelvin), Feed.named("\u212Anow", listOf(kelvin)), "exact still finds it")
+        val work = Feed("tak-8443-ssl-ty\u00F6", "ty\u00F6")
+        assertEquals(listOf(work), Feed.named("TY\u00D6", listOf(kelvin, work)))
+    }
+
+    @Test
     fun `names and uids with hidden characters or a bar are refused`() {
         listOf("", " ", "OB\u200BS", "OBS\u202E", "A|B", "x".repeat(65), "\uD83D\uDE00").forEach {
             assertFalse(Feed.isName(it), it)

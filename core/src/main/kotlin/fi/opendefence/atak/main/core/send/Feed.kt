@@ -47,8 +47,9 @@ data class Feed(
 
         /**
          * The [feeds] that the name [wanted] picks: those named exactly so, and only when none is, those named so but for
-         * case (both lower-cased with [Locale.ROOT], so a dotless i is no case of i). Two that differ only by case give
-         * two, so a caller that wants one gets none, and nothing goes to a feed the user did not mean.
+         * case: the same under both folds, lower-cased and upper-cased with [Locale.ROOT]. One fold alone matches a
+         * look-alike (the Kelvin sign for k, the Angstrom sign for a-ring, the long s, the dotless i). Two that differ only
+         * by case give two, so a caller that wants one gets none, and nothing goes to a feed the user did not mean.
          */
         fun named(
             wanted: String,
@@ -56,9 +57,13 @@ data class Feed(
         ): List<Feed> {
             val exact = feeds.filter { it.name == wanted }
             if (exact.isNotEmpty()) return exact
-            val lower = wanted.lowercase(Locale.ROOT)
-            return feeds.filter { it.name.lowercase(Locale.ROOT) == lower }
+            return feeds.filter { folded(it.name, wanted) }
         }
+
+        private fun folded(
+            a: String,
+            b: String,
+        ): Boolean = a.lowercase(Locale.ROOT) == b.lowercase(Locale.ROOT) && a.uppercase(Locale.ROOT) == b.uppercase(Locale.ROOT)
 
         /** The feed, or null when either part is malformed. It never throws. */
         fun of(
