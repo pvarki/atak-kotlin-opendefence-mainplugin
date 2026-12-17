@@ -78,7 +78,8 @@ internal class FireRequests(
     /** Whether Data Sync lets this user write two feeds named [FireRequest.FEED], on two servers: [feed] is null then. */
     fun twoFeeds(): Boolean = named().size > 1
 
-    private fun named(): List<Feed> = DataSyncFeeds.writable().filter { it.name == FireRequest.FEED }
+    // The name is matched exactly first, else ignoring case: Data Sync lower-cases a name typed in its Create dialog.
+    private fun named(): List<Feed> = Feed.named(FireRequest.FEED, DataSyncFeeds.writable())
 
     /**
      * Asks the plugin [provider] what its sheet shows for the item [uid] ([Fires.form]): [answer] gets it within 500 ms, or
