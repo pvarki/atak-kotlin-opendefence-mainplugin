@@ -55,6 +55,7 @@ import fi.opendefence.atak.main.core.send.FeedChange
 import fi.opendefence.atak.main.core.send.FeedTags
 import fi.opendefence.atak.main.core.send.HistoryRow
 import fi.opendefence.atak.main.core.send.OwnRequests
+import fi.opendefence.atak.main.core.send.madeBy
 import fi.opendefence.atak.main.core.symbol.Identity
 import fi.opendefence.atak.main.core.symbol.toCanonical
 import fi.opendefence.atak.main.marker.authorFacts
@@ -370,14 +371,18 @@ internal class SightingWatcher(
      * TAK's change notice [change] at [now], a display hint: a mark that arrived waiting for it becomes a row of its feed,
      * and one that came directly moves to its feed; one already on my map before its notice, as when a feed is copied or
      * caught up, folds quietly; one not here yet is awaited 30 s. An item on my map that is not a mark is not the
-     * Inbox's.
+     * Inbox's, and neither is one this device made, as another plugin here may put an item in a feed.
      */
     fun noticed(
         change: FeedChange,
         now: Long,
     ) {
         if (stopped) return
-        val added = change.changes.filter { it.kind == ContentKind.ADDED && !mine(it.uid) && !sentHere(it.uid) }.map { it.uid }
+        val self = MapView.getDeviceUid()
+        val added =
+            change.changes
+                .filter { it.kind == ContentKind.ADDED && !mine(it.uid) && !sentHere(it.uid) && !it.madeBy(self) }
+                .map { it.uid }
         val changes = LinkedHashMap<String, Change>()
         for (uid in added) {
             val item = MapView.getMapView()?.rootGroup?.deepFindUID(uid)
