@@ -2,6 +2,7 @@ package fi.opendefence.atak.main.core.send
 
 import fi.opendefence.atak.main.core.config.ConfigText
 import fi.opendefence.atak.main.core.item.isUid
+import java.util.Locale
 
 /**
  * A feed as Data Sync lists it among ATAK's contacts: the [contactUid] a send names, and the feed's [name]. Data Sync's
@@ -43,6 +44,21 @@ data class Feed(
         fun isName(text: String): Boolean = ConfigText.isText(text, MAX_NAME) && text.isNotBlank()
 
         fun isContactUid(text: String): Boolean = ConfigText.isText(text, MAX_CONTACT) && text.isNotBlank()
+
+        /**
+         * The [feeds] that the name [wanted] picks: those named exactly so, and only when none is, those named so but for
+         * case (both lower-cased with [Locale.ROOT], so a dotless i is no case of i). Two that differ only by case give
+         * two, so a caller that wants one gets none, and nothing goes to a feed the user did not mean.
+         */
+        fun named(
+            wanted: String,
+            feeds: Collection<Feed>,
+        ): List<Feed> {
+            val exact = feeds.filter { it.name == wanted }
+            if (exact.isNotEmpty()) return exact
+            val lower = wanted.lowercase(Locale.ROOT)
+            return feeds.filter { it.name.lowercase(Locale.ROOT) == lower }
+        }
 
         /** The feed, or null when either part is malformed. It never throws. */
         fun of(

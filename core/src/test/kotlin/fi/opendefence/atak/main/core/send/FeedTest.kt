@@ -27,6 +27,30 @@ class FeedTest {
     }
 
     @Test
+    fun `a name picks the feeds named exactly so, else those named so but for case`() {
+        val lower = Feed("tak.example.org-8443-ssl-fires", "fires")
+        val upper = Feed("tak.example.org-8443-ssl-FIRES", "FIRES")
+        val title = Feed("tak.example.org-8443-ssl-Fires", "Fires")
+        val other = Feed("other.example.org-8443-ssl-FIRES", "FIRES")
+        assertEquals(listOf(lower), Feed.named("FIRES", listOf(obs, lower)), "Data Sync lower-cases what it creates")
+        assertEquals(listOf(upper), Feed.named("FIRES", listOf(lower, upper)), "exact first, the other case is left")
+        assertEquals(listOf(upper, other), Feed.named("FIRES", listOf(upper, lower, other)), "exact on two servers is two")
+        assertEquals(listOf(lower, title), Feed.named("FIRES", listOf(lower, obs, title)), "two cases and no exact one is two")
+        assertEquals(listOf(lower), Feed.named("fires", listOf(lower, upper, title)), "exact, whichever case is wanted")
+        assertEquals(emptyList(), Feed.named("FIRES", listOf(obs)))
+        assertEquals(emptyList(), Feed.named("FIRES", emptyList()))
+    }
+
+    @Test
+    fun `a letter that only looks like another in some locale or table is no case of it`() {
+        val dotless = Feed("tak-8443-ssl-f\u0131res", "f\u0131res")
+        val longS = Feed("tak-8443-ssl-fire\u017F", "fire\u017F")
+        val dotted = Feed("tak-8443-ssl-F\u0130RES", "F\u0130RES")
+        assertEquals(emptyList(), Feed.named("FIRES", listOf(dotless, longS, dotted)))
+        assertEquals(listOf(obs), Feed.named("obs", listOf(obs, dotted)))
+    }
+
+    @Test
     fun `names and uids with hidden characters or a bar are refused`() {
         listOf("", " ", "OB\u200BS", "OBS\u202E", "A|B", "x".repeat(65), "\uD83D\uDE00").forEach {
             assertFalse(Feed.isName(it), it)
