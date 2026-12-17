@@ -2,6 +2,7 @@ package fi.opendefence.atak.main.core.send
 
 import fi.opendefence.atak.main.core.config.ConfigText
 import fi.opendefence.atak.main.core.item.isCotType
+import fi.opendefence.atak.main.core.item.isThisDevice
 import fi.opendefence.atak.main.core.item.isUid
 
 /**
@@ -40,7 +41,7 @@ data class ContentChange(
  * Whether the device [self] made this change, as its creator says. False when [self] is unknown or not a uid, and when
  * the creator is not given: such a change is never taken as mine.
  */
-fun ContentChange.madeBy(self: String?): Boolean = self != null && isUid(self) && creator == self
+fun ContentChange.madeBy(self: String?): Boolean = isThisDevice(creator, self)
 
 /**
  * TAK Server's feed change notice, a `t-x-m-c` CoT, as ODMain reads it: the feed's name, who made the change, and each
