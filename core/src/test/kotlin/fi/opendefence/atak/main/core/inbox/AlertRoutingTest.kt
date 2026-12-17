@@ -109,10 +109,12 @@ class AlertRoutingTest : InboxFixture() {
         feeds.seen(enemy("row"), null, tagged = true, catchUp = false, now = now)
         feeds.seen(enemy("fold"), null, tagged = false, catchUp = true, now = now)
         feeds.seen(enemy("waiting"), null, tagged = false, catchUp = false, now = now)
+        feeds.seen(enemy("catching"), null, tagged = false, catchUp = true, now = now)
+        feeds.settle(now + 1, { true }, mapOf("fold" to false))
         inbox.remove("band", now)
         val routed = assertNotNull(received(mapOf("row" to Change.SILENT)))
         val sorted = inbox.pictured().map { it.key }.toSet() + (feeds.rows(emptySet()) + feeds.caughtUp()).map { it.key }
-        assertEquals(setOf("band", "mine", "row", "fold"), routed.known, "a copy still waiting for its notice is not held")
+        assertEquals(setOf("band", "mine", "row", "fold"), routed.known, "a copy still waiting for its notice or the history is not held")
         assertEquals(sorted, routed.known, "what the sorted lists gave")
         observe(enemy("later"))
         assertTrue("later" !in routed.known, "a copy, replaced whole at the next change")

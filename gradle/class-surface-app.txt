@@ -653,6 +653,7 @@ com/atakmap/android/contact/Contact$UpdateStatus.CURRENT
 com/atakmap/android/contact/Contact.getName
 com/atakmap/android/contact/Contact.getUpdateStatus
 com/atakmap/android/contact/Contacts
+com/atakmap/android/contact/Contacts.getAllContacts
 com/atakmap/android/contact/Contacts.getAllContactsWithRole
 com/atakmap/android/contact/Contacts.getAllIndividualContactUuids
 com/atakmap/android/contact/Contacts.getContactByUuid
@@ -1495,7 +1496,6 @@ kotlin/Unit.INSTANCE
 kotlin/collections/ArraysKt
 kotlin/collections/ArraysKt.contains
 kotlin/collections/ArraysKt.fill$default
-kotlin/collections/ArraysKt.filterNotNull
 kotlin/collections/ArraysKt.take
 kotlin/collections/ArraysKt.toList
 kotlin/collections/CollectionsKt

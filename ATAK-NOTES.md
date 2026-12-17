@@ -1,7 +1,7 @@
 # ATAK and TPP notes
 
 Behaviour of ATAK and of TAK.gov's Third-Party Pipeline (TPP) that OpenDefence plugins have had to work around. Each
-item says what happens and what to do. Observed on ATAK-CIV 5.6, 5.7 and 5.8.
+item says what happens and what to do. Observed on ATAK-CIV 5.6, 5.7 and 5.8, unless the item names a build.
 
 ## TPP
 
@@ -100,3 +100,9 @@ item says what happens and what to do. Observed on ATAK-CIV 5.6, 5.7 and 5.8.
   that writes `11`
   keeps `10` in ATAK's archive, and stays a plain CoT icon on 5.6.0.24 and later (logcat: `could not render: 10…`)
   until ODMain writes it again, by placing it again or editing it.
+- **`Contacts.getAllIndividualContactUuids` can skip a Data Sync feed.** It goes through a private filter that leaves
+  out a contact whose update status is null or `NA`, or whose extras have `fakeGroup` set. The filter is the same in
+  the classes of main.jar 5.6.0.26, 5.7.0.17, 5.8.0.10 and 5.9.0.3. On developer ATAK 5.9.0.3 with Data Sync 6.2.3
+  (debug build), a subscribed feed showed in ATAK's contact list, but this call did not return it. Read
+  `Contacts.getAllContacts()`, which is public, unfiltered and the same on all four, and keep the `IndividualContact`
+  entries. That remedy is read from the classes of main.jar, not yet seen on a phone.

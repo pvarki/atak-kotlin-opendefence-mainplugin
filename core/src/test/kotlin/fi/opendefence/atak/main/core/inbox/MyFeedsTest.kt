@@ -28,6 +28,7 @@ class MyFeedsTest {
     private val tags = FeedTags()
     private val none = LocalFeeds(emptyList(), emptyList())
     private val week = TimelineHistory.WEEK
+    private val me = "ANDROID-me"
 
     private fun list(vararg names: String) =
         FeedRead(
@@ -43,6 +44,13 @@ class MyFeedsTest {
         uid: String,
         at: Long,
     ) = HistoryRow(ContentChange(ContentKind.ADDED, uid, "ANDROID-b", "a-h-G", null), at)
+
+    private fun change(
+        kind: ContentKind,
+        uid: String,
+        by: String?,
+        at: Long,
+    ) = HistoryRow(ContentChange(kind, uid, by, "a-h-G", null), at)
 
     private fun MyFeeds.names() = feeds.map { it.feed.name }
 
@@ -104,6 +112,71 @@ class MyFeedsTest {
         assertEquals(listOf("PATROL"), feeds.others.map { it.name })
         assertNull(feeds.firstAdder("PATROL", "odmain-1"), "listed, not mine")
         assertNull(feeds.firstAdder("OBS", "odmain-1"), "not listed")
+    }
+
+    @Test
+    fun `an item is this device's own only when every add of it in my feeds names this device`() {
+        val feeds = MyFeeds(tags)
+        feeds.listed(list("RECON", "PATROL"), now)
+        val (recon, patrol) = feeds.checksDue(none)
+        feeds.checked(recon, FeedRead(ReadOutcome.OK, true), now)
+        feeds.checked(patrol, FeedRead(ReadOutcome.OK, true), now)
+        assertEquals(emptyMap(), feeds.ownAdds(me), "my feeds are not found yet")
+        assertEquals(listOf("RECON", "PATROL"), feeds.due().map { it.name })
+        assertEquals(emptyMap(), feeds.ownAdds(me), "nothing read yet")
+        val added = ContentKind.ADDED
+        val rows =
+            page(
+                change(added, "own", me, wall - minute),
+                change(added, "twice", me, wall - 3 * minute),
+                change(added, "twice", me, wall - minute),
+                change(added, "other-older", "ANDROID-o", wall - 3 * minute),
+                change(added, "other-older", me, wall - minute),
+                change(added, "other-newer", me, wall - 3 * minute),
+                change(added, "other-newer", "ANDROID-o", wall - minute),
+                change(added, "nameless-older", null, wall - 3 * minute),
+                change(added, "nameless-older", me, wall - minute),
+                change(added, "nameless-newer", me, wall - 3 * minute),
+                change(added, "nameless-newer", null, wall - minute),
+                change(added, "across", me, wall - minute),
+                change(ContentKind.REMOVED, "gone", me, wall - minute),
+            )
+        val other =
+            page(
+                change(added, "twice", me, wall - 2 * minute),
+                change(added, "across", "ANDROID-o", wall - 2 * minute),
+            )
+        feeds.history(recon, rows, FeedHistory.MAX_SECAGO, null, now, wall)
+        feeds.history(patrol, other, FeedHistory.MAX_SECAGO, null, now, wall)
+        assertEquals(
+            mapOf(
+                "own" to true,
+                "twice" to true,
+                "other-older" to false,
+                "other-newer" to false,
+                "nameless-older" to false,
+                "nameless-newer" to false,
+                "across" to false,
+            ),
+            feeds.ownAdds(me),
+            "any add naming another device or none, in either feed and whichever came first; a removal is no add",
+        )
+        feeds.listed(list("PATROL"), now + minute)
+        feeds.due(at = now + minute)
+        assertEquals(mapOf("twice" to true, "across" to false), feeds.ownAdds(me), "RECON is no longer mine: its adds no longer count")
+    }
+
+    @Test
+    fun `no item is this device's own while this device is unknown`() {
+        val feeds = MyFeeds(tags)
+        feeds.listed(list("RECON"), now)
+        val recon = feeds.checksDue(none).single()
+        feeds.checked(recon, FeedRead(ReadOutcome.OK, true), now)
+        feeds.due()
+        feeds.history(recon, page(change(ContentKind.ADDED, "own", me, wall - minute)), FeedHistory.MAX_SECAGO, null, now, wall)
+        assertEquals(mapOf("own" to true), feeds.ownAdds(me))
+        assertEquals(emptyMap(), feeds.ownAdds(null))
+        assertEquals(emptyMap(), feeds.ownAdds("not a uid"))
     }
 
     @Test

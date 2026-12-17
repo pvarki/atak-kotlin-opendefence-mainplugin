@@ -32,7 +32,10 @@ class BadgeCountTest : InboxFixture() {
         uid: String,
         catchUp: Boolean = false,
         north: Double = 5_000.0,
-    ) = feeds.seen(enemy(uid, north = north), null, tagged = !catchUp, catchUp = catchUp, now = now)
+    ) = feeds.seen(enemy(uid, north = north), null, tagged = !catchUp, catchUp = catchUp, now = now).also { if (catchUp) fold(uid) }
+
+    // The history holds an add of [uid] by another device: its catch-up copy folds.
+    private fun fold(uid: String) = feeds.settle(now + 1, { true }, mapOf(uid to false))
 
     // A change in RECON's history: [uid] added by [by], a mark of [type].
     private fun added(
@@ -99,6 +102,20 @@ class BadgeCountTest : InboxFixture() {
         feed("odmain-1", catchUp = true)
         feed("odmain-2", catchUp = true)
         assertEquals(1, count())
+        feeds.foldOpened()
+        assertEquals(0, count())
+    }
+
+    @Test
+    fun `a catch-up's unit comes when its copy folds, not while it waits, and this device's own copy adds none`() {
+        feeds.seen(enemy("odmain-1", north = 5_000.0), null, tagged = false, catchUp = true, now = now)
+        feeds.seen(enemy("own-1", north = 5_000.0), null, tagged = false, catchUp = true, now = now)
+        assertEquals(0, count(), "both wait for the history")
+        feeds.settle(now + 1, { true }, mapOf("own-1" to true))
+        assertEquals(0, count(), "the one this device added is dropped, the other waits on")
+        feeds.settle(now + FeedInbox.CATCH_UP_MS, { true }, emptyMap())
+        assertEquals(1, count(), "its unit, once it folds")
+        assertEquals(listOf("odmain-1"), feeds.caughtUp().map { it.key })
         feeds.foldOpened()
         assertEquals(0, count())
     }

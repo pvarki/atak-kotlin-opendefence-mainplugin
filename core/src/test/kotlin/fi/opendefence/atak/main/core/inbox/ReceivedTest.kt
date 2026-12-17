@@ -135,6 +135,49 @@ class ReceivedTest {
     }
 
     @Test
+    fun `history and the card take this device's own adds by one rule, only a uid is this device`() {
+        val history = listOf(state(recon, listOf(change("odd", t0, by = "bad uid"), change("mine-by-me", t0, by = me))))
+
+        fun keys(self: String?) = Received.rows(emptyList(), history, tags, HOME, { false }, names::get, { false }, self, t0).map { it.key }
+
+        assertEquals(listOf("odd"), keys(me), "added by this device: left out")
+        assertEquals(listOf("mine-by-me", "odd"), keys(null).sorted(), "this device unknown: left out of nothing")
+        assertEquals(listOf("mine-by-me", "odd"), keys("bad uid").sorted(), "no uid, so no one is this device")
+
+        fun you(self: String?) = Received.find("mine-by-me", history, HOME, names::get, { false }, self)?.author
+        assertEquals(Author(How.YOU), you(me), "the card names this device")
+        assertTrue(you(null)?.how != How.YOU && you("bad uid")?.how != How.YOU)
+    }
+
+    @Test
+    fun `no history row shows for an item whose catch-up copy waits for the history, and the row it settles into is one`() {
+        val history = listOf(state(recon, listOf(change("waits", t0, by = hq), change("kept", t0))))
+        assertEquals(listOf("kept", "waits"), rows(history = history).map { it.key }.sorted())
+        val feeds = FeedInbox()
+        feeds.seen(item("waits").sighting, null, tagged = false, catchUp = true, now = t0)
+
+        fun received() =
+            Received.rows(
+                feeds.rows(emptySet()) + feeds.caughtUp(),
+                history,
+                tags,
+                HOME,
+                { false },
+                names::get,
+                { false },
+                me,
+                t0,
+                feeds.waiting(),
+            )
+
+        assertEquals(listOf("kept"), received().map { it.key }, "waiting: no row at all")
+        feeds.settle(t0 + minute, { true }, mapOf("waits" to false))
+        val settled = received()
+        assertEquals(listOf("kept", "waits"), settled.map { it.key }.sorted(), "one row for it, from its copy")
+        assertTrue(settled.first { it.key == "waits" }.item?.caughtUp == true)
+    }
+
+    @Test
     fun `its card finds what my feeds' history holds of any item, mine, a device's or removed`() {
         val added = change("mine-1", t0 - 2 * minute, where = HOME.at(north = 200.0))
         val history =

@@ -404,6 +404,7 @@ class MainPlugin(
         fires?.onOwn = watcher::asksChanged
         mine?.onNotice = watcher::noticed
         watcher.onCaughtUp = summaries::refresh
+        watcher.onWaiting = reader::caughtUp
         engine.onSent = watcher::sent
         inbox =
             InboxTool(context, engine, settings, watcher, handoffs, reader, feeds, log, busy).also {
@@ -411,6 +412,7 @@ class MainPlugin(
                 it.removeFromRoles = { uid -> removeFromRoles(uid) }
                 it.opened = reader::inboxOpened
                 reader.onRound = {
+                    watcher.historyRead()
                     it.feedsRead()
                     feeds.recheck("feed round")
                 }

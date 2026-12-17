@@ -4,6 +4,7 @@ import fi.opendefence.atak.main.core.send.ContentKind
 import fi.opendefence.atak.main.core.send.FeedHistory
 import fi.opendefence.atak.main.core.send.HistoryPage
 import fi.opendefence.atak.main.core.send.HistoryRow
+import fi.opendefence.atak.main.core.send.madeBy
 
 /**
  * One of my feeds' server history in memory: its [rows], newest first, as of the last good read
@@ -118,7 +119,7 @@ data class FeedTimeline(
             val fresh =
                 page.rows.filter { r ->
                     (if (old == null) after != null && r.serverTime > after else r.key !in known && r.serverTime >= old.from) &&
-                        r.change.kind != ContentKind.REMOVED && r.change.creator != self && r.change.uid !in noticed
+                        r.change.kind != ContentKind.REMOVED && !r.change.madeBy(self) && r.change.uid !in noticed
                 }
             val unread = (old?.unread.orEmpty() + fresh).mapTo(HashSet()) { it.key }
             return FeedTimeline(rows, rows.filterTo(HashSet()) { it.key in unread }, now, from, files, capped)
