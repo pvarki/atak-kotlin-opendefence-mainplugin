@@ -2,6 +2,7 @@ package fi.opendefence.atak.main.send
 
 import android.content.Intent
 import com.atakmap.android.contact.Contacts
+import com.atakmap.android.contact.IndividualContact
 import com.atakmap.android.contact.IpConnector
 import com.atakmap.android.ipc.AtakBroadcast
 import fi.opendefence.atak.main.core.send.Feed
@@ -39,9 +40,9 @@ internal object DataSyncFeeds {
 
     private fun dataSyncFeeds(): Set<Feed> {
         val contacts = Contacts.getInstance() ?: return emptySet()
-        return contacts
-            .getIndividualContactsByUuid(contacts.allIndividualContactUuids)
-            .filterNotNull()
+        // Every contact, never getAllIndividualContactUuids: its filter skips Data Sync's feed contacts (ATAK-NOTES.md).
+        return contacts.allContacts
+            .filterIsInstance<IndividualContact>()
             .mapNotNullTo(HashSet()) { contact ->
                 val ip = contact.getConnector(IpConnector.CONNECTOR_TYPE) as? IpConnector
                 // getUid, never the deprecated getUID.
