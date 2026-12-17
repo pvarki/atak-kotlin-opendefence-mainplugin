@@ -227,6 +227,19 @@ class FeedChangeTest {
     }
 
     @Test
+    fun `a change is made by this device only when its creator is the device's uid`() {
+        val device = "ANDROID-0a1b2c3d4e5f"
+
+        fun change(creator: String?) = ContentChange(ContentKind.ADDED, "odmain-1", creator, null, null)
+        assertTrue(change(device).madeBy(device), "my own creator")
+        assertFalse(change("ANDROID-ffffffffffff").madeBy(device), "another creator")
+        assertFalse(change(null).madeBy(device), "no creator")
+        assertFalse(change(device).madeBy(null), "this device unknown")
+        assertFalse(change("").madeBy(""), "an empty device is no uid")
+        assertFalse(change(null).madeBy(null), "nothing known on either side")
+    }
+
+    @Test
     fun `at most 50 notices a second are read`() {
         val gate = NoticeGate()
         assertTrue((1..50).all { gate.allow(1_000) })

@@ -37,6 +37,12 @@ data class ContentChange(
 )
 
 /**
+ * Whether the device [self] made this change, as its creator says. False when [self] is unknown or not a uid, and when
+ * the creator is not given: such a change is never taken as mine.
+ */
+fun ContentChange.madeBy(self: String?): Boolean = self != null && isUid(self) && creator == self
+
+/**
  * TAK Server's feed change notice, a `t-x-m-c` CoT, as ODMain reads it: the feed's name, who made the change, and each
  * item's change. A hint only: it labels Inbox rows, confirms my own sends, and makes a feed on the open feed list one
  * of my feeds for a day, read early (`MyFeeds.noticed`), so that feed's own items may then alert as my feeds' do. It
