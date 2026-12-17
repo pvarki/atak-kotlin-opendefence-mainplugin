@@ -135,6 +135,34 @@ class ReceivedTest {
     }
 
     @Test
+    fun `no history row shows for an item whose catch-up copy waits for the history, and the row it settles into is one`() {
+        val history = listOf(state(recon, listOf(change("waits", t0, by = hq), change("kept", t0))))
+        assertEquals(listOf("kept", "waits"), rows(history = history).map { it.key }.sorted())
+        val feeds = FeedInbox()
+        feeds.seen(item("waits").sighting, null, tagged = false, catchUp = true, now = t0)
+
+        fun received() =
+            Received.rows(
+                feeds.rows(emptySet()) + feeds.caughtUp(),
+                history,
+                tags,
+                HOME,
+                { false },
+                names::get,
+                { false },
+                me,
+                t0,
+                feeds.waiting(),
+            )
+
+        assertEquals(listOf("kept"), received().map { it.key }, "waiting: no row at all")
+        feeds.settle(t0 + minute, { true }, mapOf("waits" to false))
+        val settled = received()
+        assertEquals(listOf("kept", "waits"), settled.map { it.key }.sorted(), "one row for it, from its copy")
+        assertTrue(settled.first { it.key == "waits" }.item?.caughtUp == true)
+    }
+
+    @Test
     fun `its card finds what my feeds' history holds of any item, mine, a device's or removed`() {
         val added = change("mine-1", t0 - 2 * minute, where = HOME.at(north = 200.0))
         val history =

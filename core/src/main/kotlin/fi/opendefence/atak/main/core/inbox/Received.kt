@@ -70,10 +70,10 @@ object Received {
      * each in the feed [tags] names unless it came directly; then each item my feeds' [history] holds that [items] do
      * not, when it is a mark someone else placed ([Incoming], no device [contact] knows) that is still there: not
      * [mine], not first added by this device ([self]), its newest change in the [HISTORY_MS] before [now], epoch
-     * milliseconds, and that change did not remove it. A row's author is its
-     * copy's, with the first adder and last changer the history knows, named by [contact], ATAK's contact name for a
-     * device uid; its unit one [known] to this phone's ORBAT; its distance and bearing from [me]. Text is the
-     * network's, raw: the resolver and `:app` pass it through NetText.
+     * milliseconds, and that change did not remove it, nor is its catch-up copy [waiting] for that history: no row shows
+     * for it until the copy settles. A row's author is its copy's, with the first adder and last changer the history
+     * knows, named by [contact], ATAK's contact name for a device uid; its unit one [known] to this phone's ORBAT; its
+     * distance and bearing from [me]. Text is the network's, raw: the resolver and `:app` pass it through NetText.
      */
     fun rows(
         items: List<FeedItem>,
@@ -85,12 +85,13 @@ object Received {
         mine: (String) -> Boolean,
         self: String?,
         now: Long,
+        waiting: Set<String> = emptySet(),
     ): List<ReceivedRow> {
         val changes = changes(history)
         val unread = HashSet<String>()
         for (state in history) state.timeline?.unread?.mapTo(unread) { it.change.uid }
         val from = me?.takeIf { it.valid }
-        val held = items.mapTo(HashSet()) { it.key }
+        val held = items.mapTo(HashSet()) { it.key } + waiting
         val rows = items.mapTo(ArrayList()) { item(it, changes[it.key].orEmpty().map { (_, r) -> r }, tags, from, known, contact) }
         // Newest first, and no more than can show, so a long history asks ATAK's contacts little.
         var only = 0

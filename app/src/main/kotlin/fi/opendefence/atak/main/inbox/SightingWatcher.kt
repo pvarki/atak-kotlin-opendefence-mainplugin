@@ -289,6 +289,7 @@ internal class SightingWatcher(
             ::mineOrSent,
             MapView.getDeviceUid(),
             System.currentTimeMillis(),
+            feeds.waiting(),
         )
 
     /**
