@@ -1,5 +1,7 @@
 package fi.opendefence.atak.main.core.inbox
 
+import fi.opendefence.atak.main.core.item.isUid
+import fi.opendefence.atak.main.core.send.ContentKind
 import fi.opendefence.atak.main.core.send.Feed
 import fi.opendefence.atak.main.core.send.FeedDirectory
 import fi.opendefence.atak.main.core.send.FeedRead
@@ -8,6 +10,7 @@ import fi.opendefence.atak.main.core.send.HistoryPage
 import fi.opendefence.atak.main.core.send.HistoryRow
 import fi.opendefence.atak.main.core.send.ListedFeed
 import fi.opendefence.atak.main.core.send.ReadOutcome
+import fi.opendefence.atak.main.core.send.madeBy
 
 /**
  * What a feed's timeline says of its reads, each ", as of 1209" when a read was good: [WHOLE], all Timeline history
@@ -170,6 +173,25 @@ class MyFeeds(
             ?.let { states[it.guid] }
             ?.timeline
             ?.firstAdder(uid)
+
+    /**
+     * Whether this device [self] made every add of each item that my feeds' timelines hold an add of: by uid, true when
+     * each of its adds names [self] as its creator, false when any names another device or none. An item no timeline
+     * holds an add of is absent, as one added before they reach is, and so is every item while [self] is unknown. A
+     * timeline reaches back a day on a first read, so its earliest add of an item can be this device's later edit of
+     * another's: only every add naming it tells that it added the item.
+     */
+    fun ownAdds(self: String?): Map<String, Boolean> {
+        val own = HashMap<String, Boolean>()
+        if (self == null || !isUid(self)) return own
+        for (feed in mine) {
+            for (row in states[feed.guid]?.timeline?.rows.orEmpty()) {
+                val change = row.change
+                if (change.kind == ContentKind.ADDED) own[change.uid] = change.madeBy(self) && own[change.uid] != false
+            }
+        }
+        return own
+    }
 
     /** [feed]'s timeline was shown, its [rows] as they were: those are read, and none that arrived since. */
     fun read(
