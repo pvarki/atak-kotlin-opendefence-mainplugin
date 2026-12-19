@@ -121,8 +121,8 @@ The assets whose compromise would do the most harm, and what guards each.
   `proguard-rules.pro`, `minSdk` and both surface locks: check each against the new SDK's `docs/dependencies.txt` and
   `proguard-release-keep.txt`. Shared library versions follow the oldest line: `kotlinStdlib` and every compileOnly
   version are no newer than any line ships (5.6 to 5.9 ship kotlin-stdlib 2.2.0 or newer). A line that needs other
-  values cannot share `main`. Add it to the README support table, and sweep its main.jar into the deny rules before
-  its first tag (Kotlin rules).
+  values cannot share `main`. Add it to the README support table, and sweep its main.jar into the deny rules (Kotlin
+  rules).
 - takdev reads `sdk.path` from `local.properties` before `-P` or anything the build sets, and takes `main.jar` from an
   ATAK source tree or the SDK two folders up before any `sdk.path`. So the build resolves one SDK folder and takes
   takdev from it. It refuses `takdev.plugin`, and a `local.properties` `sdk.path` or a checkout layout that would give
@@ -211,16 +211,16 @@ The assets whose compromise would do the most harm, and what guards each.
   classes reference, without descriptors. `check` fails on an added or a stale line and prints both. Known
   ceiling: a field or method a plugin class inherits, used through a plugin-typed receiver (`this` included), has
   the plugin class as its owner and is left out of the lock; review sees only the supertype's class line.
-- Every ATAK line checks against one rules file and one pair of surface locks, and a line needs a reviewed sweep of
-  its main.jar into the rules before its first tag: the sweep records in the header of `gradle/class-scan-rules.txt`
-  name each main.jar and its review. 5.8's own names, such as `TakHttpClient2` and `com/atakmap/comms/authflow/`,
-  say so in the rules file's comments and headings. Code that compiles on 5.6 still reaches 5.8's encrypted preferences: on 5.8,
-  `AtakPreferences.get`, which both lines share, decrypts any `encrypted::` key, and no rule names it. The `KeyStore`
-  rule only stops a plugin decrypting them itself, so review checks that no `encrypted::` key is read. A name that only
-  5.8 has fails the 5.6 local gate and the 5.6 release build, and a lock line that only a 5.8 build writes shows in
-  review. CI's `sdk-free` job compiles `:core` alone and the TPP preflight builds `:app` without the scan or the lock,
-  and the lock has no descriptors, so a 5.8-only overload of a member both lines have adds no lock line; the deny
-  scan matches by name and still holds there.
+- Every ATAK line checks against one rules file and one pair of surface locks, and a line needs its main.jar swept into
+  the rules: the sweep records in the header of `gradle/class-scan-rules.txt` name each main.jar and the date of the
+  review, and `checkAtakLines` refuses a line without one. 5.8's own names, such as `TakHttpClient2` and
+  `com/atakmap/comms/authflow/`, say so in the rules file's comments and headings. Code that compiles on 5.6 still
+  reaches 5.8's encrypted preferences: on 5.8, `AtakPreferences.get`, which both lines share, decrypts any `encrypted::`
+  key, and no rule names it. The `KeyStore` rule only stops a plugin decrypting them itself, so review checks that no
+  `encrypted::` key is read. A name that only 5.8 has fails the 5.6 local gate and the 5.6 release build, and a lock
+  line that only a 5.8 build writes shows in review. CI's `sdk-free` job compiles `:core` alone and the TPP preflight
+  builds `:app` without the scan or the lock, and the lock has no descriptors, so a 5.8-only overload of a member both
+  lines have adds no lock line; the deny scan matches by name and still holds there.
 
 ## Related repos
 
