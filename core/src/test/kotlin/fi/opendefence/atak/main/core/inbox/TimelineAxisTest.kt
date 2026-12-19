@@ -793,6 +793,14 @@ class TimelineAxisTest {
     }
 
     @Test
+    fun `a feed's lane leaves out the carriers`() {
+        val t = FeedTimeline(listOf(row("u2", noon - 10 * minute), row("odmain-ans-r1", noon - 20 * minute)), emptySet(), noon, noon - week)
+        val marks = TimelineLanes.feed(t, fixed(0), noon) { it == "odmain-ans-r1" }
+        assertEquals(listOf("u2"), marks.mapNotNull { it.entry }.map { it.row.change.uid })
+        assertEquals(2, TimelineLanes.feed(t, fixed(0), noon).size, "told of none, each change is a mark")
+    }
+
+    @Test
     fun `the Direct lane is the seen log's last 7 days, with what it cannot know`() {
         val now = noon + 2 * hour
         val log = SeenLog(since = now - 8 * day)

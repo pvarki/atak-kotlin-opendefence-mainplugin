@@ -50,6 +50,7 @@ import fi.opendefence.atak.main.core.item.OdmainDetail
 import fi.opendefence.atak.main.core.orbat.Orbat
 import fi.opendefence.atak.main.core.relevance.LabelStatus
 import fi.opendefence.atak.main.core.relevance.lifetimeMs
+import fi.opendefence.atak.main.core.send.Carriers
 import fi.opendefence.atak.main.core.send.ContentKind
 import fi.opendefence.atak.main.core.send.FeedChange
 import fi.opendefence.atak.main.core.send.FeedTags
@@ -148,6 +149,9 @@ internal class SightingWatcher(
 
     // The devices found among the uids that came, for the event thread.
     private val notMarks = NotMarks()
+
+    // The carriers found on the map ([isCarrier]), for my feeds' history, which has no metadata to tell them by.
+    private val carriers = NotMarks()
 
     // The posts of this device's own requests as the Inbox holds them.
     private val ownPosts: OwnPosts
@@ -300,6 +304,7 @@ internal class SightingWatcher(
             MapView.getDeviceUid(),
             System.currentTimeMillis(),
             feeds.waiting(),
+            ::carrier,
         )
 
     /**
@@ -311,7 +316,7 @@ internal class SightingWatcher(
         from: FeedState?,
     ): ReceivedRow? {
         val feeds = (history.feeds + listOfNotNull(from)).distinctBy { it.feed.guid }
-        return Received.find(uid, feeds, fix()?.point, ::contact, ::mineOrSent, MapView.getDeviceUid())
+        return Received.find(uid, feeds, fix()?.point, ::contact, ::mineOrSent, MapView.getDeviceUid(), ::carrier)
     }
 
     /**
@@ -343,6 +348,12 @@ internal class SightingWatcher(
             ?.rootGroup
             ?.deepFindUID(uid)
             ?.let { item -> points(item)?.let { Shape(it, closed(item)) } }
+
+    /**
+     * Whether the item [uid] carries a fire request or an answer, or is a card a family plugin hides: by its uid, or
+     * found so on this map since ODMain started. My feeds' history lists it nowhere, whatever its type.
+     */
+    fun carrier(uid: String): Boolean = uid in carriers || Carriers.isCarrierUid(uid)
 
     // ATAK's contact name for the device [uid], raw: the resolver and `:app` pass it through NetText.
     private fun contact(uid: String): String? = Contacts.getInstance()?.getContactByUuid(uid)?.name
@@ -553,16 +564,26 @@ internal class SightingWatcher(
     }
 
     // Whether [item] is a mark someone placed ([Incoming]), not a device's position: ATAK's contacts tell, and a device
-    // found goes into [notMarks], so its next positions stop on the event thread. A request's point and an answer's are no
-    // mark: they have no row, band or alert, whatever their type; nor is a card a family plugin hides on its own map.
+    // found goes into [notMarks], so its next positions stop on the event thread. A carrier ([isCarrier]) is no mark:
+    // it has no row, band or alert, whatever its type, and goes into [carriers], so my feeds' history never lists it.
     private fun isMark(item: MapItem): Boolean {
-        if (item.hasMetaValue(MetaKeys.REQUEST_KIND) || item.hasMetaValue(MetaKeys.ANSWER_KIND)) return false
-        if (Incoming.isHiddenCard(item.getMetaString(MetaKeys.UAVOPS_KIND, null))) return false
+        if (isCarrier(item)) {
+            carriers.add(item.uid)
+            return false
+        }
         if (!Incoming.isMark(item.type.orEmpty(), item.getMetaString(MetaKeys.HOW, null))) return false
         if (Contacts.getInstance()?.getContactByUuid(item.uid) == null) return true
         notMarks.add(item.uid)
         return false
     }
+
+    // Whether [item] carries a fire request or an answer, or is a card a family plugin hides on its own map, by its
+    // detail or its uid.
+    private fun isCarrier(item: MapItem): Boolean =
+        item.hasMetaValue(MetaKeys.REQUEST_KIND) ||
+            item.hasMetaValue(MetaKeys.ANSWER_KIND) ||
+            Incoming.isHiddenCard(item.getMetaString(MetaKeys.UAVOPS_KIND, null)) ||
+            Carriers.isCarrierUid(item.uid)
 
     // Who wrote [item], as the map labels read it; whether it came through a feed is the row's to say.
     private fun facts(item: MapItem) = authorFacts(item, mine = false, fromFeed = false)
@@ -594,6 +615,8 @@ internal class SightingWatcher(
                         if (fromMap) candidates.add(item)
                     }
                     if (item.uid in restoring) back.add(item)
+                    // A carrier ATAK put back at its start, which no event brought.
+                    if (isCarrier(item)) carriers.add(item.uid)
                     friendly(item, type)?.let(friendlies::add)
                     return false
                 }

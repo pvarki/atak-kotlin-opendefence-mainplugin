@@ -140,7 +140,10 @@ internal class TimelineSheets(
         val cuts: Map<String, Long>,
     )
 
-    /** The Inbox's row, near its top: Timelines, its dot on while one of my feeds, or Direct, has a change unread. */
+    /**
+     * The Inbox's row, near its top: Timelines, its dot on while one of my feeds, or Direct, has a change unread, never
+     * a carrier's.
+     */
     fun row(): Look.ItemRow =
         look.itemRow(context.getDrawable(R.drawable.ic_timeline), null) { show() }.also {
             it.title.text = context.getString(R.string.timelines)
@@ -157,7 +160,9 @@ internal class TimelineSheets(
 
     /** [row]'s dot as my feeds and Direct stand now. */
     fun dot(row: Look.ItemRow) {
-        val unread = reader.mine.feeds.any { it.timeline?.unread?.isNotEmpty() == true } || seen.entries.any { !it.read }
+        val unread =
+            reader.mine.feeds.any { f -> f.timeline?.unread?.any { !watcher.carrier(it.change.uid) } == true } ||
+                seen.entries.any { !it.read }
         row.dot.visibility = if (unread) View.VISIBLE else View.INVISIBLE
     }
 

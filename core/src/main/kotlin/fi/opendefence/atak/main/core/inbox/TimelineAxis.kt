@@ -908,17 +908,19 @@ object TimelineLanes {
     /**
      * [timeline]'s marks of the [window] before [now], oldest first, as [TimelineHours.of] makes its entries: an item's
      * changes in an hour with nothing else of it between are one, and an hour's files' changes are one, at their newest.
+     * A [carrier]'s changes are left out: a fire request's or an answer's point, or a card a family plugin hides.
      */
     fun feed(
         timeline: FeedTimeline,
         clock: LocalClock,
         now: Long,
         window: Long = TimelineHours.WINDOW_MS,
+        carrier: (String) -> Boolean = { false },
     ): List<FeedMark> =
         TimelineHours
             .of(timeline, clock, now, window)
             .flatMap { hour ->
-                hour.entries.map { FeedMark(it.row.serverTime, it) } +
+                hour.entries.filterNot { carrier(it.row.change.uid) }.map { FeedMark(it.row.serverTime, it) } +
                     listOfNotNull(hour.files.firstOrNull()?.let { FeedMark(it, null, hour.files.size) })
             }.sortedBy { it.at }
 

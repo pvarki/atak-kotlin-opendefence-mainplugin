@@ -104,7 +104,9 @@ What ODMain does. The [Overview](00-overview.md#words-used-here) explains the wo
     leader's unit itself, named as its HQ (`1K HQ` for company `1K`), and one for others, a later sub-unit's reports
     among them. Each count opens its reports, each naming the person who reported it and their unit;
   - a New strip;
-  - Received and All received, by original author, CASEVAC requests included;
+  - Received and All received, by original author, CASEVAC requests included, never the point that carries a fire
+    request or an answer, nor a card a family plugin hides on its map, known by their detail or their uid
+    (`contract/README.md`, Carriers by uid);
   - For you, with the rows a family plugin puts there: UAVOps's drone requests waiting for this phone, as
     `Drones: Bunker 2`, on the badge until UAVOps takes them out; a high-priority one alerts as Requests for me, and a
     tap opens the request in UAVOps; a row whose plugin gives it a tone has a stripe on its left edge and a faint tint,
@@ -161,15 +163,16 @@ What ODMain does. The [Overview](00-overview.md#words-used-here) explains the wo
   an area, its imagery capture, reads imagery files on a background thread and shows no marks. Close and go to closes
   Timelines, flies the map to the item and opens its card. It takes the Inbox's place while open and keeps still: a
   change that arrives shows Update, which brings it up to now:
-  - a feed's history, read from TAK Server, read only. The reads in the background, at every start and every 2
-    minutes, ask for the last day at most, and an hour after an answer too large to read. A lane reads further back,
-    as far as Timeline history reaches, only as you unfold it or scroll or zoom back past what was read, once each time
-    Timelines open, one read at a time, and those not yet sent are dropped as Timelines close; an answer too large, or
-    two failed reads in a row, makes its next such read ask for 3 days, then none. A folded lane shows only what was
-    read, and a lane says while it reads and where older changes are not shown; a feed's lane with no change in what
-    was read still unfolds, to read further back, while Timeline history reaches past it. Older changes join the lanes
-    where they stand, in the Timelines open as they come in, once no finger is on the lanes and they are still; a
-    newer one that comes with them still waits for Update. The Inbox lists the last day;
+  - a feed's history, read from TAK Server, read only, without the points that carry fire requests and answers or the
+    cards a family plugin hides. The reads in the background, at every start and every 2 minutes, ask for the last day
+    at most, and an hour after an answer too large to read. A lane reads further back, as far as Timeline history
+    reaches, only as you unfold it or scroll or zoom back past what was read, once each time Timelines open, one read at
+    a time, and those not yet sent are dropped as Timelines close; an answer too large, or two failed reads in a row,
+    makes its next such read ask for 3 days, then none. A folded lane shows only what was read, and a lane says while it
+    reads and where older changes are not shown; a feed's lane with no change in what was read still unfolds, to read
+    further back, while Timeline history reaches past it. Older changes join the lanes where they stand, in the
+    Timelines open as they come in, once no finger is on the lanes and they are still; a newer one that comes with them
+    still waits for Update. The Inbox lists the last day;
   - a Direct timeline of what reached you directly, kept for 7 days across restarts and shown as far back as Timeline
     history reaches;
   - Data Sync's own timeline, opened from a feed or a feed item, where Data Sync is loaded.

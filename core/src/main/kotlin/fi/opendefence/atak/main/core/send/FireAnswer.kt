@@ -15,6 +15,9 @@ object FireAnswer {
     /** How long an answer stays on a map: 24 hours. */
     const val STALE_S = 24 * 60 * 60L
 
+    /** What every answer carrier's CoT uid starts with. */
+    const val UID_PREFIX = "odmain-ans-"
+
     private const val SEPARATOR = ": "
     private const val NAMELESS = "◆"
     private const val MAX_TITLE = 32
@@ -42,7 +45,7 @@ object FireAnswer {
                     append(HEX[byte shr NIBBLE]).append(HEX[byte and NIBBLE_MASK])
                 }
             }
-        return "odmain-ans-$requestId-$hex"
+        return "$UID_PREFIX$requestId-$hex"
     }
 
     /** The state in words, as an answer's name and the Inbox say it: Received, Accepted, Rejected, Done. */

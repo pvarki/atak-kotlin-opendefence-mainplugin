@@ -23,13 +23,13 @@ object Incoming {
             }
 
     /**
-     * Whether an item whose UAVOps kind is [uavopsKind] is a card UAVOps carries on a point and hides on its map (a
-     * quota `quo`, an assignment `asg` or a decline `dec`), so no mark. Routes and corridors show on the map and stay
-     * marks.
+     * The kinds of the cards UAVOps carries on a point and hides on its map: a quota `quo`, an assignment `asg` and a
+     * decline `dec`. UAVOps's own, by name: the in-ATAK contract has no field for a hidden point.
      */
-    fun isHiddenCard(uavopsKind: String?): Boolean =
-        // UAVOps's own kinds, by name: the in-ATAK contract has no field for a hidden point.
-        uavopsKind == "quo" || uavopsKind == "asg" || uavopsKind == "dec"
+    val UAVOPS_CARDS = listOf("quo", "asg", "dec")
+
+    /** Whether an item whose UAVOps kind is [uavopsKind] is a hidden card, so no mark. Routes and corridors stay marks. */
+    fun isHiddenCard(uavopsKind: String?): Boolean = uavopsKind in UAVOPS_CARDS
 
     private const val CASEVAC = "b-r-f-h-c"
 
@@ -53,9 +53,10 @@ object Incoming {
 }
 
 /**
- * The uids found not to be marks: devices, whose positions arrive as `a-` points. `:app` asks ATAK's contacts on the
- * map's thread, and a device's next positions stop on the event thread, before anything is copied. At most [MAX], the
- * oldest out first. Thread-safe.
+ * The uids found not to be marks. `:app` keeps two: the devices, whose positions arrive as `a-` points, found by ATAK's
+ * contacts on the map's thread, so a device's next positions stop on the event thread, before anything is copied; and
+ * the points that carry a fire request, an answer or a card a family plugin hides, so my feeds' history never lists
+ * them ([Received]). At most [MAX], the oldest out first. Thread-safe.
  */
 class NotMarks {
     private val uids = LinkedHashSet<String>()

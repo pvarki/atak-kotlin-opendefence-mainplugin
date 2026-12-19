@@ -69,7 +69,8 @@ object Received {
      * Every row, newest first, at most [FeedInbox.MAX_ROWS]: [items], FeedInbox's live, removed and caught-up rows,
      * each in the feed [tags] names unless it came directly; then each item my feeds' [history] holds that [items] do
      * not, when it is a mark someone else placed ([Incoming], no device [contact] knows) that is still there: not
-     * [mine], not first added by this device ([self]), its newest change in the [HISTORY_MS] before [now], epoch
+     * [mine], no [carrier] that `:app` found on its map (a fire request's or an answer's point, or a card a family
+     * plugin hides), not first added by this device ([self]), its newest change in the [HISTORY_MS] before [now], epoch
      * milliseconds, and that change did not remove it, nor is its catch-up copy [waiting] for that history: no row shows
      * for it until the copy settles. A row's author is its copy's, with the first adder and last changer the history
      * knows, named by [contact], ATAK's contact name for a device uid; its unit one [known] to this phone's ORBAT; its
@@ -86,6 +87,7 @@ object Received {
         self: String?,
         now: Long,
         waiting: Set<String> = emptySet(),
+        carrier: (String) -> Boolean = { false },
     ): List<ReceivedRow> {
         val changes = changes(history)
         val unread = HashSet<String>()
@@ -97,7 +99,7 @@ object Received {
         var only = 0
         for ((uid, list) in changes.entries.sortedByDescending { e -> e.value.maxOf { it.second.serverTime } }) {
             if (only == FeedInbox.MAX_ROWS) break
-            if (uid in held || mine(uid)) continue
+            if (uid in held || mine(uid) || carrier(uid)) continue
             val sorted = list.sortedBy { it.second.serverTime }
             if (sorted.last().second.serverTime < now - HISTORY_MS) break // the rest are older still
             if (!heard(uid, sorted, contact, self)) continue
@@ -110,7 +112,7 @@ object Received {
     /**
      * The row of [uid] as my feeds' [history] holds it, for its card when no list has it: [mine], first added by this
      * device, a device's or removed by its newest change too; as [rows] measures and names it, but by you where it is
-     * [mine] or this device ([self]) first added it. Null when no feed holds it.
+     * [mine] or this device ([self]) first added it. Null when no feed holds it, or it is a [carrier].
      */
     fun find(
         uid: String,
@@ -119,7 +121,9 @@ object Received {
         contact: (String) -> String?,
         mine: (String) -> Boolean,
         self: String?,
+        carrier: (String) -> Boolean = { false },
     ): ReceivedRow? {
+        if (carrier(uid)) return null
         val changes =
             history.flatMap { state ->
                 state.timeline

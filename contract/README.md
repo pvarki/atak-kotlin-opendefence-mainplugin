@@ -226,6 +226,23 @@ answer nothing about who answered. A family plugin's topics travel in that plugi
   is only kept. Like a request's, an answer's point gets no Inbox row, alert or label line of ODMain's, draws no label
   and takes no tap.
 
+### Carriers by uid
+
+ODMain knows these items by their uid as well as by their detail: my feeds' history names items by uid alone, and a
+phone may not read another plugin's detail. It shows none of them as a mark: no Inbox row, alert, label line or
+Timelines entry.
+
+| uid starts with | Item                                |
+| --------------- | ----------------------------------- |
+| `odmain-req-`   | a request's carrier (Request fires) |
+| `odmain-ans-`   | an answer's carrier (The answer)    |
+| `uavops.quo.`   | UAVOps's quota card                 |
+| `uavops.asg.`   | UAVOps's assignment card            |
+| `uavops.dec.`   | UAVOps's decline card               |
+
+A family plugin that adds an item kind to hide gives it a prefix of its own, added here; ODMain's marks never take
+one. The uid is the sender's word, as the detail is.
+
 ## TAK feed change notices (`t-x-m-c`), read only
 
 ODMain reads TAK Server's feed change notice in ATAK's process, only from a configured server, as a hint: it labels
