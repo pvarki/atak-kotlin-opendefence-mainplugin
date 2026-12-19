@@ -121,8 +121,8 @@ The assets whose compromise would do the most harm, and what guards each.
   `proguard-rules.pro`, `minSdk` and both surface locks: check each against the new SDK's `docs/dependencies.txt` and
   `proguard-release-keep.txt`. Shared library versions follow the oldest line: `kotlinStdlib` and every compileOnly
   version are no newer than any line ships (5.6 to 5.9 ship kotlin-stdlib 2.2.0 or newer). A line that needs other
-  values cannot share `main`. Add it to the README support table, and sweep its main.jar into the deny rules (Kotlin
-  rules).
+  values cannot share `main`. Add it to the README support table and ATAK badge, and sweep its main.jar into the deny
+  rules (Kotlin rules).
 - takdev reads `sdk.path` from `local.properties` before `-P` or anything the build sets, and takes `main.jar` from an
   ATAK source tree or the SDK two folders up before any `sdk.path`. So the build resolves one SDK folder and takes
   takdev from it. It refuses `takdev.plugin`, and a `local.properties` `sdk.path` or a checkout layout that would give
