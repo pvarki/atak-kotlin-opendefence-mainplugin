@@ -43,14 +43,30 @@ so a provider takes it only as a cue, as it takes a DISCOVER.
 | `target` | no         | the CoT uid grammar `[A-Za-z0-9._:-]{1,64}`: a mark to fly to                          |
 | `urgent` | no         | `1` or `0`; `1` on a `needs` post interrupts, as a close enemy does                    |
 | `ttl`    | no         | seconds it lives unless cleared, `1` to `999999999`; more than a day counts as a day   |
+| `tone`   | no         | `urgent`, `missing`, `change` or `done`: how the row looks, as below                   |
 | `nonce`  | yes        | ODMain's `nonce`, from the reply to the provider's own PING (`IN-ATAK.md`, Trust)      |
 
 Text, in `title` and `line`: no `|`, control, format, surrogate, line or paragraph separator, private-use, unassigned
 or blank-drawing character, at most 2 combining marks in a row and none first, and not blank (the text rule of
 `IN-ATAK.md`, Grammars).
 
+Tone, in `tone`, is how the source says its row looks. The four words and what each means:
+
+- `urgent`: needs action now
+- `missing`: information is missing or stale
+- `change`: something changed
+- `done`: the user handled it
+
+A `v=1` source sends only these four words, and a new word needs a new `v`. ODMain draws the tone in its own fixed
+palette, and a post carries no colour: a 4 dp stripe on the row's left edge, inside its rounded shape, and a faint tint
+of the same colour as its fill (red, amber, blue and green in that order). A post with no `tone` looks as rows do today.
+Any other value, `none` and an empty one included, makes the post malformed: it is dropped whole and counted in the
+AUDIT log, without content, as a bad `kind` is. A tone is only for looks: it never changes the badge, the banner or
+`urgent`. An older ODMain reads only the extras it lists and ignores `tone`, so a source may always send it.
+
 A row is named `source:id`, so two sources never collide. A post with a key ODMain holds replaces that row in place;
-a change of `kind` or `state` makes it unread once.
+a change of `kind` or `state` makes it unread once. A change of `tone` alone is in place too: the row takes the new
+tone, keeps its read state and never interrupts.
 
 ## `P.INBOX_CLEAR`, provider to ODMain
 

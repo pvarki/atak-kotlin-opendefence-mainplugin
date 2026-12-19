@@ -210,6 +210,8 @@
 
       *For you* also lists what another plugin asks of this device, such as an OD UAVOps drone request waiting for you;
       tap it to open it in that plugin. A high-priority one alerts you; *Alerts → Requests for me* sets how.
+      A stripe and a faint tint on a row tell what it is about: red needs action now, amber is missing or old
+      information, blue is a change and green is done.
 
       Tap a card to fly the map to the item; *‹ Back* returns to the Inbox. *Mark all read* clears the new arrivals.
       A leader also sees *Reported by your unit*: the present enemy reports
