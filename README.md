@@ -96,11 +96,11 @@ OpenDefence Main is licensed under the Mozilla Public License 2.0 ([LICENSE](LIC
 
 ## Support
 
-| ATAK        | minSdk | Verified | By  |
-| ----------- | ------ | -------- | --- |
-| 5.6.0 (CIV) | 21     | Not yet  | –   |
-| 5.7.0 (CIV) | 21     | Not yet  | –   |
-| 5.8.0 (CIV) | 21     | Not yet  | –   |
-| 5.9.0 (CIV) | 21     | Not yet  | –   |
+| ATAK        | minSdk | Built and checked against     |
+| ----------- | ------ | ----------------------------- |
+| 5.6.0 (CIV) | 21     | the 5.6.0.26 SDK (`main.jar`) |
+| 5.7.0 (CIV) | 21     | the 5.7.0.17 SDK (`main.jar`) |
+| 5.8.0 (CIV) | 21     | the 5.8.0.10 SDK (`main.jar`) |
+| 5.9.0 (CIV) | 21     | the 5.9.0.3 SDK (`main.jar`)  |
 
 Origin: template v1.6.0+261213 (2f5febc)
