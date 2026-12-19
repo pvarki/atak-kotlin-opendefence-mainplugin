@@ -102,3 +102,5 @@ OpenDefence Main is licensed under the Mozilla Public License 2.0 ([LICENSE](LIC
 | 5.7.0 (CIV) | 21     | the 5.7.0.17 SDK (`main.jar`) |
 | 5.8.0 (CIV) | 21     | the 5.8.0.10 SDK (`main.jar`) |
 | 5.9.0 (CIV) | 21     | the 5.9.0.3 SDK (`main.jar`)  |
+
+Origin: template v1.6.0+261213 (2f5febc)
