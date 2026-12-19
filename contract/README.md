@@ -189,8 +189,9 @@ answer nothing about who answered. A family plugin's topics travel in that plugi
   Request sheet: the switch between the fires plugins, and under it what the chosen plugin offers (`IN-ATAK.md`,
   Fires, Asking). ODMain offers no request of its own: with no fires plugin there is no button. Send makes the request
   for that plugin, with the values chosen, and sends it to the fires feed, `FIRES`, through Data Sync as a mark is
-  sent to a feed. Without that feed among Data Sync's writable feeds the sheet says so, Send is off, and nothing is
-  made.
+  sent to a feed. The name matches exactly first, else ignoring case, so `fires`, as Data Sync's Create dialog spells
+  it, is found too; two feeds that differ only by case count as two, and Send is off. Without that feed among Data
+  Sync's writable feeds the sheet says so, Send is off, and nothing is made.
 - **What is asked about goes along.** When the mark or area is one ODMain placed on this device, ODMain sends it to
   the fires feed with the request, so every phone on the feed has it; someone else's item is never re-sent.
 - **The carrier is an event of its own,** never the mark: one item holds one `<__odmain>`, and a request must not

@@ -455,7 +455,8 @@ on the fires feed and the asker's Inbox row) and fills none of it with its own c
   as chosen. A choice with none chosen first shows no segment chosen, or, past 4 options, the word `Choose` in the
   row, and Send stays off until every choice has a pick. Changing the segment asks the next plugin.
 - **Send.** ODMain makes the request for the chosen plugin with the values chosen (`README.md`, Request fires) and
-  sends it to the fires feed. Without a writable feed `FIRES` the sheet says so and Send is off.
+  sends it to the fires feed. Without a writable feed `FIRES` the sheet says so and Send is off. The name matches
+  exactly first, else ignoring case; two feeds that differ only by case are two, and Send is off.
 
 ### `P.FIRES_OFFER`, provider to ODMain
 
