@@ -22,7 +22,7 @@ data class OrbatUnit(
 }
 
 /**
- * The ORBAT (order of battle): our own side's unit tree, as the admin's `odmain_orbat` lines (`contract/setup.md`,
+ * The ORBAT (order of battle): the friendly unit tree, as the admin's `odmain_orbat` lines (`contract/setup.md`,
  * [parse]) or a built-in one gives it.
  */
 class Orbat private constructor(

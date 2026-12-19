@@ -117,7 +117,7 @@ internal data class MarkShape(
     val colour: Int? = null,
     /** What the graphic itself shows, when not its name: e.g. `1K` where ATAK writes `AO` before it. */
     val designation: String? = null,
-    /** Whose it is: our own side's unless it shows the enemy's. */
+    /** Whose it is: friendly unless it shows the enemy's. */
     val identity: Identity = Identity.FRIEND,
     /** Its CoT remarks: its placing DTG, then its description ([Remarks.sent]). */
     val remarks: String,

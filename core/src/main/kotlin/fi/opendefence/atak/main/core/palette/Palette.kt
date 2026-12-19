@@ -28,7 +28,7 @@ data class Palette(
 
     /**
      * What the symbol picker offers from these, the admin's, for [identity], as types, in order: for a contact, then this
-     * device's [recents] of it; for our own side, these alone, its units being picked from the ORBAT ([Sides.picksUnits]).
+     * device's [recents] of it; for Friendly, these alone, its units being picked from the ORBAT ([Sides.picksUnits]).
      */
     fun offered(
         identity: Identity,

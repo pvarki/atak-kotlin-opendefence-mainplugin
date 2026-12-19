@@ -58,7 +58,7 @@ internal class GraphicInput(
     /** The ORBAT unit's id, and its label as the map shows it. */
     val unit: String?,
     val unitLabel: String?,
-    /** Whether it is our own side's. */
+    /** Whether it is friendly. */
     val own: Boolean,
     /** The line's colour; null draws it friendly blue. */
     val ink: Int?,

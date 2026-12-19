@@ -219,8 +219,8 @@ internal class MarkerLabels(
         }
 
     /**
-     * The colour a line or an area of [identity] is drawn in, strong enough to read on a map: null for our own, which
-     * ODMain draws in its friendly blue.
+     * The colour a line or an area of [identity] is drawn in, strong enough to read on a map: null for a friendly one,
+     * which ODMain draws in its friendly blue.
      */
     fun lineColour(identity: Identity): Int? =
         when (identity) {

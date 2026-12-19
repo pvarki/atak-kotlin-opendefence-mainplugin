@@ -10,7 +10,7 @@ import fi.opendefence.atak.main.core.symbol.Identity
  *
  * - **Placing.** A round starts at the toolbar or thumb bar tap that opens the marker popup ([start]), that tap its
  *   first, and counts each [tap] on ODMain's controls and the map tap that places. The round's first new mark logs
- *   `timing placed kind=enemy taps=3 ms=4200` ([placed]), its kind `friendly` for our own side and `enemy` for any
+ *   `timing placed kind=enemy taps=3 ms=4200` ([placed]), its kind `friendly` for Friendly and `enemy` for any
  *   contact side, hostile, unknown or neutral; that mark's first send logs
  *   `timing sent kind=enemy taps=4 ms=6100 via=favourite` ([sent]) and ends the round. An [edit] before placing and
  *   [undone] end it with nothing more.

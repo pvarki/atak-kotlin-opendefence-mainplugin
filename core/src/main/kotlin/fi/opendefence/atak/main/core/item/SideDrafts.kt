@@ -10,10 +10,11 @@ data class SideDraft(
 )
 
 /**
- * The marker popup's mark across its side slider: the [shown] side's, our own or a contact, and the other one's, [away],
- * as it was left. Among the contacts the mark is re-identified ([MarkDraft.reidentified]). To or from our own side, the
- * shown one waits, and the other comes back as it was left, or the first time as [picked]'s opening gives it, in the
- * state shown: no type, ORBAT unit, picked unit or owner crosses over, so a contact never moves an own unit's mark.
+ * The marker popup's mark across its side slider: the [shown] side's, friendly or a contact, and the other one's,
+ * [away], as it was left. Among the contacts the mark is re-identified ([MarkDraft.reidentified]). To or from
+ * Friendly, the shown one waits, and the other comes back as it was left, or the first time as [picked]'s opening
+ * gives it, in the state shown: no type, ORBAT unit, picked unit or owner crosses over, so a contact never moves an
+ * own unit's mark.
  */
 data class SideDrafts(
     val shown: SideDraft,

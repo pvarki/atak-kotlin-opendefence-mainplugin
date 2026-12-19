@@ -27,7 +27,7 @@ object Incoming {
      * quota `quo` or an assignment `asg`), so no mark. Routes and corridors show on the map and stay marks.
      */
     fun isHiddenCard(uavopsKind: String?): Boolean =
-        // ponytail: one family plugin's key by name; a second plugin with hidden points makes this a contract field.
+        // UAVOps's own kinds, by name: the in-ATAK contract has no field for a hidden point.
         uavopsKind == "quo" || uavopsKind == "asg"
 
     private const val CASEVAC = "b-r-f-h-c"

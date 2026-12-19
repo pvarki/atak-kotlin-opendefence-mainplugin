@@ -645,11 +645,11 @@
     <!-- The card's chip for an item not on the map: one short word, so it fits a third of the card upright. -->
     <string name="timeline_show_where">Paikanna</string>
     <string name="timeline_direct">Suoraan, tällä puhelimella nähdyt</string>
-    <!-- ODMain ei ollut käynnissä: "ATAK kiinni 09.50–12.15". -->
+    <!-- ODMain ei ollut käynnissä: "ATAK kiinni 0950–1215". -->
     <string name="timeline_atak_off">ATAK kiinni %1$s</string>
-    <!-- TAK-palvelinyhteyttä ei ollut: "Ei yhteyttä 11.20–11.41". -->
+    <!-- TAK-palvelinyhteyttä ei ollut: "Ei yhteyttä 1120–1141". -->
     <string name="timeline_offline_gap">Ei yhteyttä %1$s\nSilloiset muutokset puuttuvat</string>
-    <!-- Puhelin alkoi seurata silloin, ensi käynnistyksessä tai enintään 7 vrk sitten: "Ei mitään ennen klo 09.14". -->
+    <!-- Puhelin alkoi seurata silloin, ensi käynnistyksessä tai enintään 7 vrk sitten: "Ei mitään ennen klo 0914". -->
     <string name="timeline_before">Ei mitään ennen klo %1$s</string>
     <string name="timeline_before_yesterday">Ei mitään ennen eilen klo %1$s</string>
     <string name="timeline_before_day">Ei mitään ennen: %1$s klo %2$s</string>

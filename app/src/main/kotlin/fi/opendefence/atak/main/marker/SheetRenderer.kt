@@ -39,7 +39,7 @@ internal class SheetDraft(
     val owner: String?,
     val owning: MarkUnit,
     val orbat: Orbat,
-    /** Whether the mark is our own side's. */
+    /** Whether the mark is friendly. */
     val own: Boolean,
     /** What the mark is called without a name: the unit tile's words. */
     val label: String,
@@ -212,8 +212,8 @@ internal class SheetRenderer(
             side.addView(look.segmented(states, Status.entries.indexOf(status)) { on.status(Status.entries[it]) }, look.rowParams())
         }
         // Wide, what the mark is doing, or whose it is, and where it is go left, under its description, so the columns end
-        // about level. Our own mark's unit and owner take the slot a contact's activity has, as tall, so a side change
-        // never resizes the popup.
+        // about level. A friendly mark's unit and owner take the slot a contact's activity has, as tall, so a side
+        // change never resizes the popup.
         val lower = if (wide) rows else side
         if (d.own) {
             // Without my unit, the cell asks for it, outlined, rather than guess one.

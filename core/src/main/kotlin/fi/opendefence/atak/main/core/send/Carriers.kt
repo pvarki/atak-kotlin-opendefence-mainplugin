@@ -19,7 +19,7 @@ object Carriers {
      * A request counts from its own asked time, which survives an ATAK restart, else from [sent]; an answer counts from
      * the copy's CoT time and never reads [asked].
      *
-     * ponytail: an answer fetched late from a feed and then restored counts from when this phone stored it.
+     * An answer fetched late from a feed and then restored counts from when this phone stored it.
      */
     fun lapsed(
         requestKind: String?,
