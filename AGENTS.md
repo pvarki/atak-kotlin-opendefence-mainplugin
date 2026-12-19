@@ -86,8 +86,8 @@ until it names who reviewed it and when.
   compileOnly stdlib, `no-java-sources` and the ATAK-ships guard. The `:app` scan and lock need the ATAK SDK, so only
   the full local gate runs them; CI's `sdk-free` job checks `:core` alone (MAINTAINING.md). A change to
   `gradle/class-scan-rules.txt`, `gradle/class-scan-pinned.txt`, `core/src/probe/expected.txt`,
-  `gradle/class-scan-exceptions-*.txt`, `gradle/class-surface-core.txt` or `gradle/class-surface-app.txt` needs a
-  maintainer's review.
+  `gradle/class-scan-exceptions-*.txt`, `gradle/class-surface-core.txt` or `gradle/class-surface-app.txt` needs
+  review.
 - J2, release and signing: release builds are unsigned and TPP signs them; the debug key loads only in developer
   ATAK; each TPP zip comes from `git archive` of a tag on reviewed `main`, with only `atakVersion` set per line,
   and `v*` tags cannot move; a release stays a pre-release until `signed_build.yml` has checked every line's APK
@@ -130,8 +130,7 @@ until it names who reviewed it and when.
   takdev from it. It refuses `takdev.plugin`, and a `local.properties` `sdk.path` or a checkout layout that would give
   takdev another SDK. The SDKs ship the same development key.
 - Code in ATAK's process never bundles a library ATAK ships; declare it compileOnly. A module that runs in the
-  plugin's own process is the one exception, and it needs an allowlist that a maintainer with admin rights on the
-  repository approves.
+  plugin's own process is the one exception, and it needs an allowlist that review approves.
 - takdev blocks Gradle 9 and AGP 9, and the configuration cache. Gradle stays on 8.14.x patches, which run on JDK 17
   to 24 only: JDK 25 fails with a bare version number.
 - Gradle never verifies `files()`, `fileTree()` or `apply(from)`; the fences refuse them, apart from takdev's
@@ -189,7 +188,7 @@ until it names who reviewed it and when.
 - ktlint's official style through `.editorconfig`. Android Lint and `allWarningsAsErrors` are gates, with no
   baselines.
 - JUnit 4, kotlin-test and hand-written fakes; no mocking framework.
-- A maintainer with admin rights on the repository approves every dependency.
+- Every dependency is approved in review.
 - Sources are Kotlin and build scripts `.kts` only.
 - The deny scan is J1's hard stop over the entry points `gradle/class-scan-rules.txt` enumerates in the JDK, Android,
   Kotlin and ATAK: reflection, class loading, another app's code, native code, deserialization, process execution

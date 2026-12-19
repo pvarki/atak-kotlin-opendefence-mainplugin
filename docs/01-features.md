@@ -5,7 +5,7 @@ nav_order: 2
 
 # Features
 
-What ODMain does, and what is planned. The [Overview](00-overview.md#words-used-here) explains the words used here.
+What ODMain does. The [Overview](00-overview.md#words-used-here) explains the words used here.
 
 ## Marking
 
@@ -201,14 +201,10 @@ What ODMain does, and what is planned. The [Overview](00-overview.md#words-used-
   same as ODMain's menu: My unit, the map's wash-out, Enemy near me and Timeline history. Its Help opens the user
   manual, where the build carries it.
 
-## Planned
-
-- **Unit from Deploy App:** Deploy App sets each user's unit.
-- **Toolbar per role:** each role gets its own toolbar from Deploy App.
-
 ## Known limitations
 
-- Opening Data Sync's own timeline from a feed or a feed item has not been tested on a device.
+- Data Sync's own timeline opens at a feed only for a feed Data Sync lets this user write. For a feed this user only
+  reads, or a name two feeds share, it shows every feed.
 
 ## Not in ODMain
 

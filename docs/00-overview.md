@@ -90,7 +90,7 @@ works with no family plugin installed.
 
 ## Next
 
-- [Features](01-features.md): what ODMain does, and what is planned.
+- [Features](01-features.md): what ODMain does.
 - [Integration guide](02-integration-guide.md): add your plugin to Send to… in five steps.
 - [API reference](03-api-reference.md): every message and extra of the in-ATAK API, version 1.
 

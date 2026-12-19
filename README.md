@@ -6,7 +6,7 @@ into.
 What problem it solves, what it does, how it fits with ATAK, TAK Server and the family plugins, and the words used
 here: [Overview](docs/00-overview.md), which the developer docs open with.
 
-- [Features](docs/01-features.md): what ODMain does, and what is planned.
+- [Features](docs/01-features.md): what ODMain does.
 - [Integration guide](docs/02-integration-guide.md): add your plugin to Send to… in five steps.
 - [API reference](docs/03-api-reference.md): every message and extra of the in-ATAK API, version 1.
 - [ATAK-NOTES.md](ATAK-NOTES.md) lists what ATAK and TAK.gov's Third-Party Pipeline do that a plugin has to work
