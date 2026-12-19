@@ -1,5 +1,12 @@
 # OpenDefence Main
 
+[![Release](https://github.com/pvarki/atak-kotlin-opendefence-mainplugin/actions/workflows/push_to_main.yml/badge.svg)](https://github.com/pvarki/atak-kotlin-opendefence-mainplugin/actions/workflows/push_to_main.yml)
+[![Vulnerabilities](https://github.com/pvarki/atak-kotlin-opendefence-mainplugin/actions/workflows/vulnerabilities.yml/badge.svg)](https://github.com/pvarki/atak-kotlin-opendefence-mainplugin/actions/workflows/vulnerabilities.yml)
+[![Version 1.5.0+261219](https://img.shields.io/badge/version-1.5.0+261219-0969da?labelColor=24292e)](https://github.com/pvarki/atak-kotlin-opendefence-mainplugin/releases)
+[![ATAK 5.6 to 5.9](https://img.shields.io/badge/ATAK-5.6%20to%205.9-5b6b2e?labelColor=24292e)](#support)
+[![TAK.gov TPP signed releases](https://img.shields.io/badge/TAK.gov%20TPP-signed%20releases-2da44e?labelColor=24292e)](https://github.com/pvarki/atak-kotlin-opendefence-mainplugin/releases/latest)
+[![Licence MPL 2.0](https://img.shields.io/badge/licence-MPL%202.0-6e7781?labelColor=24292e)](LICENSE)
+
 ODMain is an ATAK plugin that makes ATAK fast for soldiers, and the host that the other OpenDefence plugins plug
 into.
 
