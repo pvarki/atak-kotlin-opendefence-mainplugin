@@ -85,8 +85,8 @@
       the ones this device placed recently, and a search over every point symbol ATAK knows. For *Friendly* you pick a
       unit from your ORBAT, or *Other type or search…* for any other symbol. Each ORBAT unit has one mark: placing it
       again moves it. A *Friendly* mark also has *Unit*, the unit it belongs to, and *Owner*, the callsign that keeps it
-      up to date: you, a TAK contact, or *…* to type one. Before you have set your own unit, *Unit* says *Pick your
-      unit*, and the unit you pick becomes your own.
+      up to date: you by default, a TAK contact, or *…* to type one. While your own unit is not set, or is no longer in
+      the ORBAT, *Unit* says *Pick your unit*, and the unit you pick there becomes your own.
 
       *Modifiers* adds what is seen of it, such as armoured, wheeled or tracked, and, except on *Unknown*, an HQ, a
       task force or a feint or dummy. *Size* sets the echelon, or how many on equipment and aircraft.
@@ -134,13 +134,13 @@
       + Tap *Position*, *Route* or *Area*, tap the symbol to pick the item in the sheet, then tap *Place*.
       + For a point, tap the map. For a line or an area, draw it with one finger or tap its corners; two fingers
         move the map while you draw. A fighting position is drawn as its front line.
-      + Lift your finger and tap *Done*. *Undo* takes back the last corner; *Cancel* drops the drawing.
+      + When the drawing is complete, tap *Done*. *Undo* takes back the last corner; *Cancel* drops the drawing.
 
       A fighting, firing or anti-tank position asks for its firing area next, unless you turned *Firing area* off: drag
       *L* and *R* to the limits of fire and *Range* to how far it reaches; *Flip* turns it to the other side and *No
       range* removes the limit. Then tap *Done*, or tap *Skip*. On your own side a fighting position then asks for its
-      *Y-point*, where the unit gathers. A *Code-name point* (PP) marks a place you
-      call by its code name on the radio. The enemy's positions, obstacles and movement are drawn in the enemy's colour. Without a name, a direction of
+      *Y-point*, where the unit gathers. A *Code-name point* (PP) marks a place you call by its code name on the radio.
+      The enemy's positions, obstacles and movement are drawn in the enemy's colour. Without a name, a direction of
       attack is labelled HS (Finnish for direction of attack) and a main supply route MSR; on your own side your
       unit's label follows, such as HS 1J.
     ],
@@ -292,7 +292,7 @@
 
   #with-shots(
     [
-      Open ATAK's *Settings → Tool Preferences → Specific Tool Preferences → OD Main Preferences*, or
+      Open ATAK's _Settings → Tool Preferences → Specific Tool Preferences → OD Main Preferences_, or
       *OpenDefence Main* in ATAK's menu (Tools). Both set the same things on this device:
 
       #table(
