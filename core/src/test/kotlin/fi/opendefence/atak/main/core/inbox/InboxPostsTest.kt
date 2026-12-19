@@ -19,7 +19,10 @@ class InboxPostsTest : InboxFixture() {
         urgent: Boolean = false,
         from: String = source,
         ttlMs: Long = hour,
-    ) = Post(from, id, kind, title, state = state, urgent = urgent, ttlMs = ttlMs)
+        tone: Tone = Tone.NONE,
+    ) = Post(from, id, kind, title, state = state, urgent = urgent, ttlMs = ttlMs, tone = tone)
+
+    private fun toneOf(id: String): Tone = (inbox.find("$source:$id") as Notice).post.tone
 
     private fun send(p: Post) = inbox.post(p, now)
 
@@ -93,6 +96,34 @@ class InboxPostsTest : InboxFixture() {
         inbox.markRead(listOf("$source:u"))
         assertNull(inbox.alert("$source:u", Change.RAISED), "read")
         assertNull(inbox.alert("nothing", Change.RAISED))
+    }
+
+    @Test
+    fun `a replacing post takes the new tone and never interrupts`() {
+        assertEquals(Change.RAISED, send(post("u", urgent = true, tone = Tone.URGENT)))
+        assertEquals(Tone.URGENT, toneOf("u"))
+        inbox.markRead(listOf("$source:u"))
+        assertEquals(Change.SILENT, send(post("u", urgent = true, tone = Tone.DONE)))
+        assertEquals(Tone.DONE, toneOf("u"))
+        assertNull(inbox.alert("$source:u", Change.SILENT))
+        assertFalse(inbox.unread().any(), "a new tone leaves a read row read")
+        assertEquals(Change.SILENT, send(post("u", urgent = true)))
+        assertEquals(Tone.NONE, toneOf("u"), "a post with no tone takes the tone away")
+        assertEquals(Change.SILENT, send(post("u", urgent = true, tone = Tone.CHANGE)))
+        assertEquals(Tone.CHANGE, toneOf("u"))
+        assertEquals(1, inbox.badged().size, "the tone changes no badge")
+    }
+
+    @Test
+    fun `a tone changes neither the badge, the alert nor the urgency`() {
+        for (tone in Tone.entries) {
+            val id = "t${tone.ordinal}"
+            send(post(id, urgent = true, tone = tone))
+            send(post("i$id", PostKind.INFO, urgent = true, tone = tone))
+            assertEquals(Level.URGENT, inbox.alert("$source:$id", Change.RAISED), "$tone")
+            assertNull(inbox.alert("$source:i$id", Change.RAISED), "$tone")
+        }
+        assertEquals(Tone.entries.size, inbox.badged().size)
     }
 
     @Test

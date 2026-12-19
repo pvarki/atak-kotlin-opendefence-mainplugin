@@ -319,3 +319,5 @@ and counted in the AUDIT log, without content; the user is not told.
 table of sources holds UAVOps (`fi.opendefence.atak.uavops`, Drones, Lennokit in Finnish), and a post or clear from any
 other source, or without this start's `nonce`, is dropped and counted in the AUDIT log. ODMain sends READY once at
 start, and OPEN to the source only after the user taps its row.
+A post may carry a `tone` (`urgent`, `missing`, `change` or `done`). It changes only how the row looks, with a stripe and a
+faint tint in ODMain's own colours; the badge, the banner and `urgent` stay as they are. Any other value drops the post.

@@ -107,7 +107,8 @@ What ODMain does. The [Overview](00-overview.md#words-used-here) explains the wo
   - Received and All received, by original author, CASEVAC requests included;
   - For you, with the rows a family plugin puts there: UAVOps's drone requests waiting for this phone, as
     `Drones: Bunker 2`, on the badge until UAVOps takes them out; a high-priority one alerts as Requests for me, and a
-    tap opens the request in UAVOps;
+    tap opens the request in UAVOps; a row whose plugin gives it a tone has a stripe on its left edge and a faint tint,
+    red for urgent, amber for missing or stale information, blue for a change and green for done;
   - a card for each item: its symbol, its name, in two lines broken after its date-time group where it is long, with the
     distance at the end of its line, what became of it, and who added it on a small line of its own; an item with no
     symbol shows a plain glyph instead, a line, an area's outline or a point's ringed dot, in its map colour where it is

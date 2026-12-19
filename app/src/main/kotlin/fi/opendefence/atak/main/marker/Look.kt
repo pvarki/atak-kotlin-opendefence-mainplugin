@@ -47,6 +47,8 @@ import com.atakmap.android.maps.MapView
 import com.atakmap.android.maps.Shape
 import fi.opendefence.atak.main.R
 import fi.opendefence.atak.main.core.inbox.MapArea
+import fi.opendefence.atak.main.core.inbox.Tone
+import fi.opendefence.atak.main.core.inbox.ToneColours
 import fi.opendefence.atak.main.core.sheet.swipeDismisses
 import fi.opendefence.atak.main.core.sheet.wordFitSize
 import kotlin.math.abs
@@ -693,12 +695,14 @@ internal class Look(
      * A row for one item in a list, the whole row its target: a read dot, its [icon], a one-line title over a muted
      * caption, and where given who added it, small and muted on a line of its own, then an arrow and a distance; where
      * [besideTitle], the arrow and the distance end the title's line, so the caption and who added it have the row's
-     * width. [outline] draws its edge in that colour, e.g. a close enemy's red. No chevron, no swipe and no long press.
+     * width. [outline] draws its edge in that colour, e.g. a close enemy's red. A row in a [tone] has the tone's tint and a
+     * stripe on its left edge ([setTone]). No chevron, no swipe and no long press.
      */
     fun itemRow(
         icon: Drawable?,
         outline: Int?,
         besideTitle: Boolean = false,
+        tone: Tone = Tone.NONE,
         onClick: () -> Unit,
     ): ItemRow {
         val dot =
@@ -736,10 +740,11 @@ internal class Look(
                 addView(by)
             }
         val view =
-            LinearLayout(context).apply {
+            ToneRow(context).apply {
+                this.outline = outline
                 gravity = Gravity.CENTER_VERTICAL
                 minimumHeight = dp(ITEM_ROW_DP)
-                background = pressable(SURFACE, 12, stroke = outline)
+                background = pressable(SURFACE, ToneRow.RADIUS_DP, stroke = outline)
                 setPadding(dp(8), dp(6), dp(12), dp(6))
                 setOnClickListener(click(onClick))
                 addView(dot, LinearLayout.LayoutParams(dp(8), dp(8)).apply { marginEnd = dp(6) })
@@ -750,7 +755,30 @@ internal class Look(
                     addView(distance)
                 }
             }
-        return ItemRow(view, title, caption, arrow, distance, dot, by)
+        return ItemRow(view, title, caption, arrow, distance, dot, by).also { setTone(it, tone) }
+    }
+
+    /**
+     * Puts [row] in [tone], from `:core`'s palette: the tone's tint as the row's fill, the stripe on its left edge, the muted
+     * lines in the muted colour that holds on a tint ([ToneColours.MUTED_ON_TINT]), and the unread dot white, not the accent.
+     * [Tone.NONE] puts it back to Surface, no stripe, the plain muted colour and the accent dot. The pressed ripple stays. It
+     * does nothing while the row already has [tone], so a refresh never resets a press, and nothing to a row that [itemRow]
+     * did not make.
+     */
+    fun setTone(
+        row: ItemRow,
+        tone: Tone,
+    ) {
+        val view = row.view as? ToneRow ?: return
+        if (view.tone == tone) return
+        view.tone = tone
+        view.background = pressable(ToneColours.tint(tone, SURFACE) ?: SURFACE, ToneRow.RADIUS_DP, stroke = view.outline)
+        val muted = if (tone == Tone.NONE) MUTED else ToneColours.MUTED_ON_TINT
+        row.caption.setTextColor(muted)
+        row.by.setTextColor(muted)
+        // White, not the accent: blue on the amber tint holds 2.89 to 1, and beside a blue stripe it is lost.
+        val dot = if (tone == Tone.NONE) ACCENT else TEXT
+        row.dot.background = GradientDrawable().apply { shape = GradientDrawable.OVAL }.apply { setColor(dot) }
     }
 
     /** [text] at [sp], in [rows] lines at most, cut with an ellipsis. */

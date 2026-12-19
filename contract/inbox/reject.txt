@@ -261,6 +261,42 @@ title=Ten digits
 ttl=1000000000
 nonce=5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a
 
+## an unknown tone
+v=1
+source=fi.opendefence.atak.example
+id=tone-a
+kind=info
+title=Bad tone
+tone=red
+nonce=5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a
+
+## a tone in capitals
+v=1
+source=fi.opendefence.atak.example
+id=tone-b
+kind=info
+title=Bad tone
+tone=URGENT
+nonce=5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a
+
+## none as a tone
+v=1
+source=fi.opendefence.atak.example
+id=tone-c
+kind=info
+title=Bad tone
+tone=none
+nonce=5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a
+
+## an empty tone
+v=1
+source=fi.opendefence.atak.example
+id=tone-d
+kind=info
+title=Bad tone
+tone=
+nonce=5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a
+
 ## no nonce
 v=1
 source=fi.opendefence.atak.example

@@ -29,6 +29,7 @@ import fi.opendefence.atak.main.core.inbox.Row
 import fi.opendefence.atak.main.core.inbox.Section
 import fi.opendefence.atak.main.core.inbox.StatusLine
 import fi.opendefence.atak.main.core.inbox.Strip
+import fi.opendefence.atak.main.core.inbox.Tone
 import fi.opendefence.atak.main.core.inbox.Unread
 import fi.opendefence.atak.main.core.inbox.UnreadOrder
 import fi.opendefence.atak.main.core.orbat.Orbat
@@ -506,7 +507,8 @@ internal class InboxSheet(
                 is Report -> text.icon(row.sighting, look.dp(ICON_DP))
                 is Notice -> text.icon(row, look.dp(ICON_DP))
             }
-        val item = look.itemRow(icon, text.outline(section)) { tap(row.key) }
+        val tone = (row as? Notice)?.post?.tone ?: Tone.NONE
+        val item = look.itemRow(icon, text.outline(section), tone = tone) { tap(row.key) }
         item.dot.visibility = if (row.unread) View.VISIBLE else View.INVISIBLE
         text.fill(item, row, now, orbat, near(row.key, section, orbat), feed(row))
         shown[row.key] = Shown(item, section)
