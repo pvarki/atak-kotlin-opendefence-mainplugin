@@ -499,9 +499,10 @@ request still open. A provider acts only on a FIRES_REQUEST with its own `provid
 ### `P.FIRES_STATUS`, provider to ODMain
 
 `v`, `provider`, `nonce`, `id` (the request's id), `s` (a state) and `line`. ODMain answers the request on the
-fires feed (`README.md`, the answer) and, when this device asked, shows it at once. A provider sends a status when its
-users move the request on, never more than one a second for one request, and only as a legal next state: `rcv`, then
-`acc` or `rej`, then from `acc` more `acc` steps and at last `don`; `rej` and `don` end it.
+fires feed (`README.md`, the answer), once a TAK server is connected, and, when this device asked, shows it at once. A
+provider sends a status when its users move the request on, never more than one a second for one request, and only as
+a legal next state: `rcv`, then `acc` or `rej`, then from `acc` more `acc` steps and at last `don`; `rej` and `don`
+end it.
 
 ### `P.FIRES_ANSWER`, ODMain to the provider asked
 

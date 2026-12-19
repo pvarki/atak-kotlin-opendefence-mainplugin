@@ -55,9 +55,10 @@ internal object DataSyncFeeds {
 
     /**
      * Hands the items [uids], my marks or someone else's item, already on this map, to Data Sync for [feed], exactly as
-     * ATAK's contact list does: Data Sync picks the server, sends large content as a package, queues while offline and
-     * tracks each item. Quiet: no Data Sync dialog. True when the debug builds' [TestFeeds] took the items, which no
-     * change notice ever confirms; false when Data Sync has them, or [uids] is empty.
+     * ATAK's contact list does: Data Sync picks the server, sends large content as a package and tracks each item. With
+     * no TAK server connected it drops the send, and ATAK asks the user to set one up (ATAK-NOTES.md). Quiet: no Data
+     * Sync dialog. True when the debug builds' [TestFeeds] took the items, which no change notice ever confirms; false
+     * when Data Sync has them, or [uids] is empty.
      */
     fun send(
         feed: Feed,

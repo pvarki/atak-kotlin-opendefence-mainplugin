@@ -62,6 +62,7 @@ internal class OdmainDetailHandler(
         MetaKeys.OBSERVATION.forEach { item.removeAttribute(it) }
         MetaKeys.REQUEST_KEYS.forEach { item.removeAttribute(it) }
         MetaKeys.ANSWER_KEYS.forEach { item.removeAttribute(it) }
+        item.removeAttribute(MetaKeys.SENT) // a copy dropped below leaves no note of an earlier one's time
         item.removeAttribute(MetaKeys.PLACED)
         item.removeAttribute(MetaKeys.ROLES)
         item.removeAttribute(MetaKeys.DRAWN) // gone after a copy dropped, so the next one redraws

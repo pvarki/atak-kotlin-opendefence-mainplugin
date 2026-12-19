@@ -172,6 +172,7 @@ java/util/LinkedHashMap.<init>
 java/util/LinkedHashMap.clear
 java/util/LinkedHashMap.entrySet
 java/util/LinkedHashMap.get
+java/util/LinkedHashMap.isEmpty
 java/util/LinkedHashMap.keySet
 java/util/LinkedHashMap.put
 java/util/LinkedHashMap.remove

@@ -24,29 +24,34 @@ import fi.opendefence.atak.main.core.handoff.Verdict
 import fi.opendefence.atak.main.core.handoff.Withdraw
 import fi.opendefence.atak.main.core.inbox.Display
 import fi.opendefence.atak.main.core.item.Answer
+import fi.opendefence.atak.main.core.item.MetaKeys
 import fi.opendefence.atak.main.core.item.NetText
 import fi.opendefence.atak.main.core.item.OdmainDetail
 import fi.opendefence.atak.main.core.item.Request
 import fi.opendefence.atak.main.core.item.isUid
 import fi.opendefence.atak.main.core.item.titleOf
+import fi.opendefence.atak.main.core.send.Feed
 import fi.opendefence.atak.main.core.send.FireAnswer
 import fi.opendefence.atak.main.core.send.FireItem
 import fi.opendefence.atak.main.core.send.FireRequest
+import fi.opendefence.atak.main.core.send.HeldAnswers
 import fi.opendefence.atak.main.core.send.Latest
 import fi.opendefence.atak.main.core.send.OwnRequests
 import fi.opendefence.atak.main.marker.MarkerEngine
 import fi.opendefence.atak.main.send.DataSyncFeeds
 import fi.opendefence.atak.main.send.FireRequests
+import fi.opendefence.atak.main.send.TestFeeds
 
 /**
  * ODMain's end of the fires API (`contract/IN-ATAK.md`, Fires): the plugins that take fire requests, what each shows in the
  * Request sheet, the requests they are told of and how they say each is going. Registers the offers, asks a plugin for its
  * form, sends the live plugin a request names every request that reaches this device, and turns a plugin's status into
- * the answer on the fires feed, shown at once to the asker when this device asked, and tells the plugin a request this
- * device asked was asked of the answer it holds (`FIRES_ANSWER`). A plugin's choices, its line and its
- * words go nowhere but into the sheet and the answer. Counts only at AUDIT: never a token, an id, a uid, a name, a line, a
- * value or a position. On the map's thread, but for [requestArrived] and [answerArrived], which the CoT detail handler
- * calls off it. After [stop] nothing posted runs, and nothing more is posted.
+ * the answer on the fires feed (held on this map while no TAK server is connected), shown at once to the asker
+ * when this device asked, and tells the plugin a request this device asked was asked of the answer it holds
+ * (`FIRES_ANSWER`). A plugin's choices, its line and its words go nowhere but into the sheet and the answer. Counts
+ * only at AUDIT: never a token, an id, a uid, a name, a line, a value or a position. On the map's thread, but for
+ * [requestArrived] and [answerArrived], which the CoT detail handler calls off it. After [stop] nothing posted runs,
+ * and nothing more is posted.
  */
 internal class Fires(
     private val registry: FiresRegistry,
@@ -83,6 +88,11 @@ internal class Fires(
     // under its lock, so nothing is added once stop took the list.
     private val pending = HashSet<Runnable>()
     private var stopped = false
+
+    // The answers made while no TAK server was connected: Data Sync drops a send then, and ATAK asks the user to set up
+    // a server (ATAK-NOTES.md). They go once one is connected ([flush]); [checking] while a [flush] is posted.
+    private val held = HeldAnswers()
+    private var checking = false
 
     /**
      * Takes a plugin's FIRES_OFFER; a plugin that is new here, or offers with a new key, is sent every request held that
@@ -304,7 +314,8 @@ internal class Fires(
         return true
     }
 
-    // The answer as an event of its own: on this map, so Data Sync can read it, then to the feed.
+    // The answer as an event of its own: on this map, so Data Sync can read it, then to the feed, at once while a TAK
+    // server is connected, else once one is.
     private fun send(
         answer: Answer,
         name: String,
@@ -346,11 +357,54 @@ internal class Fires(
             return false
         }
         quiet(made)
-        DataSyncFeeds.send(feed, listOf(uid))
+        // The debug builds' test feeds go over the mesh, with no TAK server.
+        if (connected() || feed in TestFeeds.writable()) {
+            held.sent(uid) // the newest goes now, and an older one held no more
+            DataSyncFeeds.send(feed, listOf(uid))
+        } else {
+            hold(uid, feed, answer)
+        }
         answered++
         log.audit("answered fire requests: $answered this run")
         return true
     }
+
+    // Holds the answer [uid], made as [answer], for [feed] until a TAK server is connected ([flush]).
+    private fun hold(
+        uid: String,
+        feed: Feed,
+        answer: Answer,
+    ) {
+        repeat(held.hold(uid, feed, answer)) { refusals.note("held answers over the limit") }
+        log.info("held an answer until a TAK server is connected")
+        check()
+    }
+
+    // Posts a [flush] in [HOLD_MS], unless one is posted.
+    private fun check() {
+        if (checking) return
+        val map = MapView.getMapView() ?: return
+        checking = true
+        later(map, HOLD_MS, ::flush)
+    }
+
+    // The answers held go once a TAK server is connected, one send per feed, each if Data Sync still lets this user
+    // write its feed and it is still on this map; with none connected, the next check is posted.
+    private fun flush() {
+        checking = false
+        if (held.isEmpty) return
+        if (!connected()) return check()
+        val taken =
+            held.take(DataSyncFeeds.writable()) { uid ->
+                engine.find(uid)?.let { item -> OdmainDetail.decodeAnswer(MetaKeys.answer { item.getMetaString(it, null) }) }
+            }
+        repeat(taken.dropped) { refusals.note("held answers with no feed, or no item of their own") }
+        taken.byFeed.forEach { (feed, uids) -> DataSyncFeeds.send(feed, uids) }
+        if (taken.due > 0) log.info("sent ${taken.due} answers held while no TAK server was connected")
+    }
+
+    // Whether a TAK server is connected: Data Sync drops a send made while none is.
+    private fun connected(): Boolean = CotMapComponent.getInstance()?.isServerConnected == true
 
     private fun remember(
         id: String,
@@ -390,7 +444,8 @@ internal class Fires(
 
     /**
      * Ends the fires API: the requests and answers posted to the map's thread and the form expiries still waiting are
-     * taken off its queue and never run, and nothing more is posted. A request that was held stays held.
+     * taken off its queue and never run, and nothing more is posted. A request that was held stays held. An answer held
+     * for a TAK server stays on this map, unsent.
      */
     fun stop() {
         val waiting =
@@ -409,5 +464,6 @@ internal class Fires(
         const val HOW = "h-e"
         const val MAX_LAT = 90.0
         const val MAX_LON = 180.0
+        const val HOLD_MS = 15_000L
     }
 }

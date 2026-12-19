@@ -1375,6 +1375,7 @@ java/util/LinkedHashMap.clear
 java/util/LinkedHashMap.containsKey
 java/util/LinkedHashMap.entrySet
 java/util/LinkedHashMap.get
+java/util/LinkedHashMap.isEmpty
 java/util/LinkedHashMap.keySet
 java/util/LinkedHashMap.put
 java/util/LinkedHashMap.putAll
