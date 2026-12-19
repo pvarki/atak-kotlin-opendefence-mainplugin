@@ -104,4 +104,4 @@ item says what happens and what to do. Observed on ATAK-CIV 5.6, 5.7 and 5.8, un
   the classes of main.jar 5.6.0.26, 5.7.0.17, 5.8.0.10 and 5.9.0.3. On developer ATAK 5.9.0.3 with Data Sync 6.2.3
   (debug build), a subscribed feed showed in ATAK's contact list, but this call did not return it. Read
   `Contacts.getAllContacts()`, which is public, unfiltered and the same on all four, and keep the `IndividualContact`
-  entries. That remedy is read from the classes of main.jar.
+  entries. ODMain does this (`DataSyncFeeds`).
