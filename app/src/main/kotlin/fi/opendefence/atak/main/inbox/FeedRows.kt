@@ -5,11 +5,16 @@ import android.graphics.Color
 import android.view.View
 import android.widget.LinearLayout
 import fi.opendefence.atak.main.R
+import fi.opendefence.atak.main.core.inbox.LocalClock
 import fi.opendefence.atak.main.core.inbox.Received
 import fi.opendefence.atak.main.core.inbox.ReceivedRow
 import fi.opendefence.atak.main.core.orbat.Orbat
 import fi.opendefence.atak.main.marker.Look
 import fi.opendefence.atak.main.send.clock
+import fi.opendefence.atak.main.send.clockOffset
+import fi.opendefence.atak.main.send.wordsLocale
+import java.text.DateFormat
+import java.util.Date
 
 /**
  * The rows of what others sent: FOR YOU's notices about my marks, and Received's lines, through a feed or directly, or
@@ -142,7 +147,7 @@ internal class FeedRows(
         start = heading
         list.addView(heading, look.rowParams())
         if (rows.isEmpty()) {
-            list.addView(look.caption(context.getString(R.string.received_nothing, clock(watcher.since))), look.rowParams())
+            list.addView(look.caption(nothingSince(watcher.since, now)), look.rowParams())
             return
         }
         val lines = Received.lines(rows.filter { it.item?.caughtUp != true }, close, listed)
@@ -168,6 +173,18 @@ internal class FeedRows(
         fold = look.chip(if (watcher.feeds.foldUnseen) look.dotted(label) else label, { open() }, Look.Kind.QUIET)
         openFold = open
         list.addView(fold, look.rowParams())
+    }
+
+    // Since when nothing has arrived: when this phone began to watch, [since], HHMM, with "today", or, on a day before
+    // [now]'s, with its date as Received's day headings write one.
+    private fun nothingSince(
+        since: Long,
+        now: Long,
+    ): String {
+        val days = LocalClock(::clockOffset, minOf(since, now), now)
+        if (days.date(since) == days.date(now)) return context.getString(R.string.received_nothing, clock(since))
+        val date = DateFormat.getDateInstance(DateFormat.MEDIUM, wordsLocale(context)).format(Date(since))
+        return context.getString(R.string.received_nothing_day, date, clock(since))
     }
 
     /**

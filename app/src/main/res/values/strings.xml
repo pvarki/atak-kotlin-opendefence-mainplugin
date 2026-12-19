@@ -591,8 +591,10 @@
     <string name="received_more_units" translatable="false">+%1$d</string>
     <string name="received_today">Today</string>
     <string name="received_yesterday">Yesterday</string>
-    <!-- Received with nothing in it, which never reads as all clear: since when this phone has been watching. -->
-    <string name="received_nothing">Nothing has arrived since %1$s.</string>
+    <!-- Received with nothing in it, which never reads as all clear: since when this phone has been watching, today. -->
+    <string name="received_nothing">Nothing has arrived since %1$s today.</string>
+    <!-- The same, when it began watching on an earlier day: its date, then its time, "since 0830 on Dec 18, 2026". -->
+    <string name="received_nothing_day">Nothing has arrived since %2$s on %1$s.</string>
     <string name="received_none">Nothing received matches these choices.</string>
     <plurals name="received_more">
         <item quantity="one">Show %1$d more  ⌄</item>
