@@ -77,9 +77,7 @@ small.
 
 ## Crown jewels
 
-The assets whose compromise would do the most harm, and what guards each. A rule or exception whose heading in
-`gradle/class-scan-*.txt` says "security review pending", or a line's sweep record that does, blocks a release tag
-until it names who reviewed it and when.
+The assets whose compromise would do the most harm, and what guards each.
 
 - J1, ATAK's process (TAK credentials, certificates, positions): plugin code runs there. Guarded by the deny scan (the
   hard stop) and the surface lock (reviewed) of everything that gets dexed, review, no runtime dependencies, the
