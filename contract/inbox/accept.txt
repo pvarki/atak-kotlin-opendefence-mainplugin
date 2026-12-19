@@ -98,3 +98,39 @@ kind=info
 title=From a newer sender
 colour=‮red and a value much longer than sixty-four characters, which nobody reads
 nonce=5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a
+
+## a tone, urgent: needs action now
+v=1
+source=fi.opendefence.atak.example
+id=tone-urgent
+kind=info
+title=Tone urgent
+tone=urgent
+nonce=5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a
+
+## a tone, missing: information is missing or stale
+v=1
+source=fi.opendefence.atak.example
+id=tone-missing
+kind=info
+title=Tone missing
+tone=missing
+nonce=5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a
+
+## a tone, change: something changed
+v=1
+source=fi.opendefence.atak.example
+id=tone-change
+kind=info
+title=Tone change
+tone=change
+nonce=5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a
+
+## a tone, done: the user handled it
+v=1
+source=fi.opendefence.atak.example
+id=tone-done
+kind=info
+title=Tone done
+tone=done
+nonce=5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a

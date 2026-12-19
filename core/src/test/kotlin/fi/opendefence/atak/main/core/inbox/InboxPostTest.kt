@@ -33,6 +33,7 @@ class InboxPostTest {
             "target" to "odmain-0a1b2c3d",
             "urgent" to "1",
             "ttl" to "600",
+            "tone" to "change",
             "nonce" to TEST_NONCE,
         )
     private val least = mapOf("v" to "1", "source" to "fi.opendefence.atak.other", "id" to "a", "kind" to "info", "title" to "Huom")
@@ -54,6 +55,7 @@ class InboxPostTest {
                 "odmain-0a1b2c3d",
                 urgent = true,
                 ttlMs = 600_000,
+                tone = Tone.CHANGE,
             )
         assertEquals(expected, post)
         assertEquals("fi.opendefence.atak.example:req-1", post?.key)
@@ -87,9 +89,31 @@ class InboxPostTest {
             "urgent" to "yes",
             "ttl" to "0",
             "ttl" to "1000000000",
+            "tone" to "red",
+            "tone" to "URGENT",
+            "tone" to "none",
+            "tone" to "",
+            "tone" to "urgent ",
+            "tone" to "urgent\u202E",
         ).forEach { assertNull(parse(every + it), "$it") }
         listOf("v", "source", "id", "kind", "title").forEach { assertNull(parse(every - it), "no $it") }
         assertNull(parse(least + ("kind" to "sent")), "a sent request without its state")
+    }
+
+    @Test
+    fun `each of the four tones parses, and no tone gives none`() {
+        val tones = mapOf("urgent" to Tone.URGENT, "missing" to Tone.MISSING, "change" to Tone.CHANGE, "done" to Tone.DONE)
+        tones.forEach { (word, tone) -> assertEquals(tone, parse(least + ("tone" to word))?.tone, word) }
+        assertEquals(Tone.NONE, parse(least)?.tone)
+        assertEquals(Post("fi.opendefence.atak.other", "a", PostKind.INFO, "Huom"), parse(least))
+        assertEquals(Tone.entries.size - 1, tones.size, "every tone but none has its word")
+    }
+
+    @Test
+    fun `a tone is for looks alone, it changes nothing else of the post`() {
+        for (word in listOf("urgent", "missing", "change", "done")) {
+            assertEquals(parse(every - "tone"), parse(every + ("tone" to word))?.copy(tone = Tone.NONE), word)
+        }
     }
 
     @Test

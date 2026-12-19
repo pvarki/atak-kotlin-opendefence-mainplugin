@@ -26,6 +26,30 @@ enum class PostKind(
 }
 
 /**
+ * How a source says its row looks: the word is the source's, the colour ODMain's own, from its fixed palette. A `v=1` source
+ * sends only these four words, and a new word needs a new `v`. A tone is only for looks: it never changes the badge, the banner
+ * or [Post.urgent].
+ */
+enum class Tone(
+    internal val wire: String?,
+) {
+    /** The source gave none: the row looks as rows do. It has no word on the wire. */
+    NONE(null),
+
+    /** Needs action now. */
+    URGENT("urgent"),
+
+    /** Information is missing or stale. */
+    MISSING("missing"),
+
+    /** Something changed. */
+    CHANGE("change"),
+
+    /** The user handled it. */
+    DONE("done"),
+}
+
+/**
  * A source in ODMain's compiled table: only these may post, and the Inbox shows ODMain's label for them, never theirs.
  * The table holds UAVOps, compiled in, and only a code change adds another.
  */
@@ -61,6 +85,8 @@ data class Post(
     val urgent: Boolean = false,
     /** How long it lives unless its source clears it first. */
     val ttlMs: Long = InboxPost.TTL_MAX_MS,
+    /** How the row looks, for looks alone: [Tone.NONE] when the source gave none. */
+    val tone: Tone = Tone.NONE,
 ) {
     init {
         require(Offer.isProvider(source) && ConfigText.isId(id)) { "not a source and an id" }
@@ -99,7 +125,7 @@ object InboxPost {
     private const val TTL_MAX_S = 24 * 60 * 60L
     const val TTL_MAX_MS = TTL_MAX_S * 1_000
 
-    val KEYS = setOf("v", "source", "id", "kind", "state", "title", "line", "sidc", "target", "urgent", "ttl", "nonce")
+    val KEYS = setOf("v", "source", "id", "kind", "state", "title", "line", "sidc", "target", "urgent", "ttl", "tone", "nonce")
     val CLEAR_KEYS = setOf("v", "source", "id", "nonce")
 
     /** ODMain's own requests' source: never accepted from a post. */
@@ -159,8 +185,11 @@ object InboxPost {
                 else -> return null
             }
         val ttl = extras["ttl"]?.let { it.takeIf(TTL::matches)?.toLong()?.takeIf { s -> s > 0 } ?: return null } ?: TTL_MAX_S
+        // Any word but the four is malformed, `none` and an empty one too: only a missing extra means no tone.
+        val tone = extras["tone"]?.let { word -> Tone.entries.firstOrNull { it.wire == word } ?: return null } ?: Tone.NONE
         return try {
-            Echoed(Post(source, id, kind, title, line, state, sidc, target, urgent, minOf(ttl, TTL_MAX_S) * 1_000), extras["nonce"])
+            val post = Post(source, id, kind, title, line, state, sidc, target, urgent, minOf(ttl, TTL_MAX_S) * 1_000, tone)
+            Echoed(post, extras["nonce"])
         } catch (e: IllegalArgumentException) {
             null
         }

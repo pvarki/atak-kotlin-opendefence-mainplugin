@@ -44,14 +44,14 @@ class InboxPostFixturesTest {
     @Test
     fun `accepts every accept fixture`() {
         val accepted = fixtures("accept.txt")
-        assertTrue(accepted.size >= 9)
+        assertTrue(accepted.size >= 13)
         accepted.forEach { (name, extras) -> assertEquals(Change.RAISED, receive(Inbox(), extras), name) }
     }
 
     @Test
     fun `drops every reject fixture`() {
         val rejected = fixtures("reject.txt")
-        assertTrue(rejected.size >= 31)
+        assertTrue(rejected.size >= 35)
         rejected.forEach { (name, extras) -> assertEquals(Change.IGNORED, receive(Inbox(), extras), name) }
     }
 
