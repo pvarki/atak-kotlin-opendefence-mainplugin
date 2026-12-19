@@ -402,7 +402,7 @@
     <string name="label_feed">Syöte: %1$s</string>
     <string name="label_in_feed">Syötteessä</string>
     <string name="label_handed">Luovutettu</string>
-    <string name="label_shared">Jaettu · %1$s</string>
+    <string name="label_shared">Jaettu: %1$s</string>
     <string name="label_local">Paikallinen</string>
     <plurals name="label_sent_by">
         <item quantity="one">%2$s lähetti roolille %1$s</item>

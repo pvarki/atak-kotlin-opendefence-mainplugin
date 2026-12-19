@@ -405,7 +405,7 @@
     <string name="label_feed">Feed: %1$s</string>
     <string name="label_in_feed">In a feed</string>
     <string name="label_handed">Handed on</string>
-    <string name="label_shared">Shared · %1$s</string>
+    <string name="label_shared">Shared: %1$s</string>
     <string name="label_local">Local</string>
     <plurals name="label_sent_by">
         <item quantity="one">sent to %1$s by %2$s</item>
