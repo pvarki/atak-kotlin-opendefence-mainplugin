@@ -99,8 +99,8 @@ enum class Graphic(
     val catalogue: Catalogue get() = group.catalogue
 
     /**
-     * Whether only our own side places it: a gathering point (Y-piste), a cover point (peitepiste) and a route to
-     * navigate are ours by nature. The rest also marks what the enemy, an unknown or a neutral side has: their
+     * Whether only the friendly side places it: a gathering point (Y-piste), a cover point (peitepiste) and a route
+     * to navigate are friendly by nature. The rest also marks what the enemy, an unknown or a neutral side has: their
      * positions, obstacles and movement.
      */
     val ownOnly: Boolean get() = this == GATHERING_POINT || this == COVER_POINT || this == ROUTE
@@ -148,7 +148,7 @@ enum class Graphic(
     fun symbol(identity: Identity): MilSymbol? = if (set == null || entity == null) null else MilSymbol(identity, set, entity)
 
     /**
-     * What it is called without a typed name: [short] and, on our [own] side, its [unit]'s label, e.g. `OP 1R/1J`, so
+     * What it is called without a typed name: [short] and, when [own], its [unit]'s label, e.g. `OP 1R/1J`, so
      * the map shows whose it is. The enemy's position is not my unit's.
      */
     fun name(
@@ -157,7 +157,7 @@ enum class Graphic(
     ): String = if (own) listOfNotNull(short, unit).joinToString(" ") else short
 
     /**
-     * What ATAK writes after a [prefixed] graphic's abbreviation: the typed [name], else, on our [own] side, its [unit]'s
+     * What ATAK writes after a [prefixed] graphic's abbreviation: the typed [name], else, when [own], its [unit]'s
      * label, else nothing; null for the rest, which carry their whole name.
      */
     fun designation(

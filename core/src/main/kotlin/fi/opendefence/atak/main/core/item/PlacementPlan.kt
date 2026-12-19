@@ -6,8 +6,8 @@ import fi.opendefence.atak.main.core.symbol.Graphic
 /**
  * What one placement puts on the map, in order, and the set each put belongs to: a set is everything one placement puts
  * on the map, so that Undo and Send to… take it as one. A unit mark is [UnitMark], alone and in no set. A graphic is
- * its [Item], then, as the placement has always gone: its [FiringArea], a fighting position's [GatheringPoint] (Y-piste),
- * or a [Station] for each unit under the unit of a halt or a rest, in the ORBAT's order. Only our own side's graphics
+ * its [Item], then, in placing order: its [FiringArea], a fighting position's [GatheringPoint] (Y-piste),
+ * or a [Station] for each unit under the unit of a halt or a rest, in the ORBAT's order. Only friendly graphics
  * have follow-ups. What each step asks the user for is the flow's business, not the plan's.
  */
 class PlacementPlan private constructor(
@@ -62,7 +62,7 @@ class PlacementPlan private constructor(
 
         /**
          * The plan for [graphic], all of it in the set [setId]. [sight] is the popup's switch for what a post sees and
-         * for a position's firing area; [own] whether it is our own side's graphic; [below] the units directly under the
+         * for a position's firing area; [own] whether it is a friendly graphic; [below] the units directly under the
          * mark's unit, in order, which a halt or a rest stations.
          */
         fun of(

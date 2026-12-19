@@ -6,7 +6,7 @@ into.
 What problem it solves, what it does, how it fits with ATAK, TAK Server and the family plugins, and the words used
 here: [Overview](docs/00-overview.md), which the developer docs open with.
 
-- [Features](docs/01-features.md): what ODMain does, and what is planned.
+- [Features](docs/01-features.md): what ODMain does.
 - [Integration guide](docs/02-integration-guide.md): add your plugin to Send to… in five steps.
 - [API reference](docs/03-api-reference.md): every message and extra of the in-ATAK API, version 1.
 - [ATAK-NOTES.md](ATAK-NOTES.md) lists what ATAK and TAK.gov's Third-Party Pipeline do that a plugin has to work
@@ -56,7 +56,7 @@ path is below; [AGENTS.md](AGENTS.md#commands) lists every command.
 - With the SDK, the full gate: `./gradlew check :app:assembleCivDebug :app:assembleCivRelease`. It builds the line
   that `atakVersion` in `gradle.properties` names: 5.8.
 - The 5.6 line from the same checkout, with `sdk.path.5.6` in `local.properties` or `-Psdk.path=<5.6 SDK folder>`:
-  `./gradlew -PatakVersion=5.6.0 check :app:assembleCivDebug :app:assembleCivRelease`. Run the gate on both lines
+  `./gradlew -PatakVersion=5.6.0 check :app:assembleCivDebug :app:assembleCivRelease`. Run the gate on every line
   before a pull request.
 
 ### Run on a test device
@@ -76,7 +76,7 @@ on an operational one. Release builds are unsigned; TAK.gov's Third-Party Pipeli
 
 TPP fetches takdev and the SDK from artifacts.tak.gov, which only US government personnel can reach, so their hashes
 cannot be recorded. `gradle/verification-metadata.xml` trusts exactly those coordinates instead: takdev at each line's
-pinned version (3.6.0 for every line), and the SDK at the line's patch releases (such as `5.6.0.<n>`),
+pinned version (3.6.0 for 5.6 to 5.8, 3.7.0 for 5.9), and the SDK at the line's patch releases (such as `5.6.0.<n>`),
 because takdev takes the newest patch release of `atakVersion` there, as in the SDK's samples. The build takes
 `com.atakmap` from the TAK repo only. Everything else stays hash-verified. A new takdev for a line needs its own trust
 lines, which move with the line table, `gradle/atak-lines.txt`. The `gradle-verification-strict` hook refuses any other
@@ -90,13 +90,17 @@ trust line against the line table.
 Once per clone, with prek installed per user (`uv tool install prek`):
 `prek install --hook-type pre-commit --hook-type commit-msg`.
 
+## Licence
+
+OpenDefence Main is licensed under the Mozilla Public License 2.0 ([LICENSE](LICENSE)).
+
 ## Support
 
-| ATAK        | minSdk | Verified | By  |
-| ----------- | ------ | -------- | --- |
-| 5.6.0 (CIV) | 21     | Not yet  | –   |
-| 5.7.0 (CIV) | 21     | Not yet  | –   |
-| 5.8.0 (CIV) | 21     | Not yet  | –   |
-| 5.9.0 (CIV) | 21     | Not yet  | –   |
+| ATAK        | minSdk | Built and checked against     |
+| ----------- | ------ | ----------------------------- |
+| 5.6.0 (CIV) | 21     | the 5.6.0.26 SDK (`main.jar`) |
+| 5.7.0 (CIV) | 21     | the 5.7.0.17 SDK (`main.jar`) |
+| 5.8.0 (CIV) | 21     | the 5.8.0.10 SDK (`main.jar`) |
+| 5.9.0 (CIV) | 21     | the 5.9.0.3 SDK (`main.jar`)  |
 
 Origin: template v1.6.0+261213 (2f5febc)

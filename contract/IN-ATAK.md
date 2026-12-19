@@ -5,7 +5,7 @@ plugin in this repo): it offers to act on a mark, as a Hand to entry in Send to�
 item, as a destination row in Send to…, and ODMain hands it the item when the user taps. It may also put a button on
 ODMain's thumb bar (The thumb bar), ask about the units of ODMain's ORBAT (Units), take and answer the fire
 requests ODMain carries (Fires), and have settings that ODMain's admins set for the whole operation (Settings).
-Version 1, unreleased. `:core`'s tests are the executable fixtures (`core/src/test/kotlin/…/handoff/HandoffApiTest.kt`,
+Version 1. `:core`'s tests are the executable fixtures (`core/src/test/kotlin/…/handoff/HandoffApiTest.kt`,
 `…/handoff/HandoffRegistryTest.kt`, `…/handoff/MapMarkTest.kt`, `…/handoff/BarApiTest.kt`, `…/handoff/BarRegistryTest.kt`,
 `…/handoff/UnitApiTest.kt`, `…/handoff/FiresApiTest.kt`, `…/handoff/FiresRegistryTest.kt`, `…/handoff/MarkOpenApiTest.kt`,
 `…/handoff/SettingsApiTest.kt`, `…/handoff/SettingsRegistryTest.kt`). CoT (Cursor on Target), AtakBroadcast, provider and the

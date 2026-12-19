@@ -153,9 +153,9 @@
     [
       A card shows the mark you placed: *Undo*, *Edit* and *Send to…*. *Undo* removes it, and *Put back* brings it
       back. *Edit* changes it; tap *Save*. A mark you have not sent says *NOT SENT* in yellow on the card, and on the
-      map for points and plain areas. A mark shared to another plugin, such as a chat in OD Matrix, says *Shared ✓* on the card
-      and "Shared · ODMatrix" on the map; *Send to…* still offers the feeds. The diamond on a mark's radial menu opens its card again, and the trash can
-      removes it.
+      map for points and plain areas. A mark shared to another plugin, such as a chat in OD Matrix, says *Shared ✓* on
+      the card and "Shared: ODMatrix" on the map; *Send to…* still offers the feeds. The diamond on a mark's radial menu
+      opens its card again, and the trash can removes it.
 
       == Send to…
 

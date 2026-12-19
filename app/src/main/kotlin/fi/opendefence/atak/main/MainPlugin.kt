@@ -129,7 +129,7 @@ class MainPlugin(
     override fun onStart() {
         CotDetailManager.getInstance().registerHandler(detailHandler)
         typeFollower.start()
-        // Built here, not in the constructor: they read ATAK's map and preferences, which exist once ATAK starts us.
+        // Built here, not in the constructor: they read ATAK's map and preferences, which exist once ATAK has started.
         val setups = SetupStore(log)
         val files = PrivateWriter(log).also { this.files = it }
         val settings = Settings(setups, files)

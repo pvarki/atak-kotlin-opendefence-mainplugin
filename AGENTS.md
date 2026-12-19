@@ -77,17 +77,15 @@ small.
 
 ## Crown jewels
 
-The assets whose compromise would do the most harm, and what guards each. A rule or exception whose heading in
-`gradle/class-scan-*.txt` says "security review pending", or a line's sweep record that does, blocks a release tag
-until it names who reviewed it and when.
+The assets whose compromise would do the most harm, and what guards each.
 
 - J1, ATAK's process (TAK credentials, certificates, positions): plugin code runs there. Guarded by the deny scan (the
   hard stop) and the surface lock (reviewed) of everything that gets dexed, review, no runtime dependencies, the
   compileOnly stdlib, `no-java-sources` and the ATAK-ships guard. The `:app` scan and lock need the ATAK SDK, so only
   the full local gate runs them; CI's `sdk-free` job checks `:core` alone (MAINTAINING.md). A change to
   `gradle/class-scan-rules.txt`, `gradle/class-scan-pinned.txt`, `core/src/probe/expected.txt`,
-  `gradle/class-scan-exceptions-*.txt`, `gradle/class-surface-core.txt` or `gradle/class-surface-app.txt` needs a
-  maintainer's review.
+  `gradle/class-scan-exceptions-*.txt`, `gradle/class-surface-core.txt` or `gradle/class-surface-app.txt` needs
+  review.
 - J2, release and signing: release builds are unsigned and TPP signs them; the debug key loads only in developer
   ATAK; each TPP zip comes from `git archive` of a tag on reviewed `main`, with only `atakVersion` set per line,
   and `v*` tags cannot move; a release stays a pre-release until `signed_build.yml` has checked every line's APK
@@ -123,23 +121,22 @@ until it names who reviewed it and when.
   `proguard-rules.pro`, `minSdk` and both surface locks: check each against the new SDK's `docs/dependencies.txt` and
   `proguard-release-keep.txt`. Shared library versions follow the oldest line: `kotlinStdlib` and every compileOnly
   version are no newer than any line ships (5.6 to 5.9 ship kotlin-stdlib 2.2.0 or newer). A line that needs other
-  values cannot share `main`. Add it to the README support table, and sweep its main.jar into the deny rules before
-  its first tag (Kotlin rules).
+  values cannot share `main`. Add it to the README support table, and sweep its main.jar into the deny rules (Kotlin
+  rules).
 - takdev reads `sdk.path` from `local.properties` before `-P` or anything the build sets, and takes `main.jar` from an
   ATAK source tree or the SDK two folders up before any `sdk.path`. So the build resolves one SDK folder and takes
   takdev from it. It refuses `takdev.plugin`, and a `local.properties` `sdk.path` or a checkout layout that would give
   takdev another SDK. The SDKs ship the same development key.
 - Code in ATAK's process never bundles a library ATAK ships; declare it compileOnly. A module that runs in the
-  plugin's own process is the one exception, and it needs an allowlist that a maintainer with admin rights on the
-  repository approves.
+  plugin's own process is the one exception, and it needs an allowlist that review approves.
 - takdev blocks Gradle 9 and AGP 9, and the configuration cache. Gradle stays on 8.14.x patches, which run on JDK 17
   to 24 only: JDK 25 fails with a bare version number.
 - Gradle never verifies `files()`, `fileTree()` or `apply(from)`; the fences refuse them, apart from takdev's
   hash-checked jar.
 - `gradlew` and `gradle/wrapper/gradle-wrapper.jar` are Gradle's, under Apache-2.0: keep the licence header in
   `gradlew`; the jar carries its own copy of the licence.
-- takdev 3.6.0, which every line's SDK ships, adds `installRequiredNdk`, which starts the Android SDK's sdkmanager on
-  CI; the build turns it off. ODMain has no native code.
+- takdev 3.6.0 and 3.7.0, which the lines' SDKs ship, add `installRequiredNdk`, which starts the Android SDK's
+  sdkmanager on CI; the build turns it off. ODMain has no native code.
 - Use `object :`, never SAM lambdas, in ATAK callbacks. Never add `proguard-android-optimize.txt`.
 - Never use `android.R.style.Theme_Holo` in code: it is deprecated and fails the build. Use `R.style.PluginTheme`.
 - The plugin description is one line. Versions come from `gradle.properties`, never takdev's git-based ones,
@@ -186,12 +183,10 @@ until it names who reviewed it and when.
 
 ## Kotlin rules
 
-pvarki/markdown-pvarki-best_practises has no Kotlin guide; these rules stand in for one.
-
 - ktlint's official style through `.editorconfig`. Android Lint and `allWarningsAsErrors` are gates, with no
   baselines.
 - JUnit 4, kotlin-test and hand-written fakes; no mocking framework.
-- A maintainer with admin rights on the repository approves every dependency.
+- Every dependency is approved in review.
 - Sources are Kotlin and build scripts `.kts` only.
 - The deny scan is J1's hard stop over the entry points `gradle/class-scan-rules.txt` enumerates in the JDK, Android,
   Kotlin and ATAK: reflection, class loading, another app's code, native code, deserialization, process execution
@@ -216,19 +211,18 @@ pvarki/markdown-pvarki-best_practises has no Kotlin guide; these rules stand in 
   classes reference, without descriptors. `check` fails on an added or a stale line and prints both. Known
   ceiling: a field or method a plugin class inherits, used through a plugin-typed receiver (`this` included), has
   the plugin class as its owner and is left out of the lock; review sees only the supertype's class line.
-- Every ATAK line checks against one rules file and one pair of surface locks, and a line needs a reviewed sweep of
-  its main.jar into the rules before its first tag: the sweep records in the header of `gradle/class-scan-rules.txt`
-  name each main.jar and its review. 5.8's own names, such as `TakHttpClient2` and `com/atakmap/comms/authflow/`,
-  say so in the rules file's comments and headings. Code that compiles on 5.6 still reaches 5.8's encrypted preferences: on 5.8,
-  `AtakPreferences.get`, which both lines share, decrypts any `encrypted::` key, and no rule names it. The `KeyStore`
-  rule only stops a plugin decrypting them itself, so review checks that no `encrypted::` key is read. A name that only
-  5.8 has fails the 5.6 local gate and the 5.6 release build, and a lock line that only a 5.8 build writes shows in
-  review. CI's `sdk-free` job compiles `:core` alone and the TPP preflight builds `:app` without the scan or the lock,
-  and the lock has no descriptors, so a 5.8-only overload of a member both lines have adds no lock line; the deny
-  scan matches by name and still holds there.
+- Every ATAK line checks against one rules file and one pair of surface locks, and a line needs its main.jar swept into
+  the rules: the sweep records in the header of `gradle/class-scan-rules.txt` name each main.jar and the date of the
+  review, and `checkAtakLines` refuses a line without one. 5.8's own names, such as `TakHttpClient2` and
+  `com/atakmap/comms/authflow/`, say so in the rules file's comments and headings. Code that compiles on 5.6 still
+  reaches 5.8's encrypted preferences: on 5.8, `AtakPreferences.get`, which both lines share, decrypts any `encrypted::`
+  key, and no rule names it. The `KeyStore` rule only stops a plugin decrypting them itself, so review checks that no
+  `encrypted::` key is read. A name that only 5.8 has fails the 5.6 local gate and the 5.6 release build, and a lock
+  line that only a 5.8 build writes shows in review. CI's `sdk-free` job compiles `:core` alone and the TPP preflight
+  builds `:app` without the scan or the lock, and the lock has no descriptors, so a 5.8-only overload of a member both
+  lines have adds no lock line; the deny scan matches by name and still holds there.
 
 ## Related repos
 
 - pvarki/config-ci-library: the pre-commit config, `general-check`, `tag-release` and `release-notes`.
-- pvarki/markdown-pvarki-best_practises: the coding standards; copy from its releases only, never
-  from an unreleased branch.
+- pvarki/markdown-pvarki-best_practises: the coding standards; copy from its releases only.

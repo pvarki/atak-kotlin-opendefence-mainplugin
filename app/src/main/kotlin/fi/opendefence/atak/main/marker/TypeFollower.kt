@@ -13,7 +13,7 @@ import fi.opendefence.atak.main.core.symbol.followType
  * Keeps each ODMain mark's symbol on its CoT type's side, and on its function when the type names another, where a client
  * that draws from the type shows it. ATAK takes a copy's type in first, and the marker then moves its code to the type's
  * side, but the copy's `__milicon` and `__milsym` are read after and put the copy's code back: another client's edit of
- * the type alone left the old symbol on ATAK. Once ATAK has taken a copy in, the code follows the type again: its side,
+ * the type alone leaves the old symbol on ATAK. Once ATAK has taken a copy in, the code follows the type again: its side,
  * and its function through ATAK's own 2525C to 2525D table, [table].
  *
  * It runs on the thread that imported the copy, as ATAK's own detail handlers do, and is ODMain's first import listener,
@@ -21,7 +21,7 @@ import fi.opendefence.atak.main.core.symbol.followType
  * right; ATAK's refresh and persist of the item come before the import event and still see the copy's code. The change is
  * in memory only and never persisted: persisting would make Data Sync send the mark out again. So it runs on every import,
  * ATAK's put-back at start too, and once at start over the marks already on the map, for a plugin started after ATAK's
- * put-back or a mark that came in before this version.
+ * put-back or a mark that came in while ODMain was not following types.
  */
 internal class TypeFollower(
     private val table: () -> CotTypes,

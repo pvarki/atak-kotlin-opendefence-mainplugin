@@ -83,8 +83,8 @@ internal class MarkerPopup(
     // The sides the slider offers, as the popup opens: Edit a copy keeps the mark's, as Edit does.
     private val sides = Sides.offered(editing?.identity)
 
-    // What the mark is: its symbol, the type picked and its equipment; whose it is, below. The other side's mark, our own
-    // or a contact, waits [away] as it was left.
+    // What the mark is: its symbol, the type picked and its equipment; whose it is, below. The other side's mark,
+    // friendly or a contact, waits [away] as it was left.
     private val opened = opening(if (ask != null) Identity.HOSTILE else Sides.START)
     private var draft = opened.draft
     private var away: SideDraft? = null
@@ -450,7 +450,7 @@ internal class MarkerPopup(
      */
     private fun defaultName(): String = if (kind.catalogue == null) label() else graphic.name(unitLabel(), own())
 
-    /** Whether the mark is our own side's: only then does it carry the unit's name, colours and follow-ups. */
+    /** Whether the mark is friendly: only then does it carry the unit's name, colours and follow-ups. */
     private fun own(): Boolean = draft.own
 
     /** The colour [item] is drawn in: a patrol's chosen colour, the side's colour, or null for friendly blue. */

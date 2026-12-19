@@ -123,7 +123,7 @@ fun followType(
     val mapped = table.of(symbol)
     val implied = (mapped ?: symbol.cotType).substring(PREFIX_LENGTH).split('-')
     val written = symbol.cotType.substring(PREFIX_LENGTH).split('-')
-    // ponytail: where the table names the symbol, only a function that is a parent of its own or of the set's is not an
+    // Where the table names the symbol, only a function that is a parent of its own or of the set's is not an
     // edit; where it does not, every function of the set is a more specific one, and none is followed.
     val settled = { atoms: List<String> ->
         prefixOf(atoms, implied) || prefixOf(atoms, written) ||

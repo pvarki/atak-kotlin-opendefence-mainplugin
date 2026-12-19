@@ -10,7 +10,7 @@ Update the manual in the same pull request as any change a user sees.
 
 ## Writing
 
-- Follow [STYLE.md](STYLE.md): the sections, headings and words the family's manuals share.
+- Follow [STYLE.md](STYLE.md): the sections, headings and words that OpenDefence plugin manuals share.
 - One `#tak-slide[...]` per task, with its heading first.
 - Put screenshots beside the text they belong to with `with-shots` (in `usermanual.typ`).
 - Leave `plugin-version` and `platform-version` as `"0.0.0"`: `tpp-manual` fills them in per zip.
@@ -27,10 +27,10 @@ Update the manual in the same pull request as any change a user sees.
 
 ## Screenshots
 
-Screenshots go in `images/`, named by slide and topic (`s01-pane.png`, `s02-route.jpg`), and are referenced only from
-`usermanual.typ`.
+Screenshots go in `images/`, named by number and topic (`m1-thumbbar.png`, `m8-inbox.png`), and are referenced only
+from `usermanual.typ`.
 
-- PNG for the plugin's own UI, JPG for map views. Crop to what the text is about.
+- PNG, for map views too (`m5b-map.png`). Crop to what the text is about.
 - At most 400 kB each; the commit hook refuses a larger one.
 - No server address, username, real name or real callsign: use an invented callsign.
 - No real position: the device's own marker far from any buildings, in the middle of nowhere, and place names on the

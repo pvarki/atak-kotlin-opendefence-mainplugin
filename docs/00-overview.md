@@ -90,7 +90,7 @@ works with no family plugin installed.
 
 ## Next
 
-- [Features](01-features.md): what ODMain does, and what is planned.
+- [Features](01-features.md): what ODMain does.
 - [Integration guide](02-integration-guide.md): add your plugin to Send to… in five steps.
 - [API reference](03-api-reference.md): every message and extra of the in-ATAK API, version 1.
 
@@ -112,8 +112,8 @@ works with no family plugin installed.
 | ORBAT          | Order of battle: the operation's units, as the admin sets them up in ODMain.                   |
 | My unit        | The ORBAT unit a user picks as their own in ODMain.                                            |
 | Leader         | A user whose My unit has sub-units in the ORBAT.                                               |
-| Side           | Friendly, our own side's units, or a contact side: Neutral, Unknown or Enemy.                  |
-| Contact        | A mark of a contact side: something observed, not one of our own units.                        |
+| Side           | Friendly, the user's own side, or a contact side: Neutral, Unknown or Enemy.                   |
+| Contact        | A mark of a contact side: something observed, not a friendly unit.                             |
 | TAK contact    | Another TAK user as ATAK shows them, with their callsign and position.                         |
 | Stale          | Of a contact: older than the setup's stale time, 24 hours unless the admin sets another.       |
 | Usual target   | A unit's one-tap Send to… destination, a feed or a role, set by the admin per unit.            |

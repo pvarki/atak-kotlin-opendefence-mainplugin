@@ -1,8 +1,8 @@
 # ODMain wire contract
 
 What ODMain (OpenDefence Main, the ATAK plugin in this repo) sends and accepts over TAK, for anyone building against it
-in any language: drone adapters, sensor gateways, a server-side TAK client that files items into feeds. Version 1,
-unreleased. `:core`'s tests are the executable fixtures (`core/src/test/kotlin/…/item/OdmainDetailTest.kt`,
+in any language: drone adapters, sensor gateways, a server-side TAK client that files items into feeds. Version 1.
+`:core`'s tests are the executable fixtures (`core/src/test/kotlin/…/item/OdmainDetailTest.kt`,
 `…/item/RequestTest.kt`, `…/symbol/MilSymbolTest.kt`). The in-ATAK API for family plugins (the other OpenDefence ATAK
 plugins) is in `IN-ATAK.md`, and the setup an admin publishes, with its ORBAT (order of battle: the operation's units),
 in `setup.md`. CoT (Cursor on Target), Data Sync feed and the other terms used here are defined in
