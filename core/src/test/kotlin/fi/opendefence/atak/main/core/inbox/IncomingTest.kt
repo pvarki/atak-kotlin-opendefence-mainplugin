@@ -42,8 +42,8 @@ class IncomingTest {
 
     @Test
     fun `the cards UAVOps hides on its map are no marks, its routes and corridors stay`() {
-        listOf("quo", "asg").forEach { assertTrue(Incoming.isHiddenCard(it), it) }
-        listOf("mis", "cor", "tm", null, "").forEach { assertFalse(Incoming.isHiddenCard(it), "$it") }
+        listOf("quo", "asg", "dec").forEach { assertTrue(Incoming.isHiddenCard(it), it) }
+        listOf("mis", "cor", "tm", "DEC", null, "").forEach { assertFalse(Incoming.isHiddenCard(it), "$it") }
     }
 
     @Test

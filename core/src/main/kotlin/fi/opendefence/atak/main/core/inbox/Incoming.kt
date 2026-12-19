@@ -24,11 +24,12 @@ object Incoming {
 
     /**
      * Whether an item whose UAVOps kind is [uavopsKind] is a card UAVOps carries on a point and hides on its map (a
-     * quota `quo` or an assignment `asg`), so no mark. Routes and corridors show on the map and stay marks.
+     * quota `quo`, an assignment `asg` or a decline `dec`), so no mark. Routes and corridors show on the map and stay
+     * marks.
      */
     fun isHiddenCard(uavopsKind: String?): Boolean =
         // UAVOps's own kinds, by name: the in-ATAK contract has no field for a hidden point.
-        uavopsKind == "quo" || uavopsKind == "asg"
+        uavopsKind == "quo" || uavopsKind == "asg" || uavopsKind == "dec"
 
     private const val CASEVAC = "b-r-f-h-c"
 
