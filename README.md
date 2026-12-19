@@ -56,7 +56,7 @@ path is below; [AGENTS.md](AGENTS.md#commands) lists every command.
 - With the SDK, the full gate: `./gradlew check :app:assembleCivDebug :app:assembleCivRelease`. It builds the line
   that `atakVersion` in `gradle.properties` names: 5.8.
 - The 5.6 line from the same checkout, with `sdk.path.5.6` in `local.properties` or `-Psdk.path=<5.6 SDK folder>`:
-  `./gradlew -PatakVersion=5.6.0 check :app:assembleCivDebug :app:assembleCivRelease`. Run the gate on both lines
+  `./gradlew -PatakVersion=5.6.0 check :app:assembleCivDebug :app:assembleCivRelease`. Run the gate on every line
   before a pull request.
 
 ### Run on a test device
