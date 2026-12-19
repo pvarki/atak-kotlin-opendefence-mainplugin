@@ -496,7 +496,10 @@ internal class SightingWatcher(
         now: Long,
     ) {
         val uid = item.uid ?: return
-        if (!isMark(item)) return
+        if (!isMark(item)) {
+            feeds.notMark(uid) // a notice that named it is no orphan
+            return
+        }
         val s = read(item, now, mine = false) ?: return
         // A mark the seen log brings back: its row first, so the copy measures against it.
         if (uid in restoring) after(mapOf(uid to restore(item, now)), feed = true)

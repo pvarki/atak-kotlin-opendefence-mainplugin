@@ -99,8 +99,8 @@ data class MineNotice(
  *   item that has a row is applied at once, whoever added it. At most [MAX_ROWS] wait; one more folds the oldest at
  *   once, if it is still a mark.
  * - **A notice needs a real copy.** An item a notice names becomes a row only when its copy is on this map, or comes
- *   within [PENDING_MS]; a notice whose copy never comes is dropped and counted, [orphans]. A removal is only ever the
- *   map's own.
+ *   within [PENDING_MS]; a notice whose copy never comes is dropped and counted, [orphans], and one whose copy is no
+ *   mark is dropped uncounted ([notMark]). A removal is only ever the map's own.
  * - **Back after a removal.** A copy of an item removed less than [KEEP_GONE_MS] ago is measured against its row as it
  *   stood before ([material]): unchanged, the row is back as it was, read or not, quietly; else unread, with its alert.
  * - **Seen log.** What came directly goes into [seen], read as its row is, until it turns out to be in a feed. After a
@@ -220,6 +220,14 @@ class FeedInbox(
         items[uid] = held.copy(direct = false)
         seen.forget(uid)
         return Change.SILENT
+    }
+
+    /**
+     * The copy of [uid] came and is no mark: a request's or an answer's point, a card a family plugin hides, or a
+     * device. A notice that named it waits for it no more, and is no orphan.
+     */
+    fun notMark(uid: String) {
+        awaited.remove(uid)
     }
 
     /**

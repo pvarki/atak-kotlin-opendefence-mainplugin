@@ -544,6 +544,18 @@ class FeedInboxTest {
     }
 
     @Test
+    fun `a notice whose copy is no mark is dropped, and counts no orphan`() {
+        feeds.tagged("odmain-ans-1", t0)
+        feeds.notMark("odmain-ans-1")
+        tick(t0 + FeedInbox.PENDING_MS)
+        assertEquals(0, feeds.orphans)
+        assertEquals(emptyList(), feeds.rows(emptySet()))
+        feeds.tagged("odmain-2", t0 + FeedInbox.PENDING_MS)
+        tick(t0 + 2 * FeedInbox.PENDING_MS)
+        assertEquals(1, feeds.orphans, "a notice whose copy never came still counts")
+    }
+
+    @Test
     fun `what came directly is in the seen log, read as its row is`() {
         val facts = AuthorFacts(point = true, parentUid = "ANDROID-b", contacts = mapOf("ANDROID-b" to "BRAVO-1"))
         val log = feeds.seen
