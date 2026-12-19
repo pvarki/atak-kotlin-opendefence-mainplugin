@@ -75,7 +75,7 @@ item says what happens and what to do. Observed on ATAK-CIV 5.6, 5.7 and 5.8, un
   must catch, or ATAK crashes. TAK.gov's ATAK-CIV 5.6.0.24, 5.7.0.17 and 5.8.0.10 (2026-11-19) and 5.7.0.18, 5.8.0.12
   and 5.9.0.4 (2026-12-13), civSmall release, each carry one signer, `O=ATAK Development Group`, SHA-256
   `94cf4bac08acfd8a90ddfce88f5772215ae0639833d5dd8bfe3fd6819c8961da`, the same key as Play's 5.6.0.12, with no rotation
-  lineage (`apksigner verify --print-certs` and `apksigner lineage`); 5.9.0.4 is signed with v2 and v3 only, no longer
+  lineage (`apksigner verify --print-certs` and `apksigner lineage`); 5.9.0.4 is signed with v2 and v3 only, without
   v1. Pin that digest for release builds, never the SDK development key.
 - **TPP's APKs do not load in developer ATAK.** They carry TPP's signature, which developer ATAK does not accept, so
   test a release APK on Play or TAK.gov ATAK, and a debug APK on developer ATAK. Other TAK.gov-signed plugins, such as
@@ -84,7 +84,7 @@ item says what happens and what to do. Observed on ATAK-CIV 5.6, 5.7 and 5.8, un
   TAK.gov-signed and a debug build on one phone needs an uninstall, which deletes the plugin's data.
 - **A plugin's own process changes the checks.** A component that runs in its own process (`android:process`) is
   outside ATAK's process: it may bundle libraries that ATAK's process must not, so an APK check for "no `kotlin`
-  package" no longer holds as such. Scan and lock what ATAK's process can reach from `plugin.xml` separately from that
+  package" does not hold as such. Scan and lock what ATAK's process can reach from `plugin.xml` separately from that
   process.
 - **A symbol code needs its table's own version digits.** From ATAK 5.6.0.24 on,
   `MilStd2525dSymbolTableBase.getSymbol` takes only a code whose first two digits equal the table's version, so
@@ -97,9 +97,8 @@ item says what happens and what to do. Observed on ATAK-CIV 5.6, 5.7 and 5.8, un
   APP-6D's for every symbol ODMain has built in, and only ATAK's own details name the standard "2525D". Go back to `10`
   only when no ATAK build in use lacks an APP-6D provider (5.6.0.24 to 5.6.0.26 and 5.7.0.17 phones would go
   plain). Another client's `10` mark still loses its symbol on 5.6.0.24 and later. A mark placed before the build
-  that writes `11`
-  keeps `10` in ATAK's archive, and stays a plain CoT icon on 5.6.0.24 and later (logcat: `could not render: 10…`)
-  until ODMain writes it again, by placing it again or editing it.
+  that writes `11` keeps `10` in ATAK's archive, and stays a plain CoT icon on 5.6.0.24 and later (logcat:
+  `could not render: 10…`) until ODMain writes it again, by placing it again or editing it.
 - **`Contacts.getAllIndividualContactUuids` can skip a Data Sync feed.** It goes through a private filter that leaves
   out a contact whose update status is null or `NA`, or whose extras have `fakeGroup` set. The filter is the same in
   the classes of main.jar 5.6.0.26, 5.7.0.17, 5.8.0.10 and 5.9.0.3. On developer ATAK 5.9.0.3 with Data Sync 6.2.3

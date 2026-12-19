@@ -301,7 +301,7 @@ Only a well-formed request is kept; a malformed one is dropped whole and counted
 | Fixed per topic  | `label`, `label_fi` and `symbol` hold until WITHDRAW                                                      |
 | Calls in flight  | one per mark, until `open`, a final state or 3 s                                                          |
 | Missed `open`    | after 3 in a row, ODMain drops the provider's offers until it offers again; any result clears the count   |
-| Bar buttons      | 2, one per provider                                                                                       |
+| Bar buttons      | 5, one per provider                                                                                       |
 | Bar offer rate   | more than 10 new or changed BAR_OFFERs a minute from one provider are ignored for the rest of that minute |
 | Badge rate       | more than 60 changes of count a minute are ignored for the rest of that minute                            |
 | Fixed per button | `label`, `label_fi` and `icon` hold until BAR_WITHDRAW                                                    |

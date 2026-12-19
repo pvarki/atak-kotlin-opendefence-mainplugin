@@ -137,9 +137,9 @@ requests" stays off (Settings, Actions, General). The check is not required.
 
 `X.Y.Z+YYMMDD` in `.bumpversion.toml`, written into `gradle.properties` by `bump-my-version` (per user,
 `uv tool install bump-my-version`). The Android versionCode puts the ATAK baseline first (ATAK 5.6 with 1.2.3 gives
-`506010203`, ATAK 5.8 `508010203`), so moving to a newer ATAK always upgrades. Both lines carry the same version.
+`506010203`, ATAK 5.8 `508010203`), so moving to a newer ATAK always upgrades. Every line carries the same version.
 
-## Rulesets (set by hand; templates do not copy them)
+## Rulesets (set by hand in the repository settings)
 
 - `main`: a PR with one approval and last-push approval, linear history, rebase as the only allowed merge method
   (turn off squash merging in the repo settings), no force-push, deletion or bypass, and these required checks:

@@ -20,8 +20,8 @@ What ODMain does, and what is planned. The [Overview](00-overview.md#words-used-
   digging in or firing), at the same height, so a side change from such a contact keeps the popup's size. Other
   contacts, such as positions, routes and areas, have no Activity row, so there Friendly adds the Unit | Owner row. An
   ORBAT unit has one mark: placing it again moves it. Back on a contact side, the contact is as it was left. In Edit, a
-  contact's slider offers only the three contact sides, and an own mark has no slider, so no mark crosses between our
-  own side and a contact.
+  contact's slider offers only the three contact sides, and an own mark has no slider, so no mark crosses between
+  Friendly and a contact side.
 - **Thumb bar:** buttons fixed to the map's bottom-left corner, within a thumb's reach, flush on ATAK's bottom bar and
   only as wide as they are, in two rows: the Inbox alone above; below, up to 5 family plugin buttons, ordered by
   provider id, each with the plugin's own icon and label, then Markers: 7 buttons at most. Each is an icon over its

@@ -186,8 +186,6 @@ until it names who reviewed it and when.
 
 ## Kotlin rules
 
-pvarki/markdown-pvarki-best_practises has no Kotlin guide; these rules stand in for one.
-
 - ktlint's official style through `.editorconfig`. Android Lint and `allWarningsAsErrors` are gates, with no
   baselines.
 - JUnit 4, kotlin-test and hand-written fakes; no mocking framework.
