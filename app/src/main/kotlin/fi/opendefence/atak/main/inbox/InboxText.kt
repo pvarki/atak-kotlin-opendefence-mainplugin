@@ -29,6 +29,7 @@ import fi.opendefence.atak.main.core.inbox.SeenEntry
 import fi.opendefence.atak.main.core.inbox.ShapeGlyph
 import fi.opendefence.atak.main.core.inbox.Sighting
 import fi.opendefence.atak.main.core.inbox.Standing
+import fi.opendefence.atak.main.core.inbox.Tone
 import fi.opendefence.atak.main.core.inbox.Unread
 import fi.opendefence.atak.main.core.inbox.Who
 import fi.opendefence.atak.main.core.item.NetText
@@ -411,6 +412,7 @@ internal class InboxText(
     ) {
         when (row) {
             is Report -> {
+                engine.look.setTone(item, Tone.NONE) // a row reused across a key collision drops a Notice's tone
                 item.title.text = title(row.sighting)
                 item.title.setTextColor(if (muted(row)) Look.MUTED else Color.WHITE)
                 item.caption.text = caption(row, now, orbat, near, feed, by)
@@ -421,6 +423,7 @@ internal class InboxText(
             is Notice -> {
                 item.title.text = title(row)
                 item.caption.text = caption(row, now)
+                engine.look.setTone(item, row.post.tone)
             }
         }
     }
