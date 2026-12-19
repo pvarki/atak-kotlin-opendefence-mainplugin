@@ -90,6 +90,10 @@ trust line against the line table.
 Once per clone, with prek installed per user (`uv tool install prek`):
 `prek install --hook-type pre-commit --hook-type commit-msg`.
 
+## Licence
+
+OpenDefence Main is licensed under the Mozilla Public License 2.0 ([LICENSE](LICENSE)).
+
 ## Support
 
 | ATAK        | minSdk | Verified | By  |
