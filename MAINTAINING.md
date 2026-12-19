@@ -30,7 +30,7 @@ Add a line, with its SDK zip unpacked:
    numbers: `atak-connected-test` at the SDK release, the SDK's artifacts at the line's patch releases, and takdev
    when the version is new. `checkAtakLines` names what is missing.
 3. Sweep its `main.jar` into `gradle/class-scan-rules.txt` ([AGENTS.md](AGENTS.md#kotlin-rules)), and record it in
-   that file's header: `# Swept: ATAK <line>, main.jar <SDK release>, reviewed <date>.`, followed by what the sweep
+   that file's header: `# Swept: ATAK <line>, main.jar <SDK release>, security review <date>.`, followed by what the sweep
    compared and found.
 4. `kotlinStdlib` and every compileOnly version stay at or below what the oldest line ships (its SDK's
    `docs/dependencies.txt`).
