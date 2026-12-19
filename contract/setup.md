@@ -3,7 +3,7 @@
 What an admin publishes to every phone of the operation that runs ODMain (OpenDefence Main, the ATAK plugin in this
 repo), and what template files hold: the ORBAT (order of battle: the operation's units and how they nest), each side's
 favourites, the stale hours, each unit's usual targets, the feeds each unit follows and the family plugins' settings.
-Version 1, unreleased. `:core`'s tests are the executable fixtures (`core/src/test/kotlin/…/config/SetupTest.kt`,
+Version 1. `:core`'s tests are the executable fixtures (`core/src/test/kotlin/…/config/SetupTest.kt`,
 `…/config/SetupBundleTest.kt`, `…/config/SetupInboxTest.kt`, `…/config/PluginSettingsTest.kt`, `…/orbat/OrbatTest.kt`,
 `…/palette/PaletteTest.kt`, `…/send/TargetTest.kt`, `…/send/FollowTest.kt`). TAK Server, Data Sync feed and the other
 terms used here are defined in [the overview](../docs/00-overview.md#words-used-here).

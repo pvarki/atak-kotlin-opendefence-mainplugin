@@ -228,5 +228,4 @@ until it names who reviewed it and when.
 ## Related repos
 
 - pvarki/config-ci-library: the pre-commit config, `general-check`, `tag-release` and `release-notes`.
-- pvarki/markdown-pvarki-best_practises: the coding standards; copy from its releases only, never
-  from an unreleased branch.
+- pvarki/markdown-pvarki-best_practises: the coding standards; copy from its releases only.

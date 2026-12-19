@@ -5,8 +5,8 @@ nav_order: 4
 
 # API reference
 
-ODMain's in-ATAK API, version 1, for family plugins in the same ATAK. It is unreleased and may still change. The
-[Overview](00-overview.md#words-used-here) explains the words used here.
+ODMain's in-ATAK API, version 1, for family plugins in the same ATAK. The [Overview](00-overview.md#words-used-here)
+explains the words used here.
 
 This page is a summary. The contract is [`contract/IN-ATAK.md`](../contract/IN-ATAK.md), in the same repository as
 these docs, and `:core`'s tests are its executable fixtures (`HandoffApiTest`, `HandoffRegistryTest`, `MapMarkTest`,
