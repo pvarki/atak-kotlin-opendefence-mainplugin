@@ -84,7 +84,9 @@
       Tap the symbol to pick another. For a contact you get the favourite types your admin set for that side, then
       the ones this device placed recently, and a search over every point symbol ATAK knows. For *Friendly* you pick a
       unit from your ORBAT, or *Other type or search…* for any other symbol. Each ORBAT unit has one mark: placing it
-      again moves it.
+      again moves it. A *Friendly* mark also has *Unit*, the unit it belongs to, and *Owner*, the callsign that keeps it
+      up to date: you, a TAK contact, or *…* to type one. Before you have set your own unit, *Unit* says *Pick your
+      unit*, and the unit you pick becomes your own.
 
       *Modifiers* adds what is seen of it, such as armoured, wheeled or tracked, and, except on *Unknown*, an HQ, a
       task force or a feint or dummy. *Size* sets the echelon, or how many on equipment and aircraft.
@@ -95,6 +97,7 @@
       side slider, *Cancel*, *MGRS* (for a point only) and *Place*.
     ],
     "images/m3-symbols.png",
+    "images/m4b-friendly-orbat.png",
   )
 ]
 
@@ -129,8 +132,8 @@
       and phase lines.
 
       + Tap *Position*, *Route* or *Area*, tap the symbol to pick the item in the sheet, then tap *Place*.
-      + For a point, tap the map. For a line or an area, draw it with one finger or corner by corner; a fighting
-        position is drawn as its front line.
+      + For a point, tap the map. For a line or an area, draw it with one finger or tap its corners; two fingers
+        move the map while you draw. A fighting position is drawn as its front line.
       + Lift your finger and tap *Done*. *Undo* takes back the last corner; *Cancel* drops the drawing.
 
       A fighting, firing or anti-tank position asks for its firing area next, unless you turned *Firing area* off: drag
@@ -142,7 +145,7 @@
       unit's label follows, such as HS 1J.
     ],
     "images/m5-kinds.png",
-    "images/m5b-map.png",
+    "images/m5c-draw-hint.png",
   )
 ]
 
