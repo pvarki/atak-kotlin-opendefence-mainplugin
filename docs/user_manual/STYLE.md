@@ -55,5 +55,5 @@ The cover title is the short name, `OD <Plugin>` (`plugin-name` in `usermanual.t
 - From a real device in portrait, cropped to the part that matters (the pane, a sheet, the bottom bar), without the
   status bar unless it matters.
 - No captions: each shot sits beside its text, and the text says what it shows.
-- PNG for the UI, JPG only for map-heavy shots. Keep at least about half of the slide's width for the text.
+- PNG, for map views too. Keep at least about half of the slide's width for the text.
 - Keep a shot's file name once it is committed: a new name loses its history.
