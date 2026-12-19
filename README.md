@@ -10,7 +10,7 @@
 ODMain is an ATAK plugin that makes ATAK fast for soldiers, and the host that the other OpenDefence plugins plug
 into.
 
-<!-- screenshot -->
+<img src="docs/images/odmain-markers.png" alt="ODMain's Markers popup over the ATAK map, ready to place a Friendly unit named Alpha 1." width="360">
 
 ### Features
 
@@ -149,3 +149,5 @@ OpenDefence Main is licensed under the Mozilla Public License 2.0 ([LICENSE](LIC
 | 5.9.0 (CIV) | 21     | the 5.9.0.3 SDK (`main.jar`)  |
 
 Origin: template v1.6.0+261213 (2f5febc)
+
+<sub>Map in the screenshot © National Land Survey of Finland (MML), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).</sub>
