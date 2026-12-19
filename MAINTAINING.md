@@ -78,11 +78,11 @@ The APK checks need the Android SDK's `cmdline-tools;latest` (apkanalyzer).
    also attaches `OpenDefenceMain-<version>-sbom.cdx.json`, a CycloneDX list of the libraries the APK ships (`app/gradle.lockfile`),
    and marks the release a pre-release: it has no signed APK yet. If the run warns that the version was already
    released, stop: the tag was not made by CI. The push that creates `main` is never released.
-3. Download each zip from the `v<version>` release, with a TAK.gov account. Before submitting, `tpp-check`
+3. Download each zip from the `v<version>` release. Before submitting, `tpp-check`
    (0.5.0 or later) on the checkout lists any POM trust line TPP would miss and the lines its Fortify scan reports as
    passwords.
 
-   Then submit each zip to the Third-Party Pipeline as it is, which builds it in devkit mode
+   Then submit each zip, from a TAK.gov account, to the Third-Party Pipeline as it is, which builds it in devkit mode
    ([AGENTS.md](AGENTS.md#gotchas)) and signs it. TPP names the APK after the root folder. It returns
    `app-civ-release-unsigned.apk`, signed despite its name (signer
    `CN=TAK Product Center ATAK Untrusted Plugin Release, OU=Product Center, O=TAK`, certificate SHA-256
