@@ -65,15 +65,19 @@ class Inbox(
 
     fun has(key: String): Boolean = key in reports || key in notices
 
-    /** Takes in a copy of a map item: from an event, or when the Inbox is built from the map. */
+    /**
+     * Takes in a copy of a map item: from an event, or when the Inbox is built from the map. [audit] is off for a copy
+     * made on this device, as a drawing under way: only a copy that may come from elsewhere is counted as refused.
+     */
     fun observe(
         s: Sighting,
         at: Situation,
+        audit: Boolean = true,
     ): Change {
         fixed = at.me?.point?.valid == true
         measured = at.now
         if (!isUid(s.uid) || !s.shape.valid) {
-            refused++
+            if (audit) refused++
             return Change.IGNORED
         }
         val held = reports[s.uid]

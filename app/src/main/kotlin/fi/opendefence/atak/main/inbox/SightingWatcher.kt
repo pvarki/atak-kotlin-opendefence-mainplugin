@@ -544,6 +544,8 @@ internal class SightingWatcher(
     // ATAK [added] that names this device its author is mine too, but never a report the Inbox holds, ATAK's put-back or
     // the build: a sender writes that name on an import, whose add and refresh come before its import, and ATAK keeps
     // it on what it saves. One no import followed is noted as made here ([madeHere]), so it stays mine after a restart.
+    // Only an import counts a copy too bad to read as refused: every copy from the network ends in one, and an add may
+    // be a drawing under way here.
     private fun band(
         uid: String,
         item: MapItem,
@@ -571,7 +573,7 @@ internal class SightingWatcher(
         }
         if (origin == Origin.LOCAL) return
         val s = read(item, now, origin == Origin.MINE) ?: return
-        val observed = inbox.observe(s, situation(now))
+        val observed = inbox.observe(s, situation(now), audit = !added)
         val change =
             when {
                 !added -> firsts.imported(uid, observed)

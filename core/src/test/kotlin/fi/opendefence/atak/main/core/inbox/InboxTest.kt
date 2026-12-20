@@ -360,6 +360,16 @@ class InboxTest : InboxFixture() {
     }
 
     @Test
+    fun `a bad copy made here is refused but not counted`() {
+        val drawing = enemy().copy(points = emptyList())
+        assertEquals(Change.IGNORED, inbox.observe(drawing, at(), audit = false))
+        assertEquals(0, inbox.refused)
+        assertEquals(Change.IGNORED, observe(drawing))
+        assertEquals(1, inbox.refused)
+        assertTrue(inbox.reports().isEmpty())
+    }
+
+    @Test
     fun `the read set survives a restart, and only a material change is new again`() {
         val read = ReadSet()
         inbox = Inbox(read)
