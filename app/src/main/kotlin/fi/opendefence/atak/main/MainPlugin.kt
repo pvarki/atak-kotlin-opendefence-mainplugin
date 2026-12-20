@@ -2,7 +2,6 @@ package fi.opendefence.atak.main
 
 import android.content.Context
 import android.os.SystemClock
-import android.widget.Toast
 import com.atak.plugins.impl.PluginContextProvider
 import com.atakmap.android.cot.detail.CotDetailManager
 import com.atakmap.android.maps.MapView
@@ -53,6 +52,7 @@ import fi.opendefence.atak.main.marker.Pen
 import fi.opendefence.atak.main.marker.Summaries
 import fi.opendefence.atak.main.marker.TypeFollower
 import fi.opendefence.atak.main.marker.UnitPicker
+import fi.opendefence.atak.main.marker.sayNoUnits
 import fi.opendefence.atak.main.send.CardDock
 import fi.opendefence.atak.main.send.FeedListener
 import fi.opendefence.atak.main.send.FireRequests
@@ -132,7 +132,9 @@ class MainPlugin(
         CotDetailManager.getInstance().registerHandler(detailHandler)
         typeFollower.start()
         // Built here, not in the constructor: they read ATAK's map and preferences, which exist once ATAK has started.
-        val setups = SetupStore(log)
+        // The setup in use is the one taken from the bound server, so the binding comes first.
+        val bound = BoundServer(log)
+        val setups = SetupStore(log) { bound.boundConnectString }
         val files = PrivateWriter(log).also { this.files = it }
         val settings = Settings(setups, files)
         engine.start(settings)
@@ -141,9 +143,7 @@ class MainPlugin(
             Units(
                 settings,
                 busy,
-                noUnits = {
-                    Toast.makeText(MapView.getMapView().context, context.getString(R.string.no_units_published), Toast.LENGTH_LONG).show()
-                },
+                noUnits = { sayNoUnits(context) },
             ) { orbat, at, title, done ->
                 UnitPicker(context, engine.look).show(orbat, at, null, onTop = true, title = title, onCancel = { done(null) }) { done(it) }
             }
@@ -198,10 +198,10 @@ class MainPlugin(
         // In ATAK's menu.
         // The setup an admin publishes, from the TAK server, and the admin's tools for it, all through one worker.
         val work = ServerWork(log).also { work = it }
-        val bound = BoundServer(log)
         val calls = TakServerCalls(bound, work, log)
         val sync = SetupSync(calls, work, setups, settings, log).also { this.sync = it }
-        // A new setup in use says so on the map, and asks for My unit again when it is no longer in it.
+        // A new setup in use says so on the map, and asks for My unit again when it is no longer in it, or when the
+        // setup is the first from another TAK server.
         val arrival = SetupCard(context, engine, settings) { watcher?.refresh() }.also { setupCard = it }
         sync.arrived = { arrival.show(it) }
         val admin = AdminCheck(log, calls, work)

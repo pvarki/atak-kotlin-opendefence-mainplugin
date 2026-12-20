@@ -71,6 +71,26 @@ object ServerBinding {
             ServerStep(null, waiting, bind = false, logWaiting = false)
         }
 
+    /**
+     * The setup a phone uses: [stored], the last setup it accepted with the connect string of the server it came from,
+     * while that is the [bound] one (null before the first call), else [Setup.BUILT_IN]. So a setup taken from one
+     * server is not used once ODMain is bound to another, and is used again once ODMain is bound back to that one.
+     */
+    fun setupInUse(
+        stored: Pair<String, Setup>?,
+        bound: String?,
+    ): Setup = stored?.takeIf { it.first == bound }?.second ?: Setup.BUILT_IN
+
+    /**
+     * Whether a setup from [server] is the first after another server's: [stored], the last setup the phone accepted
+     * with the connect string of the server it came from, came from another one. Then no unit of that server's ORBAT
+     * carries over as My unit, by id or by designation path ([Arrival.card]).
+     */
+    fun fromAnotherServer(
+        stored: Pair<String, Setup>?,
+        server: String,
+    ): Boolean = stored != null && stored.first != server
+
     /** The binding read from the file's [text]: trimmed, and none unless it parses, as [hostOf] says, to an ssl host. */
     fun stored(
         text: String?,

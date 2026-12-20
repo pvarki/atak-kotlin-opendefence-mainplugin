@@ -282,6 +282,7 @@
     <string name="setup_new_unit">Uudet asetukset, yksikkösi %1$s</string>
     <string name="setup_new_publisher">Uudet asetukset julkaisi %1$s, ei %2$s</string>
     <string name="setup_unit_gone">Uudet asetukset: yksikkösi oli %1$s</string>
+    <string name="setup_new_server">Uudet asetukset toiselta TAK-palvelimelta</string>
     <string name="orbat_start_over">Aloita alusta…</string>
     <string name="orbat_rename">Nimeä</string>
     <string name="orbat_type">Tyyppi</string>

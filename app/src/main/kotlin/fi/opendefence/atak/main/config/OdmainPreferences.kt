@@ -81,16 +81,15 @@ class OdmainPreferences : PluginPreferenceFragment(context(), R.xml.odmain_prefe
             }
     }
 
-    // No unit first, so a unit once picked can be cleared. While no units are published the row is off and says so,
-    // under a unit picked from the built-in ORBAT before, which stays.
+    // No unit first, so a unit once picked can be cleared. While no units are published the row is off and says so:
+    // no unit is used then, and one picked before stays stored.
     @Suppress("DEPRECATION") // android.preference, as onCreate
     private fun bindUnit(hooks: PreferenceHooks) {
         val setup = hooks.settings.inUse()
         val orbat = setup.orbat
         if (!setup.unitsPublished) {
             val row = findPreference(UNIT) ?: return
-            val none = context().getString(R.string.no_units_published)
-            row.summary = orbat.unit(hooks.settings.myUnitId())?.let { "${orbat.label(it)}\n$none" } ?: none
+            row.summary = context().getString(R.string.no_units_published)
             row.isEnabled = false
             return
         }

@@ -382,6 +382,10 @@ internal class ConfigMenu(
             look.chip(context.getString(R.string.server_use, pending.host), {
                 // Only the server shown: one that took its place since is asked about in its own right.
                 if (bound.rebind(pending.connectString)) {
+                    // The old server's setup is out of use at once: tell what follows the setup in use, and redraw the
+                    // menu before the fetch and the admin check answer, or My unit's row shows the old server's.
+                    sync.rebound()
+                    menuChanged()
                     sync.fetch()
                     admin.refresh(::adminAnswered)
                 }
@@ -391,21 +395,22 @@ internal class ConfigMenu(
     }
 
     // My unit, this device's own: the ORBAT picker, with No unit to clear it once one is picked. While no units are
-    // published the row only says so, under a unit picked from the built-in ORBAT before, which stays.
+    // published the row only says so: no unit is used then, and one picked before stays stored.
     private fun showUnit(row: LinearLayout) {
         val setup = settings.inUse()
         val orbat = setup.orbat
         val label = orbat.unit(settings.myUnitId())?.let(orbat::label)
         row.removeAllViews()
         if (!setup.unitsPublished) {
-            val none = context.getString(R.string.no_units_published)
-            row.addView(look.glyphRow(UNIT, label ?: none, null, null, subtitle = none.takeIf { label != null }))
+            row.addView(look.glyphRow(UNIT, context.getString(R.string.no_units_published), null, null))
             return
         }
         row.addView(look.glyphRow(UNIT, label ?: context.getString(R.string.pick_your_unit), CHEVRON, { pickUnit(row) }))
     }
 
     private fun pickUnit(row: LinearLayout) {
+        // A server change since the row was drawn may have left the built-in setup in use: its ORBAT is an example.
+        if (!settings.inUse().unitsPublished) return showUnit(row)
         val mine = settings.myUnitId()
         val none = mine?.let { context.getString(R.string.unit_none) to { setUnit(row, null) } }
         UnitPicker(context, look).show(settings.orbat(), mine, none) { setUnit(row, it.id) }

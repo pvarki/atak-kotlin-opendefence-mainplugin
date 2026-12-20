@@ -194,10 +194,16 @@ What ODMain does. The [Overview](00-overview.md#words-used-here) explains the wo
   - the time after which a contact is stale: the admin picks 6 or 12 hours, 1, 2 or 7 days, and a setup from a
     template may hold any value from an hour to 30 days.
 - **My unit:** each user picks their own unit in ODMain from the published ORBAT. Until one is published, My unit says
-  that no units are published for this server yet, and a unit picked from the built-in ORBAT by an earlier ODMain
-  stays. When the phone takes a new setup, a card on the map says so and names the user's unit in it, or who
-  published it when someone else did before; when the new setup does not hold the user's unit, the card asks them to
-  pick it again.
+  that no units are published for this server yet, and no unit is used, not even one picked from the built-in ORBAT
+  by an earlier ODMain. When the phone takes a new setup, a card on the map says so and names the user's unit in it,
+  or who published it when someone else did before; when the new setup does not hold the user's unit, the card asks
+  them to pick it again.
+- **Another TAK server:** ODMain takes its setup from the first TAK server it calls. When the user says to use
+  another one in ODMain's menu, the old server's setup is no longer used: until the phone takes the new server's
+  setup, it uses the built-in one, and My unit says that no units are published for this server yet. When the new
+  server's first setup arrives, My unit is cleared and a card on the map asks the user to pick it: no unit carries
+  over from the old server. If the user goes back to the old server before the phone took the new server's setup,
+  the old setup and My unit come back at once.
 - **Feeds to follow:** the admin lists, per unit, the feeds its users should follow. A unit follows the feeds listed
   for it, the feeds among its usual targets and the feeds listed for every unit above it. Each phone checks its
   unit's feeds and, when one is not subscribed, the Inbox and ODMain's menu say so. Their Feeds sheet opens Data

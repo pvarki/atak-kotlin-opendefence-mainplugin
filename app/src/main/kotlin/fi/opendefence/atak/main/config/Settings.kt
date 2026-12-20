@@ -45,14 +45,18 @@ internal class Settings(
     /** The published ORBAT, or the Finnish rifle company before one is published. */
     fun orbat(): Orbat = setups.current.orbat
 
-    fun myUnitId(): String? = string(MY_UNIT)
+    /** My unit, only in a setup that publishes units ([Setup.myUnitId]). */
+    fun myUnitId(): String? = setups.current.myUnitId(storedUnitId())
+
+    /** My unit as stored, whatever setup is in use: for [SetupSync] and [setMyUnitId] only. */
+    fun storedUnitId(): String? = string(MY_UNIT)
 
     /** Told on the map's thread when my unit changes here: the feeds it follows are checked again. */
     var unitChanged: (() -> Unit)? = null
 
     /** My unit, picked on this device, or none: personal, never an admin key. */
     fun setMyUnitId(id: String?) {
-        val changed = id != myUnitId()
+        val changed = id != storedUnitId()
         prefs.edit().putString(MY_UNIT, id).apply()
         if (changed) unitChanged?.invoke()
     }

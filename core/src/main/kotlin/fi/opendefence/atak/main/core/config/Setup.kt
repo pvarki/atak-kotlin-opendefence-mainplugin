@@ -121,6 +121,9 @@ class Setup(
      */
     val unitsPublished: Boolean get() = meta != null
 
+    /** My unit as [stored] says, only while this setup publishes units: the built-in ORBAT is an example. */
+    fun myUnitId(stored: String?): String? = stored?.takeIf { unitsPublished }
+
     /** The feeds my unit, [myUnitId], follows ([FeedsToFollow.forUnit]), its usual targets' feeds among them; at most [cap]. */
     fun feedsFor(
         myUnitId: String?,

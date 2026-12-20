@@ -279,11 +279,12 @@
     <string name="publish_failed">Not sent: check the connection</string>
     <string name="setup_live">v%1$s live, by %2$s</string>
     <string name="setup_none">Nothing published yet: phones use the built-in setup</string>
-    <!-- The map card when a new setup is in use: My unit's label, or who published it now and who before. -->
+    <!-- The map card when a new setup is in use: My unit's label, who published it now and who before, or that another TAK server sent it. -->
     <string name="setup_new">New setup in use</string>
     <string name="setup_new_unit">New setup, your unit %1$s</string>
     <string name="setup_new_publisher">New setup by %1$s, not %2$s</string>
     <string name="setup_unit_gone">New setup: your unit was %1$s</string>
+    <string name="setup_new_server">New setup from another TAK server</string>
     <string name="orbat_start_over">Start over…</string>
     <string name="orbat_rename">Rename</string>
     <string name="orbat_type">Type</string>

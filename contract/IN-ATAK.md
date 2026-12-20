@@ -370,7 +370,7 @@ ORBAT: a provider asks about the units it needs.
 | `unit` | yes      | a unit, or `mine` for this device's My unit |
 
 ODMain replies to `P.UNIT.result` with `v`, the same `id`, `asked` (the `unit` asked, as given), `setup` and, when the
-unit is in the ORBAT in use (for `mine`, when My unit is set and in it):
+unit is in the ORBAT in use (for `mine`, when My unit is set, and in the setup taken from the bound server):
 
 | Extra         | Value                                                                            |
 | ------------- | -------------------------------------------------------------------------------- |
@@ -405,8 +405,8 @@ pick with `mine` changes My unit exactly as ODMain's own Unit setting does.
 
 ### `P.UNITS_CHANGED`, ODMain to all
 
-`v` and `setup`. ODMain sends it when it takes a new setup into use and when My unit changes. Any app can forge it, so
-a provider takes it only as a cue to ask again.
+`v` and `setup`. ODMain sends it when it takes a new setup into use, when it is bound to another TAK server, and when
+My unit changes. Any app can forge it, so a provider takes it only as a cue to ask again.
 
 ### What ODMain does with units
 
@@ -611,7 +611,8 @@ repeat is free; an offer that changes `label` or `opts` is refused until the plu
 
 `v`, `provider`, `key` (the provider's), `setting`, `setup` (as in Units) and, when the setup in use holds a value for
 that setting, `value`; without `value` the plugin's default holds. ODMain sends it for a setting when the provider
-first offers it with a key, and for every setting a live provider offered when ODMain takes a new setup into use.
+first offers it with a key, and for every setting a live provider offered when ODMain takes a new setup into use or
+is bound to another TAK server.
 
 ### What ODMain does with settings
 

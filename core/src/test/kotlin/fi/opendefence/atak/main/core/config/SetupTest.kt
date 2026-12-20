@@ -145,6 +145,13 @@ class SetupTest {
     }
 
     @Test
+    fun `My unit is an id of a setup that publishes units only`() {
+        assertNull(Setup.BUILT_IN.myUnitId("k-j1"), "the built-in ORBAT is an example")
+        assertEquals("k-j1", setup.myUnitId("k-j1"))
+        assertNull(setup.myUnitId(null))
+    }
+
+    @Test
     fun `favourites the setup leaves empty are the built-in ones`() {
         assertEquals(enemy, setup.favourites(Identity.HOSTILE))
         assertEquals(Palette.DEFAULT_FRIENDLY, setup.favourites(Identity.FRIEND))

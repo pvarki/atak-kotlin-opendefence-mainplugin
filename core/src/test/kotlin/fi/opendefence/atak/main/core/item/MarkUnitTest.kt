@@ -32,11 +32,6 @@ class MarkUnitTest {
             MarkUnit.of(orbat, myUnitId = null, picked = other.id, own = other.id, published = false),
             "an ORBAT unit mark is still its own unit",
         )
-        assertEquals(
-            MarkUnit(mine, asks = false),
-            MarkUnit.of(orbat, mine.id, picked = null, own = null, published = false),
-            "a unit picked before stays",
-        )
     }
 
     @Test

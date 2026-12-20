@@ -289,7 +289,10 @@
   symbols, up to 12 for each side; each unit's usual targets; the feeds each unit follows; and when a contact turns stale.
   Other plugins' settings, such as OD UAVOps' drone quotas, show here too, to an admin whose device runs that plugin.
   Every device fetches the setup shortly after start, when OD Main's menu opens, and when Markers opens if the
-  last fetch is more than 15 minutes old. Until a setup is published, devices use the built-in one.
+  last fetch is more than 15 minutes old. Until a setup is published, devices use the built-in one. If OD Main asks
+  to take its setup from another TAK server and you tap *Use*, the old server's setup no longer applies. Until the new
+  server has a setup, your device uses the built-in one and has no unit of yours. Once it has one, a card asks you to
+  pick your unit again.
 ]
 
 #tak-slide[

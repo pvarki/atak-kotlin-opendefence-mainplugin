@@ -17,6 +17,12 @@ sealed interface Card {
     data class UnitGone(
         val oldLabel: String,
     ) : Card
+
+    /**
+     * The first list from a TAK server after another server's: My unit was cleared, as no unit of the other server's
+     * ORBAT carries over, and the user picks it in this one.
+     */
+    data object NewServer : Card
 }
 
 /** What a newly accepted list means for this phone's user. */
@@ -41,16 +47,32 @@ object Arrival {
     }
 
     /**
+     * My unit's id once [current] replaced [previous]. The first list from a server after another server's
+     * ([newServer]) clears it: no unit of the other server's ORBAT carries over, by id or by designation path, and the
+     * user picks again. Else the unit [myUnit] finds, else [myUnitId] unchanged, and [card] says whether it is gone.
+     */
+    fun myUnitAfter(
+        previous: Setup,
+        current: Setup,
+        myUnitId: String?,
+        draft: Setup? = null,
+        newServer: Boolean = false,
+    ): String? = if (newServer) null else myUnit(previous, current, myUnitId, draft) ?: myUnitId
+
+    /**
      * The card after [current] replaced [previous] (the accepted list, or [Setup.BUILT_IN]), with My unit found as
      * [myUnit] finds it. On the phone that published [current] from [draft] only [Card.UnitGone], else null: its toast
-     * told the rest.
+     * told the rest. When [current] is the first from a server after another server's ([newServer]), always
+     * [Card.NewServer], on the phone that published it too: My unit was cleared, and nothing is looked up.
      */
     fun card(
         previous: Setup,
         current: Setup,
         myUnitId: String?,
         draft: Setup? = null,
+        newServer: Boolean = false,
     ): Card? {
+        if (newServer) return Card.NewServer
         val old = previous.orbat.unit(myUnitId)
         val mine = current.orbat.unit(myUnit(previous, current, myUnitId, draft))
         if (old != null && mine == null) return Card.UnitGone(previous.orbat.label(old))

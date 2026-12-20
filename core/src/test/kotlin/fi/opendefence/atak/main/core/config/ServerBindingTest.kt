@@ -4,6 +4,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class ServerBindingTest {
@@ -121,5 +122,30 @@ class ServerBindingTest {
         assertNull(ServerBinding.stored("", parse))
         assertNull(ServerBinding.stored(" \n", parse))
         assertNull(ServerBinding.stored(null, parse), "no file")
+    }
+
+    @Test
+    fun `only the setup taken from the bound server is in use`() {
+        val taken = Setup.BUILT_IN.copy(meta = SetupMeta(3, 1_792_245_720, "OMEGA", "ab12cd34"))
+        assertSame(taken, ServerBinding.setupInUse(alpha to taken, alpha), "and again once bound back to it")
+        assertSame(Setup.BUILT_IN, ServerBinding.setupInUse(alpha to taken, bravo), "bound to another server")
+        assertSame(Setup.BUILT_IN, ServerBinding.setupInUse(alpha to taken, null), "nothing bound")
+        assertSame(Setup.BUILT_IN, ServerBinding.setupInUse(null, alpha), "nothing taken yet")
+        assertSame(Setup.BUILT_IN, ServerBinding.setupInUse(null, null))
+    }
+
+    @Test
+    fun `bound to another server, My unit is none until its setup arrives, and back on the old one it returns`() {
+        val published = Setup.BUILT_IN.copy(meta = SetupMeta(3, 1_792_245_720, "OMEGA", "ab12cd34"))
+        assertNull(ServerBinding.setupInUse(alpha to published, bravo).myUnitId("k-j1"))
+        assertEquals("k-j1", ServerBinding.setupInUse(alpha to published, alpha).myUnitId("k-j1"))
+    }
+
+    @Test
+    fun `a setup is the first after another server's only when the one kept came from another`() {
+        val taken = Setup.BUILT_IN.copy(meta = SetupMeta(3, 1_792_245_720, "OMEGA", "ab12cd34"))
+        assertTrue(ServerBinding.fromAnotherServer(alpha to taken, bravo))
+        assertFalse(ServerBinding.fromAnotherServer(alpha to taken, alpha), "the same server")
+        assertFalse(ServerBinding.fromAnotherServer(null, bravo), "the phone's first setup")
     }
 }
