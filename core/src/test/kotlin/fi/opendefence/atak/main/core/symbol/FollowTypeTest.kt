@@ -384,4 +384,23 @@ class FollowTypeTest {
             moved,
         )
     }
+
+    @Test
+    fun `a type gives the symbol ATAK draws for it, or none`() {
+        val armour = assertNotNull(symbolOfType("a-f-G-U-C-A-T", table))
+        assertEquals(Identity.FRIEND, armour.identity)
+        assertEquals(SymbolSet.LAND_UNIT, armour.set)
+        assertEquals("120500", armour.entity)
+        assertEquals(Status.PRESENT, armour.status)
+        assertEquals(MilSymbol(Identity.HOSTILE, SymbolSet.LAND_UNIT, "121100"), symbolOfType("a-h-G-U-C-I", table))
+        assertEquals(Identity.NEUTRAL, symbolOfType("a-n-G-U-C-I", table)?.identity)
+        assertEquals(Identity.UNKNOWN, symbolOfType("a-u-G-U-C-I", table)?.identity)
+        assertNull(symbolOfType("a-s-G-U-C-I", table), "not one of the four letters")
+        assertNull(symbolOfType("a-f-G-U-C-A", table), "no line of its own, and a parent's is not used")
+        assertNull(symbolOfType("a-f-G-U-C-Y", table), "a control measure")
+        assertNull(symbolOfType("a-f-G-U-C-I", CotTypes.NONE_KNOWN), "no table")
+        listOf("b-m-p-s-m", "a-f", "a-f-", "", "x-f-G-U-C-I", "a-fG-U-C-I", "a-f-G--I").forEach {
+            assertNull(symbolOfType(it, table), it)
+        }
+    }
 }

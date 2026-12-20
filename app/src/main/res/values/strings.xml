@@ -944,6 +944,7 @@
     <string name="edit_in">Edit, ↑ in %1$s</string>
     <string name="edit_updates">Save updates %1$s for everyone</string>
     <string name="edit_held">Save goes to %1$s when connected</string>
+    <string name="edit_unreadable">ODMain can’t show this mark as it is now. Edit it in ATAK’s own details.</string>
     <string name="edit_resends">Save resends to %1$s phones online now</string>
     <string name="edit_position">Position, tap to move ›</string>
     <string name="edit_moved">Position, moved %1$s ›</string>

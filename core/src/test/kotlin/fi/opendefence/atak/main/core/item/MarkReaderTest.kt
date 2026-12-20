@@ -1,5 +1,6 @@
 package fi.opendefence.atak.main.core.item
 
+import fi.opendefence.atak.main.core.symbol.CotTypes
 import fi.opendefence.atak.main.core.symbol.Echelon
 import fi.opendefence.atak.main.core.symbol.Identity
 import fi.opendefence.atak.main.core.symbol.MilSymbol
@@ -7,6 +8,7 @@ import fi.opendefence.atak.main.core.symbol.Status
 import fi.opendefence.atak.main.core.symbol.SymbolSet
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -132,6 +134,34 @@ class MarkReaderTest {
         assertTrue("odmain.u" in MarkReader.KEYS)
         assertTrue(listOf("C", "H", "V").all { "milsym.modifier.$it" in MarkReader.KEYS })
         assertEquals(MarkReader.KEYS.distinct(), MarkReader.KEYS)
+    }
+
+    private val table = CotTypes.parse("SUGPUCAT--*****,101205000000")
+
+    @Test
+    fun `a code that does not parse takes side and function from the type`() {
+        val fill =
+            MarkReader.read(ItemFacts("X", null, mapOf("milsym" to "110310001205000000000000000000"), "a-f-G-U-C-A-T"), table)
+        val symbol = assertNotNull(fill.symbol)
+        assertEquals(Identity.FRIEND, symbol.identity)
+        assertEquals("120500", symbol.entity)
+        assertEquals(Status.PRESENT, fill.status)
+    }
+
+    @Test
+    fun `no code takes the type, and a code that parses wins`() {
+        val noCode = MarkReader.read(ItemFacts("X", null, emptyMap(), "a-f-G-U-C-A-T"), table)
+        assertEquals(MilSymbol(Identity.FRIEND, SymbolSet.LAND_UNIT, "120500"), noCode.symbol)
+        val hostileInfantry = MilSymbol(Identity.HOSTILE, SymbolSet.LAND_UNIT, "121100")
+        val parsed = MarkReader.read(ItemFacts("X", null, mapOf("milsym" to hostileInfantry.sidc), "a-f-G-U-C-A-T"), table)
+        assertEquals(hostileInfantry, parsed.symbol)
+    }
+
+    @Test
+    fun `neither gives no symbol`() {
+        assertNull(MarkReader.read(ItemFacts("X", null, emptyMap(), "a-f-G-U-C-I"), table).symbol, "a type the table lacks")
+        assertNull(MarkReader.read(ItemFacts("X", null, emptyMap(), "b-m-p-s-m"), table).symbol)
+        assertNull(MarkReader.read(ItemFacts("X", null, emptyMap(), null), table).status)
     }
 
     @Test

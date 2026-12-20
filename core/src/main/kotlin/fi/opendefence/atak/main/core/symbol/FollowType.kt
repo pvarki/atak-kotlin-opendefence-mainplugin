@@ -142,3 +142,21 @@ fun followType(
     val kept = atak.substring(0, CONTEXT) + code.substring(CONTEXT, CONTEXT + 2) + atak.substring(CONTEXT + 2)
     return (followType(kept, type) ?: kept).takeIf { it != code }
 }
+
+/**
+ * The symbol ATAK draws for the CoT [type] through its 2525C to 2525D mapping [table], present and with nothing else
+ * set: its side from the letter `f`, `n`, `u` or `h`, its function's own line in the table, never a parent's. Null for
+ * any other letter, a function the table has no line for, a control measure, or a key ODMain cannot draw. A type
+ * carries no echelon, status or modifier.
+ */
+fun symbolOfType(
+    type: String,
+    table: CotTypes,
+): MilSymbol? {
+    val letter = type.takeIf { it.length > PREFIX_LENGTH && it.startsWith("a-") && it[3] == '-' }?.get(2) ?: return null
+    val identity = Identity.entries.firstOrNull { it.cot == letter } ?: return null
+    val function = functionOf(type) ?: return null
+    val key = table.keyOf(function.joinToString("-")) ?: return null
+    if (key.substring(0, KEY_SET_END) == SymbolSet.CONTROL.sidc) return null
+    return parseSidc("100${identity.sidc}${key.substring(0, KEY_SET_END)}0000${key.substring(KEY_SET_END)}")
+}

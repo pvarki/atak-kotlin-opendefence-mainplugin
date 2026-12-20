@@ -880,6 +880,7 @@
     <string name="edit_in">Muokkaa, ↑ syötteessä %1$s</string>
     <string name="edit_updates">Tallennus päivittää syötteen %1$s kaikille</string>
     <string name="edit_held">Muutos lähtee syötteeseen %1$s, kun yhteys palaa</string>
+    <string name="edit_unreadable">ODMain ei pysty näyttämään merkkiä sellaisena kuin se nyt on. Muokkaa sitä ATAKin omissa tiedoissa.</string>
     <string name="edit_resends">Tallennus lähettää uudelleen nyt verkossa oleville puhelimille (%1$s)</string>
     <string name="edit_position">Sijainti, siirrä napauttamalla ›</string>
     <string name="edit_moved">Sijainti, siirretty %1$s ›</string>

@@ -1,7 +1,9 @@
 package fi.opendefence.atak.main.send
 
 import android.content.Context
+import android.widget.Toast
 import com.atakmap.android.cot.CotMapComponent
+import com.atakmap.android.maps.MapView
 import com.atakmap.android.maps.PointMapItem
 import com.atakmap.coremap.maps.coords.GeoPoint
 import fi.opendefence.atak.main.R
@@ -51,10 +53,12 @@ internal class MarkEdit(
         locked(uid)?.let { name -> if (!copy) return LockSheet.show(context, engine.look, name, if (point) ({ copy(uid) }) else null) }
         val at = if (point) (item as? PointMapItem)?.point ?: return else null
         val metas = MarkReader.KEYS.mapNotNull { key -> item.getMetaString(key, null)?.let { key to it } }.toMap()
-        val fill = MarkReader.read(ItemFacts(item.title, item.remarks, metas))
+        val fill = MarkReader.read(ItemFacts(item.title, item.remarks, metas, item.type), engine.cotTypes)
+        // Neither its code nor its type tells what it is: Edit would show and save something else.
+        if (point && fill.symbol == null && fill.colour == null) return refuse()
         val header =
             when {
-                feed != null -> context.getString(R.string.edit_in, feed.name)
+                feed != null && my.feedHasIt -> context.getString(R.string.edit_in, feed.name)
                 my.labelled -> context.getString(R.string.edit_not_sent)
                 else -> context.getString(R.string.builder_edit)
             }
@@ -74,7 +78,7 @@ internal class MarkEdit(
             Editing(
                 uid = uid,
                 fill = fill,
-                identity = my.identity,
+                identity = fill.symbol?.identity ?: my.identity,
                 at = at,
                 header = header,
                 caption = caption,
@@ -83,6 +87,11 @@ internal class MarkEdit(
                 saveShape = { name, remarks, state -> saveShape(uid, name, remarks, state) },
             )
         tool.edit(editing, copy)
+    }
+
+    private fun refuse() {
+        val host = MapView.getMapView()?.context ?: return
+        Toast.makeText(host, context.getString(R.string.edit_unreadable), Toast.LENGTH_LONG).show()
     }
 
     // Whether a TAK server is connected, as Sends.connected asks.
