@@ -37,12 +37,13 @@ Add a line, with its SDK zip unpacked:
 5. `sdk.path.<line>` in `local.properties`, then `./gradlew -PatakVersion=<line>.0 writeClassSurface` and review the
    diff, and the full gate on every line. On an emulator with the line's ATAK, place a mark: its symbol must draw
    (`ATAK_TABLE_VERSION`, [ATAK-NOTES.md](ATAK-NOTES.md)); nothing in the build catches a blank one.
-6. A row in the README support table, and the line in the manual's and ODMain's own texts where they name lines.
+6. A row in the README support table, the ATAK badge at the top of the README, and the line in the manual's and
+   ODMain's own texts where they name lines.
 
 Retire the oldest line:
 
-1. Its row in `gradle/atak-lines.txt`, its trust lines (`checkAtakLines` names them), its sweep record, and its row in
-   the README support table.
+1. Its row in `gradle/atak-lines.txt`, its trust lines (`checkAtakLines` names them), its sweep record, its row in the
+   README support table, and the ATAK badge at the top of the README.
 2. `app/src/atak<line>/kotlin`, if any, goes too.
 3. The deny rules and `kotlinStdlib` may follow the new oldest line; the surface lock may shrink
    (`writeClassSurface`).
@@ -132,8 +133,9 @@ requests" stays off (Settings, Actions, General). The check is not required.
 ## Versioning
 
 `X.Y.Z+YYMMDD` in `.bumpversion.toml`, written into `gradle.properties` by `bump-my-version` (per user,
-`uv tool install bump-my-version`). The Android versionCode puts the ATAK baseline first (ATAK 5.6 with 1.2.3 gives
-`506010203`, ATAK 5.8 `508010203`), so moving to a newer ATAK always upgrades. Every line carries the same version.
+`uv tool install bump-my-version`). It also moves the version badge at the top of the README. The Android versionCode
+puts the ATAK baseline first (ATAK 5.6 with 1.2.3 gives `506010203`, ATAK 5.8 `508010203`), so moving to a newer ATAK
+always upgrades. Every line carries the same version.
 
 ## Rulesets (set by hand in the repository settings)
 

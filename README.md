@@ -1,7 +1,52 @@
 # OpenDefence Main
 
+[![Release](https://github.com/pvarki/atak-kotlin-opendefence-mainplugin/actions/workflows/push_to_main.yml/badge.svg)](https://github.com/pvarki/atak-kotlin-opendefence-mainplugin/actions/workflows/push_to_main.yml)
+[![Vulnerabilities](https://github.com/pvarki/atak-kotlin-opendefence-mainplugin/actions/workflows/vulnerabilities.yml/badge.svg)](https://github.com/pvarki/atak-kotlin-opendefence-mainplugin/actions/workflows/vulnerabilities.yml)
+[![Version 1.5.1+261220](https://img.shields.io/badge/version-1.5.1+261220-0969da?labelColor=24292e)](https://github.com/pvarki/atak-kotlin-opendefence-mainplugin/releases)
+[![ATAK 5.6 to 5.9](https://img.shields.io/badge/ATAK-5.6%20to%205.9-5b6b2e?labelColor=24292e)](#support)
+[![TAK.gov TPP signed releases](https://img.shields.io/badge/TAK.gov%20TPP-signed%20releases-2da44e?labelColor=24292e)](https://github.com/pvarki/atak-kotlin-opendefence-mainplugin/releases/latest)
+[![Licence MPL 2.0](https://img.shields.io/badge/licence-MPL%202.0-6e7781?labelColor=24292e)](LICENSE)
+
 ODMain is an ATAK plugin that makes ATAK fast for soldiers, and the host that the other OpenDefence plugins plug
 into.
+
+<img src="docs/images/odmain-markers.png" alt="ODMain's Markers popup over the ATAK map, ready to place a Friendly unit named Alpha 1." width="360">
+
+### Features
+
+ODMain adds a few tools beside ATAK's own. They do the common things in a few taps, with gloves on:
+
+- Markers: one popup places a unit, position, route or area for the Friendly, Neutral, Unknown or Enemy side, with its
+  APP-6D symbol, on a tap of the map or at an MGRS grid reference
+- Drones marked by what you see and hear: airframe, engine, what it carries and its range
+- Send to…: a Data Sync feed, your unit's usual target, an ATAK role or another OpenDefence plugin
+- Requests: ask another OpenDefence plugin, such as UAVOps, to act on a mark or an area
+- Inbox: new arrivals first, then enemy marks by distance, with banners and a buzz for a close enemy
+- Timelines: each feed as a lane along one time axis
+- Your unit, picked from the ORBAT (order of battle), which sets the area the Inbox watches and the feeds to follow
+- Admin setup: an admin publishes the ORBAT, favourite symbols, usual targets and feeds to the whole operation
+- A thumb bar in the map's corner, where other OpenDefence plugins add their buttons
+
+### Availability
+
+ODMain is built for the OpenDefence platform. A user enrolled through its Deploy App has a client certificate for the
+platform's TAK Server, and Deploy App decides who is an admin. ODMain uses the TAK connection ATAK already has and
+needs no account of its own.
+
+An admin publishes the operation's setup from ODMain's menu to TAK Server, and every phone fetches it. Until one is
+published, phones use a built-in setup. ODMain works with no other OpenDefence plugin installed.
+
+OpenDefence is the main target, but the server calls are TAK Server's own: whether the user is an admin, the Data Sync
+feeds, and a tool profile that holds the setup.
+
+### Built upon
+
+- ATAK: the SDK's current plugin pattern (`IPlugin`, `IHostUIService`, `Pane`, `ToolbarItem`), one build per ATAK line.
+- Kotlin, with no library of its own in the APK: ATAK ships the Kotlin standard library.
+- Data Sync: the ATAK plugin that holds the feeds ODMain sends to.
+- CoT for every item it sends and APP-6D for every symbol.
+
+## Documentation
 
 What problem it solves, what it does, how it fits with ATAK, TAK Server and the family plugins, and the words used
 here: [Overview](docs/00-overview.md), which the developer docs open with.
@@ -104,3 +149,5 @@ OpenDefence Main is licensed under the Mozilla Public License 2.0 ([LICENSE](LIC
 | 5.9.0 (CIV) | 21     | the 5.9.0.3 SDK (`main.jar`)  |
 
 Origin: template v1.6.0+261213 (2f5febc)
+
+<sub>Map in the screenshot © National Land Survey of Finland (MML), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).</sub>
