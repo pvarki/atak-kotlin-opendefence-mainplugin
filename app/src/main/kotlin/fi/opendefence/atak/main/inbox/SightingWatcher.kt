@@ -20,6 +20,7 @@ import fi.opendefence.atak.main.core.inbox.Change
 import fi.opendefence.atak.main.core.inbox.Connection
 import fi.opendefence.atak.main.core.inbox.FeedInbox
 import fi.opendefence.atak.main.core.inbox.FeedState
+import fi.opendefence.atak.main.core.inbox.FirstCopies
 import fi.opendefence.atak.main.core.inbox.Fix
 import fi.opendefence.atak.main.core.inbox.Friendly
 import fi.opendefence.atak.main.core.inbox.GapKind
@@ -157,6 +158,9 @@ internal class SightingWatcher(
 
     // The posts of this device's own requests as the Inbox holds them.
     private val ownPosts: OwnPosts
+
+    // The alerts of first copies ATAK added before their import said how they came.
+    private val firsts = FirstCopies()
     private var stopped = true
     private var refused = 0
     private var dropped = 0
@@ -210,6 +214,16 @@ internal class SightingWatcher(
             }
         }
 
+    // Lets go the first copies no import followed in time ([FirstCopies]): each raised as a live arrival.
+    private val release =
+        object : Runnable {
+            override fun run() {
+                if (stopped) return
+                val due = firsts.due(SystemClock.elapsedRealtime())
+                if (due.isNotEmpty() && after(due.associateWith { Change.RAISED })) listener?.changed()
+            }
+        }
+
     private val tick =
         object : Runnable {
             override fun run() {
@@ -239,6 +253,7 @@ internal class SightingWatcher(
     fun stop() {
         stopped = true
         MapView.getMapView()?.removeCallbacks(tick)
+        MapView.getMapView()?.removeCallbacks(release)
         val dispatcher = MapView.getMapView()?.mapEventDispatcher
         EVENTS.forEach { dispatcher?.removeMapEventListener(it, events) }
         MapView.getMapView()?.removeCallbacks(madeHere)
@@ -533,7 +548,15 @@ internal class SightingWatcher(
         }
         if (origin == Origin.LOCAL) return
         val s = read(item, now, origin == Origin.MINE) ?: return
-        if (after(mapOf(uid to inbox.observe(s, situation(now))), caughtUp = catchUp)) listener?.changed()
+        val observed = inbox.observe(s, situation(now))
+        val change =
+            when {
+                !added -> firsts.imported(uid, observed)
+                origin == Origin.THEIRS -> firsts.early(uid, observed, SystemClock.elapsedRealtime())
+                else -> observed
+            }
+        if (added && observed == Change.RAISED && change == Change.SILENT) MapView.getMapView()?.postDelayed(release, FirstCopies.WAIT_MS)
+        if (after(mapOf(uid to change), caughtUp = catchUp)) listener?.changed()
     }
 
     // Whether ATAK names this device as [item]'s author (its parent uid). Asked only of an add or a refresh, and trusted
