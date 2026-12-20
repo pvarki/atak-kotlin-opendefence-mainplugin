@@ -168,6 +168,7 @@ class MainPlugin(
         cards.sendUsual = { uids, row -> sends.send(uids, row, Via.FAVOURITE) }
         cards.retry = sends::retry
         cards.flush = sends::flush
+        cards.update = sends::update
         // The fire requests this device made, and the fires plugins that take them (contract/IN-ATAK.md, Fires).
         val fires = Fires(FiresRegistry({ SystemClock.elapsedRealtime() }, nonce), asks, engine, handoffs.refusals, log, handoffs::finnish)
         this.fires = fires
@@ -193,7 +194,7 @@ class MainPlugin(
             }
         val tool = MarkerTool(context, engine, drawMode, pen, fire, settings, busy).also { this.tool = it }
         ui?.addToolbarItem(tool.toolbarItem)
-        val edits = MarkEdit(context, engine, mine, tool)
+        val edits = MarkEdit(context, engine, mine, tool, sends)
         cards.edit = edits::open
         cards.copy = edits::copy
         // In ATAK's menu.

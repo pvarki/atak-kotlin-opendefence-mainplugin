@@ -94,6 +94,9 @@ internal class CardDock(
     /** Sends the marks held while offline, once a TAK server is connected; called each second. */
     var flush: (() -> Unit)? = null
 
+    /** Sends a mark's change to its feed, with the marks placed with it. */
+    var update: ((String) -> Unit)? = null
+
     private val tick =
         object : Runnable {
             override fun run() {
@@ -440,10 +443,9 @@ internal class CardDock(
     ) {
         sheets.moveBack(title, plan.feed.name) {
             val my = mine[mark.uid] ?: return@moveBack
-            val target = UndoPlan.moveBackFeed(my, DataSyncFeeds.writable()) ?: return@moveBack
+            if (UndoPlan.moveBackFeed(my, DataSyncFeeds.writable()) == null) return@moveBack
             moveBack(my.uid, plan.to)
-            engine.republish(my.uid) // once the map holds the old spot
-            mine.change { it.sending(my.uid, target, System.currentTimeMillis()) }
+            engine.later { update?.invoke(my.uid) } // once the map holds the old spot
         }
     }
 

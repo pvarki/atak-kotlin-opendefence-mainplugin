@@ -308,25 +308,15 @@ internal class MarkerEngine(
         log.info("mark edited")
     }
 
-    /** Keeps the item [uid] as it is now across a restart: persisted with no extras, so nothing is sent. */
-    fun persist(uid: String) {
-        val map = MapView.getMapView() ?: return
-        find(uid)?.persist(map.mapEventDispatcher, null, MarkerEngine::class.java)
-    }
-
     /**
-     * Has Data Sync re-publish the item [uid] to the feeds that hold it, with no prompt, once the map holds the change:
-     * it is persisted with no 'from', with Data Sync's silent-publish flag set only around that persist.
+     * Keeps the line, area or route [uid], changed in place, as it is now: its own CoT event through ATAK's internal
+     * dispatch, as [update] does a point, so ATAK saves it across a restart and sends nothing. Nothing when it is not here.
      */
-    fun republish(uid: String) {
-        val map = MapView.getMapView() ?: return
-        later {
-            val item = find(uid) ?: return@later
-            item.setMetaBoolean(SILENT_PUBLISH, true)
-            item.persist(map.mapEventDispatcher, null, MarkerEngine::class.java)
-            item.removeMetaData(SILENT_PUBLISH)
-            log.info("mark re-published")
-        }
+    fun commit(uid: String) {
+        val item = find(uid) ?: return
+        val event = CotEventFactory.createCotEvent(item) ?: return
+        CotMapComponent.getInternalDispatcher().dispatch(event)
+        log.info("shape edited")
     }
 
     // The work posted to the map's thread that has not run yet: [stop] takes it off the queue, so none runs after.
@@ -729,7 +719,6 @@ internal class MarkerEngine(
         val SEEN = Color.argb(0x66, 0x30, 0xD1, 0x58) // what ATAK's viewshed shows as seen, in iOS green
         const val KMH_PER_MS = 3.6
         const val ROUTE_POINTS = "CP" // ATAK names a route's turning points CP1, CP2…
-        const val SILENT_PUBLISH = "silentDataSyncPublish" // Data Sync's own meta
         const val TO_UIDS = "toUIDs" // ATAK's dispatch extra: the contacts it goes to
         const val DELETE = "t-x-d-d"
         const val ANY_TYPE = "a-u-G"

@@ -159,20 +159,33 @@ internal class Sends(
         return sent.size
     }
 
+    /**
+     * Edit saved my mark [uid], or Move back put it back, and the map holds it: its feed gets it with the marks placed with
+     * it, as one quiet SEND_TO_MISSION, held while offline. A send of [uid] still under way goes again, for it carried the
+     * version before. Nothing goes in no feed, or one that no longer takes it.
+     */
+    fun update(uid: String) {
+        val feed = mine[uid]?.feed ?: return
+        if (feed !in DataSyncFeeds.writable()) return
+        val went = hand(mine.marks.updates(uid).filter { engine.find(it.uid) != null }, feed, edited = uid)
+        if (went.isNotEmpty()) log.info("sent ${went.size} marks' change to a feed")
+    }
+
     // Whether [feed] takes a send now: a TAK server is connected, or it is the debug builds' test feed, which goes over
     // the mesh with none.
     private fun live(feed: Feed): Boolean = connected() || feed in TestFeeds.writable()
 
     // Hands [marks] to Data Sync for [feed] as one quiet SEND_TO_MISSION while it takes a send now, else holds them for
-    // [flush]: each sending or held, as MyMarks lets it. Those the test feed took while a server is connected are in it,
-    // unconfirmed. The marks that went or wait.
+    // [flush]: each sending or held, as MyMarks lets it, [edited] as Edit's own mark. Those the test feed took while a
+    // server is connected are in it, unconfirmed. The marks that went or wait.
     private fun hand(
         marks: List<MyMark>,
         feed: Feed,
+        edited: String? = null,
     ): List<MyMark> {
         val live = live(feed)
         val now = System.currentTimeMillis()
-        val went = marks.filter { mark -> mine.change { it.sending(mark.uid, feed, now, marks.size, live) } }
+        val went = marks.filter { mark -> mine.change { it.sending(mark.uid, feed, now, marks.size, live, mark.uid == edited) } }
         if (went.isEmpty()) return went
         if (!live) {
             log.info("held ${went.size} marks until a TAK server is connected")

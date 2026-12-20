@@ -733,9 +733,7 @@ com/atakmap/android/maps/MapItem.getType
 com/atakmap/android/maps/MapItem.getUID
 com/atakmap/android/maps/MapItem.getVisible
 com/atakmap/android/maps/MapItem.hasMetaValue
-com/atakmap/android/maps/MapItem.persist
 com/atakmap/android/maps/MapItem.removeFromGroup
-com/atakmap/android/maps/MapItem.removeMetaData
 com/atakmap/android/maps/MapItem.setClickable
 com/atakmap/android/maps/MapItem.setMetaBoolean
 com/atakmap/android/maps/MapItem.setMetaDouble

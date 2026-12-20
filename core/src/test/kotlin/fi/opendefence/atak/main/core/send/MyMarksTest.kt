@@ -172,6 +172,72 @@ class MyMarksTest {
     }
 
     @Test
+    fun `Edit's send of a mark in its feed is an update, of a set too`() {
+        listOf("odmain-1", "odmain-2", "odmain-3").forEach { place(it, setId = "set-1") }
+        listOf("odmain-1", "odmain-2").forEach {
+            marks.sending(it, obs, t0, together = 3)
+            marks.confirmAdded(it, server, "OBS", t0)
+        }
+        marks.sending("odmain-3", obs, t0, together = 3)
+        listOf("odmain-1", "odmain-2").forEach { assertTrue(marks.sending(it, obs, t0 + 1, together = 2), it) }
+        assertEquals(SendState.Sending(obs, t0 + 1, false, true), state("odmain-1"))
+        assertEquals(SendState.Sending(obs, t0 + 1, false, true), state("odmain-2"))
+        assertFalse(marks.sending("odmain-3", obs, t0 + 1, together = 2), "a first send under way is refused")
+        assertEquals(SendState.Sending(obs, t0, batch = false), state("odmain-3"))
+    }
+
+    @Test
+    fun `an edit saved while its send is under way goes again`() {
+        place()
+        marks.sending("odmain-1", obs, t0)
+        assertFalse(marks.sending("odmain-1", obs, t0 + 1), "Send to… does not repeat it")
+        assertFalse(marks.sending("odmain-1", recon, t0 + 1, edit = true), "never a second feed")
+        assertEquals(SendState.Sending(obs, t0), state(), "refused, nothing changed")
+        assertTrue(marks.sending("odmain-1", obs, t0 + 2, edit = true), "the edit goes after the first send")
+        assertEquals(SendState.Sending(obs, t0 + 2), state(), "still a first send: the feed holds no version")
+        assertTrue(marks.sending("odmain-1", obs, t0 + 3, edit = true, online = false), "the server went before it")
+        assertEquals(SendState.Queued(obs, tried = true), state())
+
+        marks.confirmAdded("odmain-1", server, "OBS", t0 + 4)
+        marks.sending("odmain-1", obs, t0 + 5)
+        marks.confirmAdded("odmain-1", server, "OBS", t0 + 5)
+        assertTrue(marks.sending("odmain-1", obs, t0 + 6, edit = true), "a second edit after the first")
+        assertEquals(SendState.Sending(obs, t0 + 6, false, true), state(), "the feed holds the older version")
+    }
+
+    @Test
+    fun `an edit opens nothing but its own send under way`() {
+        place()
+        marks.sending("odmain-1", obs, t0)
+        marks.confirmAdded("odmain-1", server, "OBS", t0 + 1)
+        assertTrue(marks.removing("odmain-1", t0 + 2))
+        assertFalse(marks.sending("odmain-1", obs, t0 + 3, edit = true), "being removed")
+        assertEquals(SendState.Removing(obs, t0 + 2), state())
+    }
+
+    @Test
+    fun `an edit sends again the marks of its set that are in its feed or held for it`() {
+        (1..6).forEach { place("odmain-$it", setId = "set-1") }
+        marks.sending("odmain-2", obs, t0, together = 6)
+        marks.tick(t0 + MyMarks.SET_TIMEOUT_MS, online = true) // odmain-2: not confirmed
+        marks.sending("odmain-1", obs, t0, together = 6)
+        marks.confirmAdded("odmain-1", server, "OBS", t0) // in OBS
+        marks.sending("odmain-3", obs, t0, together = 6, online = false) // held for OBS
+        marks.sending("odmain-5", obs, t0, together = 6) // a first send under way
+        marks.sending("odmain-6", recon, t0, together = 6)
+        marks.confirmAdded("odmain-6", server, "RECON", t0) // in another feed
+        assertEquals(listOf("odmain-1", "odmain-2", "odmain-3"), marks.updates("odmain-1").map { it.uid })
+        assertEquals(
+            listOf("odmain-1", "odmain-2", "odmain-3", "odmain-5"),
+            marks.updates("odmain-5").map { it.uid },
+            "its own send goes again",
+        )
+        assertEquals(listOf("odmain-6"), marks.updates("odmain-6").map { it.uid })
+        assertEquals(emptyList(), marks.updates("odmain-4"), "never sent: nothing to update")
+        assertEquals(emptyList(), marks.updates("odmain-9"), "not mine")
+    }
+
+    @Test
     fun `a set waits longer, and a clock set back times out at once`() {
         place("odmain-1", setId = "set-1")
         place("odmain-2", setId = "set-1")

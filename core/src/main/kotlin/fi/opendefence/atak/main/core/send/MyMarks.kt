@@ -46,6 +46,18 @@ class MyMarks(
     }
 
     /**
+     * The marks Edit of [uid] sends again: those placed together with it that are in its feed, or may be, or held for it,
+     * and [uid] itself while its own send is under way, for that one carried the version before. Never a local mark: Edit
+     * does not first-send one, though a first send held for the feed goes with the rest. None when [uid] is in no feed.
+     */
+    fun updates(uid: String): List<MyMark> {
+        val feed = marks[uid]?.feed ?: return emptyList()
+        return together(uid).filter {
+            it.feed == feed && (it.canUpdate || it.state is SendState.Queued || (it.uid == uid && it.state is SendState.Sending))
+        }
+    }
+
+    /**
      * I placed [uid] at [at]. A new uid is only here. A uid placed again, an ORBAT unit moved, keeps where it went: in a
      * feed it is changed here only, held it stays held, and a first send on its way is not confirmed. [previous] is its
      * spot before, for Move back.
@@ -80,7 +92,9 @@ class MyMarks(
 
     /**
      * Send to… or Edit sends [uid] to [feed] at [at], in one send of [together] marks: handed to Data Sync when [online],
-     * else held here until a TAK server is connected. A mark held for [feed] may go again. False when it may not go.
+     * else held here until a TAK server is connected. A mark held for [feed] may go again. So may a send under way to
+     * [feed], when [edit] says this is Edit's own mark: the change saved after it went must reach the feed too. False
+     * when it may not go.
      */
     fun sending(
         uid: String,
@@ -88,9 +102,10 @@ class MyMarks(
         at: Long,
         together: Int = 1,
         online: Boolean = true,
+        edit: Boolean = false,
     ): Boolean =
         move(uid) {
-            val again = it.state is SendState.Queued && it.feed == feed
+            val again = it.feed == feed && (it.state is SendState.Queued || (edit && it.state is SendState.Sending))
             if (!it.canSendTo(feed) && !(it.canUpdate && it.feed == feed) && !again) {
                 null
             } else if (online) {

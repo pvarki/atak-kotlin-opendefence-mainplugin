@@ -24,14 +24,15 @@ import fi.opendefence.atak.main.marker.forAtak
 /**
  * Edit on a mark of mine (only my own marks, and only while Data Sync lists its feed as writable,
  * read at the tap and again at Save, never cached). The marker popup opens on the mark as it is now, on its side, a
- * feed owner's changes included. Save changes it here; in a feed, Data Sync re-publishes it there; sent only to
- * role phones, it goes again to those recorded, which reaches those online now.
+ * feed owner's changes included. Save changes it here; in a feed, it goes there as Send to… sends it, held while
+ * offline; sent only to role phones, it goes again to those recorded, which reaches those online now.
  */
 internal class MarkEdit(
     private val context: Context,
     private val engine: MarkerEngine,
     private val mine: Mine,
     private val tool: MarkerTool,
+    private val sends: Sends,
 ) {
     /** Edit on my mark [uid], or the lock sheet when its feed no longer takes my changes. */
     fun open(uid: String) = start(uid, copy = false)
@@ -100,7 +101,7 @@ internal class MarkEdit(
         at: GeoPoint,
     ) {
         engine.update(mark, at)
-        if (!republish(uid)) resend(uid)
+        publish(uid)
     }
 
     // A line, an area or a route: its name, an older one's stamp gone even when the name stays, and what its graphic
@@ -125,10 +126,8 @@ internal class MarkEdit(
             item.setMetaString(MetaKeys.MILSYM, forAtak(code))
         }
         control.forEach { (k, v) -> item.setMetaDouble(k, v) }
-        if (!republish(uid)) {
-            engine.persist(uid)
-            resend(uid)
-        }
+        engine.commit(uid)
+        publish(uid)
     }
 
     // Sent only to role phones, never to a feed: the change goes to the phones recorded, once the map holds it.
@@ -137,12 +136,10 @@ internal class MarkEdit(
         engine.later { engine.sendTo(uid, sent.uids.toList(), sent.roles) }
     }
 
-    // In a feed, Data Sync re-publishes my mark there and it waits for TAK's notice; false when it is only here.
-    private fun republish(uid: String): Boolean {
-        val my = mine[uid] ?: return false
-        val feed = my.feed?.takeIf { my.canUpdate } ?: return false
-        engine.republish(uid)
-        mine.change { it.sending(uid, feed, System.currentTimeMillis()) }
-        return true
+    // The change goes where the mark went, once the map holds it: to its feed with the marks placed with it, held while
+    // offline; sent only to role phones, to those recorded.
+    private fun publish(uid: String) {
+        val my = mine[uid] ?: return
+        if (my.feed != null) engine.later { sends.update(uid) } else resend(uid)
     }
 }
