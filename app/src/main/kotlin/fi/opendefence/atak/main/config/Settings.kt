@@ -202,6 +202,14 @@ internal class Settings(
 
     fun setMyMarks(text: String) = files.write(privateFile(MY_MARKS_FILE), text.toByteArray(Charsets.UTF_8))
 
+    /**
+     * Received's unread rows from a feed, as `:core`'s UnreadSet writes them, the bound server first; never sent
+     * anywhere. In ATAK's private files; a missing file reads as none.
+     */
+    fun inboxUnread(): String? = privateText(null, UNREAD_FILE, UNREAD_BYTES)
+
+    fun setInboxUnread(text: String) = files.write(privateFile(UNREAD_FILE), text.toByteArray(Charsets.UTF_8))
+
     // The text of the private file [name], at most [max] bytes, or null when there is none or it cannot be read. A
     // missing file reads as none, and the preference [key] that pre-1.0.0 test builds kept the text under, if there is
     // one, is removed unread, so a preference import has nowhere to plant a list.
@@ -296,6 +304,8 @@ internal class Settings(
         const val SENT_BYTES = 64 * 1024 // SentSet reads 16 Ki characters at most
         const val MADE_FILE = "inbox_made.txt"
         const val MADE_BYTES = 64 * 1024 // MadeSet reads 16 Ki characters at most
+        const val UNREAD_FILE = "inbox_unread.txt"
+        const val UNREAD_BYTES = 64 * 1024 // UnreadSet reads 16 Ki characters at most
         const val INBOX_ON_TOOLBAR = "${LOCAL}inbox_on_toolbar" // set only once the Inbox is on the toolbar
         const val MY_MARKS = "${LOCAL}my_marks" // legacy: removed unread, the text lives in [MY_MARKS_FILE]
         const val MY_MARKS_FILE = "my_marks.txt"

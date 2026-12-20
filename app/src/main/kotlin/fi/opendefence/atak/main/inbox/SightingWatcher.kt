@@ -45,6 +45,7 @@ import fi.opendefence.atak.main.core.inbox.SentSet
 import fi.opendefence.atak.main.core.inbox.Shape
 import fi.opendefence.atak.main.core.inbox.Sighting
 import fi.opendefence.atak.main.core.inbox.Situation
+import fi.opendefence.atak.main.core.inbox.UnreadSet
 import fi.opendefence.atak.main.core.item.ImportFrom
 import fi.opendefence.atak.main.core.item.MetaKeys
 import fi.opendefence.atak.main.core.item.Observation
@@ -71,9 +72,10 @@ import com.atakmap.android.maps.Shape as MapShape
  * someone else's report. A mark someone else placed ([Incoming]) that came from the network is Received: through its
  * feed, or directly ([FeedInbox]), as is what only my feeds' history holds of one ([Received]); a device's position
  * never is, and once ATAK's contacts name the device, its next positions stop on the event thread. What came directly
- * survives a restart in the seen log ([SeenStore]), with the spans no TAK server was connected: a row comes back,
- * quietly, as ATAK puts its mark back, so a copy from the network after that counts as any other; else once a read of
- * the map finds its mark or a copy of it comes.
+ * survives a restart in the seen log ([SeenStore]), with the spans no TAK server was connected, and Received's unread
+ * rows from a feed in the unread set ([UnreadSet]), for the bound server: a row comes back, quietly, as ATAK puts its
+ * mark back, so a copy from the network after that counts as any other; else once a read of the map finds its mark or a
+ * copy of it comes.
  * Everything runs on the map's thread, and an event from another thread is handed there. It only reads: nothing is
  * sent, and the log carries counts, never uids, names or positions.
  */
@@ -91,6 +93,8 @@ internal class SightingWatcher(
     val history: MyFeeds,
     /** What came directly, kept across restarts: it is written at the tick and at stop. */
     private val store: SeenStore,
+    /** The bound TAK server's connect string, or null: Received's unread rows kept over a restart are that server's. */
+    private val server: () -> String?,
     /** Whether a uid is one of my marks: never a row from a feed. */
     private val mine: (String) -> Boolean,
     /** The fire requests this device made: their rows under Sent. */
@@ -115,16 +119,21 @@ internal class SightingWatcher(
     private val made: MadeSet
     private val own: OwnSends
     private var savedRead: String
+    private var savedUnread = ""
 
     /** The Inbox itself; only this watcher and the views on the map's thread touch it. */
     val inbox: Inbox
 
-    /** What others sent, beside the bands: Received, through a feed or directly, the catch-up fold and FOR YOU's notices. */
-    val feeds = FeedInbox(store.seen)
+    // Received's unread rows from a feed, as the file read back at start left them, for the bound server.
+    private val unreadBack = UnreadSet.parse(settings.inboxUnread(), server(), System.currentTimeMillis())
 
-    // The marks the seen log read back says came directly: each live one's row comes back as ATAK puts its saved mark
-    // back, before a copy from the network can change it; else once a read of the map finds it, or a copy comes.
-    private val restoring = store.seen.entries.mapTo(HashSet()) { it.uid }
+    /** What others sent, beside the bands: Received, through a feed or directly, the catch-up fold and FOR YOU's notices. */
+    val feeds = FeedInbox(store.seen, unreadBack.value)
+
+    // The marks the seen log or the unread set read back says were rows: each live one's row comes back as ATAK puts
+    // its saved mark back, before a copy from the network can change it; else once a read of the map finds it, or a
+    // copy comes.
+    private val restoring = store.seen.entries.mapTo(HashSet(unreadBack.value.uids)) { it.uid }
 
     // The same uids for the event thread, which lets ATAK's put-back of each through: a copy, never changed.
     private val logged: Set<String> = HashSet(restoring)
@@ -174,9 +183,10 @@ internal class SightingWatcher(
         val parsedRead = ReadSet.parse(readText)
         val parsedSent = SentSet.parse(settings.inboxSent())
         val parsedMade = MadeSet.parse(settings.inboxMade())
-        if (parsedRead.skipped + parsedSent.skipped + parsedMade.skipped > 0) {
+        if (parsedRead.skipped + parsedSent.skipped + parsedMade.skipped + unreadBack.skipped > 0) {
             log.audit(
-                "inbox skipped ${parsedRead.skipped} read, ${parsedSent.skipped} sent and ${parsedMade.skipped} made lines it had kept",
+                "inbox skipped ${parsedRead.skipped} read, ${parsedSent.skipped} sent, ${parsedMade.skipped} made " +
+                    "and ${unreadBack.skipped} unread lines it had kept",
             )
         }
         read = parsedRead.value
@@ -824,9 +834,14 @@ internal class SightingWatcher(
 
     private fun saveRead() {
         val text = read.format()
-        if (text == savedRead) return
-        settings.setInboxRead(text)
-        savedRead = text
+        if (text != savedRead) {
+            settings.setInboxRead(text)
+            savedRead = text
+        }
+        val unread = feeds.unread(server().orEmpty()).format()
+        if (unread == savedUnread) return
+        settings.setInboxUnread(unread)
+        savedUnread = unread
     }
 
     private fun audit() {

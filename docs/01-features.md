@@ -106,7 +106,8 @@ What ODMain does. The [Overview](00-overview.md#words-used-here) explains the wo
   - a New strip;
   - Received and All received, by original author, CASEVAC requests included, never the point that carries a fire
     request or an answer, nor a card a family plugin hides on its map, known by their detail or their uid
-    (`contract/README.md`, Carriers by uid);
+    (`contract/README.md`, Carriers by uid); what you have not read there stays unread when ATAK restarts, for the
+    same TAK server;
   - For you, with the rows a family plugin puts there: UAVOps's drone requests waiting for this phone, as
     `Drones: Bunker 2`, on the badge until UAVOps takes them out; a high-priority one alerts as Requests for me, and a
     tap opens the request in UAVOps; a row whose plugin gives it a tone has a stripe on its left edge and a faint tint,

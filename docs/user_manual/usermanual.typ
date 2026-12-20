@@ -230,6 +230,7 @@
       information, blue is a change and green is done.
 
       Tap a card to fly the map to the item; *‹ Back* returns to the Inbox. *Mark all read* clears the new arrivals.
+      What you have not read under *Received* stays unread when ATAK restarts.
       A leader also sees *Reported by your unit*: the present enemy reports
       counted by the sub-unit that reported them.
 

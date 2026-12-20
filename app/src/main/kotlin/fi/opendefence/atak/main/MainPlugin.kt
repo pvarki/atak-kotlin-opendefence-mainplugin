@@ -292,7 +292,7 @@ class MainPlugin(
         dimmer.set(settings.dim())
         summaries.start(settings)
         startHandoffs(handoffs, mine, cards, sendTo, fireSheet, tool, units, fires, offered, nonce, (items + InboxTool.IDENTIFIER).toSet())
-        startInbox(settings, handoffs, reader, seen, feeds)
+        startInbox(settings, handoffs, reader, seen, feeds) { bound.boundConnectString }
         toolbarSlot?.start() // once the Inbox is on the toolbar too
         startBar(settings, tool)
         log.info("started")
@@ -395,11 +395,23 @@ class MainPlugin(
         reader: FeedReader,
         seen: SeenStore,
         feeds: FeedsSheet,
+        server: () -> String?,
     ) {
         val mine = mine
         val lapsed = { context.getString(R.string.inbox_state_lapsed) }
         val watcher =
-            SightingWatcher(settings, log, engine.timings, tags, reader.mine, seen, { uid -> mine?.contains(uid) == true }, asks, lapsed)
+            SightingWatcher(
+                settings,
+                log,
+                engine.timings,
+                tags,
+                reader.mine,
+                seen,
+                server,
+                { uid -> mine?.contains(uid) == true },
+                asks,
+                lapsed,
+            )
         this.watcher = watcher
         fires?.onOwn = watcher::asksChanged
         mine?.onNotice = watcher::noticed

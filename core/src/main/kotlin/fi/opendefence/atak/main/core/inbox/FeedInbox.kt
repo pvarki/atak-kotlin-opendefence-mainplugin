@@ -105,6 +105,8 @@ data class MineNotice(
  *   stood before ([material]): unchanged, the row is back as it was, read or not, quietly; else unread, with its alert.
  * - **Seen log.** What came directly goes into [seen], read as its row is, until it turns out to be in a feed. After a
  *   start, a row comes back from it once its mark's copy is found on the map ([restored]).
+ * - **Unread over a restart.** A row from a feed left unread is kept in [unread], for the bound server; after a start
+ *   it comes back unread at its time, quietly, once its mark's copy is found, as a Direct row does ([restored]).
  *
  * Enemy marks the Inbox lists in a band are left out of the rows. A single-threaded state machine on the map's thread;
  * it never sends anything.
@@ -112,6 +114,10 @@ data class MineNotice(
 class FeedInbox(
     /** What came directly, kept for the Direct timeline: as read back at start. */
     val seen: SeenLog = SeenLog(),
+    /**
+     * The unread rows from a feed as read back at start ([UnreadSet]): each comes back once its mark's copy is found.
+     */
+    private val back: UnreadSet? = null,
 ) {
     private val items = LinkedHashMap<String, FeedItem>()
     private val pending = LinkedHashMap<String, Pair<FeedItem, Long>>()
@@ -119,6 +125,8 @@ class FeedInbox(
     private val awaited = LinkedHashMap<String, Long>() // the uids a notice named before their copy came, and when
     private val mine = LinkedHashMap<String, MineNotice>()
     private var unseen = false // a catch-up came since the fold was last opened
+    private var keptFor: String? = null // the server the rows are saved for, once one was bound
+    private val oldServer = HashSet<String>() // rows held when the bound server changed: never saved for another
 
     /** The notices that named an item whose copy never came within [PENDING_MS]: dropped, for the AUDIT count. */
     var orphans: Int = 0
@@ -188,7 +196,8 @@ class FeedInbox(
             return Change.SILENT
         }
         val caughtUp = old.caughtUp && catchUp
-        val changed = FeedItem(s, text, FeedEdit.CHANGED, !catchUp, now, caughtUp, direct = direct, facts = facts ?: old.facts)
+        val changed =
+            FeedItem(s, text, FeedEdit.CHANGED, !catchUp || old.unread, now, caughtUp, direct = direct, facts = facts ?: old.facts)
         items[s.uid] = changed
         if (caughtUp) unseen = true
         if (direct) record(SeenKind.CHANGED, changed, now)
@@ -231,10 +240,11 @@ class FeedInbox(
     }
 
     /**
-     * After a start, [s], the copy on the map of a mark the [seen] log says came directly, with its [remarks] and [facts]
-     * of who wrote it: its row comes back as the log's newest entry of it left it, new or changed, read or not, at its
-     * time. Quiet, since it came before ODMain started; not when a row or a waiting copy holds it, or that entry is its
-     * removal.
+     * After a start, [s], the copy on the map of a mark the [seen] log says came directly, or one [back] says was an
+     * unread row from a feed, with its [remarks] and [facts] of who wrote it: a direct row comes back as the log's
+     * newest entry of it left it, new or changed, read or not, at its time; a row from a feed, unread, at the time it
+     * last changed. Quiet, since it came before ODMain started; not when a row or a waiting copy holds it, or that log
+     * entry is its removal.
      */
     fun restored(
         s: Sighting,
@@ -242,10 +252,42 @@ class FeedInbox(
         facts: AuthorFacts? = null,
     ): Change {
         if (s.uid in items || s.uid in pending || s.uid in catching || !s.shape.valid) return Change.IGNORED
-        val last = seen.entries.lastOrNull { it.uid == s.uid }?.takeIf { it.kind != SeenKind.REMOVED } ?: return Change.IGNORED
+        val last = seen.entries.lastOrNull { it.uid == s.uid }
+        if (last == null) {
+            val since = back?.get(s.uid) ?: return Change.IGNORED
+            add(FeedItem(s, Remarks.split(remarks).second, FeedEdit.ADDED, true, since, false, facts = facts))
+            return Change.SILENT
+        }
+        if (last.kind == SeenKind.REMOVED) return Change.IGNORED
         val edit = if (last.kind == SeenKind.NEW) FeedEdit.ADDED else FeedEdit.CHANGED
         add(FeedItem(s, Remarks.split(remarks).second, edit, !last.read, last.at, false, direct = true, facts = facts))
         return Change.SILENT
+    }
+
+    /**
+     * The rows from a feed still unread, and those read back at start whose mark has not come back yet, for [server]:
+     * what [UnreadSet] keeps over a restart. Direct rows are the seen log's; caught-up rows are read. Rows held when the
+     * bound server changed are left out, so one server's rows are never saved under another's name: the first server
+     * bound after start is no change.
+     */
+    fun unread(server: String): UnreadSet {
+        if (server.isNotEmpty() && server != keptFor) {
+            if (!keptFor.isNullOrEmpty()) {
+                oldServer += items.keys
+                oldServer += pending.keys
+                oldServer += catching.keys
+            }
+            keptFor = server
+        }
+        oldServer.retainAll { it in items || it in pending || it in catching }
+        val set = UnreadSet(server)
+        back?.takeIf { it.server == server }?.let { b ->
+            for (uid in b.uids) b[uid]?.let { set.add(uid, it) }
+        }
+        for (item in items.values) {
+            if (item.unread && !item.direct && !item.caughtUp && item.key !in oldServer) set.add(item.key, item.since)
+        }
+        return set
     }
 
     /** [uid] left the map at [now]: its row is greyed, off the unread, for [KEEP_GONE_MS]. */
@@ -470,6 +512,7 @@ class FeedInbox(
     }
 
     private fun add(item: FeedItem): Change {
+        back?.remove(item.key) // a row holds its uid from here on, whichever way it came
         items.remove(item.key)
         items[item.key] = item
         while (items.size > MAX_ROWS) items.remove(items.values.minWith(EVICT).key)
