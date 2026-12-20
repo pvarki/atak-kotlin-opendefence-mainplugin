@@ -18,6 +18,15 @@ object ImportFrom {
         uid: String,
     ): Boolean = from == uid || from !in LOCAL
 
+    /**
+     * Whether ATAK's save of [uid] with [from] keeps a change made on this device: its details save with no `from`, and
+     * ATAK saves an import with the import's own `from`, so the save of a copy from the network never passes.
+     */
+    fun isLocalSave(
+        from: String?,
+        uid: String,
+    ): Boolean = from == null || !isNetwork(from, uid)
+
     /** Whether the import of [uid] with [from] is Data Sync's catch-up after offline time. */
     fun isCatchUp(
         from: String?,

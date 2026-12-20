@@ -262,6 +262,28 @@ class FeedInbox(
         return Change.REMOVED
     }
 
+    /**
+     * This device changed [s] on its own map, as ATAK's details editor does: a live row takes its title and symbol,
+     * quietly, read or unread as it was; what the next copy is measured against stays. [Change.SILENT] when the row
+     * changed, else [Change.IGNORED].
+     */
+    fun local(s: Sighting): Change {
+        val item = items[s.uid]?.takeIf { it.edit != FeedEdit.REMOVED } ?: return Change.IGNORED
+        val shown =
+            item.sighting.copy(
+                title = s.title,
+                sidc = s.sidc,
+                cotType = s.cotType,
+                identity = s.identity,
+                status = s.status,
+                echelon = s.echelon,
+                count = s.count,
+            )
+        if (shown == item.sighting) return Change.IGNORED
+        items[s.uid] = item.copy(sighting = shown)
+        return Change.SILENT
+    }
+
     /** Takes FOR YOU's [notice]: one per mark, the latest; at most [MAX_MINE]. */
     fun note(notice: MineNotice): Change {
         mine.remove(notice.uid)

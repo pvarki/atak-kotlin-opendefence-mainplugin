@@ -193,8 +193,19 @@ internal class SightingWatcher(
             override fun onMapEvent(event: MapEvent) {
                 val item = event.item ?: return
                 val uid = item.uid ?: return
-                val removed = event.type == MapEvent.ITEM_REMOVED
                 val from = event.extras?.getString(ImportFrom.KEY)
+                if (event.type == MapEvent.ITEM_PERSIST) {
+                    // ATAK saved a change, as its details do on close, a rename too: Received's row only, never the bands.
+                    // ATAK saves a copy from the network with its import's from, which stops it here.
+                    if (uid !in known || !ImportFrom.isLocalSave(from, uid)) return
+                    MapView.getMapView()?.post(
+                        object : Runnable {
+                            override fun run() = changedHere(item, System.currentTimeMillis())
+                        },
+                    )
+                    return
+                }
+                val removed = event.type == MapEvent.ITEM_REMOVED
                 val catchUp = event.type == MapEvent.ITEM_IMPORTED && ImportFrom.isCatchUp(from, uid)
                 val imported = event.type == MapEvent.ITEM_IMPORTED && ImportFrom.isNetwork(from, uid)
                 val restored = event.type == MapEvent.ITEM_IMPORTED && ImportFrom.isRestore(from, uid)
@@ -513,7 +524,19 @@ internal class SightingWatcher(
         // An import of any kind: its add was the import's, never made here. One from the network ends a made-here note too.
         if (!added && own.imported(uid, imported)) settings.setInboxMade(made.format())
         band(uid, item, imported, catchUp, restored, added, now)
+        if (!imported && !catchUp && !restored) changedHere(item, now)
         if (imported && !mine(uid) && !sentHere(uid)) fromFeed(item, catchUp, now)
+    }
+
+    // Changed here, as by ATAK's details, whose rename ends in a save alone: a Received row takes its new title and
+    // symbol, quietly.
+    private fun changedHere(
+        item: MapItem,
+        now: Long,
+    ) {
+        val uid = item.uid ?: return
+        if (stopped || uid !in feeds) return
+        read(item, now, mine = false)?.let { s -> if (after(mapOf(uid to feeds.local(s)), feed = true)) listener?.changed() }
     }
 
     // A copy for the bands, as [seen] took it: an enemy candidate, or a report they hold. ATAK's put-back of a mark I
@@ -817,7 +840,8 @@ internal class SightingWatcher(
 
     private companion object {
         const val TICK_MS = 15_000L
-        val EVENTS = listOf(MapEvent.ITEM_ADDED, MapEvent.ITEM_REFRESH, MapEvent.ITEM_IMPORTED, MapEvent.ITEM_REMOVED)
+        val EVENTS =
+            listOf(MapEvent.ITEM_ADDED, MapEvent.ITEM_REFRESH, MapEvent.ITEM_IMPORTED, MapEvent.ITEM_REMOVED, MapEvent.ITEM_PERSIST)
 
         const val NO_GPS = "h-e" // ATAK's self marker, placed by hand or kept since GPS was lost
     }

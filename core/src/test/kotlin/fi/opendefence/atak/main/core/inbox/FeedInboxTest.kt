@@ -7,6 +7,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -380,6 +381,26 @@ class FeedInboxTest {
         assertEquals(Change.IGNORED, feeds.seen(copy(), null, tagged = false, catchUp = false, now = t0), "back, untagged")
         assertEquals(Change.IGNORED, feeds.removed("odmain-1", t0), "a waiting copy goes")
         assertEquals(Change.IGNORED, feeds.tagged("odmain-1", t0))
+    }
+
+    @Test
+    fun `a rename here refreshes a live row quietly`() {
+        feeds.seen(copy(), null, tagged = true, catchUp = false, now = t0)
+        val before = assertNotNull(feeds["odmain-1"])
+        val renamed = copy().copy(title = "renamed", sidc = "10061000001211000000")
+        assertEquals(Change.SILENT, feeds.local(renamed))
+        val row = assertNotNull(feeds["odmain-1"])
+        assertEquals("renamed", row.sighting.title)
+        assertEquals("10061000001211000000", row.sighting.sidc)
+        assertEquals(before.unread to before.since, row.unread to row.since, "read or unread as it was")
+        assertEquals(before.baseline, row.baseline, "measured against what came")
+        assertEquals(Change.IGNORED, feeds.local(renamed), "nothing new")
+        feeds.markRead(listOf("odmain-1"))
+        assertEquals(Change.SILENT, feeds.local(renamed.copy(title = "again")))
+        assertFalse(assertNotNull(feeds["odmain-1"]).unread, "read stays read")
+        feeds.removed("odmain-1", t0 + 1)
+        assertEquals(Change.IGNORED, feeds.local(renamed.copy(title = "after")), "a removed row is not live")
+        assertEquals(Change.IGNORED, feeds.local(copy("odmain-9")), "an unknown uid")
     }
 
     @Test
