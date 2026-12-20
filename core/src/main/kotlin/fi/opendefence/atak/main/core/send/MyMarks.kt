@@ -47,7 +47,8 @@ class MyMarks(
 
     /**
      * I placed [uid] at [at]. A new uid is only here. A uid placed again, an ORBAT unit moved, keeps where it went: in a
-     * feed it is changed here only, and [previous] is its spot before, for Move back.
+     * feed it is changed here only, held it stays held, and a first send on its way is not confirmed. [previous] is its
+     * spot before, for Move back.
      */
     fun place(
         uid: String,
@@ -59,7 +60,17 @@ class MyMarks(
     ): MyMark {
         val old = marks[uid]
         val feed = old?.feed?.takeIf { old.state !is SendState.Removing }
-        val state = if (feed != null) SendState.Changed(feed) else SendState.Local
+        val state =
+            when {
+                feed == null -> SendState.Local
+
+                // held: it goes as the map holds it
+                old?.state is SendState.Queued -> old.state
+
+                old?.feedHasIt == true -> SendState.Changed(feed)
+
+                else -> SendState.NotConfirmed(feed) // a first send not confirmed: placed again, it may go again
+            }
         val roles = old?.roles?.takeIf { feed == null && old.state !is SendState.Removed }
         val mark = MyMark(uid, setId, kind, identity, at, state, roles, previous)
         marks.remove(uid) // placed again: newest now
@@ -83,9 +94,9 @@ class MyMarks(
             if (!it.canSendTo(feed) && !(it.canUpdate && it.feed == feed) && !again) {
                 null
             } else if (online) {
-                SendState.Sending(feed, at, together > PACKAGE_ITEMS)
+                SendState.Sending(feed, at, together > PACKAGE_ITEMS, it.feedHasIt)
             } else {
-                SendState.Queued(feed)
+                SendState.Queued(feed, it.feedHasIt, it.handedBefore)
             }
         }
 
@@ -169,7 +180,7 @@ class MyMarks(
             .groupBy({ it.first }, { it.second })
 
     /** The feed [uid] was held for no longer takes it: not confirmed, for Try again to say so. False unless it is held. */
-    fun unheld(uid: String): Boolean = move(uid) { m -> (m.state as? SendState.Queued)?.let { SendState.NotConfirmed(it.feed) } }
+    fun unheld(uid: String): Boolean = move(uid) { m -> (m.state as? SendState.Queued)?.let { SendState.NotConfirmed(it.feed, it.update) } }
 
     /**
      * The timeouts at [now], with a TAK server [online] or not: a send with no notice in [timeoutMs] is not confirmed,
@@ -186,8 +197,8 @@ class MyMarks(
                 when (val s = mark.state) {
                     is SendState.Sending -> {
                         when {
-                            !online -> SendState.Queued(s.feed)
-                            now - s.at !in 0 until timeoutMs(mark) -> SendState.NotConfirmed(s.feed)
+                            !online -> SendState.Queued(s.feed, s.update, tried = true)
+                            now - s.at !in 0 until timeoutMs(mark) -> SendState.NotConfirmed(s.feed, s.update)
                             else -> null
                         }
                     }
@@ -261,7 +272,17 @@ class MyMarks(
     fun removed(
         uid: String,
         by: RemovedBy,
-    ): Boolean = move(uid) { if (it.state is SendState.Removing || it.state is SendState.Removed) null else SendState.Removed(by, it.feed) }
+    ): Boolean =
+        move(uid) {
+            when {
+                it.state is SendState.Removing || it.state is SendState.Removed -> null
+
+                // no feed ever had a first send held here
+                it.heldFirst -> SendState.Removed(by)
+
+                else -> SendState.Removed(by, it.feed)
+            }
+        }
 
     /**
      * I took [uid] off this map only, as when Data Sync is set never to remove from feeds: removed by me, and no feed
@@ -289,11 +310,17 @@ class MyMarks(
 
     /**
      * Move back of [uid], an ORBAT unit placed again, to its spot before, which it no longer keeps. A move kept here
-     * only leaves it in its feed again, unconfirmed; any other state stays. False without a spot before.
+     * only leaves it in its feed again, unconfirmed; a held first send stays here only, as it was before Send; any other
+     * state stays. False without a spot before.
      */
     fun movedBack(uid: String): Boolean {
         val mark = marks[uid]?.takeIf { it.previous != null } ?: return false
-        val state = (mark.state as? SendState.Changed)?.let { SendState.InFeed(it.feed, null) } ?: mark.state
+        val state =
+            when {
+                mark.state is SendState.Changed -> SendState.InFeed(mark.state.feed, null)
+                mark.heldFirst -> SendState.Local
+                else -> mark.state
+            }
         put(mark.copy(state = state, previous = null))
         return true
     }

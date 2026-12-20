@@ -44,8 +44,8 @@ internal class CardText(
         }
         val feed = mark.feed?.name
         val said = if (locked && feed != null) Line(text(R.string.card_locked, feed), amber = false) else state(mark, overdue)
-        val words = listOfNotNull(text(R.string.not_sent).takeIf { mark.labelled }, said?.text).joinToString(SEP)
-        return Line(words, amber = mark.labelled || said?.amber == true)
+        val words = listOfNotNull(text(R.string.not_sent).takeIf { mark.notSent }, said?.text).joinToString(SEP)
+        return Line(words, amber = mark.notSent || said?.amber == true)
     }
 
     // Where [mark] stands, without NOT SENT; null when that is all there is to say.
@@ -54,16 +54,45 @@ internal class CardText(
         overdue: Boolean,
     ): Line? =
         when (val s = mark.state) {
-            SendState.Local -> null
-            is SendState.Sending -> Line(text(R.string.card_sending, s.feed.name), false)
-            is SendState.Queued -> Line(text(R.string.card_queued, s.feed.name), false)
-            is SendState.InFeed -> Line(inFeed(s), false)
-            is SendState.NotConfirmed -> Line(text(R.string.card_not_confirmed, s.feed.name), true)
-            is SendState.Changed -> Line(text(R.string.card_changed, s.feed.name), false)
-            is SendState.Removing -> removing(s, overdue)
-            is SendState.Removed -> Line(removed(s), false)
-            is SendState.Handed -> Line(text(R.string.card_handed), false)
-            is SendState.Shared -> Line(text(R.string.card_shared), false)
+            SendState.Local -> {
+                null
+            }
+
+            is SendState.Sending -> {
+                Line(text(if (s.update) R.string.card_update_sending else R.string.card_sending, s.feed.name), false)
+            }
+
+            is SendState.Queued -> {
+                Line(text(if (s.update) R.string.card_update_queued else R.string.card_queued, s.feed.name), false)
+            }
+
+            is SendState.InFeed -> {
+                Line(inFeed(s), false)
+            }
+
+            is SendState.NotConfirmed -> {
+                Line(text(if (s.update) R.string.card_update_not_confirmed else R.string.card_not_confirmed, s.feed.name), true)
+            }
+
+            is SendState.Changed -> {
+                Line(text(R.string.card_changed, s.feed.name), true)
+            }
+
+            is SendState.Removing -> {
+                removing(s, overdue)
+            }
+
+            is SendState.Removed -> {
+                Line(removed(s), false)
+            }
+
+            is SendState.Handed -> {
+                Line(text(R.string.card_handed), false)
+            }
+
+            is SendState.Shared -> {
+                Line(text(R.string.card_shared), false)
+            }
         }
 
     private fun inFeed(s: SendState.InFeed): String =

@@ -11,8 +11,11 @@ import fi.opendefence.atak.main.core.symbol.Identity
  * [format] writes for its state; anything else is skipped and counted, for the AUDIT line. It never throws.
  *
  * A line: `uid|set|kind|identity|placed|state|contact|feed|t1|t2|x|roles|phones|rolesAt|previous`, where the
- * state's own fields are the feed's contact uid and name, up to two times, and `x`: who removed it, the provider, or
- * `b` for a send of many marks at once. A held mark (`Q`) keeps no times: a time an older build wrote is read and dropped.
+ * state's own fields are the feed's contact uid and name, up to two times, and `x`: who removed it, the provider, `b` for
+ * a send of many marks at once and `u` for an update. A held mark (`Q`) keeps no times: one an older build wrote is read
+ * and dropped. Its `x` is `n` for a first send never handed to Data Sync, `u` for an update, else empty. The unknown
+ * case is the safe one: a bare `Q`, as older builds wrote, reads as handed over, for the feed may have the mark. An
+ * update is never a first send.
  */
 object MyMarksText {
     /** The longest text kept: the most valuable marks that fit, as [MyMarks] would keep them. */
@@ -20,6 +23,12 @@ object MyMarksText {
     private const val FIELDS = 15
     private const val MAX_LINE = 8 * 1024
     private const val BATCH = "b"
+    private const val UPDATE = "u"
+    private const val NEVER_HANDED = "n"
+    private val SENDING_FLAGS = setOf("", BATCH, UPDATE, BATCH + UPDATE)
+    private val HELD_FLAGS = setOf("", UPDATE, NEVER_HANDED)
+    private val UPDATE_FLAGS = setOf("", UPDATE)
+    private val NO_FLAGS = setOf("")
     private val COORDINATE = Regex("-?[0-9]{1,3}(\\.[0-9]{1,17})?(E-?[0-9]{1,2})?")
 
     fun format(marks: MyMarks): String {
@@ -62,7 +71,9 @@ object MyMarksText {
                 is SendState.Removed -> s.by.wire
                 is SendState.Handed -> s.provider
                 is SendState.Shared -> s.provider
-                is SendState.Sending -> if (s.batch) BATCH else ""
+                is SendState.Sending -> (if (s.batch) BATCH else "") + (if (s.update) UPDATE else "")
+                is SendState.Queued -> held(s)
+                is SendState.NotConfirmed -> if (s.update) UPDATE else ""
                 else -> ""
             }
         val feed = (s as? SendState.Removed)?.feed ?: mark.feed
@@ -85,6 +96,14 @@ object MyMarksText {
             mark.previous?.let { "${it.lat},${it.lon}" }.orEmpty(),
         ).joinToString("|")
     }
+
+    // An update is never a first send, and a first send is told only while no send of it was handed to Data Sync.
+    private fun held(state: SendState.Queued): String =
+        when {
+            state.update -> UPDATE
+            state.tried -> ""
+            else -> NEVER_HANDED
+        }
 
     private fun token(state: SendState): String =
         when (state) {
@@ -162,18 +181,26 @@ object MyMarksText {
         t2: String,
         x: String,
     ): SendState? {
-        val batch = token == "S" && x == BATCH
-        if (x.isNotEmpty() && !batch) return null
+        val flags =
+            when (token) {
+                "S" -> SENDING_FLAGS
+                "Q" -> HELD_FLAGS
+                "N" -> UPDATE_FLAGS
+                else -> NO_FLAGS
+            }
+        if (x !in flags) return null
+        val batch = x.startsWith(BATCH)
+        val update = x.endsWith(UPDATE)
         val second = if (t2.isEmpty()) null else time(t2) ?: return null
         return when (token) {
-            "S" -> SendState.Sending(feed, at ?: return null, batch).takeIf { second == null }
+            "S" -> SendState.Sending(feed, at ?: return null, batch, update).takeIf { second == null }
 
             // t2: when an older build saw a server again, read and dropped
-            "Q" -> SendState.Queued(feed).takeIf { t1.isEmpty() }
+            "Q" -> SendState.Queued(feed, update, tried = x != NEVER_HANDED).takeIf { t1.isEmpty() }
 
             "F" -> if (t1.isEmpty()) SendState.InFeed(feed, null).takeIf { second == null } else at?.let { SendState.InFeed(feed, it) }
 
-            "N" -> SendState.NotConfirmed(feed).takeIf { t1.isEmpty() && second == null }
+            "N" -> SendState.NotConfirmed(feed, update).takeIf { t1.isEmpty() && second == null }
 
             "C" -> SendState.Changed(feed).takeIf { t1.isEmpty() && second == null }
 

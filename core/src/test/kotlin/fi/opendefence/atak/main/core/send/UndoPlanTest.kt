@@ -54,9 +54,14 @@ class UndoPlanTest {
     @Test
     fun `a move still on its way, or none, removes the mark instead`() {
         val sending = of(mark(SendState.Sending(obs, 1), previous = before))
-        assertEquals(UndoPlan.Confirm(listOf("OBS"), emptyList(), 0, false), sending)
-        assertEquals(UndoPlan.Confirm(listOf("OBS"), emptyList(), 0, true), of(mark(SendState.Queued(obs), previous = before)))
-        assertEquals(UndoPlan.Confirm(listOf("OBS"), emptyList(), 0, false), of(mark(SendState.InFeed(obs, 9))), "no spot before")
+        assertEquals(UndoPlan.Confirm(listOf("OBS"), emptyList(), 0), sending)
+        assertEquals(UndoPlan.MoveBack(before), of(mark(SendState.Queued(obs), previous = before)), "held before its first send")
+        assertEquals(
+            UndoPlan.Confirm(listOf("OBS"), emptyList(), 0),
+            of(mark(SendState.Queued(obs, true), previous = before)),
+            "a held update",
+        )
+        assertEquals(UndoPlan.Confirm(listOf("OBS"), emptyList(), 0), of(mark(SendState.InFeed(obs, 9))), "no spot before")
         assertEquals(
             UndoPlan.TakeOff,
             of(mark(SendState.Handed("fi.example.fires"), previous = before)),
@@ -77,7 +82,7 @@ class UndoPlanTest {
     fun `a set never moves back, each of its marks goes`() {
         assertEquals(UndoPlan.TakeOff, of(mark(uid = "odmain-1", previous = before), mark(uid = "odmain-2", previous = before)))
         val inFeed = of(mark(SendState.InFeed(obs, 9), uid = "odmain-1", previous = before), mark(SendState.Local, uid = "odmain-2"))
-        assertEquals(UndoPlan.Confirm(listOf("OBS"), emptyList(), 0, false), inFeed)
+        assertEquals(UndoPlan.Confirm(listOf("OBS"), emptyList(), 0), inFeed)
     }
 
     @Test
@@ -98,30 +103,69 @@ class UndoPlanTest {
         assertEquals(UndoPlan.NeverRemoves(listOf("OBS")), of(inObs, asks = false))
         assertEquals(UndoPlan.NeverRemoves(listOf("OBS", "RECON")), of(inObs, inRecon, alsoObs, asks = false), "each name once")
         assertEquals(UndoPlan.NeverRemoves(listOf("OBS")), of(inObs, mark(uid = "odmain-4"), asks = false), "a mark never sent rides along")
-        assertEquals(UndoPlan.Confirm(listOf("OBS"), emptyList(), 0, false), of(inObs, asks = true))
+        assertEquals(UndoPlan.Confirm(listOf("OBS"), emptyList(), 0), of(inObs, asks = true))
     }
 
     @Test
     fun `phones of a role send alone ask for confirmation, whatever Data Sync does`() {
         val handed = mark(SendState.Handed("fi.example.fires"), roles = hq)
-        assertEquals(UndoPlan.Confirm(emptyList(), listOf("HQ"), 2, false), of(handed))
-        assertEquals(UndoPlan.Confirm(emptyList(), listOf("HQ"), 2, false), of(handed, asks = false))
+        assertEquals(UndoPlan.Confirm(emptyList(), listOf("HQ"), 2), of(handed))
+        assertEquals(UndoPlan.Confirm(emptyList(), listOf("HQ"), 2), of(handed, asks = false))
     }
 
     @Test
-    fun `the confirmation names feeds, roles and phones once each, and whether a send is still queued`() {
+    fun `the confirmation names feeds, roles and phones once each`() {
         val first = mark(SendState.Queued(obs), uid = "odmain-1", roles = hq)
         val second = mark(SendState.InFeed(obs, 9), uid = "odmain-2", roles = medics)
         val third = mark(SendState.Local, uid = "odmain-3", roles = medics)
-        assertEquals(UndoPlan.Confirm(listOf("OBS"), listOf("HQ", "Medic"), 3, true), of(first, second, third))
-        assertEquals(UndoPlan.Confirm(listOf("OBS"), listOf("HQ", "Medic"), 3, false), of(second, mark(uid = "odmain-4", roles = hq)))
-        assertEquals(UndoPlan.Confirm(listOf("OBS"), listOf("HQ", "Medic"), 2, false), of(second, third), "ANDROID-2 and 3, once each")
+        assertEquals(UndoPlan.Confirm(listOf("OBS"), listOf("HQ", "Medic"), 3), of(first, second, third))
+        assertEquals(UndoPlan.Confirm(listOf("OBS"), listOf("HQ", "Medic"), 3), of(second, mark(uid = "odmain-4", roles = hq)))
+        assertEquals(UndoPlan.Confirm(listOf("OBS"), listOf("HQ", "Medic"), 2), of(second, third), "ANDROID-2 and 3, once each")
+    }
+
+    @Test
+    fun `a mark held before its first send goes at once, as one never sent`() {
+        assertEquals(UndoPlan.TakeOff, of(mark(SendState.Queued(obs))))
+        assertEquals(UndoPlan.TakeOff, of(mark(SendState.Queued(obs)), writable = emptySet()), "nothing to lock")
+        assertEquals(UndoPlan.TakeOff, of(mark(SendState.Queued(obs)), asks = false), "Data Sync's prompt does not matter")
+        assertEquals(UndoPlan.Confirm(emptyList(), listOf("HQ"), 2), of(mark(SendState.Queued(obs), roles = hq)))
+        assertEquals(UndoPlan.Confirm(listOf("OBS"), emptyList(), 0), of(mark(SendState.Queued(obs, true))), "a held update")
+        assertEquals(
+            UndoPlan.Confirm(listOf("OBS"), emptyList(), 0),
+            of(mark(SendState.Queued(obs, tried = true))),
+            "handed to Data Sync before, so the feed may have it",
+        )
+        assertEquals(
+            UndoPlan.Confirm(listOf("OBS"), emptyList(), 0),
+            of(mark(SendState.Queued(obs, tried = true), previous = before)),
+            "a move back does not hide it",
+        )
+        val set = of(mark(SendState.Queued(obs), uid = "odmain-1"), mark(SendState.InFeed(obs, 9), uid = "odmain-2"))
+        assertEquals(UndoPlan.Confirm(listOf("OBS"), emptyList(), 0), set)
+    }
+
+    @Test
+    fun `a send held again after the server went, or on Try again, asks to be removed`() {
+        val marks = MyMarks()
+        marks.place("odmain-1", null, MarkKind.POINT, Identity.FRIEND, 0)
+        marks.sending("odmain-1", obs, 1)
+        marks.tick(2, online = false)
+        val lost = UndoPlan.of(listOf(marks["odmain-1"]!!), setOf(obs), true)
+        assertEquals(UndoPlan.Confirm(listOf("OBS"), emptyList(), 0), lost, "the server went before TAK's notice")
+        assertEquals(UndoPlan.Locked(obs), UndoPlan.of(listOf(marks["odmain-1"]!!), emptySet(), true), "and it can be locked")
+        assertEquals(UndoPlan.NeverRemoves(listOf("OBS")), UndoPlan.of(listOf(marks["odmain-1"]!!), setOf(obs), false))
+        marks.place("odmain-2", null, MarkKind.POINT, Identity.FRIEND, 0)
+        marks.sending("odmain-2", obs, 1)
+        marks.tick(1 + MyMarks.TIMEOUT_MS, online = true)
+        marks.sending("odmain-2", obs, 2 + MyMarks.TIMEOUT_MS, online = false)
+        val again = UndoPlan.of(listOf(marks["odmain-2"]!!), setOf(obs), true)
+        assertEquals(UndoPlan.Confirm(listOf("OBS"), emptyList(), 0), again, "Try again, offline")
     }
 
     @Test
     fun `a mark whose removal was asked already is not locked, and counts with its feed`() {
         val removing = mark(SendState.Removing(obs, 5), roles = hq)
-        assertEquals(UndoPlan.Confirm(listOf("OBS"), listOf("HQ"), 2, false), of(removing, writable = emptySet()))
+        assertEquals(UndoPlan.Confirm(listOf("OBS"), listOf("HQ"), 2), of(removing, writable = emptySet()))
     }
 
     @Test

@@ -31,17 +31,25 @@ sealed interface SendState {
 
     /**
      * Handed to Data Sync for [feed] at [at], waiting for TAK's change notice; [batch] when more than
-     * [MyMarks.PACKAGE_ITEMS] went in the same send, which Data Sync may send as a data package.
+     * [MyMarks.PACKAGE_ITEMS] went in the same send, which Data Sync may send as a data package. [update]: its feed holds
+     * an older version, as after Edit.
      */
     data class Sending(
         val feed: Feed,
         val at: Long,
         val batch: Boolean = false,
+        val update: Boolean = false,
     ) : SendState
 
-    /** Held on this phone while no TAK server is connected: ODMain sends it to [feed] once one is ([MyMarks.sending]). */
+    /**
+     * Held on this phone while no TAK server is connected: ODMain sends it to [feed] once one is ([MyMarks.sending]).
+     * [update]: its feed holds an older version, as after Edit. [tried]: a send of it was handed to Data Sync before and
+     * is held again, so the feed may have it already.
+     */
     data class Queued(
         val feed: Feed,
+        val update: Boolean = false,
+        val tried: Boolean = false,
     ) : SendState
 
     /** In [feed], as TAK's change notice confirmed at [confirmedAt]; null when no notice confirmed it. */
@@ -50,9 +58,13 @@ sealed interface SendState {
         val confirmedAt: Long?,
     ) : SendState
 
-    /** No change notice came in time: TAK may have refused it without a word. */
+    /**
+     * No change notice came in time: TAK may have refused it without a word. [update]: its feed holds an older version,
+     * as after Edit.
+     */
     data class NotConfirmed(
         val feed: Feed,
+        val update: Boolean = false,
     ) : SendState
 
     /** In [feed], but changed here only, as when an ORBAT unit is placed again: the feed has the old one. */
@@ -163,6 +175,35 @@ data class MyMark(
     val canUpdate: Boolean
         get() = state is SendState.InFeed || state is SendState.NotConfirmed || state is SendState.Changed
 
+    /** Whether its feed holds a version of it: confirmed there, changed here only, being removed, or an update on its way. */
+    val feedHasIt: Boolean
+        get() =
+            when (val s = state) {
+                is SendState.InFeed, is SendState.Changed, is SendState.Removing -> true
+                is SendState.Sending -> s.update
+                is SendState.Queued -> s.update
+                is SendState.NotConfirmed -> s.update
+                else -> false
+            }
+
+    /** The card's and the map label's NOT SENT: [labelled], and no version of it is in its feed yet. */
+    val notSent: Boolean get() = labelled && !feedHasIt
+
+    /**
+     * A first send held until a TAK server is connected, never handed to Data Sync: no feed has it, so it is only here,
+     * as a local mark is. One handed before and held again may be in the feed.
+     */
+    val heldFirst: Boolean get() = (state as? SendState.Queued)?.let { !it.update && !it.tried } == true
+
+    /** Whether a send of it was handed to Data Sync before: under way, not confirmed, or held again after either. */
+    internal val handedBefore: Boolean
+        get() =
+            when (val s = state) {
+                is SendState.Sending, is SendState.NotConfirmed -> true
+                is SendState.Queued -> s.tried
+                else -> false
+            }
+
     /** What Edit and Undo may do, with Data Sync's [writable] feeds read at the tap, never cached. */
     fun access(writable: Set<Feed>): Access {
         if (state is SendState.Removed || state is SendState.Removing) return Access.NONE
@@ -171,8 +212,8 @@ data class MyMark(
     }
 
     /**
-     * Not yet confirmed anywhere, not merely not yet sent: the card's NOT SENT and Edit's not-sent note. A role send
-     * counts, for it has no receipt; the map label is [labelStatus].
+     * Not yet confirmed anywhere, a send under way included: Edit's not-sent header. A role send counts, for it has no
+     * receipt. The card's NOT SENT is [notSent], the map label [labelStatus].
      */
     val labelled: Boolean
         get() =
@@ -184,18 +225,18 @@ data class MyMark(
 
     /**
      * What its second label line says after the age, as the card tells it: a role send before a
-     * feed names the roles; NOT SENT until TAK confirms it in a feed; then its feed, or the provider it was handed to or
-     * shared by.
+     * feed names the roles; NOT SENT until TAK confirms it in a feed; then its feed, also while a change to it is on its
+     * way, or the provider it was handed to or shared by.
      * A mark removed is off the map, and only here if it comes back.
      */
     val labelStatus: LabelStatus
         get() {
             val s = state
+            val inFeed = feed?.takeIf { feedHasIt }
             return when {
                 roles != null && beforeFeed -> LabelStatus.Roles(roles.roles)
-                labelled -> LabelStatus.NotSent
-                s is SendState.InFeed -> LabelStatus.InFeed(s.feed.name)
-                s is SendState.Removing -> LabelStatus.InFeed(s.feed.name)
+                notSent -> LabelStatus.NotSent
+                inFeed != null -> LabelStatus.InFeed(inFeed.name)
                 s is SendState.Handed -> LabelStatus.Handed(s.provider)
                 s is SendState.Shared -> LabelStatus.Shared(s.provider)
                 else -> LabelStatus.NotSent

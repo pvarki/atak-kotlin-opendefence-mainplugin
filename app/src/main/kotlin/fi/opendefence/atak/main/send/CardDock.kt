@@ -427,7 +427,7 @@ internal class CardDock(
             UndoPlan.TakeOff -> takeOff(uids)
             is UndoPlan.Locked -> LockSheet.show(context, look, plan.feed.name, null)
             is UndoPlan.NeverRemoves -> sheets.neverRemoves(title, plan.feeds) { removeHere(uids) }
-            is UndoPlan.Confirm -> sheets.confirm(title, plan.feeds, plan.roles, plan.phones, plan.queued) { removeEverywhere(uids) }
+            is UndoPlan.Confirm -> sheets.confirm(title, plan.feeds, plan.roles, plan.phones) { removeEverywhere(uids) }
         }
     }
 
@@ -454,10 +454,11 @@ internal class CardDock(
         val deletes = UndoPlan.deletes(uids.mapNotNull { mine[it] })
         deletes.forEach { engine.forceDelete(it.uid, it.phones) }
         if (deletes.isNotEmpty()) log.audit("the user sent a delete for ${deletes.size} marks to the phones they went to")
-        if (uids.any { mine[it]?.feed != null }) log.audit("the user removed ${uids.count { mine[it]?.feed != null }} marks from a feed")
+        val out = { uid: String -> mine[uid]?.let { it.feed != null && !it.heldFirst } == true }
+        if (uids.any(out)) log.audit("the user removed ${uids.count(out)} marks from a feed")
         for (uid in uids) {
             shown(uid)
-            if (mine[uid]?.feed == null) {
+            if (!out(uid)) {
                 mine.change { it.removed(uid, RemovedBy.ME) }
             } else {
                 mine.change { it.removing(uid, now) }

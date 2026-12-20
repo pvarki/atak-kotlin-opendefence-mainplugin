@@ -762,6 +762,9 @@
     </plurals>
     <string name="card_sending">↑ %1$s, lähetetään…</string>
     <string name="card_queued">↑ %1$s, lähtee, kun yhteys palaa</string>
+    <string name="card_update_sending">↑ %1$s, muutosta lähetetään…</string>
+    <string name="card_update_queued">↑ %1$s, muutos lähtee, kun yhteys palaa</string>
+    <string name="card_update_not_confirmed">! %1$s ei vahvistanut muutosta</string>
     <string name="card_not_confirmed">! %1$s ei vahvistanut</string>
     <string name="card_changed">siirretty vain tässä, syötteessä %1$s</string>
     <string name="card_confirmed">↑ %1$s ✓ %2$s</string>
@@ -846,7 +849,6 @@
     <string name="undo_last">viimeisin</string>
     <string name="undo_title">Kumoa %1$s</string>
     <string name="undo_feed_loses">↑ %1$s, poistuu kaikilta syötteen %1$s tilaajilta</string>
-    <string name="undo_queued">Se odotti yhteyttä, joten %1$s ei ehkä ole vielä saanut sitä.</string>
     <string name="undo_data_sync_asks">Data Sync kysyy vielä kerran.</string>
     <string name="undo_remove_from">Poista syötteestä %1$s</string>
     <plurals name="undo_roles_delete">
