@@ -35,8 +35,9 @@ data class Sighting(
     /** Its title on the map, raw. */
     val title: String? = null,
     /**
-     * This device sent this copy: its uid is in the [SentSet] and it did not come from the network. Never taken from
-     * `__odmain` `o`, a callsign or the link's parent uid, which any sender can set to hide an alert.
+     * This device made or sent this copy ([OwnSends.origin]): one of my marks, in the [SentSet], or a new item ATAK
+     * added naming this device its author. Never from `__odmain` `o`, a callsign, or the parent uid of a report the
+     * Inbox holds, of an import, or of what ATAK saved, which any sender can set to hide an alert.
      */
     val mine: Boolean = false,
 ) {

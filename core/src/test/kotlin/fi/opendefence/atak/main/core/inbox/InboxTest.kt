@@ -259,6 +259,38 @@ class InboxTest : InboxFixture() {
     }
 
     @Test
+    fun `a held report an authored copy updates still escalates, as its import does`() {
+        val own = OwnSends(SentSet(), MadeSet())
+        val close = enemy(north = 300.0)
+
+        fun copy(
+            s: Sighting,
+            imported: Boolean,
+        ) = observe(s.copy(mine = own.origin(s.uid, 0, imported, inbox.has(s.uid), authored = true) == Origin.MINE))
+        assertEquals(Change.RAISED, observe(enemy(north = 1_500.0)))
+        inbox.markRead(listOf("u1"))
+        assertEquals(Change.ESCALATED, copy(close, imported = false), "ATAK's refresh while it imports a sender's copy")
+        assertTrue(report().unread)
+        assertEquals(Level.CLOSE, inbox.alert("u1", Change.ESCALATED))
+        assertEquals(Change.IGNORED, copy(close, imported = true), "the import of the same copy")
+        assertTrue(report().unread)
+    }
+
+    @Test
+    fun `a removed report an authored copy brings back is not revived read`() {
+        val own = OwnSends(SentSet(), MadeSet())
+        observe(enemy(north = 300.0))
+        inbox.removeUnseen(emptySet(), now)
+        assertEquals(Standing.REMOVED, report().standing)
+        now += minute
+        val back = enemy(north = 600.0).copy(mine = own.origin("u1", 0, false, inbox.has("u1"), authored = true) == Origin.MINE)
+        assertFalse(back.mine)
+        assertEquals(Change.RAISED, observe(back))
+        assertEquals(Standing.LIVE, report().standing)
+        assertTrue(report().unread)
+    }
+
+    @Test
     fun `a report only I made is the picture's alone, read, until it goes or someone else's copy comes`() {
         assertEquals(Change.SILENT, observe(enemy("mine", mine = true)))
         assertEquals(Change.IGNORED, observe(enemy("mine", mine = true)), "the same again")

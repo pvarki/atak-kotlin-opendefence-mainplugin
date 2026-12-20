@@ -68,6 +68,38 @@ class SentSet(
     }
 }
 
+/**
+ * The uids of new items ATAK added here that name this device their author and no import followed: made here, each with
+ * the minute it was noted. Kept apart from [SentSet] and small: any sender can write that name, so a uid leaves it when
+ * a copy from the network of it comes ([OwnSends.imported]). Kept in a local preference as [format] writes it.
+ */
+class MadeSet(
+    cap: Int = MAX,
+) {
+    private val minutes = Minutes(cap)
+
+    val size: Int get() = minutes.size
+
+    operator fun contains(uid: String): Boolean = minutes[uid] != null
+
+    /** Notes [uid] as made here at [now], epoch milliseconds. */
+    fun add(
+        uid: String,
+        now: Long,
+    ) = minutes.put(uid, minute(now))
+
+    /** [uid] was no item made here after all. Whether it was noted. */
+    fun remove(uid: String): Boolean = (uid in this).also { minutes.remove(uid) }
+
+    fun format(): String = minutes.format()
+
+    companion object {
+        const val MAX = 64
+
+        fun parse(text: String?): Parsed<MadeSet> = MadeSet().let { Parsed(it, it.minutes.read(text)) }
+    }
+}
+
 private const val MINUTE_MS = 60_000L
 
 private fun minute(epochMs: Long): Long = Math.floorDiv(epochMs, MINUTE_MS)

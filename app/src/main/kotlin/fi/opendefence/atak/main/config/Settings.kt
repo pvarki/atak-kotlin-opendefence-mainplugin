@@ -188,6 +188,11 @@ internal class Settings(
 
     fun setInboxSent(text: String) = files.write(privateFile(SENT_FILE), text.toByteArray(Charsets.UTF_8))
 
+    /** The uids of new items made here, as `:core`'s MadeSet writes them, in ATAK's private files like the sent set. */
+    fun inboxMade(): String? = privateText(null, MADE_FILE, MADE_BYTES)
+
+    fun setInboxMade(text: String) = files.write(privateFile(MADE_FILE), text.toByteArray(Charsets.UTF_8))
+
     /**
      * My marks and where each went, as `:core`'s MyMarksText writes them; never sent anywhere. In ATAK's private files,
      * where a preference import cannot write: a planted list would aim a Remove at other phones. A missing file reads
@@ -198,16 +203,16 @@ internal class Settings(
     fun setMyMarks(text: String) = files.write(privateFile(MY_MARKS_FILE), text.toByteArray(Charsets.UTF_8))
 
     // The text of the private file [name], at most [max] bytes, or null when there is none or it cannot be read. A
-    // missing file reads as none, and the preference [key] that pre-1.0.0 test builds kept the text under is removed
-    // unread, so a preference import has nowhere to plant a list.
+    // missing file reads as none, and the preference [key] that pre-1.0.0 test builds kept the text under, if there is
+    // one, is removed unread, so a preference import has nowhere to plant a list.
     private fun privateText(
-        key: String,
+        key: String?,
         name: String,
         max: Int,
     ): String? {
         val file = privateFile(name)
         if (!file.isFile) {
-            if (string(key) != null) prefs.edit().remove(key).apply()
+            if (key != null && string(key) != null) prefs.edit().remove(key).apply()
             return null
         }
         return try {
@@ -289,6 +294,8 @@ internal class Settings(
         const val INBOX_SENT = "${LOCAL}inbox_sent" // legacy: removed unread, the text lives in [SENT_FILE]
         const val SENT_FILE = "inbox_sent.txt"
         const val SENT_BYTES = 64 * 1024 // SentSet reads 16 Ki characters at most
+        const val MADE_FILE = "inbox_made.txt"
+        const val MADE_BYTES = 64 * 1024 // MadeSet reads 16 Ki characters at most
         const val INBOX_ON_TOOLBAR = "${LOCAL}inbox_on_toolbar" // set only once the Inbox is on the toolbar
         const val MY_MARKS = "${LOCAL}my_marks" // legacy: removed unread, the text lives in [MY_MARKS_FILE]
         const val MY_MARKS_FILE = "my_marks.txt"

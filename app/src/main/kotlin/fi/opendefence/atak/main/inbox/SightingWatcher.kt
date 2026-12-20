@@ -27,6 +27,7 @@ import fi.opendefence.atak.main.core.inbox.Ground
 import fi.opendefence.atak.main.core.inbox.Inbox
 import fi.opendefence.atak.main.core.inbox.Incoming
 import fi.opendefence.atak.main.core.inbox.Level
+import fi.opendefence.atak.main.core.inbox.MadeSet
 import fi.opendefence.atak.main.core.inbox.MineNotice
 import fi.opendefence.atak.main.core.inbox.MyFeeds
 import fi.opendefence.atak.main.core.inbox.NotMarks
@@ -110,6 +111,7 @@ internal class SightingWatcher(
 
     private val read: ReadSet
     private val sent: SentSet
+    private val made: MadeSet
     private val own: OwnSends
     private var savedRead: String
 
@@ -167,13 +169,17 @@ internal class SightingWatcher(
         val readText = settings.inboxRead()
         val parsedRead = ReadSet.parse(readText)
         val parsedSent = SentSet.parse(settings.inboxSent())
-        if (parsedRead.skipped + parsedSent.skipped > 0) {
-            log.audit("inbox skipped ${parsedRead.skipped} read and ${parsedSent.skipped} sent lines it had kept")
+        val parsedMade = MadeSet.parse(settings.inboxMade())
+        if (parsedRead.skipped + parsedSent.skipped + parsedMade.skipped > 0) {
+            log.audit(
+                "inbox skipped ${parsedRead.skipped} read, ${parsedSent.skipped} sent and ${parsedMade.skipped} made lines it had kept",
+            )
         }
         read = parsedRead.value
         sent = parsedSent.value
+        made = parsedMade.value
         savedRead = readText.orEmpty()
-        own = OwnSends(sent, mine)
+        own = OwnSends(sent, made, mine)
         inbox = Inbox(read)
         ownPosts = OwnPosts(inbox)
     }
@@ -188,6 +194,7 @@ internal class SightingWatcher(
                 val catchUp = event.type == MapEvent.ITEM_IMPORTED && ImportFrom.isCatchUp(from, uid)
                 val imported = event.type == MapEvent.ITEM_IMPORTED && ImportFrom.isNetwork(from, uid)
                 val restored = event.type == MapEvent.ITEM_IMPORTED && ImportFrom.isRestore(from, uid)
+                val added = event.type == MapEvent.ITEM_ADDED || event.type == MapEvent.ITEM_REFRESH
                 // A flood of positions stops here, before anything is copied: only enemy candidates, items held, ATAK's
                 // put-back of a mark the seen log holds, what Data Sync fetched after offline time, and marks from the
                 // network not found to be a device's go on.
@@ -197,7 +204,7 @@ internal class SightingWatcher(
                 if (!Incoming.passes(item.type.orEmpty(), how, held, back, removed, catchUp, imported, uid in notMarks)) return
                 MapView.getMapView()?.post(
                     object : Runnable {
-                        override fun run() = if (removed) gone(uid) else seen(item, imported, catchUp, restored)
+                        override fun run() = if (removed) gone(uid) else seen(item, imported, catchUp, restored, added)
                     },
                 )
             }
@@ -208,6 +215,15 @@ internal class SightingWatcher(
             override fun run() {
                 update(fromMap = false)
                 MapView.getMapView()?.postDelayed(this, TICK_MS)
+            }
+        }
+
+    // Notes the new items made here that no import followed in time ([OwnSends.made]), so they stay mine after a restart.
+    private val madeHere =
+        object : Runnable {
+            override fun run() {
+                if (stopped || !own.made(SystemClock.elapsedRealtime(), System.currentTimeMillis())) return
+                settings.setInboxMade(made.format())
             }
         }
 
@@ -225,6 +241,7 @@ internal class SightingWatcher(
         MapView.getMapView()?.removeCallbacks(tick)
         val dispatcher = MapView.getMapView()?.mapEventDispatcher
         EVENTS.forEach { dispatcher?.removeMapEventListener(it, events) }
+        MapView.getMapView()?.removeCallbacks(madeHere)
         saveRead()
         val now = System.currentTimeMillis()
         connection.offlineFor(SystemClock.elapsedRealtime())?.let { feeds.seen.gap(now - it, now, GapKind.OFFLINE) }
@@ -276,8 +293,8 @@ internal class SightingWatcher(
         settings.setInboxSent(sent.format())
     }
 
-    /** Whether this device sent [uid], as the saved sent set says: with my marks, what makes a mark mine. */
-    fun sentHere(uid: String): Boolean = uid in sent
+    /** Whether this device sent or made [uid], as the saved sets say: with my marks, what makes a mark mine. */
+    fun sentHere(uid: String): Boolean = uid in sent || uid in made
 
     /** Marks [keys] read, tapped or long enough on screen, wherever they are listed, and saves the read set. */
     fun markRead(keys: Collection<String>) {
@@ -460,13 +477,15 @@ internal class SightingWatcher(
     }
 
     // A copy from an event: [imported] when ATAK took it in from the network, [catchUp] when Data Sync fetched it,
-    // [restored] when ATAK put back what it saved: a mark the seen log brings back is read now, as ATAK saved it. The
-    // bands take it first, so Received never alerts for a change a band alerted for.
+    // [restored] when ATAK put back what it saved, [added] when ATAK added or refreshed it, which it also does while it
+    // imports an item from the network: a mark the seen log brings back is read now, as ATAK saved it. The bands take it
+    // first, so Received never alerts for a change a band alerted for.
     private fun seen(
         item: MapItem,
         imported: Boolean,
         catchUp: Boolean,
         restored: Boolean,
+        added: Boolean,
     ) {
         val uid = item.uid ?: return
         if (stopped) return
@@ -476,26 +495,52 @@ internal class SightingWatcher(
             tags.caughtUp(uid, now) // in a feed, for its map label
             onCaughtUp?.invoke()
         }
-        band(uid, item, imported, catchUp, restored, now)
+        // An import of any kind: its add was the import's, never made here. One from the network ends a made-here note too.
+        if (!added && own.imported(uid, imported)) settings.setInboxMade(made.format())
+        band(uid, item, imported, catchUp, restored, added, now)
         if (imported && !mine(uid) && !sentHere(uid)) fromFeed(item, catchUp, now)
     }
 
     // A copy for the bands, as [seen] took it: an enemy candidate, or a report they hold. ATAK's put-back of a mark I
-    // sent, [restored], is mine as it is when the Inbox is built from the map: it may come after that build.
+    // sent, [restored], is mine as it is when the Inbox is built from the map: it may come after that build. A new item
+    // ATAK [added] that names this device its author is mine too, but never a report the Inbox holds, ATAK's put-back or
+    // the build: a sender writes that name on an import, whose add and refresh come before its import, and ATAK keeps
+    // it on what it saves. One no import followed is noted as made here ([madeHere]), so it stays mine after a restart.
     private fun band(
         uid: String,
         item: MapItem,
         imported: Boolean,
         catchUp: Boolean,
         restored: Boolean,
+        added: Boolean,
         now: Long,
     ) {
         // Not for the bands; a report of my own that turned still is, so the picture lets it go.
         if (!inbox.has(uid) && !inbox.owns(uid) && !Sighting.isCandidate(item.type.orEmpty())) return
-        val origin = own.origin(uid, SystemClock.elapsedRealtime(), imported, inbox.has(uid), fromMap = restored)
+        val authored = added && authored(item)
+        val origin =
+            own.origin(
+                uid,
+                SystemClock.elapsedRealtime(),
+                imported,
+                inbox.has(uid),
+                fromMap = restored,
+                authored = authored,
+                catchUp = catchUp,
+            )
+        if (authored && origin == Origin.MINE && own.added(uid, SystemClock.elapsedRealtime())) {
+            MapView.getMapView()?.postDelayed(madeHere, OwnSends.MADE_MS)
+        }
         if (origin == Origin.LOCAL) return
         val s = read(item, now, origin == Origin.MINE) ?: return
         if (after(mapOf(uid to inbox.observe(s, situation(now))), caughtUp = catchUp)) listener?.changed()
+    }
+
+    // Whether ATAK names this device as [item]'s author (its parent uid). Asked only of an add or a refresh, and trusted
+    // for a new item alone ([OwnSends.origin]): a sender can write it on an import, and ATAK keeps it on what it saves.
+    private fun authored(item: MapItem): Boolean {
+        val me = MapView.getDeviceUid()?.takeIf { it.isNotEmpty() } ?: return false
+        return item.getMetaString(MetaKeys.AUTHOR, null) == me
     }
 
     // A copy from the network of a mark someone else placed: a row of its feed once a notice names it, or one that came

@@ -116,4 +116,22 @@ class LedgerTest {
         assertEquals(1, parsed.value.size)
         assertEquals(1, parsed.skipped)
     }
+
+    @Test
+    fun `a made set reads back what it writes, holds few uids and lets one go`() {
+        val made = MadeSet()
+        made.add("odmain-1", now)
+        made.add("bad uid", now)
+        assertEquals("odmain-1|29000000", made.format())
+        val parsed = MadeSet.parse(made.format() + "\n|")
+        assertEquals(1, parsed.value.size)
+        assertEquals(1, parsed.skipped)
+        assertTrue(parsed.value.remove("odmain-1"))
+        assertFalse(parsed.value.remove("odmain-1"), "once")
+        assertFalse("odmain-1" in parsed.value)
+        val many = MadeSet()
+        (1..MadeSet.MAX + 1).forEach { many.add("m$it", it * minute) }
+        assertEquals(MadeSet.MAX, many.size)
+        assertFalse("m1" in many, "the oldest went")
+    }
 }
