@@ -14,6 +14,8 @@ internal class Units(
     private val settings: Settings,
     /** Whether draw mode, the pen, the firing-area editor or an ODMain sheet has the screen. */
     private val busy: () -> Boolean,
+    /** Says on screen that no units are published for this server yet: a pick then opens no picker. */
+    private val noUnits: () -> Unit,
     /** Opens the unit picker on an ORBAT, at a unit, under a title; tells the unit picked, or null when it closed without one. */
     private val picker: (Orbat, String?, String, (OrbatUnit?) -> Unit) -> Unit,
 ) {
@@ -27,11 +29,16 @@ internal class Units(
 
     /**
      * Opens the unit picker for [pick] and tells the outcome: BUSY at once, opening nothing, while ODMain has no screen
-     * or another pick is open; CANCEL when the picker closes without a unit, or when `under` names none. A pick with
+     * or another pick is open; CANCEL when the picker closes without a unit, or when `under` names none, and at once,
+     * opening nothing, while no units are published ([noUnits] says so): the built-in ORBAT is an example. A pick with
      * `mine` sets My unit as ODMain's own Unit setting does.
      */
     fun pick(pick: UnitApi.Pick) {
         if (busy() || open) return reply(pick, PickState.BUSY)
+        if (!settings.inUse().unitsPublished) {
+            noUnits()
+            return reply(pick, PickState.CANCEL)
+        }
         val orbat = settings.orbat()
         val under = pick.under
         val shown = if (under == null) orbat else UnitApi.under(orbat, under) ?: return reply(pick, PickState.CANCEL)

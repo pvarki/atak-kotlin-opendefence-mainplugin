@@ -301,7 +301,16 @@ internal class InboxSheet(
         val close = rows[Section.CLOSE].orEmpty().mapTo(HashSet()) { it.key }
         feedRows.received(list, arrived, watcher.inbox.listed(), close, now, orbat, ::tap, received::show)
         rows[Section.OLDER]?.let { older -> list.addView(fold(list, older, now, orbat), look.rowParams()) }
-        if (myUnit == null) list.addView(look.chip(context.getString(R.string.inbox_set_unit), { setUnit(orbat) }), look.rowParams())
+        // My unit comes only from a published ORBAT: before one, the Inbox says so instead of offering the built-in one.
+        if (myUnit == null) {
+            val unit =
+                if (settings.inUse().unitsPublished) {
+                    look.chip(context.getString(R.string.inbox_set_unit), { setUnit(orbat) })
+                } else {
+                    look.caption(context.getString(R.string.no_units_published))
+                }
+            list.addView(unit, look.rowParams())
+        }
         markAllShown(arrived)
     }
 

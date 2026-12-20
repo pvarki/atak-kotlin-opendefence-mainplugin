@@ -390,12 +390,19 @@ internal class ConfigMenu(
         section.addView(use, look.rowParams())
     }
 
-    // My unit, this device's own: the ORBAT picker, with No unit to clear it once one is picked.
+    // My unit, this device's own: the ORBAT picker, with No unit to clear it once one is picked. While no units are
+    // published the row only says so, under a unit picked from the built-in ORBAT before, which stays.
     private fun showUnit(row: LinearLayout) {
-        val orbat = settings.orbat()
-        val title = orbat.unit(settings.myUnitId())?.let(orbat::label) ?: context.getString(R.string.pick_your_unit)
+        val setup = settings.inUse()
+        val orbat = setup.orbat
+        val label = orbat.unit(settings.myUnitId())?.let(orbat::label)
         row.removeAllViews()
-        row.addView(look.glyphRow(UNIT, title, CHEVRON, { pickUnit(row) }))
+        if (!setup.unitsPublished) {
+            val none = context.getString(R.string.no_units_published)
+            row.addView(look.glyphRow(UNIT, label ?: none, null, null, subtitle = none.takeIf { label != null }))
+            return
+        }
+        row.addView(look.glyphRow(UNIT, label ?: context.getString(R.string.pick_your_unit), CHEVRON, { pickUnit(row) }))
     }
 
     private fun pickUnit(row: LinearLayout) {

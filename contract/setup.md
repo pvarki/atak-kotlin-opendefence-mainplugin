@@ -75,6 +75,9 @@ After the meta line come the sections, each a key on a line of its own and then 
 - Until it takes one, a phone uses the built-in setup: the built-in favourites and the built-in ORBAT, one Finnish
   rifle company (jääkärikomppania), `1K` with id `k`, and its platoons and squads, such as the rifle platoon `1J` with
   id `k-j1` (`core/src/main/kotlin/…/orbat/Orbat.kt`, `FINNISH_RIFLE_COMPANY`).
+- The built-in ORBAT is an example, never a user's unit. Until the phone takes a setup, My unit, a friendly mark's
+  Unit cell and a plugin's pick (`IN-ATAK.md`, Units) open no unit picker and say that no units are published for this
+  server yet. A My unit picked from it by an earlier ODMain stays until the phone takes a setup.
 
 ## Compatibility
 

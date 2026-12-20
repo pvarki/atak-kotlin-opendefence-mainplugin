@@ -398,8 +398,10 @@ takes only the reply to a call of its own, and holds what it learned for one `se
 ODMain opens its unit picker, the one the marker popup's Unit cell opens, and replies to `P.UNIT_PICK.result` with
 `v`, the same `id`, `state` (`picked`, `cancel` or `busy`) and, with `picked`, `unit`, `path`, `sidc` and `setup`. It
 replies `busy` at once, opening nothing, while draw mode, the pen, the firing-area editor or one of its own sheets is
-up, or while another pick is open. The picker shows the units only, not the marker popup's other rows, and a pick
-with `mine` changes My unit exactly as ODMain's own Unit setting does.
+up, or while another pick is open. While the setup in use is the built-in one (`builtin`), it replies `cancel` at
+once, opening nothing, and says on screen that no units are published for this server yet: the built-in ORBAT is an
+example (`setup.md`, What a phone does). The picker shows the units only, not the marker popup's other rows, and a
+pick with `mine` changes My unit exactly as ODMain's own Unit setting does.
 
 ### `P.UNITS_CHANGED`, ODMain to all
 

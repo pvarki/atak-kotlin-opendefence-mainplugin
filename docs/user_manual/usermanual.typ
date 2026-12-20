@@ -266,11 +266,12 @@
   #with-shots(
     [
       Pick your own unit once: tap *Set your unit to watch its area* in the Inbox, or *My unit* in the settings. Your
-      unit sets which area the Inbox watches and which feeds you should follow. *No unit* clears it.
+      unit sets which area the Inbox watches and which feeds you should follow. *No unit* clears it. Units come from
+      your admin's ORBAT: until your admin publishes a setup, there is none to pick.
 
       When a feed your unit should follow is not subscribed, the Inbox and OD Main's menu say so; tap that line to open
       *Feeds*, then subscribe in ATAK's Data Sync. If a feed needs an invite, ask your leader. OD Main never
-      subscribes for you. The built-in setup is a Finnish rifle company; your admin's ORBAT replaces it.
+      subscribes for you.
 
       When your admin publishes a new setup, a card on the map says so. If your unit is no longer in it, pick it again.
     ],
@@ -356,5 +357,6 @@
     [\<feed\> not confirmed], [The server has not confirmed the send. Check Data Sync, then tap *Try again*.],
     [You are not an admin on this server], [Only admins can publish a setup.],
     [Connect to the TAK server to publish], [Connect ATAK to the TAK server, then publish again.],
+    [No units are published for this server yet], [Ask your admin to publish a setup.],
   )
 ]

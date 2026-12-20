@@ -185,7 +185,7 @@ What ODMain does. The [Overview](00-overview.md#words-used-here) explains the wo
 - **Admin setup:** an admin sets up the operation in the admin section of ODMain's menu, which only admins see, and
   publishes it from their phone to TAK Server. Every phone fetches it shortly after start, when ODMain's menu opens,
   and when Markers opens if the last fetch is more than 15 minutes old. Until one is published, phones use the
-  built-in setup, with a Finnish rifle company as the ORBAT. It holds:
+  built-in setup, with a Finnish rifle company as an example ORBAT that no user takes as their unit. It holds:
   - the favourites for each side, up to 12 each;
   - the ORBAT, up to 500 units;
   - each unit's usual targets, the first its one-tap target in Send to… and the next its alternative;
@@ -193,9 +193,11 @@ What ODMain does. The [Overview](00-overview.md#words-used-here) explains the wo
   - the family plugins' settings, such as UAVOps's Drone quotas: each shows to an admin whose phone runs that plugin;
   - the time after which a contact is stale: the admin picks 6 or 12 hours, 1, 2 or 7 days, and a setup from a
     template may hold any value from an hour to 30 days.
-- **My unit:** each user picks their own unit in ODMain. When the phone takes a new setup, a card on the map says so
-  and names the user's unit in it, or who published it when someone else did before; when the new setup does not hold
-  the user's unit, the card asks them to pick it again.
+- **My unit:** each user picks their own unit in ODMain from the published ORBAT. Until one is published, My unit says
+  that no units are published for this server yet, and a unit picked from the built-in ORBAT by an earlier ODMain
+  stays. When the phone takes a new setup, a card on the map says so and names the user's unit in it, or who
+  published it when someone else did before; when the new setup does not hold the user's unit, the card asks them to
+  pick it again.
 - **Feeds to follow:** the admin lists, per unit, the feeds its users should follow. A unit follows the feeds listed
   for it, the feeds among its usual targets and the feeds listed for every unit above it. Each phone checks its
   unit's feeds and, when one is not subscribed, the Inbox and ODMain's menu say so. Their Feeds sheet opens Data

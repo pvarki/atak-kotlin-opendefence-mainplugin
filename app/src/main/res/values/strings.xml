@@ -12,6 +12,7 @@
     <string name="owner">Owner</string>
     <string name="owner_own">Callsign</string>
     <string name="pick_your_unit">Pick your unit</string>
+    <string name="no_units_published">No units are published for this server yet</string>
     <string name="affiliation_unknown">Unknown</string>
     <string name="affiliation_enemy">Enemy</string>
     <string name="affiliation_neutral">Neutral</string>

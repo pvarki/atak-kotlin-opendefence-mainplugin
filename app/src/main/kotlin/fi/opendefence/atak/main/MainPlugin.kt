@@ -2,8 +2,10 @@ package fi.opendefence.atak.main
 
 import android.content.Context
 import android.os.SystemClock
+import android.widget.Toast
 import com.atak.plugins.impl.PluginContextProvider
 import com.atakmap.android.cot.detail.CotDetailManager
+import com.atakmap.android.maps.MapView
 import com.atakmap.app.preferences.ToolsPreferenceFragment
 import fi.opendefence.atak.main.admin.AdminCheck
 import fi.opendefence.atak.main.admin.ConfigMenu
@@ -136,7 +138,13 @@ class MainPlugin(
         engine.start(settings)
         // What the family plugins ask about my ORBAT (contract/IN-ATAK.md, Units), and ODMain's unit picker for their picks.
         val units =
-            Units(settings, busy) { orbat, at, title, done ->
+            Units(
+                settings,
+                busy,
+                noUnits = {
+                    Toast.makeText(MapView.getMapView().context, context.getString(R.string.no_units_published), Toast.LENGTH_LONG).show()
+                },
+            ) { orbat, at, title, done ->
                 UnitPicker(context, engine.look).show(orbat, at, null, onTop = true, title = title, onCancel = { done(null) }) { done(it) }
             }
         val mine = Mine(settings, log, tags).also { it.start() }
