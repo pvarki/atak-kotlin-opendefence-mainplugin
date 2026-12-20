@@ -14,7 +14,7 @@ data class Latest(
     val line: String,
     /** The plugin's label. */
     val by: String,
-    /** When the answer was made, epoch milliseconds: what orders two answers in `acc`. */
+    /** When the answer was made, epoch milliseconds: what orders two answers in one state. */
     val at: Long,
 )
 
@@ -65,9 +65,9 @@ data class OwnRow(
 
 /**
  * The fire requests this device made, and how each is going (`contract/README.md`, The answer): the Inbox's Sent rows.
- * An answer counts only for a request made here, as a legal next state, or as a newer `acc`, which updates the line;
- * answers are not signed, so one proves nothing about who sent it. At most [MAX_ROWS] are held, the oldest dropped
- * first, and one is kept up to a day after its asking. Not thread-safe: use it on the map's thread.
+ * An answer counts only for a request made here, as a legal next state, or as a newer `rcv` or `acc`, which updates
+ * the line; answers are not signed, so one proves nothing about who sent it. At most [MAX_ROWS] are held, the oldest
+ * dropped first, and one is kept up to a day after its asking. Not thread-safe: use it on the map's thread.
  */
 class OwnRequests {
     private val held = LinkedHashMap<String, Own>()
@@ -101,7 +101,8 @@ class OwnRequests {
 
     /**
      * Applies [answer], made at [at], epoch milliseconds, and returns true; or returns false and changes nothing: not a
-     * request made here, not a legal next state ([RequestState.canMoveTo]), and not an `acc` newer than the latest `acc`.
+     * request made here, not a legal next state ([RequestState.canMoveTo]), and not an answer in the same state `rcv` or
+     * `acc` newer than the latest ([RequestState.canStepTo]).
      */
     fun apply(
         answer: Answer,
@@ -111,7 +112,7 @@ class OwnRequests {
         val latest = own.latest
         val moves =
             own.state.canMoveTo(answer.state) ||
-                (latest != null && own.state == answer.state && answer.state == RequestState.ACCEPTED && at > latest.at)
+                (latest != null && own.state == answer.state && own.state.canStepTo(answer.state) && at > latest.at)
         if (!moves) return false
         held[answer.requestId] = own.copy(latest = Latest(answer.state, answer.line, answer.by, at))
         return true

@@ -62,7 +62,7 @@ class OwnRequestsTest {
         own.add(request("c"), "Drones", "C", now)
         assertFalse(own.apply(answer("a", RequestState.DONE), now), "done before accepted")
         assertTrue(own.apply(answer("a", RequestState.RECEIVED), now))
-        assertFalse(own.apply(answer("a", RequestState.RECEIVED), now + 1), "rcv twice")
+        assertTrue(own.apply(answer("a", RequestState.RECEIVED), now + 1), "a newer rcv")
         assertTrue(own.apply(answer("a", RequestState.ACCEPTED), now + 2))
         assertFalse(own.apply(answer("a", RequestState.RECEIVED), now + 3), "back")
         assertFalse(own.apply(answer("a", RequestState.REJECTED), now + 3), "after accepted")
@@ -88,6 +88,20 @@ class OwnRequestsTest {
         assertFalse(own.apply(answer("a", RequestState.RECEIVED, line = "Late"), now + 30), "a lower state is no step")
         assertTrue(own.apply(answer("a", RequestState.DONE, line = "Landed"), now + 40))
         assertEquals(RequestState.DONE, own["a"]?.state)
+    }
+
+    @Test
+    fun `a newer rcv updates the line, an older or equal one is dropped`() {
+        own.add(request("a"), "Drones", "A", now)
+        assertTrue(own.apply(answer("a", RequestState.RECEIVED, line = "Assigned 1J"), now + 10))
+        assertTrue(own.apply(answer("a", RequestState.RECEIVED, line = "Assigned 2J"), now + 20))
+        assertEquals("Assigned 2J", own["a"]?.latest?.line)
+        assertFalse(own.apply(answer("a", RequestState.RECEIVED, line = "Stale news"), now + 15), "older")
+        assertFalse(own.apply(answer("a", RequestState.RECEIVED, line = "Same time"), now + 20), "equal")
+        assertEquals("Assigned 2J", own["a"]?.latest?.line)
+        assertTrue(own.apply(answer("a", RequestState.ACCEPTED, line = "Tasked"), now + 30))
+        assertEquals(RequestState.ACCEPTED, own["a"]?.state)
+        assertFalse(own.apply(answer("a", RequestState.RECEIVED, line = "Late"), now + 40), "a lower state is no step")
     }
 
     @Test

@@ -41,10 +41,10 @@ enum class RequestState(
         }
 
     /**
-     * Whether an answer in [next] may follow one in this state: [canMoveTo], or one more step within ACCEPTED, which
-     * updates the line (`contract/README.md`).
+     * Whether an answer in [next] may follow one in this state: [canMoveTo], or one more answer in the same state `rcv`
+     * or `acc`, which updates the line (`contract/README.md`): a request given to another team is received again.
      */
-    fun canStepTo(next: RequestState): Boolean = canMoveTo(next) || (this == ACCEPTED && next == ACCEPTED)
+    fun canStepTo(next: RequestState): Boolean = canMoveTo(next) || (next == this && (this == RECEIVED || this == ACCEPTED))
 }
 
 /**

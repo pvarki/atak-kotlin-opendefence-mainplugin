@@ -440,7 +440,7 @@ on the fires feed and the asker's Inbox row) and fills none of it with its own c
 | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | value   | a plugin's word for an option, `[a-z0-9-]{1,16}`                                                                                                                                                                                                                 |
 | options | 1 to 16 options, comma-separated, each `value:label`, the label a text of 1 to 16 characters with no `,` or `:`; a `*` before one value makes it the one chosen first, else the first is; a lone `*` as the first element (`*,a:A,b:B`) leaves none chosen first |
-| state   | `rcv` (received), `acc` (accepted, and every step after it), `rej` (declined), `don` (done)                                                                                                                                                                      |
+| state   | `rcv` (received, and each time it is given to another team before an answer), `acc` (accepted, and every step after it), `rej` (declined), `don` (done)                                                                                                          |
 | line    | a text of 1 to 48 characters: the plugin's own words                                                                                                                                                                                                             |
 
 ### Asking
@@ -505,8 +505,8 @@ request still open. A provider acts only on a FIRES_REQUEST with its own `provid
 `v`, `provider`, `nonce`, `id` (the request's id), `s` (a state) and `line`. ODMain answers the request on the
 fires feed (`README.md`, the answer), once a TAK server is connected, and, when this device asked, shows it at once. A
 provider sends a status when its users move the request on, never more than one a second for one request, and only as
-a legal next state: `rcv`, then `acc` or `rej`, then from `acc` more `acc` steps and at last `don`; `rej` and `don`
-end it.
+a legal next state: `rcv`, then more `rcv` steps, then `acc` or `rej`, then from `acc` more `acc` steps and at last
+`don`; `rej` and `don` end it. An older ODMain drops a second `rcv`.
 
 ### `P.FIRES_ANSWER`, ODMain to the provider asked
 

@@ -260,7 +260,7 @@ class FiresRegistryTest {
         val steps =
             listOf(
                 RequestState.RECEIVED to Verdict.TAKEN,
-                RequestState.RECEIVED to Verdict.ILLEGAL,
+                RequestState.RECEIVED to Verdict.TAKEN,
                 RequestState.DONE to Verdict.ILLEGAL,
                 RequestState.ACCEPTED to Verdict.TAKEN,
                 RequestState.ACCEPTED to Verdict.TAKEN,

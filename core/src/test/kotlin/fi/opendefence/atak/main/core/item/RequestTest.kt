@@ -343,4 +343,22 @@ class RequestTest {
             )
         assertEquals(expected, allowed)
     }
+
+    @Test
+    fun `a later answer in rcv or acc may repeat its state, no other may`() {
+        val steps =
+            RequestState.entries
+                .flatMap { from -> RequestState.entries.filter(from::canStepTo).map { from to it } }
+                .toSet()
+        val moves =
+            RequestState.entries.flatMap { from -> RequestState.entries.filter(from::canMoveTo).map { from to it } }.toSet()
+        assertEquals(
+            setOf(
+                RequestState.RECEIVED to RequestState.RECEIVED,
+                RequestState.ACCEPTED to RequestState.ACCEPTED,
+            ),
+            steps - moves,
+        )
+        assertTrue(moves.all { it in steps })
+    }
 }
