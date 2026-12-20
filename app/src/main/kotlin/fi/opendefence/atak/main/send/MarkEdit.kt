@@ -1,6 +1,7 @@
 package fi.opendefence.atak.main.send
 
 import android.content.Context
+import com.atakmap.android.cot.CotMapComponent
 import com.atakmap.android.maps.PointMapItem
 import com.atakmap.coremap.maps.coords.GeoPoint
 import fi.opendefence.atak.main.R
@@ -10,6 +11,7 @@ import fi.opendefence.atak.main.core.item.MetaKeys
 import fi.opendefence.atak.main.core.item.splitStamp
 import fi.opendefence.atak.main.core.send.Access
 import fi.opendefence.atak.main.core.send.MarkKind
+import fi.opendefence.atak.main.core.send.SendState
 import fi.opendefence.atak.main.core.symbol.Status
 import fi.opendefence.atak.main.marker.Editing
 import fi.opendefence.atak.main.marker.LockSheet
@@ -61,8 +63,12 @@ internal class MarkEdit(
                 ?.joinToString(", ")
                 ?.takeIf { feed == null }
         val caption =
-            feed?.takeIf { my.canUpdate }?.let { context.getString(R.string.edit_updates, it.name) }
-                ?: roles?.let { context.getString(R.string.edit_resends, it) }
+            when {
+                feed == null -> roles?.let { context.getString(R.string.edit_resends, it) }
+                my.state is SendState.Queued || (my.canUpdate && !connected()) -> context.getString(R.string.edit_held, feed.name)
+                my.canUpdate -> context.getString(R.string.edit_updates, feed.name)
+                else -> null
+            }
         val editing =
             Editing(
                 uid = uid,
@@ -77,6 +83,9 @@ internal class MarkEdit(
             )
         tool.edit(editing, copy)
     }
+
+    // Whether a TAK server is connected, as Sends.connected asks.
+    private fun connected(): Boolean = CotMapComponent.getInstance()?.isServerConnected == true
 
     // The feed of my mark [uid] that Data Sync no longer lists as writable, read now; null while I may change it.
     private fun locked(uid: String): String? {

@@ -82,7 +82,7 @@ class MyMarksTest {
     }
 
     @Test
-    fun `no notice in time is not confirmed, offline it is queued, and Try again sends once more`() {
+    fun `no notice in time is not confirmed, offline it is held, and Try again sends once more`() {
         place()
         marks.sending("odmain-1", obs, t0)
         assertEquals(emptyList(), marks.tick(t0 + MyMarks.TIMEOUT_MS - 1, online = true))
@@ -90,17 +90,47 @@ class MyMarksTest {
         assertEquals(SendState.NotConfirmed(obs), state())
         assertFalse(marks.sending("odmain-1", recon, t0), "it may be in OBS")
         assertTrue(marks.sending("odmain-1", obs, t0 + 1), "Try again")
-        marks.tick(t0 + 2, online = false)
+        assertEquals(listOf("odmain-1"), marks.tick(t0 + 2, online = false))
         assertEquals(SendState.Queued(obs), state())
         assertEquals(emptyList(), marks.tick(t0 + 3, online = false))
-        marks.tick(t0 + 4, online = true)
-        assertEquals(SendState.Queued(obs, t0 + 4), state(), "connected again")
-        marks.tick(t0 + 5, online = false)
-        assertEquals(SendState.Queued(obs), state(), "the connected time starts over")
-        marks.tick(t0 + 6, online = true)
-        assertEquals(emptyList(), marks.tick(t0 + 6 + MyMark.QUEUED_MS - 1, online = true))
-        marks.tick(t0 + 6 + MyMark.QUEUED_MS, online = true)
-        assertEquals(SendState.NotConfirmed(obs), state())
+        assertEquals(emptyList(), marks.tick(t0 + 4, online = true), "a held mark waits for the flush, not for a clock")
+        assertEquals(emptyList(), marks.tick(t0 + 5, online = false))
+        assertEquals(emptyList(), marks.tick(t0 + 10 * 60_000L, online = true))
+        assertEquals(SendState.Queued(obs), state())
+    }
+
+    @Test
+    fun `a send made offline is held, and goes again from held`() {
+        place()
+        assertTrue(marks.sending("odmain-1", obs, t0, online = false))
+        assertEquals(SendState.Queued(obs), state())
+        assertTrue(marks.sending("odmain-1", obs, t0 + 1, online = true))
+        assertEquals(SendState.Sending(obs, t0 + 1), state())
+        marks.tick(t0 + 2, online = false)
+        assertEquals(SendState.Queued(obs), state())
+        assertFalse(marks.sending("odmain-1", recon, t0 + 3, online = true), "a held mark goes to its own feed only")
+        assertEquals(SendState.Queued(obs), state())
+    }
+
+    @Test
+    fun `the held marks come by feed, and one whose feed went is not confirmed`() {
+        place("odmain-1")
+        place("odmain-2")
+        place("odmain-3")
+        place("odmain-4")
+        marks.sending("odmain-1", obs, t0, online = false)
+        marks.sending("odmain-2", recon, t0, online = false)
+        marks.sending("odmain-3", obs, t0, online = false)
+        assertEquals(
+            mapOf(obs to listOf("odmain-1", "odmain-3"), recon to listOf("odmain-2")),
+            marks.queued().mapValues { (_, held) -> held.map { it.uid } },
+        )
+        assertTrue(marks.unheld("odmain-1"))
+        assertEquals(SendState.NotConfirmed(obs), state("odmain-1"))
+        assertFalse(marks.unheld("odmain-1"), "no longer held")
+        assertFalse(marks.unheld("odmain-4"), "only here")
+        assertFalse(marks.unheld("nobody"))
+        assertEquals(listOf("odmain-3"), marks.queued().getValue(obs).map { it.uid })
     }
 
     @Test

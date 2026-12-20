@@ -17,7 +17,6 @@ class MyMarksTextTest {
             SendState.Sending(obs, t0),
             SendState.Sending(obs, t0, batch = true),
             SendState.Queued(obs),
-            SendState.Queued(obs, t0 + 1),
             SendState.InFeed(obs, t0),
             SendState.InFeed(obs, null),
             SendState.NotConfirmed(obs),
@@ -130,6 +129,17 @@ class MyMarksTextTest {
         assertEquals(0, MyMarksText.parse("\n$good\n").skipped, "blank lines")
         assertEquals(0, MyMarksText.parse(null).skipped)
         assertEquals(1, MyMarksText.parse("x".repeat(MyMarksText.MAX_TEXT + 1)).skipped, "too long: refused whole")
+    }
+
+    @Test
+    fun `an older held line with a time reads as held`() {
+        val contact = 6 to obs.contactUid
+        val name = 7 to "OBS"
+        val older = MyMarksText.parse(line(5 to "Q", contact, name, 9 to "$t0"))
+        assertEquals(0, older.skipped)
+        assertEquals(SendState.Queued(obs), older.value["odmain-1"]!!.state)
+        assertEquals(line(5 to "Q", contact, name), MyMarksText.format(older.value), "the time is dropped")
+        assertEquals(1, MyMarksText.parse(line(5 to "Q", contact, name, 8 to "$t0")).skipped, "a first time is no held line")
     }
 
     @Test

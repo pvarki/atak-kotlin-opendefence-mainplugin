@@ -12,7 +12,7 @@ import fi.opendefence.atak.main.core.symbol.Identity
  *
  * A line: `uid|set|kind|identity|placed|state|contact|feed|t1|t2|x|roles|phones|rolesAt|previous`, where the
  * state's own fields are the feed's contact uid and name, up to two times, and `x`: who removed it, the provider, or
- * `b` for a send of many marks at once.
+ * `b` for a send of many marks at once. A held mark (`Q`) keeps no times: a time an older build wrote is read and dropped.
  */
 object MyMarksText {
     /** The longest text kept: the most valuable marks that fit, as [MyMarks] would keep them. */
@@ -53,7 +53,6 @@ object MyMarksText {
         val times =
             when (s) {
                 is SendState.Sending -> listOf(s.at, null)
-                is SendState.Queued -> listOf(null, s.connectedAt)
                 is SendState.InFeed -> listOf(s.confirmedAt, null)
                 is SendState.Removing -> listOf(s.at, null)
                 else -> listOf(null, null)
@@ -168,11 +167,18 @@ object MyMarksText {
         val second = if (t2.isEmpty()) null else time(t2) ?: return null
         return when (token) {
             "S" -> SendState.Sending(feed, at ?: return null, batch).takeIf { second == null }
-            "Q" -> SendState.Queued(feed, second).takeIf { t1.isEmpty() }
+
+            // t2: when an older build saw a server again, read and dropped
+            "Q" -> SendState.Queued(feed).takeIf { t1.isEmpty() }
+
             "F" -> if (t1.isEmpty()) SendState.InFeed(feed, null).takeIf { second == null } else at?.let { SendState.InFeed(feed, it) }
+
             "N" -> SendState.NotConfirmed(feed).takeIf { t1.isEmpty() && second == null }
+
             "C" -> SendState.Changed(feed).takeIf { t1.isEmpty() && second == null }
+
             "R" -> SendState.Removing(feed, at ?: return null).takeIf { second == null }
+
             else -> null
         }
     }

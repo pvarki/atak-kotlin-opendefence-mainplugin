@@ -339,6 +339,7 @@
     stroke: none,
     table.header([*Message*], [*What to do*]),
     [NOT SENT], [The mark is only on this device. Tap *Send to…* on its card.],
+    [↑ \<feed\>, goes when connected], [No TAK server is connected. The mark goes to the feed once one is.],
     [Not an MGRS coordinate], [Check the grid reference you typed.],
     [An area needs three corners, not in a row.], [Draw the area again with at least three corners.],
     [No elevation data here: set the limits. The area gets no fill.], [Drag *L* and *R* by hand; the firing area is

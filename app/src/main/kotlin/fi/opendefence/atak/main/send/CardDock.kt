@@ -91,6 +91,9 @@ internal class CardDock(
     /** Sends marks not confirmed to their feed again, how many went; without it there is no Try again. */
     var retry: ((List<String>) -> Int)? = null
 
+    /** Sends the marks held while offline, once a TAK server is connected; called each second. */
+    var flush: (() -> Unit)? = null
+
     private val tick =
         object : Runnable {
             override fun run() {
@@ -169,6 +172,7 @@ internal class CardDock(
             radial = null
             busyChanged()
         }
+        flush?.invoke()
         mine.change { it.tick(System.currentTimeMillis(), online()).isNotEmpty() }
         asked.retainAll { mine[it]?.state is SendState.Removing }
         if (asked.isNotEmpty() && !settings.dataSyncAsksToRemove()) {

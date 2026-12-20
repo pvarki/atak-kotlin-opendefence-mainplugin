@@ -147,7 +147,7 @@ class MarkCard {
             if (s is SendState.Removed) return listOfNotNull(ChipState(Chip.PUT_BACK).takeIf { putBack && s.by == RemovedBy.ME })
             if (s is SendState.Removing) return listOfNotNull(ChipState(Chip.PUT_BACK).takeIf { overdue })
             val locked = access != Access.OPEN
-            val moving = s is SendState.Sending || s is SendState.Queued
+            val moving = s is SendState.Sending
             val last = if (s is SendState.NotConfirmed) ChipState(Chip.TRY_AGAIN) else usual?.let { ChipState(Chip.USUAL, it.mute != null) }
             return listOfNotNull(ChipState(Chip.UNDO, locked), ChipState(Chip.EDIT, locked || moving), ChipState(Chip.SEND_TO), last)
         }

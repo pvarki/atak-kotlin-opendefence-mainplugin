@@ -62,7 +62,8 @@ What ODMain does. The [Overview](00-overview.md#words-used-here) explains the wo
 - **Lines and areas:** drawn with one finger, or corner by corner. A contact's positions, obstacles and movement are
   drawn too, in its side's colour.
 - **After placing:** a card with Undo, Edit and Send to…, then one tap to the unit's usual target or, where the admin
-  set none, to where this side's last mark went. A mark you have not sent says NOT SENT in yellow.
+  set none, to where this side's last mark went. A mark you have not sent says NOT SENT in yellow. Sent while no TAK
+  server is connected, a mark waits on this phone and goes once one is.
 - **Map labels:** a second line under each point and plain area ODMain draws: its age, Stale, where it stands (NOT
   SENT, Sent to a role, `Feed:` and the feed's name, the family plugin it was handed on to, or Local for someone
   else's mark not known to be in a feed) and who made it. A line, a route or an APP-6D area has no such line: only the

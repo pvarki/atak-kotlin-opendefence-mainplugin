@@ -167,6 +167,7 @@ class MainPlugin(
         cards.usual = sends::usual
         cards.sendUsual = { uids, row -> sends.send(uids, row, Via.FAVOURITE) }
         cards.retry = sends::retry
+        cards.flush = sends::flush
         // The fire requests this device made, and the fires plugins that take them (contract/IN-ATAK.md, Fires).
         val fires = Fires(FiresRegistry({ SystemClock.elapsedRealtime() }, nonce), asks, engine, handoffs.refusals, log, handoffs::finnish)
         this.fires = fires

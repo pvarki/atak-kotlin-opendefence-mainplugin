@@ -68,17 +68,25 @@ class MyMarks(
     }
 
     /**
-     * Send to… handed [uid] to Data Sync for [feed] at [at], in one send of [together] marks, or Edit re-publishes it
-     * there; false when it may not go.
+     * Send to… or Edit sends [uid] to [feed] at [at], in one send of [together] marks: handed to Data Sync when [online],
+     * else held here until a TAK server is connected. A mark held for [feed] may go again. False when it may not go.
      */
     fun sending(
         uid: String,
         feed: Feed,
         at: Long,
         together: Int = 1,
+        online: Boolean = true,
     ): Boolean =
         move(uid) {
-            if (it.canSendTo(feed) || (it.canUpdate && it.feed == feed)) SendState.Sending(feed, at, together > PACKAGE_ITEMS) else null
+            val again = it.state is SendState.Queued && it.feed == feed
+            if (!it.canSendTo(feed) && !(it.canUpdate && it.feed == feed) && !again) {
+                null
+            } else if (online) {
+                SendState.Sending(feed, at, together > PACKAGE_ITEMS)
+            } else {
+                SendState.Queued(feed)
+            }
         }
 
     /**
@@ -154,10 +162,19 @@ class MyMarks(
         return true
     }
 
+    /** The marks held until a TAK server is connected, by feed, each feed's oldest placed first. */
+    fun queued(): Map<Feed, List<MyMark>> =
+        marks.values
+            .mapNotNull { m -> (m.state as? SendState.Queued)?.let { it.feed to m } }
+            .groupBy({ it.first }, { it.second })
+
+    /** The feed [uid] was held for no longer takes it: not confirmed, for Try again to say so. False unless it is held. */
+    fun unheld(uid: String): Boolean = move(uid) { m -> (m.state as? SendState.Queued)?.let { SendState.NotConfirmed(it.feed) } }
+
     /**
-     * The timeouts at [now], with a TAK server [online] or not: a send with no notice in [timeoutMs] is not confirmed;
-     * offline it is queued, and connected [MyMark.QUEUED_MS] without a notice it is not confirmed. A clock set back
-     * times out at once. The uids whose state changed.
+     * The timeouts at [now], with a TAK server [online] or not: a send with no notice in [timeoutMs] is not confirmed,
+     * and one under way when the server went is held again. A clock set back times out at once. The uids whose state
+     * changed.
      */
     fun tick(
         now: Long,
@@ -171,15 +188,6 @@ class MyMarks(
                         when {
                             !online -> SendState.Queued(s.feed)
                             now - s.at !in 0 until timeoutMs(mark) -> SendState.NotConfirmed(s.feed)
-                            else -> null
-                        }
-                    }
-
-                    is SendState.Queued -> {
-                        when {
-                            !online -> s.copy(connectedAt = null).takeIf { s.connectedAt != null }
-                            s.connectedAt == null -> s.copy(connectedAt = now)
-                            now - s.connectedAt !in 0 until MyMark.QUEUED_MS -> SendState.NotConfirmed(s.feed)
                             else -> null
                         }
                     }
@@ -206,7 +214,7 @@ class MyMarks(
     /**
      * TAK's change notice says this device added [uid] to the feed [name] on the server [connect] at [at]: confirmed.
      * A mark sent with ATAK's own Send moves into [contact], the Data Sync contact for that feed, when known. A hint:
-     * it only ever confirms.
+     * it only ever confirms, and never a mark held for a server, which goes at the flush whatever a notice says.
      */
     fun confirmAdded(
         uid: String,
@@ -218,7 +226,11 @@ class MyMarks(
         move(uid) {
             // A mark not yet in a feed takes the contact; one in a feed only ever confirms that feed.
             val feed = it.feed ?: contact?.takeIf { _ -> it.canSendTo(contact) }
-            if (it.state is SendState.Removing || feed == null || !feed.matches(connect, name)) null else SendState.InFeed(feed, at)
+            if (it.state is SendState.Removing || it.state is SendState.Queued || feed == null || !feed.matches(connect, name)) {
+                null
+            } else {
+                SendState.InFeed(feed, at)
+            }
         }
 
     /** TAK's change notice says [uid] left the feed [name] on [connect]: a removal I asked for is done. */

@@ -39,10 +39,9 @@ sealed interface SendState {
         val batch: Boolean = false,
     ) : SendState
 
-    /** Queued by Data Sync while no TAK server is connected; connected again since [connectedAt]. */
+    /** Held on this phone while no TAK server is connected: ODMain sends it to [feed] once one is ([MyMarks.sending]). */
     data class Queued(
         val feed: Feed,
-        val connectedAt: Long? = null,
     ) : SendState
 
     /** In [feed], as TAK's change notice confirmed at [confirmedAt]; null when no notice confirmed it. */
@@ -160,7 +159,7 @@ data class MyMark(
     /** Whether HAND TO may hand it on: a hand-off sends nothing under its uid, so whenever it is still on the map. */
     val canHandOff: Boolean get() = state !is SendState.Removed && state !is SendState.Removing
 
-    /** Whether Edit may re-publish it to its feed: while it is there or may be. */
+    /** Whether Edit may send its change to its feed: while it is there or may be. */
     val canUpdate: Boolean
         get() = state is SendState.InFeed || state is SendState.NotConfirmed || state is SendState.Changed
 
@@ -202,9 +201,4 @@ data class MyMark(
                 else -> LabelStatus.NotSent
             }
         }
-
-    companion object {
-        /** Connected this long without a notice, a queued send is not confirmed. */
-        const val QUEUED_MS = 10 * 60_000L
-    }
 }
