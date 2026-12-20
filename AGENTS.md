@@ -45,7 +45,7 @@ small.
 - TPP preflight: pull requests from this repository's own branches (not forks, not Dependabot) replay TPP's build
   (`tpp_preflight.yml`; MAINTAINING.md, TPP preflight). Anyone who can push a branch here can read the ATAK SDK through
   it: write access is only for people who may hold it.
-- Shared CI: `signed_build.yml` and `vulnerabilities.yml` only call python-atak-tpp-preflight's reusable workflows,
+- Shared CI: `signed_build.yml` and `vulnerabilities.yml` only call python-tpp-preflight's reusable workflows,
   pinned by full sha. Change what they do there (that repository's `docs/ci.md`).
 
 - Agent sandbox: add `--gradle-user-home .gradle-home --no-daemon` to Gradle runs.
