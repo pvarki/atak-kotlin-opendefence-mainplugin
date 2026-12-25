@@ -502,7 +502,7 @@ internal class ConfigMenu(
         if (files.isEmpty()) body.addView(look.caption(context.getString(R.string.menu_no_templates)))
         val date = DateFormat.getDateInstance(DateFormat.SHORT, wordsLocale(context))
         files.forEach { file ->
-            val made = "${date.format(Date(file.lastModified()))} ${clock(file.lastModified())}"
+            val made = "${date.format(Date(file.lastModified()))} ${clock(context, file.lastModified())}"
             body.addView(look.cell(made, file.name, { confirmImport(file) }), look.rowParams())
         }
     }

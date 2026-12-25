@@ -142,7 +142,7 @@ internal class FeedRows(
         start = heading
         list.addView(heading, look.rowParams())
         if (rows.isEmpty()) {
-            list.addView(look.caption(context.getString(R.string.received_nothing, clock(watcher.since))), look.rowParams())
+            list.addView(look.caption(context.getString(R.string.received_nothing, clock(context, watcher.since))), look.rowParams())
             return
         }
         val lines = Received.lines(rows.filter { it.item?.caughtUp != true }, close, listed)
@@ -198,7 +198,7 @@ internal class FeedRows(
                 ?.name
                 .orEmpty()
         item.title.text = context.resources.getQuantityString(R.plurals.received_burst, rows.size, sender, rows.size)
-        val span = listOf(clock(rows.last().since), clock(first.since)).distinct().joinToString("–")
+        val span = listOf(clock(context, rows.last().since), clock(context, first.since)).distinct().joinToString("–")
         var held = rows // each row as Received last held it: one that left keeps that
         light {
             held = held.map { latest?.get(it.key) ?: it }

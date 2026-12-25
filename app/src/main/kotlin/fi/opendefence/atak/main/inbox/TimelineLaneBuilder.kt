@@ -57,7 +57,7 @@ internal interface LaneWords {
         count: Int,
     ): String
 
-    /** What became of an item and when: 'Changed ×3, today 1449'. */
+    /** What became of an item and when: 'Changed ×3, today 14:49'. */
     fun changed(
         what: String,
         at: Long,

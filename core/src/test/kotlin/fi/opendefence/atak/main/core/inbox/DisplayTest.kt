@@ -10,6 +10,15 @@ class DisplayTest {
     private val fi = Locale.forLanguageTag("fi-FI")
 
     @Test
+    fun `a time of day has its language's separator and never reads as a year`() {
+        assertEquals("18.42", Display.clock(18, 42, finnish = true))
+        assertEquals("18:42", Display.clock(18, 42, finnish = false))
+        assertEquals("00.05", Display.clock(0, 5, finnish = true))
+        assertEquals("09:07", Display.clock(9, 7, finnish = false))
+        assertEquals("23:59", Display.clock(23, 59, finnish = false))
+    }
+
+    @Test
     fun `the title is the name without its stamp, with the count`() {
         assertEquals("Panssari ×2", Display.title("161605OCT26-Panssari", "Tank", 2))
         assertEquals("Panssari", Display.title("Panssari", "Tank", 1))

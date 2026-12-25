@@ -75,6 +75,17 @@ object Display {
         }
     }
 
+    /**
+     * A time of day, [hour] 0 to 23 and [minute] 0 to 59, as ODMain's words write it: 24-hour with a separator, `18.42`
+     * in Finnish and `18:42` in English, so that it never reads as a year in a sentence ("since 18:42", not "since
+     * 1842"). Date-time groups (`DDHHMMMONYY`) are not this: they keep their four digits.
+     */
+    fun clock(
+        hour: Int,
+        minute: Int,
+        finnish: Boolean,
+    ): String = String.format(Locale.ROOT, if (finnish) "%02d.%02d" else "%02d:%02d", hour, minute)
+
     /** The arrow's angle on screen, degrees clockwise from up: the [bearing] less the map's [rotation], heading-up too. */
     fun arrow(
         bearing: Int,

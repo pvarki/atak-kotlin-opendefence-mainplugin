@@ -261,7 +261,7 @@ internal class InboxText(
         now: Long,
     ): String = told(context, ageOf(time, now))
 
-    /** When [time] was, as an Inbox item states it: `1405` on [now]'s local day, else with its date, `30.10. 1405`. */
+    /** When [time] was, as an Inbox item states it: `14:05` on [now]'s local day, else with its date, `30.10. 14:05`. */
     fun at(
         time: Long,
         now: Long,
@@ -269,9 +269,15 @@ internal class InboxText(
         val then = Calendar.getInstance().apply { timeInMillis = time }
         val today = Calendar.getInstance().apply { timeInMillis = now }
         if (then.get(Calendar.YEAR) == today.get(Calendar.YEAR) && then.get(Calendar.DAY_OF_YEAR) == today.get(Calendar.DAY_OF_YEAR)) {
-            return clock(time)
+            return clock(context, time)
         }
-        return String.format(Locale.ROOT, "%02d.%02d. %s", then.get(Calendar.DAY_OF_MONTH), then.get(Calendar.MONTH) + 1, clock(time))
+        return String.format(
+            Locale.ROOT,
+            "%02d.%02d. %s",
+            then.get(Calendar.DAY_OF_MONTH),
+            then.get(Calendar.MONTH) + 1,
+            clock(context, time),
+        )
     }
 
     /**
@@ -339,7 +345,7 @@ internal class InboxText(
             Author.How.NONE -> null
         }
 
-    /** When a removed report or row went from the map, at [goneAt]: `removed 1405`. */
+    /** When a removed report or row went from the map, at [goneAt]: `removed 14:05`. */
     fun removed(
         goneAt: Long?,
         now: Long,
@@ -356,7 +362,7 @@ internal class InboxText(
 
     /**
      * A post's caption: its source's line, where it stands and when. ODMain's own Fires row that has a line says only
-     * the line (`Launched 1412`, `Lapsed`), never its state word besides; a family plugin's post with a line
+     * the line (`Launched 14:12`, `Lapsed`), never its state word besides; a family plugin's post with a line
      * still shows its state.
      */
     fun caption(
@@ -464,7 +470,7 @@ internal class InboxText(
     /** When [r]'s item was observed, as its card and tile state it: its copy's time, else its history's newest change. A row states [ReceivedRow.since]. */
     fun observed(r: ReceivedRow): Long = r.item?.sighting?.time ?: r.since
 
-    /** A removed row of [r]'s source, gone at [goneAt]: 'removed from RECON, 1405', else when, as [removed] says. */
+    /** A removed row of [r]'s source, gone at [goneAt]: 'removed from RECON, 14:05', else when, as [removed] says. */
     fun removed(
         r: ReceivedRow,
         goneAt: Long?,

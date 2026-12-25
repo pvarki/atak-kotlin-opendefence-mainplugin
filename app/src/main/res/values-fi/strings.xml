@@ -610,7 +610,7 @@
     <string name="timeline_capped">Vanhempia muutoksia ei näytetä</string>
     <string name="timeline_capped_short">Vanhemmat eivät näy</string>
     <string name="timeline_capped_why">Syötteessä oli enemmän muutoksia kuin ODMain lukee kerralla.</string>
-    <!-- Kun TAKilla oli enemmän muutoksia kuin yksi luku ottaa: "Klo 1842 alkaen, tilanne klo 2127". -->
+    <!-- Kun TAKilla oli enemmän muutoksia kuin yksi luku ottaa: "Klo 18.42 alkaen, tilanne klo 21.27". -->
     <string name="timeline_since">Klo %1$s alkaen</string>
     <string name="timeline_since_yesterday">Eilen klo %1$s alkaen</string>
     <string name="timeline_since_day">Alkaen %1$s klo %2$s</string>
@@ -645,11 +645,11 @@
     <!-- The card's chip for an item not on the map: one short word, so it fits a third of the card upright. -->
     <string name="timeline_show_where">Paikanna</string>
     <string name="timeline_direct">Suoraan, tällä puhelimella nähdyt</string>
-    <!-- ODMain ei ollut käynnissä: "ATAK kiinni 0950–1215". -->
+    <!-- ODMain ei ollut käynnissä: "ATAK kiinni 09.50–12.15". -->
     <string name="timeline_atak_off">ATAK kiinni %1$s</string>
-    <!-- TAK-palvelinyhteyttä ei ollut: "Ei yhteyttä 1120–1141". -->
+    <!-- TAK-palvelinyhteyttä ei ollut: "Ei yhteyttä 11.20–11.41". -->
     <string name="timeline_offline_gap">Ei yhteyttä %1$s\nSilloiset muutokset puuttuvat</string>
-    <!-- Puhelin alkoi seurata silloin, ensi käynnistyksessä tai enintään 7 vrk sitten: "Ei mitään ennen klo 0914". -->
+    <!-- Puhelin alkoi seurata silloin, ensi käynnistyksessä tai enintään 7 vrk sitten: "Ei mitään ennen klo 09.14". -->
     <string name="timeline_before">Ei mitään ennen klo %1$s</string>
     <string name="timeline_before_yesterday">Ei mitään ennen eilen klo %1$s</string>
     <string name="timeline_before_day">Ei mitään ennen: %1$s klo %2$s</string>

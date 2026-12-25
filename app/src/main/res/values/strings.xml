@@ -481,7 +481,7 @@
     <string name="inbox_buzz_on">Buzz on</string>
     <string name="inbox_back">‹ Back</string>
     <string name="inbox_next">Next (%1$d)</string>
-    <!-- The Inbox card: "RECON, new 1209", then "by ALFA-2, 2J, sent by KILO-4, added by CP-1". -->
+    <!-- The Inbox card: "RECON, new 12:09", then "by ALFA-2, 2J, sent by KILO-4, added by CP-1". -->
     <string name="inbox_card_new">new %1$s</string>
     <string name="inbox_card_changed">changed %1$s</string>
     <string name="inbox_card_removed">removed %1$s</string>
@@ -607,7 +607,7 @@
         <item quantity="one">Marked %1$d read, Undo</item>
         <item quantity="other">Marked %1$d read, Undo</item>
     </plurals>
-    <!-- A burst: "ALFA-2, 7 marks", over "RECON, 1202–1209, 5 new". -->
+    <!-- A burst: "ALFA-2, 7 marks", over "RECON, 12:02–12:09, 5 new". -->
     <plurals name="received_burst">
         <item quantity="one">%1$s, %2$d mark</item>
         <item quantity="other">%1$s, %2$d marks</item>
@@ -639,10 +639,10 @@
     <!-- The same, where a narrow line has no room for it, and then on a folded lane's strip, before what it holds. -->
     <string name="timeline_capped_short">Older not shown</string>
     <string name="timeline_capped_why">This feed had more changes than ODMain reads at once.</string>
-    <!-- When TAK had more changes than a read takes: "Since 1842, as of 2127". -->
+    <!-- When TAK had more changes than a read takes: "Since 18:42, as of 21:27". -->
     <string name="timeline_since">Since %1$s</string>
     <string name="timeline_since_yesterday">Since yesterday %1$s</string>
-    <!-- Further back, by weekday: "Since Mon 1842". -->
+    <!-- Further back, by weekday: "Since Mon 18:42". -->
     <string name="timeline_since_day">Since %1$s %2$s</string>
     <string name="timeline_not_available">History not available</string>
     <string name="timeline_offline">Offline</string>
@@ -665,14 +665,14 @@
     <string name="timeline_sun">Sun</string>
     <!-- On the axis, a day by the day of its month, where even its weekday has no room: "23". -->
     <string name="timeline_date">%1$d</string>
-    <!-- When a change was, in a list or for TalkBack: "yesterday 1449", or by weekday, "Mon 1449"; "today 1527" at
+    <!-- When a change was, in a list or for TalkBack: "yesterday 14:49", or by weekday, "Mon 14:49"; "today 15:27" at
          the end of a span that began on another day. -->
     <string name="timeline_yesterday_at">yesterday %1$s</string>
     <string name="timeline_day_at">%1$s %2$s</string>
     <string name="timeline_today_at">today %1$s</string>
-    <!-- A weekday a week back, so it never reads as today's: "last Fri", in "last Fri 1632" or "Since last Fri 1632". -->
+    <!-- A weekday a week back, so it never reads as today's: "last Fri", in "last Fri 16:32" or "Since last Fri 16:32". -->
     <string name="timeline_last_day">last %1$s</string>
-    <!-- A span within a day, "1449–1456"; across days, "Wed 0932 – today 1527". -->
+    <!-- A span within a day, "14:49–14:56"; across days, "Wed 09:32 – today 15:27". -->
     <string name="timeline_span">%1$s–%2$s</string>
     <string name="timeline_span_days">%1$s – %2$s</string>
     <!-- In the title's row once a change arrives that the lanes do not show; a tap brings them up to now. Short: it
@@ -688,23 +688,23 @@
     <!-- The card's chip for an item not on the map: one short word, so it fits a third of the card upright. -->
     <string name="timeline_show_where">Locate</string>
     <string name="timeline_direct">Direct, seen by this phone</string>
-    <!-- ODMain did not run then: "ATAK off 0950–1215", a timeline_span. -->
+    <!-- ODMain did not run then: "ATAK off 09:50–12:15", a timeline_span. -->
     <string name="timeline_atak_off">ATAK off %1$s</string>
-    <!-- No TAK server was connected then: "Offline 1120–1141", a timeline_span. -->
+    <!-- No TAK server was connected then: "Offline 11:20–11:41", a timeline_span. -->
     <string name="timeline_offline_gap">Offline %1$s\nChanges then are not here</string>
-    <!-- This phone began to watch then, at its first start or 7 days ago at most: "Nothing seen before 0914". In
+    <!-- This phone began to watch then, at its first start or 7 days ago at most: "Nothing seen before 09:14". In
          Direct's info, and on its folded line where all it shows lies before then, hatched. -->
     <string name="timeline_before">Nothing seen before %1$s</string>
     <string name="timeline_before_yesterday">Nothing seen before yesterday %1$s</string>
     <string name="timeline_before_day">Nothing seen before %1$s %2$s</string>
-    <!-- An hour's files' changes in a feed, counted, never named: "2 files changed, 0931". -->
+    <!-- An hour's files' changes in a feed, counted, never named: "2 files changed, 09:31". -->
     <plurals name="timeline_files">
         <item quantity="one">%1$d file changed</item>
         <item quantity="other">%1$d files changed</item>
     </plurals>
     <!-- Opens Data Sync's own timeline of the feed; shown only where Data Sync is loaded. -->
     <string name="timeline_data_sync">Full history in Data Sync  ›</string>
-    <!-- Over a count mark's list: "10 changes, 1449–1456", a timeline_span. -->
+    <!-- Over a count mark's list: "10 changes, 14:49–14:56", a timeline_span. -->
     <plurals name="timeline_changes_span">
         <item quantity="one">%1$d change, %2$s</item>
         <item quantity="other">%1$d changes, %2$s</item>
@@ -733,7 +733,7 @@
     <string name="timeline_lane_info">About %1$s</string>
     <!-- A lane for TalkBack: its name while a change is unread, "RECON 1, unread". -->
     <string name="timeline_lane_unread">%1$s, unread</string>
-    <!-- A lane for TalkBack: "RECON 1: 7 changes, newest BMP-2 at 1548". -->
+    <!-- A lane for TalkBack: "RECON 1: 7 changes, newest BMP-2 at 15:48". -->
     <plurals name="timeline_lane_summary">
         <item quantity="one">%1$s: %2$d change, %3$s at %4$s</item>
         <item quantity="other">%1$s: %2$d changes, newest %3$s at %4$s</item>

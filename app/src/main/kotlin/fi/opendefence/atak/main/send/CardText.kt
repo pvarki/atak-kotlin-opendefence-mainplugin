@@ -3,6 +3,7 @@ package fi.opendefence.atak.main.send
 import android.content.Context
 import fi.opendefence.atak.main.PhoneLanguage
 import fi.opendefence.atak.main.R
+import fi.opendefence.atak.main.core.inbox.Display
 import fi.opendefence.atak.main.core.relevance.LabelStatus
 import fi.opendefence.atak.main.core.send.MyMark
 import fi.opendefence.atak.main.core.send.RemovedBy
@@ -67,7 +68,7 @@ internal class CardText(
         }
 
     private fun inFeed(s: SendState.InFeed): String =
-        s.confirmedAt?.let { text(R.string.card_confirmed, s.feed.name, clock(it)) } ?: text(R.string.card_in_feed, s.feed.name)
+        s.confirmedAt?.let { text(R.string.card_confirmed, s.feed.name, clock(context, it)) } ?: text(R.string.card_in_feed, s.feed.name)
 
     private fun removing(
         s: SendState.Removing,
@@ -99,11 +100,17 @@ internal class CardText(
     }
 }
 
-/** The phone's local time of [epochMs], `1209`, as the card shows a ✓ and a timeline its changes. */
-internal fun clock(epochMs: Long): String =
+/**
+ * The phone's local time of [epochMs] in the language of ODMain's words in [context], `12.09` or `12:09` ([Display.clock]),
+ * as the card shows a ✓ and a timeline its changes.
+ */
+internal fun clock(
+    context: Context,
+    epochMs: Long,
+): String =
     Calendar.getInstance().run {
         timeInMillis = epochMs
-        String.format(Locale.ROOT, "%02d%02d", get(Calendar.HOUR_OF_DAY), get(Calendar.MINUTE))
+        Display.clock(get(Calendar.HOUR_OF_DAY), get(Calendar.MINUTE), context.resources.getBoolean(R.bool.labels_in_finnish))
     }
 
 /**
