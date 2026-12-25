@@ -573,6 +573,8 @@
     <string name="received_today">Tänään</string>
     <string name="received_yesterday">Eilen</string>
     <string name="received_nothing">Mitään ei ole tullut klo %1$s jälkeen.</string>
+    <string name="received_nothing_yesterday">Mitään ei ole tullut eilen klo %1$s jälkeen.</string>
+    <string name="received_nothing_day">Mitään ei ole tullut %1$s klo %2$s jälkeen.</string>
     <string name="received_none">Ei vastaanotettuja näillä valinnoilla.</string>
     <plurals name="received_more">
         <item quantity="one">Näytä %1$d lisää  ⌄</item>

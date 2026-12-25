@@ -593,6 +593,9 @@
     <string name="received_yesterday">Yesterday</string>
     <!-- Received with nothing in it, which never reads as all clear: since when this phone has been watching. -->
     <string name="received_nothing">Nothing has arrived since %1$s.</string>
+    <string name="received_nothing_yesterday">Nothing has arrived since yesterday %1$s.</string>
+    <!-- Further back, by weekday: "Nothing has arrived since Mon 18:42", or "since last Fri 16:32". -->
+    <string name="received_nothing_day">Nothing has arrived since %1$s %2$s.</string>
     <string name="received_none">Nothing received matches these choices.</string>
     <plurals name="received_more">
         <item quantity="one">Show %1$d more  ⌄</item>

@@ -306,6 +306,13 @@ internal class TimelineWords(
             },
         )
 
+    /**
+     * Received's words when nothing has arrived since [time]: 'Nothing has arrived since 18:42', 'since yesterday 23:10',
+     * 'since Mon 09:14' or 'since last Fri 16:32'.
+     */
+    fun nothingSince(time: Long): String =
+        since(time, R.string.received_nothing, R.string.received_nothing_yesterday, R.string.received_nothing_day)
+
     // [today]'s words for [time], 'Since 09:14', [yesterday]'s, 'Since yesterday 23:10', or [earlier]'s, 'Since Mon
     // 09:14', 'Since last Fri 16:32'.
     private fun since(

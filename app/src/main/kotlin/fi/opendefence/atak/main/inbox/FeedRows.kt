@@ -5,11 +5,14 @@ import android.graphics.Color
 import android.view.View
 import android.widget.LinearLayout
 import fi.opendefence.atak.main.R
+import fi.opendefence.atak.main.core.inbox.LocalClock
 import fi.opendefence.atak.main.core.inbox.Received
 import fi.opendefence.atak.main.core.inbox.ReceivedRow
+import fi.opendefence.atak.main.core.inbox.TimelineHistory
 import fi.opendefence.atak.main.core.orbat.Orbat
 import fi.opendefence.atak.main.marker.Look
 import fi.opendefence.atak.main.send.clock
+import fi.opendefence.atak.main.send.clockOffset
 
 /**
  * The rows of what others sent: FOR YOU's notices about my marks, and Received's lines, through a feed or directly, or
@@ -142,7 +145,10 @@ internal class FeedRows(
         start = heading
         list.addView(heading, look.rowParams())
         if (rows.isEmpty()) {
-            list.addView(look.caption(context.getString(R.string.received_nothing, clock(context, watcher.since))), look.rowParams())
+            // The phone's clock from then to now, so the day it names is the phone's own; Timeline history plays no part.
+            val since = minOf(watcher.since, now)
+            val words = TimelineWords(context, Stand(now, LocalClock(::clockOffset, since, now), TimelineHistory.DAY))
+            list.addView(look.caption(words.nothingSince(since)), look.rowParams())
             return
         }
         val lines = Received.lines(rows.filter { it.item?.caughtUp != true }, close, listed)
