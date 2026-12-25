@@ -524,6 +524,7 @@ android/widget/FrameLayout.onSizeChanged
 android/widget/FrameLayout.performClick
 android/widget/FrameLayout.post
 android/widget/FrameLayout.removeAllViews
+android/widget/FrameLayout.removeCallbacks
 android/widget/FrameLayout.setBackground
 android/widget/FrameLayout.setBackgroundColor
 android/widget/FrameLayout.setClickable
@@ -916,6 +917,7 @@ com/atakmap/android/util/PdfHelper.extractAndShow
 com/atakmap/app/R
 com/atakmap/app/R$id
 com/atakmap/app/R$id.gps_source
+com/atakmap/app/R$id.map_parent
 com/atakmap/app/R$id.side_layout
 com/atakmap/app/R$id.sidepanehandle_background_portrait
 com/atakmap/app/R$id.tak_nav_zoom

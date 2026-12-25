@@ -114,3 +114,10 @@ item says what happens and what to do. Observed on ATAK-CIV 5.6, 5.7 and 5.8, un
   shape raised Data Sync's "Publish Content to Feeds" prompt (developer ATAK 5.9.0.3, 2026-12-20). A
   SEND_TO_MISSION with `quiet` updates an item already in the feed. ODMain keeps an edit with ATAK's internal
   dispatch of the item's own CoT event, then sends it with a quiet SEND_TO_MISSION (`MarkEdit`, `Sends.update`).
+- **Upright, an ATAK pane shrinks the map to the pane's top edge.** `SidePane` resizes `main_map_container`, and the
+  map host inside it, while `map_parent`, which holds it, keeps its height. A view a plugin pins to the map's bottom
+  edge rides up to the middle of the screen. A map host whose bottom edge ends above `map_parent`'s tells that a pane
+  sits under it. The pane's handle, `sidepanehandle_background_portrait`, 80 dp wide and centred on the map host's
+  bottom edge, stays while the pane is pulled down, with the map at full height again, and goes when the pane closes,
+  without a size change. Both ids are in main.jar 5.6.0.26, 5.7.0.17, 5.8.0.10 and 5.9.0.3. ODMain lays its thumb bar
+  out as one row beside the handle then (`MapDock`, `BarLayout`).

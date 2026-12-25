@@ -25,7 +25,8 @@ class BarLayoutTest {
         groups: List<BarGroup>,
         row: Int = 53,
         tile: BarGroup = inbox,
-    ) = BarParts(tile, inboxRow, groups, row = row, tile = 48)
+        family: Int = 0,
+    ) = BarParts(tile, inboxRow, groups, row = row, tile = 48, family = family)
 
     // The Inbox's tile over the bottom row: the row, the gap and the tile.
     private val twoRows = 53 + BarLayout.TILE_GAP_DP + 48
@@ -42,6 +43,14 @@ class BarLayoutTest {
     // ATAK's zoom buttons upright on a short map, their touch area: they reach 50 px up, under the rows' 105.
     private val beside = Box(left = 0, bottom = 50, right = 48, top = 154)
 
+    // The handle on the 411 dp map, centred: (411 - 80) / 2 from its left edge; and on a 430 dp map.
+    private val handle411 = Box(left = 165, bottom = 0, right = 245, top = 33)
+    private val handle430 = Box(left = 175, bottom = 0, right = 255, top = 33)
+
+    // Two family plugins' buttons told apart by their widths, Chat then Voice; and five, the most the bar takes.
+    private val chatVoice = BarGroup(listOf(46, 50), listOf(44, 44))
+    private val five = BarGroup(listOf(46, 47, 48, 49, 50), listOf(44, 44, 44, 44, 44))
+
     private fun place(
         width: Int,
         groups: List<BarGroup>,
@@ -52,7 +61,19 @@ class BarLayoutTest {
         source: Box? = null,
         zoom: Box? = null,
         beside: Box? = null,
-    ) = BarLayout.place(width, parts(groups, row), column, selfBoxInCorner, handle, source, zoom, beside = beside)
+        compact: Boolean = false,
+        family: Int = 0,
+    ) = BarLayout.place(
+        width,
+        parts(groups, row, family = family),
+        column,
+        selfBoxInCorner,
+        handle,
+        source,
+        zoom,
+        beside = beside,
+        compact = compact,
+    )
 
     @Test
     fun `the bar sits flush on the map's bottom edge, on ATAK's bottom bar, its bottom row as wide as its buttons`() {
@@ -278,6 +299,140 @@ class BarLayoutTest {
         assertTrue(alone.oneRow)
         assertEquals(0, alone.bottom, "106 wide: a gap from the handle")
         assertEquals(listOf(48, 58), alone.widths)
+    }
+
+    @Test
+    fun `upright with a pane under the map, the bar is one compact row, flush, a gap before the handle`() {
+        val row = place(384, listOf(markers), true, handle = handle, compact = true)
+        assertEquals(0, row.bottom)
+        assertTrue(row.oneRow)
+        assertEquals(listOf(48, 58), row.widths)
+        assertEquals(110, row.width)
+        assertEquals(0, row.column)
+        assertEquals(0, row.rise)
+        assertEquals(0, row.left)
+        assertEquals(0, row.dropped)
+        assertFalse(row.hidden)
+        assertEquals(96, row.cards)
+        assertTrue(row.left + row.width <= handle.left - 6, "a gap before the handle")
+        assertEquals(row, place(384, listOf(markers), false, handle = handle, compact = true), "the server icon is not in the way")
+    }
+
+    @Test
+    fun `the compact row leaves out the family plugins' buttons that do not fit, the last first`() {
+        // 154 dp with one of them, 4 more than the 142 dp of room even at their least.
+        val none = place(384, listOf(two, markers), true, handle = handle, compact = true, family = 2)
+        assertEquals(2, none.dropped)
+        assertEquals(listOf(48, 58), none.widths)
+        val chat = place(411, listOf(chatVoice, markers), true, column = 387, handle = handle411, compact = true, family = 2)
+        assertEquals(1, chat.dropped)
+        assertEquals(listOf(48, 46, 58), chat.widths, "Chat stays, Voice goes")
+        assertEquals(156, chat.width)
+    }
+
+    @Test
+    fun `with five family plugins' buttons, the compact row keeps the Inbox, the first of them and Markers`() {
+        val row = place(411, listOf(five, markers), true, column = 387, handle = handle411, compact = true, family = 5)
+        assertEquals(4, row.dropped)
+        assertEquals(listOf(48, 46, 58), row.widths)
+    }
+
+    @Test
+    fun `the compact row starts beside ATAK's zoom buttons only where its one row reaches them`() {
+        val moved = place(430, listOf(markers), true, column = 400, handle = handle430, beside = beside, compact = true)
+        assertEquals(54, moved.left)
+        assertEquals(listOf(48, 58), moved.widths)
+        assertEquals(0, moved.bottom)
+        val above = beside.copy(bottom = 60)
+        val low = place(384, listOf(markers), true, handle = handle, beside = above, compact = true)
+        assertEquals(0, low.left)
+        assertFalse(low.hidden, "a hidden bar has no left either")
+        assertEquals(listOf(48, 58), low.widths)
+        assertEquals(54, place(384, listOf(markers), true, beside = above).left, "two rows reach them")
+    }
+
+    @Test
+    fun `the compact row starts beside ATAK's zoom buttons by the Inbox's width in the row, not its tile's`() {
+        // The row's Inbox is 48 wide, so its row ends at 52 with the insets; the tile's column is 58, to 62.
+        val between = beside.copy(left = 56, right = 104)
+        val row = place(384, listOf(markers), true, handle = handle, beside = between, compact = true)
+        assertEquals(0, row.left, "the zoom buttons start past the row's Inbox")
+        assertFalse(row.hidden)
+        assertEquals(listOf(48, 58), row.widths)
+        assertEquals(110, place(384, listOf(markers), true, beside = between).left, "the tile's column reaches them")
+    }
+
+    @Test
+    fun `the compact row never holds one button alone, with no room for two beside the handle, the bar hides`() {
+        // 88 dp of room: the Inbox and Markers need 102.
+        val none = place(384, listOf(two, markers), true, handle = handle, beside = beside, compact = true, family = 2)
+        assertEquals(BarPlace(0, 0, 96, hidden = true), none)
+        // 80 dp of room: two family buttons do not fit, and the Inbox alone is no bar.
+        val alone = place(384, listOf(two), true, handle = handle, beside = Box(0, 50, 56, 154), compact = true, family = 2)
+        assertTrue(alone.hidden)
+        assertEquals(BarPlace(0, 0, 96, hidden = true), alone)
+    }
+
+    @Test
+    fun `a pane under the map with no handle found, one compact row, clear of the self box`() {
+        val row = place(384, listOf(five, markers), true, compact = true, family = 5)
+        assertEquals(0, row.bottom)
+        assertTrue(row.oneRow)
+        assertEquals(3, row.dropped)
+        assertEquals(listOf(48, 46, 47, 58), row.widths)
+    }
+
+    @Test
+    fun `when the pane goes, the bar is two rows again with every button`() {
+        val gone = place(384, listOf(one, markers), false, handle = handle, compact = true, family = 1)
+        assertEquals(1, gone.dropped)
+        assertEquals(listOf(48, 58), gone.widths)
+        val back = place(384, listOf(one, markers), false, family = 1)
+        assertFalse(back.oneRow)
+        assertEquals(listOf(48, 58), back.widths)
+        assertEquals(48, back.column)
+        assertEquals(4, back.rise)
+        assertEquals(0, back.dropped)
+        assertFalse(back.hidden)
+    }
+
+    @Test
+    fun `on the phone upright with Select Items open, in px as measured, the compact row is the Inbox and Markers`() {
+        // The phone profile, 2.8125 px to the dp: the Inbox 124 px wide in its 134 px tile and 135 px in the row; two family
+        // plugins' buttons 135; Markers 159, its name at full size; the row 150 tall.
+        val markers = BarGroup(listOf(159), listOf(159))
+        val family = BarGroup(listOf(135, 135), listOf(124, 124))
+        val parts = BarParts(BarGroup(listOf(124), listOf(124)), BarGroup(listOf(135), listOf(124)), listOf(family, markers), 150, 134, 2)
+        // ATAK's handle as measured; the zoom buttons on the 1039 px map Select Items leaves, as on the 723 px map, 316 px up.
+        val handle = Box(left = 427, bottom = 0, right = 652, top = 93)
+        val zoom = Box(26, 393, 105, 592)
+
+        fun place(
+            selfBoxInCorner: Boolean,
+            compact: Boolean,
+        ) = BarLayout.place(
+            1080,
+            parts,
+            BarLayout.card(1080, 2.8125f),
+            selfBoxInCorner,
+            handle.takeIf { compact },
+            density = 2.8125f,
+            beside = zoom,
+            compact = compact,
+        )
+        val row = place(selfBoxInCorner = true, compact = true)
+        assertTrue(row.oneRow)
+        assertEquals(0, row.bottom)
+        assertEquals(0, row.left)
+        assertEquals(2, row.dropped)
+        assertEquals(listOf(135, 159), row.widths)
+        assertEquals(304, row.width)
+        assertEquals(270, row.cards)
+        assertTrue(row.left + row.width <= 427 - 16, "a gap before the handle")
+        assertEquals(row, place(selfBoxInCorner = false, compact = true))
+        val today = place(selfBoxInCorner = true, compact = false)
+        assertFalse(today.oneRow, "two rows on the pane's edge, every button")
+        assertEquals(listOf(135, 135, 159), today.widths)
     }
 
     @Test

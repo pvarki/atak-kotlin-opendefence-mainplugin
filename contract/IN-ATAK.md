@@ -257,11 +257,14 @@ the Inbox, above the bottom row's first button. The bottom row starts with at mo
 ODMatrix's Chat and then ODVoice's Voice, ordered by provider id, so the order never depends on which offer came first.
 ODMain's Markers follows. Where two rows cannot sit flush beside ATAK's widgets in the map's bottom-right corner, such
 as its self box (its own-position readout), the bar has one row, the Inbox at its left end, beside them where that row
-fits and else just above them. Upright it keeps clear of nothing else: it stays where it is over an open pane's handle
-and ATAK's location-source line. On its side it keeps clear of those too, and has one row while an ATAK pane is open or
-where the Inbox would reach ATAK's zoom buttons. Each button is an icon with its label under it and an optional red
-badge with a count; a label never gets smaller to fit. A tap on a provider's button only tells the provider, which opens
-its own UI. A provider that answers PING keeps its own ATAK toolbar button as it wishes: the bar is extra.
+fits and else just above them. Upright, while an ATAK pane sits under the map or its handle shows, the bar is one row
+left of the handle, clear of it: the Inbox, the family plugins' buttons that fit, then Markers. Buttons that do not fit
+leave the row, the last by provider id first, and come back when the pane closes. ODMain sends the provider nothing
+about this, and its offer stands. Upright it stays where it is over ATAK's location-source line. On its side it keeps
+clear of a pane's handle and that line, and has one row while an ATAK pane is open or where the Inbox would reach ATAK's
+zoom buttons. Each button is an icon with its label under it and an optional red badge with a count; a label never gets
+smaller to fit. A tap on a provider's button only tells the provider, which opens its own UI. A provider that answers
+PING keeps its own ATAK toolbar button as it wishes: the bar is extra.
 
 ### `P.BAR_OFFER`, provider to ODMain
 
@@ -333,7 +336,8 @@ one with its own `provider` and `key`, and then opens its own UI. A tap needs no
   miss, and 3 misses in a row take the button off the bar; either message resets the misses, and a later BAR_OFFER
   brings the button back, such as the reply to the DISCOVER sent when the ODMain menu opens.
 - It checks the `nonce` first, as for OFFER, and counts every refusal for the AUDIT log, without content.
-- The bar hides while draw mode, the pen, the firing-area editor or one of ODMain's sheets is up.
+- The bar hides while draw mode, the pen, the firing-area editor or one of ODMain's sheets is up, or while an ATAK pane
+  leaves no room beside its handle for the Inbox and Markers.
 
 ### What a provider must do for the bar
 

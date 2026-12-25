@@ -28,10 +28,15 @@ What ODMain does. The [Overview](00-overview.md#words-used-here) explains the wo
   name, and no name gets smaller to fit. The bar never covers ATAK's own position readout in the map's bottom-right
   corner: where two rows cannot sit beside it, as upright with Finnish labels and two family plugin buttons on the bar
   (such as ODMatrix's Chat and ODVoice's Voice), it has one row, the Inbox at its left end, beside the readout. A family
-  plugin's button that would leave no room for that upright is refused. Upright it stays where it is over an open pane's
-  handle and ATAK's "Network Signal Derived" line. On a phone on its side, where the map is short, it never covers them
-  or ATAK's zoom buttons either: it has one row while a pane is open or where the Inbox would reach the zoom buttons. It
-  hides while a sheet, draw mode, the pen or the firing-area editor is up.
+  plugin's button that would leave no room for that upright is refused. Upright, while an ATAK pane is open under the
+  map (such as Select Items, Tools, Quick Share or a plugin's pane), or pulled down with its handle still showing, the
+  bar is one row on the map's bottom edge, left of the pane's handle so the handle stays free: the Inbox, the family
+  plugin buttons that fit, then Markers. Family plugin buttons that do not fit leave the row, the last first, and come
+  back when the pane closes. If even the Inbox and Markers do not fit beside the handle, the bar hides until the pane
+  closes. Upright it stays where it is over ATAK's "Network Signal Derived" line. On a phone on its side, where the map
+  is short, it never covers a pane's handle, that line or ATAK's zoom buttons: it has one row while a pane is open or
+  where the Inbox would reach the zoom buttons. It hides while a sheet, draw mode, the pen or the firing-area editor is
+  up.
 - **Popup:** no title while placing. The side slider sits in the header beside ✕, as tall as ✕ so each frame fits over
   its word, each word on one line, smaller where it is too long. Cancel, MGRS and Place sit at the bottom; a line or an
   area is drawn, so it has no MGRS. A side change keeps the popup's top where it is, so the slider stays under the

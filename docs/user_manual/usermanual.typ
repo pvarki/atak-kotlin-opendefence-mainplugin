@@ -58,7 +58,8 @@
 
       OD Main's buttons sit in the map's bottom-left corner, within your thumb's reach: *Inbox* on top; below it,
       other OpenDefence plugins' buttons (here *Chat*, *Drones*, *Voice*) and *Markers*. The bar hides while the
-      Markers popup or the pen is open.
+      Markers popup or the pen is open. With the device upright and a pane open, the bar is one row beside the pane's
+      handle. Buttons that do not fit there come back when you close the pane.
     ],
     "images/m1-thumbbar.png",
   )

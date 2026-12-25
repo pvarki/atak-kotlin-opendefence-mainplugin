@@ -174,7 +174,8 @@ when you reply `refused`, or when your offer goes before `open`.
 One button per provider, on ODMain's thumb bar in the map's bottom-left corner: the Inbox above and, below it, the
 family plugins' buttons, ordered by provider id, then ODMain's Markers. Where two rows do not fit, the Inbox joins the
 bottom row's left end. The bar hides while ODMain has the screen: while it places a mark, draws a line or an area, sets
-a firing area or shows one of its sheets.
+a firing area or shows one of its sheets. Upright, while an ATAK pane is open, your button can be left off the bar, or
+the whole bar hidden, until the pane closes.
 
 ODMain draws the picture ATAK already holds for your own toolbar item, tinted white; you never send an image. So add
 your toolbar item before you offer, and keep it while the offer is live.

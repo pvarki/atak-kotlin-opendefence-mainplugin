@@ -22,12 +22,13 @@ import java.lang.ref.WeakReference
  * One column of chips and cards at the bottom centre of the map, above ATAK's own bottom corners, in [Slot] order and
  * 8 dp apart, and the banner at the top, under ATAK's toolbar and clear of ATAK's column of compass, lock-on-self and
  * zoom buttons at the map's left edge, where [BannerLayout] places it. The thumb bar goes in the map's bottom-left
- * corner, where [BarLayout] places it, clear of the ATAK views passed to it as they are now; while it is on the map,
- * shown or hidden, the column stacks just above it where they would overlap, so nothing moves as it hides. The layer
- * around them lets every other touch through to the map, so pans and zooms leave them in place. Each slot holds one
- * view at a time; the layer is on the map only while one does, or the bar is. A column too tall for the room between
- * ATAK's toolbar and its usual place, as on a map a pane open leaves short, stands lower and to the right of ATAK's left
- * column, its wide cards as wide as that leaves them, and in front of the bar, where [BarLayout.column] places it.
+ * corner, where [BarLayout] places it, clear of the ATAK views passed to it as they are now; upright, while an ATAK
+ * pane sits under the map or its handle shows, as one compact row beside the handle; while it is on the map, shown or
+ * hidden, the column stacks just above it where they would overlap, so nothing moves as it hides. The layer around them
+ * lets every other touch through to the map, so pans and zooms leave them in place. Each slot holds one view at a time;
+ * the layer is on the map only while one does, or the bar is. A column too tall for the room between ATAK's toolbar and
+ * its usual place, as on a map a pane open leaves short, stands lower and to the right of ATAK's left column, its wide
+ * cards as wide as that leaves them, and in front of the bar, where [BarLayout.column] places it.
  */
 internal class MapDock(
     private val context: Context,
@@ -85,14 +86,19 @@ internal class MapDock(
     private val source = Found(com.atakmap.app.R.id.gps_source)
     private val zoom = Found(com.atakmap.app.R.id.tak_nav_zoom)
     private val side = Found(com.atakmap.app.R.id.side_layout)
+    private val parent = Found(com.atakmap.app.R.id.map_parent)
 
-    // After each layout of ATAK's window: the location-source line and the zoom buttons come and go without the map
-    // changing size.
+    // The handle of a pane open under the map, or pulled down, where the bar was last placed, to place it again when it
+    // goes: closing a pulled-down pane takes the handle away without the map changing size.
+    private var handled: Box? = null
+
+    // After each layout of ATAK's window: the location-source line, the zoom buttons and a pane's handle come and go
+    // without the map changing size.
     private val watch =
         object : ViewTreeObserver.OnGlobalLayoutListener {
             override fun onGlobalLayout() {
                 val host = look.mapHost() ?: return
-                if ((bar != null || views.keys.any { it.top }) && atak(host) != atak) layer?.post(relay)
+                if ((bar != null || views.keys.any { it.top }) && (atak(host) != atak || handle(host) != handled)) layer?.post(relay)
             }
         }
 
@@ -134,6 +140,7 @@ internal class MapDock(
 
     /** Takes the dock off the map: nothing of a stopped plugin stays on it. */
     fun stop() {
+        layer?.removeCallbacks(relay) // a relay queued before the stop never runs
         views.clear()
         bar(null)
     }
@@ -198,27 +205,35 @@ internal class MapDock(
         bar?.placed?.invoke(place)
     }
 
-    // Where BarLayout puts the bar and the cards on the map as it is now, with ATAK's [atak] views where they are: the
-    // bar's parts and the column as big as they need. It changes nothing on the screen.
-    private fun layout(atak: List<Box?>): BarPlace {
+    // Where BarLayout puts the bar and the cards on the map as it is now, with ATAK's [atak] views where they are and
+    // the [handle] of a pane under the map: the bar's parts and the column as big as they need. It changes nothing on the
+    // screen.
+    private fun layout(
+        atak: List<Box?>,
+        handle: Box?,
+    ): BarPlace {
         val host = look.mapHost()
-        // Upright the bar keeps clear only of ATAK's widgets in the bottom-right corner, in one row where two cannot
-        // sit beside them, and stays where it is over an open pane's handle and the location-source line in ATAK's
-        // bottom strip. Only on its side, where the map is short, does it keep clear of the handle and the line too,
-        // and keep under the zoom buttons. On its side is the phone's, not the map's: a pane open upright leaves the map
-        // wider than tall. Upright on a short map, where the rows would lie under the zoom buttons, it starts beside them.
+        // Upright the bar keeps clear of ATAK's widgets in the bottom-right corner, in one row where two cannot sit beside
+        // them. While an ATAK pane sits under the map, or its handle shows, it is one compact row on the map's bottom
+        // edge, beside the handle: ATAK shrinks the map to the pane's top edge. Upright it stays where it is over the
+        // location-source line in ATAK's bottom strip. Only on its side, where the map is short, does it keep clear of
+        // that line and of a pane's handle by lifting, and keep under the zoom buttons. On its side is the phone's, not
+        // the map's: a pane open upright leaves the map wider than tall. Upright on a short map, where its rows would lie
+        // under the zoom buttons, it starts beside them.
         val screen = MapView.getMapView()?.resources?.configuration
         val turned = screen != null && screen.screenWidthDp > screen.smallestScreenWidthDp
+        val compact = !turned && host != null && (handle != null || paneUnder(host))
         return BarLayout.place(
             host?.width ?: 0,
             bar?.parts?.invoke(),
             across(),
             bar?.selfBoxInCorner?.invoke() ?: true,
-            host?.let(::handle)?.takeIf { turned },
+            handle,
             atak.getOrNull(0)?.takeIf { turned },
             atak.getOrNull(1)?.takeIf { turned },
             look.density,
             atak.getOrNull(1)?.takeUnless { turned },
+            compact = compact,
         )
     }
 
@@ -230,7 +245,8 @@ internal class MapDock(
     private fun atak(host: ViewGroup): List<Box?> = listOf(source, zoom, side).map { it.box(host) }
 
     // An ATAK view the bar or the banner keeps clear of, by its [id]: found once in ATAK's window and held loosely, found
-    // again only when ATAK has let it go or taken it off the window.
+    // again only when ATAK has let it go or taken it off the window. `map_parent` is the exception: nothing keeps clear
+    // of it, and [paneUnder] only reads its bottom edge to detect a pane.
     private inner class Found(
         private val id: Int,
     ) {
@@ -258,6 +274,10 @@ internal class MapDock(
         return Box(handle.left, host.height - handle.bottom, handle.right, host.height - handle.top)
     }
 
+    // Whether an ATAK pane sits under the map: upright, ATAK shrinks the map to the pane's top edge inside its map_parent,
+    // which keeps its height, so map_parent reaches below the map's bottom edge.
+    private fun paneUnder(host: ViewGroup): Boolean = (parent.box(host)?.bottom ?: 0) < 0
+
     // The bar in its place, the column where its place leaves it and the banner in its own; where the bar is.
     private fun place(
         layer: FrameLayout,
@@ -266,7 +286,9 @@ internal class MapDock(
         val host = look.mapHost()
         val atak = host?.let(::atak).orEmpty()
         this.atak = atak
-        val place = layout(atak)
+        val handle = host?.let(::handle)
+        handled = handle
+        val place = layout(atak, handle)
         if (host != null) banner?.let { placeBanner(it, host, atak, place.cards) }
         val spot = host?.let { fitColumn(it, column, place.cards, atak.getOrNull(2)) }
         val params = column.layoutParams as? FrameLayout.LayoutParams
