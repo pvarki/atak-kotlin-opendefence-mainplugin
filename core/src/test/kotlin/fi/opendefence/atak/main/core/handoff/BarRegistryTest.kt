@@ -198,12 +198,12 @@ class BarRegistryTest {
         room = 2
         assertEquals(Verdict.HELD, registry.offer(late))
         assertEquals(Verdict.TAKEN, registry.offer(chat))
-        assertEquals(Verdict.FULL, registry.offer(third), "one live and one held are two")
-        assertEquals(Verdict.FULL, registry.offer(button(topic = "second", label = "Second")), "one per provider")
+        assertEquals(Verdict.ROOM, registry.offer(third), "one live and one held are two")
+        assertEquals(Verdict.SECOND, registry.offer(button(topic = "second", label = "Second")), "one per provider")
         atak += late.icon
         registry.look()
         assertEquals(listOf(chat, late), registry.buttons.map { it.offer })
-        assertEquals(Verdict.FULL, registry.offer(third.copy(icon = "fi.example.atak.third.late")), "none held past the caps")
+        assertEquals(Verdict.ROOM, registry.offer(third.copy(icon = "fi.example.atak.third.late")), "none held past the caps")
         assertNull(registry.nextLook())
     }
 
@@ -252,7 +252,7 @@ class BarRegistryTest {
     fun `at most five buttons, one per provider, and further offers refused`() {
         val chat = button()
         assertEquals(Verdict.TAKEN, registry.offer(chat))
-        assertEquals(Verdict.FULL, registry.offer(button(topic = "second", label = "Second")), "one per provider")
+        assertEquals(Verdict.SECOND, registry.offer(button(topic = "second", label = "Second")), "one per provider")
         val others = ('a'..'d').map { button(provider = "fi.example.atak.p$it", label = "P$it").also { atak += it.icon } }
         others.forEach { assertEquals(Verdict.TAKEN, registry.offer(it)) }
         val sixth = button(provider = "fi.example.atak.third", label = "Third")
@@ -271,15 +271,55 @@ class BarRegistryTest {
         registry.offer(voice)
         registry.offer(chat)
         room = 2
-        assertEquals(Verdict.FULL, registry.offer(third), "no room left")
+        assertEquals(Verdict.ROOM, registry.offer(third), "no room left")
         assertEquals(Verdict.TAKEN, registry.offer(chat), "a repeat of a button held is free")
         room = 1
-        assertEquals(1, registry.trim(), "the newest goes")
+        assertEquals(listOf(chat.provider), registry.trim(), "the newest goes")
         assertEquals(listOf(voice), registry.buttons.map { it.offer })
-        assertEquals(0, registry.trim(), "the rest fits")
+        assertEquals(emptyList(), registry.trim(), "the rest fits")
         room = 0
-        assertEquals(1, registry.trim())
+        assertEquals(listOf(voice.provider), registry.trim())
         assertEquals(emptyList(), registry.buttons)
+    }
+
+    @Test
+    fun `the log names whose button the bar lacks and why, once for each provider and cause`() {
+        val chat = button()
+        val third = button(provider = "fi.example.atak.third", label = "Third")
+        registry.offer(voice)
+        registry.offer(chat)
+        room = 2
+        val roomless = registry.offer(third)
+        assertEquals("fi.example.atak.third has no button on the bar: no room beside ATAK's corner", registry.missing(third, roomless))
+        assertNull(registry.missing(third, registry.offer(third)), "named once")
+        val second = button(topic = "second", label = "Second")
+        assertEquals(
+            "${chat.provider} has no button on the bar: it has another button there",
+            registry.missing(second, registry.offer(second)),
+        )
+        room = Int.MAX_VALUE
+        val others = ('a'..'c').map { button(provider = "fi.example.atak.p$it", label = "P$it").also { atak += it.icon } }
+        others.forEach { registry.offer(it) }
+        assertEquals(
+            "fi.example.atak.third has no button on the bar: the bar has 5",
+            registry.missing(third, registry.offer(third)),
+            "another cause",
+        )
+        listOf(Verdict.TAKEN, Verdict.HELD, Verdict.FORGED, Verdict.RATE).forEach { assertNull(registry.missing(third, it), it.name) }
+    }
+
+    @Test
+    fun `the log names at most so many providers and causes each start`() {
+        repeat(
+            BarRegistry.MAX_BUTTONS,
+        ) { registry.offer(button(provider = "fi.example.atak.p$it", label = "P$it").also { atak += it.icon }) }
+        val named =
+            (0 until BarRegistry.MAX_NAMED + 3).count {
+                now += 60_000L // a minute apart, past the rate's count of providers
+                val late = button(provider = "fi.example.atak.late$it", label = "Late$it")
+                registry.missing(late, registry.offer(late)) != null
+            }
+        assertEquals(BarRegistry.MAX_NAMED, named)
     }
 
     @Test

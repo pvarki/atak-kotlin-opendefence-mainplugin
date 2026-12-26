@@ -27,6 +27,12 @@ enum class Verdict {
     /** Over the caps on providers, topics, offers or bar buttons. */
     FULL,
 
+    /** A second bar button of a provider that has one on the bar: one per provider. */
+    SECOND,
+
+    /** A bar button the bar has no room for: with it, the bar would not sit flush beside ATAK's corner. */
+    ROOM,
+
     /** Another label, symbol or icon for a topic the provider holds: the first holds until WITHDRAW. */
     CLAIMED,
 
