@@ -3,12 +3,18 @@ package fi.opendefence.atak.main.core.send
 import fi.opendefence.atak.main.core.inbox.MineKind
 import fi.opendefence.atak.main.core.inbox.MineNotice
 import fi.opendefence.atak.main.core.item.NetText
+import fi.opendefence.atak.main.core.item.isThisDevice
+import fi.opendefence.atak.main.core.item.isUid
 import fi.opendefence.atak.main.core.item.splitStamp
 
 /** How a mark of mine left the map: who MyMarks says removed it, and FOR YOU's row about it, if any. */
 data class Removal(
     val by: RemovedBy,
     val notice: MineNotice?,
+    /** A removal from a feed that waits for a history read of its feed to say it left ([Leaving]). */
+    val waits: Boolean = false,
+    /** Whether it offers a banner: another device removed it from a feed. */
+    val alert: Boolean = false,
 )
 
 /**
@@ -38,10 +44,14 @@ object ForYou {
     }
 
     /**
-     * My [mark] left the map at [now], [byOdmain] when ODMain's Undo removed it. A fresh [tag] saying another device
-     * removed it from a feed means the feed's owner did; a mark sent only to roles was removed here only, by ATAK's own
-     * tools, and its phones keep it; anything else left the map other than by ODMain's Undo: ATAK's own trash, or a
-     * delete from anyone, perhaps forged. A mark that never left this phone was removed here: no row (one another
+     * My [mark] left the map at [now], [byOdmain] when ODMain's Undo removed it. What says who removed it:
+     * - a fresh [tag] saying it was removed from a feed, or my feed's [history] read since: the feed no longer has it,
+     *   a row naming who, none when this device removed it through Data Sync;
+     * - a mark sent only to roles: removed here only, by ATAK's own tools, and its phones keep it;
+     * - anything else: ATAK's own trash, or a delete from anyone, perhaps forged. With [wait], a removal from a feed that
+     *   no notice or history says left it waits for a read of its feed's history ([Removal.waits]).
+     *
+     * A mark that never left this phone, or held here before its first send, was removed here: no row (one another
      * device's copy replaced is no longer mine, see [MyMarks.replaced]). Null for a mark not mine, one ODMain removed,
      * or one already removed or being removed.
      */
@@ -52,26 +62,47 @@ object ForYou {
         me: String,
         title: String?,
         now: Long,
+        history: FeedTag? = null,
+        wait: Boolean = false,
     ): Removal? {
         if (mark == null || byOdmain || mark.state is SendState.Removed || mark.state is SendState.Removing) return null
         val shown = title(title)
-        val feedBy = tag?.takeIf { it.removed && fresh(it, now) && it.creator != me }
+        // no feed ever had a first send held here
+        val feed = mark.feed?.takeUnless { mark.heldFirst }
+        val feedBy = tag?.takeIf { it.removed && fresh(it, now) }
+        // My feed's history, read since it was confirmed there, says it was removed.
+        val listedBy =
+            history?.takeIf {
+                it.removed && it.feed == feed?.name && it.creator != null && isUid(it.creator) &&
+                    ((mark.state as? SendState.InFeed)?.confirmedAt?.let { at -> it.at >= at } ?: true)
+            }
         val roles = mark.roles
+        val by = feedBy ?: listedBy
         return when {
-            feedBy != null -> {
-                Removal(RemovedBy.FEED, MineNotice(MineKind.REMOVED, mark.uid, shown, feedBy.feed, feedBy.creator, at = now))
+            // This device removed it through Data Sync: the feed no longer has it, and FOR YOU says nothing.
+            by != null && isThisDevice(by.creator, me) -> {
+                Removal(RemovedBy.FEED, null)
             }
 
-            roles != null && mark.feed == null -> {
+            by != null -> {
+                val notice = MineNotice(MineKind.REMOVED, mark.uid, shown, by.feed, by.creator, at = now)
+                Removal(RemovedBy.FEED, notice, alert = true)
+            }
+
+            roles != null && feed == null -> {
                 Removal(RemovedBy.OTHER, MineNotice(MineKind.REMOVED_HERE_ONLY, mark.uid, shown, null, null, roles.roles, at = now))
             }
 
-            mark.feed == null -> {
+            feed == null -> {
                 Removal(RemovedBy.OTHER, null)
             }
 
+            wait -> {
+                Removal(RemovedBy.OTHER, null, waits = true)
+            }
+
             else -> {
-                Removal(RemovedBy.OTHER, MineNotice(MineKind.REMOVED, mark.uid, shown, mark.feed?.name, null, at = now))
+                Removal(RemovedBy.OTHER, MineNotice(MineKind.REMOVED, mark.uid, shown, feed.name, null, at = now))
             }
         }
     }

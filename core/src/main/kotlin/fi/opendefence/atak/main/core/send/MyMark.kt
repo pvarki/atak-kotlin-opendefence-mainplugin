@@ -15,7 +15,10 @@ enum class MarkKind(
     ROUTE("r"),
 }
 
-/** Who removed a mark of mine: ODMain's Undo, the feed's owner, or else ATAK's own trash or anyone's delete. */
+/**
+ * Who removed a mark of mine: ODMain's Undo, the feed (its owner, or this device through Data Sync), or else ATAK's own
+ * trash or anyone's delete.
+ */
 enum class RemovedBy(
     internal val wire: String,
 ) {

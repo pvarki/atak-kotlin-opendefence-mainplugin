@@ -56,6 +56,12 @@ internal class FeedReader(
     var onRound: (() -> Unit)? = null
 
     /**
+     * Told on the map's thread after every round: the feeds whose history came, by name, with when its read was sent
+     * (monotonic milliseconds), which orders it against a removal.
+     */
+    var onHistory: ((Map<String, Long>) -> Unit)? = null
+
+    /**
      * Told on the map's thread as each older read comes in, whichever opening of Timelines asked for it: the Timelines
      * open then, if any, follow.
      */
@@ -65,6 +71,7 @@ internal class FeedReader(
     private var read = 0
     private var rows = 0
     private var failed = 0
+    private val readFeeds = HashMap<String, Long>()
     private var askedAt: Long? = null // when a waiting catch-up copy last asked for a round, monotonic milliseconds
 
     private val tick =
@@ -85,6 +92,7 @@ internal class FeedReader(
         MapView.getMapView()?.removeCallbacks(tick)
         onRead = null
         onRound = null
+        onHistory = null
         onOlder = null
     }
 
@@ -182,10 +190,12 @@ internal class FeedReader(
             }
 
             is FeedCall.History -> {
+                val sentAt = elapsed() // the read goes at this time or later: only a removal before it is in what it says
                 work.run({ calls.feedChanges(call.feed, call.secago) }, FeedRead(ReadOutcome.NO_ANSWER)) { history ->
                     read++
                     if (history.outcome != ReadOutcome.OK) failed++
                     rows += rounds.history(call, history, MapView.getDeviceUid(), elapsed(), System.currentTimeMillis())
+                    if (history.value != null) readFeeds[call.feed.name] = sentAt
                     step()
                 }
             }
@@ -195,10 +205,12 @@ internal class FeedReader(
     private fun end() {
         if (read > 0) log.info("feed history: ${rounds.mine.feeds.size} of my feeds, $read read, $rows rows, $failed failed")
         if (rows > 0) onRead?.invoke()
+        onHistory?.invoke(HashMap(readFeeds))
         onRound?.invoke()
         read = 0
         rows = 0
         failed = 0
+        readFeeds.clear()
     }
 
     private fun elapsed() = SystemClock.elapsedRealtime()

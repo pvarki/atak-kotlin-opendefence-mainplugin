@@ -1,5 +1,6 @@
 package fi.opendefence.atak.main.send
 
+import android.os.SystemClock
 import com.atakmap.android.maps.MapEvent
 import com.atakmap.android.maps.MapEventDispatcher
 import com.atakmap.android.maps.MapView
@@ -12,10 +13,12 @@ import fi.opendefence.atak.main.core.send.ContentKind
 import fi.opendefence.atak.main.core.send.FeedChange
 import fi.opendefence.atak.main.core.send.FeedTags
 import fi.opendefence.atak.main.core.send.ForYou
+import fi.opendefence.atak.main.core.send.Leaving
 import fi.opendefence.atak.main.core.send.MarkKind
 import fi.opendefence.atak.main.core.send.MyMark
 import fi.opendefence.atak.main.core.send.MyMarks
 import fi.opendefence.atak.main.core.send.MyMarksText
+import fi.opendefence.atak.main.core.send.Removal
 import fi.opendefence.atak.main.core.send.RemovedBy
 import fi.opendefence.atak.main.core.symbol.Identity
 
@@ -34,15 +37,18 @@ internal data class Placing(
  * The marks this phone placed and where each went (`:core`'s [MyMarks]): what makes a mark mine. Kept in ATAK's private
  * files, `odmain/my_marks.txt`, where a preference import cannot write; still read strictly, a skipped line counted in
  * AUDIT. On the map's thread only; saved after every change. A mark of mine that leaves the map other than by ODMain's
- * Undo is kept as removed: by the feed's owner when a fresh change notice from another device says so, else by anyone
- * (ATAK's own trash, a remote delete). FOR YOU hears of it, and of a change another device made in a feed. One that
- * never went to a feed stops being mine once another device's live copy replaces it.
+ * Undo is kept as removed: by the feed when a fresh change notice says it left the feed, else by anyone (ATAK's own
+ * trash, a remote delete). FOR YOU hears of it, and of a change another device made in a feed. A removal from a feed
+ * with no notice saying it left waits for a read of that feed's history sent after it ([Leaving]). Nothing waits once
+ * stopped. One that never went to a feed stops being mine once another device's live copy replaces it.
  */
 internal class Mine(
     private val settings: Settings,
     private val log: PluginLog,
     /** What TAK's change notices last said about each item: who changed or removed it, a hint. */
     private val tags: FeedTags,
+    /** Whether the bound TAK server is connected: a removal waits for its feed's history only then. */
+    private val serverUp: () -> Boolean,
 ) {
     /** My marks as they stand. */
     var marks = MyMarks()
@@ -59,6 +65,10 @@ internal class Mine(
 
     // Copies of my marks from the network that came before the change notice saying who, by uid: when and their title.
     private val waiting = LinkedHashMap<String, Pair<Long, String?>>()
+
+    // My marks off the map that may have left their feed with no word on who: until a history read of that feed sent
+    // after they went, [Leaving.WAIT_MS], or stop.
+    private val leaving = Leaving()
 
     // The map-thread work the event threads posted and that has not run yet: [stop] runs it, so no removal of a mark of
     // mine is lost, and none runs after. [stopped] is set and read under its lock, so none is added once stop took it.
@@ -141,18 +151,67 @@ internal class Mine(
             MapView.getMapView()?.removeCallbacks(it)
             it.run()
         }
+        settle(flush = leaving.uids)
     }
 
-    // My mark [uid], called [title], left the map, not by ODMain's Undo: gone from its group to another is not gone.
+    // My mark [uid], called [title], left the map, not by ODMain's Undo: gone from its group to another is not gone. With
+    // no word yet on who removed it from its feed, and the bound server connected, it waits for the feed's history
+    // ([leaving]), never once stopped: nothing runs later then, so it is decided now.
     private fun gone(
         uid: String,
         title: String?,
     ) {
-        if (MapView.getMapView()?.rootGroup?.deepFindUID(uid) != null) return
-        val removal =
-            ForYou.removed(marks[uid], false, tags[uid], MapView.getDeviceUid().orEmpty(), title, System.currentTimeMillis()) ?: return
+        leaving.cancel(uid)
+        if (onMap(uid)) return
+        val wait = serverUp() && synchronized(pending) { !stopped }
+        val removal = removal(uid, title, wait) ?: return
+        if (removal.waits) {
+            leaving.wait(uid, title, SystemClock.elapsedRealtime())
+            later(Leaving.WAIT_MS) { settle(flush = leaving.due(SystemClock.elapsedRealtime())) }
+        } else {
+            apply(uid, removal)
+        }
+    }
+
+    private fun onMap(uid: String) = MapView.getMapView()?.rootGroup?.deepFindUID(uid) != null
+
+    private fun removal(
+        uid: String,
+        title: String?,
+        wait: Boolean,
+    ) = ForYou.removed(
+        marks[uid],
+        false,
+        tags[uid],
+        MapView.getDeviceUid().orEmpty(),
+        title,
+        System.currentTimeMillis(),
+        tags.history(uid),
+        wait,
+    )
+
+    private fun apply(
+        uid: String,
+        removal: Removal,
+    ) {
         change { it.removed(uid, removal.by) }
-        removal.notice?.let { onNotice?.invoke(it, removal.by == RemovedBy.FEED) }
+        removal.notice?.let { onNotice?.invoke(it, removal.alert) }
+    }
+
+    /**
+     * A round ended: [read] names my feeds whose history came, by name, with when its read was sent ([Leaving.settle]).
+     * My marks waiting in a feed read by a read sent after they left are decided by what it said.
+     */
+    fun historyRead(read: Map<String, Long>) = settle(read)
+
+    // Decides what the waiting marks of [leaving] have come to, with what is known now. A mark back on the map is let go.
+    private fun settle(
+        read: Map<String, Long> = emptyMap(),
+        flush: Set<String> = emptySet(),
+    ) {
+        leaving.dropIf { onMap(it) }
+        val settled = leaving.settle({ marks[it]?.feed?.name }, read, flush)
+        for ((uid, title) in settled.decided) removal(uid, title, false)?.let { apply(uid, it) }
     }
 
     // My mark [uid], called [title], came in from the network: another device's change in a feed is FOR YOU's; a live

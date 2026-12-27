@@ -148,7 +148,7 @@ class MainPlugin(
             ) { orbat, at, title, done ->
                 UnitPicker(context, engine.look).show(orbat, at, null, onTop = true, title = title, onCancel = { done(null) }) { done(it) }
             }
-        val mine = Mine(settings, log, tags).also { it.start() }
+        val mine = Mine(settings, log, tags, bound::connected).also { it.start() }
         this.mine = mine
         summaries.status = { uid -> mine[uid]?.labelStatus ?: tags.status(uid) }
         summaries.mine = { uid -> uid in mine || watcher?.sentHere(uid) == true }
@@ -310,6 +310,7 @@ class MainPlugin(
         val reader =
             FeedReader(calls, work, settings, tags, seen.seen.savedAt, log).also {
                 it.onRead = summaries::refresh
+                it.onHistory = { read -> this.mine?.historyRead(read) }
                 it.start()
             }
         this.reader = reader
