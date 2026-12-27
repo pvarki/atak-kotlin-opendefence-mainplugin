@@ -194,6 +194,13 @@ answer nothing about who answered. A family plugin's topics travel in that plugi
   sent to a feed. The name matches exactly first, else ignoring case, so `fires`, as Data Sync's Create dialog spells
   it, is found too; two feeds that differ only by case count as two, and Send is off. Without that feed among Data
   Sync's writable feeds the sheet says so, Send is off, and nothing is made.
+- **No server.** A request made while no TAK server is connected waits on the asker's map and goes to the fires feed
+  once one has been connected for 15 seconds, as a held answer does. It stays held over an ATAK restart. The Request
+  sheet says so under Send while none is connected. While it waits, the asker's Sent row says Waiting to send, dated
+  with the time it was asked, and Cancel request on its card takes it back unsent. One that waits past its 120 minutes
+  is never sent: its row says Not sent from that minute, connected or not, and its card no longer offers Cancel
+  request. One whose feed Data Sync then does not list as writable is never sent either, and its row says Not sent. A
+  fires plugin on the asking device is handed it only once it went.
 - **What is asked about goes along.** When the mark or area is one ODMain placed on this device, ODMain sends it to
   the fires feed with the request, so every phone on the feed has it; someone else's item is never re-sent.
 - **The carrier is an event of its own,** never the mark: one item holds one `<__odmain>`, and a request must not

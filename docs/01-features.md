@@ -87,7 +87,9 @@ What ODMain does. The [Overview](00-overview.md#words-used-here) explains the wo
   the item, the one you used last first; under it, whatever the chosen plugin says: its choices and a line of its own.
   Send makes the request for that plugin alone, with what you chose, and sends it to the `FIRES` feed, where the plugin
   reads it. Without that feed the sheet says so and Send is off. You see how the request is going under Sent in the
-  Inbox, in the words of the plugin that took it.
+  Inbox, in the words of the plugin that took it. Made while no TAK server is connected, the request waits and goes
+  once one is: the sheet says so under Send, its row under Sent says Waiting to send, and Cancel request on its card
+  takes it back. A row that waited keeps the time asked, also after an ATAK restart.
 - **Areas:** a plugin may take a closed drawing too, a rectangle, a circle, an ellipse or a closed freeform shape, so a
   request can cover an area, e.g. for a recon mission. The request's point is the area's centre. A mark or area you
   placed goes to the feed with the request.

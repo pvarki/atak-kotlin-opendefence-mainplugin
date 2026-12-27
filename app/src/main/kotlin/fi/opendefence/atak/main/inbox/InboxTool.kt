@@ -221,6 +221,20 @@ internal class InboxTool(
             card.removeFromRoles = value
         }
 
+    /** Takes back a request of mine that waits for a TAK server, by its id; whether it did. */
+    var cancelRequest: ((String) -> Boolean)?
+        get() = card.cancelRequest
+        set(value) {
+            card.cancelRequest = value
+        }
+
+    /** Whether the request [id] of mine waits for a TAK server: its card then offers Cancel request. */
+    var requestWaits: ((String) -> Boolean)?
+        get() = card.requestWaits
+        set(value) {
+            card.requestWaits = value
+        }
+
     // Every change rebuilds Received's rows, which a busy track source asks for many times a second: at most once each
     // [REFRESH_MS], never starved by a steady stream, as a debounce would be. An alert stays immediate ([raised]).
     private var refreshing = false

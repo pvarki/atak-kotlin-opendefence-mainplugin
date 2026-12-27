@@ -4,7 +4,10 @@ import fi.opendefence.atak.main.core.item.Answer
 import fi.opendefence.atak.main.core.item.Request
 import fi.opendefence.atak.main.core.item.RequestState
 import fi.opendefence.atak.main.core.item.Topic
+import fi.opendefence.atak.main.core.send.Feed
 import fi.opendefence.atak.main.core.send.FireRequest
+import fi.opendefence.atak.main.core.send.Own
+import fi.opendefence.atak.main.core.send.OwnLines
 import fi.opendefence.atak.main.core.send.OwnRequests
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -37,7 +40,7 @@ class OwnPostsTest : InboxFixture() {
         fresh: String? = null,
         answered: String? = null,
         lapsedLine: String = word,
-    ) = posts.sync(asks.rows(at), lapsedLine, at, fresh, answered)
+    ) = posts.sync(asks.rows(at), OwnLines(lapsedLine, "Waiting to send", "Not sent"), at, fresh, answered)
 
     private fun row(id: String) = assertNotNull(inbox.find(key(id)) as? Notice)
 
@@ -118,6 +121,76 @@ class OwnPostsTest : InboxFixture() {
         sync()
         assertTrue(sync(now + 24 * hour), "a day after its asking the row is gone")
         assertFalse(inbox.has(key("c")))
+    }
+
+    @Test
+    fun `a held request's row says it waits, and one never sent says so`() {
+        val fires = Feed("tak-8443-ssl-FIRES", "FIRES")
+        ask("a")
+        ask("b")
+        asks.hold("a", fires)
+        asks.hold("b", fires)
+        assertTrue(sync(fresh = "a"))
+        assertEquals("Waiting to send", row("a").post.line)
+        assertEquals("Waiting to send", row("b").post.line)
+        assertFalse(sync(now + 1_000), "the same posts")
+        asks.take(setOf(fires), { it == "a" }, now + 20_000)
+        assertTrue(sync(now + 20_000))
+        assertNull(row("a").post.line, "it went: the state word stands")
+        assertFalse(inbox.has(key("b")), "its carrier left the map: the row went")
+        ask("c")
+        asks.hold("c", fires)
+        asks.take(emptySet(), { true }, now + 20_000)
+        assertTrue(sync(now + 20_000))
+        assertEquals("Not sent", row("c").post.line)
+    }
+
+    @Test
+    fun `a held request's row says Not sent in place once its 120 minutes pass, with no server`() {
+        val fires = Feed("tak-8443-ssl-FIRES", "FIRES")
+        ask("a")
+        asks.hold("a", fires)
+        assertTrue(sync(fresh = "a"))
+        assertEquals("Waiting to send", row("a").post.line)
+        val end = now + FireRequest.LAPSE_S * 1_000
+        assertFalse(sync(end - 1), "a millisecond short of it")
+        assertTrue(sync(end), "the tick settles the row, though no server came")
+        assertEquals("Not sent", row("a").post.line)
+        assertEquals(RequestState.SENT, row("a").post.state)
+        assertFalse(row("a").unread, "a line alone stays read")
+        assertEquals(listOf("a"), asks.waiting.map { it.request.id }, "still held until a server comes")
+    }
+
+    @Test
+    fun `a held request restored at start is posted read, with the time it was asked`() {
+        val fires = Feed("tak-8443-ssl-FIRES", "FIRES")
+        val asked = now - 40 * minute
+        val request = Request("a", Topic("fires"), "odmain-enemy-3", "fi.example.atak.drones", listOf("recon"), asked / 1_000)
+        assertTrue(asks.restore(Own(request, "Drones", "PANSSARI", asked, waitsFor = fires)))
+        ask("b")
+        assertTrue(sync())
+        assertEquals("Waiting to send", row("a").post.line)
+        assertEquals(asked, row("a").since, "the time asked, not the restart")
+        assertFalse(row("a").unread, "read, as its read state is not kept")
+        assertTrue(row("b").unread, "a request made in this run is as it was")
+        assertEquals(listOf(key("b"), key("a")), keys(Section.SENT), "newest first by the time asked")
+        asks.take(setOf(fires), { true }, now + 20_000)
+        assertTrue(sync(now + 20_000))
+        assertNull(row("a").post.line, "it went")
+        assertEquals(asked, row("a").since)
+        assertFalse(row("a").unread, "a line alone stays read")
+    }
+
+    @Test
+    fun `a request waiting for a server is dated by its asking, one restored that is expired keeps it`() {
+        val fires = Feed("tak-8443-ssl-FIRES", "FIRES")
+        val asked = now - FireRequest.LAPSE_S * 1_000 - minute
+        val request = Request("a", Topic("fires"), "odmain-enemy-3", "fi.example.atak.drones", listOf("recon"), asked / 1_000)
+        assertTrue(asks.restore(Own(request, "Drones", "PANSSARI", asked, waitsFor = fires)))
+        assertTrue(sync())
+        assertEquals("Not sent", row("a").post.line, "past its 120 minutes")
+        assertEquals(asked, row("a").since)
+        assertFalse(row("a").unread)
     }
 
     @Test

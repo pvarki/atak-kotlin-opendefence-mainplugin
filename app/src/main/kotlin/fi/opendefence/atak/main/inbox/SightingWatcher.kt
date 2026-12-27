@@ -58,6 +58,7 @@ import fi.opendefence.atak.main.core.send.ContentKind
 import fi.opendefence.atak.main.core.send.FeedChange
 import fi.opendefence.atak.main.core.send.FeedTags
 import fi.opendefence.atak.main.core.send.HistoryRow
+import fi.opendefence.atak.main.core.send.OwnLines
 import fi.opendefence.atak.main.core.send.OwnRequests
 import fi.opendefence.atak.main.core.send.madeBy
 import fi.opendefence.atak.main.core.symbol.Identity
@@ -99,8 +100,8 @@ internal class SightingWatcher(
     private val mine: (String) -> Boolean,
     /** The fire requests this device made: their rows under Sent. */
     private val asks: OwnRequests,
-    /** The word for a request no plugin took in time, in the language the Inbox is shown in. */
-    private val lapsed: () -> String,
+    /** The words of a Sent row that waits, never went or no plugin took in time, in the language the Inbox is shown in. */
+    private val lines: () -> OwnLines,
 ) {
     /** What the Inbox's views hear. */
     interface Listener {
@@ -301,8 +302,7 @@ internal class SightingWatcher(
         if (stopped) return
         val now = System.currentTimeMillis()
         val rows = asks.rows(now)
-        val word = lapsed()
-        if (ownPosts.sync(rows, word, now, fresh, answered)) listener?.changed()
+        if (ownPosts.sync(rows, lines(), now, fresh, answered)) listener?.changed()
     }
 
     /**

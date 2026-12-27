@@ -16,6 +16,9 @@ import kotlin.test.assertTrue
 class OwnRequestsTest {
     private val own = OwnRequests()
     private val now = 1_792_490_400_000L
+    private val lines = OwnLines("Lapsed", "Waiting to send", "Not sent")
+    private val fires = Feed("tak-8443-ssl-FIRES", "FIRES")
+    private val onMap: (String) -> Boolean = { true }
 
     private fun request(
         id: String,
@@ -125,14 +128,14 @@ class OwnRequestsTest {
         own.add(request("new", asked = now / 1_000 - 60), "Drones", "161605OCT26-NEW", now)
         own.add(request("tie", asked = now / 1_000 - 60), "Air", "TIE", now)
         assertEquals(listOf("tie", "new", "old"), own.rows(now).map { it.own.request.id }, "a tie: the later made first")
-        val post = assertNotNull(own.rows(now)[1].post("Lapsed"))
+        val post = assertNotNull(own.rows(now)[1].post(lines))
         assertEquals(InboxPost.ODMAIN, post.source)
         assertEquals(PostKind.SENT, post.kind)
         assertEquals("Drones: NEW", post.title)
         assertEquals(RequestState.SENT, post.state)
         assertNull(post.line, "no answer yet: the state word stands")
         assertEquals("odmain-enemy-3", post.target)
-        assertEquals("Air: TIE", own.rows(now)[0].post("Lapsed")?.title, "each row reads its own plugin's label")
+        assertEquals("Air: TIE", own.rows(now)[0].post(lines)?.title, "each row reads its own plugin's label")
     }
 
     @Test
@@ -141,14 +144,17 @@ class OwnRequestsTest {
         own.add(request("b"), "Drones", "B", now)
         own.apply(answer("a", RequestState.ACCEPTED, line = "Launched 1412", by = "Drones"), now + 1_000)
         val rows = own.rows(now + 2_000).associateBy { it.own.request.id }
-        assertEquals("Launched 1412", rows.getValue("a").post("Lapsed")?.line)
-        assertEquals(RequestState.ACCEPTED, rows.getValue("a").post("Lapsed")?.state)
+        assertEquals("Launched 1412", rows.getValue("a").post(lines)?.line)
+        assertEquals(RequestState.ACCEPTED, rows.getValue("a").post(lines)?.state)
         val end = now + FireRequest.LAPSE_S * 1_000
         val later = own.rows(end).associateBy { it.own.request.id }
         assertTrue(later.getValue("b").lapsed)
         assertFalse(later.getValue("a").lapsed)
-        assertEquals("Lapsed", later.getValue("b").post("Lapsed")?.line)
-        assertNull(later.getValue("b").post("bad‮line"), "a word the Inbox may not show makes no post")
+        assertEquals("Lapsed", later.getValue("b").post(lines)?.line)
+        assertNull(
+            later.getValue("b").post(OwnLines("bad‮line", "Waiting to send", "Not sent")),
+            "a word the Inbox may not show makes no post",
+        )
     }
 
     @Test
@@ -159,7 +165,7 @@ class OwnRequestsTest {
             own
                 .rows(now)
                 .single()
-                .post("Lapsed")
+                .post(lines)
                 ?.line
         assertEquals("L".repeat(InboxPost.MAX_LINE), line)
     }
@@ -171,6 +177,230 @@ class OwnRequestsTest {
         assertTrue(own.has("r4") && own.has("r53"))
         assertEquals(OwnRequests.MAX_ROWS, own.rows(now + 100_000).size)
         assertFalse(own.apply(answer("r1", RequestState.ACCEPTED), now), "a dropped request takes no answer")
+    }
+
+    @Test
+    fun `a request made while no server is connected waits, and its row says so`() {
+        own.add(request("a"), "Drones", "A", now)
+        assertTrue(own.hold("a", fires))
+        assertFalse(own.hold("nobody", fires), "not made here")
+        val post = assertNotNull(own.rows(now).single().post(lines))
+        assertEquals("Waiting to send", post.line)
+        assertEquals(RequestState.SENT, post.state)
+        assertEquals(listOf("a"), own.waiting.map { it.request.id })
+        assertEquals(fires, own["a"]?.waitsFor)
+    }
+
+    @Test
+    fun `a held request never lapses, and past its 120 minutes its row says Not sent while it waits`() {
+        own.add(request("a"), "Drones", "A", now)
+        own.hold("a", fires)
+        val end = now + FireRequest.LAPSE_S * 1_000
+        assertEquals(
+            "Waiting to send",
+            own
+                .rows(end - 1)
+                .single()
+                .post(lines)
+                ?.line,
+            "a millisecond short of it",
+        )
+        for (late in listOf(end, end + 1)) {
+            assertEquals(emptySet(), own.lapsed(late), "it never reached a plugin: it does not lapse")
+            assertFalse(own.rows(late).single().lapsed)
+            assertEquals(
+                "Not sent",
+                own
+                    .rows(late)
+                    .single()
+                    .post(lines)
+                    ?.line,
+                "never sent, though it still waits",
+            )
+        }
+        assertEquals(listOf("a"), own.waiting.map { it.request.id }, "the next wait for a server settles it")
+    }
+
+    @Test
+    fun `a held request is expired from its 120th minute, and waits only until then`() {
+        val held = Own(request("a"), "Drones", "A", now, waitsFor = fires)
+        val end = now + FireRequest.LAPSE_S * 1_000
+        assertFalse(held.expired(end - 1))
+        assertTrue(held.expired(end))
+        assertFalse(held.copy(waitsFor = null).expired(end), "one that went is not held")
+        assertFalse(held.copy(waitsFor = null, unsent = true).expired(end), "nor one settled")
+        assertTrue(held.waits(end - 1))
+        assertFalse(held.waits(end), "past its 120 minutes it waits no more, and never goes")
+        assertFalse(held.copy(waitsFor = null).waits(end - 1), "one that went waits for nothing")
+        assertTrue(own.restore(held))
+        assertFalse(own.rows(end - 1).single().expired)
+        assertTrue(own.rows(end).single().expired)
+    }
+
+    @Test
+    fun `after the wait, a held request goes to its feed and is a Sent row again`() {
+        own.add(request("a"), "Drones", "A", now)
+        own.hold("a", fires)
+        val went = own.take(setOf(fires), onMap, now + 20_000)
+        assertEquals(mapOf(fires to listOf("a")), went.mapValues { (_, own) -> own.map { it.request.id } })
+        assertNull(went.getValue(fires).single().waitsFor)
+        assertTrue(own.waiting.isEmpty())
+        assertNull(
+            own
+                .rows(now + 20_000)
+                .single()
+                .post(lines)
+                ?.line,
+            "the state word stands",
+        )
+        assertEquals(emptyMap(), own.take(setOf(fires), onMap, now + 30_000), "it goes once")
+    }
+
+    @Test
+    fun `a held request whose feed is not writable, or whose lapse passed, is never sent`() {
+        own.add(request("a"), "Drones", "A", now)
+        own.hold("a", fires)
+        assertEquals(emptyMap(), own.take(emptySet(), onMap, now + 20_000), "no feed")
+        assertEquals(
+            "Not sent",
+            own
+                .rows(now + 20_000)
+                .single()
+                .post(lines)
+                ?.line,
+        )
+        own.add(request("b"), "Drones", "B", now)
+        own.hold("b", fires)
+        val late = now + FireRequest.LAPSE_S * 1_000
+        assertEquals(emptyMap(), own.take(setOf(fires), onMap, late), "its 120 minutes passed while it waited")
+        assertEquals(setOf("a", "b"), own.rows(late).filter { it.own.unsent }.mapTo(HashSet()) { it.own.request.id })
+        assertTrue(own.rows(late).all { it.post(lines)?.line == "Not sent" })
+        assertEquals(emptySet(), own.lapsed(late + 1_000), "a request never sent does not lapse")
+        assertTrue(own.waiting.isEmpty())
+    }
+
+    @Test
+    fun `a held request past 120 minutes reads Not sent though its carrier left, an earlier one is taken back`() {
+        own.add(request("a"), "Drones", "A", now)
+        own.add(request("b", asked = now / 1_000 + 600), "Drones", "B", now)
+        own.hold("a", fires)
+        own.hold("b", fires)
+        val at = now + FireRequest.LAPSE_S * 1_000
+        assertEquals(emptyMap(), own.take(setOf(fires), { false }, at))
+        assertEquals(listOf("a"), own.rows(at).map { it.own.request.id }, "b was in time: taken back, no row")
+        assertEquals(
+            "Not sent",
+            own
+                .rows(at)
+                .single()
+                .post(lines)
+                ?.line,
+            "a was not: the user sees what happened",
+        )
+        assertFalse(own.has("b"))
+        assertTrue(own.waiting.isEmpty())
+    }
+
+    @Test
+    fun `a held request whose carrier left the map is taken back`() {
+        own.add(request("a"), "Drones", "A", now)
+        own.hold("a", fires)
+        assertEquals(emptyMap(), own.take(setOf(fires), { false }, now + 20_000))
+        assertFalse(own.has("a"))
+        assertEquals(emptyList(), own.rows(now + 20_000))
+    }
+
+    @Test
+    fun `a cancelled request is taken back and never goes`() {
+        own.add(request("a"), "Drones", "A", now)
+        own.add(request("b"), "Drones", "B", now)
+        own.add(request("c"), "Drones", "C", now)
+        own.hold("a", fires)
+        own.hold("c", fires)
+        assertTrue(own.cancel("a"))
+        assertFalse(own.has("a"))
+        assertEquals(listOf("c", "b"), own.rows(now).map { it.own.request.id })
+        assertFalse(own.cancel("a"), "a second time")
+        assertFalse(own.cancel("b"), "one that never waited")
+        assertEquals(listOf("c"), own.take(setOf(fires), onMap, now + 20_000).getValue(fires).map { it.request.id }, "a is not among them")
+        assertFalse(own.cancel("c"), "one that went")
+        assertTrue(own.has("c"))
+    }
+
+    @Test
+    fun `an answer counts only for a request that went`() {
+        own.add(request("a"), "Drones", "A", now)
+        own.add(request("b"), "Drones", "B", now)
+        own.hold("a", fires)
+        own.hold("b", fires)
+        assertFalse(own.apply(answer("a", RequestState.ACCEPTED), now), "held")
+        own.take(emptySet(), onMap, now + 20_000)
+        assertFalse(own.apply(answer("a", RequestState.ACCEPTED), now), "never sent")
+        own.add(request("c"), "Drones", "C", now)
+        own.hold("c", fires)
+        own.take(setOf(fires), onMap, now + 20_000)
+        assertTrue(own.apply(answer("c", RequestState.ACCEPTED), now), "went")
+    }
+
+    @Test
+    fun `a held request pushed out over the limit is counted`() {
+        val pushed =
+            (0..OwnRequests.MAX_ROWS).map {
+                val out = own.add(request("r$it", asked = now / 1_000 + it), "Drones", "N$it", now + it * 1_000L)
+                if (it == 0) own.hold("r0", fires)
+                out
+            }
+        assertEquals(List(OwnRequests.MAX_ROWS) { 0 } + 1, pushed, "only the last add pushed one out, and it was held")
+        assertFalse(own.has("r0"))
+        assertEquals(0, own.add(request("more", asked = now / 1_000 + 99), "Drones", "N", now + 99_000), "r1 was not held")
+        assertTrue(own.waiting.isEmpty())
+    }
+
+    @Test
+    fun `a held request read back at start is restored once`() {
+        val held = Own(request("a"), "Drones", "A", now, waitsFor = fires)
+        assertTrue(own.restore(held))
+        assertFalse(own.restore(held), "known already")
+        assertEquals(listOf(held), own.waiting)
+        assertEquals(
+            "Waiting to send",
+            own
+                .rows(now)
+                .single()
+                .post(lines)
+                ?.line,
+        )
+        (1 until OwnRequests.MAX_ROWS).forEach { assertTrue(own.restore(held.copy(request = request("r$it")))) }
+        assertFalse(own.restore(held.copy(request = request("over"))), "over the limit")
+    }
+
+    @Test
+    fun `a row read back at start says so, and is dated by what it last did`() {
+        val back = Own(request("a"), "Drones", "A", now, waitsFor = fires)
+        val answered = Own(request("b"), "Drones", "B", now, latest = Latest(RequestState.ACCEPTED, "Tasked", "Drones", now + 5_000))
+        val plain = Own(request("c"), "Drones", "C", now)
+        own.restore(back)
+        own.restore(answered)
+        own.add(request("d"), "Drones", "D", now)
+        val rows = own.rows(now + 10_000).associateBy { it.own.request.id }
+        assertTrue(rows.getValue("a").restored && rows.getValue("b").restored)
+        assertFalse(rows.getValue("d").restored, "made in this run")
+        assertEquals(now, rows.getValue("a").at(false), "it waits: when it was asked")
+        assertEquals(now, rows.getValue("a").at(true))
+        assertEquals(now + 5_000, rows.getValue("b").at(true), "back: its latest answer")
+        assertNull(rows.getValue("b").at(false), "in this run it is dated when it is posted")
+        assertNull(rows.getValue("d").at(false))
+        assertEquals(now, rows.getValue("d").at(true), "back, with no answer: its asking")
+        assertEquals(now, OwnRow(plain, lapsed = false, restored = true).at(true))
+    }
+
+    @Test
+    fun `a waiting request past its 120 minutes is dated by its asking only when it is back`() {
+        own.restore(Own(request("a"), "Drones", "A", now, waitsFor = fires))
+        val row = own.rows(now + FireRequest.LAPSE_S * 1_000).single()
+        assertTrue(row.expired)
+        assertNull(row.at(false), "it reads Not sent from that minute, dated when posted")
+        assertEquals(now, row.at(true))
     }
 
     @Test

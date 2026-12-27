@@ -285,12 +285,15 @@ class Inbox(
      * Takes a post: ODMain's own, or a source's once its nonce is checked (the overload below). Its key is source:id,
      * so sources never collide. Quotas cap UI spam: [MAX_POSTS_PER_SOURCE] held per source, [MAX_SOURCES] sources, and
      * [MAX_POSTS_PER_SECOND] a second from each. A change of state or kind is unread once, and so is any change when
-     * [answered]: a new answer to a request of mine, which may only change its line. Posts are never persisted.
+     * [answered]: a new answer to a request of mine, which may only change its line. The row is dated [now] when it is
+     * new or unread once more, and keeps its date through a line alone; [at], when given, dates it instead, whichever
+     * the change, as the time its words are about. Posts are never persisted.
      */
     fun post(
         p: Post,
         now: Long,
         answered: Boolean = false,
+        at: Long? = null,
     ): Change {
         if (!rate(p.source, now)) return Change.IGNORED
         val old = notices[p.key]
@@ -298,15 +301,15 @@ class Inbox(
             val sources = notices.values.mapTo(HashSet()) { it.notice.post.source }
             if (p.source !in sources && sources.size >= MAX_SOURCES) return Change.IGNORED
             if (notices.values.count { it.notice.post.source == p.source } >= MAX_POSTS_PER_SOURCE) return Change.IGNORED
-            notices[p.key] = Posted(Notice(p, true, now, now + p.ttlMs), ++seq)
+            notices[p.key] = Posted(Notice(p, true, at ?: now, now + p.ttlMs), ++seq)
             return Change.RAISED
         }
         if (old.notice.post == p) return Change.IGNORED
         if (answered || old.notice.post.state != p.state || old.notice.post.kind != p.kind) {
-            notices[p.key] = Posted(Notice(p, true, now, now + p.ttlMs), ++seq)
+            notices[p.key] = Posted(Notice(p, true, at ?: now, now + p.ttlMs), ++seq)
             return Change.ESCALATED
         }
-        notices[p.key] = old.copy(notice = old.notice.copy(post = p, expiresAt = now + p.ttlMs))
+        notices[p.key] = old.copy(notice = old.notice.copy(post = p, since = at ?: old.notice.since, expiresAt = now + p.ttlMs))
         return Change.SILENT
     }
 

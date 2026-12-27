@@ -22,6 +22,7 @@ import fi.opendefence.atak.main.R
 import fi.opendefence.atak.main.config.Settings
 import fi.opendefence.atak.main.core.inbox.CardDescription
 import fi.opendefence.atak.main.core.inbox.FeedState
+import fi.opendefence.atak.main.core.inbox.InboxPost
 import fi.opendefence.atak.main.core.inbox.ItemCard
 import fi.opendefence.atak.main.core.inbox.MapArea
 import fi.opendefence.atak.main.core.inbox.MapFit
@@ -97,6 +98,12 @@ internal class InboxCard(
 
     /** Sends a delete to the role phones that keep a mark of mine removed here only; whether it went. */
     var removeFromRoles: ((String) -> Boolean)? = null
+
+    /** Takes back a request of mine that waits for a TAK server, by its id; whether it did. */
+    var cancelRequest: ((String) -> Boolean)? = null
+
+    /** Whether the request [id] of mine waits for a TAK server. */
+    var requestWaits: ((String) -> Boolean)? = null
 
     private class Parts(
         val card: View,
@@ -230,11 +237,13 @@ internal class InboxCard(
     }
 
     // What the card shows under its row's words, built again only when it changes: the description; the feed history
-    // it offers; and FOR YOU's notice, for Remove from HQ too.
+    // it offers; FOR YOU's notice, for Remove from HQ too; and the id of a request of mine that waits for a TAK server,
+    // for Cancel request.
     private data class Extras(
         val description: CardDescription?,
         val history: Offer?,
         val notice: MineNotice?,
+        val cancel: String?,
     )
 
     // My feed [guid], named [name], whose timeline holds [changes] changes of the item.
@@ -587,7 +596,13 @@ internal class InboxCard(
                 Offer(state.feed.guid, state.feed.name, n)
             }
         val notice = (entry as? Unread.ForYou)?.notice
-        return Extras(item?.let { ItemCard.description(it.remarks, it.title) }, history, notice)
+        val request =
+            ((entry as? Unread.Listed)?.row as? Notice)
+                ?.post
+                ?.takeIf { it.source == InboxPost.ODMAIN }
+                ?.id
+                ?.takeIf { requestWaits?.invoke(it) == true }
+        return Extras(item?.let { ItemCard.description(it.remarks, it.title) }, history, notice, request)
     }
 
     // The feed [entry] is in, as its row, its tag or FOR YOU's notice names it; none for a post.
@@ -619,6 +634,11 @@ internal class InboxCard(
             box.addView(chip, look.rowParams())
         }
         extras.notice?.let { text.removeChip(it, removeFromRoles, ::guard) }?.let { box.addView(it, look.rowParams()) }
+        extras.cancel?.let { id ->
+            val words = context.getString(R.string.inbox_request_cancel)
+            val chip = look.chip(words, guard { if (cancelRequest?.invoke(id) == true) stop() }, Look.Kind.DESTRUCTIVE)
+            box.addView(chip, look.rowParams())
+        }
     }
 
     // The DTG, muted, then the text, plain, [ItemCard.LINES] lines with an ellipsis until a tap shows all, and again;

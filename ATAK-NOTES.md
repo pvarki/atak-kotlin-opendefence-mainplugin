@@ -109,7 +109,7 @@ item says what happens and what to do. Observed on ATAK-CIV 5.6, 5.7 and 5.8, un
   "Configure TAK Server" dialog ("Not connected to server, check network settings?"), and the item did not reach the
   feed after the connection came back (developer ATAK 5.9.0.3, Data Sync 6.2.3, 2026-12-19). Check
   `CotMapComponent.isServerConnected` before handing an item to Data Sync, and hand it over once a server is
-  connected. ODMain does this for answers (`Fires`) and for my marks and their edits (`Sends`).
+  connected. ODMain does this for answers and requests (`Fires`) and for my marks and their edits (`Sends`).
 - **Data Sync 6.2.3 ignores `silentDataSyncPublish`.** A persist of a point in a feed sent nothing. A persist of a
   shape raised Data Sync's "Publish Content to Feeds" prompt (developer ATAK 5.9.0.3, 2026-12-20). A
   SEND_TO_MISSION with `quiet` updates an item already in the feed. ODMain keeps an edit with ATAK's internal

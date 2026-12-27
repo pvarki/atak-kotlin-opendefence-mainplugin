@@ -443,6 +443,8 @@
     <string name="inbox_state_accepted">Hyväksytty</string>
     <string name="inbox_state_rejected">Hylätty</string>
     <string name="inbox_state_lapsed">Rauennut</string>
+    <string name="inbox_state_waiting">Odottaa lähetystä</string>
+    <string name="inbox_state_not_sent">Ei lähetetty</string>
     <string name="inbox_for_you">Sinulle</string>
     <string name="inbox_sent">Lähetetyt</string>
     <string name="inbox_close">Aivan lähellä, alle 500 m</string>
@@ -559,6 +561,7 @@
     <string name="inbox_mine_left_unnamed">Merkkisi poistui kartaltasi</string>
     <string name="inbox_mine_left_in_unnamed">Merkkisi poistui kartaltasi, syötteessä %1$s se voi olla yhä</string>
     <string name="inbox_remove_roles_too">Poista myös: %1$s</string>
+    <string name="inbox_request_cancel">Peru pyyntö</string>
     <plurals name="inbox_new_received">
         <item quantity="one">%1$d uusi</item>
         <item quantity="other">%1$d uutta</item>
@@ -844,6 +847,7 @@
     <string name="fires_title">Pyyntö: %1$s</string>
     <string name="fires_choose">Valitse</string>
     <string name="fires_pick">%1$s: valitse yksi</string>
+    <string name="fires_offline">Ei yhteyttä TAK-palvelimeen. Pyyntö lähtee, kun yhteys palaa.</string>
     <string name="put_back">Palauta</string>
     <string name="card_moved_back">%1$s siirretty takaisin</string>
     <plurals name="undo_set_title">

@@ -36,6 +36,7 @@ import fi.opendefence.atak.main.core.handoff.HandoffRegistry
 import fi.opendefence.atak.main.core.inbox.Post
 import fi.opendefence.atak.main.core.inbox.PostClear
 import fi.opendefence.atak.main.core.send.FeedTags
+import fi.opendefence.atak.main.core.send.OwnLines
 import fi.opendefence.atak.main.core.send.OwnRequests
 import fi.opendefence.atak.main.core.send.Settle
 import fi.opendefence.atak.main.handoff.HandoffMenu
@@ -426,7 +427,13 @@ class MainPlugin(
         server: () -> String?,
     ) {
         val mine = mine
-        val lapsed = { context.getString(R.string.inbox_state_lapsed) }
+        val lines = {
+            OwnLines(
+                context.getString(R.string.inbox_state_lapsed),
+                context.getString(R.string.inbox_state_waiting),
+                context.getString(R.string.inbox_state_not_sent),
+            )
+        }
         val watcher =
             SightingWatcher(
                 settings,
@@ -438,7 +445,7 @@ class MainPlugin(
                 server,
                 { uid -> mine?.contains(uid) == true },
                 asks,
-                lapsed,
+                lines,
             )
         this.watcher = watcher
         fires?.onOwn = watcher::asksChanged
@@ -450,6 +457,8 @@ class MainPlugin(
             InboxTool(context, engine, settings, watcher, handoffs, reader, feeds, log, busy).also {
                 ui?.addToolbarItem(it.toolbarItem)
                 it.removeFromRoles = { uid -> removeFromRoles(uid) }
+                it.cancelRequest = { id -> fires?.cancel(id) == true }
+                it.requestWaits = { id -> fires?.waiting(id) == true }
                 it.opened = reader::inboxOpened
                 reader.onRound = {
                     watcher.historyRead()

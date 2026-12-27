@@ -446,6 +446,8 @@
     <string name="inbox_state_accepted">Accepted</string>
     <string name="inbox_state_rejected">Rejected</string>
     <string name="inbox_state_lapsed">Lapsed</string>
+    <string name="inbox_state_waiting">Waiting to send</string>
+    <string name="inbox_state_not_sent">Not sent</string>
     <string name="inbox_for_you">For you</string>
     <string name="inbox_sent">Sent</string>
     <string name="inbox_close">Close, under 500 m</string>
@@ -575,6 +577,7 @@
     <string name="inbox_mine_left_unnamed">Your mark left your map</string>
     <string name="inbox_mine_left_in_unnamed">Your mark left your map, %1$s may still have it</string>
     <string name="inbox_remove_roles_too">Remove from %1$s too</string>
+    <string name="inbox_request_cancel">Cancel request</string>
     <plurals name="inbox_new_received">
         <item quantity="one">%1$d new</item>
         <item quantity="other">%1$d new</item>
@@ -908,6 +911,7 @@
     <string name="fires_title">Request: %1$s</string>
     <string name="fires_choose">Choose</string>
     <string name="fires_pick">%1$s: pick one</string>
+    <string name="fires_offline">No TAK server connected. The request goes when one is.</string>
     <string name="put_back">Put back</string>
     <string name="card_moved_back">%1$s moved back</string>
     <plurals name="undo_set_title">
