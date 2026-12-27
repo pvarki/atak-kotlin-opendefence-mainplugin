@@ -1,6 +1,5 @@
 package fi.opendefence.atak.main.send
 
-import android.os.SystemClock
 import com.atakmap.android.contact.Contact
 import com.atakmap.android.contact.Contacts
 import com.atakmap.android.cot.CotMapComponent
@@ -43,7 +42,6 @@ internal class Sends(
 ) {
     private val last: LastUsed
     private var hiddenSaid = 0
-    private var connectedSince: Long? = null // monotonic milliseconds
 
     init {
         val parsed = LastUsed.parse(settings.lastUsed())
@@ -197,18 +195,12 @@ internal class Sends(
     }
 
     /**
-     * Sends the marks held while no TAK server was connected, once one has been for [SETTLE_MS], so Data Sync lists its
-     * feeds again first: one send per feed, as Send to… sends. A held mark not on the map stays held until it is; one
-     * whose feed Data Sync no longer lists as writable is not confirmed. On the map's thread, each second (CardDock).
+     * Sends the marks held while no TAK server was connected: one send per feed, as Send to… sends. Called once a server
+     * has been connected for `Settle.MS` (MainPlugin), so Data Sync lists its feeds again first. A held mark not on the
+     * map stays held until it is; one whose feed Data Sync no longer lists as writable is not confirmed. On the map's
+     * thread, each second (CardDock).
      */
     fun flush() {
-        val now = SystemClock.elapsedRealtime()
-        if (!connected()) {
-            connectedSince = null
-            return
-        }
-        val since = connectedSince ?: now.also { connectedSince = it }
-        if (now - since < SETTLE_MS) return
         val held = mine.marks.queued()
         if (held.isEmpty()) return
         val writable = DataSyncFeeds.writable()
@@ -301,9 +293,5 @@ internal class Sends(
     ) {
         last.used(identity, target)
         settings.setLastUsed(last.format())
-    }
-
-    private companion object {
-        const val SETTLE_MS = 15_000L
     }
 }

@@ -37,6 +37,7 @@ import fi.opendefence.atak.main.core.inbox.Post
 import fi.opendefence.atak.main.core.inbox.PostClear
 import fi.opendefence.atak.main.core.send.FeedTags
 import fi.opendefence.atak.main.core.send.OwnRequests
+import fi.opendefence.atak.main.core.send.Settle
 import fi.opendefence.atak.main.handoff.HandoffMenu
 import fi.opendefence.atak.main.handoff.Handoffs
 import fi.opendefence.atak.main.inbox.FeedsSheet
@@ -167,13 +168,20 @@ class MainPlugin(
         cards.usual = sends::usual
         cards.sendUsual = { uids, row -> sends.send(uids, row, Via.FAVOURITE) }
         cards.retry = sends::retry
-        cards.flush = sends::flush
         cards.update = sends::update
         // The fire requests this device made, and the fires plugins that take them (contract/IN-ATAK.md, Fires).
         val fires = Fires(FiresRegistry({ SystemClock.elapsedRealtime() }, nonce), asks, engine, handoffs.refusals, log, handoffs::finnish)
         this.fires = fires
         val requests = FireRequests(engine, settings, log, asks, fires, handoffs, mine, sends)
         fires.requests = requests
+        // Held marks and answers go on one tick, once a server has been connected for Settle.MS (ATAK-NOTES.md).
+        val settle = Settle()
+        cards.flush = {
+            if (settle.due(sends.connected(), SystemClock.elapsedRealtime())) {
+                sends.flush()
+                fires.flush()
+            }
+        }
         detailHandler.onRequest = fires::requestArrived
         detailHandler.onAnswer = fires::answerArrived
         carriers = LapsedCarriers().also { it.start() }

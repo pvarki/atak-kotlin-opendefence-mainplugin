@@ -90,9 +90,8 @@ internal class Fires(
     private var stopped = false
 
     // The answers made while no TAK server was connected: Data Sync drops a send then, and ATAK asks the user to set up
-    // a server (ATAK-NOTES.md). They go once one is connected ([flush]); [checking] while a [flush] is posted.
+    // a server (ATAK-NOTES.md). They go once one has been connected for `Settle.MS` ([flush]).
     private val held = HeldAnswers()
-    private var checking = false
 
     /**
      * Takes a plugin's FIRES_OFFER; a plugin that is new here, or offers with a new key, is sent every request held that
@@ -377,23 +376,15 @@ internal class Fires(
     ) {
         repeat(held.hold(uid, feed, answer)) { refusals.note("held answers over the limit") }
         log.info("held an answer until a TAK server is connected")
-        check()
     }
 
-    // Posts a [flush] in [HOLD_MS], unless one is posted.
-    private fun check() {
-        if (checking) return
-        val map = MapView.getMapView() ?: return
-        checking = true
-        later(map, HOLD_MS, ::flush)
-    }
-
-    // The answers held go once a TAK server is connected, one send per feed, each if Data Sync still lets this user
-    // write its feed and it is still on this map; with none connected, the next check is posted.
-    private fun flush() {
-        checking = false
-        if (held.isEmpty) return
-        if (!connected()) return check()
+    /**
+     * The answers held go, one send per feed, each if Data Sync still lets this user write its feed and it is still on
+     * this map: the rest are dropped and counted. On the map's thread, once a server has been connected for `Settle.MS`
+     * (MainPlugin).
+     */
+    fun flush() {
+        if (synchronized(pending) { stopped } || held.isEmpty) return
         val taken =
             held.take(DataSyncFeeds.writable()) { uid ->
                 engine.find(uid)?.let { item -> OdmainDetail.decodeAnswer(MetaKeys.answer { item.getMetaString(it, null) }) }
@@ -464,6 +455,5 @@ internal class Fires(
         const val HOW = "h-e"
         const val MAX_LAT = 90.0
         const val MAX_LON = 180.0
-        const val HOLD_MS = 15_000L
     }
 }
