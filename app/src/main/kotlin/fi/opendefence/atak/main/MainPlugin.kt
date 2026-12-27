@@ -170,7 +170,16 @@ class MainPlugin(
         cards.retry = sends::retry
         cards.update = sends::update
         // The fire requests this device made, and the fires plugins that take them (contract/IN-ATAK.md, Fires).
-        val fires = Fires(FiresRegistry({ SystemClock.elapsedRealtime() }, nonce), asks, engine, handoffs.refusals, log, handoffs::finnish)
+        val fires =
+            Fires(
+                FiresRegistry({ SystemClock.elapsedRealtime() }, nonce),
+                asks,
+                engine,
+                handoffs.refusals,
+                settings,
+                log,
+                handoffs::finnish,
+            )
         this.fires = fires
         val requests = FireRequests(engine, settings, log, asks, fires, handoffs, mine, sends)
         fires.requests = requests

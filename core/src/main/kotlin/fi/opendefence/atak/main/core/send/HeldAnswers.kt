@@ -33,6 +33,9 @@ class HeldAnswers(
 
     val isEmpty: Boolean get() = held.isEmpty()
 
+    /** The answers held, oldest first. */
+    val entries: List<HeldAnswer> get() = held.values.toList()
+
     /**
      * Holds the answer [uid], made as [answer], for [feed], in place of one held of the same uid, as the newest. Returns
      * how many answers it pushed out of the limit: 0 or 1.

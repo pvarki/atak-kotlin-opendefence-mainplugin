@@ -20,6 +20,7 @@ class HeldAnswersTest {
         held.hold("a", fires, answer)
         held.hold("b", fires, answer)
         held.hold("a", plan, answer)
+        assertEquals(listOf(HeldAnswer("b", fires, answer), HeldAnswer("a", plan, answer)), held.entries, "oldest first")
         val taken = held.take(setOf(fires, plan), everything)
         assertEquals(mapOf(fires to listOf("b"), plan to listOf("a")), taken.byFeed)
         assertEquals(listOf(fires, plan), taken.byFeed.keys.toList(), "b was held before the second a")
@@ -79,6 +80,7 @@ class HeldAnswersTest {
         val newer = answer.copy(state = RequestState.DONE, line = "Landed")
         held.hold("a", fires, answer)
         held.hold("a", fires, newer)
+        assertEquals(listOf(HeldAnswer("a", fires, newer)), held.entries)
         assertEquals(1, held.take(setOf(fires)) { newer }.due)
     }
 

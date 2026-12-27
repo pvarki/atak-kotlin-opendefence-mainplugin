@@ -219,12 +219,13 @@ answer nothing about who answered. A family plugin's topics travel in that plugi
   request's point; `how` `h-e`; `time` and `start` now; `stale` 24 hours later; `<archive/>`; the author link as ATAK
   sets it; its name the plugin's label, `: `, the item's name and the state in words; its remarks the line. Its detail
   is `<__odmain v="1" k="ans" id s l by/>`. Sent to the fires feed, `FIRES`, as the request was. While no TAK server is
-  connected, the answering device keeps it on its map and sends it once one has been connected for 15 seconds, so Data
-  Sync lists its feeds again; one whose feed Data Sync then does not list as writable is dropped. A held answer is sent
-  only while the item under its uid still carries the answer it made: another device's answer that took the uid, or a
-  copy with another or a malformed `__odmain`, is dropped. Any other copy under the uid passes, one with no `__odmain`
-  at all too, and its CoT fields go out as this device's: a known limit. A newer answer to the request replaces it.
-  ODMain hides the point on its own map 24 hours after the copy's CoT time, and keeps the item.
+  connected, the answering device keeps it on its map and sends it once one has been connected for 15 seconds; one
+  whose feed Data Sync then does not list as writable is dropped. It stays held over an ATAK restart. A held answer is
+  sent even when its 24 hours of stale time have passed, as long as the item under its uid still carries the answer it
+  made: another device's answer that took the uid, or a copy with another or a malformed `__odmain`, is dropped. Any
+  other copy under the uid passes, one with no `__odmain` at all too, and its CoT fields go out as this device's: a
+  known limit. A newer answer to the request replaces it. ODMain hides the point on its own map 24 hours after the
+  copy's CoT time, and keeps the item.
 - **Receiving.** ODMain's detail handler stores a well-formed `ans` on its own item under `odmain.ans.` keys, never
   under the `obs` or `req` keys, with the `local.sent` note; a malformed one is dropped whole and counted. On the
   device that asked, it is applied to the request under the rule above and shown (`IN-ATAK.md`, Fires); elsewhere it

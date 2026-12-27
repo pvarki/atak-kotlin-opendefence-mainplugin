@@ -7,6 +7,7 @@ import com.atakmap.coremap.cot.event.CotDetail
 import com.atakmap.coremap.cot.event.CotEvent
 import com.atakmap.coremap.cot.event.CotPoint
 import com.atakmap.coremap.maps.time.CoordinatedTime
+import fi.opendefence.atak.main.config.Settings
 import fi.opendefence.atak.main.core.PluginLog
 import fi.opendefence.atak.main.core.handoff.FiresApi
 import fi.opendefence.atak.main.core.handoff.FiresDelivery
@@ -35,6 +36,7 @@ import fi.opendefence.atak.main.core.send.FireAnswer
 import fi.opendefence.atak.main.core.send.FireItem
 import fi.opendefence.atak.main.core.send.FireRequest
 import fi.opendefence.atak.main.core.send.HeldAnswers
+import fi.opendefence.atak.main.core.send.HeldText
 import fi.opendefence.atak.main.core.send.Latest
 import fi.opendefence.atak.main.core.send.OwnRequests
 import fi.opendefence.atak.main.marker.MarkerEngine
@@ -59,6 +61,7 @@ internal class Fires(
     private val own: OwnRequests,
     private val engine: MarkerEngine,
     private val refusals: Refusals,
+    private val settings: Settings,
     private val log: PluginLog,
     /** Whether ODMain speaks Finnish: a plugin's label is shown in ODMain's language. */
     private val finnish: () -> Boolean = { false },
@@ -90,8 +93,17 @@ internal class Fires(
     private var stopped = false
 
     // The answers made while no TAK server was connected: Data Sync drops a send then, and ATAK asks the user to set up
-    // a server (ATAK-NOTES.md). They go once one has been connected for `Settle.MS` ([flush]).
+    // a server (ATAK-NOTES.md). They go once one has been connected for `Settle.MS` ([flush]), and are kept over a
+    // restart ([HeldText]).
     private val held = HeldAnswers()
+    private var saved: String? = null // the text last written, so a change alone is written
+
+    init {
+        val parsed = HeldText.parse(settings.heldSends())
+        parsed.value.entries.forEach { held.hold(it.uid, it.feed, it.answer) }
+        saved = HeldText.format(held)
+        if (parsed.skipped > 0) log.audit("skipped ${parsed.skipped} malformed or surplus lines of held sends")
+    }
 
     /**
      * Takes a plugin's FIRES_OFFER; a plugin that is new here, or offers with a new key, is sent every request held that
@@ -359,6 +371,7 @@ internal class Fires(
         // The debug builds' test feeds go over the mesh, with no TAK server.
         if (connected() || feed in TestFeeds.writable()) {
             held.sent(uid) // the newest goes now, and an older one held no more
+            save()
             DataSyncFeeds.send(feed, listOf(uid))
         } else {
             hold(uid, feed, answer)
@@ -375,7 +388,16 @@ internal class Fires(
         answer: Answer,
     ) {
         repeat(held.hold(uid, feed, answer)) { refusals.note("held answers over the limit") }
+        save()
         log.info("held an answer until a TAK server is connected")
+    }
+
+    // Keeps what is held over a restart, off the map's thread, when it changed.
+    private fun save() {
+        val text = HeldText.format(held)
+        if (text == saved) return
+        saved = text
+        settings.setHeldSends(text)
     }
 
     /**
@@ -392,6 +414,7 @@ internal class Fires(
         repeat(taken.dropped) { refusals.note("held answers with no feed, or no item of their own") }
         taken.byFeed.forEach { (feed, uids) -> DataSyncFeeds.send(feed, uids) }
         if (taken.due > 0) log.info("sent ${taken.due} answers held while no TAK server was connected")
+        save()
     }
 
     // Whether a TAK server is connected: Data Sync drops a send made while none is.
@@ -436,7 +459,7 @@ internal class Fires(
     /**
      * Ends the fires API: the requests and answers posted to the map's thread and the form expiries still waiting are
      * taken off its queue and never run, and nothing more is posted. A request that was held stays held. An answer held
-     * for a TAK server stays on this map, unsent.
+     * for a TAK server stays held, and goes after the next start.
      */
     fun stop() {
         val waiting =

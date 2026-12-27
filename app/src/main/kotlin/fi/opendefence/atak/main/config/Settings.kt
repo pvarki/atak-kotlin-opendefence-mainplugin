@@ -18,6 +18,7 @@ import fi.opendefence.atak.main.core.palette.Recent
 import fi.opendefence.atak.main.core.palette.formatRecents
 import fi.opendefence.atak.main.core.palette.parseRecents
 import fi.opendefence.atak.main.core.palette.withUse
+import fi.opendefence.atak.main.core.send.HeldText
 import fi.opendefence.atak.main.core.send.MyMarksText
 import fi.opendefence.atak.main.core.symbol.Echelon
 import fi.opendefence.atak.main.core.symbol.Equipment
@@ -214,6 +215,11 @@ internal class Settings(
 
     fun setInboxUnread(text: String) = files.write(privateFile(UNREAD_FILE), text.toByteArray(Charsets.UTF_8))
 
+    /** The sends held for a TAK server, as [HeldText] writes them; null when there is no such file or it cannot be read. */
+    fun heldSends(): String? = privateText(null, HELD_FILE, HELD_BYTES)
+
+    fun setHeldSends(text: String) = files.write(privateFile(HELD_FILE), text.toByteArray(Charsets.UTF_8))
+
     // The text of the private file [name], at most [max] bytes, or null when there is none or it cannot be read. A
     // missing file reads as none, and the preference [key] that pre-1.0.0 test builds kept the text under, if there is
     // one, is removed unread, so a preference import has nowhere to plant a list.
@@ -314,6 +320,8 @@ internal class Settings(
         const val MY_MARKS = "${LOCAL}my_marks" // legacy: removed unread, the text lives in [MY_MARKS_FILE]
         const val MY_MARKS_FILE = "my_marks.txt"
         const val MY_MARKS_BYTES = 4 * MyMarksText.MAX_TEXT // MyMarksText reads its cap in characters
+        const val HELD_FILE = "held_sends.txt"
+        const val HELD_BYTES = 4 * HeldText.MAX_TEXT // HeldText reads its cap in characters
         const val LAST_USED = "${LOCAL}send_last"
         const val TIMELINE_OPEN = "${LOCAL}timeline_open"
         const val TIMELINE_HISTORY = "${LOCAL}timeline_history"
