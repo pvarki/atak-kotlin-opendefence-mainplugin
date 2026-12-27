@@ -136,6 +136,7 @@ class FeedReadsTest {
         assertEquals(ReadOutcome.GONE, ReadOutcome.of(410, null))
         assertEquals(ReadOutcome.FAILED, ReadOutcome.of(500, body))
         assertEquals(setOf(ReadOutcome.NO_SERVER, ReadOutcome.NO_ANSWER), ReadOutcome.entries.filter { it.stopsRound }.toSet())
+        assertEquals(setOf(ReadOutcome.NOT_FOUND, ReadOutcome.GONE), ReadOutcome.entries.filter { it.feedGone }.toSet())
     }
 
     @Test

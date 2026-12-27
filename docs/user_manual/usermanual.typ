@@ -226,6 +226,8 @@
 
       *For you* also lists what another plugin asks of this device, such as an OD UAVOps drone request waiting for you;
       tap it to open it in that plugin. A high-priority one alerts you; *Alerts → Requests for me* sets how.
+      When a feed is deleted from the TAK server, *For you* says so in one row, with how many of your marks went with
+      it.
       A stripe and a faint tint on a row tell what it is about: red needs action now, amber is missing or old
       information, blue is a change and green is done.
 

@@ -57,11 +57,18 @@ enum class MineKind {
 
     /** ATAK's own tools removed a mark I sent to roles here only: the phones keep it, and Remove from them too is offered. */
     REMOVED_HERE_ONLY,
+
+    /**
+     * A feed of my marks was deleted from the TAK server: one row for the feed, with how many of my marks went with it
+     * ([MineNotice.count]).
+     */
+    FEED_GONE,
 }
 
 /**
  * A FOR YOU row about my mark [uid]: its name after its placing stamp, [title], when NetText lets it show; the feed and
- * the device uid the latest change notice named (hints); and the roles it went to, for 'Remove from HQ too'.
+ * the device uid the latest change notice named (hints); and the roles it went to, for 'Remove from HQ too'. [count] is
+ * how many marks it is about.
  */
 data class MineNotice(
     val kind: MineKind,
@@ -72,8 +79,10 @@ data class MineNotice(
     val roles: List<String> = emptyList(),
     val unread: Boolean = true,
     val at: Long,
+    val count: Int = 1,
 ) {
     init {
+        require(count >= 1) { "a count" }
         require(isUid(uid) && (by == null || isUid(by))) { "uids" }
         require(title == null || ConfigText.isText(title, MAX_TITLE)) { "a title" }
         require(feed == null || ConfigText.isText(feed, MAX_TITLE)) { "a feed name" }

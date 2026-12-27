@@ -310,7 +310,7 @@ class MainPlugin(
         val reader =
             FeedReader(calls, work, settings, tags, seen.seen.savedAt, log).also {
                 it.onRead = summaries::refresh
-                it.onHistory = { read -> this.mine?.historyRead(read) }
+                it.onHistory = { read, gone -> this.mine?.historyRead(read, gone) }
                 it.start()
             }
         this.reader = reader

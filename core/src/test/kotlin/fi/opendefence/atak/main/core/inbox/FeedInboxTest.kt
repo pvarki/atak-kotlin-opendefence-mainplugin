@@ -788,6 +788,15 @@ class FeedInboxTest {
     }
 
     @Test
+    fun `a notice is about one mark or more`() {
+        val gone = MineNotice(MineKind.FEED_GONE, "odmain-1", null, "OBS", null, at = t0, count = 3)
+        assertEquals(3, gone.count)
+        assertEquals(1, MineNotice(MineKind.CHANGED, "odmain-1", null, "OBS", null, at = t0).count, "one by default")
+        assertFailsWith<IllegalArgumentException> { gone.copy(count = 0) }
+        assertFailsWith<IllegalArgumentException> { gone.copy(count = -1) }
+    }
+
+    @Test
     fun `it holds every mark a copy came of, waiting, a row, removed or back from the seen log, until it lets go`() {
         assertFalse("odmain-1" in feeds, "a first copy")
         feeds.seen(copy(lat = 91.0), null, tagged = false, catchUp = false, now = t0)

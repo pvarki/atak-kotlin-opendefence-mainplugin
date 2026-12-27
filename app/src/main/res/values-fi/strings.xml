@@ -755,6 +755,14 @@
         <item quantity="one">%1$d muutos merkkeihisi</item>
         <item quantity="other">%1$d muutosta merkkeihisi</item>
     </plurals>
+    <plurals name="inbox_mine_feed_gone">
+        <item quantity="one">Syöte %1$s poistettiin TAK-palvelimelta. Merkkisi lähti sen mukana.</item>
+        <item quantity="other">Syöte %1$s poistettiin TAK-palvelimelta. %2$d merkkiäsi lähti sen mukana.</item>
+    </plurals>
+    <plurals name="inbox_mine_feed_gone_unnamed">
+        <item quantity="one">Syöte poistettiin TAK-palvelimelta. Merkkisi lähti sen mukana.</item>
+        <item quantity="other">Syöte poistettiin TAK-palvelimelta. %1$d merkkiäsi lähti sen mukana.</item>
+    </plurals>
     <!-- The card after Place -->
     <plurals name="card_set">
         <item quantity="one">%1$s, %2$d kohde</item>

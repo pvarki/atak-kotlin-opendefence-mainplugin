@@ -158,4 +158,12 @@ class ForYouTest {
             assertEquals(Removal(RemovedBy.OTHER, null, waits = true), waits, "$state")
         }
     }
+
+    @Test
+    fun `a feed gone is one row naming it, with the count`() {
+        assertEquals(
+            MineNotice(MineKind.FEED_GONE, "odmain-1", null, "OBS", null, at = now, count = 2),
+            ForYou.feedGone("odmain-1", 2, "OBS", now),
+        )
+    }
 }

@@ -107,6 +107,17 @@ object ForYou {
         }
     }
 
+    /**
+     * [count] of my marks left the map with their [feed], which TAK no longer has, at [now]: FOR YOU's one row for the
+     * feed, keyed by [key].
+     */
+    fun feedGone(
+        key: String,
+        count: Int,
+        feed: String,
+        now: Long,
+    ): MineNotice = MineNotice(MineKind.FEED_GONE, key, null, feed, null, at = now, count = count)
+
     private fun fresh(
         tag: FeedTag,
         now: Long,

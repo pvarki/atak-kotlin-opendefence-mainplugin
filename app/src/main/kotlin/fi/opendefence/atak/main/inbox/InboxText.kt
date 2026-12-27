@@ -592,6 +592,11 @@ internal class InboxText(
     fun mine(n: MineNotice): String {
         val name = n.title
         val feed = feed(n.feed)
+        if (n.kind == MineKind.FEED_GONE) {
+            val res = context.resources
+            return feed?.let { res.getQuantityString(R.plurals.inbox_mine_feed_gone, n.count, it, n.count) }
+                ?: res.getQuantityString(R.plurals.inbox_mine_feed_gone_unnamed, n.count, n.count)
+        }
         val line = MineLine.of(n, feed != null)
         val (named, unnamed) =
             when (line) {

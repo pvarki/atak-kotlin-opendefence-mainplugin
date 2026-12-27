@@ -460,6 +460,34 @@ class MyFeedsTest {
     }
 
     @Test
+    fun `a good list reports the feeds the last good list of its server had and it has not`() {
+        val feeds = MyFeeds(tags)
+        assertEquals(emptySet(), feeds.listed(list("OBS", "LOG"), now), "a first list has nothing to compare with")
+        assertEquals(setOf("LOG"), feeds.listed(list("OBS"), now + minute))
+        assertEquals(emptySet(), feeds.listed(list("OBS", "RECON"), now + 2 * minute), "a feed added is no feed gone")
+        assertEquals(emptySet(), feeds.listed(FeedRead(ReadOutcome.NO_ANSWER), now + 3 * minute), "a failed read says nothing")
+        assertEquals(setOf("OBS", "RECON"), feeds.listed(list(), now + 4 * minute), "against the last good list")
+    }
+
+    @Test
+    fun `a list of another server, or one not read whole, reports no feed gone`() {
+        val refused = listOf(FeedFacts("LOG", guid("LOG"), "private", false))
+        val lookalike = listOf(FeedFacts("obs", guid("obs"), "public", false))
+        val answers =
+            mapOf(
+                "another server" to FeedDirectory.of("other.localhost:8089:ssl", emptyList(), 0, emptySet()),
+                "an entry not read" to FeedDirectory.of(server, emptyList(), 1, emptySet()),
+                "an entry refused" to FeedDirectory.of(server, refused, 1, emptySet()),
+                "a lookalike of the name" to FeedDirectory.of(server, lookalike, 1, emptySet()),
+            )
+        for ((why, directory) in answers) {
+            val feeds = MyFeeds(tags)
+            feeds.listed(list("OBS"), now)
+            assertEquals(emptySet(), feeds.listed(FeedRead(ReadOutcome.OK, directory), now + minute), why)
+        }
+    }
+
+    @Test
     fun `the list is due after 10 min, on a reconnect, and after no server or a feed TAK no longer has`() {
         val feeds = subscribed()
         assertFalse(feeds.listDue(now + 9 * minute))

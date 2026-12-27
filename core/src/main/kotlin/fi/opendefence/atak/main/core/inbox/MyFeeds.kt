@@ -3,6 +3,7 @@ package fi.opendefence.atak.main.core.inbox
 import fi.opendefence.atak.main.core.item.isUid
 import fi.opendefence.atak.main.core.send.ContentKind
 import fi.opendefence.atak.main.core.send.Feed
+import fi.opendefence.atak.main.core.send.FeedAccess
 import fi.opendefence.atak.main.core.send.FeedDirectory
 import fi.opendefence.atak.main.core.send.FeedRead
 import fi.opendefence.atak.main.core.send.FeedTags
@@ -239,18 +240,24 @@ class MyFeeds(
 
     /**
      * The open feed list read at [now] went as [read]: a good one replaces the last, and what it no longer lists goes.
-     * With no server, the list stays due.
+     * With no server, the list stays due. Returns the feeds the last good list from the same server had and this one
+     * does not, on a list read whole with nothing refused and no lookalike ([FeedAccess.INVITE_ONLY]): TAK deleted them,
+     * or closed them to this user. None on a first list or after a failed one.
      */
     fun listed(
         read: FeedRead<FeedDirectory>,
         now: Long,
-    ) {
+    ): Set<String> {
         listedAt = now.takeUnless { read.outcome == ReadOutcome.NO_SERVER }
-        val list = read.value ?: return
+        val list = read.value ?: return emptySet()
+        val before = directory?.takeIf { it.server == list.server }
         directory = list
         goodListAt = now
         val guids = list.feeds.mapTo(HashSet()) { it.guid }
         for (keys in reads() + listOf(checkedAt.keys, answers.keys, noticed.keys)) keys.retainAll(guids)
+        return before?.feeds.orEmpty().mapTo(LinkedHashSet()) { it.name }.filterTo(LinkedHashSet()) {
+            list.access(it) == FeedAccess.INVITE_ONLY
+        }
     }
 
     /**
@@ -491,7 +498,7 @@ class MyFeeds(
 
     // A feed's read went [outcome]: no server, or a feed TAK no longer has, makes the list due.
     private fun relist(outcome: ReadOutcome) {
-        if (outcome == ReadOutcome.NO_SERVER || outcome == ReadOutcome.NOT_FOUND || outcome == ReadOutcome.GONE) listedAt = null
+        if (outcome == ReadOutcome.NO_SERVER || outcome.feedGone) listedAt = null
     }
 
     private companion object {

@@ -12,6 +12,7 @@ import fi.opendefence.atak.main.core.item.ImportFrom
 import fi.opendefence.atak.main.core.send.ContentKind
 import fi.opendefence.atak.main.core.send.FeedChange
 import fi.opendefence.atak.main.core.send.FeedTags
+import fi.opendefence.atak.main.core.send.Flush
 import fi.opendefence.atak.main.core.send.ForYou
 import fi.opendefence.atak.main.core.send.Leaving
 import fi.opendefence.atak.main.core.send.MarkKind
@@ -39,8 +40,9 @@ internal data class Placing(
  * AUDIT. On the map's thread only; saved after every change. A mark of mine that leaves the map other than by ODMain's
  * Undo is kept as removed: by the feed when a fresh change notice says it left the feed, else by anyone (ATAK's own
  * trash, a remote delete). FOR YOU hears of it, and of a change another device made in a feed. A removal from a feed
- * with no notice saying it left waits for a read of that feed's history sent after it ([Leaving]). Nothing waits once
- * stopped. One that never went to a feed stops being mine once another device's live copy replaces it.
+ * with no notice saying it left waits for a read of that feed's history sent after it ([Leaving]); one from a feed TAK
+ * no longer has is one FOR YOU row for the feed. Nothing waits once stopped. One that never went to a feed stops being
+ * mine once another device's live copy replaces it.
  */
 internal class Mine(
     private val settings: Settings,
@@ -67,7 +69,7 @@ internal class Mine(
     private val waiting = LinkedHashMap<String, Pair<Long, String?>>()
 
     // My marks off the map that may have left their feed with no word on who: until a history read of that feed sent
-    // after they went, [Leaving.WAIT_MS], or stop.
+    // after they went, the feed found gone, [Leaving.WAIT_MS], or stop.
     private val leaving = Leaving()
 
     // The map-thread work the event threads posted and that has not run yet: [stop] runs it, so no removal of a mark of
@@ -151,7 +153,7 @@ internal class Mine(
             MapView.getMapView()?.removeCallbacks(it)
             it.run()
         }
-        settle(flush = leaving.uids)
+        settle(flush = Flush.ALL)
     }
 
     // My mark [uid], called [title], left the map, not by ODMain's Undo: gone from its group to another is not gone. With
@@ -167,7 +169,7 @@ internal class Mine(
         val removal = removal(uid, title, wait) ?: return
         if (removal.waits) {
             leaving.wait(uid, title, SystemClock.elapsedRealtime())
-            later(Leaving.WAIT_MS) { settle(flush = leaving.due(SystemClock.elapsedRealtime())) }
+            later(Leaving.WAIT_MS) { settle(flush = Flush.DUE) }
         } else {
             apply(uid, removal)
         }
@@ -199,18 +201,32 @@ internal class Mine(
     }
 
     /**
-     * A round ended: [read] names my feeds whose history came, by name, with when its read was sent ([Leaving.settle]).
-     * My marks waiting in a feed read by a read sent after they left are decided by what it said.
+     * A round ended: [read] names my feeds whose history came, by name, with when its read was sent, and [gone] those
+     * TAK no longer has, the same ([Leaving.settle]). My marks waiting in a feed gone left with it: one FOR YOU row per
+     * feed, also those that leave the map after the round that found it gone. Those in a feed read by a read sent after
+     * they left are decided by what it said.
      */
-    fun historyRead(read: Map<String, Long>) = settle(read)
+    fun historyRead(
+        read: Map<String, Long>,
+        gone: Map<String, Long>,
+    ) = settle(read, gone)
 
-    // Decides what the waiting marks of [leaving] have come to, with what is known now. A mark back on the map is let go.
+    // Decides what the waiting marks of [leaving] have come to: the marks of a feed gone in one row per feed, the others
+    // with what is known now. A mark back on the map is let go.
     private fun settle(
         read: Map<String, Long> = emptyMap(),
-        flush: Set<String> = emptySet(),
+        gone: Map<String, Long> = emptyMap(),
+        flush: Flush = Flush.NONE,
     ) {
         leaving.dropIf { onMap(it) }
-        val settled = leaving.settle({ marks[it]?.feed?.name }, read, flush)
+        val settled = leaving.settle(SystemClock.elapsedRealtime(), { marks[it]?.feed?.name }, read, gone, flush)
+        val now = System.currentTimeMillis()
+        for ((feed, uids) in settled.gone) {
+            val went = uids.filter { uid -> marks[uid] != null && change { it.removed(uid, RemovedBy.FEED) } }
+            if (went.isEmpty()) continue
+            val (key, count) = leaving.row(feed, went)
+            onNotice?.invoke(ForYou.feedGone(key, count, feed, now), false)
+        }
         for ((uid, title) in settled.decided) removal(uid, title, false)?.let { apply(uid, it) }
     }
 
