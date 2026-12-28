@@ -13,13 +13,12 @@ class OwnPosts(
     private val posted = HashMap<String, Post>()
 
     /**
-     * Brings the Inbox's Sent rows to [rows], as of [now], epoch milliseconds: each row's post ([OwnRow.post], with
-     * [lines] for one that waits, never went or lapsed) goes to the Inbox ODMain's own way when it differs from what was
-     * posted, and only what the Inbox took is kept as posted, so one it refused is tried again; a request that left
-     * [rows] is cleared. The request [fresh] was just made and is read; the one [answered] just came an answer, so its
-     * post is unread once more. A row read back at start ([OwnRow.restored]) is read when first posted, as the read
-     * state of a post is not kept, and each row is dated as [OwnRow.at] says. Whether any row was posted, changed or
-     * cleared.
+     * Brings the Inbox's Sent rows to [rows], as of [now], epoch milliseconds: each row's post ([OwnRow.post] with
+     * [lines]) goes to the Inbox ODMain's own way when it differs from what was posted, and only what the Inbox took is
+     * kept as posted, so one it refused is tried again; a request that left [rows] is cleared. The request [fresh] was
+     * just made and is read; the one [answered] just came an answer, so its post is unread once more. A row read back
+     * at start ([OwnRow.restored]) is read when first posted, as the read state of a post is not kept, and each row is
+     * dated as [OwnRow.at] says. Whether any row was posted, changed or cleared.
      */
     fun sync(
         rows: List<OwnRow>,

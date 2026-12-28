@@ -100,7 +100,7 @@ internal class SightingWatcher(
     private val mine: (String) -> Boolean,
     /** The fire requests this device made: their rows under Sent. */
     private val asks: OwnRequests,
-    /** The words of a Sent row that waits, never went or no plugin took in time, in the language the Inbox is shown in. */
+    /** The words a Sent row shows in place of its state word ([OwnLines]), in the language the Inbox is shown in. */
     private val lines: () -> OwnLines,
 ) {
     /** What the Inbox's views hear. */

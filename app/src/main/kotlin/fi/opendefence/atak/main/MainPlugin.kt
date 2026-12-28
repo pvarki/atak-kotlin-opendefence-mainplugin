@@ -311,7 +311,11 @@ class MainPlugin(
         val reader =
             FeedReader(calls, work, settings, tags, seen.seen.savedAt, log).also {
                 it.onRead = summaries::refresh
-                it.onHistory = { read, gone -> this.mine?.historyRead(read, gone) }
+                it.onHistory = { read, gone ->
+                    this.mine?.historyRead(read, gone)
+                    val feed = requests.feed()?.name
+                    if (feed != null && asks.leftFeed(tags, feed)) watcher?.asksChanged()
+                }
                 it.start()
             }
         this.reader = reader
@@ -432,6 +436,7 @@ class MainPlugin(
                 context.getString(R.string.inbox_state_lapsed),
                 context.getString(R.string.inbox_state_waiting),
                 context.getString(R.string.inbox_state_not_sent),
+                context.getString(R.string.inbox_state_removed),
             )
         }
         val watcher =

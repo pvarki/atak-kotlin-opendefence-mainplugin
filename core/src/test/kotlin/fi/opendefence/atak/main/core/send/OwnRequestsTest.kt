@@ -1,6 +1,7 @@
 package fi.opendefence.atak.main.core.send
 
 import fi.opendefence.atak.main.core.inbox.InboxPost
+import fi.opendefence.atak.main.core.inbox.Post
 import fi.opendefence.atak.main.core.inbox.PostKind
 import fi.opendefence.atak.main.core.item.Answer
 import fi.opendefence.atak.main.core.item.Request
@@ -16,7 +17,7 @@ import kotlin.test.assertTrue
 class OwnRequestsTest {
     private val own = OwnRequests()
     private val now = 1_792_490_400_000L
-    private val lines = OwnLines("Lapsed", "Waiting to send", "Not sent")
+    private val lines = OwnLines("Lapsed", "Waiting to send", "Not sent", "Removed")
     private val fires = Feed("tak-8443-ssl-FIRES", "FIRES")
     private val onMap: (String) -> Boolean = { true }
 
@@ -152,7 +153,7 @@ class OwnRequestsTest {
         assertFalse(later.getValue("a").lapsed)
         assertEquals("Lapsed", later.getValue("b").post(lines)?.line)
         assertNull(
-            later.getValue("b").post(OwnLines("bad‮line", "Waiting to send", "Not sent")),
+            later.getValue("b").post(OwnLines("bad‮line", "Waiting to send", "Not sent", "Removed")),
             "a word the Inbox may not show makes no post",
         )
     }
@@ -235,6 +236,93 @@ class OwnRequestsTest {
         assertTrue(own.restore(held))
         assertFalse(own.rows(end - 1).single().expired)
         assertTrue(own.rows(end).single().expired)
+    }
+
+    private fun carriers(
+        kind: ContentKind,
+        vararg ids: String,
+        uids: List<String> = ids.map(FireRequest::uid),
+    ) = FeedChange("FIRES", null, uids.map { ContentChange(kind, it, "ANDROID-me", null, null) })
+
+    // What my feed's history said of [ids], read at [now]: the only word that takes a request off its feed.
+    private fun read(
+        tags: FeedTags,
+        kind: ContentKind,
+        vararg ids: String,
+        uids: List<String> = ids.map(FireRequest::uid),
+    ) = tags.listed("FIRES", carriers(kind, uids = uids).changes.map { HistoryRow(it, 10) }, now)
+
+    private fun post(id: String): Post? {
+        val row = own.rows(now).single { it.own.request.id == id }
+        return row.post(lines)
+    }
+
+    private fun line(id: String) = post(id)?.line
+
+    @Test
+    fun `a request whose carrier left the feed reads Removed, not its answer, and still ends a day after its asking`() {
+        val tags = FeedTags()
+        own.add(request("a"), "Drones", "A", now)
+        own.add(request("b"), "Drones", "B", now)
+        own.apply(answer("a", RequestState.ACCEPTED, line = "Planned: Recon 5, 302108BDEC2026–2140"), now + 1_000)
+        read(tags, ContentKind.ADDED, "a", "b")
+        assertFalse(own.leftFeed(tags, "FIRES"), "in its feed")
+        assertEquals("Planned: Recon 5, 302108BDEC2026–2140", line("a"))
+        read(tags, ContentKind.REMOVED, "a")
+        assertTrue(own.leftFeed(tags, "FIRES"))
+        assertEquals("Removed", line("a"))
+        assertNull(line("b"), "the other stays as it was")
+        assertEquals(RequestState.ACCEPTED, post("a")?.state)
+        assertFalse(own.leftFeed(tags, "FIRES"), "once")
+        assertTrue(own.apply(answer("a", RequestState.DONE, line = "Landed"), now + 6_000))
+        assertEquals("Removed", line("a"), "a later answer does not bring its line back")
+        assertEquals(2, own.rows(now + InboxPost.TTL_MAX_MS - 1).size)
+        assertEquals(emptyList(), own.rows(now + InboxPost.TTL_MAX_MS), "a day after its asking, as any row")
+    }
+
+    @Test
+    fun `a change notice alone never takes a request off its feed, only my feed's history does`() {
+        val tags = FeedTags()
+        own.add(request("a"), "Drones", "A", now)
+        own.apply(answer("a", RequestState.ACCEPTED, line = "Launched 1412"), now + 1_000)
+        tags.note(carriers(ContentKind.REMOVED, "a"), now + 2_000)
+        assertFalse(own.leftFeed(tags, "FIRES"), "any member of the feed can send a notice")
+        assertEquals("Launched 1412", line("a"))
+        read(tags, ContentKind.REMOVED, "a")
+        assertTrue(own.leftFeed(tags, "FIRES"))
+        assertEquals("Removed", line("a"))
+        own.add(request("b"), "Drones", "B", now)
+        read(tags, ContentKind.ADDED, "b")
+        assertFalse(own.leftFeed(tags, "FIRES"), "an add says nothing of a removal")
+    }
+
+    @Test
+    fun `a removal in another feed's history leaves the row as it was`() {
+        val tags = FeedTags()
+        own.add(request("a"), "Drones", "A", now)
+        own.apply(answer("a", RequestState.ACCEPTED, line = "Launched 1412"), now + 1_000)
+        // A member of OBS adds the carrier's uid there and removes it again: the history of OBS says so, in OBS.
+        tags.listed("OBS", carriers(ContentKind.REMOVED, "a").changes.map { HistoryRow(it, 10) }, now)
+        assertFalse(own.leftFeed(tags, "FIRES"))
+        assertEquals("Launched 1412", line("a"))
+        read(tags, ContentKind.REMOVED, "a")
+        assertTrue(own.leftFeed(tags, "FIRES"), "its own feed's history does")
+        assertEquals("Removed", line("a"))
+    }
+
+    @Test
+    fun `a removal that is not of a request made here, or of one that went nowhere, changes no row`() {
+        val tags = FeedTags()
+        own.add(request("a"), "Drones", "A", now)
+        own.add(request("held"), "Drones", "H", now)
+        own.hold("held", fires)
+        assertTrue(own.restore(Own(request("unsent"), "Drones", "U", now, unsent = true)))
+        read(tags, ContentKind.REMOVED, uids = listOf(FireRequest.uid("someone-elses"), "odmain-a", "a"))
+        read(tags, ContentKind.REMOVED, "held", "unsent")
+        assertFalse(own.leftFeed(tags, "FIRES"))
+        assertEquals("Waiting to send", line("held"), "it never reached the feed")
+        assertEquals("Not sent", line("unsent"))
+        assertNull(line("a"), "a mark's uid, or one without the prefix, is no carrier of it")
     }
 
     @Test

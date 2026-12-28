@@ -32,6 +32,8 @@ data class Own(
     val waitsFor: Feed? = null,
     /** It never went: after the wait for a server its feed was not writable, or its lapse had passed. */
     val unsent: Boolean = false,
+    /** Its carrier left the feed: deleted from it, as my feed's history says ([OwnRequests.leftFeed]). */
+    val removed: Boolean = false,
 ) {
     /** Where it stands: [RequestState.SENT] until an answer came. */
     val state: RequestState get() = latest?.state ?: RequestState.SENT
@@ -59,6 +61,7 @@ data class OwnLines(
     val lapsed: String,
     val waiting: String,
     val notSent: String,
+    val removed: String,
 )
 
 /**
@@ -72,15 +75,17 @@ data class OwnRow(
     val restored: Boolean = false,
 ) {
     /**
-     * Its Inbox post, from ODMain itself: the plugin's label, `: ` and the mark's name; under it [OwnLines.notSent] when
-     * it never went or is [expired], else [OwnLines.waiting] while it waits for a TAK server, else [OwnLines.lapsed]
-     * once it lapsed, else the latest answer's line alone, as `Launched 1412` (an answer's line is as long as a post's
-     * may be), else nothing, and the state word stands. Null when that line is no text the Inbox may show.
+     * Its Inbox post, from ODMain itself: the plugin's label, `: ` and the mark's name; under it [OwnLines.removed] once
+     * its carrier [Own.removed] left the feed, whatever answer came before, else [OwnLines.notSent] when it never went or
+     * is [expired], else [OwnLines.waiting] while it waits for a TAK server, else [OwnLines.lapsed] once it lapsed, else
+     * the latest answer's line alone, as `Launched 1412` (an answer's line is as long as a post's may be), else
+     * nothing, and the state word stands. Null when that line is no text the Inbox may show.
      */
     fun post(lines: OwnLines): Post? {
         val latest = own.latest
         val line =
             when {
+                own.removed -> lines.removed
                 own.unsent || expired -> lines.notSent
                 own.waitsFor != null -> lines.waiting
                 lapsed -> lines.lapsed
@@ -204,6 +209,30 @@ class OwnRequests {
             }
         }
         return going
+    }
+
+    /**
+     * Notes the requests whose carrier (`odmain-req-` and its id) the history of my feed [feed] in [tags] says left it:
+     * each is [Own.removed] from then on, whatever answer came before. A change notice never does: any member of the feed
+     * can send one, and it only has the history read early. Nor does another feed's history: any member of that feed can
+     * add a carrier's uid there and remove it. A carrier that leaves the map for any other reason leaves its row as it was,
+     * and so does a request that waits for a server or never went. Whether any row changed.
+     */
+    fun leftFeed(
+        tags: FeedTags,
+        feed: String,
+    ): Boolean {
+        var changed = false
+        for ((id, own) in held.entries.toList()) {
+            if (own.removed || own.waitsFor != null || own.unsent) continue
+            val uid = FireRequest.uid(id)
+            val said = tags.history(uid)
+            if (said != null && said.feed == feed && said.removed) {
+                held[id] = own.copy(removed = true)
+                changed = true
+            }
+        }
+        return changed
     }
 
     /** Takes the request [id] back: it never went out. */

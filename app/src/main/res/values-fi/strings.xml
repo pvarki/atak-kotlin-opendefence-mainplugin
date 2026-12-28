@@ -445,6 +445,7 @@
     <string name="inbox_state_lapsed">Rauennut</string>
     <string name="inbox_state_waiting">Odottaa lähetystä</string>
     <string name="inbox_state_not_sent">Ei lähetetty</string>
+    <string name="inbox_state_removed">Poistettu</string>
     <string name="inbox_for_you">Sinulle</string>
     <string name="inbox_sent">Lähetetyt</string>
     <string name="inbox_close">Aivan lähellä, alle 500 m</string>

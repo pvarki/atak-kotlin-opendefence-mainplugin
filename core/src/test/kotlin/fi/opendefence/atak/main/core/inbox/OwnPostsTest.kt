@@ -4,8 +4,12 @@ import fi.opendefence.atak.main.core.item.Answer
 import fi.opendefence.atak.main.core.item.Request
 import fi.opendefence.atak.main.core.item.RequestState
 import fi.opendefence.atak.main.core.item.Topic
+import fi.opendefence.atak.main.core.send.ContentChange
+import fi.opendefence.atak.main.core.send.ContentKind
 import fi.opendefence.atak.main.core.send.Feed
+import fi.opendefence.atak.main.core.send.FeedTags
 import fi.opendefence.atak.main.core.send.FireRequest
+import fi.opendefence.atak.main.core.send.HistoryRow
 import fi.opendefence.atak.main.core.send.Own
 import fi.opendefence.atak.main.core.send.OwnLines
 import fi.opendefence.atak.main.core.send.OwnRequests
@@ -40,7 +44,7 @@ class OwnPostsTest : InboxFixture() {
         fresh: String? = null,
         answered: String? = null,
         lapsedLine: String = word,
-    ) = posts.sync(asks.rows(at), OwnLines(lapsedLine, "Waiting to send", "Not sent"), at, fresh, answered)
+    ) = posts.sync(asks.rows(at), OwnLines(lapsedLine, "Waiting to send", "Not sent", "Removed"), at, fresh, answered)
 
     private fun row(id: String) = assertNotNull(inbox.find(key(id)) as? Notice)
 
@@ -91,6 +95,25 @@ class OwnPostsTest : InboxFixture() {
         assertTrue(row("a").unread, "the answered one: unread again")
         assertFalse(row("b").unread, "a line alone stays read")
         assertFalse(sync(now + 1_000, answered = "a"), "posted")
+    }
+
+    @Test
+    fun `a request whose carrier left the feed is a Sent row that reads Removed, and stays read`() {
+        ask("a")
+        sync()
+        answer("a", RequestState.ACCEPTED, "Planned: Recon 5, 2108 to 2140")
+        sync(answered = "a")
+        inbox.markRead(listOf(key("a")))
+        val gone = ContentChange(ContentKind.REMOVED, FireRequest.uid("a"), "ANDROID-me", null, null)
+        val tags = FeedTags()
+        tags.listed("FIRES", listOf(HistoryRow(gone, 10)), now)
+        assertTrue(asks.leftFeed(tags, "FIRES"))
+        assertTrue(sync(now + minute))
+        assertEquals("Removed", row("a").post.line)
+        assertEquals(RequestState.ACCEPTED, row("a").post.state)
+        assertFalse(row("a").unread)
+        assertEquals(listOf(key("a")), keys(Section.SENT), "still a Sent row")
+        assertFalse(sync(now + 2 * minute), "posted")
     }
 
     @Test

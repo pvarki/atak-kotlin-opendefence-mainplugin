@@ -573,8 +573,9 @@ down; or `busy`. Exactly one result is sent for each ask ODMain read, and a popu
   second for one request; a status that breaks either is dropped and counted.
 - On the asker's device the request is a row under the Inbox's Sent heading: the plugin's label, `: ` and the item's
   name, then the latest answer's `line`, or Sent until one comes, Waiting to send while it waits for a TAK server, Not
-  sent when it never went, even one that waited for a TAK server past 120 minutes, and Lapsed when no `acc` came within
-  120 minutes. A new answer makes the row unread once. The card of a waiting request has Cancel request. A tap on the
+  sent when it never went, even one that waited for a TAK server past 120 minutes, Lapsed when no `acc` came within
+  120 minutes, and Removed once the request was deleted from the feed, whatever answer came before. A new answer makes
+  the row unread once. The card of a waiting request has Cancel request. A tap on the
   row flies to the mark or area.
 - It never sends a plugin's `line` anywhere but in the answer, never reads meaning into `x`, and never shows a
   plugin's choices to another plugin.
