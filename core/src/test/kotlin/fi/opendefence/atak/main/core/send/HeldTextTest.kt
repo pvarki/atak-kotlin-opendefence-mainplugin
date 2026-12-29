@@ -62,8 +62,40 @@ class HeldTextTest {
         "Drones",
         name,
         at,
-        waitsFor = feed,
+        phase = Phase.Waiting(feed),
     )
+
+    private val tasked = Latest(RequestState.ACCEPTED, "Tasked 1J", "Drones", asked + 5_000)
+
+    // A line for a request that went, as the file holds it, one field changed when [at] is given.
+    private fun sline(
+        at: Int? = null,
+        value: String = "",
+    ) = listOf(
+        "S",
+        "r1",
+        "fires",
+        "odmain-enemy-3",
+        "fi.example.atak.drones",
+        "recon,fast",
+        "$asked",
+        "k-j1",
+        "1",
+        "Drones",
+        "PANSSARI",
+        "acc",
+        "Tasked 1J",
+        "Drones",
+        "${asked + 5_000}",
+        "1",
+    ).toMutableList().also { if (at != null) it[at] = value }.joinToString("|")
+
+    private fun went(
+        id: String = "r1",
+        at: Long = asked,
+        latest: Latest? = tasked,
+        removed: Boolean = false,
+    ) = request(id = id, at = at).copy(latest = latest, phase = if (removed) Phase.Removed else Phase.Went)
 
     @Test
     fun `held answers come back as they were written, oldest first`() {
@@ -174,7 +206,154 @@ class HeldTextTest {
         val parsed = parse(text)
         assertEquals(0, parsed.skipped)
         assertEquals(listOf(all, bare), parsed.value.requests)
-        assertEquals("", HeldText.format(HeldAnswers(), listOf(all.copy(waitsFor = null))), "only a request that waits is kept")
+        assertEquals(
+            "",
+            HeldText.format(HeldAnswers(), listOf(all.copy(phase = Phase.Unsent))),
+            "a request that never went is not kept",
+        )
+    }
+
+    @Test
+    fun `requests that went come back as they were written, with the latest answer and the removal`() {
+        val answered = went(removed = true)
+        val bare =
+            Own(
+                Request("r2", Topic("fires"), "odmain-enemy-3", "fi.example.atak.drones", emptyList(), (asked + 1_000) / 1_000),
+                "Drones",
+                "",
+                asked + 1_000,
+            )
+        val text = HeldText.format(HeldAnswers(), listOf(answered, bare))
+        assertEquals(
+            "${sline()}\nS|r2|fires|odmain-enemy-3|fi.example.atak.drones||${asked + 1_000}|||Drones||||||",
+            text,
+        )
+        val parsed = parse(text)
+        assertEquals(0, parsed.skipped)
+        assertEquals(listOf(answered, bare), parsed.value.requests)
+        assertEquals(sline(15, ""), HeldText.format(HeldAnswers(), listOf(went())), "no removal: the flag is empty")
+    }
+
+    @Test
+    fun `every state an answer can be in is kept, and a request that waits and one that went keep their order`() {
+        val states = listOf(RequestState.RECEIVED, RequestState.ACCEPTED, RequestState.REJECTED, RequestState.DONE)
+        val rows = states.mapIndexed { i, state -> went(id = "w$i", latest = tasked.copy(state = state)) } + request(id = "h1")
+        val parsed = parse(HeldText.format(HeldAnswers(), rows))
+        assertEquals(0, parsed.skipped)
+        assertEquals(rows, parsed.value.requests)
+    }
+
+    @Test
+    fun `a line for a request that went with a bad field is skipped and counted`() {
+        val bad =
+            listOf(
+                "${sline()}|extra", // too many fields
+                sline().substringBeforeLast("|"), // too few fields
+                sline(0, "R"), // a request that waits has no such line
+                sline(1, "bad id"),
+                sline(2, "Fires"),
+                sline(3, "bad uid"),
+                sline(4, "Drones"),
+                sline(5, "RECON"),
+                sline(6, "soon"),
+                sline(6, "0$asked"),
+                sline(7, "bad unit"),
+                sline(8, "2"),
+                sline(9, ""), // no label
+                sline(9, "x".repeat(13)),
+                sline(10, "PAN\u0007SARI"),
+                sline(11, "snt"), // the state of no answer
+                sline(11, "ACC"),
+                sline(11, ""), // the line, label and time are there, the state is not
+                sline(12, ""),
+                sline(12, "x".repeat(49)),
+                sline(12, "Tasked\u0007"),
+                sline(13, ""),
+                sline(13, "x".repeat(25)),
+                sline(14, ""),
+                sline(14, "soon"),
+                sline(14, "-1"),
+                sline(14, "0${asked + 5_000}"), // not as it is written
+                sline(14, "${now + InboxPost.TTL_MAX_MS + 1}"), // a clock more than a day ahead
+                sline(15, "2"),
+                sline(15, "true"),
+            )
+        for (text in bad) {
+            val parsed = parse(text)
+            assertTrue(parsed.value.requests.isEmpty(), text)
+            assertEquals(1, parsed.skipped, text)
+        }
+        assertEquals(1, parse(sline()).value.requests.size, "the good one stays")
+    }
+
+    @Test
+    fun `an answer is all there or all empty, and its time may run a day ahead`() {
+        val none = parse(sline(11, "").replace("|Tasked 1J|Drones|${asked + 5_000}|", "||||"))
+        assertEquals(listOf(went(latest = null, removed = true)), none.value.requests)
+        assertEquals(0, none.skipped)
+        val ahead = parse(sline(14, "${now + InboxPost.TTL_MAX_MS}"))
+        assertEquals(listOf(tasked.copy(at = now + InboxPost.TTL_MAX_MS)), ahead.value.requests.map { it.latest })
+        for (part in 11..14) assertEquals(1, parse(sline(part, "")).skipped, "field $part empty alone")
+    }
+
+    @Test
+    fun `an answer that cannot be read back keeps no line`() {
+        val bad =
+            listOf(
+                tasked.copy(line = "Tasked | 1J"),
+                tasked.copy(line = ""),
+                tasked.copy(line = "x".repeat(49)),
+                tasked.copy(by = "x".repeat(25)),
+                tasked.copy(state = RequestState.SENT),
+                tasked.copy(at = -1),
+            )
+        for (latest in bad) {
+            assertEquals("", HeldText.format(HeldAnswers(), listOf(went(latest = latest))), "$latest")
+        }
+        val longest = tasked.copy(line = "L".repeat(48), by = "B".repeat(24))
+        assertEquals(listOf(went(latest = longest)), parse(HeldText.format(HeldAnswers(), listOf(went(latest = longest)))).value.requests)
+    }
+
+    @Test
+    fun `a request that went is dropped a day after its asking, as one that waits, and one from the future is skipped`() {
+        val edge = parse(sline(6, "${now - InboxPost.TTL_MAX_MS + 1}"))
+        assertEquals(1, edge.value.requests.size)
+        assertEquals(0, edge.value.tooOld)
+        for (at in listOf(now - InboxPost.TTL_MAX_MS, now - 2 * InboxPost.TTL_MAX_MS)) {
+            val old = parse(sline(6, "$at"))
+            assertTrue(old.value.requests.isEmpty(), "$at")
+            assertEquals(0, old.skipped, "$at")
+            assertEquals(1, old.value.tooOld, "$at")
+        }
+        val future = parse(sline(6, "${now + 1}"))
+        assertTrue(future.value.requests.isEmpty())
+        assertEquals(1, future.skipped)
+    }
+
+    @Test
+    fun `an id held twice, as a request that waits and one that went, is kept once`() {
+        val parsed = parse(listOf(rline(), sline()).joinToString("\n"))
+        assertEquals(listOf(request()), parsed.value.requests, "the first stays")
+        assertEquals(1, parsed.skipped)
+    }
+
+    @Test
+    fun `the 50 newest requests stay whether they waited or went, and the lines over the limit are counted`() {
+        val many = (1..OwnRequests.MAX_ROWS + 3).map { if (it % 2 == 0) sline(1, "r$it") else rline(1, "r$it") }
+        val parsed = parse(many.joinToString("\n"))
+        val ids = parsed.value.requests.map { it.request.id }
+        assertEquals(OwnRequests.MAX_ROWS, ids.size)
+        assertEquals("r4", ids.first(), "the oldest three went, as OwnRequests.add drops them")
+        assertEquals("r${OwnRequests.MAX_ROWS + 3}", ids.last())
+        assertEquals(3, parsed.skipped)
+        assertEquals(0, parsed.value.tooOld)
+        assertEquals(
+            listOf(true, false),
+            parsed.value.requests
+                .take(2)
+                .map { it.went },
+            "a line of each kind",
+        )
     }
 
     @Test
@@ -252,18 +431,6 @@ class HeldTextTest {
         val twice = parse(listOf(rline(), rline(10, "PLAN")).joinToString("\n"))
         assertEquals(listOf(request()), twice.value.requests, "the first stays")
         assertEquals(1, twice.skipped)
-    }
-
-    @Test
-    fun `more requests than are kept keep the newest and count the rest`() {
-        val many = (1..OwnRequests.MAX_ROWS + 3).map { rline(1, "r$it") }
-        val parsed = parse(many.joinToString("\n"))
-        val ids = parsed.value.requests.map { it.request.id }
-        assertEquals(OwnRequests.MAX_ROWS, ids.size)
-        assertEquals("r4", ids.first(), "the oldest three went, as OwnRequests.add drops them")
-        assertEquals("r${OwnRequests.MAX_ROWS + 3}", ids.last())
-        assertEquals(3, parsed.skipped)
-        assertEquals(0, parsed.value.tooOld)
     }
 
     @Test

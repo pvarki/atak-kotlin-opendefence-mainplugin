@@ -496,9 +496,10 @@ values chosen, comma-separated, in the order of the choices; absent when the plu
 knows them `by` (the asker's callsign, a text, from the request's author), `buid` (the asker's device uid, from the
 request's author link: the sender's word, never proof, as `README.md` says of authors), `u` (the asker's unit, the request's `u`),
 `name` (the mark's or area's name, a text), `lat` and `lon` (the request's point, six decimals) and `mine` (`1` when
-this device asked). ODMain sends it only to the live plugin whose `provider` the request names, when the request first
-reaches this device: made here, once it went to the fires feed, or arrived from it, and again when that plugin offers
-anew, for every request still open. A provider acts only on a FIRES_REQUEST with its own `provider` and `key`.
+this device asked, also for one asked before an ATAK restart). ODMain sends it only to the live plugin whose `provider`
+the request names, when the request first reaches this device: made here, once it went to the fires feed, or arrived
+from it, and again when that plugin offers anew, for every request still open. A provider acts only on a FIRES_REQUEST
+with its own `provider` and `key`.
 
 ### `P.FIRES_STATUS`, provider to ODMain
 
@@ -572,11 +573,20 @@ down; or `busy`. Exactly one result is sent for each ask ODMain read, and a popu
 - It answers on the fires feed only for a request it holds, only as a legal next state, and at most one answer a
   second for one request; a status that breaks either is dropped and counted.
 - On the asker's device the request is a row under the Inbox's Sent heading: the plugin's label, `: ` and the item's
-  name, then the latest answer's `line`, or Sent until one comes, Waiting to send while it waits for a TAK server, Not
-  sent when it never went, even one that waited for a TAK server past 120 minutes, Lapsed when no `acc` came within
-  120 minutes, and Removed once the request was deleted from the feed, whatever answer came before. A new answer makes
-  the row unread once. The card of a waiting request has Cancel request. A tap on the
-  row flies to the mark or area.
+  name, then the latest answer's `line`, or one of ODMain's own words:
+
+  | The row says    | When                                                               |
+  | --------------- | ------------------------------------------------------------------ |
+  | Sent            | no answer has come yet                                             |
+  | Waiting to send | the request waits for a TAK server                                 |
+  | Not sent        | it never went, or waited for a TAK server past 120 minutes         |
+  | Lapsed          | no `acc` came within 120 minutes, dated when the 120 minutes ended |
+  | Removed         | the request was deleted from the feed, whatever answer came before |
+
+  A new answer makes the row unread once. The row stays over an ATAK restart, up to a day after the asking, with its
+  latest answer, and comes back read. The card of a waiting request has Cancel request. A tap on the row flies to the
+  mark or area.
+
 - It never sends a plugin's `line` anywhere but in the answer, never reads meaning into `x`, and never shows a
   plugin's choices to another plugin.
 

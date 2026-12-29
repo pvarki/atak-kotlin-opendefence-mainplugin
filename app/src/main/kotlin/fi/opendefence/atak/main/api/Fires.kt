@@ -32,6 +32,7 @@ import fi.opendefence.atak.main.core.item.Request
 import fi.opendefence.atak.main.core.item.isUid
 import fi.opendefence.atak.main.core.item.titleOf
 import fi.opendefence.atak.main.core.send.Feed
+import fi.opendefence.atak.main.core.send.FeedTags
 import fi.opendefence.atak.main.core.send.FireAnswer
 import fi.opendefence.atak.main.core.send.FireItem
 import fi.opendefence.atak.main.core.send.FireRequest
@@ -39,6 +40,7 @@ import fi.opendefence.atak.main.core.send.HeldAnswers
 import fi.opendefence.atak.main.core.send.HeldText
 import fi.opendefence.atak.main.core.send.Latest
 import fi.opendefence.atak.main.core.send.OwnRequests
+import fi.opendefence.atak.main.core.send.Phase
 import fi.opendefence.atak.main.marker.MarkerEngine
 import fi.opendefence.atak.main.send.DataSyncFeeds
 import fi.opendefence.atak.main.send.FireRequests
@@ -94,7 +96,8 @@ internal class Fires(
 
     // The answers made while no TAK server was connected: Data Sync drops a send then, and ATAK asks the user to set up
     // a server (ATAK-NOTES.md). They go once one has been connected for `Settle.MS` ([flush]), as do the requests of
-    // [own] that wait; both are kept over a restart ([HeldText]).
+    // [own] that wait; both are kept over a restart ([HeldText]), and so are the requests of [own] that went, with their
+    // latest answer, for the asker's Sent rows.
     private val held: HeldAnswers
     private var saved: String? = null // the text last written, so a change alone is written
 
@@ -109,7 +112,7 @@ internal class Fires(
                 !own.restore(it) -> skipped++
             }
         }
-        saved = HeldText.format(held, own.waiting)
+        saved = HeldText.format(held, own.kept)
         // Lines the file should never hold are AUDIT; those too old, or held already, are routine.
         if (skipped > 0) log.audit("held sends at start: $skipped malformed or surplus lines")
         val old = parsed.value.tooOld
@@ -207,7 +210,7 @@ internal class Fires(
     ) {
         if (request.topic.token != FireRequest.TOPIC) return
         // A request of mine still waiting for a TAK server reaches the plugins from [flush], not from its echo here.
-        if (own[request.id]?.waitsFor != null) return
+        if (own[request.id]?.phase is Phase.Waiting) return
         val now = System.currentTimeMillis()
         val asked = request.asked?.times(MS_PER_S) ?: now
         val mine = own.has(request.id)
@@ -237,6 +240,7 @@ internal class Fires(
         uid: String?,
     ) = onMap {
         if (own.apply(answer, at)) {
+            save()
             onOwn?.invoke(null, answer.requestId)
             tell(answer.requestId)
         }
@@ -260,6 +264,7 @@ internal class Fires(
         if (live(feed)) {
             DataSyncFeeds.send(feed, listOf(FireRequest.uid(request.id)))
             deliver(request, factsOf(request))
+            save()
         } else if (own.hold(request.id, feed)) {
             save()
             log.info("held a request until a TAK server is connected")
@@ -366,6 +371,7 @@ internal class Fires(
         if (!send(answer, name, lat, lon, item?.point?.altitude ?: Double.NaN, now)) return false
         // The asker sees it at once, with the time the answer carries, so the same answer coming back from the feed is no news.
         if (own.apply(answer, now.milliseconds)) {
+            save()
             onOwn?.invoke(null, status.id)
             tell(status.id)
         }
@@ -439,9 +445,17 @@ internal class Fires(
         log.info("held an answer until a TAK server is connected")
     }
 
-    // Keeps what is held over a restart, off the map's thread, when it changed.
+    /** Notes the requests whose carrier left its feed ([OwnRequests.leftFeed]), and keeps them so over a restart. */
+    fun leftFeed(tags: FeedTags) {
+        val feed = requests?.feed()?.name ?: return
+        if (!own.leftFeed(tags, feed)) return
+        save()
+        onOwn?.invoke(null, null)
+    }
+
+    // Keeps what is held, and the requests that went, over a restart, off the map's thread, when it changed.
     private fun save() {
-        val text = HeldText.format(held, own.waiting)
+        val text = HeldText.format(held, own.kept)
         if (text == saved) return
         saved = text
         settings.setHeldSends(text)

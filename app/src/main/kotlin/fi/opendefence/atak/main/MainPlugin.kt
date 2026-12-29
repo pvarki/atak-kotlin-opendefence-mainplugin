@@ -313,8 +313,7 @@ class MainPlugin(
                 it.onRead = summaries::refresh
                 it.onHistory = { read, gone ->
                     this.mine?.historyRead(read, gone)
-                    val feed = requests.feed()?.name
-                    if (feed != null && asks.leftFeed(tags, feed)) watcher?.asksChanged()
+                    fires.leftFeed(tags)
                 }
                 it.start()
             }

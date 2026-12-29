@@ -209,7 +209,8 @@
       The request goes to the `FIRES` feed, where the plugin reads it. Without that feed the sheet says "No feed FIRES" and
       *Send* is greyed out. A mark or area you placed goes to `FIRES` with the request. How the request is going shows under *Sent*
       in the Inbox, in the words of the plugin that took it. With no TAK server connected, the request waits and goes once
-      one is: its row says *Waiting to send*. To take it back, tap the row, then *Cancel request*.
+      one is: its row says *Waiting to send*. To take it back, tap the row, then *Cancel request*. The row stays under
+      *Sent* for a day after you asked, also after ATAK restarts.
 
       A closed drawing, such as a rectangle or a circle, can be requested too, for example for a recon mission.
     ],

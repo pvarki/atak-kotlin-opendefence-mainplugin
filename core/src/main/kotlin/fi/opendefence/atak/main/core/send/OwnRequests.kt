@@ -18,6 +18,23 @@ data class Latest(
     val at: Long,
 )
 
+/** How far a request this device made has come: it waits for a TAK server, went, never went, or its carrier left the feed. */
+sealed interface Phase {
+    /** Made while no TAK server was connected: it goes to [feed] once one is ([OwnRequests.take]). */
+    data class Waiting(
+        val feed: Feed,
+    ) : Phase
+
+    /** It went, or never had to wait: answers count. */
+    data object Went : Phase
+
+    /** It never went: after the wait for a server its feed was not writable, or its lapse had passed. */
+    data object Unsent : Phase
+
+    /** It went, and its carrier left the feed: deleted from it, as my feed's history says ([OwnRequests.leftFeed]). */
+    data object Removed : Phase
+}
+
 /** A request this device made: it, the plugin's label, the mark's name, when it was asked and its latest answer, if one was applied. */
 data class Own(
     val request: Request,
@@ -28,13 +45,12 @@ data class Own(
     /** When it was asked, epoch milliseconds. */
     val asked: Long,
     val latest: Latest? = null,
-    /** The fires feed it waits for, made while no TAK server was connected; null once it went, or when it never waited. */
-    val waitsFor: Feed? = null,
-    /** It never went: after the wait for a server its feed was not writable, or its lapse had passed. */
-    val unsent: Boolean = false,
-    /** Its carrier left the feed: deleted from it, as my feed's history says ([OwnRequests.leftFeed]). */
-    val removed: Boolean = false,
+    /** How far it has come. */
+    val phase: Phase = Phase.Went,
 ) {
+    /** Whether it went, though its carrier may have left the feed since: a request that waits or never went did not. */
+    val went: Boolean get() = phase == Phase.Went || phase == Phase.Removed
+
     /** Where it stands: [RequestState.SENT] until an answer came. */
     val state: RequestState get() = latest?.state ?: RequestState.SENT
 
@@ -43,17 +59,17 @@ data class Own(
      * came, nor a `rej`. One that waits for a server, or never went, does not lapse: it never reached a plugin.
      */
     fun lapsed(now: Long): Boolean =
-        waitsFor == null && !unsent &&
+        went &&
             (state == RequestState.SENT || state == RequestState.RECEIVED) && now >= asked + FireRequest.LAPSE_S * MS_PER_S
 
     /**
      * Whether it still waits for a server after its [FireRequest.LAPSE_S], as of [now], epoch milliseconds: it is never
      * sent, though the wait for a server has not settled it yet ([OwnRequests.take]).
      */
-    fun expired(now: Long): Boolean = waitsFor != null && now >= asked + FireRequest.LAPSE_S * MS_PER_S
+    fun expired(now: Long): Boolean = phase is Phase.Waiting && now >= asked + FireRequest.LAPSE_S * MS_PER_S
 
     /** Whether it waits for a server and may still go, as of [now], epoch milliseconds: not yet [expired]. */
-    fun waits(now: Long): Boolean = waitsFor != null && !expired(now)
+    fun waits(now: Long): Boolean = phase is Phase.Waiting && !expired(now)
 }
 
 /** The words a Sent row shows in place of its state word, ODMain's own, in the user's language. */
@@ -75,19 +91,23 @@ data class OwnRow(
     val restored: Boolean = false,
 ) {
     /**
-     * Its Inbox post, from ODMain itself: the plugin's label, `: ` and the mark's name; under it [OwnLines.removed] once
-     * its carrier [Own.removed] left the feed, whatever answer came before, else [OwnLines.notSent] when it never went or
-     * is [expired], else [OwnLines.waiting] while it waits for a TAK server, else [OwnLines.lapsed] once it lapsed, else
-     * the latest answer's line alone, as `Launched 1412` (an answer's line is as long as a post's may be), else
-     * nothing, and the state word stands. Null when that line is no text the Inbox may show.
+     * Its Inbox post, from ODMain itself: the plugin's label, `: ` and the mark's name; under it the first that applies:
+     * - [OwnLines.removed], once its carrier left the feed ([Phase.Removed]), whatever answer came before;
+     * - [OwnLines.notSent], when it never went or is [expired];
+     * - [OwnLines.waiting], while it waits for a TAK server;
+     * - [OwnLines.lapsed], once it lapsed;
+     * - the latest answer's line alone, as `Launched 1412` (an answer's line is as long as a post's may be);
+     * - nothing, and the state word stands.
+     *
+     * Null when that line is no text the Inbox may show.
      */
     fun post(lines: OwnLines): Post? {
         val latest = own.latest
         val line =
             when {
-                own.removed -> lines.removed
-                own.unsent || expired -> lines.notSent
-                own.waitsFor != null -> lines.waiting
+                own.phase == Phase.Removed -> lines.removed
+                own.phase == Phase.Unsent || expired -> lines.notSent
+                own.phase is Phase.Waiting -> lines.waiting
                 lapsed -> lines.lapsed
                 latest != null -> latest.line
                 else -> null
@@ -101,12 +121,14 @@ data class OwnRow(
 
     /**
      * When its post is dated, epoch milliseconds, or null for the time it is posted: while it waits for a TAK server, when
-     * it was asked. A row that is [back], posted for the first time since a restart, is dated by what it last did: its
-     * latest answer, else its asking.
+     * it was asked; once it lapsed (and reads [OwnLines.lapsed]), when its [FireRequest.LAPSE_S] ended, not when its
+     * latest answer came. A row that is [back], posted for the first time since a restart, is dated by what it last did:
+     * its latest answer, else its asking.
      */
     fun at(back: Boolean): Long? =
         when {
-            own.waitsFor != null && !expired -> own.asked
+            own.phase is Phase.Waiting && !expired -> own.asked
+            lapsed && own.phase != Phase.Removed -> own.asked + FireRequest.LAPSE_S * MS_PER_S
             back -> own.latest?.at ?: own.asked
             else -> null
         }
@@ -142,7 +164,7 @@ class OwnRequests {
         held[request.id] = Own(request, label, name, request.asked?.times(MS_PER_S) ?: now)
         var pushed = 0
         while (held.size > MAX_ROWS) {
-            if (held.remove(held.keys.first())?.waitsFor != null) pushed++
+            if (held.remove(held.keys.first())?.phase is Phase.Waiting) pushed++
         }
         return pushed
     }
@@ -153,14 +175,20 @@ class OwnRequests {
         feed: Feed,
     ): Boolean {
         val own = held[id] ?: return false
-        held[id] = own.copy(waitsFor = feed, unsent = false)
+        held[id] = own.copy(phase = Phase.Waiting(feed))
         return true
     }
 
     /** The requests held for a TAK server, oldest first. */
-    val waiting: List<Own> get() = held.values.filter { it.waitsFor != null }
+    val waiting: List<Own> get() = held.values.filter { it.phase is Phase.Waiting }
 
-    /** A held request read back at start ([HeldText]); false for one known already, or over [MAX_ROWS]. */
+    /**
+     * The requests kept over a restart ([HeldText]), oldest first: those that wait for a TAK server, and those that went,
+     * for their Sent rows. One that never went ([Phase.Unsent]) is not.
+     */
+    val kept: List<Own> get() = held.values.filter { it.phase != Phase.Unsent }
+
+    /** A request read back at start ([HeldText]), one that waits or one that went; false for one known already, or over [MAX_ROWS]. */
     fun restore(own: Own): Boolean {
         if (own.request.id in held || held.size >= MAX_ROWS) return false
         held[own.request.id] = own
@@ -170,14 +198,14 @@ class OwnRequests {
 
     /** Takes back the held request [id], which then never goes. False when it is not held. */
     fun cancel(id: String): Boolean {
-        if (held[id]?.waitsFor == null) return false
+        if (held[id]?.phase !is Phase.Waiting) return false
         held.remove(id)
         return true
     }
 
     /**
      * After the wait for a server, as of [now], epoch milliseconds: the held requests that go now, by feed, each no
-     * longer held. One whose lapse passed ([Own.expired]) is never sent ([Own.unsent]), whether its carrier is on the
+     * longer held. One whose lapse passed ([Own.expired]) is never sent ([Phase.Unsent]), whether its carrier is on the
      * map or not, so the user sees what happened. Of the rest, one whose carrier is not [onMap] (by request id) is
      * taken back, and one whose feed is not in [writable] is never sent.
      */
@@ -189,10 +217,10 @@ class OwnRequests {
         val going = LinkedHashMap<Feed, MutableList<Own>>()
         for (own in waiting) {
             val id = own.request.id
-            val feed = own.waitsFor ?: continue
+            val feed = (own.phase as? Phase.Waiting)?.feed ?: continue
             when {
                 own.expired(now) -> {
-                    held[id] = own.copy(waitsFor = null, unsent = true)
+                    held[id] = own.copy(phase = Phase.Unsent)
                 }
 
                 !onMap(id) -> {
@@ -200,11 +228,11 @@ class OwnRequests {
                 }
 
                 feed !in writable -> {
-                    held[id] = own.copy(waitsFor = null, unsent = true)
+                    held[id] = own.copy(phase = Phase.Unsent)
                 }
 
                 else -> {
-                    going.getOrPut(feed) { ArrayList() }.add(own.copy(waitsFor = null).also { held[id] = it })
+                    going.getOrPut(feed) { ArrayList() }.add(own.copy(phase = Phase.Went).also { held[id] = it })
                 }
             }
         }
@@ -213,7 +241,7 @@ class OwnRequests {
 
     /**
      * Notes the requests whose carrier (`odmain-req-` and its id) the history of my feed [feed] in [tags] says left it:
-     * each is [Own.removed] from then on, whatever answer came before. A change notice never does: any member of the feed
+     * each is [Phase.Removed] from then on, whatever answer came before. A change notice never does: any member of the feed
      * can send one, and it only has the history read early. Nor does another feed's history: any member of that feed can
      * add a carrier's uid there and remove it. A carrier that leaves the map for any other reason leaves its row as it was,
      * and so does a request that waits for a server or never went. Whether any row changed.
@@ -224,11 +252,11 @@ class OwnRequests {
     ): Boolean {
         var changed = false
         for ((id, own) in held.entries.toList()) {
-            if (own.removed || own.waitsFor != null || own.unsent) continue
+            if (own.phase != Phase.Went) continue
             val uid = FireRequest.uid(id)
             val said = tags.history(uid)
             if (said != null && said.feed == feed && said.removed) {
-                held[id] = own.copy(removed = true)
+                held[id] = own.copy(phase = Phase.Removed)
                 changed = true
             }
         }
@@ -256,7 +284,7 @@ class OwnRequests {
         at: Long,
     ): Boolean {
         val own = held[answer.requestId] ?: return false
-        if (own.waitsFor != null || own.unsent) return false
+        if (!own.went) return false
         val latest = own.latest
         val moves =
             own.state.canMoveTo(answer.state) ||

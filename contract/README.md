@@ -201,6 +201,10 @@ answer nothing about who answered. A family plugin's topics travel in that plugi
   is never sent: its row says Not sent from that minute, connected or not, and its card no longer offers Cancel
   request. One whose feed Data Sync then does not list as writable is never sent either, and its row says Not sent. A
   fires plugin on the asking device is handed it only once it went.
+- **Over a restart.** The asker's Sent rows stay over an ATAK restart for a day after the asking, each with its latest
+  answer and whether its carrier left the feed, and come back read. After a restart, a request this device sent is
+  still `mine` to a fires plugin that asks again. They are kept in the private file of held sends, which ODMain reads
+  back strictly: a line it cannot read is dropped and counted for the AUDIT log.
 - **What is asked about goes along.** When the mark or area is one ODMain placed on this device, ODMain sends it to
   the fires feed with the request, so every phone on the feed has it; someone else's item is never re-sent.
 - **The carrier is an event of its own,** never the mark: one item holds one `<__odmain>`, and a request must not

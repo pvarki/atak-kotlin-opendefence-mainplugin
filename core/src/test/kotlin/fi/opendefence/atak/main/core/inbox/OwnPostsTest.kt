@@ -10,9 +10,11 @@ import fi.opendefence.atak.main.core.send.Feed
 import fi.opendefence.atak.main.core.send.FeedTags
 import fi.opendefence.atak.main.core.send.FireRequest
 import fi.opendefence.atak.main.core.send.HistoryRow
+import fi.opendefence.atak.main.core.send.Latest
 import fi.opendefence.atak.main.core.send.Own
 import fi.opendefence.atak.main.core.send.OwnLines
 import fi.opendefence.atak.main.core.send.OwnRequests
+import fi.opendefence.atak.main.core.send.Phase
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -189,7 +191,7 @@ class OwnPostsTest : InboxFixture() {
         val fires = Feed("tak-8443-ssl-FIRES", "FIRES")
         val asked = now - 40 * minute
         val request = Request("a", Topic("fires"), "odmain-enemy-3", "fi.example.atak.drones", listOf("recon"), asked / 1_000)
-        assertTrue(asks.restore(Own(request, "Drones", "PANSSARI", asked, waitsFor = fires)))
+        assertTrue(asks.restore(Own(request, "Drones", "PANSSARI", asked, phase = Phase.Waiting(fires))))
         ask("b")
         assertTrue(sync())
         assertEquals("Waiting to send", row("a").post.line)
@@ -209,10 +211,56 @@ class OwnPostsTest : InboxFixture() {
         val fires = Feed("tak-8443-ssl-FIRES", "FIRES")
         val asked = now - FireRequest.LAPSE_S * 1_000 - minute
         val request = Request("a", Topic("fires"), "odmain-enemy-3", "fi.example.atak.drones", listOf("recon"), asked / 1_000)
-        assertTrue(asks.restore(Own(request, "Drones", "PANSSARI", asked, waitsFor = fires)))
+        assertTrue(asks.restore(Own(request, "Drones", "PANSSARI", asked, phase = Phase.Waiting(fires))))
         assertTrue(sync())
         assertEquals("Not sent", row("a").post.line, "past its 120 minutes")
         assertEquals(asked, row("a").since)
+        assertFalse(row("a").unread)
+    }
+
+    @Test
+    fun `a request that went and came back at start is posted read, dated by its last answer`() {
+        val asked = now - 40 * minute
+        val request = Request("a", Topic("fires"), "odmain-enemy-3", "fi.example.atak.drones", listOf("recon"), asked / 1_000)
+        val latest = Latest(RequestState.ACCEPTED, "Tasked 1J", "Drones", asked + 5 * minute)
+        assertTrue(asks.restore(Own(request, "Drones", "PANSSARI", asked, latest)))
+        assertTrue(sync())
+        assertEquals("Tasked 1J", row("a").post.line)
+        assertEquals(RequestState.ACCEPTED, row("a").post.state)
+        assertEquals(asked + 5 * minute, row("a").since, "when the answer came, not the restart")
+        assertFalse(row("a").unread)
+        answer("a", RequestState.DONE, "Landed 1412", now + minute)
+        assertTrue(sync(now + minute, answered = "a"))
+        assertEquals(now + minute, row("a").since, "a new answer is dated when it comes")
+        assertTrue(row("a").unread)
+    }
+
+    @Test
+    fun `a lapsed request reads Lapsed from the end of its 120 minutes, not from its last answer`() {
+        ask("a")
+        sync(fresh = "a")
+        answer("a", RequestState.RECEIVED, "Seen", now + 5 * minute)
+        assertTrue(sync(now + 5 * minute, answered = "a"))
+        assertEquals(now + 5 * minute, row("a").since)
+        inbox.markRead(listOf(key("a")))
+        val end = now + FireRequest.LAPSE_S * 1_000
+        assertTrue(sync(end))
+        assertEquals(word, row("a").post.line)
+        assertEquals(end, row("a").since, "when it lapsed")
+        assertFalse(row("a").unread, "a line alone stays read")
+        assertFalse(sync(end + minute), "posted")
+        assertEquals(end, row("a").since)
+    }
+
+    @Test
+    fun `a lapsed request back at start is posted read, dated by the end of its 120 minutes`() {
+        val asked = now - FireRequest.LAPSE_S * 1_000 - 10 * minute
+        val request = Request("a", Topic("fires"), "odmain-enemy-3", "fi.example.atak.drones", listOf("recon"), asked / 1_000)
+        val latest = Latest(RequestState.RECEIVED, "Seen", "Drones", asked + minute)
+        assertTrue(asks.restore(Own(request, "Drones", "PANSSARI", asked, latest)))
+        assertTrue(sync())
+        assertEquals(word, row("a").post.line)
+        assertEquals(asked + FireRequest.LAPSE_S * 1_000, row("a").since)
         assertFalse(row("a").unread)
     }
 
