@@ -583,9 +583,16 @@ down; or `busy`. Exactly one result is sent for each ask ODMain read, and a popu
   | Lapsed          | no `acc` came within 120 minutes, dated when the 120 minutes ended |
   | Removed         | the request was deleted from the feed, whatever answer came before |
 
-  A new answer makes the row unread once. The row stays over an ATAK restart, up to a day after the asking, with its
-  latest answer, and comes back read. The card of a waiting request has Cancel request. A tap on the row flies to the
-  mark or area.
+  Where no change notice from the feed confirmed that this device added the request within 30 seconds online (60 when
+  more than 5 went at once), the row says
+  `<feed> did not confirm this request.`
+  in place of the latest answer's line, and adds `If you left it, join it again in Data Sync.` when the feed may have
+  been left, by the rule a mark's card uses, until a change notice from the feed or an answer from another device
+  confirms the request, or Try again sends it again. Its card says the same and has Try again, which sends the
+  request's carrier again. Removed and Lapsed take precedence over it. A new answer makes the row unread once, and so
+  does that sentence. The row stays over an ATAK restart, up to a day after the asking, with its latest answer, and
+  comes back read, without the sentence. The card of a waiting request has Cancel request. A tap on the row flies to
+  the mark or area.
 
 - It never sends a plugin's `line` anywhere but in the answer, never reads meaning into `x`, and never shows a
   plugin's choices to another plugin.

@@ -90,7 +90,9 @@ What ODMain does. The [Overview](00-overview.md#words-used-here) explains the wo
   Inbox, in the words of the plugin that took it. Made while no TAK server is connected, the request waits and goes
   once one is: the sheet says so under Send, its row under Sent says Waiting to send, and Cancel request on its card
   takes it back. A row that waited keeps the time asked. A request deleted from the feed reads Removed there. A request
-  stays under Sent for a day after the asking, also over an ATAK restart, with its latest answer, and comes back read.
+  the feed did not confirm within 30 seconds online says so there, with how to join the feed again when it may have been
+  left, and its card has Try again. A request stays under Sent for a day after the asking, also over an ATAK restart,
+  with its latest answer, and comes back read.
 - **Areas:** a plugin may take a closed drawing too, a rectangle, a circle, an ellipse or a closed freeform shape, so a
   request can cover an area, e.g. for a recon mission. The request's point is the area's centre. A mark or area you
   placed goes to the feed with the request.

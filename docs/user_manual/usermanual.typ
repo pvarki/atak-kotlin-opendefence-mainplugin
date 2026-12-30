@@ -210,8 +210,10 @@
       The request goes to the `FIRES` feed, where the plugin reads it. Without that feed the sheet says "No feed FIRES" and
       *Send* is greyed out. A mark or area you placed goes to `FIRES` with the request. How the request is going shows under *Sent*
       in the Inbox, in the words of the plugin that took it. With no TAK server connected, the request waits and goes once
-      one is: its row says *Waiting to send*. To take it back, tap the row, then *Cancel request*. The row stays under
-      *Sent* for a day after you asked, also after ATAK restarts.
+      one is: its row says *Waiting to send*. To take it back, tap the row, then *Cancel request*. If the feed does not
+      confirm the request within 30 seconds, the row says "fires did not confirm this request". Tap it, join the feed
+      again in Data Sync if you left it, then tap *Try again*. The row stays under *Sent* for a day after you asked, also
+      after ATAK restarts.
 
       A closed drawing, such as a rectangle or a circle, can be requested too, for example for a recon mission.
     ],
@@ -366,6 +368,8 @@
       goes once ATAK connects to a TAK server.],
     [Waiting to send], [No TAK server is connected. The request goes to FIRES once one is.],
     [Not sent], [The request never reached FIRES: the feed was gone or it waited too long. Ask again.],
+    [\<feed\> did not confirm this request. If you left it, join it again in Data Sync.], [Join the feed again in Data
+      Sync if you left it, then tap *Try again*.],
     [No GPS: distances are from the last known or a set position.], [Wait for a GPS fix, or set your position by
       hand.],
     [Offline \<time\>: new reports can't reach you.], [Reconnect to the TAK server. Reports arrive once you are online.],

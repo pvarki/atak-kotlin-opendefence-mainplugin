@@ -120,6 +120,9 @@ item says what happens and what to do. Observed on ATAK-CIV 5.6, 5.7 and 5.8, un
   `GET /api/missions/guid/{guid}/subscriptions` still lists the phone: only a `false` answer can be trusted. ODMain
   treats a feed as possibly left after a send that got no change notice within 30 s while connected, until a notice from
   the feed comes (`FeedReach`).
+- **A send to a feed this device left goes nowhere.** It logs `checkConnected not subscribed`, and Data Sync toasts
+  "Must first join <feed>". Nothing goes, and no change notice comes (developer ATAK 5.9.0.3, Data Sync 6.2.3,
+  2026-12-30). ODMain checks its request and answer carriers the same way (`CarrierChecks`).
 - **Upright, an ATAK pane shrinks the map to the pane's top edge.** `SidePane` resizes `main_map_container`, and the
   map host inside it, while `map_parent`, which holds it, keeps its height. A view a plugin pins to the map's bottom
   edge rides up to the middle of the screen. A map host whose bottom edge ends above `map_parent`'s tells that a pane
