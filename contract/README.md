@@ -195,12 +195,14 @@ answer nothing about who answered. A family plugin's topics travel in that plugi
   it, is found too; two feeds that differ only by case count as two, and Send is off. Without that feed among Data
   Sync's writable feeds the sheet says so, Send is off, and nothing is made.
 - **No server.** A request made while no TAK server is connected waits on the asker's map and goes to the fires feed
-  once one has been connected for 15 seconds, as a held answer does. It stays held over an ATAK restart. The Request
-  sheet says so under Send while none is connected. While it waits, the asker's Sent row says Waiting to send, dated
-  with the time it was asked, and Cancel request on its card takes it back unsent. One that waits past its 120 minutes
-  is never sent: its row says Not sent from that minute, connected or not, and its card no longer offers Cancel
-  request. One whose feed Data Sync then does not list as writable is never sent either, and its row says Not sent. A
-  fires plugin on the asking device is handed it only once it went.
+  once one has been connected for 15 seconds, as a held answer does; with two servers connected, it waits for the one
+  that holds the feed. The 15 seconds count from when no server at all was last connected, so the feed's server coming
+  back while another stays up gets no wait. It stays held over an ATAK restart. The Request sheet says so under Send
+  while none is connected. While it waits, the asker's Sent row says Waiting to send, dated with the time it was asked,
+  and Cancel request on its card takes it back unsent. One that waits past its 120 minutes is never sent: its row says
+  Not sent from that minute, connected or not, and its card no longer offers Cancel request. One whose feed Data Sync
+  then does not list as writable is never sent either, and its row says Not sent. A fires plugin on the asking device
+  is handed it only once it went.
 - **Over a restart.** The asker's Sent rows stay over an ATAK restart for a day after the asking, each with its latest
   answer and whether its carrier left the feed, and come back read. After a restart, a request this device sent is
   still `mine` to a fires plugin that asks again. They are kept in the private file of held sends, which ODMain reads
@@ -232,8 +234,9 @@ answer nothing about who answered. A family plugin's topics travel in that plugi
   request's point; `how` `h-e`; `time` and `start` now; `stale` 24 hours later; `<archive/>`; the author link as ATAK
   sets it; its name the plugin's label, `: `, the item's name and the state in words; its remarks the line. Its detail
   is `<__odmain v="1" k="ans" id s l by/>`. Sent to the fires feed, `FIRES`, as the request was. While no TAK server is
-  connected, the answering device keeps it on its map and sends it once one has been connected for 15 seconds; one
-  whose feed Data Sync then does not list as writable is dropped. It stays held over an ATAK restart. A held answer is
+  connected, the answering device keeps it on its map and sends it once one has been connected for 15 seconds; with
+  two servers connected, it waits for the one that holds the feed. One whose feed Data Sync then does not list as
+  writable is dropped. It stays held over an ATAK restart. A held answer is
   sent even when its 24 hours of stale time have passed, as long as the item under its uid still carries the answer it
   made: another device's answer that took the uid, or a copy with another or a malformed `__odmain`, is dropped. Any
   other copy under the uid passes, one with no `__odmain` at all too, and its CoT fields go out as this device's: a

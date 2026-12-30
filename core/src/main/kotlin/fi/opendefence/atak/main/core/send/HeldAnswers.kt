@@ -58,18 +58,20 @@ class HeldAnswers(
     }
 
     /**
-     * Empties the queue, and returns the answers still due: those whose feed is in [writable] and whose item on the map
-     * still carries the answer made here, as [kept] says (the answer the item under the uid holds, null when none is
-     * there or it holds none). The rest are dropped and counted. The answers are grouped by feed in the order they were
+     * Takes the answers whose feed is [ready], a TAK server that holds it being connected, and returns those still due:
+     * those whose feed is in [writable] and whose item on the map still carries the answer made here, as [kept] says (the
+     * answer the item under the uid holds, null when none is there or it holds none). The rest of those taken are dropped
+     * and counted. An answer whose feed is not ready stays held. The answers are grouped by feed in the order they were
      * held.
      */
     fun take(
         writable: Set<Feed>,
+        ready: (Feed) -> Boolean,
         kept: (String) -> Answer?,
     ): Taken {
-        val due = held.values.filter { it.feed in writable && kept(it.uid) == it.answer }
-        val dropped = held.size - due.size
-        held.clear()
-        return Taken(due.groupBy({ it.feed }, { it.uid }), dropped)
+        val taken = held.values.filter { ready(it.feed) }
+        val due = taken.filter { it.feed in writable && kept(it.uid) == it.answer }
+        taken.forEach { held.remove(it.uid) }
+        return Taken(due.groupBy({ it.feed }, { it.uid }), taken.size - due.size)
     }
 }

@@ -35,6 +35,7 @@ import fi.opendefence.atak.main.core.handoff.FiresRegistry
 import fi.opendefence.atak.main.core.handoff.HandoffRegistry
 import fi.opendefence.atak.main.core.inbox.Post
 import fi.opendefence.atak.main.core.inbox.PostClear
+import fi.opendefence.atak.main.core.send.FeedReach
 import fi.opendefence.atak.main.core.send.FeedTags
 import fi.opendefence.atak.main.core.send.OwnLines
 import fi.opendefence.atak.main.core.send.OwnRequests
@@ -56,6 +57,7 @@ import fi.opendefence.atak.main.marker.TypeFollower
 import fi.opendefence.atak.main.marker.UnitPicker
 import fi.opendefence.atak.main.marker.sayNoUnits
 import fi.opendefence.atak.main.send.CardDock
+import fi.opendefence.atak.main.send.DataSyncFeeds
 import fi.opendefence.atak.main.send.FeedListener
 import fi.opendefence.atak.main.send.FireRequests
 import fi.opendefence.atak.main.send.FireSheet
@@ -151,6 +153,9 @@ class MainPlugin(
             }
         val mine = Mine(settings, log, tags, bound::connected).also { it.start() }
         this.mine = mine
+        // The feeds this device may have left, as its sends tell: in memory, shared by the notices, the cards and the
+        // feed reader.
+        val reach = FeedReach { feed -> DataSyncFeeds.serverUp(feed) }
         summaries.status = { uid -> mine[uid]?.labelStatus ?: tags.status(uid) }
         summaries.mine = { uid -> uid in mine || watcher?.sentHere(uid) == true }
         // The family plugins' bus (contract/IN-ATAK.md) has a new nonce at each start, for the hand-off and the bar alike.
@@ -159,7 +164,7 @@ class MainPlugin(
         // The settings the family plugins offer for the whole operation (contract/IN-ATAK.md, Settings), which an admin sets.
         val offered = OfferedSettings(nonce, settings, handoffs.refusals)
         summaries.provider = handoffs::app
-        val cards = CardDock(context, engine, mine, settings, log, busy).also { this.cards = it }
+        val cards = CardDock(context, engine, mine, settings, reach, log, busy).also { this.cards = it }
         mine.onChange = {
             summaries.refresh()
             cards.changed()
@@ -185,9 +190,8 @@ class MainPlugin(
         val requests = FireRequests(engine, settings, log, asks, fires, handoffs, mine, sends)
         fires.requests = requests
         // Held marks and answers go on one tick, once a server has been connected for Settle.MS (ATAK-NOTES.md).
-        val settle = Settle()
-        cards.flush = {
-            if (settle.due(sends.connected(), SystemClock.elapsedRealtime())) {
+        cards.flush = { link ->
+            if (Settle.due(link)) {
                 sends.flush()
                 fires.flush()
             }
@@ -202,6 +206,7 @@ class MainPlugin(
         notices =
             FeedListener(log).also {
                 it.onChange = { change, server, at ->
+                    reach.noticed(server, change.feed)
                     tags.note(change, at)
                     mine.noticed(change, server, at)
                     watcher?.noticed(change, at)
@@ -309,7 +314,7 @@ class MainPlugin(
         // My feeds' history from the same server, in memory: it tells the map labels which items are in a feed, and
         // who first added them there.
         val reader =
-            FeedReader(calls, work, settings, tags, seen.seen.savedAt, log).also {
+            FeedReader(calls, work, settings, tags, reach, seen.seen.savedAt, log).also {
                 it.onRead = summaries::refresh
                 it.onHistory = { read, gone ->
                     this.mine?.historyRead(read, gone)

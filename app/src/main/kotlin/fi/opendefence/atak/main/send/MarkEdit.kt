@@ -2,7 +2,6 @@ package fi.opendefence.atak.main.send
 
 import android.content.Context
 import android.widget.Toast
-import com.atakmap.android.cot.CotMapComponent
 import com.atakmap.android.maps.MapView
 import com.atakmap.android.maps.PointMapItem
 import com.atakmap.coremap.maps.coords.GeoPoint
@@ -24,10 +23,10 @@ import fi.opendefence.atak.main.marker.MarkerTool
 import fi.opendefence.atak.main.marker.forAtak
 
 /**
- * Edit on a mark of mine (only my own marks, and only while Data Sync lists its feed as writable,
- * read at the tap and again at Save, never cached). The marker popup opens on the mark as it is now, on its side, a
- * feed owner's changes included. Save changes it here; in a feed, it goes there as Send to… sends it, held while
- * offline; sent only to role phones, it goes again to those recorded, which reaches those online now.
+ * Edit on a mark of mine (only my own marks, and only while Data Sync lists its feed as writable
+ * ([DataSyncFeeds.writable]), read at the tap and again at Save). The marker popup opens on the mark as it is now, on
+ * its side, a feed owner's changes included. Save changes it here; in a feed, it goes there as Send to… sends it, held
+ * while offline; sent only to role phones, it goes again to those recorded, which reaches those online now.
  */
 internal class MarkEdit(
     private val context: Context,
@@ -67,10 +66,12 @@ internal class MarkEdit(
                 ?.roles
                 ?.joinToString(", ")
                 ?.takeIf { feed == null }
+        // Held for a server: it is Queued, or goes only when one that holds its feed is connected.
+        val held = feed != null && (my.state is SendState.Queued || (my.canUpdate && !DataSyncFeeds.live(feed)))
         val caption =
             when {
                 feed == null -> roles?.let { context.getString(R.string.edit_resends, it) }
-                my.state is SendState.Queued || (my.canUpdate && !connected()) -> context.getString(R.string.edit_held, feed.name)
+                held -> context.getString(R.string.edit_held, feed.name)
                 my.canUpdate -> context.getString(R.string.edit_updates, feed.name)
                 else -> null
             }
@@ -93,9 +94,6 @@ internal class MarkEdit(
         val host = MapView.getMapView()?.context ?: return
         Toast.makeText(host, context.getString(R.string.edit_unreadable), Toast.LENGTH_LONG).show()
     }
-
-    // Whether a TAK server is connected, as Sends.connected asks.
-    private fun connected(): Boolean = CotMapComponent.getInstance()?.isServerConnected == true
 
     // The feed of my mark [uid] that Data Sync no longer lists as writable, read now; null while I may change it.
     private fun locked(uid: String): String? {

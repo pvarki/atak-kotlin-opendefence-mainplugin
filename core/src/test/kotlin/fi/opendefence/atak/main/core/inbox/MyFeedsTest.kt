@@ -293,6 +293,30 @@ class MyFeedsTest {
     }
 
     @Test
+    fun `a contact this device may have left is none of mine, until it is no longer left`() {
+        val feeds = MyFeeds(tags)
+        val obs = Feed("tak.localhost-8443-ssl-OBS", "OBS")
+        val log = Feed("tak.localhost-8443-ssl-LOG", "LOG")
+        val west = Feed("tak.localhost-8443-ssl-WEST", "WEST")
+        val contacts = listOf(obs, log, west)
+        assertEquals(emptyList(), feeds.historyDue(LocalFeeds(emptyList(), contacts), FeedPoll.POLL_MS, now, wall), "no list yet")
+        feeds.listed(list("OBS", "LOG", "RECON"), now)
+        assertEquals(
+            listOf("OBS", "LOG"),
+            feeds.historyDue(LocalFeeds(emptyList(), contacts), FeedPoll.POLL_MS, now, wall).map { it.name },
+            "Data Sync's feeds are mine with no check, WEST is not listed",
+        )
+        assertEquals(listOf("OBS", "LOG"), feeds.names())
+        val left = LocalFeeds(emptyList(), contacts, left = listOf(obs))
+        assertEquals(listOf("LOG"), feeds.historyDue(left, FeedPoll.POLL_MS, now, wall).map { it.name }, "OBS is not read")
+        assertEquals(listOf("LOG"), feeds.names())
+        feeds.historyDue(LocalFeeds(emptyList(), contacts, left = listOf(obs, log, west)), FeedPoll.POLL_MS, now, wall)
+        assertEquals(emptyList(), feeds.names(), "every contact left")
+        feeds.historyDue(LocalFeeds(emptyList(), contacts), FeedPoll.POLL_MS, now, wall)
+        assertEquals(listOf("OBS", "LOG"), feeds.names(), "a notice cleared it")
+    }
+
+    @Test
     fun `a failed read keeps the last timeline, and the read waits its interval too`() {
         val feeds = subscribed()
         val recon = feeds.due().single()

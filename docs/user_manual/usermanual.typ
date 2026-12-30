@@ -185,7 +185,8 @@
 
       Beside *Send to…* the card also offers one tap to your unit's usual target, such as *→ HQ*, or, where your admin
       set none, to where your last mark of that side went. While a send is on its way the card says "sending…"; if
-      the server does not confirm it, the card says "not confirmed" and the button becomes *Try again*.
+      the server does not confirm it, the card says "not confirmed" and the button becomes *Try again*. If you may have
+      left the feed in Data Sync, the card says to join it again there before you try again.
     ],
     "images/m6-card.png",
     "images/m7-sendto.png",
@@ -370,6 +371,8 @@
     [Offline \<time\>: new reports can't reach you.], [Reconnect to the TAK server. Reports arrive once you are online.],
     [Nobody with \<role\> is online. A feed reaches people later.], [Send to a feed instead, or try again later.],
     [\<feed\> not confirmed], [The server has not confirmed the send. Check Data Sync, then tap *Try again*.],
+    [\<feed\> did not confirm your last send. If you left it, join it again in Data Sync.], [Tap *Try again*. If you
+      left the feed, join it again in Data Sync first.],
     [You are not an admin on this server], [Only admins can publish a setup.],
     [Connect to the TAK server to publish], [Connect ATAK to the TAK server, then publish again.],
     [No units are published for this server yet], [Ask your admin to publish a setup.],

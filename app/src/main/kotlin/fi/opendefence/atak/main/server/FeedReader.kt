@@ -12,6 +12,7 @@ import fi.opendefence.atak.main.core.inbox.FeedState
 import fi.opendefence.atak.main.core.inbox.LocalFeeds
 import fi.opendefence.atak.main.core.inbox.MyFeeds
 import fi.opendefence.atak.main.core.inbox.TimelineHistory
+import fi.opendefence.atak.main.core.send.FeedReach
 import fi.opendefence.atak.main.core.send.FeedRead
 import fi.opendefence.atak.main.core.send.FeedTags
 import fi.opendefence.atak.main.core.send.ListedFeed
@@ -32,6 +33,7 @@ internal class FeedReader(
     private val work: ServerWork,
     settings: Settings,
     tags: FeedTags,
+    reach: FeedReach,
     /** When ODMain last ran here, epoch milliseconds, if known: what my feeds changed since then arrives unread. */
     lastRan: Long?,
     private val log: PluginLog,
@@ -40,7 +42,13 @@ internal class FeedReader(
     private val rounds =
         FeedRounds(MyFeeds(tags, lastRan)) {
             val setup = settings.inUse()
-            LocalFeeds(setup.sendTo.feeds, DataSyncFeeds.writable(), setup.feedsFor(settings.myUnitId()).map { it.name })
+            val writable = DataSyncFeeds.writable()
+            LocalFeeds(
+                setup.sendTo.feeds,
+                writable,
+                setup.feedsFor(settings.myUnitId()).map { it.name },
+                reach.left(writable),
+            )
         }
 
     /** My feeds and the others listed, with what was read of them: the map's thread only. */

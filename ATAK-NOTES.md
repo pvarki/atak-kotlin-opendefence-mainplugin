@@ -107,13 +107,19 @@ item says what happens and what to do. Observed on ATAK-CIV 5.6, 5.7 and 5.8, un
   entries. ODMain does this (`DataSyncFeeds`).
 - **Data Sync drops a send made while no TAK server is connected.** A SEND_TO_MISSION then brings up ATAK's own
   "Configure TAK Server" dialog ("Not connected to server, check network settings?"), and the item did not reach the
-  feed after the connection came back (developer ATAK 5.9.0.3, Data Sync 6.2.3, 2026-12-19). Check
-  `CotMapComponent.isServerConnected` before handing an item to Data Sync, and hand it over once a server is
-  connected. ODMain does this for answers and requests (`Fires`) and for my marks and their edits (`Sends`).
+  feed after the connection came back (developer ATAK 5.9.0.3, Data Sync 6.2.3, 2026-12-19). Check that a TAK server
+  is connected at the feed's host, or any server when the feed's contact uid shows no host
+  (`DataSyncFeeds.serverUp`), before handing an item to Data Sync, and hand it over once one is. ODMain does this for
+  answers and requests (`Fires`) and for my marks and their edits (`Sends`).
 - **Data Sync 6.2.3 ignores `silentDataSyncPublish`.** A persist of a point in a feed sent nothing. A persist of a
   shape raised Data Sync's "Publish Content to Feeds" prompt (developer ATAK 5.9.0.3, 2026-12-20). A
   SEND_TO_MISSION with `quiet` updates an item already in the feed. ODMain keeps an edit with ATAK's internal
   dispatch of the item's own CoT event, then sends it with a quiet SEND_TO_MISSION (`MarkEdit`, `Sends.update`).
+- **Data Sync keeps a feed's contact after this device left it, and TAK keeps its subscription.** Data Sync 6.2.3's
+  Unsubscribe (`DELETE …/subscription`, 200) omits `disconnectOnly=false`, so TAK keeps the stored row and
+  `GET /api/missions/guid/{guid}/subscriptions` still lists the phone: only a `false` answer can be trusted. ODMain
+  treats a feed as possibly left after a send that got no change notice within 30 s while connected, until a notice from
+  the feed comes (`FeedReach`).
 - **Upright, an ATAK pane shrinks the map to the pane's top edge.** `SidePane` resizes `main_map_container`, and the
   map host inside it, while `map_parent`, which holds it, keeps its height. A view a plugin pins to the map's bottom
   edge rides up to the middle of the screen. A map host whose bottom edge ends above `map_parent`'s tells that a pane

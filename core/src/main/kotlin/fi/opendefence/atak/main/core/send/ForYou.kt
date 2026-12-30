@@ -67,8 +67,7 @@ object ForYou {
     ): Removal? {
         if (mark == null || byOdmain || mark.state is SendState.Removed || mark.state is SendState.Removing) return null
         val shown = title(title)
-        // no feed ever had a first send held here
-        val feed = mark.feed?.takeUnless { mark.heldFirst }
+        val feed = mark.sentFeed
         val feedBy = tag?.takeIf { it.removed && fresh(it, now) }
         // My feed's history, read since it was confirmed there, says it was removed.
         val listedBy =

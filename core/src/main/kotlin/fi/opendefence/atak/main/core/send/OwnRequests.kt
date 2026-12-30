@@ -207,10 +207,13 @@ class OwnRequests {
      * After the wait for a server, as of [now], epoch milliseconds: the held requests that go now, by feed, each no
      * longer held. One whose lapse passed ([Own.expired]) is never sent ([Phase.Unsent]), whether its carrier is on the
      * map or not, so the user sees what happened. Of the rest, one whose carrier is not [onMap] (by request id) is
-     * taken back, and one whose feed is not in [writable] is never sent.
+     * taken back, and one whose feed is not [ready], no TAK server that holds it being connected, keeps waiting, listed
+     * or not: Data Sync may not list the feed while its server is down. Of the others, one whose feed is not in
+     * [writable] is never sent.
      */
     fun take(
         writable: Set<Feed>,
+        ready: (Feed) -> Boolean,
         onMap: (String) -> Boolean,
         now: Long,
     ): Map<Feed, List<Own>> {
@@ -225,6 +228,10 @@ class OwnRequests {
 
                 !onMap(id) -> {
                     held.remove(id)
+                }
+
+                !ready(feed) -> {
+                    // its server is down: it waits on
                 }
 
                 feed !in writable -> {

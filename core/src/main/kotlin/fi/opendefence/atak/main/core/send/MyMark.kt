@@ -27,6 +27,18 @@ enum class RemovedBy(
     OTHER("o"),
 }
 
+/** What a held send ([SendState.Queued]) waits to send. */
+enum class Held {
+    /** A first send, never handed to Data Sync: no feed has it. */
+    FIRST,
+
+    /** A send handed to Data Sync before and held again, so the feed may have it already. */
+    AGAIN,
+
+    /** Its feed holds an older version, as after Edit. */
+    UPDATE,
+}
+
 /** Where one of my marks stands. Times are epoch milliseconds. */
 sealed interface SendState {
     /** Only on this phone. */
@@ -35,25 +47,28 @@ sealed interface SendState {
     /**
      * Handed to Data Sync for [feed] at [at], waiting for TAK's change notice; [batch] when more than
      * [MyMarks.PACKAGE_ITEMS] went in the same send, which Data Sync may send as a data package. [update]: its feed holds
-     * an older version, as after Edit.
+     * an older version, as after Edit. [elapsed]: when it was handed over, on the monotonic clock ([MyMarks.tick]); never
+     * saved, so a send read back from the preference has none.
      */
     data class Sending(
         val feed: Feed,
         val at: Long,
         val batch: Boolean = false,
         val update: Boolean = false,
+        val elapsed: Long? = null,
     ) : SendState
 
     /**
-     * Held on this phone while no TAK server is connected: ODMain sends it to [feed] once one is ([MyMarks.sending]).
-     * [update]: its feed holds an older version, as after Edit. [tried]: a send of it was handed to Data Sync before and
-     * is held again, so the feed may have it already.
+     * Held on this phone while no TAK server is connected: ODMain sends it to [feed] once one is ([MyMarks.sending]),
+     * and [held] says what it waits to send.
      */
     data class Queued(
         val feed: Feed,
-        val update: Boolean = false,
-        val tried: Boolean = false,
-    ) : SendState
+        val held: Held = Held.FIRST,
+    ) : SendState {
+        /** Its feed holds an older version, as after Edit. */
+        val update: Boolean get() = held == Held.UPDATE
+    }
 
     /** In [feed], as TAK's change notice confirmed at [confirmedAt]; null when no notice confirmed it. */
     data class InFeed(
@@ -196,21 +211,28 @@ data class MyMark(
      * A first send held until a TAK server is connected, never handed to Data Sync: no feed has it, so it is only here,
      * as a local mark is. One handed before and held again may be in the feed.
      */
-    val heldFirst: Boolean get() = (state as? SendState.Queued)?.let { !it.update && !it.tried } == true
+    val heldFirst: Boolean get() = (state as? SendState.Queued)?.held == Held.FIRST
+
+    /** The feed that may have it: [feed], but none for a first send held here. */
+    val sentFeed: Feed? get() = feed?.takeUnless { heldFirst }
 
     /** Whether a send of it was handed to Data Sync before: under way, not confirmed, or held again after either. */
     internal val handedBefore: Boolean
         get() =
             when (val s = state) {
                 is SendState.Sending, is SendState.NotConfirmed -> true
-                is SendState.Queued -> s.tried
+                is SendState.Queued -> s.held != Held.FIRST
                 else -> false
             }
 
-    /** What Edit and Undo may do, with Data Sync's [writable] feeds read at the tap, never cached. */
+    /**
+     * What Edit and Undo may do, with Data Sync's [writable] feeds read at the tap: a mark in a feed not among them is its
+     * owner's to keep. A mark held for its first send ([heldFirst]) is open whatever Data Sync lists: a held update or a
+     * mark handed over before keeps the rule.
+     */
     fun access(writable: Set<Feed>): Access {
         if (state is SendState.Removed || state is SendState.Removing) return Access.NONE
-        val feed = feed ?: return Access.OPEN
+        val feed = sentFeed ?: return Access.OPEN // in no feed yet: still only the user's own
         return if (feed in writable) Access.OPEN else Access.LOCKED
     }
 

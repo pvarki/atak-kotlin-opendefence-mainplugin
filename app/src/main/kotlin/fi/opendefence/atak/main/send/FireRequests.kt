@@ -78,7 +78,7 @@ internal class FireRequests(
     fun twoFeeds(): Boolean = named().size > 1
 
     /** Whether a request made now waits for a TAK server: there is a feed to send to, and nothing to send it through yet. */
-    fun offline(): Boolean = feed()?.let { !fires.live(it) } == true
+    fun offline(): Boolean = feed()?.let { !DataSyncFeeds.live(it) } == true
 
     // The name is matched exactly first, else ignoring case: Data Sync lower-cases a name typed in its Create dialog.
     private fun named(): List<Feed> = Feed.named(FireRequest.FEED, DataSyncFeeds.writable())

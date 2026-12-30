@@ -26,6 +26,13 @@ class OwnRequestsTest {
         asked: Long? = now / 1_000,
     ) = Request(id, Topic("fires"), "odmain-enemy-3", "fi.example.atak.drones", listOf("recon"), asked)
 
+    // Every feed's server up, as the tests say unless they say other.
+    private fun OwnRequests.take(
+        writable: Set<Feed>,
+        onMap: (String) -> Boolean,
+        now: Long,
+    ) = take(writable, { true }, onMap, now)
+
     private fun answer(
         id: String,
         state: RequestState,
@@ -342,6 +349,31 @@ class OwnRequestsTest {
             "the state word stands",
         )
         assertEquals(emptyMap(), own.take(setOf(fires), onMap, now + 30_000), "it goes once")
+    }
+
+    @Test
+    fun `a held request whose feed's server is down keeps waiting, and goes once it is up`() {
+        val plan = Feed("tak2-8443-ssl-PLAN", "PLAN")
+        own.add(request("a"), "Drones", "A", now)
+        own.add(request("b"), "Drones", "B", now)
+        own.hold("a", fires)
+        own.hold("b", plan)
+        val went = own.take(setOf(fires, plan), { it == fires }, onMap, now + 20_000)
+        assertEquals(mapOf(fires to listOf("a")), went.mapValues { (_, own) -> own.map { it.request.id } })
+        assertEquals(listOf("b"), own.waiting.map { it.request.id }, "still waiting")
+        assertEquals("Waiting to send", line("b"))
+        val later = own.take(setOf(fires, plan), { true }, onMap, now + 30_000)
+        assertEquals(mapOf(plan to listOf("b")), later.mapValues { (_, own) -> own.map { it.request.id } })
+    }
+
+    @Test
+    fun `a held request whose feed is neither ready nor writable keeps waiting, its server being only down`() {
+        own.add(request("a"), "Drones", "A", now)
+        own.hold("a", fires)
+        assertEquals(emptyMap(), own.take(emptySet(), { false }, onMap, now + 20_000))
+        assertEquals(listOf("a"), own.waiting.map { it.request.id }, "Data Sync lists no feed while its server is down")
+        assertEquals(emptyMap(), own.take(emptySet(), { true }, onMap, now + 30_000))
+        assertEquals(Phase.Unsent, own["a"]?.phase, "with its server up, an unlisted feed is the end of it")
     }
 
     @Test

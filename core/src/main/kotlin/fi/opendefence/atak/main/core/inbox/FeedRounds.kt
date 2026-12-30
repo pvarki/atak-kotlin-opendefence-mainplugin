@@ -47,9 +47,9 @@ class RoundFeeds(
  *   [FeedPoll.INBOX_MS] or more ago, so a read that ended late in one round is in the next, and every feed after a
  *   reconnect, ATAK's start too; one when the Inbox opens ([opened]) and when a notice names a listed feed ([noticed]). One asked
  *   for during a round runs after it, unless a read found no server or no answer: then the next timed round retries.
- * - **A round:** the open feed list when due; right after a good one, the subscription checks, and with no list, those
- *   of my unit's feeds to follow never checked ([MyFeeds.followChecksDue]); then the histories due. It reads [local],
- *   this phone's word on my feeds, once.
+ * - **A round:** the open feed list when due; right after a good one, the subscription checks ([MyFeeds.checksDue]), and
+ *   with no list, those of my unit's feeds to follow never checked ([MyFeeds.followChecksDue]); then the histories due.
+ *   It reads [local], this phone's word on my feeds, once.
  *
  * `now` is the phone's monotonic time and `wall` epoch time, both in milliseconds. Map thread only.
  */

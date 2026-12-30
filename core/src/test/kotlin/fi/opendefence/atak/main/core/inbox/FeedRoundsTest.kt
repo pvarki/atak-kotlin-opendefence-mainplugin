@@ -278,6 +278,29 @@ class FeedRoundsTest {
     }
 
     @Test
+    fun `a feed Data Sync writes is read as mine with no check, and not while this device may have left it`() {
+        val patrol = Feed("tak.localhost-8443-ssl-PATROL", "PATROL")
+        var left = emptyList<Feed>()
+        val rounds = FeedRounds(MyFeeds(FeedTags())) { LocalFeeds(emptyList(), listOf(patrol), left = left) }
+        assertTrue(rounds.tick(true, now))
+        assertEquals(
+            listOf("list", "check RECON", "history RECON 86400", "history PATROL 86400"),
+            rounds.drive(),
+            "PATROL is never checked",
+        )
+        left = listOf(patrol) // a send to it went unconfirmed
+        assertTrue(rounds.tick(true, now + 2 * minute))
+        assertEquals(listOf("history RECON 180"), rounds.drive(now + 2 * minute), "with no list: PATROL is not read")
+        left = emptyList() // a notice from it
+        assertTrue(rounds.tick(true, now + 4 * minute))
+        assertEquals(
+            listOf("history PATROL 86400", "history RECON 180"),
+            rounds.drive(now + 4 * minute),
+            "read afresh: it lost what was read",
+        )
+    }
+
+    @Test
     fun `no server ends the round, and the next one reads the list first`() {
         val rounds = rounds()
         tak.fails["check RECON"] = ReadOutcome.NO_SERVER

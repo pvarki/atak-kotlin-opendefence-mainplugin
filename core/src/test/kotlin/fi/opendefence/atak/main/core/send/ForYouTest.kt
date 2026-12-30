@@ -151,7 +151,7 @@ class ForYouTest {
             ForYou.removed(toHq, false, null, me, title, now),
         )
         val left = Removal(RemovedBy.OTHER, MineNotice(MineKind.REMOVED, "odmain-1", "T-72", "OBS", null, at = now))
-        for (state in listOf(SendState.Queued(obs, tried = true), SendState.Queued(obs, true))) {
+        for (state in listOf(SendState.Queued(obs, Held.AGAIN), SendState.Queued(obs, Held.UPDATE))) {
             val queued = inObs.copy(state = state)
             assertEquals(left, ForYou.removed(queued, false, null, me, title, now), "the feed may have it: $state")
             val waits = ForYou.removed(queued, false, null, me, title, now, wait = true)

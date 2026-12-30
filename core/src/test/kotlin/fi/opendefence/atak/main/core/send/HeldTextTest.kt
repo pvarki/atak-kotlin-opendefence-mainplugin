@@ -112,7 +112,7 @@ class HeldTextTest {
         assertEquals(listOf(HeldAnswer(two, plan, landed), HeldAnswer(one, fires, launched)), parsed.value.answers.entries)
         assertEquals("", HeldText.format(HeldAnswers(), emptyList()))
         // After a restart ATAK restores each item with the answer it was made with, and it is still due.
-        val back = parsed.value.answers.take(setOf(fires, plan)) { if (it == one) launched else landed }
+        val back = parsed.value.answers.take(setOf(fires, plan), { true }) { if (it == one) launched else landed }
         assertEquals(2, back.due)
         assertEquals(0, back.dropped)
     }

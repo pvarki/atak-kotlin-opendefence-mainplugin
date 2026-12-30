@@ -53,7 +53,7 @@ sealed interface UndoPlan {
 
     companion object {
         /**
-         * What Undo does with [marks], with Data Sync's [writable] feeds read now, never cached, and whether Data Sync
+         * What Undo does with [marks], with the [writable] feeds read now ([MyMark.access]), and whether Data Sync
          * [dataSyncAsks] before it removes. One mark alone may move back instead of going; a set never does.
          */
         fun of(
@@ -92,7 +92,7 @@ sealed interface UndoPlan {
             writable: Set<Feed>,
             dataSyncAsks: Boolean,
         ): UndoPlan {
-            val sent = marks.filter { it.feed != null && !it.heldFirst }
+            val sent = marks.filter { it.sentFeed != null }
             val phones = marks.flatMap { it.roles?.uids.orEmpty() }.distinct()
             if (sent.isEmpty() && phones.isEmpty()) return TakeOff
             sent.firstOrNull { it.access(writable) == Access.LOCKED }?.feed?.let { return Locked(it) }

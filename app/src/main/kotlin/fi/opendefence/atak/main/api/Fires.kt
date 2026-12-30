@@ -44,7 +44,6 @@ import fi.opendefence.atak.main.core.send.Phase
 import fi.opendefence.atak.main.marker.MarkerEngine
 import fi.opendefence.atak.main.send.DataSyncFeeds
 import fi.opendefence.atak.main.send.FireRequests
-import fi.opendefence.atak.main.send.TestFeeds
 
 /**
  * ODMain's end of the fires API (`contract/IN-ATAK.md`, Fires): the plugins that take fire requests, what each shows in the
@@ -261,7 +260,7 @@ internal class Fires(
         request: Request,
         feed: Feed,
     ) {
-        if (live(feed)) {
+        if (DataSyncFeeds.live(feed)) {
             DataSyncFeeds.send(feed, listOf(FireRequest.uid(request.id)))
             deliver(request, factsOf(request))
             save()
@@ -422,7 +421,7 @@ internal class Fires(
         }
         quiet(made)
         // The debug builds' test feeds go over the mesh, with no TAK server.
-        if (live(feed)) {
+        if (DataSyncFeeds.live(feed)) {
             held.sent(uid) // the newest goes now, and an older one held no more
             save()
             DataSyncFeeds.send(feed, listOf(uid))
@@ -462,9 +461,8 @@ internal class Fires(
     }
 
     /**
-     * The answers held go, one send per feed, each if Data Sync still lets this user write its feed and it is still on
-     * this map: the rest are dropped and counted. On the map's thread, once a server has been connected for `Settle.MS`
-     * (MainPlugin).
+     * Sends the answers and the requests held while no TAK server was connected, one send per feed ([flushAnswers],
+     * [flushRequests]). On the map's thread, once a server has been connected for `Settle.MS` (MainPlugin).
      */
     fun flush() {
         if (synchronized(pending) { stopped }) return
@@ -472,10 +470,13 @@ internal class Fires(
         flushRequests()
     }
 
+    // The answers held go, one send per feed, each if Data Sync still lists its feed and the item on this map still carries
+    // the answer made here (Data Sync sends whatever the map holds under the uid): the rest are dropped and counted. An
+    // answer whose feed has no server connected stays held.
     private fun flushAnswers() {
         if (held.isEmpty) return
         val taken =
-            held.take(DataSyncFeeds.writable()) { uid ->
+            held.take(DataSyncFeeds.writable(), { feed -> DataSyncFeeds.live(feed) }) { uid ->
                 engine.find(uid)?.let { item -> OdmainDetail.decodeAnswer(MetaKeys.answer { item.getMetaString(it, null) }) }
             }
         repeat(taken.dropped) { refusals.note("held answers with no feed, or no item of their own") }
@@ -485,10 +486,14 @@ internal class Fires(
     }
 
     // The requests held go, one send per feed, and then to the plugin each names; one whose feed is not writable now, or
-    // that waited past its lapse, is never sent, and one whose carrier left the map is taken back.
+    // that waited past its lapse, is never sent, and one whose carrier left the map is taken back. One whose feed has no
+    // server connected waits on.
     private fun flushRequests() {
-        if (own.waiting.isEmpty()) return
-        val went = own.take(DataSyncFeeds.writable(), { engine.find(FireRequest.uid(it)) != null }, System.currentTimeMillis())
+        val before = own.waiting.size
+        if (before == 0) return
+        val live = { feed: Feed -> DataSyncFeeds.live(feed) }
+        val went = own.take(DataSyncFeeds.writable(), live, { engine.find(FireRequest.uid(it)) != null }, System.currentTimeMillis())
+        if (own.waiting.size == before) return // each waits on for a server of its feed
         for ((feed, requests) in went) {
             DataSyncFeeds.send(feed, requests.map { FireRequest.uid(it.request.id) })
             requests.forEach { deliver(it.request, factsOf(it.request)) }
@@ -504,15 +509,6 @@ internal class Fires(
         val point = (engine.find(FireRequest.uid(request.id)) as? PointMapItem)?.point
         return Facts(MapView.getMapView()?.deviceCallsign, MapView.getDeviceUid(), request.unit, point?.latitude, point?.longitude)
     }
-
-    /**
-     * Whether a send to [feed] goes now: a TAK server is connected, as Data Sync drops a send made while none is, or the
-     * debug builds' test feed goes over the mesh. Else a request or an answer is held for one.
-     */
-    fun live(feed: Feed): Boolean = connected() || feed in TestFeeds.writable()
-
-    // Whether a TAK server is connected.
-    private fun connected(): Boolean = CotMapComponent.getInstance()?.isServerConnected == true
 
     private fun remember(
         id: String,

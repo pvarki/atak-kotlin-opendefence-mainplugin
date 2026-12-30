@@ -859,6 +859,7 @@
         <item quantity="other">→ %1$s, %2$d phones, no receipt</item>
     </plurals>
     <string name="card_locked">⊘ %1$s no longer takes your changes. Its owner keeps it.</string>
+    <string name="card_left_feed">! %1$s did not confirm your last send. If you left it, join it again in Data Sync.</string>
     <string name="send_to">Send to…</string>
     <string name="usual_chip">↑ %1$s</string>
     <string name="usual_chip_role">→ %1$s</string>

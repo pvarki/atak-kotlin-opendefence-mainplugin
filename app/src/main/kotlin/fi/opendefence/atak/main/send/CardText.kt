@@ -4,6 +4,7 @@ import android.content.Context
 import fi.opendefence.atak.main.PhoneLanguage
 import fi.opendefence.atak.main.R
 import fi.opendefence.atak.main.core.relevance.LabelStatus
+import fi.opendefence.atak.main.core.send.FeedReach
 import fi.opendefence.atak.main.core.send.MyMark
 import fi.opendefence.atak.main.core.send.RemovedBy
 import fi.opendefence.atak.main.core.send.SendState
@@ -13,6 +14,7 @@ import java.util.Locale
 /** What the card says about a mark of mine: its title, then its last line, words only, its state's colour aside. */
 internal class CardText(
     private val context: Context,
+    private val reach: FeedReach,
 ) {
     /** A card line, amber when the user should act on it. */
     data class Line(
@@ -28,8 +30,9 @@ internal class CardText(
 
     /**
      * The last line for [mark], under its title and description: NOT SENT while it is not sent, then what is under way;
-     * a role send's line; else where it stands. [locked] when Data Sync no longer lists its feed as writable, which then
-     * says so in place of its state, [overdue] when its removal is.
+     * a role send's line; else where it stands. [locked] when Data Sync no longer lists its feed, which then says so in
+     * place of its state, [overdue] when its removal is. A send not confirmed to a feed this device may have left says
+     * that instead of "not confirmed", beside Try again.
      */
     fun line(
         mark: MyMark,
@@ -42,8 +45,16 @@ internal class CardText(
             val phones = roles.uids.size
             return Line(context.resources.getQuantityString(R.plurals.card_roles, phones, roles.roles.joinToString(", "), phones), true)
         }
-        val feed = mark.feed?.name
-        val said = if (locked && feed != null) Line(text(R.string.card_locked, feed), amber = false) else state(mark, overdue)
+        val feed = mark.feed
+        // Not confirmed to a feed this device may have left: that, beside Try again, in place of "not confirmed".
+        val left = feed != null && mark.state is SendState.NotConfirmed && feed in reach.left(DataSyncFeeds.writable())
+        val said =
+            when {
+                feed == null -> state(mark, overdue)
+                left -> Line(text(R.string.card_left_feed, feed.name), amber = true)
+                locked -> Line(text(R.string.card_locked, feed.name), amber = false)
+                else -> state(mark, overdue)
+            }
         val words = listOfNotNull(text(R.string.not_sent).takeIf { mark.notSent }, said?.text).joinToString(SEP)
         return Line(words, amber = mark.notSent || said?.amber == true)
     }

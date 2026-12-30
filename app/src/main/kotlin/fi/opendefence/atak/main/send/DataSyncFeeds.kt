@@ -4,14 +4,18 @@ import android.content.Intent
 import com.atakmap.android.contact.Contacts
 import com.atakmap.android.contact.IndividualContact
 import com.atakmap.android.contact.IpConnector
+import com.atakmap.android.cot.CotMapComponent
 import com.atakmap.android.ipc.AtakBroadcast
 import fi.opendefence.atak.main.core.send.Feed
 import fi.opendefence.atak.main.core.send.TimelineLink
 
 /**
- * The feeds Data Sync lets this user write, as it lists them among ATAK's contacts: one contact per subscribed feed
- * whose role can write, with an IP connector whose send intent is exactly Data Sync's SEND_TO_MISSION. Read in-process
- * and never cached; names and uids are checked by `:core`'s Feed, and a contact that fails is left out.
+ * The feeds Data Sync lets this user write, as it lists them among ATAK's contacts ([writable]): one contact per feed it
+ * holds whose role can write, with an IP connector whose send intent is exactly Data Sync's SEND_TO_MISSION. A feed this
+ * device left keeps its contact, and TAK keeps listing this device as its subscriber, so nothing read says it was left:
+ * a send that TAK's change notice did not confirm marks the feed ([FeedReach]) until a notice from it comes. The
+ * contacts are read in-process at each call; names and uids are checked by `:core`'s Feed, and a contact that fails is
+ * left out.
  * Only Data Sync's own documented intents go out, with the extras its receiver reads (Data Sync 3.7.4);
  * SHOW_TIMELINE's are those of Data Sync's own calls to it.
  */
@@ -35,8 +39,32 @@ internal object DataSyncFeeds {
     private const val TARGETS = "targetsUID"
     private const val QUIET = "quiet"
 
-    /** Data Sync's writable feeds now, and the debug builds' test feed; empty when it lists none or is not loaded. */
+    /**
+     * Data Sync's writable feeds now, and the debug builds' test feed, whatever TAK says of them; empty when it lists
+     * none or is not loaded.
+     */
     fun writable(): Set<Feed> = dataSyncFeeds() + TestFeeds.writable()
+
+    /**
+     * Whether a send to [feed] goes now: a TAK server that holds the feed is connected ([serverUp]), as Data Sync drops a
+     * send made while it is not, or the debug builds' test feed goes over the mesh. Else a request, an answer or a mark
+     * is held for one.
+     */
+    fun live(feed: Feed): Boolean = serverUp(feed) || feed in TestFeeds.writable()
+
+    /**
+     * Whether a connected TAK server holds [feed]: one at the feed's host, or any when its contact uid shows none
+     * ([Feed.serverUp]). With two servers connected, one being up says nothing of a feed on the other.
+     */
+    fun serverUp(feed: Feed): Boolean =
+        feed.serverUp(
+            CotMapComponent
+                .getInstance()
+                ?.servers
+                .orEmpty()
+                .filter { it?.isConnected == true }
+                .map { it?.connectString.orEmpty() },
+        )
 
     private fun dataSyncFeeds(): Set<Feed> {
         val contacts = Contacts.getInstance() ?: return emptySet()

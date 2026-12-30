@@ -67,6 +67,14 @@ class MyMarkTest {
     }
 
     @Test
+    fun `a mark held for its first send is open, whatever Data Sync lists`() {
+        assertEquals(Access.OPEN, mark(SendState.Queued(obs)).access(emptySet()))
+        assertEquals(Access.OPEN, mark(SendState.Queued(obs)).access(setOf(recon)))
+        assertEquals(Access.LOCKED, mark(SendState.Queued(obs, Held.UPDATE)).access(emptySet()), "a held update keeps the lock")
+        assertEquals(Access.LOCKED, mark(SendState.Queued(obs, Held.AGAIN)).access(emptySet()), "one Data Sync was handed keeps it")
+    }
+
+    @Test
     fun `the label stays until TAK confirms it, not merely until it was sent`() {
         val labelled = every.filter { mark(it).labelled }
         assertEquals(
@@ -90,7 +98,7 @@ class MyMarkTest {
             listOf(
                 Triple(SendState.Sending(obs, 0), false, LabelStatus.NotSent),
                 Triple(SendState.Sending(obs, 0, update = true), true, inObs),
-                Triple(SendState.Queued(obs, true), true, inObs),
+                Triple(SendState.Queued(obs, Held.UPDATE), true, inObs),
                 Triple(SendState.NotConfirmed(obs), false, LabelStatus.NotSent),
                 Triple(SendState.NotConfirmed(obs, true), true, inObs),
                 Triple(SendState.Changed(obs), true, inObs),
@@ -112,9 +120,8 @@ class MyMarkTest {
     fun `only a first send held is only here`() {
         assertTrue(mark(SendState.Queued(obs)).heldFirst)
         listOf(
-            SendState.Queued(obs, true),
-            SendState.Queued(obs, tried = true),
-            SendState.Queued(obs, true, true),
+            SendState.Queued(obs, Held.UPDATE),
+            SendState.Queued(obs, Held.AGAIN),
             SendState.Local,
             SendState.InFeed(obs, 0),
             SendState.NotConfirmed(obs),

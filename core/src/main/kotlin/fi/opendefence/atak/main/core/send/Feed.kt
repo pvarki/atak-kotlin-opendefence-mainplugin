@@ -34,7 +34,20 @@ data class Feed(
     fun matches(
         connect: String,
         name: String,
-    ): Boolean = name == this.name && host.let { it == null || it == connect.substringBefore(':') }
+    ): Boolean = name == this.name && onHost(connect)
+
+    /**
+     * Whether a TAK server that holds the feed is among the [connected] ones, each as ATAK's `host:port:proto`: one at
+     * the feed's [host], or any when [contactUid] shows none. A send to the feed goes only when this holds: a server of
+     * another feed being up says nothing of this one.
+     */
+    fun serverUp(connected: Collection<String>): Boolean = connected.any { onHost(it) }
+
+    // [connect] is `host:port:proto` and an IPv6 host holds colons: cut the last two fields, not from the first colon.
+    private fun onHost(connect: String): Boolean {
+        val server = connect.substringBeforeLast(':', "").substringBeforeLast(':', "")
+        return host.let { it == null || it.equals(server, ignoreCase = true) }
+    }
 
     companion object {
         const val MAX_NAME = 64

@@ -15,6 +15,12 @@ class HeldAnswersTest {
     private val everything: (String) -> Answer? = { answer }
     private val held = HeldAnswers()
 
+    // Every feed's server up, as the tests say unless they say other.
+    private fun HeldAnswers.take(
+        writable: Set<Feed>,
+        kept: (String) -> Answer?,
+    ) = take(writable, { true }, kept)
+
     @Test
     fun `an answer held again replaces the old one and is the newest`() {
         held.hold("a", fires, answer)
@@ -72,6 +78,19 @@ class HeldAnswersTest {
         val taken = held.take(setOf(fires)) { kept[it] }
         assertEquals(mapOf(fires to listOf("mine")), taken.byFeed)
         assertEquals(2, taken.dropped)
+        assertTrue(held.isEmpty)
+    }
+
+    @Test
+    fun `an answer whose feed's server is down stays held, the rest of the queue goes`() {
+        held.hold("a", fires, answer)
+        held.hold("b", plan, answer)
+        held.hold("c", fires, answer)
+        val taken = held.take(setOf(fires, plan), { it == fires }, everything)
+        assertEquals(mapOf(fires to listOf("a", "c")), taken.byFeed)
+        assertEquals(0, taken.dropped)
+        assertEquals(listOf(HeldAnswer("b", plan, answer)), held.entries, "held on")
+        assertEquals(mapOf(plan to listOf("b")), held.take(setOf(fires, plan), { true }, everything).byFeed, "once its server is up")
         assertTrue(held.isEmpty)
     }
 

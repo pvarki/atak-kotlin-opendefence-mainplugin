@@ -97,12 +97,12 @@ object MyMarksText {
         ).joinToString("|")
     }
 
-    // An update is never a first send, and a first send is told only while no send of it was handed to Data Sync.
+    // A first send is told only while no send of it was handed to Data Sync.
     private fun held(state: SendState.Queued): String =
-        when {
-            state.update -> UPDATE
-            state.tried -> ""
-            else -> NEVER_HANDED
+        when (state.held) {
+            Held.UPDATE -> UPDATE
+            Held.AGAIN -> ""
+            Held.FIRST -> NEVER_HANDED
         }
 
     private fun token(state: SendState): String =
@@ -192,11 +192,17 @@ object MyMarksText {
         val batch = x.startsWith(BATCH)
         val update = x.endsWith(UPDATE)
         val second = if (t2.isEmpty()) null else time(t2) ?: return null
+        val held =
+            when {
+                update -> Held.UPDATE
+                x == NEVER_HANDED -> Held.FIRST
+                else -> Held.AGAIN
+            }
         return when (token) {
             "S" -> SendState.Sending(feed, at ?: return null, batch, update).takeIf { second == null }
 
             // t2: when an older build saw a server again, read and dropped
-            "Q" -> SendState.Queued(feed, update, tried = x != NEVER_HANDED).takeIf { t1.isEmpty() }
+            "Q" -> SendState.Queued(feed, held).takeIf { t1.isEmpty() }
 
             "F" -> if (t1.isEmpty()) SendState.InFeed(feed, null).takeIf { second == null } else at?.let { SendState.InFeed(feed, it) }
 

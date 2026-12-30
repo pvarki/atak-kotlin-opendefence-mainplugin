@@ -25,6 +25,8 @@ import fi.opendefence.atak.main.core.item.titleOf
 import fi.opendefence.atak.main.core.send.Access
 import fi.opendefence.atak.main.core.send.Chip
 import fi.opendefence.atak.main.core.send.ChipState
+import fi.opendefence.atak.main.core.send.FeedReach
+import fi.opendefence.atak.main.core.send.LinkWatch
 import fi.opendefence.atak.main.core.send.MarkCard
 import fi.opendefence.atak.main.core.send.MarkKind
 import fi.opendefence.atak.main.core.send.MyMark
@@ -49,16 +51,18 @@ internal class CardDock(
     private val engine: MarkerEngine,
     private val mine: Mine,
     private val settings: Settings,
+    private val reach: FeedReach,
     private val log: PluginLog,
     /** Whether draw mode, the pen, the firing-area editor or an ODMain sheet has the screen. */
     private val busy: () -> Boolean,
 ) {
     private val look = engine.look
     private val dock = engine.dock
-    private val text = CardText(context)
+    private val text = CardText(context, reach)
     private val words = SendText(context)
     private val sheets = UndoSheet(context, engine)
     private val card = MarkCard()
+    private val watch = LinkWatch()
 
     // Marks undone from this card, as CoT, for Put back: until the card follows another mark, ✕ or Put back lapses.
     private val held = LinkedHashMap<String, CotEvent>()
@@ -91,8 +95,8 @@ internal class CardDock(
     /** Sends marks not confirmed to their feed again, how many went; without it there is no Try again. */
     var retry: ((List<String>) -> Int)? = null
 
-    /** Sends the marks held while offline, once a TAK server is connected; called each second. */
-    var flush: (() -> Unit)? = null
+    /** Sends the marks held while offline, once a TAK server is connected; called each second with the TAK link. */
+    var flush: ((Link?) -> Unit)? = null
 
     /** Sends a mark's change to its feed, with the marks placed with it. */
     var update: ((String) -> Unit)? = null
@@ -175,8 +179,10 @@ internal class CardDock(
             radial = null
             busyChanged()
         }
-        flush?.invoke()
-        mine.change { it.tick(System.currentTimeMillis(), online()).isNotEmpty() }
+        val link = watch.at(online(), SystemClock.elapsedRealtime())
+        flush?.invoke(link)
+        val now = System.currentTimeMillis()
+        mine.change { it.tick(now, link) { feed -> reach.unconfirmed(feed) }.isNotEmpty() }
         asked.retainAll { mine[it]?.state is SendState.Removing }
         if (asked.isNotEmpty() && !settings.dataSyncAsksToRemove()) {
             asked.clear()
@@ -189,7 +195,7 @@ internal class CardDock(
 
     private fun online(): Boolean = CotMapComponent.getInstance()?.isServerConnected == true
 
-    // What Edit and Undo may do, with Data Sync's writable feeds read now, never cached.
+    // What Edit and Undo may do, with Data Sync's writable feeds read now (DataSyncFeeds.writable).
     private fun access(mark: MyMark): Access = if (mark.feed == null) Access.OPEN else mark.access(DataSyncFeeds.writable())
 
     private fun render() {
@@ -456,7 +462,7 @@ internal class CardDock(
         val deletes = UndoPlan.deletes(uids.mapNotNull { mine[it] })
         deletes.forEach { engine.forceDelete(it.uid, it.phones) }
         if (deletes.isNotEmpty()) log.audit("the user sent a delete for ${deletes.size} marks to the phones they went to")
-        val out = { uid: String -> mine[uid]?.let { it.feed != null && !it.heldFirst } == true }
+        val out = { uid: String -> mine[uid]?.sentFeed != null }
         if (uids.any(out)) log.audit("the user removed ${uids.count(out)} marks from a feed")
         for (uid in uids) {
             shown(uid)
