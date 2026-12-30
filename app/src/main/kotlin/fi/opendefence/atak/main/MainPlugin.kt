@@ -200,7 +200,7 @@ class MainPlugin(
         cards.ticked = { link -> fires.tick(link) { feed -> reach.unconfirmed(feed) } }
         detailHandler.onRequest = fires::requestArrived
         detailHandler.onAnswer = fires::answerArrived
-        carriers = LapsedCarriers().also { it.start() }
+        carriers = LapsedCarriers(log).also { it.start() }
         val fireSheet = FireSheet(context, engine, settings, requests, busy)
         val sendTo = SendToSheet(context, engine, mine, sends, handoffs)
         cards.sendTo = sendTo::open
