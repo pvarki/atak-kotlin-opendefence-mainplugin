@@ -295,6 +295,27 @@ internal class Fires(
     /** Whether the request [id] waits for a TAK server and may still go: one past its 120 minutes never does. */
     fun waiting(id: String): Boolean = own[id]?.waits(System.currentTimeMillis()) == true
 
+    /** Whether the feed did not confirm the request [id] this device made: its Sent row says so, and its card offers Try again. */
+    fun unconfirmed(id: String): Boolean = own.unconfirmed(id, System.currentTimeMillis()) != null
+
+    /**
+     * Try again on the request [id] the feed did not confirm: its carrier goes to the feed it was handed to, and is checked
+     * anew. Only the carrier: the plugin is told nothing, as it holds the request already, and the mark has its own Try
+     * again. False, sending nothing, when the request is not flagged, its carrier left the map, or Data Sync no longer lists
+     * its feed as writable or no TAK server that holds it is connected.
+     */
+    fun retry(id: String): Boolean {
+        if (synchronized(pending) { stopped }) return false
+        val feed = own.unconfirmed(id, System.currentTimeMillis()) ?: return false
+        val uid = FireRequest.uid(id)
+        if (engine.find(uid) == null || feed !in DataSyncFeeds.writable() || !DataSyncFeeds.live(feed)) return false
+        val sent = DataSyncFeeds.send(feed, listOf(uid))
+        if (sent) own.checks.reached(uid) else own.checks.handed(listOf(uid), feed, SystemClock.elapsedRealtime())
+        onOwn?.invoke(null, null)
+        log.info("sent a request again on Try again")
+        return true
+    }
+
     // Sends [held] to [offer]'s plugin, with what ODMain knows of it.
     private fun send(
         offer: FiresOffer,

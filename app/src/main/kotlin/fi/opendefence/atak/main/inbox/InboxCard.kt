@@ -105,6 +105,12 @@ internal class InboxCard(
     /** Whether the request [id] of mine waits for a TAK server. */
     var requestWaits: ((String) -> Boolean)? = null
 
+    /** Whether the feed did not confirm the request [id] of mine: its row says so, and the card offers Try again. */
+    var requestUnconfirmed: ((String) -> Boolean)? = null
+
+    /** Sends the request [id] of mine again, the carrier only; whether it went. */
+    var retryRequest: ((String) -> Boolean)? = null
+
     private class Parts(
         val card: View,
         val top: View,
@@ -125,7 +131,8 @@ internal class InboxCard(
         var status: String = "" // the caption's own words: what became of it and when
         var by: String? = null // who wrote it
         var form = Form.FULL // how its row's words go
-        var lines = CAPTION_LINES // the caption's most lines
+        var most = CAPTION_LINES // the most lines its caption may take: ODMain's own sentence wraps further
+        var lines = CAPTION_LINES // the caption's most lines now
     }
 
     // How the row's words go, fullest first: who wrote it on a line of its own, else [inline] at the caption's end. The
@@ -158,7 +165,7 @@ internal class InboxCard(
             top?.height = ViewGroup.LayoutParams.WRAP_CONTENT
             top?.weight = 1f
             val room = MeasureSpec.getSize(heightMeasureSpec).takeIf { MeasureSpec.getMode(heightMeasureSpec) != MeasureSpec.UNSPECIFIED }
-            val key = listOf(room, MeasureSpec.getSize(widthMeasureSpec), parts?.name, parts?.status, parts?.by)
+            val key = listOf(room, MeasureSpec.getSize(widthMeasureSpec), parts?.name, parts?.status, parts?.by, parts?.most)
             if (parts == null || room == null || key == fitted) {
                 super.onMeasure(widthMeasureSpec, heightMeasureSpec)
             } else {
@@ -166,15 +173,16 @@ internal class InboxCard(
                 // the measure tells whether it shows whole.
                 fitted = key
                 val caption = parts.row.caption
+                val most = parts.most
                 for (form in Form.entries) {
-                    words(parts, form, if (form.inline) CAPTION_LINES + 1 else CAPTION_LINES)
+                    words(parts, form, if (form.inline) most + 1 else most)
                     super.onMeasure(widthMeasureSpec, heightMeasureSpec)
                     val over = over(parts, room)
                     if (form == Form.LEAST && over > 0) {
-                        words(parts, form, ItemCard.captionLines(minOf(caption.lineCount, CAPTION_LINES), over, caption.lineHeight))
+                        words(parts, form, ItemCard.captionLines(minOf(caption.lineCount, most), over, caption.lineHeight))
                         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
                     }
-                    if (form == Form.LEAST || (over <= 0 && caption.lineCount <= CAPTION_LINES)) break
+                    if (form == Form.LEAST || (over <= 0 && caption.lineCount <= most)) break
                 }
             }
             if (parts == null || top == null) return
@@ -236,14 +244,22 @@ internal class InboxCard(
         row.by.visibility = if (by != null && !form.inline) View.VISIBLE else View.GONE
     }
 
+    // The most lines [entry]'s caption takes: for an ODMain post, the sentence whole, as many as its row allows; else
+    // [CAPTION_LINES].
+    private fun captionLines(entry: Unread): Int {
+        val own = ((entry as? Unread.Listed)?.row as? Notice)?.takeIf { it.post.source == InboxPost.ODMAIN }
+        return if (own != null) text.captionLines(own) else CAPTION_LINES
+    }
+
     // What the card shows under its row's words, built again only when it changes: the description; the feed history
-    // it offers; FOR YOU's notice, for Remove from HQ too; and the id of a request of mine that waits for a TAK server,
-    // for Cancel request.
+    // it offers; FOR YOU's notice, for Remove from HQ too; the id of a request of mine that waits for a TAK server, for
+    // Cancel request; and the id of one the feed did not confirm, for Try again.
     private data class Extras(
         val description: CardDescription?,
         val history: Offer?,
         val notice: MineNotice?,
         val cancel: String?,
+        val retry: String?,
     )
 
     // My feed [guid], named [name], whose timeline holds [changes] changes of the item.
@@ -518,6 +534,11 @@ internal class InboxCard(
             parts.row.caption.text
                 .toString()
         parts.by = by(entry, received, orbat)
+        val most = captionLines(entry)
+        if (most != parts.most) {
+            parts.most = most
+            parts.lines = most
+        }
         words(parts, parts.form, parts.lines)
         val extras = extras(entry)
         if (extras != parts.extras) {
@@ -601,8 +622,13 @@ internal class InboxCard(
                 ?.post
                 ?.takeIf { it.source == InboxPost.ODMAIN }
                 ?.id
-                ?.takeIf { requestWaits?.invoke(it) == true }
-        return Extras(item?.let { ItemCard.description(it.remarks, it.title) }, history, notice, request)
+        return Extras(
+            item?.let { ItemCard.description(it.remarks, it.title) },
+            history,
+            notice,
+            request?.takeIf { requestWaits?.invoke(it) == true },
+            request?.takeIf { requestUnconfirmed?.invoke(it) == true },
+        )
     }
 
     // The feed [entry] is in, as its row, its tag or FOR YOU's notice names it; none for a post.
@@ -637,6 +663,11 @@ internal class InboxCard(
         extras.cancel?.let { id ->
             val words = context.getString(R.string.inbox_request_cancel)
             val chip = look.chip(words, guard { if (cancelRequest?.invoke(id) == true) stop() }, Look.Kind.DESTRUCTIVE)
+            box.addView(chip, look.rowParams())
+        }
+        // The sentence is the row's own caption, above: the card says it too, and only the action is new.
+        extras.retry?.let { id ->
+            val chip = look.chip(context.getString(R.string.try_again), guard { retryRequest?.invoke(id) }, Look.Kind.STRONG)
             box.addView(chip, look.rowParams())
         }
     }

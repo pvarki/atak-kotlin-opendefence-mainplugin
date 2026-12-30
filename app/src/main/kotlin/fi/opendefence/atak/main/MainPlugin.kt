@@ -476,6 +476,8 @@ class MainPlugin(
                 it.removeFromRoles = { uid -> removeFromRoles(uid) }
                 it.cancelRequest = { id -> fires?.cancel(id) == true }
                 it.requestWaits = { id -> fires?.waiting(id) == true }
+                it.requestUnconfirmed = { id -> fires?.unconfirmed(id) == true }
+                it.retryRequest = { id -> fires?.retry(id) == true }
                 it.opened = reader::inboxOpened
                 reader.onRound = {
                     watcher.historyRead()
