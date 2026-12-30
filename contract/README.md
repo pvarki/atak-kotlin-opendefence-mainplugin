@@ -232,7 +232,7 @@ answer nothing about who answered. A family plugin's topics travel in that plugi
   is `odmain-ans-<id>-<8 hex>`, the request's id and the first 8 hex of the SHA-256 of the answering device's uid, so
   two answering devices never overwrite each other and one device's answers replace its own. Type `b-m-p-s-m`, at the
   request's point; `how` `h-e`; `time` and `start` now; `stale` 24 hours later; `<archive/>`; the author link as ATAK
-  sets it; its name the plugin's label, `: `, the item's name and the state in words; its remarks the line. Its detail
+  sets it; its name the plugin's label, `: `, the item's name and the plugin's line; its remarks the line. Its detail
   is `<__odmain v="1" k="ans" id s l by/>`. Sent to the fires feed, `FIRES`, as the request was. While no TAK server is
   connected, the answering device keeps it on its map and sends it once one has been connected for 15 seconds; with
   two servers connected, it waits for the one that holds the feed. One whose feed Data Sync then does not list as

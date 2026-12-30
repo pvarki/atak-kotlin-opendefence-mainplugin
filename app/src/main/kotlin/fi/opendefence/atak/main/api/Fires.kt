@@ -395,7 +395,7 @@ internal class Fires(
         val uid = FireAnswer.uid(answer.requestId, MapView.getDeviceUid())
         val detail =
             CotDetail("detail").apply {
-                addChild(CotDetail("contact").apply { setAttribute("callsign", FireAnswer.title(answer.by, name, answer.state)) })
+                addChild(CotDetail("contact").apply { setAttribute("callsign", FireAnswer.title(answer.by, name, answer.line)) })
                 addChild(CotDetail(OdmainDetail.NAME).apply { OdmainDetail.encode(answer).forEach { (k, v) -> setAttribute(k, v) } })
                 addChild(CotDetail("archive")) // ATAK keeps archived items across restarts
                 addChild(engine.author(now))

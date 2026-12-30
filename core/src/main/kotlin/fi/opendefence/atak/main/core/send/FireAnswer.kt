@@ -3,7 +3,6 @@ package fi.opendefence.atak.main.core.send
 import fi.opendefence.atak.main.core.config.ConfigText
 import fi.opendefence.atak.main.core.handoff.FiresApi
 import fi.opendefence.atak.main.core.inbox.Display
-import fi.opendefence.atak.main.core.item.RequestState
 import fi.opendefence.atak.main.core.item.titleOf
 import java.security.MessageDigest
 
@@ -20,7 +19,8 @@ object FireAnswer {
 
     private const val SEPARATOR = ": "
     private const val NAMELESS = "◆"
-    private const val MAX_TITLE = 32
+    private const val MAX_TITLE = 64
+    private const val MIN_NAME = 8
     private const val DIGEST_HEX = 8
     private const val HEX = "0123456789abcdef"
     private const val BYTE_MASK = 0xFF
@@ -48,29 +48,22 @@ object FireAnswer {
         return "$UID_PREFIX$requestId-$hex"
     }
 
-    /** The state in words, as an answer's name and the Inbox say it: Received, Accepted, Rejected, Done. */
-    fun word(state: RequestState): String =
-        when (state) {
-            RequestState.SENT -> "Sent"
-            RequestState.RECEIVED -> "Received"
-            RequestState.ACCEPTED -> "Accepted"
-            RequestState.REJECTED -> "Rejected"
-            RequestState.DONE -> "Done"
-        }
-
     /**
-     * The answer's name on a map: the plugin's [label], `: `, [markName] without its placing stamp and the state in words,
-     * the name cut with an ellipsis so the whole fits [MAX_TITLE] characters; a name that may not be shown reads as ◆.
+     * The answer's name on a map: the plugin's [label], `: `, [markName] without its placing stamp, and the plugin's
+     * [line], the name cut first and then the line, so the whole fits [MAX_TITLE]; a name that may not be shown reads
+     * as ◆. A notice's and a history read's callsigns are capped at 64, so a longer name would not match.
      */
     fun title(
         label: String,
         markName: String,
-        state: RequestState,
+        line: String,
     ): String {
         require(label.length <= FiresApi.MAX_LABEL) { "not a plugin's label" }
-        val word = word(state)
         val prefix = label + SEPARATOR
         val name = Display.label(titleOf(markName)) ?: NAMELESS
-        return prefix + Display.ellipsised(name, MAX_TITLE - prefix.length - 1 - word.length) + " " + word
+        val room = MAX_TITLE - prefix.length - 1 // the name and the line, at least 49
+        val shownName = Display.ellipsised(name, maxOf(MIN_NAME, room - line.length))
+        val shownLine = Display.ellipsised(line, room - shownName.length)
+        return "$prefix$shownName $shownLine"
     }
 }
