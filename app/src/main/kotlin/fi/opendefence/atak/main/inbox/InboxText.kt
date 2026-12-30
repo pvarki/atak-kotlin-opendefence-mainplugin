@@ -364,8 +364,13 @@ internal class InboxText(
         now: Long,
     ): String {
         val standing = n.post.state?.takeIf { n.post.line == null || n.post.source != InboxPost.ODMAIN }
-        return listOfNotNull(n.post.line, standing?.let(::state), at(n.since, now)).joinToString(SEPARATOR)
+        val parts = listOfNotNull(n.post.line, standing?.let(::state), at(n.since, now))
+        // ODMain's sentence ends with a full stop: a space then, not the comma. A source's line is joined as it was.
+        return if (n.post.source == InboxPost.ODMAIN) Display.joined(parts, SEPARATOR) else parts.joinToString(SEPARATOR)
     }
+
+    /** The most lines [n]'s caption takes: ODMain's own sentence wraps, a source's line is one. */
+    fun captionLines(n: Notice): Int = if (n.post.source == InboxPost.ODMAIN) OWN_CAPTION_LINES else 1
 
     private fun state(state: RequestState): String =
         context.getString(
@@ -416,6 +421,7 @@ internal class InboxText(
                 item.title.text = title(row.sighting)
                 item.title.setTextColor(if (muted(row)) Look.MUTED else Color.WHITE)
                 item.caption.text = caption(row, now, orbat, near, feed, by)
+                item.caption.maxLines = 1
                 item.caption.setTextColor(if (amber(row)) AGING else Look.MUTED)
                 if (row.standing == Standing.REMOVED) place(item, null, null) else place(item, row.distance, row.bearing)
             }
@@ -423,6 +429,7 @@ internal class InboxText(
             is Notice -> {
                 item.title.text = title(row)
                 item.caption.text = caption(row, now)
+                item.caption.maxLines = captionLines(row)
                 engine.look.setTone(item, row.post.tone)
             }
         }
@@ -705,5 +712,6 @@ internal class InboxText(
         const val MAX_FEED = 16 // a feed's name in a caption, ellipsised
         const val GONE = 0.5f
         const val DONE = 0.35f
+        const val OWN_CAPTION_LINES = 5 // 160 characters and a time, at 14 sp on a 384 dp phone, then an ellipsis
     }
 }

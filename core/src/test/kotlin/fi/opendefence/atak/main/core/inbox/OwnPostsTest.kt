@@ -17,6 +17,7 @@ import fi.opendefence.atak.main.core.send.OwnRequests
 import fi.opendefence.atak.main.core.send.Phase
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -269,10 +270,38 @@ class OwnPostsTest : InboxFixture() {
         ask("a")
         sync(fresh = "a")
         val later = now + FireRequest.LAPSE_S * 1_000
-        assertFalse(sync(later, lapsedLine = "x".repeat(InboxPost.MAX_LINE + 1)), "no post to make")
+        assertFalse(sync(later, lapsedLine = "bad\u202Eline"), "no post to make")
         assertNull(row("a").post.line)
         assertTrue(sync(later))
         assertEquals(word, row("a").post.line)
         assertFalse(row("a").unread, "a line alone stays read")
+    }
+
+    @Test
+    fun `an own row's line may be longer than a plugin's, and one over its limit is cut with an ellipsis, never left off`() {
+        ask("a")
+        sync(fresh = "a")
+        val later = now + FireRequest.LAPSE_S * 1_000
+        assertTrue(sync(later, lapsedLine = "x".repeat(InboxPost.MAX_LINE + 1)))
+        assertEquals("x".repeat(InboxPost.MAX_LINE + 1), row("a").post.line, "49 characters fit")
+        assertTrue(sync(later, lapsedLine = "y".repeat(InboxPost.MAX_OWN_LINE)))
+        assertEquals("y".repeat(InboxPost.MAX_OWN_LINE), row("a").post.line)
+        assertTrue(sync(later, lapsedLine = "z".repeat(InboxPost.MAX_OWN_LINE + 1)))
+        assertEquals("z".repeat(InboxPost.MAX_OWN_LINE - 1) + "…", row("a").post.line, "cut, not refused")
+        assertFalse(sync(later, lapsedLine = "z".repeat(InboxPost.MAX_OWN_LINE + 40)), "the same cut")
+    }
+
+    @Test
+    fun `a source's post keeps 48 characters, only ODMain's own may have more`() {
+        assertFailsWith<IllegalArgumentException> {
+            Post(InboxPost.UAVOPS, "a", PostKind.INFO, "T", "x".repeat(InboxPost.MAX_LINE + 1))
+        }
+        assertEquals(
+            InboxPost.MAX_OWN_LINE,
+            Post(InboxPost.ODMAIN, "a", PostKind.INFO, "T", "x".repeat(InboxPost.MAX_OWN_LINE)).line?.length,
+        )
+        assertFailsWith<IllegalArgumentException> {
+            Post(InboxPost.ODMAIN, "a", PostKind.INFO, "T", "x".repeat(InboxPost.MAX_OWN_LINE + 1))
+        }
     }
 }

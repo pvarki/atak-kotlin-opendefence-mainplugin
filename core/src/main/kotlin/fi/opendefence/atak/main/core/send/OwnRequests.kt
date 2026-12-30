@@ -1,6 +1,7 @@
 package fi.opendefence.atak.main.core.send
 
 import fi.opendefence.atak.main.core.handoff.FiresApi
+import fi.opendefence.atak.main.core.inbox.Display
 import fi.opendefence.atak.main.core.inbox.InboxPost
 import fi.opendefence.atak.main.core.inbox.Post
 import fi.opendefence.atak.main.core.item.Answer
@@ -99,7 +100,8 @@ data class OwnRow(
      * - the latest answer's line alone, as `Launched 1412` (an answer's line is as long as a post's may be);
      * - nothing, and the state word stands.
      *
-     * Null when that line is no text the Inbox may show.
+     * A line over [InboxPost.MAX_OWN_LINE] characters is cut with an ellipsis, so a row never stays as it was for a long
+     * word. Null when that line is no text the Inbox may show.
      */
     fun post(lines: OwnLines): Post? {
         val latest = own.latest
@@ -113,7 +115,8 @@ data class OwnRow(
                 else -> null
             }
         return try {
-            InboxPost.of(own.request, own.state, FireRequest.title(own.label, own.name), line)
+            val cut = line?.let { Display.ellipsised(it, InboxPost.MAX_OWN_LINE) }
+            InboxPost.of(own.request, own.state, FireRequest.title(own.label, own.name), cut)
         } catch (e: IllegalArgumentException) {
             null
         }

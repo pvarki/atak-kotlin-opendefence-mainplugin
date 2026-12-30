@@ -105,4 +105,13 @@ class DisplayTest {
         assertEquals(10.0, Display.arrow(0, 350.0))
         assertEquals(0.0, Display.arrow(90, 90.0))
     }
+
+    @Test
+    fun `a caption's parts are joined by the separator, or by a space after a sentence`() {
+        assertEquals("Launched 1412, 1405", Display.joined(listOf("Launched 1412", "1405"), ", "))
+        assertEquals("Join it again in Data Sync. 1412", Display.joined(listOf("Join it again in Data Sync.", "1412"), ", "))
+        assertEquals("A, B. 30.10. 1405", Display.joined(listOf("A", "B.", "30.10. 1405"), ", "))
+        assertEquals("only", Display.joined(listOf("only"), ", "))
+        assertEquals("", Display.joined(emptyList(), ", "))
+    }
 }

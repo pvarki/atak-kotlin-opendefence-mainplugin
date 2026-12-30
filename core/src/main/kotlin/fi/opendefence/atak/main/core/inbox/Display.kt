@@ -60,6 +60,22 @@ object Display {
         return text.substring(0, end) + ELLIPSIS
     }
 
+    /**
+     * [parts] of a caption joined by [separator], but by a space after a part that ends a sentence with a full stop: `Join it
+     * again in Data Sync. 1412`, never `Data Sync., 1412`.
+     */
+    fun joined(
+        parts: List<String>,
+        separator: String,
+    ): String {
+        val text = StringBuilder()
+        for (part in parts) {
+            if (text.isNotEmpty()) text.append(if (text.endsWith('.')) " " else separator)
+            text.append(part)
+        }
+        return text.toString()
+    }
+
     /** Metres as the rows show them: `420 m` to the 10 m, then `1.4 km` (`1,4 km` in Finnish), then whole kilometres. */
     fun distance(
         metres: Double,
