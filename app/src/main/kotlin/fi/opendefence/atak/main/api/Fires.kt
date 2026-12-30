@@ -32,6 +32,7 @@ import fi.opendefence.atak.main.core.item.OdmainDetail
 import fi.opendefence.atak.main.core.item.Request
 import fi.opendefence.atak.main.core.item.isUid
 import fi.opendefence.atak.main.core.item.titleOf
+import fi.opendefence.atak.main.core.send.CarrierChecks
 import fi.opendefence.atak.main.core.send.Feed
 import fi.opendefence.atak.main.core.send.FeedChange
 import fi.opendefence.atak.main.core.send.FeedTags
@@ -91,6 +92,11 @@ internal class Fires(
     private val waits = FormWaits(registry)
     private var answered = 0
     private var unconfirmedRequests = 0
+    private var unconfirmedAnswers = 0
+
+    // The answer carriers handed to Data Sync, checked as the requests' are. ODMain has no screen for an HQ's answer: a
+    // lost one is counted in the log and tells its feed to [FeedReach].
+    private val answerChecks = CarrierChecks()
 
     // The work posted to the map's thread that has not run yet: [stop] takes it off the queue. [stopped] is set and read
     // under its lock, so nothing is added once stop took the list.
@@ -454,7 +460,7 @@ internal class Fires(
         if (DataSyncFeeds.live(feed)) {
             held.sent(uid) // the newest goes now, and an older one held no more
             save()
-            DataSyncFeeds.send(feed, listOf(uid))
+            if (!DataSyncFeeds.send(feed, listOf(uid))) answerChecks.handed(listOf(uid), feed, SystemClock.elapsedRealtime())
         } else {
             hold(uid, feed, answer)
         }
@@ -485,13 +491,19 @@ internal class Fires(
 
     /**
      * Each second of the TAK [link], null while no server is connected: the requests no feed notice confirmed in time are
-     * flagged on their Sent rows, and their feed is told to [unconfirmed] under the rule marks use. The log counts them.
+     * flagged on their Sent rows, and their feed is told to [unconfirmed] under the rule marks use. The log counts them, and
+     * the answers no notice confirmed.
      */
     fun tick(
         link: Link?,
         unconfirmed: (Feed) -> Unit,
     ) {
         if (synchronized(pending) { stopped }) return
+        val lost = answerChecks.tick(link, unconfirmed)
+        if (lost.isNotEmpty()) {
+            unconfirmedAnswers += lost.size
+            log.info("answers no feed notice confirmed: $unconfirmedAnswers this run")
+        }
         val failed = own.checks.tick(link, unconfirmed)
         if (failed.isEmpty()) return
         unconfirmedRequests += failed.size
@@ -499,13 +511,15 @@ internal class Fires(
         onOwn?.invoke(null, null)
     }
 
-    /** TAK's change [change] from the server [server]: a request carrier of this device it confirms clears its flag. */
+    /** TAK's change [change] from the server [server]: a carrier of this device it confirms, a request's or an answer's, clears its flag. */
     fun noticed(
         change: FeedChange,
         server: String,
     ) {
         if (synchronized(pending) { stopped }) return
-        if (own.checks.noticed(change, server, MapView.getDeviceUid())) onOwn?.invoke(null, null)
+        val me = MapView.getDeviceUid()
+        answerChecks.noticed(change, server, me)
+        if (own.checks.noticed(change, server, me)) onOwn?.invoke(null, null)
     }
 
     /** Notes the requests whose carrier left its feed ([OwnRequests.leftFeed]), and keeps them so over a restart. */
@@ -544,7 +558,9 @@ internal class Fires(
                 engine.find(uid)?.let { item -> OdmainDetail.decodeAnswer(MetaKeys.answer { item.getMetaString(it, null) }) }
             }
         repeat(taken.dropped) { refusals.note("held answers with no feed, or no item of their own") }
-        taken.byFeed.forEach { (feed, uids) -> DataSyncFeeds.send(feed, uids) }
+        taken.byFeed.forEach { (feed, uids) ->
+            if (!DataSyncFeeds.send(feed, uids)) answerChecks.handed(uids, feed, SystemClock.elapsedRealtime())
+        }
         if (taken.due > 0) log.info("sent ${taken.due} answers held while no TAK server was connected")
         save()
     }
