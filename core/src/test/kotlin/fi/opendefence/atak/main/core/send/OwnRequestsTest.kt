@@ -26,6 +26,12 @@ class OwnRequestsTest {
         asked: Long? = now / 1_000,
     ) = Request(id, Topic("fires"), "odmain-enemy-3", "fi.example.atak.drones", listOf("recon"), asked)
 
+    // An answer made at [at], as the tests say, when the clock here is far ahead of it: [OwnRequests.apply] clamps to the clock.
+    private fun OwnRequests.apply(
+        answer: Answer,
+        at: Long,
+    ) = apply(answer, at, Long.MAX_VALUE)
+
     // Every feed's server up, as the tests say unless they say other.
     private fun OwnRequests.take(
         writable: Set<Feed>,
@@ -64,6 +70,17 @@ class OwnRequestsTest {
         assertFalse(own.apply(answer("someone-elses", RequestState.ACCEPTED), now))
         assertTrue(own.apply(answer("a", RequestState.RECEIVED, line = "Seen", by = "Guns"), now + 1_000))
         assertEquals(Latest(RequestState.RECEIVED, "Seen", "Guns", now + 1_000), own["a"]?.latest)
+    }
+
+    @Test
+    fun `an answer is dated no later than the clock here, so a clock far ahead blocks no later answer`() {
+        own.add(request("a"), "Drones", "A", now)
+        val ahead = now + 2 * InboxPost.TTL_MAX_MS // a forged rcv, or a phone whose clock is two days ahead
+        assertTrue(own.apply(answer("a", RequestState.RECEIVED, line = "Forged"), ahead, now + 1_000))
+        assertEquals(now + 1_000, own["a"]?.latest?.at, "the clock here")
+        assertTrue(own.apply(answer("a", RequestState.RECEIVED, line = "Assigned 1J"), now + 1_500, now + 2_000), "a genuine rcv after it")
+        assertEquals("Assigned 1J", own["a"]?.latest?.line)
+        assertEquals(0, HeldText.parse(HeldText.format(HeldAnswers(), own.kept), now + 2_000).skipped, "what is kept is read back")
     }
 
     @Test

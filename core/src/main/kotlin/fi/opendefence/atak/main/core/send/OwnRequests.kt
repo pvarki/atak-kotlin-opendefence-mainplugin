@@ -298,20 +298,24 @@ class OwnRequests {
     /**
      * Applies [answer], made at [at], epoch milliseconds, and returns true; or returns false and changes nothing: not a
      * request made here, not a legal next state ([RequestState.canMoveTo]), and not an answer in the same state `rcv` or
-     * `acc` newer than the latest ([RequestState.canStepTo]).
+     * `acc` newer than the latest ([RequestState.canStepTo]). An answer is dated by its sender's clock, which is its own
+     * word: it counts as made at [now], epoch milliseconds, when that is later, so a clock far ahead blocks no later
+     * answer and what is kept is always read back ([HeldText]).
      */
     fun apply(
         answer: Answer,
         at: Long,
+        now: Long,
     ): Boolean {
         val own = held[answer.requestId] ?: return false
         if (!own.went) return false
+        val made = minOf(at, now)
         val latest = own.latest
         val moves =
             own.state.canMoveTo(answer.state) ||
-                (latest != null && own.state == answer.state && own.state.canStepTo(answer.state) && at > latest.at)
+                (latest != null && own.state == answer.state && own.state.canStepTo(answer.state) && made > latest.at)
         if (!moves) return false
-        held[answer.requestId] = own.copy(latest = Latest(answer.state, answer.line, answer.by, at))
+        held[answer.requestId] = own.copy(latest = Latest(answer.state, answer.line, answer.by, made))
         return true
     }
 

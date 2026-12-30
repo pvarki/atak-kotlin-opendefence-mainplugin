@@ -41,7 +41,7 @@ class OwnPostsTest : InboxFixture() {
         state: RequestState,
         line: String,
         at: Long = now,
-    ) = assertTrue(asks.apply(Answer(id, state, line, "Drones"), at))
+    ) = assertTrue(asks.apply(Answer(id, state, line, "Drones"), at, Long.MAX_VALUE))
 
     private fun sync(
         at: Long = now,

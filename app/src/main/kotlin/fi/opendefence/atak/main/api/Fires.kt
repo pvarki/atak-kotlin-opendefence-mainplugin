@@ -251,7 +251,7 @@ internal class Fires(
         // An answer from another device proves the request reached the feed; this device's own proves nothing.
         val mine = MapView.getDeviceUid()?.let { FireAnswer.uid(answer.requestId, it) }
         val reached = uid != null && uid != mine && own.checks.reached(FireRequest.uid(answer.requestId))
-        if (own.apply(answer, at)) {
+        if (own.apply(answer, at, System.currentTimeMillis())) {
             save()
             onOwn?.invoke(null, answer.requestId)
             tell(answer.requestId)
@@ -405,7 +405,7 @@ internal class Fires(
         val name = engine.find(held.request.target)?.title ?: own[status.id]?.name.orEmpty()
         if (!send(answer, name, lat, lon, item?.point?.altitude ?: Double.NaN, now)) return false
         // The asker sees it at once, with the time the answer carries, so the same answer coming back from the feed is no news.
-        if (own.apply(answer, now.milliseconds)) {
+        if (own.apply(answer, now.milliseconds, System.currentTimeMillis())) {
             save()
             onOwn?.invoke(null, status.id)
             tell(status.id)
