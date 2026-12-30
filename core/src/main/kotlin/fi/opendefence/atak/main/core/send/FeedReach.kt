@@ -5,7 +5,8 @@ package fi.opendefence.atak.main.core.send
  * keeps listing a phone that unsubscribed, so no read of TAK says a feed was left. Its change notices reach only phones
  * live in the feed, so a send that no notice confirmed in time, while online, marks the feed ([unconfirmed]), and any
  * notice from it clears the mark ([noticed]). A quiet feed proves nothing. A mark only changes the words on a mark's
- * card and keeps a feed that is mine by its contact alone out of history reads; Edit, Undo and every send stay open.
+ * card and on a request's Sent row, and keeps a feed that is mine by its contact alone out of history reads; Edit, Undo
+ * and every send stay open.
  * At most [MAX] feeds are marked, the oldest dropped first. Map thread only: notices and sends both arrive there.
  */
 class FeedReach(

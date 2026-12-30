@@ -79,17 +79,23 @@ data class OwnLines(
     val waiting: String,
     val notSent: String,
     val removed: String,
+    /**
+     * The words for a request the feed named [feed] did not confirm, as the Sent row says them: with the advice to join
+     * the feed again only for a feed this device may have left ([FeedReach]).
+     */
+    val unconfirmed: (feed: String) -> String,
 )
 
 /**
- * One row of the Inbox under Sent: [own], whether it [lapsed], whether it is [expired], and whether it was read back at
- * start ([OwnRequests.restore]), as [restored].
+ * One row of the Inbox under Sent: [own], whether it [lapsed], whether it is [expired], whether it was read back at
+ * start ([OwnRequests.restore]), as [restored], and the name of the feed that did not confirm it, as [unconfirmed].
  */
 data class OwnRow(
     val own: Own,
     val lapsed: Boolean,
     val expired: Boolean = false,
     val restored: Boolean = false,
+    val unconfirmed: String? = null,
 ) {
     /**
      * Its Inbox post, from ODMain itself: the plugin's label, `: ` and the mark's name; under it the first that applies:
@@ -97,6 +103,7 @@ data class OwnRow(
      * - [OwnLines.notSent], when it never went or is [expired];
      * - [OwnLines.waiting], while it waits for a TAK server;
      * - [OwnLines.lapsed], once it lapsed;
+     * - [OwnLines.unconfirmed], when the feed did not confirm it ([unconfirmed]);
      * - the latest answer's line alone, as `Launched 1412` (an answer's line is as long as a post's may be);
      * - nothing, and the state word stands.
      *
@@ -111,6 +118,7 @@ data class OwnRow(
                 own.phase == Phase.Unsent || expired -> lines.notSent
                 own.phase is Phase.Waiting -> lines.waiting
                 lapsed -> lines.lapsed
+                unconfirmed != null -> lines.unconfirmed(unconfirmed)
                 latest != null -> latest.line
                 else -> null
             }
@@ -147,6 +155,9 @@ data class OwnRow(
  */
 class OwnRequests {
     private val held = LinkedHashMap<String, Own>()
+
+    /** What TAK's change notices confirmed of the carriers of the requests that went, and what they did not in time. */
+    val checks = CarrierChecks()
 
     // The ids read back at start ([restore]): their rows are posted read, and dated by what they did.
     private val back = HashSet<String>()
@@ -304,6 +315,19 @@ class OwnRequests {
         return true
     }
 
+    /**
+     * The feed that did not confirm the request [id], as of [now], epoch milliseconds: no change notice said this device
+     * added its carrier within the time ([CarrierChecks]). Only a request that went and has not lapsed: one that waits for a
+     * server, never went or was removed from its feed is never flagged, and Try again is pointless once it lapsed.
+     */
+    fun unconfirmed(
+        id: String,
+        now: Long,
+    ): Feed? {
+        val own = held[id]?.takeIf { it.phase == Phase.Went && !it.lapsed(now) } ?: return null
+        return checks.failed(FireRequest.uid(own.request.id))
+    }
+
     /** The ids of the requests that lapsed as of [now], epoch milliseconds. */
     fun lapsed(now: Long): Set<String> = held.values.filter { it.lapsed(now) }.mapTo(LinkedHashSet()) { it.request.id }
 
@@ -313,7 +337,7 @@ class OwnRequests {
             .filter { now < it.asked + KEEP_MS }
             .reversed()
             .sortedByDescending { it.asked }
-            .map { OwnRow(it, it.lapsed(now), it.expired(now), it.request.id in back) }
+            .map { OwnRow(it, it.lapsed(now), it.expired(now), it.request.id in back, unconfirmed(it.request.id, now)?.name) }
 
     companion object {
         const val MAX_ROWS = 50

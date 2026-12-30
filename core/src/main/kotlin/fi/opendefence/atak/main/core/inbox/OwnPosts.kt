@@ -16,7 +16,8 @@ class OwnPosts(
      * Brings the Inbox's Sent rows to [rows], as of [now], epoch milliseconds: each row's post ([OwnRow.post] with
      * [lines]) goes to the Inbox ODMain's own way when it differs from what was posted, and only what the Inbox took is
      * kept as posted, so one it refused is tried again; a request that left [rows] is cleared. The request [fresh] was
-     * just made and is read; the one [answered] just came an answer, so its post is unread once more. A row read back
+     * just made and is read; the one [answered] just came an answer, so its post is unread once more, and so is the post
+     * of a request the feed did not confirm ([OwnRow.unconfirmed]) when it changes to say so. A row read back
      * at start ([OwnRow.restored]) is read when first posted, as the read state of a post is not kept, and each row is
      * dated as [OwnRow.at] says. Whether any row was posted, changed or cleared.
      */
@@ -33,7 +34,7 @@ class OwnPosts(
             val post = row.post(lines) ?: continue
             if (posted[id] == post) continue
             val back = row.restored && id !in posted
-            val change = inbox.post(post, now, answered = id == answered, at = row.at(back))
+            val change = inbox.post(post, now, answered = id == answered || row.unconfirmed != null, at = row.at(back))
             if (change == Change.IGNORED) continue
             posted[id] = post
             changed = true

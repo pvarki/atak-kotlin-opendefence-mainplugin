@@ -1,5 +1,6 @@
 package fi.opendefence.atak.main.api
 
+import android.os.SystemClock
 import com.atakmap.android.cot.CotMapComponent
 import com.atakmap.android.maps.MapView
 import com.atakmap.android.maps.PointMapItem
@@ -32,6 +33,7 @@ import fi.opendefence.atak.main.core.item.Request
 import fi.opendefence.atak.main.core.item.isUid
 import fi.opendefence.atak.main.core.item.titleOf
 import fi.opendefence.atak.main.core.send.Feed
+import fi.opendefence.atak.main.core.send.FeedChange
 import fi.opendefence.atak.main.core.send.FeedTags
 import fi.opendefence.atak.main.core.send.FireAnswer
 import fi.opendefence.atak.main.core.send.FireItem
@@ -39,6 +41,7 @@ import fi.opendefence.atak.main.core.send.FireRequest
 import fi.opendefence.atak.main.core.send.HeldAnswers
 import fi.opendefence.atak.main.core.send.HeldText
 import fi.opendefence.atak.main.core.send.Latest
+import fi.opendefence.atak.main.core.send.Link
 import fi.opendefence.atak.main.core.send.OwnRequests
 import fi.opendefence.atak.main.core.send.Phase
 import fi.opendefence.atak.main.marker.MarkerEngine
@@ -87,6 +90,7 @@ internal class Fires(
     private val facts = LinkedHashMap<String, Facts>()
     private val waits = FormWaits(registry)
     private var answered = 0
+    private var unconfirmedRequests = 0
 
     // The work posted to the map's thread that has not run yet: [stop] takes it off the queue. [stopped] is set and read
     // under its lock, so nothing is added once stop took the list.
@@ -238,10 +242,15 @@ internal class Fires(
         at: Long,
         uid: String?,
     ) = onMap {
+        // An answer from another device proves the request reached the feed; this device's own proves nothing.
+        val mine = MapView.getDeviceUid()?.let { FireAnswer.uid(answer.requestId, it) }
+        val reached = uid != null && uid != mine && own.checks.reached(FireRequest.uid(answer.requestId))
         if (own.apply(answer, at)) {
             save()
             onOwn?.invoke(null, answer.requestId)
             tell(answer.requestId)
+        } else if (reached) {
+            onOwn?.invoke(null, null)
         }
         uid?.let { engine.find(it) }?.let(::quiet)
     }
@@ -261,7 +270,7 @@ internal class Fires(
         feed: Feed,
     ) {
         if (DataSyncFeeds.live(feed)) {
-            DataSyncFeeds.send(feed, listOf(FireRequest.uid(request.id)))
+            handed(feed, listOf(FireRequest.uid(request.id)))
             deliver(request, factsOf(request))
             save()
         } else if (own.hold(request.id, feed)) {
@@ -444,6 +453,40 @@ internal class Fires(
         log.info("held an answer until a TAK server is connected")
     }
 
+    // Hands the request carriers [uids] to Data Sync for [feed] and checks that a feed notice confirms them. The debug
+    // builds' test feeds take them over the mesh, and no notice ever confirms those.
+    private fun handed(
+        feed: Feed,
+        uids: List<String>,
+    ) {
+        if (!DataSyncFeeds.send(feed, uids)) own.checks.handed(uids, feed, SystemClock.elapsedRealtime())
+    }
+
+    /**
+     * Each second of the TAK [link], null while no server is connected: the requests no feed notice confirmed in time are
+     * flagged on their Sent rows, and their feed is told to [unconfirmed] under the rule marks use. The log counts them.
+     */
+    fun tick(
+        link: Link?,
+        unconfirmed: (Feed) -> Unit,
+    ) {
+        if (synchronized(pending) { stopped }) return
+        val failed = own.checks.tick(link, unconfirmed)
+        if (failed.isEmpty()) return
+        unconfirmedRequests += failed.size
+        log.info("requests no feed notice confirmed: $unconfirmedRequests this run")
+        onOwn?.invoke(null, null)
+    }
+
+    /** TAK's change [change] from the server [server]: a request carrier of this device it confirms clears its flag. */
+    fun noticed(
+        change: FeedChange,
+        server: String,
+    ) {
+        if (synchronized(pending) { stopped }) return
+        if (own.checks.noticed(change, server, MapView.getDeviceUid())) onOwn?.invoke(null, null)
+    }
+
     /** Notes the requests whose carrier left its feed ([OwnRequests.leftFeed]), and keeps them so over a restart. */
     fun leftFeed(tags: FeedTags) {
         val feed = requests?.feed()?.name ?: return
@@ -495,7 +538,7 @@ internal class Fires(
         val went = own.take(DataSyncFeeds.writable(), live, { engine.find(FireRequest.uid(it)) != null }, System.currentTimeMillis())
         if (own.waiting.size == before) return // each waits on for a server of its feed
         for ((feed, requests) in went) {
-            DataSyncFeeds.send(feed, requests.map { FireRequest.uid(it.request.id) })
+            handed(feed, requests.map { FireRequest.uid(it.request.id) })
             requests.forEach { deliver(it.request, factsOf(it.request)) }
         }
         save()

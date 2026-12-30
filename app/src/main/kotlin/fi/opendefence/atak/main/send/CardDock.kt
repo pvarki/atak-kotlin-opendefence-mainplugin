@@ -26,6 +26,7 @@ import fi.opendefence.atak.main.core.send.Access
 import fi.opendefence.atak.main.core.send.Chip
 import fi.opendefence.atak.main.core.send.ChipState
 import fi.opendefence.atak.main.core.send.FeedReach
+import fi.opendefence.atak.main.core.send.Link
 import fi.opendefence.atak.main.core.send.LinkWatch
 import fi.opendefence.atak.main.core.send.MarkCard
 import fi.opendefence.atak.main.core.send.MarkKind
@@ -100,6 +101,9 @@ internal class CardDock(
 
     /** Sends a mark's change to its feed, with the marks placed with it. */
     var update: ((String) -> Unit)? = null
+
+    /** Told each second of the TAK link, after my marks' timeouts. */
+    var ticked: ((Link?) -> Unit)? = null
 
     private val tick =
         object : Runnable {
@@ -183,6 +187,7 @@ internal class CardDock(
         flush?.invoke(link)
         val now = System.currentTimeMillis()
         mine.change { it.tick(now, link) { feed -> reach.unconfirmed(feed) }.isNotEmpty() }
+        ticked?.invoke(link)
         asked.retainAll { mine[it]?.state is SendState.Removing }
         if (asked.isNotEmpty() && !settings.dataSyncAsksToRemove()) {
             asked.clear()

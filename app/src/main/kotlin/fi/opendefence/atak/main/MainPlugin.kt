@@ -196,6 +196,8 @@ class MainPlugin(
                 fires.flush()
             }
         }
+        // Each second of the TAK link, after my marks' timeouts: the carriers of my requests that no notice confirmed.
+        cards.ticked = { link -> fires.tick(link) { feed -> reach.unconfirmed(feed) } }
         detailHandler.onRequest = fires::requestArrived
         detailHandler.onAnswer = fires::answerArrived
         carriers = LapsedCarriers().also { it.start() }
@@ -209,6 +211,7 @@ class MainPlugin(
                     reach.noticed(server, change.feed)
                     tags.note(change, at)
                     mine.noticed(change, server, at)
+                    fires.noticed(change, server)
                     watcher?.noticed(change, at)
                     reader?.noticed(change.feed, server)
                     summaries.refresh() // the feed names on the map
@@ -329,7 +332,7 @@ class MainPlugin(
         dimmer.set(settings.dim())
         summaries.start(settings)
         startHandoffs(handoffs, mine, cards, sendTo, fireSheet, tool, units, fires, offered, nonce, (items + InboxTool.IDENTIFIER).toSet())
-        startInbox(settings, handoffs, reader, seen, feeds) { bound.boundConnectString }
+        startInbox(settings, handoffs, reader, seen, feeds, reach) { bound.boundConnectString }
         toolbarSlot?.start() // once the Inbox is on the toolbar too
         startBar(settings, tool)
         log.info("started")
@@ -432,6 +435,7 @@ class MainPlugin(
         reader: FeedReader,
         seen: SeenStore,
         feeds: FeedsSheet,
+        reach: FeedReach,
         server: () -> String?,
     ) {
         val mine = mine
@@ -441,7 +445,11 @@ class MainPlugin(
                 context.getString(R.string.inbox_state_waiting),
                 context.getString(R.string.inbox_state_not_sent),
                 context.getString(R.string.inbox_state_removed),
-            )
+            ) { feed ->
+                // As a mark's card says it: the advice only for a feed this device may have left.
+                val left = reach.left(DataSyncFeeds.writable()).any { it.name == feed }
+                context.getString(if (left) R.string.inbox_state_left_feed else R.string.inbox_state_unconfirmed, feed)
+            }
         }
         val watcher =
             SightingWatcher(

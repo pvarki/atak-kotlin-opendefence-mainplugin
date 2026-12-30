@@ -449,6 +449,8 @@
     <string name="inbox_state_waiting">Waiting to send</string>
     <string name="inbox_state_not_sent">Not sent</string>
     <string name="inbox_state_removed">Removed</string>
+    <string name="inbox_state_unconfirmed">%1$s did not confirm this request.</string>
+    <string name="inbox_state_left_feed">%1$s did not confirm this request. If you left it, join it again in Data Sync.</string>
     <string name="inbox_for_you">For you</string>
     <string name="inbox_sent">Sent</string>
     <string name="inbox_close">Close, under 500 m</string>

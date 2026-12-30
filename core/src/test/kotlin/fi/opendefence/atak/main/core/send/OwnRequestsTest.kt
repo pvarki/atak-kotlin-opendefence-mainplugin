@@ -17,7 +17,7 @@ import kotlin.test.assertTrue
 class OwnRequestsTest {
     private val own = OwnRequests()
     private val now = 1_792_490_400_000L
-    private val lines = OwnLines("Lapsed", "Waiting to send", "Not sent", "Removed")
+    private val lines = OwnLines("Lapsed", "Waiting to send", "Not sent", "Removed") { "$it did not confirm" }
     private val fires = Feed("tak-8443-ssl-FIRES", "FIRES")
     private val onMap: (String) -> Boolean = { true }
 
@@ -160,7 +160,7 @@ class OwnRequestsTest {
         assertFalse(later.getValue("a").lapsed)
         assertEquals("Lapsed", later.getValue("b").post(lines)?.line)
         assertNull(
-            later.getValue("b").post(OwnLines("bad‮line", "Waiting to send", "Not sent", "Removed")),
+            later.getValue("b").post(OwnLines("bad‮line", "Waiting to send", "Not sent", "Removed") { "$it did not confirm" }),
             "a word the Inbox may not show makes no post",
         )
     }
@@ -176,6 +176,99 @@ class OwnRequestsTest {
                 .post(lines)
                 ?.line
         assertEquals("L".repeat(InboxPost.MAX_LINE), line)
+    }
+
+    private fun failed(id: String) {
+        own.checks.handed(listOf(FireRequest.uid(id)), fires, 0)
+        own.checks.tick(Link(30_000, 0))
+    }
+
+    @Test
+    fun `a request its feed did not confirm says so on its row`() {
+        own.add(request("a"), "Drones", "A", now)
+        own.add(request("b"), "Drones", "B", now)
+        failed("a")
+        assertEquals("FIRES", own.unconfirmed("a", now)?.name)
+        assertNull(own.unconfirmed("b", now), "not checked")
+        val rows = own.rows(now).associateBy { it.own.request.id }
+        assertEquals("FIRES", rows.getValue("a").unconfirmed)
+        assertEquals("FIRES did not confirm", rows.getValue("a").post(lines)?.line)
+        assertEquals(RequestState.SENT, rows.getValue("a").post(lines)?.state)
+        assertNull(rows.getValue("b").unconfirmed)
+        assertNull(rows.getValue("b").post(lines)?.line)
+    }
+
+    @Test
+    fun `removed and lapsed come above did not confirm, and one that waits or never went is never flagged`() {
+        val tags = FeedTags()
+        own.add(request("a"), "Drones", "A", now)
+        own.add(request("held"), "Drones", "H", now)
+        assertTrue(own.restore(Own(request("never"), "Drones", "N", now, phase = Phase.Unsent)))
+        failed("a")
+        failed("held")
+        failed("never")
+        own.hold("held", fires)
+        assertNull(own.unconfirmed("held", now), "it waits for a server")
+        assertNull(own.unconfirmed("never", now), "it never went")
+        assertEquals("Waiting to send", line("held"))
+        assertEquals("Not sent", line("never"))
+        read(tags, ContentKind.REMOVED, "a")
+        assertTrue(own.leftFeed(tags, "FIRES"))
+        assertNull(own.unconfirmed("a", now), "it left its feed")
+        assertEquals("Removed", line("a"))
+        val row = OwnRow(assertNotNull(own["a"]), lapsed = false, unconfirmed = "FIRES")
+        assertEquals("Removed", row.post(lines)?.line, "even if the check says so")
+        assertEquals("Lapsed", row.copy(own = row.own.copy(phase = Phase.Went), lapsed = true).post(lines)?.line)
+    }
+
+    @Test
+    fun `a lapsed request is not flagged, and did not confirm comes above an answer's line until the feed is known to have it`() {
+        own.add(request("a"), "Drones", "A", now)
+        own.add(request("b"), "Drones", "B", now)
+        own.apply(answer("a", RequestState.RECEIVED, line = "Seen"), now + 1_000)
+        failed("a")
+        failed("b")
+        assertEquals("FIRES did not confirm", line("a"))
+        assertTrue(own.checks.reached(FireRequest.uid("a")))
+        assertEquals("Seen", line("a"), "the answer's line again")
+        val end = now + FireRequest.LAPSE_S * 1_000
+        assertNull(own.unconfirmed("b", end), "Try again is pointless once it lapsed")
+        assertEquals(
+            "Lapsed",
+            own
+                .rows(end)
+                .single { it.own.request.id == "b" }
+                .post(lines)
+                ?.line,
+        )
+    }
+
+    @Test
+    fun `an own line is cut with an ellipsis at its own limit, never left off`() {
+        own.add(request("a"), "Drones", "A", now)
+        failed("a")
+        val row = own.rows(now).single()
+        val fits = row.post(lines.copy(unconfirmed = { "x".repeat(InboxPost.MAX_LINE + 1) }))
+        assertEquals("x".repeat(InboxPost.MAX_LINE + 1), fits?.line, "49 characters fit an own row, not a plugin's")
+        val whole = row.post(lines.copy(unconfirmed = { "x".repeat(InboxPost.MAX_OWN_LINE) }))
+        assertEquals("x".repeat(InboxPost.MAX_OWN_LINE), whole?.line)
+        val cut = row.post(lines.copy(unconfirmed = { "x".repeat(InboxPost.MAX_OWN_LINE + 1) }))
+        assertEquals("x".repeat(InboxPost.MAX_OWN_LINE - 1) + "…", cut?.line)
+        assertNull(row.post(lines.copy(unconfirmed = { "bad\u202Eline" })), "a word the Inbox may not show makes no post")
+    }
+
+    @Test
+    fun `the did-not-confirm sentence fits a row whole, in both languages, with the longest feed name`() {
+        val english = "%s did not confirm this request. If you left it, join it again in Data Sync."
+        val finnish = "%s ei vahvistanut tätä pyyntöä. Jos poistuit syötteestä, liity siihen uudelleen Data Syncissä."
+        val name = "F".repeat(Feed.MAX_NAME)
+        own.add(request("a"), "Drones", "A", now)
+        for (sentence in listOf(english, finnish)) {
+            val words = sentence.replace("%s", name)
+            val row = OwnRow(assertNotNull(own["a"]), lapsed = false, unconfirmed = name)
+            assertEquals(words, row.post(lines.copy(unconfirmed = { sentence.replace("%s", it) }))?.line)
+            assertTrue(words.length <= InboxPost.MAX_OWN_LINE, "${words.length}")
+        }
     }
 
     @Test
@@ -374,6 +467,18 @@ class OwnRequestsTest {
         assertEquals(listOf("a"), own.waiting.map { it.request.id }, "Data Sync lists no feed while its server is down")
         assertEquals(emptyMap(), own.take(emptySet(), { true }, onMap, now + 30_000))
         assertEquals(Phase.Unsent, own["a"]?.phase, "with its server up, an unlisted feed is the end of it")
+    }
+
+    @Test
+    fun `a request no notice confirmed while its feed's server was down marks no feed as left`() {
+        val remote = Feed("b.example-8443-ssl-FIRES", "FIRES")
+        val up = listOf("a.example:8443:ssl") // only the server of another feed is connected
+        val reach = FeedReach { it.serverUp(up) }
+        own.add(request("a"), "Drones", "A", now)
+        own.checks.handed(listOf(FireRequest.uid("a")), remote, 0)
+        own.checks.tick(Link(now = MyMarks.TIMEOUT_MS, since = 0)) { reach.unconfirmed(it) }
+        assertEquals(remote, own.unconfirmed("a", now), "flagged: nothing confirmed it")
+        assertEquals(emptySet(), reach.left(listOf(remote)), "but a feed whose server is down is not one that was left")
     }
 
     @Test

@@ -11,6 +11,7 @@ import fi.opendefence.atak.main.core.send.FeedTags
 import fi.opendefence.atak.main.core.send.FireRequest
 import fi.opendefence.atak.main.core.send.HistoryRow
 import fi.opendefence.atak.main.core.send.Latest
+import fi.opendefence.atak.main.core.send.Link
 import fi.opendefence.atak.main.core.send.Own
 import fi.opendefence.atak.main.core.send.OwnLines
 import fi.opendefence.atak.main.core.send.OwnRequests
@@ -47,7 +48,13 @@ class OwnPostsTest : InboxFixture() {
         fresh: String? = null,
         answered: String? = null,
         lapsedLine: String = word,
-    ) = posts.sync(asks.rows(at), OwnLines(lapsedLine, "Waiting to send", "Not sent", "Removed"), at, fresh, answered)
+    ) = posts.sync(
+        asks.rows(at),
+        OwnLines(lapsedLine, "Waiting to send", "Not sent", "Removed") { "$it did not confirm" },
+        at,
+        fresh,
+        answered,
+    )
 
     private fun row(id: String) = assertNotNull(inbox.find(key(id)) as? Notice)
 
@@ -303,5 +310,57 @@ class OwnPostsTest : InboxFixture() {
         assertFailsWith<IllegalArgumentException> {
             Post(InboxPost.ODMAIN, "a", PostKind.INFO, "T", "x".repeat(InboxPost.MAX_OWN_LINE + 1))
         }
+    }
+
+    private fun fail(id: String) {
+        asks.checks.handed(listOf(FireRequest.uid(id)), Feed("tak-8443-ssl-FIRES", "FIRES"), 0)
+        asks.checks.tick(Link(30_000, 0))
+    }
+
+    @Test
+    fun `a request the feed did not confirm turns unread once, then back to Sent and stays read`() {
+        ask("a")
+        sync(fresh = "a")
+        assertFalse(row("a").unread)
+        assertNull(row("a").post.line)
+        fail("a")
+        assertTrue(sync(now + minute))
+        assertEquals("FIRES did not confirm", row("a").post.line)
+        assertEquals(RequestState.SENT, row("a").post.state)
+        assertTrue(row("a").unread, "unread once, as it changed")
+        assertFalse(sync(now + 2 * minute), "the same post changes nothing")
+        inbox.markRead(listOf(key("a")))
+        assertFalse(sync(now + 3 * minute))
+        assertFalse(row("a").unread, "and read stays read")
+        assertTrue(asks.checks.reached(FireRequest.uid("a")))
+        assertTrue(sync(now + 4 * minute))
+        assertNull(row("a").post.line, "back to Sent")
+        assertFalse(row("a").unread, "stays read")
+    }
+
+    @Test
+    fun `a request flagged and then answered shows the answer's line, unread`() {
+        ask("a")
+        sync(fresh = "a")
+        fail("a")
+        sync(now + minute)
+        inbox.markRead(listOf(key("a")))
+        answer("a", RequestState.RECEIVED, "Seen 1412", now + 2 * minute)
+        asks.checks.reached(FireRequest.uid("a"))
+        assertTrue(sync(now + 2 * minute, answered = "a"))
+        assertEquals("Seen 1412", row("a").post.line)
+        assertTrue(row("a").unread)
+    }
+
+    @Test
+    fun `the did-not-confirm sentence is a Sent row's line whole, in Finnish with the longest feed name`() {
+        ask("a")
+        sync(fresh = "a")
+        fail("a")
+        val sentence =
+            "F".repeat(Feed.MAX_NAME) + " ei vahvistanut tätä pyyntöä. Jos poistuit syötteestä, liity siihen uudelleen Data Syncissä."
+        val lines = OwnLines(word, "Waiting to send", "Not sent", "Removed") { _ -> sentence }
+        assertTrue(posts.sync(asks.rows(now + minute), lines, now + minute))
+        assertEquals(sentence, row("a").post.line)
     }
 }
