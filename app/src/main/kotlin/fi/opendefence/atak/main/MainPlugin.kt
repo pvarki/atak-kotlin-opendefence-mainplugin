@@ -438,7 +438,9 @@ class MainPlugin(
         val buttons = barButtons ?: return
         val handoffs = handoffs ?: return
         // Those offered since the bus started show at once, the newest refused till the rest fit.
-        buttons.trim().takeIf { it > 0 }?.let { log.info("$it bar button(s) refused: no room beside ATAK's corner") }
+        buttons.trim().takeIf { it.isNotEmpty() }?.let {
+            log.info("bar button(s) of ${it.joinToString()} refused: no room beside ATAK's corner")
+        }
         barProviders = BarProviders(context, engine.look, buttons, handoffs.registry, bar, log).also { it.changed() }
     }
 
