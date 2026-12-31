@@ -108,12 +108,15 @@ What ODMain does. The [Overview](00-overview.md#words-used-here) explains the wo
 ## Reading
 
 - **Inbox** on the toolbar and the thumb bar, with a badge, showing:
-  - enemy marks in bands, the closest first: close, under 500 m; near you; and in your unit's area, its Friendly areas
-    of operations and 1 km around its marks and its sub-units';
-  - Reported by your unit, for a leader: the present enemy reports that are not stale, counted by who first reported
-    them, however they reached the phone, the leader's own included: one count per sub-unit, the first 10, one for the
-    leader's unit itself, named as its HQ (`1K HQ` for company `1K`), and one for others, a later sub-unit's reports
-    among them. Each count opens its reports, each naming the person who reported it and their unit;
+  - enemy marks in bands, the closest first, and the closest mark first in each band: close, under 500 m; near you;
+    and in your unit's area, its Friendly areas of operations and 1 km around its marks and its sub-units'. A selector
+    under the Timelines row sets the order, Nearest threat as above or Newest: the same reports, older ones too, in one
+    list, newest first, each with its distance where there is a fix. It is set per phone, and Nearest threat until set;
+  - Reported by your unit, for a leader, once turned on in ODMain's settings: the present enemy reports that are not
+    stale, counted by who first reported them, however they reached the phone, the leader's own included: one count
+    per sub-unit, the first 10, one for the leader's unit itself, named as its HQ (`1K HQ` for company `1K`), and one
+    for others, a later sub-unit's reports among them. Each count opens its reports, each naming the person who
+    reported it and their unit;
   - a New strip;
   - Received and All received, by original author, CASEVAC requests included, never the point that carries a fire
     request or an answer, nor a card a family plugin hides on its map, known by their detail or their uid
@@ -220,11 +223,13 @@ What ODMain does. The [Overview](00-overview.md#words-used-here) explains the wo
   for it, the feeds among its usual targets and the feeds listed for every unit above it. Each phone checks its
   unit's feeds and, when one is not subscribed, the Inbox and ODMain's menu say so. Their Feeds sheet opens Data
   Sync, where the user subscribes. ODMain itself never subscribes.
+- **Reported by your unit:** the leader's counts by sub-unit at the top of the Inbox, off until turned on, set per phone
+  in ODMain's menu. It shows only where your unit is set and has sub-units.
 - **Map wash-out:** lay 25, 50 or 75 % white over the map so that marks stand out on busy imagery, set per phone in
   ODMain's menu.
 - **ATAK's settings:** OpenDefence Main in ATAK's Settings > Tool Preferences sets this phone's own settings, the
-  same as ODMain's menu: My unit, the map's wash-out, Enemy near me and Timeline history. Its Help opens the user
-  manual, where the build carries it.
+  same as ODMain's menu: My unit, the map's wash-out, Enemy near me, Timeline history and Reported by your unit. Its
+  Help opens the user manual, where the build carries it.
 
 ## Known limitations
 

@@ -21,7 +21,7 @@ ODMain adds a few tools beside ATAK's own. They do the common things in a few ta
 - Drones marked by what you see and hear: airframe, engine, what it carries and its range
 - Send to…: a Data Sync feed, your unit's usual target, an ATAK role or another OpenDefence plugin
 - Requests: ask another OpenDefence plugin, such as UAVOps, to act on a mark or an area
-- Inbox: new arrivals first, then enemy marks by distance, with banners and a buzz for a close enemy
+- Inbox: new arrivals first, then enemy marks by distance or newest first, with banners and a buzz for a close enemy
 - Timelines: each feed as a lane along one time axis
 - Your unit, picked from the ORBAT (order of battle), which sets the area the Inbox watches and the feeds to follow
 - Admin setup: an admin publishes the ORBAT, favourite symbols, usual targets and feeds to the whole operation

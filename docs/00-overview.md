@@ -21,7 +21,7 @@ ODMain gives a unit's soldiers a few tools, beside ATAK's own, that do the commo
 
 - **Mark:** in one Markers popup, pick the side and an APP-6D symbol, then tap the map.
 - **Send:** share each mark where it belongs, to a feed, a role or another plugin, from one Send to… menu.
-- **Read:** see what arrived in one Inbox, the closest first.
+- **Read:** see what arrived in one Inbox, the closest first or newest first.
 
 Every mark ODMain sends is standard CoT (Cursor on Target), and every APP-6D symbol in it carries its code. Plain
 ATAK, WinTAK and iTAK users, allies included, see the right symbol without ODMain.

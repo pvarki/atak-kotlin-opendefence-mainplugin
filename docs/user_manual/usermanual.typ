@@ -230,6 +230,10 @@
       marks by distance: close, under 500 m; near you; and in your unit's area. *Received* comes last. Without GPS,
       distances are from the last known position or one you set by hand.
 
+      Under *Timelines*, *Nearest threat* and *Newest* set the order of the enemy marks. *Nearest threat* groups them
+      by distance, as above, the closest first in each group. *Newest* lists them all in one list, older ones too, the
+      newest first, each with its distance. The device remembers the choice.
+
       *For you* also lists what another plugin asks of this device, such as an OD UAVOps drone request waiting for you;
       tap it to open it in that plugin. A high-priority one alerts you; *Alerts → Requests for me* sets how.
       When a feed is deleted from the TAK server, *For you* says so in one row, with how many of your marks went with
@@ -239,8 +243,8 @@
 
       Tap a card to fly the map to the item; *‹ Back* returns to the Inbox. *Mark all read* clears the new arrivals.
       What you have not read under *Received* stays unread when ATAK restarts.
-      A leader also sees *Reported by your unit*: the present enemy reports
-      counted by the sub-unit that reported them.
+      A leader can also show *Reported by your unit* at the top of the Inbox: the present enemy reports counted by the
+      sub-unit that reported them. It is off until you turn it on in the settings.
 
       == Alerts
 
@@ -329,6 +333,7 @@
         [*Wash out the map*], [Off, or lays 25, 50 or 75 % white over the map so marks stand out on busy imagery.],
         [*Enemy near me*], [What the Inbox counts as near: 1 km, 10 km or *Own distance…*, 1 to 50 km.],
         [*Timeline history*], [How far back Timelines reach: 24 hours, 3 days or 7 days.],
+        [*Reported by your unit*], [For a leader: counts by sub-unit at the top of the Inbox. Off until you turn it on.],
         [*User manual*], [Opens this guide.],
       )
       The settings page also has a read-only *Operation* section: the operation-wide settings of the other
