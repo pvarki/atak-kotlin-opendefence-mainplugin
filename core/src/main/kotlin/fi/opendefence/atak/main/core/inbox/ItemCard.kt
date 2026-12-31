@@ -28,7 +28,7 @@ object ItemCard {
     /**
      * The item's whole [name] as the card's title shows it in two lines: a line may break just after the date-time
      * group it starts with ([splitStamp]), never inside it, and a short last word, as 1K, stays with the word before,
-     * so "162308OCT26-" sits over "TUKIKOHTA 1K".
+     * so "162308COCT2026-" sits over "TUKIKOHTA 1K".
      */
     fun title(name: String): String {
         val head = splitStamp(name, loose = true).first?.let { name.substring(0, it.length + 1) }.orEmpty()

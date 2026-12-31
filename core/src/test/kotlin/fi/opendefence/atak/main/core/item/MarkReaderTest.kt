@@ -87,6 +87,9 @@ class MarkReaderTest {
         assertEquals("PANSSARI", fill.name)
         assertEquals("2 BMP\ndug in", fill.remarks)
         assertEquals("181423OCT26", read("171242OCT26-PANSSARI", "181423OCT26").dtg, "the remarks' before the title's")
+        assertEquals("181423BOCT2026", read("PANSSARI", "181423BOCT2026\n2 BMP").dtg)
+        assertEquals("171242BOCT2026", read("171242BOCT2026-T-72", null).dtg, "a title's stamp, new form")
+        assertEquals("T-72", read("171242BOCT2026-T-72", null).name)
         assertNull(read("PANSSARI", "181423OCT26").remarks)
         assertEquals("2 BMP", read("PANSSARI", "2 BMP").remarks, "remarks without a DTG are all description")
     }

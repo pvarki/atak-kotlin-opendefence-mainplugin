@@ -33,6 +33,7 @@ class ItemCardTest {
         assertEquals(CardDescription("171305OCT26", "2 BMP dug in.\nCrew outside."), d)
         assertEquals(CardDescription(null, "No DTG first: all text"), ItemCard.description("No DTG first: all text", null))
         assertEquals(CardDescription("171305OCT26", null), ItemCard.description("171305OCT26", null), "a DTG alone")
+        assertEquals(CardDescription("171305BOCT2026", "2 BMP dug in."), ItemCard.description("171305BOCT2026\n2 BMP dug in.", null))
         assertEquals(CardDescription(null, "a\nb"), ItemCard.description("a\u2028b", null), "other line breaks are lines")
         assertEquals(CardDescription(null, "<a href='x'>y</a>"), ItemCard.description("<a href='x'>y</a>", null), "markup is text")
     }
@@ -100,6 +101,7 @@ class ItemCardTest {
     @Test
     fun `a card's title may break just after its date-time group`() {
         assertEquals("162308OCT26-\u200BTUKIKOHTA\u00A01K", ItemCard.title("162308OCT26-TUKIKOHTA 1K"))
+        assertEquals("162308BOCT2026-\u200BTUKIKOHTA\u00A01K", ItemCard.title("162308BOCT2026-TUKIKOHTA 1K"), "a 14-character stamp")
         assertEquals("161605oct26 \u200BPANSSARI", ItemCard.title("161605oct26 PANSSARI"), "its space is the stamp's")
         assertEquals("TUKIKOHTA\u00A01K", ItemCard.title("TUKIKOHTA 1K"))
         assertEquals("MSR ORANSSI", ItemCard.title("MSR ORANSSI"), "a long last word may break from the one before")

@@ -178,9 +178,11 @@ class TimelineAxisTest {
     @Test
     fun `a mark's short name leaves off its date-time group`() {
         assertEquals("TULIALUE TA 1K", TimelineAxis.short("162245OCT26-TULIALUE TA 1K"))
+        assertEquals("TULIALUE TA 1K", TimelineAxis.short("162245BOCT2026-TULIALUE TA 1K"))
         assertEquals("TULIALUE", TimelineAxis.short("162245OCT26 TULIALUE"), "a space")
         assertEquals("BMP", TimelineAxis.short("010203jan27-  BMP"), "any case, spaces after")
         assertEquals("162245OCT26", TimelineAxis.short("162245OCT26"), "a stamp only stays")
+        assertEquals("162245BOCT2026", TimelineAxis.short("162245BOCT2026"))
         assertEquals("162245OCT26-", TimelineAxis.short("162245OCT26-"))
         assertEquals("162245OCT26- ", TimelineAxis.short("162245OCT26- "), "nothing after it")
         assertEquals("X162245OCT26-A", TimelineAxis.short("X162245OCT26-A"), "not leading")

@@ -59,15 +59,18 @@ fun dtgOf(
 
 private val MONTHS = listOf("JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC")
 
-/** What [dtgOf] writes. */
-internal val DTG = Regex("[0-9]{6}(?:${MONTHS.joinToString("|")})[0-9]{2}")
+/**
+ * A date-time group as ODMain reads one: `DDHHMMZMONYYYY`, the older `DDHHMMMONYY`, and another client's, with a zone
+ * letter (not J) and either year. Both inner groups stay non-capturing: [STAMPED] counts its own.
+ */
+internal val DTG = Regex("[0-9]{6}[A-IK-Z]?(?:${MONTHS.joinToString("|")})(?:[0-9]{4}|[0-9]{2})")
 private val STAMPED = Regex("(${DTG.pattern})([- ])(.+)", RegexOption.IGNORE_CASE)
 
 /**
- * A mark's title as a placing stamp (DTG, `DDHHMMMONYY-`) at its start, when it has one, and its name after it:
- * `161605OCT26-PANSSARI` is `161605OCT26` and `PANSSARI`. A title without a stamp, or with nothing after it,
- * is all name. ODMain names the marks it places without one; received titles may carry one. [loose] also takes a stamp
- * in any case, or one a space follows, as a timeline's mark leaves off: `161605oct26 PANSSARI`.
+ * A mark's title as a placing stamp (DTG, `DDHHMMZMONYYYY-`, the older `DDHHMMMONYY-`, or another client's) at its
+ * start, when it has one, and its name after it: `161605COCT2026-PANSSARI` is `161605COCT2026` and `PANSSARI`. A title
+ * without a stamp, or with nothing after it, is all name. ODMain names the marks it places without one; received titles may carry one. [loose] also takes a stamp
+ * in any case, or one a space follows, as a timeline's mark leaves off: `161605coct2026 PANSSARI`.
  */
 fun splitStamp(
     title: String,

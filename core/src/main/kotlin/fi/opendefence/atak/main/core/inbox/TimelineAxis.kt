@@ -253,9 +253,9 @@ class TimelineAxis(
         private val HOURS = STEPS.filter { it >= TimelineHours.HOUR_MS }
 
         /**
-         * [name] as a mark shows it: without a leading date-time group, `DDHHMMMONYY` then `-` or a space, in any case,
-         * since the axis shows the time ([splitStamp]); cut to [max] with an ellipsis. A name that is only a stamp stays
-         * whole. The card keeps it all.
+         * [name] as a mark shows it: without a leading date-time group, `DDHHMMZMONYYYY`, the older `DDHHMMMONYY` or
+         * another client's, then `-` or a space, in any case, since the axis shows the time ([splitStamp]); cut to [max]
+         * with an ellipsis. A name that is only a stamp stays whole. The card keeps it all.
          */
         fun short(
             name: String,
