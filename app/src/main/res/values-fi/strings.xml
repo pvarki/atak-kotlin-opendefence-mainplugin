@@ -501,6 +501,7 @@
     <string name="inbox_card_data_sync">Data Sync  ›</string>
     <string name="inbox_name">Saapuneet</string>
     <string name="inbox_picture">Yksikkösi ilmoittamat</string>
+    <string name="picture_line">Johtajalle: luvut alayksiköittäin Saapuneet-näkymän alussa</string>
     <string name="inbox_others">Muut</string>
     <plurals name="inbox_sector_reports">
         <item quantity="one">%1$s, %2$d ilmoitus</item>

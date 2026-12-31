@@ -156,6 +156,11 @@ internal class Settings(
 
     fun setInboxOrder(order: InboxOrder) = prefs.edit().putString(INBOX_ORDER, order.text).apply()
 
+    /** Whether the Inbox shows Reported by your unit: this phone's own choice, off at first. */
+    fun inboxPicture(): Boolean = read(false) { prefs.getBoolean(INBOX_PICTURE, false) }
+
+    fun setInboxPicture(on: Boolean) = prefs.edit().putBoolean(INBOX_PICTURE, on).apply()
+
     /** When No buzz ends, epoch milliseconds, or null while it is off: always within 8 h of [now]. */
     fun inboxQuietUntil(now: Long): Long? = InboxPrefs.quietUntil(string(INBOX_QUIET_UNTIL), now)
 
@@ -313,6 +318,7 @@ internal class Settings(
         const val LAST_FIRES = "${LOCAL}fires_last"
         const val INBOX_RADIUS = "${LOCAL}inbox_radius"
         const val INBOX_ORDER = "${LOCAL}inbox_order"
+        const val INBOX_PICTURE = "${LOCAL}inbox_picture"
         const val INBOX_QUIET_UNTIL = "${LOCAL}inbox_quiet_until"
         const val INBOX_QUIET_LAST = "${LOCAL}inbox_quiet_last"
         const val INBOX_READ = "${LOCAL}inbox_read"

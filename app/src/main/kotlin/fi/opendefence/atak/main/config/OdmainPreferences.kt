@@ -32,11 +32,11 @@ internal class PreferenceHooks(
 
 /**
  * ODMain's page in ATAK's Settings > Tool Preferences: this phone's own settings, the same ones ODMain's menu sets (My
- * unit, the map's wash-out, Enemy near me and Timeline history), the family plugins' operation settings as published,
- * and the user manual. No field persists itself: each
- * change goes through [Settings], so the page and the menu always agree, and each row shows what is in use when the page
- * opens. Android recreates a fragment through its no-argument constructor, so the running plugin is held weakly
- * ([remember]); with ODMain stopped the rows are off.
+ * unit, the map's wash-out, Enemy near me, Timeline history and Reported by your unit), the family plugins' operation
+ * settings as published, and the user manual. No field persists itself: each change goes through [Settings], so the
+ * page and the menu always agree, and each row shows what is in use when the page opens. Android recreates a
+ * fragment through its no-argument constructor, so the running plugin is held weakly ([remember]); with ODMain
+ * stopped the rows are off.
  */
 class OdmainPreferences : PluginPreferenceFragment(context(), R.xml.odmain_preferences) {
     @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION") // ATAK's Tool Preferences host android.preference fragments
@@ -44,12 +44,13 @@ class OdmainPreferences : PluginPreferenceFragment(context(), R.xml.odmain_prefe
         super.onCreate(savedInstanceState)
         val hooks = hooks.get()
         if (hooks == null) {
-            for (key in listOf(UNIT, DIM, NEAR, HISTORY)) findPreference(key)?.isEnabled = false
+            for (key in listOf(UNIT, DIM, NEAR, HISTORY, PICTURE)) findPreference(key)?.isEnabled = false
         } else {
             bindUnit(hooks)
             bindDim(hooks)
             bindNear(hooks)
             bindHistory(hooks)
+            bindPicture(hooks)
         }
         bindOperation(hooks)
         bindManual()
@@ -60,13 +61,19 @@ class OdmainPreferences : PluginPreferenceFragment(context(), R.xml.odmain_prefe
         key: String,
         entries: List<Pair<String, String>>,
         current: String?,
+        note: String? = null,
         changed: (String) -> Unit,
     ) {
         val row = findPreference(key) as? android.preference.ListPreference ?: return
         row.entries = entries.map { it.second }.toTypedArray()
         row.entryValues = entries.map { it.first }.toTypedArray()
         row.value = current
-        row.summary = entries.firstOrNull { it.first == current }?.second ?: context().getString(R.string.pick_your_unit)
+
+        // The chosen value, and under it [note] when the row has one.
+        fun summary(value: String?) =
+            (entries.firstOrNull { it.first == value }?.second ?: context().getString(R.string.pick_your_unit))
+                .let { if (note == null) it else "$it\n$note" }
+        row.summary = summary(current)
         row.onPreferenceChangeListener =
             object : android.preference.Preference.OnPreferenceChangeListener {
                 override fun onPreferenceChange(
@@ -75,7 +82,7 @@ class OdmainPreferences : PluginPreferenceFragment(context(), R.xml.odmain_prefe
                 ): Boolean {
                     val value = (newValue as? String)?.takeIf { v -> entries.any { it.first == v } } ?: return false
                     changed(value)
-                    preference.summary = entries.first { it.first == value }.second
+                    preference.summary = summary(value)
                     return true
                 }
             }
@@ -172,6 +179,15 @@ class OdmainPreferences : PluginPreferenceFragment(context(), R.xml.odmain_prefe
         }
     }
 
+    // Off or On, with its one line under the value: a list row, as the others, which adds nothing to the surface lock.
+    private fun bindPicture(hooks: PreferenceHooks) {
+        val c = context()
+        val choices = listOf("0" to c.getString(R.string.off), "1" to c.getString(R.string.on))
+        list(PICTURE, choices, if (hooks.settings.inboxPicture()) "1" else "0", c.getString(R.string.picture_line)) {
+            hooks.settings.setInboxPicture(it == "1")
+        }
+    }
+
     /**
      * The family plugins' settings for the whole operation, read only: each one's value in the setup in use, or its
      * plugin's default while none is published. An admin sets them in ODMain's menu, which the last row opens over the
@@ -247,6 +263,7 @@ class OdmainPreferences : PluginPreferenceFragment(context(), R.xml.odmain_prefe
         private const val DIM = "odmain_pref_dim"
         private const val NEAR = "odmain_pref_near"
         private const val HISTORY = "odmain_pref_history"
+        private const val PICTURE = "odmain_pref_picture"
         private const val MANUAL = "odmain_pref_manual"
         private const val OPERATION = "odmain_pref_operation"
         private const val NO_UNIT = "" // the No unit row's value

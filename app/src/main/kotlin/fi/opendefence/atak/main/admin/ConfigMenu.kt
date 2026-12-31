@@ -182,6 +182,10 @@ internal class ConfigMenu(
         val history = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         showHistory(history)
         body.addView(history, look.rowParams())
+        body.addView(look.heading(context.getString(R.string.inbox_picture)), look.rowParams())
+        val picture = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        showPicture(picture)
+        body.addView(picture, look.rowParams())
 
         // My unit's feeds to follow, while it has any.
         val feeds = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
@@ -497,6 +501,21 @@ internal class ConfigMenu(
                 showHistory(row)
             },
         )
+    }
+
+    // Reported by your unit, the leader's counts by sub-unit at the top of the Inbox: this device's own switch, off until it
+    // is turned on, in [row], redrawn there on each tap. The Inbox takes it as it opens.
+    private fun showPicture(row: LinearLayout) {
+        val on = settings.inboxPicture()
+        val options = listOf(R.string.off, R.string.on).map { context.getString(it) to Look.LIGHT }
+        row.removeAllViews()
+        row.addView(
+            look.segmented(options, if (on) 1 else 0) {
+                settings.setInboxPicture(it == 1)
+                showPicture(row)
+            },
+        )
+        row.addView(look.caption(context.getString(R.string.picture_line)), look.rowParams())
     }
 
     // The draft as a template file, for the admin alone: a file does nothing on any phone.

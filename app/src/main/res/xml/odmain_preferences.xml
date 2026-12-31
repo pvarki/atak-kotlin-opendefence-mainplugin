@@ -19,6 +19,10 @@
             android:key="odmain_pref_history"
             android:persistent="false"
             android:title="@string/menu_timeline" />
+        <com.atakmap.android.gui.PanListPreference
+            android:key="odmain_pref_picture"
+            android:persistent="false"
+            android:title="@string/inbox_picture" />
     </PreferenceCategory>
     <!-- Rows added by OdmainPreferences: the family plugins' settings for the whole operation, read only. -->
     <PreferenceCategory

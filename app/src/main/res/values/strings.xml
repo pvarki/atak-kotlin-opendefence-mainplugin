@@ -511,6 +511,7 @@
     <string name="inbox_name">Inbox</string>
     <!-- The leader's picture, by who first reported each report: each sub-unit, my unit itself, then Others. -->
     <string name="inbox_picture">Reported by your unit</string>
+    <string name="picture_line">For a leader: counts by sub-unit at the top of the Inbox</string>
     <string name="inbox_others">Others</string>
     <plurals name="inbox_sector_reports">
         <item quantity="one">%1$s, %2$d report</item>

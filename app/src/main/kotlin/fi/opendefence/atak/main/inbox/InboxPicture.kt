@@ -26,8 +26,8 @@ import fi.opendefence.atak.main.marker.told
  * A leader's enemy picture on top of the Inbox, by who first reported each report: one cell per sub-unit, then my unit
  * itself, then Others, each with a red count and the unread dot; every cell opens its reports on a sheet over the
  * Inbox, which dims. Its rows read like the Inbox's, but name who reported each, then their unit; read tapped or on
- * screen for 1.5 s, and any of them flies to its report, near or far. Shown only when my unit was set on this device
- * and has sub-units.
+ * screen for 1.5 s, and any of them flies to its report, near or far. Shown only when its switch in ODMain's settings is
+ * on, my unit was set on this device and has sub-units.
  */
 internal class InboxPicture(
     private val context: Context,
@@ -49,10 +49,11 @@ internal class InboxPicture(
     }
 
     /**
-     * The picture as the Inbox and this phone's own reports stand now; null unless my unit was set on this device and
-     * has sub-units.
+     * The picture as the Inbox and this phone's own reports stand now; null unless its switch is on and my unit was set
+     * on this device and has sub-units.
      */
-    fun picture(orbat: Orbat): Picture? = Origins.group(watcher.inbox.pictured(), orbat, settings.myUnitId())
+    fun picture(orbat: Orbat): Picture? =
+        if (settings.inboxPicture()) Origins.group(watcher.inbox.pictured(), orbat, settings.myUnitId()) else null
 
     /** The sub-unit each report lies near, by my unit's ground, for its row's 'near 3J'. */
     fun near(orbat: Orbat): Map<String, String> {
