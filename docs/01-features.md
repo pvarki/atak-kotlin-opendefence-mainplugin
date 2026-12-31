@@ -119,7 +119,8 @@ What ODMain does. The [Overview](00-overview.md#words-used-here) explains the wo
     per sub-unit, the first 10, one for the leader's unit itself, named as its HQ (`1K HQ` for company `1K`), and one
     for others, a later sub-unit's reports among them. Each count opens its reports, each naming the person who
     reported it and their unit;
-  - a New strip;
+  - a New strip, and a row read by looking at it for 1.5 s, which keeps its dot until the Inbox closes or Mark all read
+    clears it, also when the list is filled again by the order or by Show n new;
   - Received and All received, by original author, CASEVAC requests included, never the point that carries a fire
     request or an answer, nor a card a family plugin hides on its map, known by their detail or their uid
     (`contract/README.md`, Carriers by uid); what you have not read there stays unread when ATAK restarts, for the

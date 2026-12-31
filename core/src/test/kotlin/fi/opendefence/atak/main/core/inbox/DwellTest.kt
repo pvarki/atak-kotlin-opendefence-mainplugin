@@ -26,6 +26,35 @@ class DwellTest {
     }
 
     @Test
+    fun `a row read and shown unread after a refill is read again, the others stay read`() {
+        dwell.seen(setOf("a", "b"), 0)
+        assertEquals(setOf("a", "b"), dwell.seen(setOf("a", "b"), 1_500))
+        dwell.shownUnread("a", tracked = false)
+        assertEquals(setOf("b"), dwell.read)
+        assertEquals(emptySet(), dwell.seen(setOf("a", "b"), 1_600), "its count starts again")
+        assertEquals(emptySet(), dwell.seen(setOf("a", "b"), 3_099))
+        assertEquals(setOf("a"), dwell.seen(setOf("a", "b"), 3_100))
+        assertEquals(setOf("a", "b"), dwell.read)
+    }
+
+    @Test
+    fun `a row read and shown unread while still tracked is not read again`() {
+        dwell.seen(setOf("a"), 0)
+        assertEquals(setOf("a"), dwell.seen(setOf("a"), 1_500))
+        dwell.shownUnread("a", tracked = true)
+        assertEquals(setOf("a"), dwell.read)
+        assertEquals(emptySet(), dwell.seen(setOf("a"), 1_600))
+        assertEquals(emptySet(), dwell.seen(setOf("a"), 9_000), "an Undo that brings its dot back reads nothing")
+    }
+
+    @Test
+    fun `a row never read is left as it is`() {
+        dwell.seen(setOf("a"), 0)
+        dwell.shownUnread("a", tracked = false)
+        assertEquals(setOf("a"), dwell.seen(setOf("a"), 1_500), "its count went on")
+    }
+
+    @Test
     fun `a closed sheet forgets every count`() {
         dwell.seen(setOf("a"), 0)
         dwell.seen(setOf("a"), 2_000)

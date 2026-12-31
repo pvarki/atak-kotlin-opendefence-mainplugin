@@ -159,6 +159,7 @@ internal class InboxSheet(
         this.pill = pill
         this.markAll = markAll
         strip = null // the last sheet's, if its close is still on its way
+        reader.reset() // and what it read by looking
         fill(list)
         lateinit var dialog: Dialog
         dialog = look.sheet(body, WIDTH_DP, context.getString(R.string.inbox_name), top = markAll) { closed(dialog) }
@@ -353,6 +354,7 @@ internal class InboxSheet(
         val received = watcher.received(settings.orbat())
         watcher.markRead(unreadKeys(received) + UnreadOrder.olderCopies(watcher.inbox, received))
         if (watcher.feeds.foldUnseen) watcher.foldOpened()
+        reader.reset() // every dot goes, those of rows read by looking too
         strip = null // taken afresh as the list fills: nothing is unread, so no New
         list?.let(::fill) // and the chip with it
         pill?.visibility = View.GONE
@@ -545,7 +547,7 @@ internal class InboxSheet(
             }
         val tone = (row as? Notice)?.post?.tone ?: Tone.NONE
         val item = look.itemRow(icon, text.outline(section), tone = tone) { tap(row.key) }
-        item.dot.visibility = if (row.unread) View.VISIBLE else View.INVISIBLE
+        item.dot.visibility = if (row.unread || row.key in reader.looked) View.VISIBLE else View.INVISIBLE
         text.fill(item, row, now, orbat, near(row.key, section, orbat), feed(row))
         shown[row.key] = Shown(item, section)
         if (row.unread) reader.track(row.key, item.view)

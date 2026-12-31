@@ -143,7 +143,7 @@ internal class ReceivedSheet(
         val list = list ?: return
         scroll?.let { it.minimumHeight = it.height }
         list.removeAllViews()
-        reader.clear()
+        reader.reset() // the looks go with [marked]: a row [✓ n] read gets no dot back
         rows.clear()
         marked.clear()
         val now = System.currentTimeMillis()

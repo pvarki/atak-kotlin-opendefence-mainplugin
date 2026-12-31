@@ -79,9 +79,12 @@ internal class FeedRows(
      * keeps its dot until the sheet closes; never one [off], or one gone from Received.
      */
     fun dot(r: ReceivedRow): Boolean {
-        val now = latest?.let { it[r.key] ?: return false } ?: r
+        val now = held(r) ?: return false
         return now.key !in off && (now.unread || now.key in reader.looked)
     }
+
+    // [r] as the last [relight] found it, as built before one; null once it left Received.
+    private fun held(r: ReceivedRow): ReceivedRow? = latest?.get(r.key) ?: r.takeIf { latest == null }
 
     /**
      * The words of the rows built, ages and distances too, and the dots ([relight]), again in place, from Received's
@@ -119,7 +122,7 @@ internal class FeedRows(
     ) {
         for (notice in watcher.feeds.mine()) {
             val item = look.itemRow(null, null) { tap(notice.uid) }
-            item.dot.visibility = if (notice.unread) View.VISIBLE else View.INVISIBLE
+            item.dot.visibility = if (notice.unread || notice.uid in reader.looked) View.VISIBLE else View.INVISIBLE
             text.fill(item, notice, now)
             notes.add(notice.uid to item)
             list.addView(item.view, look.rowParams())
@@ -262,10 +265,11 @@ internal class FeedRows(
         light {
             val on = dot(r)
             item.dot.visibility = if (on) View.VISIBLE else View.INVISIBLE
-            // One [off] stays tracked, its look counting on, so the dot an Undo brings back is not read again.
-            if (on) {
+            // One [off] stays tracked, its look counting on, so the dot an Undo brings back is not read again. Nor is a row
+            // read by looking and unread again while the list stands: only a refill reads it anew ([RowReader.track]).
+            if (on && held(r)?.unread == true) {
                 reader.track(r.key, item.view)
-            } else if (r.key !in off) {
+            } else if (!on && r.key !in off) {
                 reader.untrack(r.key)
             }
         }
