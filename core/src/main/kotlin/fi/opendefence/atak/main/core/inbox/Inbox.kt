@@ -412,7 +412,10 @@ class Inbox(
             .mapTo(HashSet()) { it.report.key }
             .apply { addAll(notices.keys) } // FOR YOU or SENT, never Older
 
-    /** The unread rows outside Older, in the order the sheet lists them: what Next steps through. */
+    /**
+     * The unread rows outside Older, in [rows]'s order, band by band and the later change first, as the alert banner
+     * takes the first of them: not the order either [InboxOrder] lists them in. [UnreadOrder] sorts them for Next.
+     */
     fun unread(): List<Row> =
         rows()
             .filterKeys { it != Section.OLDER }

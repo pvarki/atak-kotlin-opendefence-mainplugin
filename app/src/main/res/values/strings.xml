@@ -458,6 +458,8 @@
     <string name="inbox_area">%1$s area</string>
     <string name="inbox_area_plain">My unit\'s area</string>
     <string name="inbox_reports">Reports</string>
+    <string name="inbox_order_nearest">Nearest threat</string>
+    <string name="inbox_order_newest">Newest</string>
     <string name="inbox_older_plain">Older reports</string>
     <string name="inbox_older">Older reports (%1$d)  ⌄</string>
     <string name="inbox_empty">No new reports within %1$s of you.</string>

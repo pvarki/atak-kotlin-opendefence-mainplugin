@@ -7,6 +7,7 @@ import com.atakmap.android.navigation.views.loadout.LoadoutManager
 import fi.opendefence.atak.main.core.bar.BarLayout
 import fi.opendefence.atak.main.core.config.Setup
 import fi.opendefence.atak.main.core.inbox.AlertPrefs
+import fi.opendefence.atak.main.core.inbox.InboxOrder
 import fi.opendefence.atak.main.core.inbox.InboxPrefs
 import fi.opendefence.atak.main.core.inbox.TimelineHistory
 import fi.opendefence.atak.main.core.item.isMarkName
@@ -149,6 +150,11 @@ internal class Settings(
     fun inboxRadius(): Int = InboxPrefs.radius(string(INBOX_RADIUS))
 
     fun setInboxRadius(metres: Int) = prefs.edit().putString(INBOX_RADIUS, metres.toString()).apply()
+
+    /** The order of the Inbox's enemy reports: this device's own choice, nearest threat until it picks newest. */
+    fun inboxOrder(): InboxOrder = InboxOrder.parse(string(INBOX_ORDER))
+
+    fun setInboxOrder(order: InboxOrder) = prefs.edit().putString(INBOX_ORDER, order.text).apply()
 
     /** When No buzz ends, epoch milliseconds, or null while it is off: always within 8 h of [now]. */
     fun inboxQuietUntil(now: Long): Long? = InboxPrefs.quietUntil(string(INBOX_QUIET_UNTIL), now)
@@ -306,6 +312,7 @@ internal class Settings(
         const val LAST_HANDOFF = "${LOCAL}handoff_last"
         const val LAST_FIRES = "${LOCAL}fires_last"
         const val INBOX_RADIUS = "${LOCAL}inbox_radius"
+        const val INBOX_ORDER = "${LOCAL}inbox_order"
         const val INBOX_QUIET_UNTIL = "${LOCAL}inbox_quiet_until"
         const val INBOX_QUIET_LAST = "${LOCAL}inbox_quiet_last"
         const val INBOX_READ = "${LOCAL}inbox_read"

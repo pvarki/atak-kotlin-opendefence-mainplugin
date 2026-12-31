@@ -455,6 +455,8 @@
     <string name="inbox_area">%1$s:n alue</string>
     <string name="inbox_area_plain">Yksikköni alue</string>
     <string name="inbox_reports">Ilmoitukset</string>
+    <string name="inbox_order_nearest">Lähin uhka</string>
+    <string name="inbox_order_newest">Uusin</string>
     <string name="inbox_older_plain">Vanhemmat ilmoitukset</string>
     <string name="inbox_older">Vanhemmat ilmoitukset (%1$d)  ⌄</string>
     <string name="inbox_empty">Ei uusia ilmoituksia %1$s:n säteellä.</string>
