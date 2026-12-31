@@ -160,22 +160,22 @@ What ODMain does. The [Overview](00-overview.md#words-used-here) explains the wo
   where they are; the phone remembers each lane's fold, and an ⓘ at the line's end opens the lane's info. A folded
   lane's strip is hatched before what has been loaded of it, or before a read's cap left older changes out, and with no
   change in view there its line says so after its status: Not loaded yet (Offline, Not loaded yet), Older not shown, or
-  for Direct when it began, Nothing seen before Tue 1307. A lane kept unfolded always keeps its fold arrow. Unfolded,
-  each change is one pill at its time, its symbol (its plain glyph where it has none) and short name, the name before
-  the symbol where there is room only there, and under the name, very small, who added it (By ALFA-2, By you; in
-  Finnish, Merk. ALFA-2, Oma merkintä), for a line, an area or a route known only from its feed's history who first
-  added it, you where this phone first added it; a small dot on a new item's symbol, a − on a removed one's, up to 2
-  rows a lane upright and 3 on its side. Older marks that crowd give up their names first, and only changes whose
-  symbols would touch merge into a count mark: its newest item that was not removed, its name where it fits, and always
-  +4. It lists them, each with who added it on a small line of its own. Lanes keep their height as they scroll and zoom.
-  A tap on a change, or on a row of a count mark's list, opens its details over Timelines: who added it, when it was
-  observed, its MGRS and how far and which way it is from you, its status, and a small picture of where it is from you,
-  north up, a square beside the facts upright, its rings' distances clear of the north mark, your dot and the item: a
-  point as its symbol, a line or an area as itself, in its map colour, or by its plain glyph where only its place is
-  known, left out where it would measure nothing, without a position fix. ODMain draws it itself: ATAK's only picture of
-  an area, its imagery capture, reads imagery files on a background thread and shows no marks. Close and go to closes
-  Timelines, flies the map to the item and opens its card. It takes the Inbox's place while open and keeps still: a
-  change that arrives shows Update, which brings it up to now:
+  for Direct when it began, Nothing seen before 0914 today, or Nothing seen before 291307BNOV2026 on an earlier day. A
+  lane kept unfolded always keeps its fold arrow. Unfolded, each change is one pill at its time, its symbol (its plain
+  glyph where it has none) and short name, the name before the symbol where there is room only there, and under the
+  name, very small, who added it (By ALFA-2, By you; in Finnish, Merk. ALFA-2, Oma merkintä), for a line, an area or a
+  route known only from its feed's history who first added it, you where this phone first added it; a small dot on a new
+  item's symbol, a − on a removed one's, up to 2 rows a lane upright and 3 on its side. Older marks that crowd give up
+  their names first, and only changes whose symbols would touch merge into a count mark: its newest item that was not
+  removed, its name where it fits, and always +4. It lists them, each with who added it on a small line of its own.
+  Lanes keep their height as they scroll and zoom. A tap on a change, or on a row of a count mark's list, opens its
+  details over Timelines: who added it, when it was observed, its MGRS and how far and which way it is from you, its
+  status, and a small picture of where it is from you, north up, a square beside the facts upright, its rings' distances
+  clear of the north mark, your dot and the item: a point as its symbol, a line or an area as itself, in its map colour,
+  or by its plain glyph where only its place is known, left out where it would measure nothing, without a position fix.
+  ODMain draws it itself: ATAK's only picture of an area, its imagery capture, reads imagery files on a background
+  thread and shows no marks. Close and go to closes Timelines, flies the map to the item and opens its card. It takes
+  the Inbox's place while open and keeps still: a change that arrives shows Update, which brings it up to now:
   - a feed's history, read from TAK Server, read only, without the points that carry fire requests and answers or the
     cards a family plugin hides. The reads in the background, at every start and every 2 minutes, ask for the last day
     at most, and an hour after an answer too large to read. A lane reads further back, as far as Timeline history

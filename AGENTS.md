@@ -172,6 +172,12 @@ The assets whose compromise would do the most harm, and what guards each.
 - Debug (SDK-key) builds go on test devices only. A signer change needs an uninstall.
 - Dispatch the PR workflow from a branch: on `main` it fails `no-commit-to-branch`.
 - A Dependabot PR needs a version-bump commit before it can merge.
+- Clock times: `1405` for a time on the phone's local today, or where a day heading or an axis names the day (Received's
+  rows, Timelines' marks); else the date-time group `301405BNOV2026`: the phone's local time and its zone letter,
+  English months in Finnish too, UTC and `Z` where no letter names the offset. A span within one day gives its start in
+  full and its end as HHMM, `301410BNOV2026–1430`; across midnight both ends in full, `282310BDEC2026–291105BDEC2026`.
+  Sent, stored and exported text gives the full group, a span as above. Never `14:05`. `:core`'s `Dtg.kt` writes both;
+  durations stay durations.
 - Logging: logcat through JUL (`PluginLog` in `:core`), with the AUDIT level for security events.
   Never log keys, credentials, positions or message content.
 - What ATAK and TPP do unexpectedly at run time (preference dialogs, Clear Content, signers, class loading) is in

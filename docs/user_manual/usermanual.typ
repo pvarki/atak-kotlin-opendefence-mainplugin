@@ -80,7 +80,7 @@
 
       Under the symbol, set what you saw: *Anticipated*, *Present* or *Destroyed*, and for a unit what it is doing:
       *Moving*, *Halted*, *Digging in* or *Firing*. The name field and the description are optional; the description
-      starts with the date-time group.
+      starts with the date-time group, such as `301430BNOV2026`.
     ],
     "images/m2-popup.png",
   )
@@ -372,7 +372,7 @@
       Sync if you left it, then tap *Try again*.],
     [No GPS: distances are from the last known or a set position.], [Wait for a GPS fix, or set your position by
       hand.],
-    [Offline \<time\>: new reports can't reach you.], [Reconnect to the TAK server. Reports arrive once you are online.],
+    [Offline \<how long\>: new reports can't reach you.], [Reconnect to the TAK server. Reports arrive once you are online.],
     [Nobody with \<role\> is online. A feed reaches people later.], [Send to a feed instead, or try again later.],
     [\<feed\> not confirmed], [The server has not confirmed the send. Check Data Sync, then tap *Try again*.],
     [\<feed\> did not confirm your last send. If you left it, join it again in Data Sync.], [Tap *Try again*. If you

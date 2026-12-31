@@ -46,6 +46,11 @@ so a provider takes it only as a cue, as it takes a DISCOVER.
 | `tone`   | no         | `urgent`, `missing`, `change` or `done`: how the row looks, as below                   |
 | `nonce`  | yes        | ODMain's `nonce`, from the reply to the provider's own PING (`IN-ATAK.md`, Trust)      |
 
+A clock time in `line` is a full date-time group, `301412BNOV2026`: a post lives up to a day and ODMain shows its line
+as it came. A span within one day gives its start in full and its end as HHMM, `301410BNOV2026–1430`; a span across
+midnight gives both ends in full, `282310BDEC2026–291105BDEC2026`. ODMain adds its own time after it, by the day it is
+shown.
+
 Text, in `title` and `line`: no `|`, control, format, surrogate, line or paragraph separator, private-use, unassigned
 or blank-drawing character, at most 2 combining marks in a row and none first, and not blank (the text rule of
 `IN-ATAK.md`, Grammars).

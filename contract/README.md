@@ -21,9 +21,14 @@ Every item is an ordinary CoT event that plain ATAK, WinTAK and iTAK draw correc
   One that is not known is `9999999.0`, as ATAK writes it;
 - ODMain's own fields go in one `<__odmain …/>` detail. A client that does not know it loses nothing it could draw;
 - the name is the user's, or the type's, with no stamp; `<remarks>` starts with the placing date-time group (DTG)
-  `DDHHMMMONYY` (local time, e.g. `181423OCT26`) on a line of its own, then the user's description, if any, on the
-  next line (`…/item/RemarksTest.kt`). A title that starts with `DDHHMMMONYY-` is read as that stamp and the name
-  after it;
+  `DDHHMMZMONYYYY`: the phone's local time, its zone letter and a 4-digit year, e.g. `181423COCT2026`, on a line of its
+  own, then the user's description, if any, on the next line (`…/item/RemarksTest.kt`). The letter is the phone's offset
+  from UTC at that moment: `Z` is 0, `A` to `I` are +1 to +9, `K` to `M` are +10 to +12 and `N` to `Y` are -1 to -12
+  (`B` in Finland in winter, `C` in summer). An offset with no letter (not whole hours, or past 12) gives the time in
+  UTC and `Z`. A receiver also reads the older `DDHHMMMONYY` (`181423OCT26`), which marks placed by earlier releases
+  keep, and another client's DTG with a zone letter (`291530ZOCT26`). A title that starts with any of these and `-` is
+  read as that stamp and the name after it. Releases before 1.6 read the new DTG line as the first line of the
+  description;
 - a new item carries ATAK's own author, set once when ODMain creates it and never by an edit, as ATAK's own tools do.
   A point gets `<link relation='p-p'/>` with `uid` this device's uid, `type` its device type (ATAK's `deviceType`),
   `parent_callsign` and `production_time`, which ATAK sends on as `<link>` and `<creator>`; a line, an area or a route
@@ -232,16 +237,16 @@ answer nothing about who answered. A family plugin's topics travel in that plugi
   is `odmain-ans-<id>-<8 hex>`, the request's id and the first 8 hex of the SHA-256 of the answering device's uid, so
   two answering devices never overwrite each other and one device's answers replace its own. Type `b-m-p-s-m`, at the
   request's point; `how` `h-e`; `time` and `start` now; `stale` 24 hours later; `<archive/>`; the author link as ATAK
-  sets it; its name the plugin's label, `: `, the item's name and the plugin's line; its remarks the line. Its detail
-  is `<__odmain v="1" k="ans" id s l by/>`. Sent to the fires feed, `FIRES`, as the request was. While no TAK server is
-  connected, the answering device keeps it on its map and sends it once one has been connected for 15 seconds; with
-  two servers connected, it waits for the one that holds the feed. One whose feed Data Sync then does not list as
-  writable is dropped. It stays held over an ATAK restart. A held answer is
-  sent even when its 24 hours of stale time have passed, as long as the item under its uid still carries the answer it
-  made: another device's answer that took the uid, or a copy with another or a malformed `__odmain`, is dropped. Any
-  other copy under the uid passes, one with no `__odmain` at all too, and its CoT fields go out as this device's: a
-  known limit. A newer answer to the request replaces it. ODMain hides the point on its own map 24 hours after the
-  copy's CoT time, and keeps the item.
+  sets it; its name the plugin's label, `: `, the item's name and the plugin's line, cut to 64 characters: the item's
+  name first, to 8, then the end of the line; its remarks the line. Its detail is `<__odmain v="1" k="ans" id s l by/>`.
+  Sent to the fires feed, `FIRES`, as the request was. While no TAK server is connected, the answering device keeps it
+  on its map and sends it once one has been connected for 15 seconds; with two servers connected, it waits for the one
+  that holds the feed. One whose feed Data Sync then does not list as writable is dropped. It stays held over an ATAK
+  restart. A held answer is sent even when its 24 hours of stale time have passed, as long as the item under its uid
+  still carries the answer it made: another device's answer that took the uid, or a copy with another or a malformed
+  `__odmain`, is dropped. Any other copy under the uid passes, one with no `__odmain` at all too, and its CoT fields go
+  out as this device's: a known limit. A newer answer to the request replaces it. ODMain hides the point on its own map
+  24 hours after the copy's CoT time, and keeps the item.
 - **Receiving.** ODMain's detail handler stores a well-formed `ans` on its own item under `odmain.ans.` keys, never
   under the `obs` or `req` keys, with the `local.sent` note; a malformed one is dropped whole and counted. On the
   device that asked, it is applied to the request under the rule above and shown (`IN-ATAK.md`, Fires); elsewhere it

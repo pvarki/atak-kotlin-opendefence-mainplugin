@@ -509,6 +509,11 @@ provider sends a status when its users move the request on, never more than one 
 a legal next state: `rcv`, then more `rcv` steps, then `acc` or `rej`, then from `acc` more `acc` steps and at last
 `don`; `rej` and `don` end it. An older ODMain drops a second `rcv`.
 
+A clock time in `line` is a full date-time group, `301412BNOV2026`, never `1412` on its own and never `14:12`: the
+answer reaches other phones and is read later, on another day too. A span within one day gives its start in full and its
+end as HHMM, `301410BNOV2026–1430`; a span across midnight gives both ends in full, `282310BDEC2026–291105BDEC2026`.
+The answer's name on a map keeps the label and the line whole when they are 53 characters or fewer together.
+
 ### `P.FIRES_ANSWER`, ODMain to the provider asked
 
 `v`, `provider`, `key` (that provider's), `id` (the request's id), `s` (a state) and `line`: how a request this device
@@ -604,6 +609,7 @@ down; or `busy`. Exactly one result is sent for each ask ODMain read, and a popu
 - Take requests only from FIRES_REQUEST with its own `provider` and `key`, and read nothing else of a request.
 - Send FIRES_STATUS only when its users move a request on, in its own words, never a position or a credential in the
   `line`.
+- Write a clock time in a `line` as a full date-time group, a span within one day as `301410BNOV2026–1430`.
 - Take the answers to the requests its users asked only from FIRES_ANSWER with its own `provider` and `key`; it may
   come more than once for one request, and later answers replace earlier ones.
 

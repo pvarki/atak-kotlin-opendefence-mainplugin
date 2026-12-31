@@ -104,7 +104,7 @@ data class OwnRow(
      * - [OwnLines.waiting], while it waits for a TAK server;
      * - [OwnLines.lapsed], once it lapsed;
      * - [OwnLines.unconfirmed], when the feed did not confirm it ([unconfirmed]);
-     * - the latest answer's line alone, as `Launched 1412` (an answer's line is as long as a post's may be);
+     * - the latest answer's line alone, as `Launched` (an answer's line is as long as a post's may be);
      * - nothing, and the state word stands.
      *
      * A line over [InboxPost.MAX_OWN_LINE] characters is cut with an ellipsis, so a row never stays as it was for a long

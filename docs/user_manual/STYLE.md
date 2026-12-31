@@ -57,7 +57,10 @@ The cover title is the short name, `OD <Plugin>` (`plugin-name` in `usermanual.t
   bold. Code style only for paths, feed names and typed values (`0600`).
 - Numbered lists for steps the user takes in order, bullets for options.
 - Address the user as "you". Present tense, short sentences, no "simply", "just" or "please".
-- Units with a space (500 m, 1 GB, 30 km/h); times in 24 h as typed (`0600`).
+- Units with a space (500 m, 1 GB, 30 km/h); clock times as the phone shows them: `0600` for today, or under a day
+  heading or on an axis that names the day; the full date-time group (`301430BNOV2026`) for any other day; a span
+  within one day as `301430BNOV2026–1500`, across midnight both ends in full, `282310BDEC2026–291105BDEC2026`; never
+  `06:00`; durations as durations (`28 min`).
 - No organisation or service names, server names, URLs, usernames or internal hosts. The Deploy App is the
   exception: name it, as users see it by that name. One invented callsign throughout text and screenshots.
 
