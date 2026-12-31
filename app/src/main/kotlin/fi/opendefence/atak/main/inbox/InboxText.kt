@@ -47,11 +47,13 @@ import fi.opendefence.atak.main.marker.Look
 import fi.opendefence.atak.main.marker.MarkerEngine
 import fi.opendefence.atak.main.marker.MarkerLabels
 import fi.opendefence.atak.main.marker.told
-import fi.opendefence.atak.main.send.clock
-import java.util.Calendar
+import fi.opendefence.atak.main.send.shown
 import java.util.Locale
 import com.atakmap.android.maps.Shape as MapShape
 import fi.opendefence.atak.main.core.relevance.age as ageOf
+
+// A Received row's caption: its source, then a full DTG on an earlier day.
+internal const val RECEIVED_CAPTION_LINES = 2
 
 /**
  * The Inbox's words and pictures, in the user's language, shared by the sheet, the card and the banner, and FOR YOU's
@@ -261,19 +263,6 @@ internal class InboxText(
         now: Long,
     ): String = told(context, ageOf(time, now))
 
-    /** When [time] was, as an Inbox item states it: `1405` on [now]'s local day, else with its date, `30.10. 1405`. */
-    fun at(
-        time: Long,
-        now: Long,
-    ): String {
-        val then = Calendar.getInstance().apply { timeInMillis = time }
-        val today = Calendar.getInstance().apply { timeInMillis = now }
-        if (then.get(Calendar.YEAR) == today.get(Calendar.YEAR) && then.get(Calendar.DAY_OF_YEAR) == today.get(Calendar.DAY_OF_YEAR)) {
-            return clock(time)
-        }
-        return String.format(Locale.ROOT, "%02d.%02d. %s", then.get(Calendar.DAY_OF_MONTH), then.get(Calendar.MONTH) + 1, clock(time))
-    }
-
     /**
      * A report's caption: what became of it, when, how far it moved, the sub-unit it is [near], who saw it and what it
      * does, a comma apart. Who saw it is its unit, or, given [by], the person who reported it and then their unit.
@@ -295,11 +284,12 @@ internal class InboxText(
                 reporter.takeIf { seen != null },
             )
         // The feed a change notice named, a hint, last.
-        return words(r, now, reporter, at(r.time, now), between, feed).joinToString(SEPARATOR)
+        return words(r, now, reporter, shown(r.time, now), between, feed).joinToString(SEPARATOR)
     }
 
-    // A report's words, a comma apart in its caption: what became of it, its [time], if given, and for a live one whether
-    // it was destroyed, whether it is ageing and how far it moved, then [between], its activity and [last].
+    // A report's words, a comma apart in its caption: what became of it, its [time], if given, near the start (first for a
+    // turned one, after Destroyed for a live one), and for a live one whether it is ageing and how far it moved, then
+    // [between], its activity and [last].
     private fun words(
         r: Report,
         now: Long,
@@ -315,7 +305,7 @@ internal class InboxText(
             }
 
             Standing.TURNED -> {
-                listOfNotNull(turned(reporter), time)
+                listOfNotNull(time, turned(reporter))
             }
 
             Standing.LIVE -> {
@@ -343,7 +333,7 @@ internal class InboxText(
     fun removed(
         goneAt: Long?,
         now: Long,
-    ): String = context.getString(R.string.inbox_removed_at, at(goneAt ?: now, now))
+    ): String = context.getString(R.string.inbox_removed_at, shown(goneAt ?: now, now))
 
     private fun turned(by: String?) =
         if (by == null) context.getString(R.string.inbox_turned) else context.getString(R.string.inbox_turned_by, by)
@@ -356,7 +346,7 @@ internal class InboxText(
 
     /**
      * A post's caption: its source's line, where it stands and when. ODMain's own Fires row that has a line says only
-     * the line (`Launched 1412`, `Lapsed`), never its state word besides; a family plugin's post with a line
+     * the line (`Launched 301412BDEC2026`, `Lapsed`), never its state word besides; a family plugin's post with a line
      * still shows its state.
      */
     fun caption(
@@ -364,13 +354,13 @@ internal class InboxText(
         now: Long,
     ): String {
         val standing = n.post.state?.takeIf { n.post.line == null || n.post.source != InboxPost.ODMAIN }
-        val parts = listOfNotNull(n.post.line, standing?.let(::state), at(n.since, now))
+        val parts = listOfNotNull(n.post.line, standing?.let(::state), shown(n.since, now))
         // ODMain's sentence ends with a full stop: a space then, not the comma. A source's line is joined as it was.
         return if (n.post.source == InboxPost.ODMAIN) Display.joined(parts, SEPARATOR) else parts.joinToString(SEPARATOR)
     }
 
-    /** The most lines [n]'s caption takes: ODMain's own sentence wraps, a source's line is one. */
-    fun captionLines(n: Notice): Int = if (n.post.source == InboxPost.ODMAIN) OWN_CAPTION_LINES else 1
+    /** The most lines [n]'s caption takes: ODMain's own sentence wraps, a source's line takes two. */
+    fun captionLines(n: Notice): Int = if (n.post.source == InboxPost.ODMAIN) OWN_CAPTION_LINES else POST_CAPTION_LINES
 
     private fun state(state: RequestState): String =
         context.getString(
@@ -439,21 +429,23 @@ internal class InboxText(
      * Puts Received's [r] in [item], in place: its title, who wrote it, the unit that reported it in [orbat], its source
      * and when, and the arrow and distance to it unless it was removed; muted when removed or when it has nothing to
      * show ([shows]), its title also when its observation is stale, as its map label says. Never its dot or its place in
-     * a list.
+     * a list. A row under a day heading takes the heading's time as [heading], so its times are HHMM on that day.
      */
     fun fill(
         item: Look.ItemRow,
         r: ReceivedRow,
         now: Long,
         orbat: Orbat,
+        heading: Long = now,
     ) {
         val removed = r.edit == FeedEdit.REMOVED
         item.title.text = r.item?.let { title(it.sighting) } ?: r.change?.let { title(it.change) }.orEmpty()
+        item.caption.maxLines = RECEIVED_CAPTION_LINES
         item.caption.text =
             if (removed) {
-                removed(r, r.item?.goneAt ?: r.since, now)
+                removed(r, r.item?.goneAt ?: r.since, now, heading)
             } else {
-                listOfNotNull(author(r.author, row = true), r.unit?.let(orbat::unit)?.let(orbat::label), source(r), at(r.since, now))
+                listOfNotNull(author(r.author, row = true), r.unit?.let(orbat::unit)?.let(orbat::label), source(r), shown(r.since, heading))
                     .joinToString(SEPARATOR)
             }
         if (removed) place(item, null, null) else place(item, r.distance, r.bearing)
@@ -471,15 +463,20 @@ internal class InboxText(
     /** When [r]'s item was observed, as its card and tile state it: its copy's time, else its history's newest change. A row states [ReceivedRow.since]. */
     fun observed(r: ReceivedRow): Long = r.item?.sighting?.time ?: r.since
 
-    /** A removed row of [r]'s source, gone at [goneAt]: 'removed from RECON, 1405', else when, as [removed] says. */
+    /**
+     * A removed row of [r]'s source, gone at [goneAt]: 'removed from RECON, 1405', else when, as [removed] says. A row
+     * under a day heading takes the heading's time as [heading]: HHMM on its day, else the full DTG.
+     */
     fun removed(
         r: ReceivedRow,
         goneAt: Long?,
         now: Long,
-    ): String =
-        cut(r)
-            ?.let { listOf(context.getString(R.string.inbox_removed_from, it), at(goneAt ?: now, now)).joinToString(SEPARATOR) }
-            ?: removed(goneAt, now)
+        heading: Long = now,
+    ): String {
+        val time = shown(goneAt ?: now, heading)
+        return cut(r)?.let { listOf(context.getString(R.string.inbox_removed_from, it), time).joinToString(SEPARATOR) }
+            ?: context.getString(R.string.inbox_removed_at, time)
+    }
 
     /**
      * Puts Received's [r] in its card's [item], in place, as its row's [fill] does, but for the caption: where it came
@@ -503,8 +500,8 @@ internal class InboxText(
         item.caption.text =
             listOfNotNull(
                 source(r),
-                context.getString(edit, at(edited, now)),
-                at(observed(r), now).takeUnless { removed || it == at(edited, now) },
+                context.getString(edit, shown(edited, now)),
+                shown(observed(r), now).takeUnless { removed || it == shown(edited, now) },
                 context.getString(R.string.inbox_card_not_on_map).takeUnless { removed || r.item != null || onMap(r.key) },
             ).joinToString(SEPARATOR)
     }
@@ -589,7 +586,8 @@ internal class InboxText(
         now: Long,
     ) {
         item.title.text = mine(n)
-        item.caption.text = listOfNotNull(by(n.by), at(n.at, now)).joinToString(SEPARATOR)
+        item.caption.text = listOfNotNull(by(n.by), shown(n.at, now)).joinToString(SEPARATOR)
+        item.caption.maxLines = POST_CAPTION_LINES
     }
 
     /**
@@ -712,6 +710,7 @@ internal class InboxText(
         const val MAX_FEED = 16 // a feed's name in a caption, ellipsised
         const val GONE = 0.5f
         const val DONE = 0.35f
-        const val OWN_CAPTION_LINES = 5 // 160 characters and a time, at 14 sp on a 384 dp phone, then an ellipsis
+        const val OWN_CAPTION_LINES = 6 // 160 characters and a date-time group, at 14 sp on a 384 dp phone, then an ellipsis
+        const val POST_CAPTION_LINES = 2 // a source's line, its state and a full date-time group
     }
 }

@@ -20,6 +20,8 @@ private const val LAST_MS = 253_402_300_799_999L // 9999-12-31T23:59:59.999Z
 // The zone letters from -12 to +12 hours: Z is 0, A to I are +1 to +9, K to M +10 to +12 (no J), N to Y -1 to -12.
 private const val ZONES = "YXWVUTSRQPONZABCDEFGHIKLM" // pragma: allowlist secret
 private const val ZONE_HOURS = 12L
+private const val DAY_LENGTH = 2 // the DD of a DTG
+private const val HHMM_LENGTH = 4
 
 // Days from 0000-03-01 to 1970-01-01. A year starts in March here, so a leap day ends its year.
 internal const val EPOCH_FROM_MARCH = 719_468L
@@ -36,7 +38,19 @@ private fun zone(offset: Long): Long = if (offset % HOUR_MS == 0L && offset / HO
 private fun local(
     time: Long,
     shift: Long,
-): Long = (time.coerceIn(FIRST_MS, LAST_MS) + shift).coerceIn(FIRST_MS, LAST_MS)
+): Long = (time.coerceIn(FIRST_MS, LAST_MS) + shift.coerceIn(-DAY_MS, DAY_MS)).coerceIn(FIRST_MS, LAST_MS)
+
+// The hour and minute of a local instant, `1430`.
+private fun hhmm(at: Long): String {
+    val minute = (at - Math.floorDiv(at, DAY_MS) * DAY_MS) / MINUTE_MS
+    return String.format(Locale.ROOT, "%02d%02d", minute / 60, minute % 60)
+}
+
+// The epoch minute of [time], kept within the years 0 to 9999: two times in one are one time on any clock.
+private fun epochMinute(time: Long): Long = Math.floorDiv(time.coerceIn(FIRST_MS, LAST_MS), MINUTE_MS)
+
+// A DTG's day, zone letter, month and year, without its hour and minute: two DTGs with the same one share a clock and a day.
+private fun dayOf(dtg: String): String = dtg.substring(0, DAY_LENGTH) + dtg.substring(DAY_LENGTH + HHMM_LENGTH)
 
 /**
  * The date-time group of [time], epoch milliseconds, on a phone whose clock is [offset] ms ahead of UTC then:
@@ -51,20 +65,55 @@ fun dtgOf(
 ): String {
     val shift = zone(offset)
     val at = local(time, shift)
-    val day = Math.floorDiv(at, DAY_MS)
-    val minute = (at - day * DAY_MS) / MINUTE_MS
-    val date = civil(day)
+    val date = civil(Math.floorDiv(at, DAY_MS))
     val letter = ZONES[(ZONE_HOURS + shift / HOUR_MS).toInt()]
     return String.format(
         Locale.ROOT,
-        "%02d%02d%02d%c%s%04d",
+        "%02d%s%c%s%04d",
         date % 100,
-        minute / 60,
-        minute % 60,
+        hhmm(at),
         letter,
         MONTHS[(date / 100 % 100 - 1).toInt()],
         date / 10_000,
     )
+}
+
+/**
+ * When [time] was, as this phone states it: `1430` on the local day of [now], else [dtgOf]. [offset] gives the clock's
+ * shift ahead of UTC at an instant, as `LocalClock` takes it; the shorthand is always local.
+ */
+fun shownAt(
+    time: Long,
+    now: Long,
+    offset: (Long) -> Long,
+): String {
+    val shift = offset(time)
+    val at = local(time, shift)
+    if (Math.floorDiv(at, DAY_MS) != Math.floorDiv(local(now, offset(now)), DAY_MS)) return dtgOf(time, shift)
+    return hhmm(at)
+}
+
+/**
+ * From [from] to [to] as this phone states it: `1449–1456` within today; `282310BDEC2026–2340` within an earlier day,
+ * the start in full; across midnight both ends in full, `282310BDEC2026–291105BDEC2026`. One time for a span within a
+ * minute. [offset] as [shownAt] takes it.
+ */
+fun spanAt(
+    from: Long,
+    to: Long,
+    now: Long,
+    offset: (Long) -> Long,
+): String {
+    val a = shownAt(from, now, offset)
+    val b = shownAt(to, now, offset)
+    // Not by the words: the hour the clock goes back reads twice, 0330 and 0330 an hour apart.
+    if (epochMinute(from) == epochMinute(to)) return a
+    if (a.length == HHMM_LENGTH && b.length == HHMM_LENGTH) return "$a–$b"
+    val start = dtgOf(from, offset(from))
+    val end = dtgOf(to, offset(to))
+    // Its end as the start's clock reads it: UTC where the start's zone letter is Z for an offset no letter names.
+    val last = hhmm(local(to, zone(offset(to))))
+    return if (dayOf(start) == dayOf(end)) "$start–$last" else "$start–$end"
 }
 
 /**

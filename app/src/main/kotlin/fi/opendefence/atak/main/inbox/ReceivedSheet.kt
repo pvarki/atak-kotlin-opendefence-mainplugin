@@ -169,7 +169,7 @@ internal class ReceivedSheet(
         for ((start, dayLines) in Received.days(Received.lines(shown, close), clock)) {
             val at = dayLines.first().first().since
             lines.add(PagedLine(false) { look.heading(day(clock.date(start), today, at)) })
-            dayLines.forEach { line -> lines.add(PagedLine(true) { rows.line(list, line, now, orbat, close, ::tap) }) }
+            dayLines.forEach { line -> lines.add(PagedLine(true) { rows.line(list, line, now, orbat, close, ::tap, headed = true) }) }
         }
         look.reveal(list, lines, PAGE, { context.resources.getQuantityString(R.plurals.received_more, it, it) })
         count()

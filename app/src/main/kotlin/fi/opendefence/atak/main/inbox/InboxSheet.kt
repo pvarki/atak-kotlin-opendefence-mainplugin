@@ -37,6 +37,7 @@ import fi.opendefence.atak.main.marker.AGING
 import fi.opendefence.atak.main.marker.Look
 import fi.opendefence.atak.main.marker.MarkerEngine
 import fi.opendefence.atak.main.marker.UnitPicker
+import fi.opendefence.atak.main.send.shown
 
 /**
  * The Inbox: one dark sheet of lists, the NEW strip on top, then CLOSE first, each newest first, then the folded older
@@ -440,7 +441,7 @@ internal class InboxSheet(
                     context.getString(R.string.inbox_for_you) to u.since
                 }
             }
-        return listOfNotNull(from?.let { Display.ellipsised(it, MAX_TILE) }, text.at(time, now)).joinToString("\n")
+        return listOfNotNull(from?.let { Display.ellipsised(it, MAX_TILE) }, shown(time, now)).joinToString("\n")
     }
 
     // A tile's picture: the item's symbol; for what is for me without one, the in-tray.

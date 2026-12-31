@@ -82,4 +82,71 @@ class DtgTest {
         assertEquals(-8_769L, civil(-719_529L), "-0001-12-31")
         assertEquals(19_700_101L, civil(0))
     }
+
+    private val finland: (Long) -> Long = { 2 * hour }
+
+    @Test
+    fun `a time today is its HHMM, any other day its DTG`() {
+        val now = 1_798_624_800_000L // 2026-12-30 1200 local
+        assertEquals("0000", shownAt(1_798_581_600_000L, now, finland), "today 0000")
+        assertEquals("1209", shownAt(1_798_625_340_000L, now, finland))
+        assertEquals("2359", shownAt(1_798_667_940_000L, now, finland), "today 2359")
+        assertEquals("292359BDEC2026", shownAt(1_798_581_540_000L, now, finland), "yesterday 2359") // pragma: allowlist secret
+        assertEquals("310000BDEC2026", shownAt(1_798_668_000_000L, now, finland), "tomorrow 0000")
+        assertEquals("010200BJAN0000", shownAt(Long.MIN_VALUE, now, finland), "clamped")
+        assertEquals("312359BDEC9999", shownAt(Long.MAX_VALUE, now, finland), "clamped")
+    }
+
+    @Test
+    fun `the day is the phone's local one, where the offset is not whole hours too`() {
+        val india: (Long) -> Long = { 19_800_000L }
+        val now = 1_798_572_600_000L // local 2026-12-30 0100, UTC still the 29th
+        assertEquals("0030", shownAt(1_798_570_800_000L, now, india))
+        assertEquals("291730ZDEC2026", shownAt(1_798_565_400_000L, now, india), "yesterday 2300 local, written in UTC")
+    }
+
+    @Test
+    fun `across the night the clock goes back, a time is today by the offset at its own instant`() {
+        val back = 1_792_890_000_000L
+        val helsinki: (Long) -> Long = { t -> if (t < back) 3 * hour else 2 * hour }
+        val now = 1_792_926_000_000L // 2026-10-25 1300 local at +2
+        assertEquals("0330", shownAt(1_792_888_200_000L, now, helsinki), "0330 at +3")
+        assertEquals("0330", shownAt(1_792_891_800_000L, now, helsinki), "0330 at +2")
+        assertEquals("242330COCT2026", shownAt(1_792_873_800_000L, now, helsinki), "the day before")
+    }
+
+    @Test
+    fun `a span within today is two times, within another day its start in full, across midnight both in full`() {
+        val now = 1_798_639_200_000L // 2026-12-30 1600 local
+        assertEquals("1449–1456", spanAt(1_798_634_940_000L, 1_798_635_360_000L, now, finland))
+        assertEquals("1449", spanAt(1_798_634_940_000L, 1_798_634_970_000L, now, finland), "within a minute")
+        assertEquals("282310BDEC2026–2340", spanAt(1_798_492_200_000L, 1_798_494_000_000L, now, finland))
+        val minute = spanAt(1_798_492_200_000L, 1_798_492_230_000L, now, finland)
+        assertEquals("282310BDEC2026", minute, "within a minute") // pragma: allowlist secret
+        assertEquals("250932BDEC2026–301527BDEC2026", spanAt(1_798_183_920_000L, 1_798_637_220_000L, now, finland), "to today")
+        assertEquals("292300BDEC2026–300030BDEC2026", spanAt(1_798_578_000_000L, 1_798_583_400_000L, now, finland), "to today")
+        assertEquals("301449BDEC2026–310000BDEC2026", spanAt(1_798_634_940_000L, 1_798_668_000_000L, now, finland), "into tomorrow")
+    }
+
+    @Test
+    fun `a span over the hour the clock goes back is a span, though both ends read 0330`() {
+        val back = 1_792_890_000_000L
+        val helsinki: (Long) -> Long = { t -> if (t < back) 3 * hour else 2 * hour }
+        val today = 1_792_926_000_000L // 2026-10-25 1300 local at +2
+        val later = 1_793_008_800_000L // 2026-10-26 1200 local
+        val first = 1_792_888_200_000L // 0330 at +3
+        val second = 1_792_891_800_000L // 0330 at +2
+        assertEquals("0330–0330", spanAt(first, second, today, helsinki))
+        assertEquals("0330", spanAt(first, first + 30_000L, today, helsinki), "within a minute")
+        assertEquals("250330COCT2026–250330BOCT2026", spanAt(first, second, later, helsinki))
+        assertEquals("250230COCT2026–250330BOCT2026", spanAt(1_792_884_600_000L, second, later, helsinki))
+    }
+
+    @Test
+    fun `a span within a day where the offset is not whole hours keeps one clock, UTC`() {
+        val india: (Long) -> Long = { 19_800_000L }
+        val now = 1_798_639_200_000L
+        // 2110 to 2140 UTC on the 28th is 0240 to 0310 local on the 29th: the DTG says UTC, so does its end.
+        assertEquals("282110ZDEC2026–2140", spanAt(1_798_492_200_000L, 1_798_494_000_000L, now, india))
+    }
 }

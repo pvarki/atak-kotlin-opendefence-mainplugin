@@ -33,8 +33,7 @@ import fi.opendefence.atak.main.marker.MarkerEngine
 import fi.opendefence.atak.main.marker.Pen
 import fi.opendefence.atak.main.marker.UnitPicker
 import fi.opendefence.atak.main.marker.told
-import fi.opendefence.atak.main.send.clock
-import fi.opendefence.atak.main.send.wordsLocale
+import fi.opendefence.atak.main.send.shown
 import fi.opendefence.atak.main.server.BoundServer
 import gov.tak.api.commons.graphics.Bitmap
 import gov.tak.api.ui.IHostUIService
@@ -42,8 +41,6 @@ import gov.tak.api.ui.ToolbarItem
 import gov.tak.api.ui.ToolbarItemAdapter
 import gov.tak.platform.marshal.MarshalManager
 import java.io.File
-import java.text.DateFormat
-import java.util.Date
 import java.util.Locale
 
 /**
@@ -512,10 +509,8 @@ internal class ConfigMenu(
     private fun fillImport(body: LinearLayout) {
         val files = TemplateFiles.candidates()
         if (files.isEmpty()) body.addView(look.caption(context.getString(R.string.menu_no_templates)))
-        val date = DateFormat.getDateInstance(DateFormat.SHORT, wordsLocale(context))
         files.forEach { file ->
-            val made = "${date.format(Date(file.lastModified()))} ${clock(file.lastModified())}"
-            body.addView(look.cell(made, file.name, { confirmImport(file) }), look.rowParams())
+            body.addView(look.cell(shown(file.lastModified()), file.name, { confirmImport(file) }), look.rowParams())
         }
     }
 

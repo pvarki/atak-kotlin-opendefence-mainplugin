@@ -3,6 +3,8 @@ package fi.opendefence.atak.main.send
 import android.content.Context
 import fi.opendefence.atak.main.PhoneLanguage
 import fi.opendefence.atak.main.R
+import fi.opendefence.atak.main.core.inbox.Display
+import fi.opendefence.atak.main.core.item.shownAt
 import fi.opendefence.atak.main.core.relevance.LabelStatus
 import fi.opendefence.atak.main.core.send.FeedReach
 import fi.opendefence.atak.main.core.send.MyMark
@@ -107,7 +109,8 @@ internal class CardText(
         }
 
     private fun inFeed(s: SendState.InFeed): String =
-        s.confirmedAt?.let { text(R.string.card_confirmed, s.feed.name, clock(it)) } ?: text(R.string.card_in_feed, s.feed.name)
+        s.confirmedAt?.let { text(R.string.card_confirmed, Display.ellipsised(s.feed.name, CONFIRMED_FEED), shown(it)) }
+            ?: text(R.string.card_in_feed, s.feed.name)
 
     private fun removing(
         s: SendState.Removing,
@@ -136,15 +139,22 @@ internal class CardText(
 
     private companion object {
         const val SEP = ", "
+        const val CONFIRMED_FEED = 32 // a feed's name before a ✓ and a full DTG, so the card's two lines keep the time
     }
 }
 
-/** The phone's local time of [epochMs], `1209`, as the card shows a ✓ and a timeline its changes. */
+/** The phone's local time of [epochMs], `1209`, where a day heading or an axis names the day: never alone. */
 internal fun clock(epochMs: Long): String =
     Calendar.getInstance().run {
         timeInMillis = epochMs
         String.format(Locale.ROOT, "%02d%02d", get(Calendar.HOUR_OF_DAY), get(Calendar.MINUTE))
     }
+
+/** When [time] was, as this phone states it: `1209` on its local day of [now], else the full DTG ([shownAt]). */
+internal fun shown(
+    time: Long,
+    now: Long = System.currentTimeMillis(),
+): String = shownAt(time, now, ::clockOffset)
 
 /**
  * The locale dates are written in: the phone's own where it speaks the language ODMain's words are in, else that
