@@ -2,9 +2,10 @@
 
 How a family plugin (another OpenDefence ATAK plugin) in the same ATAK works with ODMain (OpenDefence Main, the ATAK
 plugin in this repo): it offers to act on a mark, as a Hand to entry in Send to… and on the Inbox's card, or on a map
-item, as a destination row in Send to…, and ODMain hands it the item when the user taps. It may also put a button on
-ODMain's thumb bar (The thumb bar), ask about the units of ODMain's ORBAT (Units), take and answer the fire
-requests ODMain carries (Fires), and have settings that ODMain's admins set for the whole operation (Settings).
+item, as a destination row in Send to… or as a check row that goes with a send to a feed, and ODMain hands it the item
+when the user taps, or sends. It may also put a button on ODMain's thumb bar (The thumb bar), ask about the units of
+ODMain's ORBAT (Units), take and answer the fire requests ODMain carries (Fires), and have settings that ODMain's admins
+set for the whole operation (Settings).
 Version 1. `:core`'s tests are the executable fixtures (`core/src/test/kotlin/…/handoff/HandoffApiTest.kt`,
 `…/handoff/HandoffRegistryTest.kt`, `…/handoff/MapMarkTest.kt`, `…/handoff/BarApiTest.kt`, `…/handoff/BarRegistryTest.kt`,
 `…/handoff/UnitApiTest.kt`, `…/handoff/FiresApiTest.kt`, `…/handoff/FiresRegistryTest.kt`, `…/handoff/MarkOpenApiTest.kt`,
@@ -44,8 +45,8 @@ provider's data, and sends no CoT for a hand-off. A provider's rows in ODMain's 
   BAR_OFFER, BAR_WITHDRAW, BAR_BADGE, SETTING_OFFER and SETTING_WITHDRAW echo it; ODMain drops one without it and
   counts it as forged.
 - `key` is the provider's token, new at each provider start, sent in OFFER, BAR_OFFER and SETTING_OFFER. ODMain echoes
-  it in HANDOFF, BAR_TAP and SETTING, and the provider in the result. A provider drops a HANDOFF or BAR_TAP without its key; ODMain drops a
-  result without its call's key and counts it as forged.
+  it in HANDOFF, BAR_TAP, SETTING and SETTING_PICK, and the provider in the result. A provider drops a HANDOFF or BAR_TAP
+  without its key; ODMain drops a result without its call's key and counts it as forged.
 - DISCOVER and PING carry no echo, so any app can forge them. A provider therefore takes the `nonce` only from the
   reply to its own PING, whose `id` is a fresh token that no app outside ATAK's process can read or guess, and takes a
   DISCOVER only as a cue. A forged DISCOVER costs a PING and changes no provider's state; a forged PING costs a reply
@@ -62,7 +63,7 @@ provider's data, and sends no CoT for a hand-off. A provider's rows in ODMain's 
 | label     | 1–24 characters of the Basic Multilingual Plane, no `\|`, control or format characters        |
 | uid       | the CoT uid grammar `[A-Za-z0-9._:-]{1,64}`                                                   |
 | token     | 32 lower-case hex characters from a cryptographic random source, e.g. a UUIDv4 without dashes |
-| call      | token, new for every hand-off and every tap on a bar button                                   |
+| call      | token, new for every hand-off, every tap on a bar button and every pick of a setting          |
 | ver       | `[0-9.+]{1,16}`, e.g. `1.0.0+261016`                                                          |
 | text      | 1–24 characters, by the rule below the table                                                  |
 | bar label | a text of 1–12 characters                                                                     |
@@ -91,22 +92,23 @@ DISCOVER.
 
 One message per topic.
 
-| Extra      | Required | Value                                                                                    |
-| ---------- | -------- | ---------------------------------------------------------------------------------------- |
-| `v`        | yes      | the version the provider speaks                                                          |
-| `provider` | yes      | provider                                                                                 |
-| `topic`    | yes      | topic                                                                                    |
-| `label`    | yes      | label, e.g. `Drone task`                                                                 |
-| `label_fi` | no       | label in Finnish; ODMain shows the one matching its language                             |
-| `app`      | yes      | label of at most 16 characters: the name ODMain shows for the provider                   |
-| `symbol`   | yes      | a 20-digit APP-6D code that ODMain and ATAK draw, version `10` or `11` (`README.md`)     |
-| `ids`      | yes      | the identities it takes, as letters with no separator, e.g. `hunf`                       |
-| `roles`    | no       | comma-separated ATAK role names, each a label; only these roles see the entry            |
-| `ver`      | yes      | the provider's version                                                                   |
-| `nonce`    | yes      | ODMain's `nonce`, from the reply to the provider's own PING                              |
-| `key`      | yes      | token: the provider's own, new at each start; ODMain echoes it in every HANDOFF          |
-| `where`    | no       | `send`: a destination row in Send to…; without it, a Hand to entry                       |
-| `any`      | no       | `1`, only with `where=send`: it takes every item Send to… shows, not only marks of `ids` |
+| Extra      | Required | Value                                                                                   |
+| ---------- | -------- | --------------------------------------------------------------------------------------- |
+| `v`        | yes      | the version the provider speaks                                                         |
+| `provider` | yes      | provider                                                                                |
+| `topic`    | yes      | topic                                                                                   |
+| `label`    | yes      | label, e.g. `Drone task`                                                                |
+| `label_fi` | no       | label in Finnish; ODMain shows the one matching its language                            |
+| `app`      | yes      | label of at most 16 characters: the name ODMain shows for the provider                  |
+| `symbol`   | yes      | a 20-digit APP-6D code that ODMain and ATAK draw, version `10` or `11` (`README.md`)    |
+| `ids`      | yes      | the identities it takes, as letters with no separator, e.g. `hunf`                      |
+| `roles`    | no       | comma-separated ATAK role names, each a label; only these roles see the entry           |
+| `ver`      | yes      | the provider's version                                                                  |
+| `nonce`    | yes      | ODMain's `nonce`, from the reply to the provider's own PING                             |
+| `key`      | yes      | token: the provider's own, new at each start; ODMain echoes it in every HANDOFF         |
+| `where`    | no       | `send`: a destination row in Send to…; `feed`: a check row there; else a Hand to entry  |
+| `any`      | no       | `1`, only with `where=send` or `where=feed`: every item Send to… shows, not only `ids`  |
+| `note`     | no       | a text, only with `where=feed`: the line under the check row, e.g. the chat it links to |
 
 `ids` names each identity once: `h` hostile, `u` unknown, `n` neutral, `f` friend. `roles` names each role once, as
 ATAK spells it, with no space around a comma; it only gates what ODMain shows, and is not access control. `app` is
@@ -118,6 +120,14 @@ Send to… is ODMain's list of destinations, on an item's radial menu and on the
 placing a mark. A `where=send` row shows `app` beside the label, e.g. `Chat…, ODMatrix`. `symbol` and `ids` are
 required with `where=send` too, so that an ODMain that does not know `where` and `any`, and so ignores them, shows the
 offer as a Hand to entry for marks of `ids`.
+
+A `where=feed` offer is a check row in Send to…, for a plugin that acts on an item after the user sends it to a feed,
+such as ODMatrix's Link in chat. A tap on the row only ticks it. When the user then sends the item to a feed from that
+Send to…, ODMain hands the item to the plugin as it does for a Send to… row, with one more extra, `feed`
+(HANDOFF). It is never a Hand to entry and never a Send to… row. An ODMain that does not take it drops the offer whole,
+so a provider offers `where=feed` only when the reply to its PING lists `feed` in `has`. `any=1` is allowed with it as
+with `send`, and refused without a `where`. `note` with any other `where`, or without one, drops the offer as malformed.
+`note` may change from one OFFER to the next without a WITHDRAW; a changed `note` is a changed offer for the rate limit.
 
 ## `P.HANDOFF_WITHDRAW`, provider to ODMain
 
@@ -144,6 +154,7 @@ with its own `provider` and `key`.
 | `time`                    | yes      | when the item was observed, epoch milliseconds (below)                                    |
 | `own`                     | yes      | `1` if it is one of the marks ODMain placed on this device, else `0`                      |
 | `owner`, `unit`, `n`, `a` | no       | `o`, `u`, `n` and `a` of its `<__odmain>` detail, validated (`README.md`); `owner` a text |
+| `feed`                    | no       | only for a `where=feed` offer: the feed the item was sent to, as Data Sync lists its name |
 
 This is the item as the user saw it at the tap. Its `time` is when the item was observed, never later than when ATAK
 took it in: the placing time of its `__odmain t` (`README.md`), else, for an item with `__odmain`, when its copy was
@@ -153,6 +164,10 @@ points, a drawing (`u-d-…`), a range and bearing line (`u-rb-a`) or a route (`
 `hae` and `ce` are absent. Its uid proves nothing about who placed it: any enrolled user can reuse a uid.
 So `own` is a hint, not proof: ODMain never takes it from the sender's `parent_uid` or `owner`, but a reused uid can
 still change a mark this device placed.
+
+`feed` is the name Data Sync gives the feed, at most 64 characters, with no `|`, control or format characters. ODMain
+sends the HANDOFF of a feed row once it has handed the item to Data Sync, not once TAK confirmed it, so `feed` says
+where the item was sent, never that it arrived. With every optional extra a HANDOFF has 20 extras, the most it ever has.
 
 ## `P.HANDOFF.result`, provider to ODMain
 
@@ -164,12 +179,18 @@ still change a mark this device placed.
 - `refused`: the provider will not act on this item.
 
 ODMain takes each state once per call, only for a call it issued and only with the call's `key`. `cancel`, `sent`
-and `refused` end the call. A `sent` on a `where=send` row is a share: ODMain does not record the item as handed on.
+and `refused` end the call. A `sent` on a `where=send` or `where=feed` row is a share: ODMain does not record the item as
+handed on.
 
 ## `P.PING`, any plugin to ODMain
 
 `v` and `id`, `[A-Za-z0-9._-]{1,32}`. ODMain replies to `P.PING.result` with `v`, `vmin`, the same `id`, `ver`,
-ODMain's version, and `nonce`, this start's. No reply within 500 ms means ODMain is absent.
+ODMain's version, `nonce`, this start's, and `has`. No reply within 500 ms means ODMain is absent.
+
+`has` lists the additions this ODMain takes, as lower-case words joined by `,` with no space, in this order: `feed,pick`.
+It is `[a-z]+(,[a-z]+)*`, at most 64 characters. `feed` is `where=feed` in OFFER, and `pick` is `pick=1` in SETTING_OFFER.
+A provider uses an addition only when `has` lists its word, and ignores a word it does not know. A reply without `has`
+lists none, as an ODMain from before the words did. Adding a word keeps `v`, as any optional extra does.
 
 ODMain answers any PING, so a PING proves nothing about its sender. A reply proves that code in ATAK's process
 answered only when `id` is a fresh token, because any app can forge a reply to an `id` it can guess, such as a fixed
@@ -189,11 +210,24 @@ to… lists and gives it the `nonce` that OFFER and WITHDRAW echo, and the provi
   with `any=1`, else only for a point mark whose identity its `ids` take.
 - Either way, only for an offer whose `roles`, if any, hold this device's role. Nothing is offered while draw mode, the
   pen, the firing-area editor or one of ODMain's sheets is up.
+- It shows a check row in Send to… for each live `where=feed` offer that takes the item, after Role › (and the caption
+  that says the item is placed, if shown) and before the Send to… rows of plugins. The row reads `<label>, <app>`, with
+  `note` under it, and a check mark that shows whether it is ticked. A feed row takes the items a `where=send` row of
+  that offer takes (`any=1`: every item Send to… lists, else a point mark whose identity `ids` takes). It shows only
+  while Send to… is for one item, never for several marks as one, and only while a feed row in that sheet is open: a
+  row under Feed › that is not muted. An item already in a feed mutes every one.
+- A tap on a check row ticks it, or unticks it, and sends nothing. At most one feed row is ticked: ticking one unticks
+  any other. ODMain keeps the ticked offer on this phone, so the next Send to… shows it ticked while that offer is live.
+  None is ticked at first.
+- When a feed row is ticked and the user sends the item to a feed from that Send to… (the favourite row, the admin's
+  alternative or a row under Feed ›), and that send handed at least one item to Data Sync, ODMain hands the item to the
+  ticked offer after the sheets close, with `feed`. A send to a role starts none, and neither does a send that sent
+  nothing.
 - It never acts on an offer without a tap.
 - It keeps at most 4 providers, 4 topics each and 8 in all. A repeat of an offer it holds is free; it ignores more
-  than 10 other OFFERs a minute from one provider for the rest of that minute. The `label`, `label_fi` and `symbol`
-  of a provider's topic hold until WITHDRAW: an OFFER that changes them is refused, and any other change updates the
-  offer in place. A provider may WITHDRAW and OFFER again at any time, e.g. at sign-out and sign-in: its entry goes
+  than 10 other OFFERs a minute from one provider for the rest of that minute. A feed row counts as a topic. The `label`,
+  `label_fi` and `symbol` of a provider's topic hold until WITHDRAW: an OFFER that changes them is refused, and any other
+  change, `note` too, updates the offer in place. A provider may WITHDRAW and OFFER again at any time, e.g. at sign-out and sign-in: its entry goes
   and comes back, with no warning.
 - It keeps one call in flight per mark, until `open`, a final state or 3 s. No `open` within 3 s is a miss: ODMain
   sends DISCOVER again and keeps the offer. After 3 misses in a row it drops the provider's offers, and that miss
@@ -227,6 +261,7 @@ The target block is the mark as the user saw it at the tap, the snapshot that HA
 - On each DISCOVER, OFFER every topic when its `nonce` is the one held, else PING and OFFER on the reply. WITHDRAW on
   stop with the `nonce` held. Take a `nonce` only from the reply to its own latest PING, never from a DISCOVER.
 - Act only on a HANDOFF with its own `provider` and `key`, and echo the `key` in every result.
+- Offer `where=feed` only when the reply to its own PING lists `feed` in `has`, and `pick=1` only when it lists `pick`.
 - Reply `open` within 3 s of a hand-off, or `refused`.
 - On a Hand to sheet, show the snapshot's target block first, as ODMain's chooser shows it (The chooser and its
   target block), and act on the snapshot.
@@ -234,6 +269,9 @@ The target block is the mark as the user saw it at the tap, the snapshot that HA
   while the mark is gone or its identity is no longer taken.
 - On a Hand to sheet, put Send on the right, strong, ignoring taps for its first 500 ms and disabled at the first tap,
   with Cancel apart from it. A touch outside never closes a sheet that can send. Confirm every send on screen.
+- With `where=feed`, the item was handed to Data Sync before the HANDOFF came. It may share the live item it finds by
+  `uid`, after the checks of a `where=send` row, and takes `feed` as the feed it was sent to, never as proof that it
+  arrived.
 - With `where=send`, keep its own selection UI as it is without ODMain, where one tap on a destination sends; ignore
   taps on it for its first 500 ms, and confirm every send on screen. The three Hand to sheet rules above do not
   apply. It may share the live item it finds by `uid` (a point, a drawing, a range and bearing line or a route), not
@@ -601,9 +639,29 @@ e.g. `Drone quotas`), `opts` (its options, in the device's language), `nonce` an
 BAR_OFFER). One message per setting, on each DISCOVER. ODMain keeps at most 4 settings a provider and 8 in all. A
 repeat is free; an offer that changes `label` or `opts` is refused until the plugin withdraws.
 
+A setting whose value the plugin's own picker chooses, such as a chat, is a picked setting. It adds `pick` (`1`) and
+`note` (a text, only with `pick=1`), and a plugin offers one only when the reply to its PING lists `pick` in `has`. With
+`pick=1`, `opts` must be absent: the setting has no options and no default of ODMain's, and while the setup holds no
+value, the plugin's own default holds. `pick=1` with `opts`, `pick` with another value, and `note` without `pick=1` are
+malformed, and without `pick`, `opts` is required as before. `note` is the plugin's words for the value in use on this
+phone, e.g. a chat's name. It may change without a WITHDRAW, and a changed `note` counts toward the 10 offers a minute;
+`label` still cannot change until the plugin withdraws.
+
 ### `P.SETTING_WITHDRAW`, provider to ODMain
 
 `v`, `provider` and `nonce`: the plugin's settings leave the admin section. Values the setup holds for them stay.
+
+### `P.SETTING_PICK`, ODMain to the provider
+
+`v`, `provider`, `key` (the provider's), `setting` and `call` (a new token). ODMain sends it when an admin taps the
+Pick… chip of a picked setting. One pick call is live for a setting: a new tap replaces it. A provider acts only on one
+with its own `provider` and `key`, for a setting it offered with `pick=1`, and opens its own picker.
+
+### `P.SETTING_PICK.result`, provider to ODMain
+
+`v`, `call`, `key`, `state` (`picked` or `cancel`) and, with `picked`, `value` (a value, `[a-z0-9-]{1,16}`) and `caption`
+(a text of 1 to 24 characters, by the rule of `note`: what the plugin calls that value, e.g. a chat's name). `cancel`
+ends the call.
 
 ### `P.SETTING`, ODMain to the provider
 
@@ -616,11 +674,20 @@ first offers it with a key, and for every setting a live provider offered when O
 - It drops a SETTING_OFFER or SETTING_WITHDRAW without this start's `nonce` as forged, and any message with a listed
   extra missing or malformed as malformed, counted for the AUDIT log without content. It takes at most 10
   SETTING_OFFERs a minute from a provider.
+- It takes a SETTING_PICK.result only for the live pick call of a live picked setting, with that provider's `key`, within
+  10 minutes of the tap. A result with a wrong `key` is counted as forged, one malformed as malformed, and any other is
+  dropped, all without content. A `picked` result sets the admin draft's value for that setting, as one Undo step, as a
+  tap on a segment does, and ODMain remembers `caption` for that value on this phone, in memory only, never published and
+  never kept. Then the admin section draws again, if it is open.
 - In the admin section, under the stale time, it shows each setting a live provider offered on this device, in the
   order first offered: its `label` over its options as segments, the option the draft holds chosen, else the
   default. A value the draft holds that is not among the options shows as one more segment, labelled with the value,
   until the admin picks another. A tap sets the draft's value for that setting, one undo step, and Publish carries it
   to every device. The draft keeps, as they are, values for settings no live provider offered on this device.
+- For a picked setting it shows the `label` as the heading, then one row: what the draft holds, and the chips Pick… and,
+  while the draft holds a value, Clear. The row reads the caption a pick on this phone returned for that value; else,
+  when the draft's value is the value in use and the offer has a `note`, the `note`; else Set while there is a value;
+  else Not set. Pick… sends SETTING_PICK. Clear removes the draft's line for that setting, as one Undo step.
 - It hands a provider only the values of the setup in use, never an admin's draft, and never shows a provider's
   settings to another provider.
 
@@ -628,6 +695,9 @@ first offers it with a key, and for every setting a live provider offered when O
 
 - Offer each setting on each DISCOVER, and withdraw on stop.
 - Act only on a SETTING with its own `provider` and `key`, for a setting it offered, whose `value` is absent or one of
-  its options; ignore any other.
+  its options (for a picked setting, one it can resolve); ignore any other.
+- For a picked setting, act only on a SETTING_PICK with its own `provider` and `key`, open its own picker, and answer once
+  with `picked` and the `value` and `caption`, or `cancel`, within 10 minutes. Offer it with `pick=1` only while the
+  reply to its PING lists `pick` in `has`.
 - Hold its default until a SETTING says otherwise: without ODMain, or with a setup that holds no value, the default
   applies.
