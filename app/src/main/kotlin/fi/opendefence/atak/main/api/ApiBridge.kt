@@ -34,9 +34,10 @@ import java.util.UUID
  * broadcast. Of each message it copies only the extras [HandoffApi] or [BarApi] lists, with getStringExtra, for `:core`
  * to decode: it never reads a Parcelable or Serializable extra and never walks the Bundle. Each message is handled on
  * its own, and one that fails is dropped whole: counted as unreadable when its extras could not be read, else as a
- * message ODMain failed to handle. Every refusal is counted for the AUDIT log, by kind, never with content. Any app on
- * the device can put a message on this bus, so an OFFER, WITHDRAW or thumb bar message without this start's nonce, or a
- * result without its call's key, counts as forged. A bar offer held for its icon's picture is looked at again when
+ * message ODMain failed to handle. Every refusal is counted for the AUDIT log, by kind, never with content; a bar
+ * button the bar lacks is also named by its provider, as [BarRegistry.missing] says. Any app on the device can put a
+ * message on this bus, so an OFFER, WITHDRAW or thumb bar message without this start's nonce, or a result without its
+ * call's key, counts as forged. A bar offer held for its icon's picture is looked at again when
  * [BarRegistry.nextLook] says, sending nothing. Questions about units are answered from [units], at
  * most 50 a second in all. The fires plugins' messages, with the same nonce, go to [fires], and those of the settings
  * they offer for the whole operation to [settings]. A fires plugin's open, with the same nonce, opens the Request sheet
@@ -326,7 +327,9 @@ internal class ApiBridge(
         when (intent.action) {
             BarApi.OFFER -> {
                 val (offer, nonce) = BarApi.decodeOffer(extras(intent, BarApi.OFFER_KEYS)) ?: return dropped("malformed bar offers")
-                refused(bar.offer(offer, nonce), "bar offers")
+                val verdict = bar.offer(offer, nonce)
+                refused(verdict, "bar offers")
+                bar.missing(offer, verdict)?.let { log.info(it) }
             }
 
             BarApi.WITHDRAW -> {
@@ -363,6 +366,8 @@ internal class ApiBridge(
                 Verdict.VERSION -> "$what of another version"
                 Verdict.RATE -> "$what over the rate"
                 Verdict.FULL -> "$what over the caps"
+                Verdict.SECOND -> "$what of a provider with one"
+                Verdict.ROOM -> "$what with no room"
                 Verdict.CLAIMED -> "$what for a topic held"
                 Verdict.RESERVED -> "$what with a reserved name or icon"
                 Verdict.UNKNOWN -> "$what with an icon ATAK lacks"

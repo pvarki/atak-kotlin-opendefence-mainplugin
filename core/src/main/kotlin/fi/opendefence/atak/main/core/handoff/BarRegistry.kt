@@ -33,6 +33,9 @@ class BarRegistry(
     private val gate = AdmissionGate(nonce, clock, versions, MAX_OFFERS_PER_MINUTE)
     private val badgeRates = Rates(MAX_BADGES_PER_MINUTE)
 
+    // The providers and causes [missing] has named this start.
+    private val named = mutableSetOf<String>()
+
     /** The live buttons, ordered by provider id: the same order whichever offer came first. None held for a picture. */
     val buttons: List<BarButton>
         get() = live.filter { it.waiting == null }.sortedBy { it.offer.provider }.map { BarButton(it.offer, it.count) }
@@ -40,7 +43,9 @@ class BarRegistry(
     /**
      * Takes [offer] if it echoes this start's [nonce], checked first, so a forged BAR_OFFER uses up no limit. A repeat
      * of a button held is free, and shows that its provider is there. An offer that passes every check but its icon's
-     * picture is [Verdict.HELD], in place of any other its provider has held so; a repeat of it looks again at once.
+     * picture is [Verdict.HELD], in place of any other its provider has held so; a repeat of it looks again at once. An
+     * offer past the limits is [Verdict.SECOND] (its provider has a button), [Verdict.FULL] ([MAX_BUTTONS]) or
+     * [Verdict.ROOM] (the bar would not [fits] it), checked in that order.
      */
     fun offer(
         offer: BarOffer,
@@ -60,8 +65,9 @@ class BarRegistry(
             return same.answered()
         }
         live.removeAll { it.waiting != null && it.offer.provider == offer.provider }
-        if (live.size >= MAX_BUTTONS || live.any { it.offer.provider == offer.provider }) return Verdict.FULL
-        if (!fits(live.map { it.offer } + offer)) return Verdict.FULL
+        if (live.any { it.offer.provider == offer.provider }) return Verdict.SECOND
+        if (live.size >= MAX_BUTTONS) return Verdict.FULL
+        if (!fits(live.map { it.offer } + offer)) return Verdict.ROOM
         val held = Held(offer, clock())
         live += held
         return show(held)
@@ -92,12 +98,33 @@ class BarRegistry(
 
     /**
      * Refuses the newest offers, held ones too, until the rest [fits]: for when the bar first measures, as the offers
-     * that came before it could be counted only. How many it refused.
+     * that came before it could be counted only. The providers it refused, newest first, for the log.
      */
-    fun trim(): Int {
-        val before = live.size
-        while (live.isNotEmpty() && !fits(live.map { it.offer })) live.removeAt(live.lastIndex)
-        return before - live.size
+    fun trim(): List<String> {
+        val refused = mutableListOf<String>()
+        while (live.isNotEmpty() && !fits(live.map { it.offer })) refused += live.removeAt(live.lastIndex).offer.provider
+        return refused
+    }
+
+    /**
+     * Whose button the bar lacks and why, for the log, when it has just refused [offer] as [verdict]:
+     * [Verdict.SECOND], [Verdict.FULL] or [Verdict.ROOM]. Once for each provider and cause this start, and for at most
+     * [MAX_NAMED] of them, so that no flood of offers floods the log with names; else null. A provider id names a
+     * plugin, never content.
+     */
+    fun missing(
+        offer: BarOffer,
+        verdict: Verdict,
+    ): String? {
+        val why =
+            when (verdict) {
+                Verdict.SECOND -> "it has another button there"
+                Verdict.FULL -> "the bar has $MAX_BUTTONS"
+                Verdict.ROOM -> "no room beside ATAK's corner"
+                else -> return null
+            }
+        if (named.size >= MAX_NAMED || !named.add(offer.provider + " " + why)) return null
+        return "${offer.provider} has no button on the bar: $why"
     }
 
     /** Applies [withdraw], a BAR_WITHDRAW of one topic or all, held offers too, if it echoes this start's [nonce]. */
@@ -190,6 +217,9 @@ class BarRegistry(
         const val MAX_OFFERS_PER_MINUTE = 10
         const val MAX_BADGES_PER_MINUTE = 60
         const val MAX_MISSES = 3
+
+        /** At most this many providers and causes named in the log each start ([missing]). */
+        const val MAX_NAMED = 16
 
         /** How long a tap waits for its provider's next message. */
         const val ANSWER_MS = 3_000L
