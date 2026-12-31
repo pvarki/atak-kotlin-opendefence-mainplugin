@@ -36,12 +36,6 @@ data class Scale(
 }
 
 /**
- * How words name the day of a time: [NONE] today, unless [TODAY] is asked for; [YESTERDAY]; its [WEEKDAY] ('Mon') in the
- * week before; and [LAST_WEEKDAY] ('last Fri') a week back or more, which never reads as today.
- */
-enum class DayWord { NONE, TODAY, YESTERDAY, WEEKDAY, LAST_WEEKDAY }
-
-/**
  * A local day as the axis names it: [back] days before today, 0 today and 1 yesterday; its [weekday], 1 Monday to 7;
  * and its [date], the day of its month, 1 to 31.
  */
@@ -49,20 +43,7 @@ data class AxisDay(
     val back: Int,
     val weekday: Int,
     val date: Int = 1,
-) {
-    /** How words name a time on it ([DayWord]): today by its time alone, unless [today] asks for its name. */
-    fun word(today: Boolean = false): DayWord =
-        when {
-            back <= 0 -> if (today) DayWord.TODAY else DayWord.NONE
-            back == 1 -> DayWord.YESTERDAY
-            back < WEEK -> DayWord.WEEKDAY
-            else -> DayWord.LAST_WEEKDAY
-        }
-
-    private companion object {
-        const val WEEK = 7
-    }
-}
+)
 
 /**
  * Words of a day change on an axis, from [left]: the name of the axis's [day], its days counted from the oldest, 0;
@@ -288,15 +269,6 @@ class TimelineAxis(
             require(factor > 0f) { "fingers apart" }
             return (span / factor.toDouble()).toLong().coerceIn(MIN_SPAN_MS, max)
         }
-
-        /**
-         * How words name the days of a span from [from] to [to]: its start's as [AxisDay.word] does; its end's not on the
-         * same day, else its own, today's too, so a span that ends today never reads as one within the day it began.
-         */
-        fun spanWords(
-            from: AxisDay,
-            to: AxisDay,
-        ): Pair<DayWord, DayWord> = from.word() to if (to.back == from.back) DayWord.NONE else to.word(today = true)
 
         /** The local day of [time] as an axis ending at [now] names it ([AxisDay]), by the [clock] at each. */
         fun day(

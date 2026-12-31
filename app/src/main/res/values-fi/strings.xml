@@ -621,12 +621,11 @@
     <string name="timeline_capped_why">Syötteessä oli enemmän muutoksia kuin ODMain lukee kerralla.</string>
     <!-- Kun TAKilla oli enemmän muutoksia kuin yksi luku ottaa: "Klo 1842 alkaen, tilanne klo 2127". -->
     <string name="timeline_since">Klo %1$s alkaen</string>
-    <string name="timeline_since_yesterday">Eilen klo %1$s alkaen</string>
-    <string name="timeline_since_day">Alkaen %1$s klo %2$s</string>
+    <string name="timeline_since_day">%1$s alkaen</string>
     <string name="timeline_not_available">Historia ei ole saatavilla</string>
     <string name="timeline_offline">Ei yhteyttä</string>
     <string name="timeline_as_of">%1$s, tilanne klo %2$s</string>
-    <string name="timeline_as_of_yesterday">%1$s, tilanne eilen klo %2$s</string>
+    <string name="timeline_as_of_day">%1$s, tilanne %2$s</string>
     <string name="timeline_lane_empty">Ei muutoksia</string>
     <string name="timeline_yesterday">Eilen</string>
     <string name="timeline_today">Tänään</string>
@@ -638,12 +637,6 @@
     <string name="timeline_sat">la</string>
     <string name="timeline_sun">su</string>
     <string name="timeline_date">%1$d.</string>
-    <string name="timeline_yesterday_at">eilen %1$s</string>
-    <string name="timeline_day_at">%1$s %2$s</string>
-    <string name="timeline_today_at">tänään %1$s</string>
-    <string name="timeline_last_day">viime %1$s</string>
-    <string name="timeline_span">%1$s–%2$s</string>
-    <string name="timeline_span_days">%1$s – %2$s</string>
     <string name="timeline_update">Päivitä</string>
     <string name="timeline_new_changes">Uusia muutoksia</string>
     <string name="timeline_now">Nyt</string>
@@ -660,8 +653,7 @@
     <string name="timeline_offline_gap">Ei yhteyttä %1$s\nSilloiset muutokset puuttuvat</string>
     <!-- Puhelin alkoi seurata silloin, ensi käynnistyksessä tai enintään 7 vrk sitten: "Ei mitään ennen klo 0914". -->
     <string name="timeline_before">Ei mitään ennen klo %1$s</string>
-    <string name="timeline_before_yesterday">Ei mitään ennen eilen klo %1$s</string>
-    <string name="timeline_before_day">Ei mitään ennen: %1$s klo %2$s</string>
+    <string name="timeline_before_day">Ei mitään ennen %1$s</string>
     <plurals name="timeline_files">
         <item quantity="one">%1$d tiedosto muuttui</item>
         <item quantity="other">%1$d tiedostoa muuttui</item>
@@ -692,6 +684,10 @@
     <plurals name="timeline_lane_summary">
         <item quantity="one">%1$s: %2$d muutos, %3$s klo %4$s</item>
         <item quantity="other">%1$s: %2$d muutosta, uusin %3$s klo %4$s</item>
+    </plurals>
+    <plurals name="timeline_lane_summary_day">
+        <item quantity="one">%1$s: %2$d muutos, %3$s, %4$s</item>
+        <item quantity="other">%1$s: %2$d muutosta, uusin %3$s, %4$s</item>
     </plurals>
     <string name="timeline_by">Merk. %1$s</string>
     <string name="timeline_by_you">Oma merkintä</string>

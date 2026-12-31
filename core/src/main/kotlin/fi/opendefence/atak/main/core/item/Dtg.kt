@@ -94,6 +94,28 @@ fun shownAt(
 }
 
 /**
+ * The phone's local time of [time], `1449`, whatever the day: for a place where a heading or an axis names the day.
+ * [offset] as [shownAt] takes it.
+ */
+fun clockAt(
+    time: Long,
+    offset: (Long) -> Long,
+): String = hhmm(local(time, offset(time)))
+
+/**
+ * From [from] to [to] as clock times, `1449–1456`, for a place where a heading or an axis names the day. One time for a
+ * span within a minute. [offset] as [shownAt] takes it.
+ */
+fun clockSpanAt(
+    from: Long,
+    to: Long,
+    offset: (Long) -> Long,
+): String {
+    val a = clockAt(from, offset)
+    return if (epochMinute(from) == epochMinute(to)) a else "$a–${clockAt(to, offset)}"
+}
+
+/**
  * From [from] to [to] as this phone states it: `1449–1456` within today; `282310BDEC2026–2340` within an earlier day,
  * the start in full; across midnight both ends in full, `282310BDEC2026–291105BDEC2026`. One time for a span within a
  * minute. [offset] as [shownAt] takes it.

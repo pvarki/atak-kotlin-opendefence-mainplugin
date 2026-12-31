@@ -98,6 +98,24 @@ class DtgTest {
     }
 
     @Test
+    fun `a clock time is its HHMM, whatever the day`() {
+        assertEquals("0000", clockAt(1_798_581_600_000L, finland))
+        assertEquals("2359", clockAt(1_798_581_540_000L, finland), "the day before")
+        assertEquals("1449", clockAt(1_798_634_940_000L, finland))
+        assertEquals("0200", clockAt(Long.MIN_VALUE, finland), "clamped")
+        assertEquals("2300", clockAt(1_798_565_400_000L, { 19_800_000L }), "+5:30, local")
+    }
+
+    @Test
+    fun `a clock span is two times, one within a minute, two where the clock went back`() {
+        val back = 1_792_890_000_000L
+        val helsinki: (Long) -> Long = { t -> if (t < back) 3 * hour else 2 * hour }
+        assertEquals("1449–1456", clockSpanAt(1_798_634_940_000L, 1_798_635_360_000L, finland))
+        assertEquals("1449", clockSpanAt(1_798_634_940_000L, 1_798_634_970_000L, finland), "within a minute")
+        assertEquals("0330–0330", clockSpanAt(1_792_888_200_000L, 1_792_891_800_000L, helsinki), "an hour apart")
+    }
+
+    @Test
     fun `the day is the phone's local one, where the offset is not whole hours too`() {
         val india: (Long) -> Long = { 19_800_000L }
         val now = 1_798_572_600_000L // local 2026-12-30 0100, UTC still the 29th

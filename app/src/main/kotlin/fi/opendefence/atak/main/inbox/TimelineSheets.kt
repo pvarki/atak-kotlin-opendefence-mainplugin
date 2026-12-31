@@ -585,7 +585,7 @@ internal class TimelineSheets(
         go: () -> Unit,
     ) {
         if (!live(o)) return
-        markSheet.show(item, { o.built.words.stamp(it) }, go)
+        markSheet.show(item, go)
     }
 
     // Close and go to: the sheets close, then the card of the item [uid], from the feed timeline [state] if any, which
@@ -606,7 +606,8 @@ internal class TimelineSheets(
         marks: List<LaneMark>,
     ) {
         if (!live(o)) return
-        val rows = marks.asReversed().map { m -> markRow(o, m) }
+        val crosses = o.built.words.crosses(marks)
+        val rows = marks.asReversed().map { m -> markRow(o, m, crosses) }
         info(lane.name, listOf(o.built.words.spanned(marks)), null, rows)
     }
 
@@ -615,12 +616,13 @@ internal class TimelineSheets(
     private fun markRow(
         o: Opening,
         m: LaneMark,
+        crosses: Boolean,
     ): View {
         val built = o.built
         val item = look.itemRow(built.builder.icon(m.uid, m.type), Look.ACCENT.takeIf { m.focused }) { m.tap?.invoke() }
         item.dot.visibility = if (m.unread) View.VISIBLE else View.INVISIBLE
         item.title.text = m.title
-        item.caption.text = built.words.listed(m)
+        item.caption.text = built.words.listed(m, crosses)
         m.by?.let {
             item.by.text = it
             item.by.visibility = View.VISIBLE

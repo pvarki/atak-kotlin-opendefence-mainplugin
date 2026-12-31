@@ -11,7 +11,6 @@ import fi.opendefence.atak.main.core.send.MyMark
 import fi.opendefence.atak.main.core.send.RemovedBy
 import fi.opendefence.atak.main.core.send.SendState
 import java.util.Calendar
-import java.util.Locale
 
 /** What the card says about a mark of mine: its title, then its last line, words only, its state's colour aside. */
 internal class CardText(
@@ -142,13 +141,6 @@ internal class CardText(
         const val CONFIRMED_FEED = 32 // a feed's name before a ✓ and a full DTG, so the card's two lines keep the time
     }
 }
-
-/** The phone's local time of [epochMs], `1209`, where a day heading or an axis names the day: never alone. */
-internal fun clock(epochMs: Long): String =
-    Calendar.getInstance().run {
-        timeInMillis = epochMs
-        String.format(Locale.ROOT, "%02d%02d", get(Calendar.HOUR_OF_DAY), get(Calendar.MINUTE))
-    }
 
 /** When [time] was, as this phone states it: `1209` on its local day of [now], else the full DTG ([shownAt]). */
 internal fun shown(

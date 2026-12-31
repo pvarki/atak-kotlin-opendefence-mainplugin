@@ -695,26 +695,6 @@ class TimelineAxisTest {
     }
 
     @Test
-    fun `words name a day by nothing today, yesterday, its weekday, and a week back as last week's`() {
-        assertEquals(DayWord.NONE, AxisDay(0, 5).word())
-        assertEquals(DayWord.TODAY, AxisDay(0, 5).word(today = true))
-        assertEquals(DayWord.YESTERDAY, AxisDay(1, 4).word(today = true))
-        assertEquals(DayWord.WEEKDAY, AxisDay(2, 3).word())
-        assertEquals(DayWord.WEEKDAY, AxisDay(6, 6).word())
-        assertEquals(DayWord.LAST_WEEKDAY, AxisDay(7, 5).word(), "a Friday a week back, on a Friday: never today's name")
-    }
-
-    @Test
-    fun `a span names its end's day only on another day, today's too`() {
-        val wed = AxisDay(2, 3)
-        assertEquals(DayWord.WEEKDAY to DayWord.TODAY, TimelineAxis.spanWords(wed, AxisDay(0, 5)), "Wed 0932 – today 1527")
-        assertEquals(DayWord.WEEKDAY to DayWord.NONE, TimelineAxis.spanWords(wed, wed), "Wed 0932–0950")
-        assertEquals(DayWord.NONE to DayWord.NONE, TimelineAxis.spanWords(AxisDay(0, 5), AxisDay(0, 5)), "1449–1456")
-        assertEquals(DayWord.YESTERDAY to DayWord.TODAY, TimelineAxis.spanWords(AxisDay(1, 4), AxisDay(0, 5)))
-        assertEquals(DayWord.LAST_WEEKDAY to DayWord.YESTERDAY, TimelineAxis.spanWords(AxisDay(7, 5), AxisDay(1, 4)))
-    }
-
-    @Test
     fun `a folded lane's strip has a tick at each change, those that crowd one`() {
         val unread = listOf(false, true, false, false, false)
         val quiet = listOf(false, false, true, true, false)
