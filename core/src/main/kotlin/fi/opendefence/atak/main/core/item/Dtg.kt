@@ -24,6 +24,7 @@ private const val ZONES = "YXWVUTSRQPONZABCDEFGHIKLM" // pragma: allowlist secre
 private const val ZONE_HOURS = 12L
 private const val DAY_LENGTH = 2 // the DD of a DTG
 private const val HHMM_LENGTH = 4
+private const val ZONE_END = DAY_LENGTH + HHMM_LENGTH + 1 // a DTG's day, hour, minute and zone letter
 
 // Days from 0000-03-01 to 1970-01-01. A year starts in March here, so a leap day ends its year.
 internal const val EPOCH_FROM_MARCH = 719_468L
@@ -93,6 +94,20 @@ fun shownAt(
     val at = local(time, shift)
     if (Math.floorDiv(at, DAY_MS) != Math.floorDiv(local(now, offset(now)), DAY_MS)) return dtgOf(time, shift)
     return hhmm(at)
+}
+
+/**
+ * [shownAt] for a place too narrow for a DTG on one line: `1430` alone on the local day of [now]; else the full DTG
+ * in two lines, split after its zone letter, `291842B` over `DEC2026`.
+ */
+fun shownLinesAt(
+    time: Long,
+    now: Long,
+    offset: (Long) -> Long,
+): List<String> {
+    val shown = shownAt(time, now, offset)
+    if (shown.length == HHMM_LENGTH) return listOf(shown)
+    return listOf(shown.substring(0, ZONE_END), shown.substring(ZONE_END))
 }
 
 /**

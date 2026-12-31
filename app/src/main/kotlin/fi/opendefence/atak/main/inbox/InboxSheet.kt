@@ -38,7 +38,7 @@ import fi.opendefence.atak.main.marker.AGING
 import fi.opendefence.atak.main.marker.Look
 import fi.opendefence.atak.main.marker.MarkerEngine
 import fi.opendefence.atak.main.marker.UnitPicker
-import fi.opendefence.atak.main.send.shown
+import fi.opendefence.atak.main.send.shownLines
 
 /**
  * The Inbox: one dark sheet of lists, the NEW strip on top, then the bands, CLOSE first, the closest mark first in each,
@@ -438,7 +438,8 @@ internal class InboxSheet(
     }
 
     // A tile's words: how far a report in a band is, else where the item came from, Received's word for it first; then
-    // when it was. Gone from the map, only when, as its row says.
+    // when it was. Gone from the map, only when, as its row says. Seen on an earlier day, only its full time, in the two
+    // lines its width allows ('291842B' over 'DEC2026'): a tile has no room for it and a source or a distance.
     private fun label(
         u: Unread,
         arrived: List<ReceivedRow>,
@@ -469,7 +470,9 @@ internal class InboxSheet(
                     context.getString(R.string.inbox_for_you) to u.since
                 }
             }
-        return listOfNotNull(from?.let { Display.ellipsised(it, MAX_TILE) }, shown(time, now)).joinToString("\n")
+        val lines = shownLines(time, now)
+        if (lines.size > 1) return lines.joinToString("\n")
+        return listOfNotNull(from?.let { Display.ellipsised(it, MAX_TILE) }, lines.single()).joinToString("\n")
     }
 
     // A tile's picture: the item's symbol; for what is for me without one, the in-tray.

@@ -98,6 +98,21 @@ class DtgTest {
     }
 
     @Test
+    fun `a narrow place gets HHMM whole, and another day's DTG in two lines, split after its zone letter`() {
+        val now = 1_798_624_800_000L // 2026-12-30 1200 local
+        assertEquals(listOf("1209"), shownLinesAt(1_798_625_340_000L, now, finland), "today")
+        assertEquals(listOf("291842B", "DEC2026"), shownLinesAt(1_798_562_520_000L, now, finland), "an earlier day")
+        assertEquals(listOf("310000B", "DEC2026"), shownLinesAt(1_798_668_000_000L, now, finland), "a later day")
+        assertEquals(listOf("010200B", "JAN0000"), shownLinesAt(Long.MIN_VALUE, now, finland), "clamped")
+        assertEquals(listOf("291642Z", "DEC2026"), shownLinesAt(1_798_562_520_000L, now) { 0L }, "UTC")
+        val summer = 1_792_155_900_000L
+        assertEquals(listOf("161605C", "OCT2026"), shownLinesAt(summer, summer + 24 * hour) { 3 * hour }, "Finland summer")
+        listOf(1_798_562_520_000L, Long.MIN_VALUE, Long.MAX_VALUE).forEach {
+            assertEquals(shownAt(it, now, finland), shownLinesAt(it, now, finland).joinToString(""), "nothing is lost")
+        }
+    }
+
+    @Test
     fun `a clock time is its HHMM, whatever the day`() {
         assertEquals("0000", clockAt(1_798_581_600_000L, finland))
         assertEquals("2359", clockAt(1_798_581_540_000L, finland), "the day before")

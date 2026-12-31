@@ -228,7 +228,8 @@
     [
       Tap *Inbox* on the thumb bar. New arrivals sit on top, then *Timelines*. Next come *For you* and *Sent*, then enemy
       marks by distance: close, under 500 m; near you; and in your unit's area. *Received* comes last. Without GPS,
-      distances are from the last known position or one you set by hand.
+      distances are from the last known position or one you set by hand. A new arrival from an earlier day shows its full
+      time on its tile, in two lines, and nothing else.
 
       Under *Timelines*, *Nearest threat* and *Newest* set the order of the enemy marks. *Nearest threat* groups them
       by distance, as above, the closest first in each group. *Newest* lists them all in one list, older ones too, the

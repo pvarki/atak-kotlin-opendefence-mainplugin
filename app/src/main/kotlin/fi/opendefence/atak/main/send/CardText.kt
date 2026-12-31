@@ -4,6 +4,7 @@ import android.content.Context
 import fi.opendefence.atak.main.R
 import fi.opendefence.atak.main.core.inbox.Display
 import fi.opendefence.atak.main.core.item.shownAt
+import fi.opendefence.atak.main.core.item.shownLinesAt
 import fi.opendefence.atak.main.core.relevance.LabelStatus
 import fi.opendefence.atak.main.core.send.FeedReach
 import fi.opendefence.atak.main.core.send.MyMark
@@ -146,6 +147,12 @@ internal fun shown(
     time: Long,
     now: Long = System.currentTimeMillis(),
 ): String = shownAt(time, now, ::clockOffset)
+
+/** [shown] in lines, for a tile: `1209` on its own, else the full DTG in two ([shownLinesAt]). */
+internal fun shownLines(
+    time: Long,
+    now: Long = System.currentTimeMillis(),
+): List<String> = shownLinesAt(time, now, ::clockOffset)
 
 /** How far the phone's clock runs ahead of UTC at [epochMs], in milliseconds, summer time included. */
 internal fun clockOffset(epochMs: Long): Long =
