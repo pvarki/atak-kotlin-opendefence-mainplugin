@@ -111,7 +111,9 @@ What ODMain does. The [Overview](00-overview.md#words-used-here) explains the wo
   - enemy marks in bands, the closest first, and the closest mark first in each band: close, under 500 m; near you;
     and in your unit's area, its Friendly areas of operations and 1 km around its marks and its sub-units'. A selector
     under the Timelines row sets the order, Nearest threat as above or Newest: the same reports, older ones too, in one
-    list, newest first, each with its distance where there is a fix. It is set per phone, and Nearest threat until set;
+    list, newest first, each with its distance where there is a fix. It is set per phone, and Nearest threat until set.
+    A mark already stale when it reaches the phone is read from the start and listed once, with the older reports,
+    unless it lies beyond every band; its copy under Received is read too: it never shows as new anywhere;
   - Reported by your unit, for a leader, once turned on in ODMain's settings: the present enemy reports that are not
     stale, counted by who first reported them, however they reached the phone, the leader's own included: one count
     per sub-unit, the first 10, one for the leader's unit itself, named as its HQ (`1K HQ` for company `1K`), and one

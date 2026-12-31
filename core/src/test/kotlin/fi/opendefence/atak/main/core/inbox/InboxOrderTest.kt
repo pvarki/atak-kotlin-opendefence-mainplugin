@@ -96,7 +96,8 @@ class InboxOrderTest : InboxFixture() {
         assertEquals(listOf(Section.FOR_YOU, Section.SENT, Section.CLOSE), nearest.sections.keys.toList())
         assertEquals(emptyList(), nearest.flat)
         assertEquals(inbox.listed(), nearest.listed)
-        assertEquals(inbox.listed() + "old", newest.listed)
+        assertEquals(inbox.listed(), newest.listed)
+        assertTrue("old" in nearest.listed && "old" in newest.listed, "Older's report is listed in both")
     }
 
     @Test
@@ -151,7 +152,7 @@ class InboxOrderTest : InboxFixture() {
     }
 
     @Test
-    fun `an Older report that also came on a feed is listed once in newest, and Received leaves it out`() {
+    fun `an Older report that also came on a feed is listed once in either order`() {
         observe(enemy("close", time = now - 5 * minute))
         observe(enemy("old", time = now - 30 * hour))
         val received =
@@ -159,11 +160,12 @@ class InboxOrderTest : InboxFixture() {
                 ReceivedRow(it, ReceivedKind.ENEMY, null, Author(Author.How.NONE), "RECON", false, FeedEdit.ADDED, now, false)
             }
         val newest = InboxOrder.NEWEST.layout(inbox.rows(), inbox.listed())
-        assertEquals(setOf("close", "old"), newest.listed)
-        assertEquals(1, newest.flat.count { it.second.key == "old" })
-        assertEquals(listOf("other"), Received.lines(received, emptySet(), newest.listed).flatten().map { it.key })
         val nearest = InboxOrder.NEAREST.layout(inbox.rows(), inbox.listed())
-        assertEquals(setOf("close"), nearest.listed, "Older folds below: Received lists its feed copy")
-        assertEquals(listOf("old", "other"), Received.lines(received, emptySet(), nearest.listed).flatten().map { it.key })
+        assertEquals(inbox.listed(), newest.listed)
+        assertEquals(inbox.listed(), nearest.listed)
+        assertEquals(1, newest.flat.count { it.second.key == "old" })
+        val lines = { listed: Set<String> -> Received.lines(received, emptySet(), listed).flatten().map { it.key } }
+        assertEquals(listOf("other"), lines(newest.listed), "an Older report is listed once, Received leaves its copy out")
+        assertEquals(listOf("other"), lines(nearest.listed))
     }
 }

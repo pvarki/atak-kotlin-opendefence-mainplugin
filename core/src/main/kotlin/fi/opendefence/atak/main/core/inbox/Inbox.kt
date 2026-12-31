@@ -134,7 +134,7 @@ class Inbox(
     ): Change {
         val origin = back?.origin ?: s.points[0]
         val report = measure(s, at, null, origin)
-        // Stale on arrival goes only to Older; destroyed is read.
+        // Stale on arrival is read and goes only to Older, or nowhere beyond every band; destroyed is read.
         val seen = s.uid in read
         val unread = report.freshness != Freshness.STALE && s.status != Status.DESTROYED && !seen
         put(Held(report.copy(unread = unread), origin, ++seq, report.band.takeIf { seen }, back?.baseline ?: s))
@@ -405,10 +405,33 @@ class Inbox(
             addAll(own.keys)
         }
 
-    /** The keys of the rows listed outside Older: Received leaves these marks out, so each is listed once. */
-    fun listed(): Set<String> =
+    /**
+     * The keys of every row listed, Older's too: Received leaves these marks out, so each is listed once, in either
+     * order. A mark already stale when it came is listed there only, read, or nowhere beyond every band; the strip and
+     * the badge never count it.
+     */
+    fun listed(): Set<String> = keysIn { it != null }
+
+    /**
+     * The keys of the rows listed outside Older: a band's row reads its mark's copy in Received, which [✓ n] leaves to
+     * it. An Older report is read from the start, so [✓ n] reads its copy.
+     */
+    fun listedOutsideOlder(): Set<String> = keysIn { it != null && it != Section.OLDER }
+
+    /**
+     * The keys of the live reports that are stale, read or not, whatever their band. Older lists each, none when it lies
+     * beyond every band while I have a fix. The copies in Received of those that arrived stale are read too
+     * ([AlertRouting.readStaleArrivals]), so a stale arrival never shows as new anywhere.
+     */
+    fun staleReports(): Set<String> =
         reports.values
-            .filter { section(it.report).let { s -> s != null && s != Section.OLDER } }
+            .map { it.report }
+            .filter { it.standing == Standing.LIVE && it.freshness == Freshness.STALE }
+            .mapTo(HashSet()) { it.key }
+
+    private fun keysIn(wanted: (Section?) -> Boolean): Set<String> =
+        reports.values
+            .filter { wanted(section(it.report)) }
             .mapTo(HashSet()) { it.report.key }
             .apply { addAll(notices.keys) } // FOR YOU or SENT, never Older
 

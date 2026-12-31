@@ -232,7 +232,9 @@
 
       Under *Timelines*, *Nearest threat* and *Newest* set the order of the enemy marks. *Nearest threat* groups them
       by distance, as above, the closest first in each group. *Newest* lists them all in one list, older ones too, the
-      newest first, each with its distance. The device remembers the choice.
+      newest first, each with its distance. The device remembers the choice. A mark that is already old when it reaches
+      you is read from the start and listed once, with the older reports, unless it is outside all three groups. Its
+      copy under *Received* is read too: it never shows as new.
 
       *For you* also lists what another plugin asks of this device, such as an OD UAVOps drone request waiting for you;
       tap it to open it in that plugin. A high-priority one alerts you; *Alerts → Requests for me* sets how.

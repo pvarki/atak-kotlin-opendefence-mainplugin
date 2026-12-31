@@ -15,8 +15,8 @@ enum class InboxOrder(
     /**
      * What the Inbox lists of [rows] in this order. [NEAREST] keeps every section but Older, which folds below, and
      * lists the closest mark first in Close, Near and Area. [NEWEST] keeps FOR YOU and SENT as sections
-     * and lists every report, Older's too, in one list. [listed] are the keys already listed outside Older: Received
-     * leaves out those and the flat list's, so each is listed once.
+     * and lists every report, Older's too, in one list. [listed] are the keys the Inbox lists, which Received leaves
+     * out, so each is listed once; either order lists the same keys.
      */
     fun layout(
         rows: Map<Section, List<Row>>,
@@ -29,9 +29,8 @@ enum class InboxOrder(
                     .mapValues { (section, items) -> if (section in BANDS) closestFirst(items) else items }
             return InboxLayout(sections, emptyList(), listed)
         }
-        val flat = newest(rows)
         val posts = rows.filterKeys { it == Section.FOR_YOU || it == Section.SENT }
-        return InboxLayout(posts, flat, listed + flat.map { it.second.key })
+        return InboxLayout(posts, newest(rows), listed)
     }
 
     companion object {

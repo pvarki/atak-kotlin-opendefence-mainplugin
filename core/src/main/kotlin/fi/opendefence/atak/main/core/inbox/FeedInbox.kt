@@ -43,6 +43,11 @@ data class FeedItem(
     internal val before: FeedItem? = null,
     /** When its last material change began: with the copy its wait for a notice started from, if it waited. */
     internal val began: Long = since,
+    /**
+     * How old its observation was as its copy first reached this phone, milliseconds: kept through later changes. Zero
+     * for a row read back unread at start, which only a mark that came fresh is.
+     */
+    internal val arrivedAge: Long = since - sighting.time,
 ) {
     val key: String get() = sighting.uid
 
@@ -187,7 +192,8 @@ class FeedInbox(
         if (holding != null) return again(holding, s, text, catchUp, now, facts)
         if (old == null && catchUp) return hold(FeedItem(s, text, FeedEdit.ADDED, false, now, true, facts = facts), now, isMark)
         if (old == null && !noticed) {
-            val item = FeedItem(s, text, FeedEdit.ADDED, true, now, false, facts = facts ?: waited?.first?.facts)
+            val came = FeedItem(s, text, FeedEdit.ADDED, true, now, false, facts = facts ?: waited?.first?.facts)
+            val item = waited?.let { came.copy(arrivedAge = it.first.arrivedAge) } ?: came
             pending[s.uid] = item to (waited?.second ?: now)
             while (pending.size > MAX_PENDING) {
                 pending.remove(pending.keys.first())
@@ -207,6 +213,7 @@ class FeedInbox(
         val caughtUp = old.caughtUp && catchUp
         val changed =
             FeedItem(s, text, FeedEdit.CHANGED, !catchUp || old.unread, now, caughtUp, direct = direct, facts = facts ?: old.facts)
+                .copy(arrivedAge = old.arrivedAge)
         items[s.uid] = changed
         if (caughtUp) unseen = true
         if (direct) record(SeenKind.CHANGED, changed, now)
@@ -264,12 +271,18 @@ class FeedInbox(
         val last = seen.entries.lastOrNull { it.uid == s.uid }
         if (last == null) {
             val since = back?.get(s.uid) ?: return Change.IGNORED
-            add(FeedItem(s, Remarks.split(remarks).second, FeedEdit.ADDED, true, since, false, facts = facts))
+            val text = Remarks.split(remarks).second
+            add(FeedItem(s, text, FeedEdit.ADDED, true, since, false, facts = facts, arrivedAge = 0))
             return Change.SILENT
         }
         if (last.kind == SeenKind.REMOVED) return Change.IGNORED
         val edit = if (last.kind == SeenKind.NEW) FeedEdit.ADDED else FeedEdit.CHANGED
-        add(FeedItem(s, Remarks.split(remarks).second, edit, !last.read, last.at, false, direct = true, facts = facts))
+        val back = FeedItem(s, Remarks.split(remarks).second, edit, !last.read, last.at, false, direct = true, facts = facts)
+        // Read, it may have arrived stale: its age is that of the log's first entry of it since any removal, not of its
+        // last change.
+        val run = seen.entries.filter { it.uid == s.uid }
+        val arrived = run.drop(run.indexOfLast { it.kind == SeenKind.REMOVED } + 1).first().at
+        add(back.copy(arrivedAge = if (last.read) arrived - s.time else 0))
         return Change.SILENT
     }
 
@@ -512,7 +525,8 @@ class FeedInbox(
         val changed = material(item.baseline, s)
         if (changed && !catchUp) {
             catching.remove(s.uid)
-            add(FeedItem(s, text, FeedEdit.CHANGED, true, now, false, facts = facts ?: item.facts))
+            val live = FeedItem(s, text, FeedEdit.CHANGED, true, now, false, facts = facts ?: item.facts)
+            add(live.copy(arrivedAge = item.arrivedAge))
             return Change.ESCALATED
         }
         val baseline = if (changed) s else item.baseline

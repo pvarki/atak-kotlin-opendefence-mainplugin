@@ -203,6 +203,42 @@ class InboxTest : InboxFixture() {
     }
 
     @Test
+    fun `every row listed counts in listed, Older's too, and the rows outside Older are listedOutsideOlder`() {
+        observe(enemy("close"))
+        observe(enemy("stale", north = 1_000.0, time = now - 25 * hour))
+        observe(enemy("out", north = 9_000.0))
+        inbox.post(Post("fi.example.atak", "need", PostKind.NEEDS, "Tehtävä", ttlMs = hour), now)
+        assertEquals(setOf("close", "stale", "fi.example.atak:need"), inbox.listed(), "a report outside every band is no row")
+        assertEquals(setOf("close", "fi.example.atak:need"), inbox.listedOutsideOlder())
+    }
+
+    @Test
+    fun `the stale reports are the live ones, read or not, listed in Older or, far off, nowhere`() {
+        observe(enemy("stale", north = 1_000.0, time = now - 25 * hour))
+        observe(enemy("late", north = 1_000.0))
+        observe(enemy("read", north = 1_200.0))
+        observe(enemy("far", north = 9_000.0, time = now - 25 * hour))
+        inbox.markRead(listOf("read"))
+        assertEquals(setOf("stale", "far"), inbox.staleReports(), "beyond every band too, where no row lists it")
+        assertTrue("stale" in inbox.listed() && "far" !in inbox.listed(), "Older lists the one, no row lists the far one")
+        inbox.markRead(listOf("stale"))
+        assertEquals(setOf("stale", "far"), inbox.staleReports(), "read by a tap too")
+        now += 25 * hour
+        inbox.tick(at())
+        assertEquals(setOf("stale", "late", "read", "far"), inbox.staleReports(), "one that went stale, unread or read")
+    }
+
+    @Test
+    fun `a stale report a fresh copy brings back is stale no more, nor is a removed one held stale`() {
+        observe(enemy("stale", north = 1_000.0, time = now - 25 * hour))
+        observe(enemy("gone", north = 1_000.0, time = now - 25 * hour))
+        inbox.remove("gone", now)
+        assertEquals(setOf("stale"), inbox.staleReports())
+        assertEquals(Change.RESEEN, observe(enemy("stale", north = 1_000.0)))
+        assertEquals(emptySet(), inbox.staleReports())
+    }
+
+    @Test
     fun `a read report gone stale stays read when a fresh copy comes`() {
         observe(enemy(north = 1_000.0))
         inbox.markRead(listOf("u1"))

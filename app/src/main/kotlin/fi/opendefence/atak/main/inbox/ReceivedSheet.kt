@@ -49,7 +49,7 @@ internal class ReceivedSheet(
     private var unit: String? = null
     private var allUnits = false
     private var shown: List<ReceivedRow> = emptyList() // the rows the filters let through
-    private var listed: Set<String> = emptySet() // the enemies a band lists, which [✓ n] leaves to their band
+    private var listed: Set<String> = emptySet() // the enemies a row outside Older lists, which [✓ n] leaves to that row
     private var undo: (() -> Unit)? = null
     private var undoWords: String? = null
 
@@ -153,7 +153,7 @@ internal class ReceivedSheet(
         units(list, all, orbat)
         val shown = Received.filter(all, kind, unit)
         this.shown = shown
-        listed = watcher.inbox.listed()
+        listed = watcher.inbox.listedOutsideOlder()
         if (shown.isEmpty()) list.addView(look.caption(context.getString(R.string.received_none)), look.rowParams())
         val close =
             watcher.inbox

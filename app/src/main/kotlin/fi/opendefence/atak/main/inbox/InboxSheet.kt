@@ -350,7 +350,8 @@ internal class InboxSheet(
 
     // Mark all read: the dots go, the rows stay listed, the catch-up fold counts as opened.
     private fun markAllRead() {
-        watcher.markRead(unreadKeys(watcher.received(settings.orbat())))
+        val received = watcher.received(settings.orbat())
+        watcher.markRead(unreadKeys(received) + UnreadOrder.olderCopies(watcher.inbox, received))
         if (watcher.feeds.foldUnseen) watcher.foldOpened()
         strip = null // taken afresh as the list fills: nothing is unread, so no New
         list?.let(::fill) // and the chip with it
@@ -589,7 +590,9 @@ internal class InboxSheet(
         for ((u, tile) in tiles) {
             val current = UnreadOrder.find(u.key, watcher.inbox, watcher.feeds, arrived)
             current?.let { look.relabel(tile, label(it, arrived, now)) }
-            val muted = current == null || current.removed || (current is Unread.Received && text.stale(current.row, now))
+            val muted =
+                current == null || current.removed || (current is Unread.Listed && current.stale) ||
+                    (current is Unread.Received && text.stale(current.row, now))
             if (tile.isClickable) tile.alpha = if (muted) GONE_ALPHA else 1f
         }
     }

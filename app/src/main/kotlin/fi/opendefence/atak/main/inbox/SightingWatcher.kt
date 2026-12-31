@@ -762,7 +762,10 @@ internal class SightingWatcher(
         caughtUp: Boolean = false,
     ): Boolean {
         val now = System.currentTimeMillis()
-        val routed = AlertRouting.route(inbox, feeds, changes, feed, caughtUp, now, lifetimeMs(settings.staleHours())) ?: return false
+        val lifetime = lifetimeMs(settings.staleHours())
+        // A mark the Inbox took stale on arrival is held read: its copy in Received is read as it comes.
+        if (AlertRouting.readStaleArrivals(inbox, feeds, changes, lifetime)) saveRead()
+        val routed = AlertRouting.route(inbox, feeds, changes, feed, caughtUp, now, lifetime) ?: return false
         known = routed.known
         routed.alerts.forEach { listener?.raised(it.key, it.level) }
         if (routed.tally.isNotEmpty()) {

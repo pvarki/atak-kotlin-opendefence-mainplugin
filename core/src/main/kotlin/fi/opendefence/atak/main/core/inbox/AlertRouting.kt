@@ -20,6 +20,30 @@ data class Routed(
 /** Which alert, if any, each change raises. */
 object AlertRouting {
     /**
+     * Reads the copies in Received, among the keys of [changes] that are not [Change.IGNORED], of the stale reports [inbox]
+     * holds ([Inbox.staleReports]), when the copy's observation was already stale by [lifetime] as it first reached this
+     * phone ([FeedItem.arrivedAge]): one rule everywhere, a stale arrival never shows as new, though its Older row was
+     * read before a later change. A mark that came fresh and went stale unread stays unread in Received, over a later
+     * change and a restart too, though the Inbox's own rebuild cannot tell it from an arrival. Whether a row changed, for
+     * `:app` to save the read state. Call it before [route], so no alert is offered for a row it read.
+     */
+    fun readStaleArrivals(
+        inbox: Inbox,
+        feeds: FeedInbox,
+        changes: Map<String, Change>,
+        lifetime: Long,
+    ): Boolean {
+        val stale = inbox.staleReports()
+        if (stale.isEmpty()) return false
+        val arrived =
+            changes
+                .filterValues { it != Change.IGNORED }
+                .keys
+                .filter { key -> key in stale && feeds[key]?.let { it.arrivedAge >= lifetime } == true }
+        return feeds.markRead(arrived)
+    }
+
+    /**
      * [changes], as `:app` saw them, at [now], epoch milliseconds, with an observation's [lifetime]. Null when every one is
      * [Change.IGNORED]: nothing changed. Otherwise a change to the Inbox's rows ([feed] false) raises what [Inbox.alert]
      * says, and none that Data Sync [caughtUp] after offline time but a close enemy; a change to Received's ([feed]) raises

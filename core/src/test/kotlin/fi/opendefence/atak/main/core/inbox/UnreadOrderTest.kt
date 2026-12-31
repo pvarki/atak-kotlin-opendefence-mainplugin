@@ -151,15 +151,55 @@ class UnreadOrderTest : InboxFixture() {
         observe(enemy("bmp"))
         val received = listOf(arrived("old", minute), arrived("bmp", 0))
         val filled = UnreadOrder.filled(inbox, feeds, received)
-        assertEquals(listOf("bmp", "old"), keys(UnreadOrder.unread(inbox, feeds, received)))
+        assertEquals(listOf("bmp"), keys(UnreadOrder.unread(inbox, feeds, received)), "Older's copy of Received is no news")
         assertTrue(UnreadOrder.fresh(UnreadOrder.unread(inbox, feeds, received), filled).isEmpty())
-        assertIs<Unread.Received>(UnreadOrder.find("old", inbox, feeds, received), "as the strip and Next take it")
-        assertIs<Unread.Listed>(UnreadOrder.find("old", inbox, feeds, emptyList()), "Older's row still found")
+        assertIs<Unread.Listed>(UnreadOrder.find("old", inbox, feeds, received), "Older's row, not its copy of Received")
+        assertIs<Unread.Listed>(UnreadOrder.find("old", inbox, feeds, emptyList()))
         now += 25 * hour
-        inbox.tick(at()) // the band's report goes stale into Older, its row of Received stays
+        inbox.tick(at()) // the band's report goes stale into Older, and its copy of Received with it
         val later = UnreadOrder.unread(inbox, feeds, received)
-        assertIs<Unread.Received>(later.single { it.key == "bmp" })
+        assertEquals(emptyList(), keys(later))
         assertTrue(UnreadOrder.fresh(later, filled).isEmpty())
+    }
+
+    @Test
+    fun `a mark already stale when it came is off the strip, Next and the badge, whatever Received holds`() {
+        observe(enemy("old", north = 1_000.0, time = now - 25 * hour))
+        val received = listOf(arrived("old", minute))
+        assertEquals(emptyList(), keys(UnreadOrder.badged(inbox, feeds, received)))
+        assertEquals(emptyList(), keys(UnreadOrder.unread(inbox, feeds, received)))
+        assertEquals(0, BadgeCount.count(inbox, feeds, received))
+    }
+
+    @Test
+    fun `Mark all read also reads the copy of an Older report, which has no dot on the Inbox`() {
+        observe(enemy("old", north = 1_000.0, time = now - 25 * hour))
+        observe(enemy("bmp"))
+        val received =
+            listOf(arrived("old", minute), arrived("bmp", 0), arrived("other", 0), arrived("seen", 0, unread = false))
+        assertEquals(setOf("old"), UnreadOrder.olderCopies(inbox, received), "not a band's copy, nor one with no report")
+        assertEquals(emptySet(), UnreadOrder.olderCopies(inbox, received.filter { it.key != "old" }))
+    }
+
+    @Test
+    fun `Mark read in All received reads an Older report's copy, and never a band's`() {
+        observe(enemy("old", north = 1_000.0, time = now - 25 * hour))
+        observe(enemy("bmp"))
+        val received = listOf(arrived("old", minute), arrived("bmp", 0), arrived("other", 0))
+        val marked = Received.toMark(received, inbox.listedOutsideOlder()) { it.unread }
+        assertEquals(listOf("old", "other"), keys(marked.map { Unread.Received(it) }))
+    }
+
+    @Test
+    fun `a band's report that goes stale into Older is a stale tile, a post and a fresh report are not`() {
+        observe(enemy("bmp"))
+        val fresh = assertIs<Unread.Listed>(UnreadOrder.find("bmp", inbox, feeds, emptyList()))
+        assertFalse(fresh.stale)
+        now += 25 * hour
+        inbox.tick(at())
+        post("need", PostKind.NEEDS, 0)
+        assertTrue(assertIs<Unread.Listed>(UnreadOrder.find("bmp", inbox, feeds, emptyList())).stale, "its row is muted, so its tile")
+        assertFalse(assertIs<Unread.Listed>(UnreadOrder.find("$source:need", inbox, feeds, emptyList())).stale)
     }
 
     @Test

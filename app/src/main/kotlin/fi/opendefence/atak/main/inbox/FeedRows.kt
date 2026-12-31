@@ -129,11 +129,11 @@ internal class FeedRows(
     }
 
     /**
-     * Received in the Inbox, from [rows], all of it newest first: the newest [SHOWN] lines, without the
-     * enemy marks a band [listed], a [close] one still keeping its source's rows out of a burst as in All received, or
-     * the catch-ups; 'All received (n) ›', which opens [all]; then 'Caught up from feeds (n)', folded, its dot on while it
-     * holds catch-ups not seen: opening it, or [openFold], takes its unit off the badge. With none, since when nothing
-     * has arrived, never an all clear.
+     * Received in the Inbox, from [rows], all of it newest first: the newest [SHOWN] lines, without the enemy marks
+     * another row of the Inbox [listed], Older's too, a [close] one still keeping its source's rows out of a burst as in
+     * All received, or the catch-ups; 'All received (n) ›', which opens [all]; then 'Caught up from feeds (n)', folded,
+     * its dot on while it holds catch-ups not seen: opening it, or [openFold], takes its unit off the badge. With none,
+     * since when nothing has arrived, never an all clear.
      */
     fun received(
         list: LinearLayout,

@@ -19,7 +19,8 @@ enum class BadgeImage {
  * Inbox, each once whichever lists hold it, plus 1 while the catch-up fold holds items not seen yet, at most [MAX]:
  *
  * - the reports in a band and every post that needs me ([Inbox.badged]);
- * - Received's rows ([Received.rows]) that no band lists: directly, through a feed or from my feeds' history;
+ * - Received's rows ([Received.rows]) that no other row of the Inbox lists, Older's included: directly, through a
+ *   feed or from my feeds' history;
  * - FOR YOU's notices about my marks.
  *
  * Not sent never counts: none of these holds it. Alert settings never change the count.
