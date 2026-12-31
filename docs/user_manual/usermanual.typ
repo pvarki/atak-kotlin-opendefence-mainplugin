@@ -4,19 +4,28 @@
 #import "formatting.typ": *
 
 // Screenshots (images/) sit beside the text they belong to, as in the ATAK plugin manuals: text on the left, cropped
-// captures stacked on the right in a column of the given width share, each scaled to fit its share of the height.
-#let with-shots(body, width: 40%, height: 80%, ..paths) = layout(size => {
+// captures on the right in a column of the given width share. Stacked, each is scaled to fit its share of the height
+// (`shares`, equal by default); with `row: true` they stand side by side.
+#let with-shots(body, width: 40%, height: 80%, row: false, shares: none, ..paths) = layout(size => {
   let paths = paths.pos()
-  let h = (size.height * height - 0.8em * (paths.len() - 1)) / paths.len()
-  let shots = paths.map(path => box(
-    width: 100%,
+  let n = paths.len()
+  let shares = if shares == none { paths.map(_ => 1 / n) } else { shares }
+  let shot(path, w, h) = box(
+    width: w,
     height: h,
     align(center + horizon, image(path, fit: "contain", width: 100%, height: 100%)),
-  ))
+  )
+  let shots = if row {
+    let w = (size.width * width - 0.8em * (n - 1)) / n
+    grid(columns: n, column-gutter: 0.8em, ..paths.map(path => shot(path, w, size.height * height)))
+  } else {
+    let free = size.height * height - 0.8em * (n - 1)
+    stack(spacing: 0.8em, ..paths.zip(shares).map(((path, share)) => shot(path, 100%, free * share)))
+  }
   grid(
     columns: (1fr, size.width * width),
     column-gutter: 1.5em,
-    body, stack(spacing: 0.8em, ..shots),
+    body, shots,
   )
 })
 
@@ -96,6 +105,8 @@
       With the device on its side, the popup shows every control at full size in two columns. The top row holds the
       side slider, *Cancel*, *MGRS* (for a point only) and *Place*.
     ],
+    width: 50%,
+    row: true,
     "images/m3-symbols.png",
     "images/m4b-friendly-orbat.png",
   )
@@ -144,6 +155,8 @@
       attack is labelled HS (Finnish for direction of attack) and a main supply route MSR; on your own side your
       unit's label follows, such as HS 1J.
     ],
+    width: 50%,
+    row: true,
     "images/m5-kinds.png",
     "images/m5c-draw-hint.png",
   )
@@ -261,6 +274,7 @@
       When your admin publishes a new setup, a card on the map says so. If your unit is no longer in it, pick it again.
     ],
     "images/m10-unit.png",
+    height: 90%,
   )
 ]
 
@@ -318,6 +332,7 @@
   #table(
     columns: (auto, 1fr),
     stroke: none,
+    table.header([*Message*], [*What to do*]),
     [NOT SENT], [The mark is only on this device. Tap *Send to…* on its card.],
     [Not an MGRS coordinate], [Check the grid reference you typed.],
     [An area needs three corners, not in a row.], [Draw the area again with at least three corners.],

@@ -25,6 +25,9 @@ small.
 - Surface lock (J1), also part of `check`: `./gradlew checkClassSurface`. After a reviewed change,
   `./gradlew writeClassSurface` rewrites `gradle/class-surface-*.txt`; review the diff.
 - Lint and format: `prek run --all-files`; `./gradlew ktlintFormat`.
+- Manual check, in every PR: a change a user sees updates the user manual's text and screenshots in the same PR, and
+  the built PDF (CI's `manual-preview`) is checked against `docs/user_manual/STYLE.md`: layout, page breaks and
+  screenshot sizes. A PR that changes nothing a user sees says "No manual change".
 - Version bump, once per PR, last: `bump-my-version bump patch|minor|major`.
 - Hooks, once per clone, with prek installed per user (`uv tool install prek`):
   `prek install --hook-type pre-commit --hook-type commit-msg`.
