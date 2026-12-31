@@ -209,8 +209,6 @@ android/os/Bundle
 android/os/Bundle.<init>
 android/os/Bundle.getString
 android/os/Bundle.putStringArray
-android/os/LocaleList
-android/os/LocaleList.get
 android/os/Parcelable
 android/os/PowerManager
 android/os/PowerManager.isInteractive
@@ -1307,9 +1305,6 @@ java/nio/charset/CodingErrorAction.REPORT
 java/security/MessageDigest
 java/security/MessageDigest.digest
 java/security/MessageDigest.getInstance
-java/text/DateFormat
-java/text/DateFormat.format
-java/text/DateFormat.getDateInstance
 java/text/Normalizer
 java/text/Normalizer$Form
 java/text/Normalizer$Form.NFKD
@@ -1342,8 +1337,6 @@ java/util/Collection.size
 java/util/Collection.toArray
 java/util/Comparator
 java/util/Comparator.compare
-java/util/Date
-java/util/Date.<init>
 java/util/EnumSet
 java/util/EnumSet.of
 java/util/HashMap

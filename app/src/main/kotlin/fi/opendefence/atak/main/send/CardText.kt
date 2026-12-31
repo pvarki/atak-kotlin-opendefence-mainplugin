@@ -1,7 +1,6 @@
 package fi.opendefence.atak.main.send
 
 import android.content.Context
-import fi.opendefence.atak.main.PhoneLanguage
 import fi.opendefence.atak.main.R
 import fi.opendefence.atak.main.core.inbox.Display
 import fi.opendefence.atak.main.core.item.shownAt
@@ -147,16 +146,6 @@ internal fun shown(
     time: Long,
     now: Long = System.currentTimeMillis(),
 ): String = shownAt(time, now, ::clockOffset)
-
-/**
- * The locale dates are written in: the phone's own where it speaks the language ODMain's words are in, else that
- * language, so an sv-FI phone, which gets ODMain's English, never gets Swedish dates among them.
- */
-internal fun wordsLocale(context: Context): Locale {
-    val language = if (context.resources.getBoolean(R.bool.labels_in_finnish)) "fi" else "en"
-    val phone = PhoneLanguage.locale(context) // ATAK's process says en_US
-    return if (phone.language == language) phone else Locale.forLanguageTag(language)
-}
 
 /** How far the phone's clock runs ahead of UTC at [epochMs], in milliseconds, summer time included. */
 internal fun clockOffset(epochMs: Long): Long =

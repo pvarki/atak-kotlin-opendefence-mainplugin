@@ -16,6 +16,8 @@ private const val MINUTE_MS = 60_000L
 private const val DAY_MS = 86_400_000L
 private const val FIRST_MS = -62_167_219_200_000L // 0000-01-01T00:00Z
 private const val LAST_MS = 253_402_300_799_999L // 9999-12-31T23:59:59.999Z
+private const val FIRST_DAY = -719_528L // 0000-01-01
+private const val LAST_DAY = 2_932_896L // 9999-12-31
 
 // The zone letters from -12 to +12 hours: Z is 0, A to I are +1 to +9, K to M +10 to +12 (no J), N to Y -1 to -12.
 private const val ZONES = "YXWVUTSRQPONZABCDEFGHIKLM" // pragma: allowlist secret
@@ -136,6 +138,12 @@ fun spanAt(
     // Its end as the start's clock reads it: UTC where the start's zone letter is Z for an offset no letter names.
     val last = hhmm(local(to, zone(offset(to))))
     return if (dayOf(start) == dayOf(end)) "$start–$last" else "$start–$end"
+}
+
+/** The local day [epochDay], days since 1970-01-01, as a heading names it: `28DEC2026`. Clamped as [dtgOf] is. */
+fun dateOf(epochDay: Long): String {
+    val date = civil(epochDay.coerceIn(FIRST_DAY, LAST_DAY))
+    return String.format(Locale.ROOT, "%02d%s%04d", date % 100, MONTHS[(date / 100 % 100 - 1).toInt()], date / 10_000)
 }
 
 /**

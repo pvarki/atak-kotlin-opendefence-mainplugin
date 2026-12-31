@@ -167,4 +167,13 @@ class DtgTest {
         // 2110 to 2140 UTC on the 28th is 0240 to 0310 local on the 29th: the DTG says UTC, so does its end.
         assertEquals("282110ZDEC2026–2140", spanAt(1_798_492_200_000L, 1_798_494_000_000L, now, india))
     }
+
+    @Test
+    fun `a day is named by its date, DDMONYYYY`() {
+        assertEquals("28DEC2026", dateOf(20_815L))
+        assertEquals("01JAN1970", dateOf(0))
+        assertEquals("29FEB2028", dateOf(21_243L))
+        assertEquals("01JAN0000", dateOf(Long.MIN_VALUE))
+        assertEquals("31DEC9999", dateOf(Long.MAX_VALUE))
+    }
 }
