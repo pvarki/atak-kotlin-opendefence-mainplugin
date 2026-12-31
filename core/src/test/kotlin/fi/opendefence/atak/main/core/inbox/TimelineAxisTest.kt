@@ -606,6 +606,7 @@ class TimelineAxisTest {
         }
         assertEquals(1, TimelineAxis.dayOfMonth(-719_468L)) // 0000-03-01, an era's first day
         assertEquals(29, TimelineAxis.dayOfMonth(-719_469L)) // 0000-02-29
+        assertEquals(31, TimelineAxis.dayOfMonth(-719_529L)) // -0001-12-31: a year before 0 still counts a day, 1 to 31
     }
 
     @Test

@@ -56,6 +56,7 @@ import fi.opendefence.atak.main.core.symbol.CotTypes
 import fi.opendefence.atak.main.core.symbol.Identity
 import fi.opendefence.atak.main.core.symbol.MilSymbol
 import fi.opendefence.atak.main.send.Placing
+import fi.opendefence.atak.main.send.clockOffset
 import gov.tak.api.commons.graphics.Bitmap
 import gov.tak.api.engine.map.IMapRendererEnums
 import gov.tak.api.symbology.ISymbolTable
@@ -64,7 +65,6 @@ import gov.tak.api.util.AttributeSet
 import gov.tak.platform.marshal.MarshalManager
 import gov.tak.platform.symbology.SymbologyProvider
 import java.io.IOException
-import java.util.Calendar
 import java.util.Locale
 import java.util.UUID
 import android.graphics.Bitmap as AndroidBitmap
@@ -667,18 +667,8 @@ internal class MarkerEngine(
         }
     }
 
-    /** The placing DTG of a mark made [at], epoch milliseconds, by default now: local time, as the user reads the clock. */
-    fun dtg(at: Long = System.currentTimeMillis()): String =
-        Calendar.getInstance().run {
-            timeInMillis = at
-            dtgOf(
-                get(Calendar.YEAR),
-                get(Calendar.MONTH) + 1,
-                get(Calendar.DAY_OF_MONTH),
-                get(Calendar.HOUR_OF_DAY),
-                get(Calendar.MINUTE),
-            )
-        }
+    /** The placing DTG of a mark made [at], epoch milliseconds, by default now: the phone's local time and its zone letter. */
+    fun dtg(at: Long = System.currentTimeMillis()): String = dtgOf(at, clockOffset(at))
 
     /**
      * ATAK's standard author of a new point, the values `ATAKUtilities.setAuthorInformation` gives one: this device's

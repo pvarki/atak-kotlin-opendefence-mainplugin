@@ -1,5 +1,6 @@
 package fi.opendefence.atak.main.core.inbox
 
+import fi.opendefence.atak.main.core.item.civil
 import fi.opendefence.atak.main.core.item.splitStamp
 import java.util.Locale
 
@@ -239,12 +240,6 @@ class TimelineAxis(
         private const val QUARTER_DAY_MS = 6 * TimelineHours.HOUR_MS
         private const val WEEK_DAYS = 7
         private const val THURSDAY = 3 // 1970-01-01, the epoch's first day, from Monday 0
-        private const val EPOCH_FROM_MARCH = 719_468L // days from 0000-03-01 to 1970-01-01
-        private const val ERA_DAYS = 146_097L // 400 years
-        private const val CENTURY = 36_524L
-        private const val FOUR_YEARS = 1_460L
-        private const val YEAR_DAYS = 365L
-        private const val MONTHS_DAYS = 153L // March to July, a run of 31, 30, 31, 30, 31 days
 
         /** The ticks an axis takes, the finest first: half hours, hours, every 2, 3 or 6 hours, and days. */
         val STEPS: List<Long> = listOf(HALF_HOUR_MS) + listOf(1L, 2L, 3L, 6L, 24L).map { it * TimelineHours.HOUR_MS }
@@ -315,14 +310,8 @@ class TimelineAxis(
 
         /** The day of its month, 1 to 31, of the [epochDay], days since 1970-01-01, on the Gregorian calendar. */
         fun dayOfMonth(epochDay: Long): Int {
-            // Days since 0000-03-01, in 400-year eras, so a leap day ends its year.
-            val z = epochDay + EPOCH_FROM_MARCH
-            val era = (if (z >= 0) z else z - ERA_DAYS + 1) / ERA_DAYS
-            val inEra = z - era * ERA_DAYS
-            val year = (inEra - inEra / FOUR_YEARS + inEra / CENTURY - inEra / (ERA_DAYS - 1)) / YEAR_DAYS
-            val inYear = inEra - (YEAR_DAYS * year + year / 4 - year / 100)
-            val month = (5 * inYear + 2) / MONTHS_DAYS
-            return (inYear - (MONTHS_DAYS * month + 2) / 5 + 1).toInt()
+            val date = civil(epochDay)
+            return (date - Math.floorDiv(date, 100L) * 100).toInt() // a year before 0 is negative: the day still counts up
         }
 
         /** Pixels an hour that show [span] across [room] pixels. */

@@ -1,6 +1,7 @@
 package fi.opendefence.atak.main.core.send
 
 import fi.opendefence.atak.main.core.inbox.Point
+import fi.opendefence.atak.main.core.item.EPOCH_FROM_MARCH
 import fi.opendefence.atak.main.core.item.NetText
 import fi.opendefence.atak.main.core.item.isCotType
 import fi.opendefence.atak.main.core.item.isUid
@@ -12,7 +13,6 @@ import fi.opendefence.atak.main.core.item.isUid
  */
 object ServerTime {
     private val FORM = Regex("(20[0-9]{2})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})\\.([0-9]{3})Z")
-    private const val DAYS_TO_1970 = 719_468L // from 0000-03-01, in the count below
 
     /** The time [text] gives, in epoch milliseconds, or null unless it has exactly TAK's form. */
     fun parse(text: String?): Long? {
@@ -33,7 +33,7 @@ object ServerTime {
         if (month !in 1..12 || day !in 1..days || f[3] > 23 || f[4] > 59 || f[5] > 59) return null
         // Days since 1970-01-01 by the days-from-civil count: a year starts in March, so a leap day is its last.
         val y = if (month <= 2) year - 1 else year
-        val epochDay = 365L * y + y / 4 - y / 100 + y / 400 + (153 * ((month + 9) % 12) + 2) / 5 + day - 1 - DAYS_TO_1970
+        val epochDay = 365L * y + y / 4 - y / 100 + y / 400 + (153 * ((month + 9) % 12) + 2) / 5 + day - 1 - EPOCH_FROM_MARCH
         return ((epochDay * 24 + f[3]) * 60 + f[4]) * 60_000L + f[5] * 1_000L + f[6]
     }
 }

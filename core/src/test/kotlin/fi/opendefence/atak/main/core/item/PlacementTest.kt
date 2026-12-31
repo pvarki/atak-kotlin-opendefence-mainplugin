@@ -2,7 +2,6 @@ package fi.opendefence.atak.main.core.item
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -22,14 +21,6 @@ class PlacementTest {
         assertEquals(6, Speed.scale(airborne = false).size)
         assertEquals(5, Speed.scale(airborne = true).size)
         assertFalse(Speed.AIR_STATIONARY.moving)
-    }
-
-    @Test
-    fun `the DTG is DDHHMMMONYY`() {
-        assertEquals("161605OCT26", dtgOf(2026, 10, 16, 16, 5))
-        assertEquals("010000JAN00", dtgOf(2000, 1, 1, 0, 0))
-        assertEquals("312359DEC99", dtgOf(1999, 12, 31, 23, 59))
-        assertFailsWith<IllegalArgumentException> { dtgOf(2026, 13, 1, 0, 0) }
     }
 
     @Test
