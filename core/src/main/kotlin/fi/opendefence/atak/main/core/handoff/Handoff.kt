@@ -5,13 +5,15 @@ import fi.opendefence.atak.main.core.item.Activity
 import fi.opendefence.atak.main.core.item.NetText
 import fi.opendefence.atak.main.core.item.Topic
 import fi.opendefence.atak.main.core.item.isUid
+import fi.opendefence.atak.main.core.send.Feed
 import fi.opendefence.atak.main.core.symbol.Identity
 import fi.opendefence.atak.main.core.symbol.MilSymbol
 import fi.opendefence.atak.main.core.item.isProvider as isProviderId
 
 /**
- * A family plugin's offer to act on marks under one [topic]: what ODMain shows as a HAND TO entry or a Send to… row
- * ([send]). It only ever adds an entry to ODMain's own UI; nothing happens without the user's tap.
+ * A family plugin's offer to act on marks under one [topic]: what ODMain shows as a HAND TO entry, a Send to… row
+ * ([send]) or a check row that goes with a send to a feed ([feed]). It only ever adds an entry to ODMain's own UI;
+ * nothing happens without the user's tap.
  */
 data class Offer(
     /** The provider's id, e.g. its package name. */
@@ -37,8 +39,12 @@ data class Offer(
     val key: String,
     /** A destination row in Send to… (`where=send`), not a HAND TO entry. */
     val send: Boolean = false,
-    /** It takes every item Send to… shows (`any=1`), not only marks of [accepts]. Only with [send]. */
+    /** It takes every item Send to… shows (`any=1`), not only marks of [accepts]. Only with [send] or [feed]. */
     val anyItem: Boolean = false,
+    /** A check row in Send to… (`where=feed`) that goes with a send to a feed: never a HAND TO entry or a Send to… row. */
+    val feed: Boolean = false,
+    /** The line under a feed row's label (`note`): a text. It may change from one offer to the next. Only with [feed]. */
+    val note: String? = null,
 ) {
     init {
         require(isProvider(provider)) { "not a provider id" }
@@ -50,7 +56,9 @@ data class Offer(
         require(version in 1..HandoffApi.MAX_VERSION) { "not an API version" }
         require(HandoffApi.isVer(appVersion)) { "not a version" }
         require(HandoffApi.isToken(key)) { "not a key" }
-        require(send || !anyItem) { "any item only in Send to…" }
+        require(!(send && feed)) { "a Send to… row or a feed row, not both" }
+        require(send || feed || !anyItem) { "any item only in Send to… or a feed row" }
+        require(note == null || (feed && Snapshot.isText(note))) { "a note is a text, and only a feed row's" }
     }
 
     /** Names the offer among all of them, e.g. for the one used last. */
@@ -59,7 +67,7 @@ data class Offer(
     /** Its label in ODMain's language: [labelFi] in Finnish when it has one, else [label]. */
     fun labelIn(finnish: Boolean): String = labelFi?.takeIf { finnish } ?: label
 
-    /** Its Send to… row: the label with the provider's [app] beside it, e.g. `To Element, ODMatrix`. */
+    /** Its Send to… row or check row: the label with the provider's [app] beside it, e.g. `To Element, ODMatrix`. */
     fun sendRow(finnish: Boolean): String = "${labelIn(finnish)}, $app"
 
     companion object {
@@ -159,7 +167,10 @@ data class Snapshot(
     }
 }
 
-/** A hand-off ODMain issued: [id] is the `call` its result must name. */
+/**
+ * A hand-off ODMain issued: [id] is the `call` its result must name. A feed row's call ([feed]) is a share, as a Send to…
+ * row's is, so [send] holds for it too.
+ */
 data class Call(
     val id: String,
     val provider: String,
@@ -172,9 +183,15 @@ data class Call(
     val started: Long,
     /** The [Offer.key] of the offer at the hand-off: the HANDOFF carries it, and a result must echo it. */
     val key: String,
-    /** To a Send to… row ([Offer.send]): its `sent` shared the item, and handed nothing on. */
+    /** To a Send to… row ([Offer.send]) or a feed row ([Offer.feed]): its `sent` shared the item, and handed nothing on. */
     val send: Boolean,
+    /** For a feed row: the name of the feed the item was sent to, as Data Sync lists it ([Feed.isName]). */
+    val feed: String? = null,
 ) {
+    init {
+        require(feed == null || (send && Feed.isName(feed))) { "a feed row's call is a share, and names a feed" }
+    }
+
     /** The [Offer.id] of the offer it answers. */
     val offerId: String get() = idOf(provider, topic)
 }

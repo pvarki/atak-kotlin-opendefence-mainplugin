@@ -223,6 +223,114 @@ class HandoffRegistryTest {
     }
 
     @Test
+    fun `feed rows are check rows, never HAND TO entries or Send to rows`() {
+        val card = offer(provider = "fi.example.a")
+        val send = offer(provider = "fi.example.b").copy(send = true, anyItem = true)
+        val check = offer(provider = "fi.example.c", roles = setOf("HQ")).copy(feed = true, anyItem = true, note = "Ops chat")
+        val plain = offer(provider = "fi.example.d").copy(feed = true)
+        listOf(card, send, check, plain).forEach { assertEquals(Verdict.TAKEN, registry.offer(it)) }
+        assertEquals(listOf(card), registry.offersFor(Identity.HOSTILE, "HQ", null), "no HAND TO entry for a feed row")
+        assertEquals(listOf(card), registry.offersFor(Identity.HOSTILE, "HQ", check.id), "not even the one used last")
+        assertEquals(listOf(send), registry.destinations("HQ"), "no Send to… row for a feed row")
+        assertEquals(listOf(check, plain), registry.feedOffers("HQ"), "in arrival order")
+        assertEquals(listOf(plain), registry.feedOffers("Team Member"), "the roles hold")
+        assertEquals(listOf(plain), registry.feedOffers(null))
+        assertEquals(listOf(card, send, check, plain), registry.offers)
+    }
+
+    @Test
+    fun `a feed row's note changes without a withdraw, its label, label_fi and symbol do not`() {
+        val row = offer().copy(feed = true, note = "Ops chat")
+        assertEquals(Verdict.TAKEN, registry.offer(row))
+        assertEquals(Verdict.TAKEN, registry.offer(row.copy(note = "Recon chat")), "a new note updates in place")
+        assertEquals(Verdict.TAKEN, registry.offer(row.copy(note = null)), "and may go")
+        assertEquals(Verdict.TAKEN, registry.offer(row.copy(note = "Recon chat")), "and come back")
+        assertEquals(listOf(row.copy(note = "Recon chat")), registry.offers)
+        listOf(
+            row.copy(label = "Impostor"),
+            row.copy(labelFi = "Huijari"),
+            row.copy(symbol = parseSidc("10061000001219000000")!!),
+        ).forEach { assertEquals(Verdict.CLAIMED, registry.offer(it), it.toString()) }
+        assertEquals(listOf(row.copy(note = "Recon chat")), registry.offers)
+    }
+
+    @Test
+    fun `a changed note is a changed offer for the rate limit, a repeat is free`() {
+        val row = offer().copy(feed = true, note = "Chat 0")
+        assertEquals(Verdict.TAKEN, registry.offer(row))
+        repeat(HandoffRegistry.MAX_OFFERS_PER_MINUTE - 1) {
+            assertEquals(Verdict.TAKEN, registry.offer(row.copy(note = "Chat ${it + 1}")))
+        }
+        val last = row.copy(note = "Chat ${HandoffRegistry.MAX_OFFERS_PER_MINUTE - 1}")
+        assertEquals(Verdict.TAKEN, registry.offer(last), "a repeat of the held offer costs nothing")
+        assertEquals(Verdict.RATE, registry.offer(row.copy(note = "Chat over")), "the eleventh change in a minute")
+        assertEquals(Verdict.DROPPED, registry.offer(row.copy(note = "Chat again")), "reported once")
+        assertEquals(listOf(last), registry.offers, "the note held is the last one taken")
+        assertEquals(Verdict.TAKEN, registry.offer(last), "still free")
+        now += 60_000
+        assertEquals(Verdict.TAKEN, registry.offer(row.copy(note = "Chat over")))
+    }
+
+    @Test
+    fun `a feed row counts as a topic`() {
+        (1..HandoffRegistry.MAX_TOPICS - 1).forEach { assertEquals(Verdict.TAKEN, registry.offer(offer(topic = "t$it"))) }
+        assertEquals(Verdict.TAKEN, registry.offer(offer(topic = "row").copy(feed = true)))
+        assertEquals(Verdict.FULL, registry.offer(offer(topic = "t5")), "a fifth topic: the feed row took one")
+        assertEquals(Verdict.FULL, registry.offer(offer(topic = "row2").copy(feed = true)), "a feed row is no extra")
+        (1..3).forEach {
+            assertEquals(Verdict.TAKEN, registry.offer(offer(provider = "fi.example.p$it", topic = "r$it").copy(feed = true)))
+        }
+        assertEquals(Verdict.TAKEN, registry.offer(offer(provider = "fi.example.p1", topic = "r9").copy(feed = true)))
+        assertEquals(8, registry.offers.size)
+        assertEquals(Verdict.FULL, registry.offer(offer(provider = "fi.example.p2", topic = "r8").copy(feed = true)), "8 in all")
+    }
+
+    @Test
+    fun `a call to a feed row names the feed and is a share, also when its offer went before the result`() {
+        val row = offer().copy(feed = true, anyItem = true, note = "Ops chat")
+        registry.offer(row)
+        assertNull(registry.begin("odmain-1", row), "a feed row needs the feed it went to")
+        assertNull(registry.begin("odmain-1", row, "a|b"))
+        assertNull(registry.begin("odmain-1", row, "x".repeat(65)))
+        assertNull(registry.begin("odmain-1", row, ""))
+        val call = assertNotNull(registry.begin("odmain-1", row, "RECON"))
+        assertEquals(Call(call.id, row.provider, row.topic, "odmain-1", 1, now, KEY, send = true, feed = "RECON"), call)
+        assertEquals(row.id, call.offerId)
+        result(call, CallState.OPEN)
+        registry.withdraw(Withdraw(row.provider))
+        assertEquals(call, result(call, CallState.SENT), "sent after sign-out is a share, handing nothing on")
+        assertTrue(call.send)
+        assertNull(result(call, CallState.SENT), "the call ended")
+    }
+
+    @Test
+    fun `no feed for a call to any other offer`() {
+        val card = offer(provider = "fi.example.a")
+        val send = offer(provider = "fi.example.b").copy(send = true, anyItem = true)
+        listOf(card, send).forEach(registry::offer)
+        assertNull(registry.begin("odmain-1", card, "RECON"), "a HAND TO entry has no feed")
+        assertNull(registry.begin("odmain-1", send, "RECON"), "nor a Send to… row")
+        assertNull(registry.begin("odmain-1", offer(provider = "fi.example.z").copy(feed = true), "RECON"), "an offer not live")
+        assertNotNull(registry.begin("odmain-1", card))
+        assertNotNull(registry.begin("odmain-2", send))
+    }
+
+    @Test
+    fun `a feed row's call waits like another, one in flight per mark`() {
+        val row = offer().copy(feed = true, anyItem = true)
+        registry.offer(row)
+        val first = assertNotNull(registry.begin("odmain-1", row, "RECON"))
+        assertNull(registry.begin("odmain-1", row, "RECON"), "a double tap")
+        result(first, CallState.REFUSED)
+        assertNotNull(registry.begin("odmain-1", row, "OTHER"), "refused frees the mark")
+    }
+
+    @Test
+    fun `the PING reply lists what ODMain takes`() {
+        assertEquals("feed,pick", registry.pingResult("x", "1.0.0")["has"])
+    }
+
+    @Test
     fun `a call to a Send to row is a share, also when its offer went before the result`() {
         val card = offer(provider = "fi.example.a")
         val row = offer(provider = "fi.example.b").copy(send = true, anyItem = true)

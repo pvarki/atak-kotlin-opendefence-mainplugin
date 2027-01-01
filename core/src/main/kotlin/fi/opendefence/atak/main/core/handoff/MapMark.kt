@@ -71,7 +71,8 @@ fun HandoffRegistry.refusesUid(
 ): Boolean {
     if (isUid(mark.uid)) return false
     val identity = mark.identity()
-    return (identity != null && offersFor(identity, role, null).isNotEmpty()) || destinations(role).any { it.takes(mark) }
+    return (identity != null && offersFor(identity, role, null).isNotEmpty()) ||
+        (destinations(role) + feedOffers(role)).any { it.takes(mark) }
 }
 
 private fun MapMark.identity(): Identity? = if (!point || contact) null else Identity.fromCotType(type, sidc)
@@ -83,14 +84,14 @@ private fun MapMark.identity(): Identity? = if (!point || contact) null else Ide
  */
 fun MapMark.fireItem(): FireItem? = if (isUid(uid)) FireRequest.target(type, how, sidc, point, closed, contact) else null
 
-// Whether the offer takes [mark], its uid and this device's role aside: a Send to… offer only an item Send to… shows,
-// and with `any` every such item; an offer otherwise only a point of an identity it takes.
+// Whether the offer takes [mark], its uid and this device's role aside: a Send to… offer or a feed row only an item Send to…
+// shows, and with `any` every such item; an offer otherwise only a point of an identity it takes.
 private fun Offer.takes(mark: MapMark): Boolean =
-    (!send || mark.sendableKind()) && (anyItem || mark.identity()?.let { it in accepts } == true)
+    (!(send || feed) || mark.sendableKind()) && (anyItem || mark.identity()?.let { it in accepts } == true)
 
 /**
  * Whether the live offer [id] turns [mark] away because of the mark: a bad uid, an item Send to… does not show (for a
- * Send to… offer), or an identity the offer does not take. False when the offer is gone, or takes the mark but not
+ * Send to… offer or a feed row), or an identity the offer does not take. False when the offer is gone, or takes the mark but not
  * this device's role.
  */
 fun HandoffRegistry.noLongerTakes(
@@ -108,14 +109,24 @@ fun HandoffRegistry.destinationsFor(
 ): List<Offer> = if (isUid(mark.uid)) destinations(role).filter { it.takes(mark) } else emptyList()
 
 /**
- * The live offer [id], a HAND TO entry or a Send to… row, when it takes [mark] on a device in ATAK [role]: what a tap
- * hands the item to, checked again at the tap. Null when it went or no longer takes the item.
+ * The feed rows for [mark] on a device in ATAK [role], in arrival order, by the rule of a Send to… row of the same offer
+ * ([destinationsFor]): `any` takes every item Send to… shows, else a point mark whose identity the offer takes. None for an
+ * item without Send to…. Whether a send to a feed is possible, and whether Send to… is for one item, is the sheet's.
+ */
+fun HandoffRegistry.feedRowsFor(
+    mark: MapMark,
+    role: String?,
+): List<Offer> = if (isUid(mark.uid)) feedOffers(role).filter { it.takes(mark) } else emptyList()
+
+/**
+ * The live offer [id], a HAND TO entry, a Send to… row or a feed row, when it takes [mark] on a device in ATAK [role]:
+ * what a tap hands the item to, checked again at the tap. Null when it went or no longer takes the item.
  */
 fun HandoffRegistry.offerFor(
     mark: MapMark,
     role: String?,
     id: String,
-): Offer? = (offersFor(mark, role, null) + destinationsFor(mark, role)).firstOrNull { it.id == id }
+): Offer? = (offersFor(mark, role, null) + destinationsFor(mark, role) + feedRowsFor(mark, role)).firstOrNull { it.id == id }
 
 /** The HAND TO offers for [mark], in the chooser's order; none for a mark ODMain never hands on. */
 fun HandoffRegistry.offersFor(

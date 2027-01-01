@@ -186,6 +186,57 @@ class MapMarkTest {
     }
 
     @Test
+    fun `feed rows are the feed offers that take the item by a Send to row's rule, apart from the rest`() {
+        val anyRow = offer("any", Identity.entries.toSet()).copy(feed = true, anyItem = true, note = "Ops chat")
+        val hostiles = offer("hostiles").copy(feed = true)
+        val hq = offer("hq").copy(feed = true, anyItem = true, roles = setOf("HQ"))
+        val card = offer().copy(provider = "fi.example.atak.other")
+        listOf(element, anyRow, hostiles, hq, card).forEach(registry::offer)
+        assertEquals(listOf(anyRow, hostiles), registry.feedRowsFor(mark, null))
+        assertEquals(listOf(anyRow, hostiles, hq), registry.feedRowsFor(mark, "HQ"), "the roles hold")
+        assertEquals(listOf(element), registry.destinationsFor(mark, null), "a feed row is no Send to… row")
+        assertEquals(listOf(card), registry.offersFor(mark, null, null), "and no HAND TO entry")
+        val friend = mark.copy(type = "a-f-G", sidc = null)
+        listOf(drawing, route, bearing, friend, friend.copy(point = false)).forEach {
+            assertEquals(listOf(anyRow), registry.feedRowsFor(it, null), "only a row that takes any item: $it")
+        }
+        listOf(mark.copy(how = "m-g"), mark.copy(contact = true), route.copy(contact = true), mark.copy(uid = "spaced uid"))
+            .forEach { assertEquals(emptyList(), registry.feedRowsFor(it, null), "$it") }
+        assertEquals(emptyList(), HandoffRegistry({ 0L }, { "0".repeat(32) }, NONCE).feedRowsFor(mark, null))
+    }
+
+    @Test
+    fun `a tap finds a live feed row again, only while it takes the item`() {
+        val row = offer("row").copy(feed = true, anyItem = true)
+        val hostiles = offer("hostiles").copy(feed = true)
+        listOf(row, hostiles).forEach(registry::offer)
+        assertEquals(row, registry.offerFor(route, null, row.id))
+        assertEquals(hostiles, registry.offerFor(mark, null, hostiles.id))
+        assertNull(registry.offerFor(route, null, hostiles.id), "a row without any takes only marks of its ids")
+        assertNull(registry.offerFor(route.copy(contact = true), null, row.id))
+        registry.withdraw(Withdraw(row.provider, row.topic), NONCE)
+        assertNull(registry.offerFor(route, null, row.id), "withdrawn")
+    }
+
+    @Test
+    fun `a feed row lost to a bad uid is a refusal to count, and one that no longer takes the item says so`() {
+        val long = "W".repeat(70)
+        val hostiles = offer("hostiles").copy(feed = true)
+        registry.offer(hostiles)
+        assertTrue(registry.refusesUid(mark.copy(uid = long), null))
+        assertFalse(registry.refusesUid(drawing.copy(uid = long), null), "it takes only marks of ids")
+        val row = offer("row").copy(feed = true, anyItem = true)
+        registry.offer(row)
+        assertTrue(registry.refusesUid(drawing.copy(uid = long), null))
+        assertFalse(registry.refusesUid(drawing, null), "a valid uid")
+        assertFalse(registry.noLongerTakes(drawing, row.id))
+        assertTrue(registry.noLongerTakes(mark.copy(how = "m-g"), row.id), "now a track")
+        assertTrue(registry.noLongerTakes(route.copy(contact = true), row.id))
+        assertTrue(registry.noLongerTakes(drawing, hostiles.id), "not a mark of its ids")
+        assertFalse(registry.noLongerTakes(mark, hostiles.id))
+    }
+
+    @Test
     fun `a mark ATAK keeps in version 11 hands on in version 10`() {
         assertEquals("10061000141211000000", assertNotNull(mark.copy(sidc = "11061000141211000000").snapshot(own = true)).sidc)
         assertEquals("10061000141211000000", assertNotNull(mark.snapshot(own = true)).sidc)
