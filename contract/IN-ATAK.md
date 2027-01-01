@@ -440,7 +440,7 @@ on the fires feed and the asker's Inbox row) and fills none of it with its own c
 | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | value   | a plugin's word for an option, `[a-z0-9-]{1,16}`                                                                                                                                                                                                                 |
 | options | 1 to 16 options, comma-separated, each `value:label`, the label a text of 1 to 16 characters with no `,` or `:`; a `*` before one value makes it the one chosen first, else the first is; a lone `*` as the first element (`*,a:A,b:B`) leaves none chosen first |
-| state   | `rcv` (received, and each time it is given to another team before an answer), `acc` (accepted, and every step after it), `rej` (declined), `don` (done)                                                                                                          |
+| state   | `rcv` (received, each time it is given to another team before an answer, and open again), `acc` (accepted, and every step after it), `rej` (declined), `don` (done)                                                                                              |
 | line    | a text of 1 to 48 characters: the plugin's own words                                                                                                                                                                                                             |
 
 ### Asking
@@ -498,8 +498,9 @@ request's author link: the sender's word, never proof, as `README.md` says of au
 `name` (the mark's or area's name, a text), `lat` and `lon` (the request's point, six decimals) and `mine` (`1` when
 this device asked, also for one asked before an ATAK restart). ODMain sends it only to the live plugin whose `provider`
 the request names, when the request first reaches this device: made here, once it went to the fires feed, or arrived
-from it, and again when that plugin offers anew, for every request still open. A provider acts only on a FIRES_REQUEST
-with its own `provider` and `key`.
+from it, and again when that plugin offers anew, for every request still open: not ended, and not lapsed, which a request
+opened again does 120 minutes after its asking too. A provider acts only on a FIRES_REQUEST with its own `provider` and
+`key`.
 
 ### `P.FIRES_STATUS`, provider to ODMain
 
@@ -507,7 +508,8 @@ with its own `provider` and `key`.
 fires feed (`README.md`, the answer), once a TAK server is connected, and, when this device asked, shows it at once. A
 provider sends a status when its users move the request on, never more than one a second for one request, and only as
 a legal next state: `rcv`, then more `rcv` steps, then `acc` or `rej`, then from `acc` more `acc` steps and at last
-`don`; `rej` and `don` end it. An older ODMain drops a second `rcv`.
+`don`; `rej` and `don` end it. From `acc` it may also send `rcv`, which opens the request again, as after an abort or a
+cancel, and goes on from there as from the first `rcv`. An older ODMain drops a second `rcv`, and `rcv` after `acc`.
 
 A clock time in `line` is a full date-time group, `301412BNOV2026`, never `1412` on its own and never `14:12`: the
 answer reaches other phones and is read later, on another day too. A span within one day gives its start in full and its

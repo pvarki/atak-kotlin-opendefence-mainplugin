@@ -16,7 +16,10 @@ data class FiresHeld(
     /** The last state a plugin of this device gave it: [RequestState.SENT] until one does. */
     val state: RequestState = RequestState.SENT,
 ) {
-    /** Whether no plugin took it within [FireRequest.LAPSE_S] of its asking, as of [now], epoch milliseconds. */
+    /**
+     * Whether it stands at `snt` or `rcv` [FireRequest.LAPSE_S] after its asking, as of [now], epoch milliseconds; a
+     * request opened again too.
+     */
     fun lapsed(now: Long): Boolean =
         (state == RequestState.SENT || state == RequestState.RECEIVED) && now >= asked + FireRequest.LAPSE_S * MS_PER_S
 }

@@ -165,11 +165,15 @@ and their own stale hours.
 ## `<__odmain>`, kind `req` (request) and `ans` (answer)
 
 A request asks for something to be done about a mark; whoever does it answers. Both are implemented for the topic
-`fires`: Request fires and The answer (below). A device applies an answer only to a request it sent, and only as a
-legal next state: `snt` → `rcv` → `acc` or `rej`, `acc` → `don` (`rcv` may be skipped); a later answer in the same
-state `rcv` or `acc` updates its line, as when the request is given to another team (`Assigned 1J`). An older ODMain
-drops a second `rcv`: the answering device refuses it as not a legal next state, and the asker's device keeps the first
-line.
+`fires`: Request fires and The answer (below). A device applies an answer only to a request it sent, and only as a legal
+next state: `snt` → `rcv` → `acc` or `rej`, `acc` → `don` (`rcv` may be skipped); a later answer in the same state `rcv`
+or `acc` updates its line, as when the request is given to another team (`Assigned 1J`). `acc` → `rcv` opens the request
+again, as after an abort or a cancel (`Aborted, open again`). It still lapses 120 minutes after its asking. After an
+`acc`, an `rcv` counts only if newer than the latest answer. While it is the latest, only newer answers count; after a
+new `acc`, answers made no later than the old `acc` are still dropped. A reopening `rcv` that arrives before the `acc`
+it follows is not seen as one: that `acc`, arriving late, is applied. An older
+ODMain drops a second `rcv`, and `rcv` after `acc`: the answering device refuses it as not a legal next state, and the
+asker's device keeps the line it had.
 
 `req` and `ans` carry ODMain's own topics only. They are unsigned: a request proves nothing about who asked, and an
 answer nothing about who answered. A family plugin's topics travel in that plugin's own CoT detail, never in

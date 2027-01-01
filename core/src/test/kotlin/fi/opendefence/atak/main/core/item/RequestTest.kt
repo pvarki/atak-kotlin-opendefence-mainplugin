@@ -345,7 +345,7 @@ class RequestTest {
     }
 
     @Test
-    fun `a later answer in rcv or acc may repeat its state, no other may`() {
+    fun `a later answer may repeat rcv or acc, or open an accepted request again`() {
         val steps =
             RequestState.entries
                 .flatMap { from -> RequestState.entries.filter(from::canStepTo).map { from to it } }
@@ -356,6 +356,7 @@ class RequestTest {
             setOf(
                 RequestState.RECEIVED to RequestState.RECEIVED,
                 RequestState.ACCEPTED to RequestState.ACCEPTED,
+                RequestState.ACCEPTED to RequestState.RECEIVED,
             ),
             steps - moves,
         )

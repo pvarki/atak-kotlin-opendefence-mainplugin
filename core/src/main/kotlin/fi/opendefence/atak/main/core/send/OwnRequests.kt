@@ -15,8 +15,13 @@ data class Latest(
     val line: String,
     /** The plugin's label. */
     val by: String,
-    /** When the answer was made, epoch milliseconds: what orders two answers in one state. */
+    /** When the answer was made, epoch milliseconds: what orders two answers that no legal move orders. */
     val at: Long,
+    /**
+     * When the `acc` was made that an `rcv` last opened again, epoch milliseconds, or 0: an answer made then or before is
+     * an old copy, which would close the request once more.
+     */
+    val spent: Long = 0,
 )
 
 /** How far a request this device made has come: it waits for a TAK server, went, never went, or its carrier left the feed. */
@@ -56,8 +61,8 @@ data class Own(
     val state: RequestState get() = latest?.state ?: RequestState.SENT
 
     /**
-     * Whether no plugin took it within [FireRequest.LAPSE_S] of its asking, as of [now], epoch milliseconds: no `acc` ever
-     * came, nor a `rej`. One that waits for a server, or never went, does not lapse: it never reached a plugin.
+     * Whether it stands at `snt` or `rcv` [FireRequest.LAPSE_S] after its asking, as of [now], epoch milliseconds; a
+     * request opened again too. One that waits for a server, or never went, does not lapse: it never reached a plugin.
      */
     fun lapsed(now: Long): Boolean =
         went &&
@@ -147,11 +152,11 @@ data class OwnRow(
 
 /**
  * The fire requests this device made, and how each is going (`contract/README.md`, The answer): the Inbox's Sent rows.
- * An answer counts only for a request made here that went, as a legal next state, or as a newer `rcv` or `acc`, which
- * updates the line; answers are not signed, so one proves nothing about who sent it. A request made while no TAK server
- * was connected waits for one ([hold], [take]) and goes after it, or is taken back ([cancel]). At most [MAX_ROWS] are
- * held, the oldest dropped first, and one is kept up to a day after its asking. Not thread-safe: use it on the map's
- * thread.
+ * An answer counts only for a request made here that went, as a legal next state, or as a newer one that updates the
+ * line or opens an accepted request again ([RequestState.canStepTo]); answers are not signed, so one proves nothing
+ * about who sent it. A request made while no TAK server was connected waits for one ([hold], [take]) and goes after it,
+ * or is taken back ([cancel]). At most [MAX_ROWS] are held, the oldest dropped first, and one is kept up to a day after
+ * its asking. Not thread-safe: use it on the map's thread.
  */
 class OwnRequests {
     private val held = LinkedHashMap<String, Own>()
@@ -297,8 +302,9 @@ class OwnRequests {
 
     /**
      * Applies [answer], made at [at], epoch milliseconds, and returns true; or returns false and changes nothing: not a
-     * request made here, not a legal next state ([RequestState.canMoveTo]), and not an answer in the same state `rcv` or
-     * `acc` newer than the latest ([RequestState.canStepTo]). An answer is dated by its sender's clock, which is its own
+     * request made here, not a legal next state ([RequestState.canMoveTo]) nor an answer newer than the latest that may
+     * follow it ([RequestState.canStepTo]), or one made no later than the `acc` that was opened again ([Latest.spent]),
+     * or, while it is open again, than the latest `rcv`. An answer is dated by its sender's clock, which is its own
      * word: it counts as made at [now], epoch milliseconds, when that is later, so a clock far ahead blocks no later
      * answer and what is kept is always read back ([HeldText]).
      */
@@ -311,11 +317,14 @@ class OwnRequests {
         if (!own.went) return false
         val made = minOf(at, now)
         val latest = own.latest
-        val moves =
-            own.state.canMoveTo(answer.state) ||
-                (latest != null && own.state == answer.state && own.state.canStepTo(answer.state) && made > latest.at)
+        // While an `rcv` has the request open again, only what is newer than it counts: an `acc` held offline may come late.
+        val reopened = latest != null && latest.spent > 0 && latest.state == RequestState.RECEIVED
+        if (latest != null && made <= if (reopened) latest.at else latest.spent) return false
+        val moves = own.state.canMoveTo(answer.state) || (latest != null && own.state.canStepTo(answer.state) && made > latest.at)
         if (!moves) return false
-        held[answer.requestId] = own.copy(latest = Latest(answer.state, answer.line, answer.by, made))
+        val again = latest != null && latest.state == RequestState.ACCEPTED && answer.state == RequestState.RECEIVED
+        val spent = if (again) latest.at else latest?.spent ?: 0
+        held[answer.requestId] = own.copy(latest = Latest(answer.state, answer.line, answer.by, made, spent))
         return true
     }
 

@@ -92,7 +92,7 @@ class OwnRequestsTest {
         assertTrue(own.apply(answer("a", RequestState.RECEIVED), now))
         assertTrue(own.apply(answer("a", RequestState.RECEIVED), now + 1), "a newer rcv")
         assertTrue(own.apply(answer("a", RequestState.ACCEPTED), now + 2))
-        assertFalse(own.apply(answer("a", RequestState.RECEIVED), now + 3), "back")
+        assertFalse(own.apply(answer("a", RequestState.RECEIVED), now + 2), "no newer than the acc")
         assertFalse(own.apply(answer("a", RequestState.REJECTED), now + 3), "after accepted")
         assertTrue(own.apply(answer("a", RequestState.DONE), now + 4))
         assertFalse(own.apply(answer("a", RequestState.DONE), now + 5))
@@ -113,7 +113,7 @@ class OwnRequestsTest {
         assertFalse(own.apply(answer("a", RequestState.ACCEPTED, line = "Stale news"), now + 15), "older")
         assertFalse(own.apply(answer("a", RequestState.ACCEPTED, line = "Same time"), now + 20), "equal")
         assertEquals("Launched", own["a"]?.latest?.line)
-        assertFalse(own.apply(answer("a", RequestState.RECEIVED, line = "Late"), now + 30), "a lower state is no step")
+        assertFalse(own.apply(answer("a", RequestState.RECEIVED, line = "Late"), now + 20), "no newer than the acc")
         assertTrue(own.apply(answer("a", RequestState.DONE, line = "Landed"), now + 40))
         assertEquals(RequestState.DONE, own["a"]?.state)
     }
@@ -129,7 +129,55 @@ class OwnRequestsTest {
         assertEquals("Assigned 2J", own["a"]?.latest?.line)
         assertTrue(own.apply(answer("a", RequestState.ACCEPTED, line = "Tasked"), now + 30))
         assertEquals(RequestState.ACCEPTED, own["a"]?.state)
-        assertFalse(own.apply(answer("a", RequestState.RECEIVED, line = "Late"), now + 40), "a lower state is no step")
+        assertFalse(own.apply(answer("a", RequestState.RECEIVED, line = "Late"), now + 30), "no newer than the acc")
+    }
+
+    @Test
+    fun `rcv after acc opens a request again, so a reassignment reaches its row and it can lapse again`() {
+        own.add(request("a"), "Drones", "A", now)
+        own.apply(answer("a", RequestState.ACCEPTED, line = "Assigned 1J"), now + 1_000)
+        assertFalse(own.apply(answer("a", RequestState.RECEIVED, line = "Old"), now + 1_000), "no newer than the acc")
+        assertTrue(own.apply(answer("a", RequestState.RECEIVED, line = "Aborted, open again"), now + 2_000))
+        assertEquals(RequestState.RECEIVED, own["a"]?.state)
+        assertTrue(own.apply(answer("a", RequestState.RECEIVED, line = "Assigned 2J"), now + 3_000))
+        assertFalse(own.apply(answer("a", RequestState.ACCEPTED, line = "Assigned 1J"), now + 1_000), "the old acc again")
+        assertEquals("Assigned 2J", line("a"))
+        assertEquals(setOf("a"), own.lapsed(now + FireRequest.LAPSE_S * 1_000))
+        assertTrue(own.apply(answer("a", RequestState.ACCEPTED, line = "Launched"), now + 4_000))
+        assertEquals("Launched", line("a"))
+        assertEquals(emptySet(), own.lapsed(now + FireRequest.LAPSE_S * 1_000))
+    }
+
+    @Test
+    fun `an answer made no later than the reopened acc is dropped, after a new acc too`() {
+        own.add(request("a"), "Drones", "A", now)
+        own.apply(answer("a", RequestState.ACCEPTED, line = "Assigned 1J"), now + 5_000)
+        own.apply(answer("a", RequestState.RECEIVED, line = "Aborted, open again"), now + 11_000)
+        own.apply(answer("a", RequestState.ACCEPTED, line = "Assigned 2J"), now + 12_000)
+        assertFalse(own.apply(answer("a", RequestState.DONE, line = "Done"), now + 5_000), "made with the old acc")
+        assertEquals("Assigned 2J", line("a"))
+    }
+
+    @Test
+    fun `a request opened again after its 120 minutes reads Lapsed until a new acc`() {
+        val end = now + FireRequest.LAPSE_S * 1_000
+        own.add(request("a"), "Drones", "A", now)
+        own.apply(answer("a", RequestState.ACCEPTED, line = "Assigned 1J"), now + 1_000)
+        assertTrue(own.apply(answer("a", RequestState.RECEIVED, line = "Aborted, open again"), end + 1_000))
+        assertEquals("Lapsed", line("a", end + 2_000))
+        assertTrue(own.apply(answer("a", RequestState.ACCEPTED, line = "Assigned 2J"), end + 3_000))
+        assertEquals("Assigned 2J", line("a", end + 4_000))
+    }
+
+    @Test
+    fun `an acc made before the rcv that opened a request again is dropped, though it was never seen`() {
+        own.add(request("a"), "Drones", "A", now)
+        own.apply(answer("a", RequestState.ACCEPTED, line = "Assigned 1J"), now + 5_000)
+        own.apply(answer("a", RequestState.RECEIVED, line = "Aborted, open again"), now + 11_000)
+        assertFalse(own.apply(answer("a", RequestState.ACCEPTED, line = "Launched"), now + 10_000), "held offline")
+        assertEquals("Aborted, open again", line("a"))
+        assertTrue(own.apply(answer("a", RequestState.ACCEPTED, line = "Assigned 2J"), now + 12_000))
+        assertEquals("Assigned 2J", line("a"))
     }
 
     @Test
@@ -369,12 +417,18 @@ class OwnRequestsTest {
         uids: List<String> = ids.map(FireRequest::uid),
     ) = tags.listed("FIRES", carriers(kind, uids = uids).changes.map { HistoryRow(it, 10) }, now)
 
-    private fun post(id: String): Post? {
-        val row = own.rows(now).single { it.own.request.id == id }
+    private fun post(
+        id: String,
+        at: Long = now,
+    ): Post? {
+        val row = own.rows(at).single { it.own.request.id == id }
         return row.post(lines)
     }
 
-    private fun line(id: String) = post(id)?.line
+    private fun line(
+        id: String,
+        at: Long = now,
+    ) = post(id, at)?.line
 
     @Test
     fun `a request whose carrier left the feed reads Removed, not its answer, and still ends a day after its asking`() {
@@ -679,7 +733,7 @@ class OwnRequestsTest {
         assertEquals(Phase.Went, back["a"]?.phase, "it went: a plugin is handed it as it arrives, mine")
         assertEquals(Phase.Waiting(fires), back["b"]?.phase, "it still waits")
         assertEquals(before, back.rows(later).map { it.post(lines) }, "the rows read as they did")
-        assertFalse(back.apply(answer("a", RequestState.RECEIVED), later), "a new answer takes the same rules")
+        assertFalse(back.apply(answer("a", RequestState.REJECTED), later), "a new answer takes the same rules")
         assertTrue(back.apply(answer("a", RequestState.DONE, line = "Landed"), later))
     }
 

@@ -244,10 +244,22 @@ class HeldTextTest {
     }
 
     @Test
+    fun `a request opened again keeps the time of the acc it was opened after`() {
+        val again = went(latest = tasked.copy(state = RequestState.RECEIVED, spent = asked + 4_000))
+        val text = HeldText.format(HeldAnswers(), listOf(again))
+        assertEquals(sline(11, "rcv").removeSuffix("|1") + "||${asked + 4_000}", text)
+        assertEquals(listOf(again), parse(text).value.requests)
+        val bad = listOf("", "0", "soon", "0${asked + 4_000}", "${asked + 5_001}").map { "${sline()}|$it" }
+        for (line in bad + "${sline().replace("|acc|Tasked 1J|Drones|${asked + 5_000}|", "|||||")}|${asked + 4_000}") {
+            assertEquals(1, parse(line).skipped, line)
+        }
+    }
+
+    @Test
     fun `a line for a request that went with a bad field is skipped and counted`() {
         val bad =
             listOf(
-                "${sline()}|extra", // too many fields
+                "${sline()}|${asked + 4_000}|extra", // too many fields
                 sline().substringBeforeLast("|"), // too few fields
                 sline(0, "R"), // a request that waits has no such line
                 sline(1, "bad id"),
