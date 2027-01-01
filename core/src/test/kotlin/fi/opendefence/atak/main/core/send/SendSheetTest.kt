@@ -119,6 +119,21 @@ class SendSheetTest {
     }
 
     @Test
+    fun `a feed send is possible only while a feed row is open`() {
+        assertTrue(sheet().feedOpen)
+        assertTrue(sheet(marks = emptyList()).feedOpen, "someone else's item, not in a feed")
+        assertTrue(!sheet(feeds = null).feedOpen, "Data Sync is not loaded")
+        assertTrue(!sheet(feeds = emptyList()).feedOpen, "loaded, with no writable feed")
+        val inObs = sheet(marks = listOf(local.copy(state = SendState.InFeed(obs, 1))))
+        assertNull(inObs.feedMute, "Feed › is not muted as a whole")
+        assertTrue(!inObs.feedOpen, "a mark in a feed: every feed row is muted")
+        assertTrue(!sheet(marks = emptyList(), inAFeed = true).feedOpen, "someone else's item already in a feed")
+        val changed = sheet(marks = listOf(local.copy(state = SendState.Changed(obs))))
+        assertEquals(listOf(obs), (changed.feeds + changed.otherFeeds).filter { it.mute == null }.map { it.feed })
+        assertTrue(changed.feedOpen, "my mark changed in its own feed: Update OBS is open")
+    }
+
+    @Test
     fun `someone else's item goes anywhere until it is in a feed, then nowhere`() {
         val local = sheet(marks = emptyList())
         assertTrue((local.feeds + local.otherFeeds + local.roles.take(2)).all { it.mute == null } && local.usual?.mute == null)

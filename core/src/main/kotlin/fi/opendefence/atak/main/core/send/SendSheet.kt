@@ -67,6 +67,12 @@ data class SendSheet(
     /** Why Role › is muted: nobody holds a role it offers. */
     val roleMute: Mute? get() = Mute.NO_ROLE.takeIf { roles.isEmpty() }
 
+    /**
+     * Whether a send to a feed can go from this sheet: some feed row is open. The usual and the alternative row are
+     * among them when they name a feed, as they come from the same rows.
+     */
+    val feedOpen: Boolean get() = (feeds + otherFeeds).any { it.mute == null }
+
     companion object {
         /** The longest feed name shown. */
         const val MAX_LABEL = 32

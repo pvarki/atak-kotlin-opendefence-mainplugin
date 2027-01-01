@@ -25,6 +25,7 @@ import fi.opendefence.atak.main.core.handoff.MapMark
 import fi.opendefence.atak.main.core.handoff.Offer
 import fi.opendefence.atak.main.core.handoff.Snapshot
 import fi.opendefence.atak.main.core.handoff.destinationsFor
+import fi.opendefence.atak.main.core.handoff.feedRowsFor
 import fi.opendefence.atak.main.core.handoff.fireItem
 import fi.opendefence.atak.main.core.handoff.handoffIdentity
 import fi.opendefence.atak.main.core.handoff.noLongerTakes
@@ -91,6 +92,21 @@ internal class Handoffs(
     }
 
     /**
+     * The feed rows for [item], the check rows of Send to… that follow a send to a feed: none while busy, and none for an
+     * item without Send to….
+     */
+    fun feedRowsFor(item: MapItem): List<Offer> {
+        if (busy()) return emptyList()
+        return read(item)?.let { registry.feedRowsFor(it, settings.atakRole()) }.orEmpty()
+    }
+
+    /** The feed row ticked in Send to…, by its offer's id. */
+    fun ticked(): String? = settings.tickedFeed()
+
+    /** Ticks the feed row [id], which unticks any other, or none with null. */
+    fun tick(id: String?) = settings.setTickedFeed(id)
+
+    /**
      * What a request for fires may be about, if [item] is one (`contract/IN-ATAK.md`, Fires, Asking): its kind and the
      * identity ODMain reads. Which plugins take it is the fires registry's.
      */
@@ -124,25 +140,27 @@ internal class Handoffs(
     }
 
     /**
-     * Hands the item [uid] to [offer], a HAND TO entry or a Send to… row: looks it up again, checks that the offer
-     * still takes it, as the provider offers it now, and snapshots it. An offer still held that no longer takes the
+     * Hands the item [uid] to [offer], a HAND TO entry, a Send to… row or a feed row: looks it up again, checks that the
+     * offer still takes it, as the provider offers it now, and snapshots it. An offer still held that no longer takes the
      * item means the item changed: for an entry, no longer an enemy mark; for a row, one the provider cannot take. Any
-     * other offer that no longer takes it is not available: gone by a WITHDRAW or a third miss, or not for this role.
+     * other offer that no longer takes it is not available: gone by a WITHDRAW or a third miss, or not for this role. A
+     * feed row also names in [feed] the feed the item was just sent to.
      */
     fun start(
         uid: String,
         offer: Offer,
+        feed: String? = null,
     ) {
         val mark = find(uid)?.let(::read) ?: return card(R.string.mark_gone)
         val live =
             registry.offerFor(mark, settings.atakRole(), offer.id)
                 ?: return when {
                     !registry.noLongerTakes(mark, offer.id) -> card(context.getString(R.string.not_available, label(offer)))
-                    offer.send -> card(context.getString(R.string.refused, label(offer)))
+                    offer.send || offer.feed -> card(context.getString(R.string.refused, label(offer)))
                     else -> card(R.string.not_enemy)
                 }
         val snapshot = mark.snapshot(uid in mine) ?: return card(R.string.mark_gone)
-        send(snapshot, live)
+        send(snapshot, live, feed)
     }
 
     /** A provider reported [state] on a [call] ODMain issued. */
@@ -197,8 +215,9 @@ internal class Handoffs(
     private fun send(
         snapshot: Snapshot,
         offer: Offer,
+        feed: String? = null,
     ) {
-        val call = registry.begin(snapshot.uid, offer) ?: return
+        val call = registry.begin(snapshot.uid, offer, feed) ?: return
         broadcast(HandoffApi.HANDOFF, HandoffApi.encode(call, snapshot))
         log.info("hand-off offered")
         val label = label(offer)
@@ -224,7 +243,7 @@ internal class Handoffs(
                     card(context.getString(R.string.not_available, label))
                 } else {
                     clearCard()
-                    send(snapshot, live)
+                    send(snapshot, live, feed)
                 }
             }
             show(

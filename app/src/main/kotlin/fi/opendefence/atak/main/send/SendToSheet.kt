@@ -29,12 +29,14 @@ import fi.opendefence.atak.main.marker.MarkerEngine
 
 /**
  * Send to…, one short menu from the radial and from the card after Place: Feed ›, the favourite target, strong,
- * Role ›, a family plugin's Send to… rows with its app beside them, such as To Element, ODMatrix ›, then HAND TO.
- * Feed › and Role › open a selector over it, which dims it: the admin's feeds for my unit first, then the rest A to Z;
- * the roles, with their phones online. One tap sends to one target, closes the sheets and gives a haptic tick; a muted
- * row only says why. A plugin's row closes the menu and hands the item on, and the plugin's own picker sends. ✕, a pull
- * down, Back and a tap outside cancel and send nothing. Targets are read when it opens, and again at the tap. It sends
- * my marks, as one, or anyone's item it shows on, which never becomes mine.
+ * Role ›, a family plugin's check rows, its Send to… rows with its app beside them, such as To Element, ODMatrix ›, then
+ * HAND TO. Feed › and Role › open a selector over it, which dims it: the admin's feeds for my unit first, then the rest
+ * A to Z; the roles, with their phones online. One tap sends to one target, closes the sheets and gives a haptic tick; a
+ * muted row only says why. A check row, such as Link in chat, shows for one item while a send to a feed is possible: a
+ * tap ticks it, or unticks it, and sends nothing, and the ticked one is handed the item once a send to a feed from this
+ * sheet handed something to Data Sync. A plugin's row closes the menu and hands the item on, and the plugin's own picker
+ * sends. ✕, a pull down, Back and a tap outside cancel and send nothing. Targets are read when it opens, and again at the
+ * tap. It sends my marks, as one, or anyone's item it shows on, which never becomes mine.
  */
 internal class SendToSheet(
     private val context: Context,
@@ -60,7 +62,9 @@ internal class SendToSheet(
         val handTo = item?.let(handoffs::offersFor).orEmpty()
         val rows = item?.let(handoffs::destinationsFor).orEmpty()
         val sheet = if (theirs == null) sends.sheet(marks) else sends.sheet(theirs)
-        val subject = Subject(marks, theirs, theirs?.let { sends.feedOf(it.uid) }, sheet.usual)
+        // Check rows only while a feed row of this sheet is open: else no feed send can go.
+        val checks = if (sheet.feedOpen) item?.let(handoffs::feedRowsFor).orEmpty() else emptyList()
+        val subject = Subject(marks, theirs, theirs?.let { sends.feedOf(it.uid) }, sheet.usual, uid, checks)
         lateinit var menu: Dialog
         val close = { menu.dismiss() }
         val explain = look.caption().apply { setTextColor(AGING) }
@@ -70,6 +74,7 @@ internal class SendToSheet(
         val roles = { selector(R.string.send_roles, sheet.roles, 0, subject, close) }
         list.addView(opener(ROLE, R.string.send_role, sheet.roleMute, explain, roles), look.rowParams())
         subject.placed()?.let { list.addView(look.caption(it), look.rowParams()) }
+        if (checks.isNotEmpty()) list.addView(checkRows(checks), LinearLayout.LayoutParams(MATCH, WRAP))
         if (uid != null) {
             for (offer in rows) {
                 val row =
@@ -82,6 +87,31 @@ internal class SendToSheet(
             if (handTo.isNotEmpty()) handTo(list, uid, handTo, close)
         }
         menu = sheet(list, explain, title(marks, theirs))
+    }
+
+    // A plugin's feed rows as check rows: a tap ticks one, or unticks it, and sends nothing. At most one is ticked, so ticking
+    // one unticks the rest; the choice is kept for the next Send to… while the offer is live. Drawn again at each tap.
+    private fun checkRows(offers: List<Offer>): LinearLayout {
+        val block = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+
+        fun draw() {
+            block.removeAllViews()
+            val ticked = handoffs.ticked()
+            for (offer in offers) {
+                val on = offer.id == ticked
+                lateinit var row: View
+                row =
+                    look.glyphRow(if (on) TICKED else UNTICKED, handoffs.sendRow(offer), null, {
+                        row.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                        handoffs.tick(if (on) null else offer.id)
+                        draw()
+                    }, subtitle = offer.note)
+                row.isSelected = on // TalkBack says so; the check mark draws it
+                block.addView(row, look.rowParams())
+            }
+        }
+        draw()
+        return block
     }
 
     // The headline, 'Send: Car / small': the item's title without its stamp, or how many marks.
@@ -288,6 +318,7 @@ internal class SendToSheet(
         }
         view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
         close()
+        subject.follow(row)
     }
 
     // Someone else's item [uid] as the map holds it now, while Send to… shows on it.
@@ -302,6 +333,10 @@ internal class SendToSheet(
         val theirs: MapMark?,
         val tag: LabelStatus.InFeed?,
         val usual: SheetRow?,
+        /** The one item Send to… is for, if it is for one: what a ticked feed row is handed. */
+        val uid: String?,
+        /** The check rows this sheet shows. */
+        val checks: List<Offer>,
     ) {
         /** For the favourite's caption: the kind of mark its last used target is kept for. */
         val identity = marks.firstOrNull()?.identity ?: theirs?.handoffIdentity()
@@ -311,6 +346,17 @@ internal class SendToSheet(
             // The favourite row itself, not an equal row picked under Role › or Feed ›.
             if (theirs == null) return sends.send(marks.map { it.uid }, row, Via.FAVOURITE.takeIf { row === usual })
             return live(theirs.uid)?.let { sends.send(it, row) } ?: 0
+        }
+
+        /**
+         * After a send to [row]'s target went and the sheets closed: a send to a feed hands the item to the feed row this
+         * sheet shows ticked, with the feed's name. A role send starts none, and neither does a row that sent nothing.
+         */
+        fun follow(row: SheetRow) {
+            val feed = row.feed ?: return
+            val ticked = handoffs.ticked()
+            val offer = checks.firstOrNull { it.id == ticked } ?: return
+            uid?.let { handoffs.start(it, offer, feed.name) }
         }
 
         fun reason(row: SheetRow): String = words.reason(row, marks.firstOrNull(), tag)
@@ -332,5 +378,9 @@ internal class SendToSheet(
         const val ROLE = "◎"
         const val FAVOURITE = "↑"
         const val CHEVRON = "›"
+        const val TICKED = "✓"
+        const val UNTICKED = "□"
+        const val MATCH = LinearLayout.LayoutParams.MATCH_PARENT
+        const val WRAP = LinearLayout.LayoutParams.WRAP_CONTENT
     }
 }
