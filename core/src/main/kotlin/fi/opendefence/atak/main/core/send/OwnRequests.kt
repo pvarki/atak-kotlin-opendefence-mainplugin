@@ -39,6 +39,9 @@ sealed interface Phase {
 
     /** It went, and its carrier left the feed: deleted from it, as my feed's history says ([OwnRequests.leftFeed]). */
     data object Removed : Phase
+
+    /** [Removed], and a newer answer came since: the row follows its answers again. */
+    data object Followed : Phase
 }
 
 /** A request this device made: it, the plugin's label, the mark's name, when it was asked and its latest answer, if one was applied. */
@@ -55,7 +58,7 @@ data class Own(
     val phase: Phase = Phase.Went,
 ) {
     /** Whether it went, though its carrier may have left the feed since: a request that waits or never went did not. */
-    val went: Boolean get() = phase == Phase.Went || phase == Phase.Removed
+    val went: Boolean get() = phase == Phase.Went || phase == Phase.Removed || phase == Phase.Followed
 
     /** Where it stands: [RequestState.SENT] until an answer came. */
     val state: RequestState get() = latest?.state ?: RequestState.SENT
@@ -104,7 +107,7 @@ data class OwnRow(
 ) {
     /**
      * Its Inbox post, from ODMain itself: the plugin's label, `: ` and the mark's name; under it the first that applies:
-     * - [OwnLines.removed], once its carrier left the feed ([Phase.Removed]), whatever answer came before;
+     * - [OwnLines.removed], once its carrier left the feed and until a newer answer comes ([Phase.Removed]);
      * - [OwnLines.notSent], when it never went or is [expired];
      * - [OwnLines.waiting], while it waits for a TAK server;
      * - [OwnLines.lapsed], once it lapsed;
@@ -267,10 +270,11 @@ class OwnRequests {
 
     /**
      * Notes the requests whose carrier (`odmain-req-` and its id) the history of my feed [feed] in [tags] says left it:
-     * each is [Phase.Removed] from then on, whatever answer came before. A change notice never does: any member of the feed
-     * can send one, and it only has the history read early. Nor does another feed's history: any member of that feed can
-     * add a carrier's uid there and remove it. A carrier that leaves the map for any other reason leaves its row as it was,
-     * and so does a request that waits for a server or never went. Whether any row changed.
+     * each is [Phase.Removed] from then on, whatever answer came before, until a newer one comes ([apply]). A change
+     * notice never does: any member of the feed can send one, and it only has the history read early. Nor does another
+     * feed's history: any member of that feed can add a carrier's uid there and remove it. A carrier that leaves the
+     * map for any other reason leaves its row as it was, and so does a request that waits for a server or never went.
+     * Whether any row changed.
      */
     fun leftFeed(
         tags: FeedTags,
@@ -324,7 +328,8 @@ class OwnRequests {
         if (!moves) return false
         val again = latest != null && latest.state == RequestState.ACCEPTED && answer.state == RequestState.RECEIVED
         val spent = if (again) latest.at else latest?.spent ?: 0
-        held[answer.requestId] = own.copy(latest = Latest(answer.state, answer.line, answer.by, made, spent))
+        val phase = if (own.phase == Phase.Removed) Phase.Followed else own.phase
+        held[answer.requestId] = own.copy(latest = Latest(answer.state, answer.line, answer.by, made, spent), phase = phase)
         return true
     }
 

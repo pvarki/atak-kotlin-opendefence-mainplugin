@@ -582,13 +582,13 @@ down; or `busy`. Exactly one result is sent for each ask ODMain read, and a popu
 - On the asker's device the request is a row under the Inbox's Sent heading: the plugin's label, `: ` and the item's
   name, then the latest answer's `line`, or one of ODMain's own words:
 
-  | The row says    | When                                                               |
-  | --------------- | ------------------------------------------------------------------ |
-  | Sent            | no answer has come yet                                             |
-  | Waiting to send | the request waits for a TAK server                                 |
-  | Not sent        | it never went, or waited for a TAK server past 120 minutes         |
-  | Lapsed          | no `acc` came within 120 minutes, dated when the 120 minutes ended |
-  | Removed         | the request was deleted from the feed, whatever answer came before |
+  | The row says    | When                                                                        |
+  | --------------- | --------------------------------------------------------------------------- |
+  | Sent            | no answer has come yet                                                      |
+  | Waiting to send | the request waits for a TAK server                                          |
+  | Not sent        | it never went, or waited for a TAK server past 120 minutes                  |
+  | Lapsed          | still `snt` or `rcv` 120 minutes after asking, opened again too; dated then |
+  | Removed         | the request was deleted from the feed, and no newer answer came             |
 
   Where no change notice from the feed confirmed that this device added the request within 30 seconds online (60 when
   more than 5 went at once), the row says

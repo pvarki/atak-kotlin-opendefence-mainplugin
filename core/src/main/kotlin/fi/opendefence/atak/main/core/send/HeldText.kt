@@ -23,10 +23,10 @@ import fi.opendefence.atak.main.core.item.isUid
  *   <unit or empty>|<1 for an area, or empty>|<feed contact uid>|<feed name>|<label>|<name or empty>`. A name that cannot
  *   be kept is written empty.
  * - A request that went, for its Sent row: `S|` and the eight fields of an R line from `<id>` to the area flag, then
- *   `<label>|<name or empty>|<state of its latest answer>|<its line>|<its label>|<its time, epoch ms>|<1 when its carrier
- *   left the feed, or empty>`. The four fields of the answer are all there or all empty. A request that was opened again
- *   has one field more, `|<the time of the acc it was opened after, epoch ms>`. A request that never went is
- *   not kept, and nor is one whose answer cannot be kept.
+ *   `<label>|<name or empty>|<state of its latest answer>|<its line>|<its label>|<its time, epoch ms>|<1 when its
+ *   carrier left the feed, 2 when an answer came since, or empty>`. The four fields of the answer are all there or all
+ *   empty. A request that was opened again has one field more, `|<the time of the acc it was opened after, epoch ms>`.
+ *   A request that never went is not kept, and nor is one whose answer cannot be kept.
  *
  * [parse] takes only what [format] writes: anything else is skipped and counted, for the AUDIT line. A request asked a
  * day ago or more is no fault: it is dropped and counted apart ([Held.tooOld]). It never throws.
@@ -38,6 +38,8 @@ object HeldText {
     private const val ANSWER = "A"
     private const val REQUEST = "R"
     private const val SENT = "S"
+    private const val REMOVED = "1"
+    private const val FOLLOWED = "2"
     private const val ANSWER_FIELDS = 9
     private const val REQUEST_FIELDS = 13
     private const val SENT_FIELDS = 16
@@ -141,7 +143,12 @@ object HeldText {
         val latest = own.latest
         val answer = latest?.let { listOf(it.state.wire, it.line, it.by, it.at.toString()) } ?: List(ANSWER_PARTS) { "" }
         if (latest != null && readLatest(answer, Long.MAX_VALUE) == null) return null
-        val removed = if (own.phase == Phase.Removed) "1" else ""
+        val removed =
+            when (own.phase) {
+                Phase.Removed -> REMOVED
+                Phase.Followed -> FOLLOWED
+                else -> ""
+            }
         val spent = listOfNotNull(latest?.spent?.takeIf { it > 0 }?.toString())
         return (listOf(SENT) + shared + listOf(own.label, name) + answer + listOf(removed) + spent).joinToString("|")
     }
@@ -172,19 +179,24 @@ object HeldText {
         return own(fields, now, label = fields[11], name = fields[12])?.copy(phase = Phase.Waiting(feed))
     }
 
-    // A request that went, as [request] reads one: and its answer, whole or not there, and the flag that its carrier left.
+    // A request that went, as [request] reads one: and its answer, whole or not there, and the flag that its carrier left,
+    // with an answer since or not.
     private fun sent(
         fields: List<String>,
         now: Long,
     ): Own? {
         if (fields.size != SENT_FIELDS && fields.size != SENT_FIELDS + 1) return null
-        val removed = fields[15]
-        if (removed != "1" && removed.isNotEmpty()) return null
         val parts = fields.subList(LATEST_AT, LATEST_AT + ANSWER_PARTS)
         val answered = if (parts.all { it.isEmpty() }) null else readLatest(parts, now + SKEW_MS) ?: return null
         val spent = fields.getOrNull(SENT_FIELDS)
         val latest = if (spent == null) answered else answered?.let { openedAfter(it, spent) } ?: return null
-        val phase = if (removed == "1") Phase.Removed else Phase.Went
+        val phase =
+            when (fields[15]) {
+                "" -> Phase.Went
+                REMOVED -> Phase.Removed
+                FOLLOWED -> latest?.let { Phase.Followed } ?: return null
+                else -> return null
+            }
         return own(fields, now, label = fields[9], name = fields[10])?.copy(latest = latest, phase = phase)
     }
 

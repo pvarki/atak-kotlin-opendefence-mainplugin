@@ -431,7 +431,7 @@ class OwnRequestsTest {
     ) = post(id, at)?.line
 
     @Test
-    fun `a request whose carrier left the feed reads Removed, not its answer, and still ends a day after its asking`() {
+    fun `a request whose carrier left the feed reads Removed until a newer answer, and ends a day after its asking`() {
         val tags = FeedTags()
         own.add(request("a"), "Drones", "A", now)
         own.add(request("b"), "Drones", "B", now)
@@ -445,8 +445,12 @@ class OwnRequestsTest {
         assertNull(line("b"), "the other stays as it was")
         assertEquals(RequestState.ACCEPTED, post("a")?.state)
         assertFalse(own.leftFeed(tags, "FIRES"), "once")
+        assertFalse(own.apply(answer("a", RequestState.ACCEPTED, line = "Planned"), now + 1_000), "the same answer again")
+        assertEquals("Removed", line("a"))
         assertTrue(own.apply(answer("a", RequestState.DONE, line = "Landed"), now + 6_000))
-        assertEquals("Removed", line("a"), "a later answer does not bring its line back")
+        assertEquals("Landed", line("a"), "a newer answer is the row's line again")
+        assertFalse(own.leftFeed(tags, "FIRES"), "the history still says removed")
+        assertEquals("Landed", line("a"))
         assertEquals(2, own.rows(now + InboxPost.TTL_MAX_MS - 1).size)
         assertEquals(emptyList(), own.rows(now + InboxPost.TTL_MAX_MS), "a day after its asking, as any row")
     }

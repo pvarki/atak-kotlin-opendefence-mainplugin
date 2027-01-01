@@ -244,6 +244,14 @@ class HeldTextTest {
     }
 
     @Test
+    fun `a removed request an answer came for since is kept as that`() {
+        val followed = went().copy(phase = Phase.Followed)
+        val text = HeldText.format(HeldAnswers(), listOf(followed))
+        assertEquals(sline(15, "2"), text)
+        assertEquals(listOf(followed), parse(text).value.requests)
+    }
+
+    @Test
     fun `a request opened again keeps the time of the acc it was opened after`() {
         val again = went(latest = tasked.copy(state = RequestState.RECEIVED, spent = asked + 4_000))
         val text = HeldText.format(HeldAnswers(), listOf(again))
@@ -287,7 +295,8 @@ class HeldTextTest {
                 sline(14, "-1"),
                 sline(14, "0${asked + 5_000}"), // not as it is written
                 sline(14, "${now + InboxPost.TTL_MAX_MS + 1}"), // a clock more than a day ahead
-                sline(15, "2"),
+                sline(15, "3"),
+                "${sline(15, "2").replace("|acc|Tasked 1J|Drones|${asked + 5_000}|", "|||||")}", // answered, with no answer
                 sline(15, "true"),
             )
         for (text in bad) {
