@@ -28,10 +28,15 @@ What ODMain does. The [Overview](00-overview.md#words-used-here) explains the wo
   name, and no name gets smaller to fit. The bar never covers ATAK's own position readout in the map's bottom-right
   corner: where two rows cannot sit beside it, as upright with Finnish labels and two family plugin buttons on the bar
   (such as ODMatrix's Chat and ODVoice's Voice), it has one row, the Inbox at its left end, beside the readout. A family
-  plugin's button that would leave no room for that upright is refused. Upright it stays where it is over an open pane's
-  handle and ATAK's "Network Signal Derived" line. On a phone on its side, where the map is short, it never covers them
-  or ATAK's zoom buttons either: it has one row while a pane is open or where the Inbox would reach the zoom buttons. It
-  hides while a sheet, draw mode, the pen or the firing-area editor is up.
+  plugin's button that would leave no room for that upright is refused. Upright, while an ATAK pane is open under the
+  map (such as Select Items, Tools, Quick Share or a plugin's pane), or pulled down with its handle still showing, the
+  bar is one row on the map's bottom edge, left of the pane's handle so the handle stays free: the Inbox, the family
+  plugin buttons that fit, then Markers. Family plugin buttons that do not fit leave the row, the last first, and come
+  back when the pane closes. If even the Inbox and Markers do not fit beside the handle, the bar hides until the pane
+  closes. Upright it stays where it is over ATAK's "Network Signal Derived" line. On a phone on its side, where the map
+  is short, it never covers a pane's handle, that line or ATAK's zoom buttons: it has one row while a pane is open or
+  where the Inbox would reach the zoom buttons. It hides while a sheet, draw mode, the pen or the firing-area editor is
+  up.
 - **Popup:** no title while placing. The side slider sits in the header beside ✕, as tall as ✕ so each frame fits over
   its word, each word on one line, smaller where it is too long. Cancel, MGRS and Place sit at the bottom; a line or an
   area is drawn, so it has no MGRS. A side change keeps the popup's top where it is, so the slider stays under the
@@ -62,7 +67,8 @@ What ODMain does. The [Overview](00-overview.md#words-used-here) explains the wo
 - **Lines and areas:** drawn with one finger, or corner by corner. A contact's positions, obstacles and movement are
   drawn too, in its side's colour.
 - **After placing:** a card with Undo, Edit and Send to…, then one tap to the unit's usual target or, where the admin
-  set none, to where this side's last mark went. A mark you have not sent says NOT SENT in yellow.
+  set none, to where this side's last mark went. A mark you have not sent says NOT SENT in yellow. Sent while no TAK
+  server is connected, a mark waits on this phone and goes once one is.
 - **Map labels:** a second line under each point and plain area ODMain draws: its age, Stale, where it stands (NOT
   SENT, Sent to a role, `Feed:` and the feed's name, the family plugin it was handed on to, or Local for someone
   else's mark not known to be in a feed) and who made it. A line, a route or an APP-6D area has no such line: only the
@@ -81,7 +87,12 @@ What ODMain does. The [Overview](00-overview.md#words-used-here) explains the wo
   the item, the one you used last first; under it, whatever the chosen plugin says: its choices and a line of its own.
   Send makes the request for that plugin alone, with what you chose, and sends it to the `FIRES` feed, where the plugin
   reads it. Without that feed the sheet says so and Send is off. You see how the request is going under Sent in the
-  Inbox, in the words of the plugin that took it.
+  Inbox, in the words of the plugin that took it. Made while no TAK server is connected, the request waits and goes
+  once one is: the sheet says so under Send, its row under Sent says Waiting to send, and Cancel request on its card
+  takes it back. A row that waited keeps the time asked. A request deleted from the feed reads Removed there until a
+  newer answer comes. A request the feed did not confirm within 30 seconds online says so there, with how to join the
+  feed again when it may have been left, and its card has Try again. A request stays under Sent for a day after the
+  asking, also over an ATAK restart, with its latest answer, and comes back read.
 - **Areas:** a plugin may take a closed drawing too, a rectangle, a circle, an ellipse or a closed freeform shape, so a
   request can cover an area, e.g. for a recon mission. The request's point is the area's centre. A mark or area you
   placed goes to the feed with the request.
@@ -97,18 +108,30 @@ What ODMain does. The [Overview](00-overview.md#words-used-here) explains the wo
 ## Reading
 
 - **Inbox** on the toolbar and the thumb bar, with a badge, showing:
-  - enemy marks in bands, the closest first: close, under 500 m; near you; and in your unit's area, its Friendly areas
-    of operations and 1 km around its marks and its sub-units';
-  - Reported by your unit, for a leader: the present enemy reports that are not stale, counted by who first reported
-    them, however they reached the phone, the leader's own included: one count per sub-unit, the first 10, one for the
-    leader's unit itself, named as its HQ (`1K HQ` for company `1K`), and one for others, a later sub-unit's reports
-    among them. Each count opens its reports, each naming the person who reported it and their unit;
-  - a New strip;
-  - Received and All received, by original author, CASEVAC requests included;
+  - enemy marks in bands, the closest first, and the closest mark first in each band: close, under 500 m; near you;
+    and in your unit's area, its Friendly areas of operations and 1 km around its marks and its sub-units'. A selector
+    under the Timelines row sets the order, Nearest threat as above or Newest: the same reports, older ones too, in one
+    list, newest first, each with its distance where there is a fix. It is set per phone, and Nearest threat until set.
+    A mark already stale when it reaches the phone is read from the start and listed once, with the older reports,
+    unless it lies beyond every band; its copy under Received is read too: it never shows as new anywhere;
+  - Reported by your unit, for a leader, once turned on in ODMain's settings: the present enemy reports that are not
+    stale, counted by who first reported them, however they reached the phone, the leader's own included: one count
+    per sub-unit, the first 10, one for the leader's unit itself, named as its HQ (`1K HQ` for company `1K`), and one
+    for others, a later sub-unit's reports among them. Each count opens its reports, each naming the person who
+    reported it and their unit;
+  - a New strip, where a tile for something seen on an earlier day shows only its full time, in two lines,
+    `291842B` over `DEC2026`;
+  - a row read by looking at it for 1.5 s keeps its dot until the Inbox closes or Mark all read clears it, also when
+    the list is filled again by the order or by Show n new;
+  - Received and All received, by original author, CASEVAC requests included, never the point that carries a fire
+    request or an answer, nor a card a family plugin hides on its map, known by their detail or their uid
+    (`contract/README.md`, Carriers by uid); what you have not read there stays unread when ATAK restarts, for the
+    same TAK server;
   - For you, with the rows a family plugin puts there: UAVOps's drone requests waiting for this phone, as
     `Drones: Bunker 2`, on the badge until UAVOps takes them out; a high-priority one alerts as Requests for me, and a
     tap opens the request in UAVOps; a row whose plugin gives it a tone has a stripe on its left edge and a faint tint,
-    red for urgent, amber for missing or stale information, blue for a change and green for done;
+    red for urgent, amber for missing or stale information, blue for a change and green for done; a mark of yours
+    another device deleted from a feed, with who; your own deletes through Data Sync add no row;
   - a card for each item: its symbol, its name, in two lines broken after its date-time group where it is long, with the
     distance at the end of its line, what became of it, and who added it on a small line of its own; an item with no
     symbol shows a plain glyph instead, a line, an area's outline or a point's ringed dot, in its map colour where it is
@@ -145,31 +168,32 @@ What ODMain does. The [Overview](00-overview.md#words-used-here) explains the wo
   where they are; the phone remembers each lane's fold, and an ⓘ at the line's end opens the lane's info. A folded
   lane's strip is hatched before what has been loaded of it, or before a read's cap left older changes out, and with no
   change in view there its line says so after its status: Not loaded yet (Offline, Not loaded yet), Older not shown, or
-  for Direct when it began, Nothing seen before Tue 1307. A lane kept unfolded always keeps its fold arrow. Unfolded,
-  each change is one pill at its time, its symbol (its plain glyph where it has none) and short name, the name before
-  the symbol where there is room only there, and under the name, very small, who added it (By ALFA-2, By you; in
-  Finnish, Merk. ALFA-2, Oma merkintä), for a line, an area or a route known only from its feed's history who first
-  added it, you where this phone first added it; a small dot on a new item's symbol, a − on a removed one's, up to 2
-  rows a lane upright and 3 on its side. Older marks that crowd give up their names first, and only changes whose
-  symbols would touch merge into a count mark: its newest item that was not removed, its name where it fits, and always
-  +4. It lists them, each with who added it on a small line of its own. Lanes keep their height as they scroll and zoom.
-  A tap on a change, or on a row of a count mark's list, opens its details over Timelines: who added it, when it was
-  observed, its MGRS and how far and which way it is from you, its status, and a small picture of where it is from you,
-  north up, a square beside the facts upright, its rings' distances clear of the north mark, your dot and the item: a
-  point as its symbol, a line or an area as itself, in its map colour, or by its plain glyph where only its place is
-  known, left out where it would measure nothing, without a position fix. ODMain draws it itself: ATAK's only picture of
-  an area, its imagery capture, reads imagery files on a background thread and shows no marks. Close and go to closes
-  Timelines, flies the map to the item and opens its card. It takes the Inbox's place while open and keeps still: a
-  change that arrives shows Update, which brings it up to now:
-  - a feed's history, read from TAK Server, read only. The reads in the background, at every start and every 2
-    minutes, ask for the last day at most, and an hour after an answer too large to read. A lane reads further back,
-    as far as Timeline history reaches, only as you unfold it or scroll or zoom back past what was read, once each time
-    Timelines open, one read at a time, and those not yet sent are dropped as Timelines close; an answer too large, or
-    two failed reads in a row, makes its next such read ask for 3 days, then none. A folded lane shows only what was
-    read, and a lane says while it reads and where older changes are not shown; a feed's lane with no change in what
-    was read still unfolds, to read further back, while Timeline history reaches past it. Older changes join the lanes
-    where they stand, in the Timelines open as they come in, once no finger is on the lanes and they are still; a
-    newer one that comes with them still waits for Update. The Inbox lists the last day;
+  for Direct when it began, Nothing seen before 0914 today, or Nothing seen before 291307BNOV2026 on an earlier day. A
+  lane kept unfolded always keeps its fold arrow. Unfolded, each change is one pill at its time, its symbol (its plain
+  glyph where it has none) and short name, the name before the symbol where there is room only there, and under the
+  name, very small, who added it (By ALFA-2, By you; in Finnish, Merk. ALFA-2, Oma merkintä), for a line, an area or a
+  route known only from its feed's history who first added it, you where this phone first added it; a small dot on a new
+  item's symbol, a − on a removed one's, up to 2 rows a lane upright and 3 on its side. Older marks that crowd give up
+  their names first, and only changes whose symbols would touch merge into a count mark: its newest item that was not
+  removed, its name where it fits, and always +4. It lists them, each with who added it on a small line of its own.
+  Lanes keep their height as they scroll and zoom. A tap on a change, or on a row of a count mark's list, opens its
+  details over Timelines: who added it, when it was observed, its MGRS and how far and which way it is from you, its
+  status, and a small picture of where it is from you, north up, a square beside the facts upright, its rings' distances
+  clear of the north mark, your dot and the item: a point as its symbol, a line or an area as itself, in its map colour,
+  or by its plain glyph where only its place is known, left out where it would measure nothing, without a position fix.
+  ODMain draws it itself: ATAK's only picture of an area, its imagery capture, reads imagery files on a background
+  thread and shows no marks. Close and go to closes Timelines, flies the map to the item and opens its card. It takes
+  the Inbox's place while open and keeps still: a change that arrives shows Update, which brings it up to now:
+  - a feed's history, read from TAK Server, read only, without the points that carry fire requests and answers or the
+    cards a family plugin hides. The reads in the background, at every start and every 2 minutes, ask for the last day
+    at most, and an hour after an answer too large to read. A lane reads further back, as far as Timeline history
+    reaches, only as you unfold it or scroll or zoom back past what was read, once each time Timelines open, one read at
+    a time, and those not yet sent are dropped as Timelines close; an answer too large, or two failed reads in a row,
+    makes its next such read ask for 3 days, then none. A folded lane shows only what was read, and a lane says while it
+    reads and where older changes are not shown; a feed's lane with no change in what was read still unfolds, to read
+    further back, while Timeline history reaches past it. Older changes join the lanes where they stand, in the
+    Timelines open as they come in, once no finger is on the lanes and they are still; a newer one that comes with them
+    still waits for Update. The Inbox lists the last day;
   - a Direct timeline of what reached you directly, kept for 7 days across restarts and shown as far back as Timeline
     history reaches;
   - Data Sync's own timeline, opened from a feed or a feed item, where Data Sync is loaded.
@@ -181,7 +205,7 @@ What ODMain does. The [Overview](00-overview.md#words-used-here) explains the wo
 - **Admin setup:** an admin sets up the operation in the admin section of ODMain's menu, which only admins see, and
   publishes it from their phone to TAK Server. Every phone fetches it shortly after start, when ODMain's menu opens,
   and when Markers opens if the last fetch is more than 15 minutes old. Until one is published, phones use the
-  built-in setup, with a Finnish rifle company as the ORBAT. It holds:
+  built-in setup, with a Finnish rifle company as an example ORBAT that no user takes as their unit. It holds:
   - the favourites for each side, up to 12 each;
   - the ORBAT, up to 500 units;
   - each unit's usual targets, the first its one-tap target in Send to… and the next its alternative;
@@ -189,18 +213,28 @@ What ODMain does. The [Overview](00-overview.md#words-used-here) explains the wo
   - the family plugins' settings, such as UAVOps's Drone quotas: each shows to an admin whose phone runs that plugin;
   - the time after which a contact is stale: the admin picks 6 or 12 hours, 1, 2 or 7 days, and a setup from a
     template may hold any value from an hour to 30 days.
-- **My unit:** each user picks their own unit in ODMain. When the phone takes a new setup, a card on the map says so
-  and names the user's unit in it, or who published it when someone else did before; when the new setup does not hold
-  the user's unit, the card asks them to pick it again.
+- **My unit:** each user picks their own unit in ODMain from the published ORBAT. Until one is published, My unit says
+  that no units are published for this server yet, and no unit is used, not even one picked from the built-in ORBAT
+  by an earlier ODMain. When the phone takes a new setup, a card on the map says so and names the user's unit in it,
+  or who published it when someone else did before; when the new setup does not hold the user's unit, the card asks
+  them to pick it again.
+- **Another TAK server:** ODMain takes its setup from the first TAK server it calls. When the user says to use
+  another one in ODMain's menu, the old server's setup is no longer used: until the phone takes the new server's
+  setup, it uses the built-in one, and My unit says that no units are published for this server yet. When the new
+  server's first setup arrives, My unit is cleared and a card on the map asks the user to pick it: no unit carries
+  over from the old server. If the user goes back to the old server before the phone took the new server's setup,
+  the old setup and My unit come back at once.
 - **Feeds to follow:** the admin lists, per unit, the feeds its users should follow. A unit follows the feeds listed
   for it, the feeds among its usual targets and the feeds listed for every unit above it. Each phone checks its
   unit's feeds and, when one is not subscribed, the Inbox and ODMain's menu say so. Their Feeds sheet opens Data
   Sync, where the user subscribes. ODMain itself never subscribes.
+- **Reported by your unit:** the leader's counts by sub-unit at the top of the Inbox, off until turned on, set per phone
+  in ODMain's menu. It shows only where your unit is set and has sub-units.
 - **Map wash-out:** lay 25, 50 or 75 % white over the map so that marks stand out on busy imagery, set per phone in
   ODMain's menu.
 - **ATAK's settings:** OpenDefence Main in ATAK's Settings > Tool Preferences sets this phone's own settings, the
-  same as ODMain's menu: My unit, the map's wash-out, Enemy near me and Timeline history. Its Help opens the user
-  manual, where the build carries it.
+  same as ODMain's menu: My unit, the map's wash-out, Enemy near me, Timeline history and Reported by your unit. Its
+  Help opens the user manual, where the build carries it.
 
 ## Known limitations
 

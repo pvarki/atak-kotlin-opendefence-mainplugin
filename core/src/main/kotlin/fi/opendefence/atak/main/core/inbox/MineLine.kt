@@ -15,7 +15,7 @@ enum class MineLine {
     /** Removed here only: the phones of the roles it was sent to keep it. */
     HERE_ONLY,
 
-    /** The feed's owner removed it. */
+    /** The feed no longer has it: another device removed it. */
     REMOVED_BY_FEED,
 
     /** It left my map, and the feed may still have it. */

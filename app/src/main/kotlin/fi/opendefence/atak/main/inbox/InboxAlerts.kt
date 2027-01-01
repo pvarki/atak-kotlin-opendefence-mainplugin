@@ -32,6 +32,7 @@ import fi.opendefence.atak.main.core.inbox.Standing
 import fi.opendefence.atak.main.marker.Look
 import fi.opendefence.atak.main.marker.MapDock
 import fi.opendefence.atak.main.marker.MarkerEngine
+import fi.opendefence.atak.main.send.shown
 
 /**
  * What interrupts, as the Alerts sheet sets each category and feed (Buzz, Banner or List only), and only through the
@@ -231,7 +232,7 @@ internal class InboxAlerts(
                         ]
                     }
                 val where = listOfNotNull(glyph, text.distance(row.distance, row.bearing).takeIf { it.isNotEmpty() }).joinToString(" ")
-                val line = listOf(where, text.at(row.time, now)).filter { it.isNotEmpty() }.joinToString(SEPARATOR)
+                val line = listOf(where, shown(row.time, now)).filter { it.isNotEmpty() }.joinToString(SEPARATOR)
                 val seen = settings.orbat().let { o -> o.unit(row.sighting.reporterUnit)?.let(o::label) }
                 card(
                     text.title(row.sighting),
@@ -279,7 +280,7 @@ internal class InboxAlerts(
                 ?.let { it as? Report }
                 ?.let { text.distance(it.distance, it.bearing) }
                 ?.takeIf { it.isNotEmpty() }
-        val line = listOfNotNull(near, text.at(item.sighting.time, System.currentTimeMillis())).joinToString(SEPARATOR)
+        val line = listOfNotNull(near, shown(item.sighting.time)).joinToString(SEPARATOR)
         val title = listOfNotNull(text.title(item.sighting), what).joinToString(SEPARATOR)
         return card(title, line, null, text.icon(item.sighting, look.dp(ICON_DP))) { open(item.key) }
     }
@@ -299,7 +300,7 @@ internal class InboxAlerts(
         if (notices.isEmpty()) return null
         val one = notices.firstOrNull { it.uid == key }?.takeIf { alert.count == 1 }
         if (one == null) return merged(context.resources.getQuantityString(R.plurals.inbox_mine_changes, notices.size, notices.size))
-        val line = listOfNotNull(text.by(one.by), text.at(one.at, System.currentTimeMillis())).joinToString(SEPARATOR)
+        val line = listOfNotNull(text.by(one.by), shown(one.at)).joinToString(SEPARATOR)
         return card(text.mine(one), line, null, null) { open(one.uid) }
     }
 
@@ -319,7 +320,7 @@ internal class InboxAlerts(
             LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
                 addView(look.line(TITLE_SP, Color.WHITE, MEDIUM, title))
-                if (line.isNotEmpty()) addView(look.line(CAPTION_SP, Look.MUTED, text = line))
+                if (line.isNotEmpty()) addView(look.line(CAPTION_SP, Look.MUTED, text = line, rows = LINE_ROWS))
                 second?.let { addView(look.line(CAPTION_SP, Look.MUTED, text = it)) }
             }
         val close = look.cross({ guard(::hideNow) }, Look.Kind.PLAIN)
@@ -364,6 +365,7 @@ internal class InboxAlerts(
         const val ICON_DP = 32
         const val TITLE_SP = 17f
         const val CAPTION_SP = 14f
+        const val LINE_ROWS = 2 // a banner's line: a callsign of 32 and a full date-time group
         const val SEPARATOR = ", "
         const val EIGHTH = 45f
 

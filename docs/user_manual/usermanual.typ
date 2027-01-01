@@ -47,7 +47,8 @@
       - *Markers* places a unit, a position, a route or an area with its APP-6D symbol.
       - *Send to…* sends a mark to a Data Sync feed, your unit's usual target, an ATAK role or another OpenDefence
         plugin.
-      - *Inbox* shows what arrived: new arrivals first, then the enemy near you.
+      - *Inbox* shows what arrived: new arrivals first, then enemy marks, closest or
+        newest first.
       - *Request* asks another OpenDefence plugin, such as OD UAVOps, to act on a mark.
 
       Every mark is standard Cursor on Target (CoT), and every APP-6D symbol carries its code, so plain ATAK, WinTAK and iTAK users,
@@ -58,7 +59,8 @@
 
       OD Main's buttons sit in the map's bottom-left corner, within your thumb's reach: *Inbox* on top; below it,
       other OpenDefence plugins' buttons (here *Chat*, *Drones*, *Voice*) and *Markers*. The bar hides while the
-      Markers popup or the pen is open.
+      Markers popup or the pen is open. With the device upright and a pane open, the bar is one row beside the pane's
+      handle. Buttons that do not fit there come back when you close the pane.
     ],
     "images/m1-thumbbar.png",
   )
@@ -79,7 +81,7 @@
 
       Under the symbol, set what you saw: *Anticipated*, *Present* or *Destroyed*, and for a unit what it is doing:
       *Moving*, *Halted*, *Digging in* or *Firing*. The name field and the description are optional; the description
-      starts with the date-time group.
+      starts with the date-time group, such as `301430BNOV2026`.
     ],
     "images/m2-popup.png",
   )
@@ -95,7 +97,8 @@
       unit from your ORBAT, or *Other type or search…* for any other symbol. Each ORBAT unit has one mark: placing it
       again moves it. A *Friendly* mark also has *Unit*, the unit it belongs to, and *Owner*, the callsign that keeps it
       up to date: you by default, a TAK contact, or *…* to type one. While your own unit is not set, or is no longer in
-      the ORBAT, *Unit* says *Pick your unit*, and the unit you pick there becomes your own.
+      the ORBAT, *Unit* says *Pick your unit*, and the unit you pick there becomes your own. Until your admin publishes
+      a setup, there are no units to pick.
 
       *Modifiers* adds what is seen of it, such as armoured, wheeled or tracked, and, except on *Unknown*, an HQ, a
       task force or a feint or dummy. *Size* sets the echelon, or how many on equipment and aircraft.
@@ -184,7 +187,9 @@
 
       Beside *Send to…* the card also offers one tap to your unit's usual target, such as *→ HQ*, or, where your admin
       set none, to where your last mark of that side went. While a send is on its way the card says "sending…"; if
-      the server does not confirm it, the card says "not confirmed" and the button becomes *Try again*.
+      the server does not confirm it, the card says "not confirmed" and the button becomes *Try again*. If you may have
+      left the feed in Data Sync, the card says to join it again there before you try again. A change to a sent mark
+      made with no TAK server goes once one is connected: *Edit* says so, and so does the card.
     ],
     "images/m6-card.png",
     "images/m7-sendto.png",
@@ -205,9 +210,15 @@
       + Fill in what the plugin asks, such as *Ask for*, *Priority* and *To*, and tap *Send*. The sheet shows
         your quota: the requests you have left today, or "You hold no quota".
 
-      The request goes to the `FIRES` feed, where the plugin reads it. Without that feed the sheet says "No feed FIRES" and
-      *Send* is greyed out. A mark or area you placed goes to `FIRES` with the request. How the request is going shows under *Sent*
-      in the Inbox, in the words of the plugin that took it.
+      The request goes to the `FIRES` feed, where the plugin reads it. Without that feed the sheet says "No feed FIRES"
+      and *Send* is greyed out. A mark or area you placed goes to `FIRES` with the request. How the request is going
+      shows under *Sent* in the Inbox, in the words of the plugin that took it. With no TAK server connected, the
+      request waits and goes once one is: its row says "Waiting to send". To take it back, tap the row, then *Cancel
+      request*. If the feed does not confirm the request within 30 seconds, the row says "FIRES did not confirm this
+      request". Tap it, join the feed again in Data Sync if you left it, then tap *Try again*. The row stays under
+      *Sent* for a day after you asked, also after ATAK restarts. A request no plugin took within 120 minutes reads
+      "Lapsed", and so does one opened again after that. A request deleted from the feed reads "Removed" until a newer
+      answer comes.
 
       A closed drawing, such as a rectangle or a circle, can be requested too, for example for a recon mission.
     ],
@@ -222,24 +233,41 @@
     [
       Tap *Inbox* on the thumb bar. New arrivals sit on top, then *Timelines*. Next come *For you* and *Sent*, then enemy
       marks by distance: close, under 500 m; near you; and in your unit's area. *Received* comes last. Without GPS,
-      distances are from the last known position or one you set by hand.
-
-      *For you* also lists what another plugin asks of this device, such as an OD UAVOps drone request waiting for you;
-      tap it to open it in that plugin. A high-priority one alerts you; *Alerts → Requests for me* sets how.
-      A stripe and a faint tint on a row tell what it is about: red needs action now, amber is missing or old
-      information, blue is a change and green is done.
+      distances are from the last known position or one you set by hand. A new arrival from an earlier day shows its full
+      time on its tile, in two lines, and nothing else.
 
       Tap a card to fly the map to the item; *‹ Back* returns to the Inbox. *Mark all read* clears the new arrivals.
-      A leader also sees *Reported by your unit*: the present enemy reports
-      counted by the sub-unit that reported them.
-
-      == Alerts
-
-      A banner shows new arrivals, and a close enemy makes the device vibrate. *Alerts* sets each kind of arrival to
-      *Buzz*, *Banner* or *List only*. *No buzz…* keeps OD Main silent for 1, 4 or 8 hours; the badge and banners still show. *Buzz on* ends it early.
+      A row you look at for a moment counts as read; its dot stays until you close the Inbox or tap *Mark all read*.
+      What you have not read under *Received* stays unread when ATAK restarts.
     ],
     "images/m8-inbox.png",
   )
+]
+
+#tak-slide[
+  == Order and Rows
+
+  Under *Timelines*, *Nearest threat* and *Newest* set the order of the enemy marks. *Nearest threat* groups them
+  by distance, the closest first in each group. *Newest* lists them all in one list, older ones too, the newest first,
+  each with its distance. The device remembers the choice. A mark that is already old when it reaches you is read from
+  the start and listed once, with the older reports, unless it is outside all three groups. Its copy under *Received*
+  is read too: it never shows as new.
+
+  *For you* also lists what another plugin asks of this device, such as an OD UAVOps drone request waiting for you; tap
+  it to open it in that plugin. A high-priority one alerts you; *Alerts → Requests for me* sets how. When a feed is
+  deleted from the TAK server, *For you* says so in one row, with how many of your marks went with it.
+
+  A stripe and a faint tint on a row tell what it is about: red needs action now, amber is missing or old information,
+  blue is a change and green is done.
+
+  A leader can also show *Reported by your unit* at the top of the Inbox: the present enemy reports counted by the
+  sub-unit that reported them. It is off until you turn it on in the settings.
+
+  == Alerts
+
+  A banner shows new arrivals, and a close enemy makes the device vibrate. *Alerts* sets each kind of arrival to
+  *Buzz*, *Banner* or *List only*. *No buzz…* keeps OD Main silent for 1, 4 or 8 hours; the badge and banners still
+  show. *Buzz on* ends it early.
 ]
 
 #tak-slide[
@@ -265,11 +293,12 @@
   #with-shots(
     [
       Pick your own unit once: tap *Set your unit to watch its area* in the Inbox, or *My unit* in the settings. Your
-      unit sets which area the Inbox watches and which feeds you should follow. *No unit* clears it.
+      unit sets which area the Inbox watches and which feeds you should follow. *No unit* clears it. Units come from
+      your admin's ORBAT: until your admin publishes a setup, there is none to pick.
 
       When a feed your unit should follow is not subscribed, the Inbox and OD Main's menu say so; tap that line to open
       *Feeds*, then subscribe in ATAK's Data Sync. If a feed needs an invite, ask your leader. OD Main never
-      subscribes for you. The built-in setup is a Finnish rifle company; your admin's ORBAT replaces it.
+      subscribes for you.
 
       When your admin publishes a new setup, a card on the map says so. If your unit is no longer in it, pick it again.
     ],
@@ -287,7 +316,10 @@
   symbols, up to 12 for each side; each unit's usual targets; the feeds each unit follows; and when a contact turns stale.
   Other plugins' settings, such as OD UAVOps' drone quotas, show here too, to an admin whose device runs that plugin.
   Every device fetches the setup shortly after start, when OD Main's menu opens, and when Markers opens if the
-  last fetch is more than 15 minutes old. Until a setup is published, devices use the built-in one.
+  last fetch is more than 15 minutes old. Until a setup is published, devices use the built-in one. If OD Main asks
+  to take its setup from another TAK server and you tap *Use*, the old server's setup no longer applies. Until the new
+  server has a setup, your device uses the built-in one and has no unit of yours. Once it has one, a card asks you to
+  pick your unit again.
 ]
 
 #tak-slide[
@@ -316,6 +348,7 @@
         [*Wash out the map*], [Off, or lays 25, 50 or 75 % white over the map so marks stand out on busy imagery.],
         [*Enemy near me*], [What the Inbox counts as near: 1 km, 10 km or *Own distance…*, 1 to 50 km.],
         [*Timeline history*], [How far back Timelines reach: 24 hours, 3 days or 7 days.],
+        [*Reported by your unit*], [For a leader: counts by sub-unit at the top of the Inbox. Off until you turn it on.],
         [*User manual*], [Opens this guide.],
       )
       The settings page also has a read-only *Operation* section: the operation-wide settings of the other
@@ -334,6 +367,12 @@
     stroke: none,
     table.header([*Message*], [*What to do*]),
     [NOT SENT], [The mark is only on this device. Tap *Send to…* on its card.],
+    [↑ \<feed\>, goes when connected], [No TAK server is connected. The mark goes to the feed once one is.],
+    [ODMain can't show this mark as it is now.], [OD Main can't tell what this mark is from its symbol code or type.
+      Edit it in ATAK's own details.],
+    [Save goes to \<feed\> when connected], [No TAK server is connected. Tap *Save*; the change goes once one is.],
+    [↑ \<feed\>, the change goes when connected], [The change waits on this device until a TAK server is connected.],
+    [! \<feed\>, change not confirmed], [Check Data Sync, then tap *Try again*.],
     [Not an MGRS coordinate], [Check the grid reference you typed.],
     [An area needs three corners, not in a row.], [Draw the area again with at least three corners.],
     [No elevation data here: set the limits. The area gets no fill.], [Drag *L* and *R* by hand; the firing area is
@@ -347,13 +386,32 @@
     [Nobody here holds a role you can send to.], [No one online holds an ATAK role. Send to a feed instead.],
     [\<plugin\> is not available], [The other OpenDefence plugin is not installed or not loaded. Check ATAK's
       *Plugins*.],
+  )
+]
+
+#tak-slide[
+  == Requests, Inbox and Setup
+
+  #table(
+    columns: (auto, 1fr),
+    stroke: none,
+    table.header([*Message*], [*What to do*]),
     [No feed FIRES], [Subscribe to the `FIRES` feed in Data Sync, or ask your leader for an invite.],
+    [No TAK server connected. The request goes when one is.], [You can still send. The request waits on this device and
+      goes once ATAK connects to a TAK server.],
+    [Waiting to send], [No TAK server is connected. The request goes to FIRES once one is.],
+    [Not sent], [The request never reached FIRES: the feed was gone or it waited too long. Ask again.],
+    [\<feed\> did not confirm this request. If you left it, join it again in Data Sync.], [Join the feed again in Data
+      Sync if you left it, then tap *Try again*.],
     [No GPS: distances are from the last known or a set position.], [Wait for a GPS fix, or set your position by
       hand.],
-    [Offline \<time\>: new reports can't reach you.], [Reconnect to the TAK server. Reports arrive once you are online.],
+    [Offline \<how long\>: new reports can't reach you.], [Reconnect to the TAK server. Reports arrive once you are online.],
     [Nobody with \<role\> is online. A feed reaches people later.], [Send to a feed instead, or try again later.],
     [\<feed\> not confirmed], [The server has not confirmed the send. Check Data Sync, then tap *Try again*.],
+    [! \<feed\> did not confirm your last send. If you left it, join it again in Data Sync.], [Tap *Try again*. If you
+      left the feed, join it again in Data Sync first.],
     [You are not an admin on this server], [Only admins can publish a setup.],
     [Connect to the TAK server to publish], [Connect ATAK to the TAK server, then publish again.],
+    [No units are published for this server yet], [Ask your admin to publish a setup.],
   )
 ]

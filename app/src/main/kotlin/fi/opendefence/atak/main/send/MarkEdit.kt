@@ -1,6 +1,8 @@
 package fi.opendefence.atak.main.send
 
 import android.content.Context
+import android.widget.Toast
+import com.atakmap.android.maps.MapView
 import com.atakmap.android.maps.PointMapItem
 import com.atakmap.coremap.maps.coords.GeoPoint
 import fi.opendefence.atak.main.R
@@ -10,6 +12,7 @@ import fi.opendefence.atak.main.core.item.MetaKeys
 import fi.opendefence.atak.main.core.item.splitStamp
 import fi.opendefence.atak.main.core.send.Access
 import fi.opendefence.atak.main.core.send.MarkKind
+import fi.opendefence.atak.main.core.send.SendState
 import fi.opendefence.atak.main.core.symbol.Status
 import fi.opendefence.atak.main.marker.Editing
 import fi.opendefence.atak.main.marker.LockSheet
@@ -20,16 +23,17 @@ import fi.opendefence.atak.main.marker.MarkerTool
 import fi.opendefence.atak.main.marker.forAtak
 
 /**
- * Edit on a mark of mine (only my own marks, and only while Data Sync lists its feed as writable,
- * read at the tap and again at Save, never cached). The marker popup opens on the mark as it is now, on its side, a
- * feed owner's changes included. Save changes it here; in a feed, Data Sync re-publishes it there; sent only to
- * role phones, it goes again to those recorded, which reaches those online now.
+ * Edit on a mark of mine (only my own marks, and only while Data Sync lists its feed as writable
+ * ([DataSyncFeeds.writable]), read at the tap and again at Save). The marker popup opens on the mark as it is now, on
+ * its side, a feed owner's changes included. Save changes it here; in a feed, it goes there as Send to… sends it, held
+ * while offline; sent only to role phones, it goes again to those recorded, which reaches those online now.
  */
 internal class MarkEdit(
     private val context: Context,
     private val engine: MarkerEngine,
     private val mine: Mine,
     private val tool: MarkerTool,
+    private val sends: Sends,
 ) {
     /** Edit on my mark [uid], or the lock sheet when its feed no longer takes my changes. */
     fun open(uid: String) = start(uid, copy = false)
@@ -48,10 +52,12 @@ internal class MarkEdit(
         locked(uid)?.let { name -> if (!copy) return LockSheet.show(context, engine.look, name, if (point) ({ copy(uid) }) else null) }
         val at = if (point) (item as? PointMapItem)?.point ?: return else null
         val metas = MarkReader.KEYS.mapNotNull { key -> item.getMetaString(key, null)?.let { key to it } }.toMap()
-        val fill = MarkReader.read(ItemFacts(item.title, item.remarks, metas))
+        val fill = MarkReader.read(ItemFacts(item.title, item.remarks, metas, item.type), engine.cotTypes)
+        // Neither its code nor its type tells what it is: Edit would show and save something else.
+        if (point && fill.symbol == null && fill.colour == null) return refuse()
         val header =
             when {
-                feed != null -> context.getString(R.string.edit_in, feed.name)
+                feed != null && my.feedHasIt -> context.getString(R.string.edit_in, feed.name)
                 my.labelled -> context.getString(R.string.edit_not_sent)
                 else -> context.getString(R.string.builder_edit)
             }
@@ -60,14 +66,20 @@ internal class MarkEdit(
                 ?.roles
                 ?.joinToString(", ")
                 ?.takeIf { feed == null }
+        // Held for a server: it is Queued, or goes only when one that holds its feed is connected.
+        val held = feed != null && (my.state is SendState.Queued || (my.canUpdate && !DataSyncFeeds.live(feed)))
         val caption =
-            feed?.takeIf { my.canUpdate }?.let { context.getString(R.string.edit_updates, it.name) }
-                ?: roles?.let { context.getString(R.string.edit_resends, it) }
+            when {
+                feed == null -> roles?.let { context.getString(R.string.edit_resends, it) }
+                held -> context.getString(R.string.edit_held, feed.name)
+                my.canUpdate -> context.getString(R.string.edit_updates, feed.name)
+                else -> null
+            }
         val editing =
             Editing(
                 uid = uid,
                 fill = fill,
-                identity = my.identity,
+                identity = fill.symbol?.identity ?: my.identity,
                 at = at,
                 header = header,
                 caption = caption,
@@ -76,6 +88,11 @@ internal class MarkEdit(
                 saveShape = { name, remarks, state -> saveShape(uid, name, remarks, state) },
             )
         tool.edit(editing, copy)
+    }
+
+    private fun refuse() {
+        val host = MapView.getMapView()?.context ?: return
+        Toast.makeText(host, context.getString(R.string.edit_unreadable), Toast.LENGTH_LONG).show()
     }
 
     // The feed of my mark [uid] that Data Sync no longer lists as writable, read now; null while I may change it.
@@ -91,7 +108,7 @@ internal class MarkEdit(
         at: GeoPoint,
     ) {
         engine.update(mark, at)
-        if (!republish(uid)) resend(uid)
+        publish(uid)
     }
 
     // A line, an area or a route: its name, an older one's stamp gone even when the name stays, and what its graphic
@@ -116,10 +133,8 @@ internal class MarkEdit(
             item.setMetaString(MetaKeys.MILSYM, forAtak(code))
         }
         control.forEach { (k, v) -> item.setMetaDouble(k, v) }
-        if (!republish(uid)) {
-            engine.persist(uid)
-            resend(uid)
-        }
+        engine.commit(uid)
+        publish(uid)
     }
 
     // Sent only to role phones, never to a feed: the change goes to the phones recorded, once the map holds it.
@@ -128,12 +143,10 @@ internal class MarkEdit(
         engine.later { engine.sendTo(uid, sent.uids.toList(), sent.roles) }
     }
 
-    // In a feed, Data Sync re-publishes my mark there and it waits for TAK's notice; false when it is only here.
-    private fun republish(uid: String): Boolean {
-        val my = mine[uid] ?: return false
-        val feed = my.feed?.takeIf { my.canUpdate } ?: return false
-        engine.republish(uid)
-        mine.change { it.sending(uid, feed, System.currentTimeMillis()) }
-        return true
+    // The change goes where the mark went, once the map holds it: to its feed with the marks placed with it, held while
+    // offline; sent only to role phones, to those recorded.
+    private fun publish(uid: String) {
+        val my = mine[uid] ?: return
+        if (my.feed != null) engine.later { sends.update(uid) } else resend(uid)
     }
 }

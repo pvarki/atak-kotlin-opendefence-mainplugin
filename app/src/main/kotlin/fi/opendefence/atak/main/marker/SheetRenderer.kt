@@ -216,7 +216,7 @@ internal class SheetRenderer(
         // change never resizes the popup.
         val lower = if (wide) rows else side
         if (d.own) {
-            // Without my unit, the cell asks for it, outlined, rather than guess one.
+            // Without my unit, the cell asks for it, outlined, rather than guess one, unless no units are published.
             val owning = d.owning
             val unitValue = if (owning.asks) context.getString(R.string.pick_your_unit) else owning.unit?.let(d.orbat::label) ?: NONE
             val cells =

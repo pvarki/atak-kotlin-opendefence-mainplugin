@@ -65,15 +65,19 @@ class Inbox(
 
     fun has(key: String): Boolean = key in reports || key in notices
 
-    /** Takes in a copy of a map item: from an event, or when the Inbox is built from the map. */
+    /**
+     * Takes in a copy of a map item: from an event, or when the Inbox is built from the map. [audit] is off for a copy
+     * made on this device, as a drawing under way: only a copy that may come from elsewhere is counted as refused.
+     */
     fun observe(
         s: Sighting,
         at: Situation,
+        audit: Boolean = true,
     ): Change {
         fixed = at.me?.point?.valid == true
         measured = at.now
         if (!isUid(s.uid) || !s.shape.valid) {
-            refused++
+            if (audit) refused++
             return Change.IGNORED
         }
         val held = reports[s.uid]
@@ -130,7 +134,7 @@ class Inbox(
     ): Change {
         val origin = back?.origin ?: s.points[0]
         val report = measure(s, at, null, origin)
-        // Stale on arrival goes only to Older; destroyed is read.
+        // Stale on arrival is read and goes only to Older, or nowhere beyond every band; destroyed is read.
         val seen = s.uid in read
         val unread = report.freshness != Freshness.STALE && s.status != Status.DESTROYED && !seen
         put(Held(report.copy(unread = unread), origin, ++seq, report.band.takeIf { seen }, back?.baseline ?: s))
@@ -281,12 +285,15 @@ class Inbox(
      * Takes a post: ODMain's own, or a source's once its nonce is checked (the overload below). Its key is source:id,
      * so sources never collide. Quotas cap UI spam: [MAX_POSTS_PER_SOURCE] held per source, [MAX_SOURCES] sources, and
      * [MAX_POSTS_PER_SECOND] a second from each. A change of state or kind is unread once, and so is any change when
-     * [answered]: a new answer to a request of mine, which may only change its line. Posts are never persisted.
+     * [answered]: a new answer to a request of mine, which may only change its line. The row is dated [now] when it is
+     * new or unread once more, and keeps its date through a line alone; [at], when given, dates it instead, whichever
+     * the change, as the time its words are about. Posts are never persisted.
      */
     fun post(
         p: Post,
         now: Long,
         answered: Boolean = false,
+        at: Long? = null,
     ): Change {
         if (!rate(p.source, now)) return Change.IGNORED
         val old = notices[p.key]
@@ -294,15 +301,15 @@ class Inbox(
             val sources = notices.values.mapTo(HashSet()) { it.notice.post.source }
             if (p.source !in sources && sources.size >= MAX_SOURCES) return Change.IGNORED
             if (notices.values.count { it.notice.post.source == p.source } >= MAX_POSTS_PER_SOURCE) return Change.IGNORED
-            notices[p.key] = Posted(Notice(p, true, now, now + p.ttlMs), ++seq)
+            notices[p.key] = Posted(Notice(p, true, at ?: now, now + p.ttlMs), ++seq)
             return Change.RAISED
         }
         if (old.notice.post == p) return Change.IGNORED
         if (answered || old.notice.post.state != p.state || old.notice.post.kind != p.kind) {
-            notices[p.key] = Posted(Notice(p, true, now, now + p.ttlMs), ++seq)
+            notices[p.key] = Posted(Notice(p, true, at ?: now, now + p.ttlMs), ++seq)
             return Change.ESCALATED
         }
-        notices[p.key] = old.copy(notice = old.notice.copy(post = p, expiresAt = now + p.ttlMs))
+        notices[p.key] = old.copy(notice = old.notice.copy(post = p, since = at ?: old.notice.since, expiresAt = now + p.ttlMs))
         return Change.SILENT
     }
 
@@ -398,14 +405,40 @@ class Inbox(
             addAll(own.keys)
         }
 
-    /** The keys of the rows listed outside Older: Received leaves these marks out, so each is listed once. */
-    fun listed(): Set<String> =
+    /**
+     * The keys of every row listed, Older's too: Received leaves these marks out, so each is listed once, in either
+     * order. A mark already stale when it came is listed there only, read, or nowhere beyond every band; the strip and
+     * the badge never count it.
+     */
+    fun listed(): Set<String> = keysIn { it != null }
+
+    /**
+     * The keys of the rows listed outside Older: a band's row reads its mark's copy in Received, which [✓ n] leaves to
+     * it. An Older report is read from the start, so [✓ n] reads its copy.
+     */
+    fun listedOutsideOlder(): Set<String> = keysIn { it != null && it != Section.OLDER }
+
+    /**
+     * The keys of the live reports that are stale, read or not, whatever their band. Older lists each, none when it lies
+     * beyond every band while I have a fix. The copies in Received of those that arrived stale are read too
+     * ([AlertRouting.readStaleArrivals]), so a stale arrival never shows as new anywhere.
+     */
+    fun staleReports(): Set<String> =
         reports.values
-            .filter { section(it.report).let { s -> s != null && s != Section.OLDER } }
+            .map { it.report }
+            .filter { it.standing == Standing.LIVE && it.freshness == Freshness.STALE }
+            .mapTo(HashSet()) { it.key }
+
+    private fun keysIn(wanted: (Section?) -> Boolean): Set<String> =
+        reports.values
+            .filter { wanted(section(it.report)) }
             .mapTo(HashSet()) { it.report.key }
             .apply { addAll(notices.keys) } // FOR YOU or SENT, never Older
 
-    /** The unread rows outside Older, in the order the sheet lists them: what Next steps through. */
+    /**
+     * The unread rows outside Older, in [rows]'s order, band by band and the later change first, as the alert banner
+     * takes the first of them: not the order either [InboxOrder] lists them in. [UnreadOrder] sorts them for Next.
+     */
     fun unread(): List<Row> =
         rows()
             .filterKeys { it != Section.OLDER }

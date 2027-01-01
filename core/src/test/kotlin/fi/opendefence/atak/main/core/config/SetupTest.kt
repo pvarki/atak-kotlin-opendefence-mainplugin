@@ -138,6 +138,20 @@ class SetupTest {
     }
 
     @Test
+    fun `only a published setup offers its units to pick`() {
+        assertTrue(setup.unitsPublished)
+        assertFalse(Setup.BUILT_IN.unitsPublished, "the built-in ORBAT is an example")
+        assertFalse(setup.copy(meta = null).unitsPublished, "a draft or a template has no meta line")
+    }
+
+    @Test
+    fun `My unit is an id of a setup that publishes units only`() {
+        assertNull(Setup.BUILT_IN.myUnitId("k-j1"), "the built-in ORBAT is an example")
+        assertEquals("k-j1", setup.myUnitId("k-j1"))
+        assertNull(setup.myUnitId(null))
+    }
+
+    @Test
     fun `favourites the setup leaves empty are the built-in ones`() {
         assertEquals(enemy, setup.favourites(Identity.HOSTILE))
         assertEquals(Palette.DEFAULT_FRIENDLY, setup.favourites(Identity.FRIEND))

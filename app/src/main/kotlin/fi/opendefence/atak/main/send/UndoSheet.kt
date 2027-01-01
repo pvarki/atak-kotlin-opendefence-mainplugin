@@ -31,15 +31,13 @@ internal class UndoSheet(
     /**
      * The one confirmation for [name], which left this phone for [feeds] and the [phones] of [roles]: who
      * loses it, that Data Sync asks once more, the red Remove on top, armed after 600 ms, and Cancel big at the bottom.
-     * [queued] adds that a send Data Sync still holds may reach the feed anyway. [remove] sends the role phones a
-     * delete, then takes it off here, which raises Data Sync's prompt.
+     * [remove] sends the role phones a delete, then takes it off here, which raises Data Sync's prompt.
      */
     fun confirm(
         name: String,
         feeds: List<String>,
         roles: List<String>,
         phones: Int,
-        queued: Boolean,
         remove: () -> Unit,
     ) {
         lateinit var sheet: Dialog
@@ -48,7 +46,6 @@ internal class UndoSheet(
         val who = roles.joinToString(", ")
         feeds.forEach { body.addView(line(context.getString(R.string.undo_feed_loses, it)), look.rowParams()) }
         if (phones > 0) body.addView(line(res.getQuantityString(R.plurals.undo_roles_delete, phones, who, phones)), look.rowParams())
-        if (queued) feeds.forEach { body.addView(line(context.getString(R.string.undo_queued, it)), look.rowParams()) }
         if (feeds.isNotEmpty()) body.addView(line(context.getString(R.string.undo_data_sync_asks)), look.rowParams())
         val names = feeds.joinToString(", ")
         val label =

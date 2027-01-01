@@ -46,7 +46,7 @@ class MarkCardTest {
         val locked = chips(SendState.InFeed(obs, 1), Access.LOCKED)
         assertEquals(listOf(true, true, false), locked.take(3).map { it.muted })
         assertTrue(chips(SendState.Sending(obs, 1))[1].muted)
-        assertTrue(chips(SendState.Queued(obs))[1].muted)
+        assertFalse(chips(SendState.Queued(obs))[1].muted, "Edit stays open while held")
         assertFalse(chips(SendState.Sending(obs, 1))[0].muted, "Undo still removes it")
     }
 

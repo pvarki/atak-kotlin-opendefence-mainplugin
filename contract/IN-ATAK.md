@@ -257,11 +257,14 @@ the Inbox, above the bottom row's first button. The bottom row starts with at mo
 ODMatrix's Chat and then ODVoice's Voice, ordered by provider id, so the order never depends on which offer came first.
 ODMain's Markers follows. Where two rows cannot sit flush beside ATAK's widgets in the map's bottom-right corner, such
 as its self box (its own-position readout), the bar has one row, the Inbox at its left end, beside them where that row
-fits and else just above them. Upright it keeps clear of nothing else: it stays where it is over an open pane's handle
-and ATAK's location-source line. On its side it keeps clear of those too, and has one row while an ATAK pane is open or
-where the Inbox would reach ATAK's zoom buttons. Each button is an icon with its label under it and an optional red
-badge with a count; a label never gets smaller to fit. A tap on a provider's button only tells the provider, which opens
-its own UI. A provider that answers PING keeps its own ATAK toolbar button as it wishes: the bar is extra.
+fits and else just above them. Upright, while an ATAK pane sits under the map or its handle shows, the bar is one row
+left of the handle, clear of it: the Inbox, the family plugins' buttons that fit, then Markers. Buttons that do not fit
+leave the row, the last by provider id first, and come back when the pane closes. ODMain sends the provider nothing
+about this, and its offer stands. Upright it stays where it is over ATAK's location-source line. On its side it keeps
+clear of a pane's handle and that line, and has one row while an ATAK pane is open or where the Inbox would reach ATAK's
+zoom buttons. Each button is an icon with its label under it and an optional red badge with a count; a label never gets
+smaller to fit. A tap on a provider's button only tells the provider, which opens its own UI. A provider that answers
+PING keeps its own ATAK toolbar button as it wishes: the bar is extra.
 
 ### `P.BAR_OFFER`, provider to ODMain
 
@@ -333,7 +336,8 @@ one with its own `provider` and `key`, and then opens its own UI. A tap needs no
   miss, and 3 misses in a row take the button off the bar; either message resets the misses, and a later BAR_OFFER
   brings the button back, such as the reply to the DISCOVER sent when the ODMain menu opens.
 - It checks the `nonce` first, as for OFFER, and counts every refusal for the AUDIT log, without content.
-- The bar hides while draw mode, the pen, the firing-area editor or one of ODMain's sheets is up.
+- The bar hides while draw mode, the pen, the firing-area editor or one of ODMain's sheets is up, or while an ATAK pane
+  leaves no room beside its handle for the Inbox and Markers.
 
 ### What a provider must do for the bar
 
@@ -370,7 +374,7 @@ ORBAT: a provider asks about the units it needs.
 | `unit` | yes      | a unit, or `mine` for this device's My unit |
 
 ODMain replies to `P.UNIT.result` with `v`, the same `id`, `asked` (the `unit` asked, as given), `setup` and, when the
-unit is in the ORBAT in use (for `mine`, when My unit is set and in it):
+unit is in the ORBAT in use (for `mine`, when My unit is set, and in the setup taken from the bound server):
 
 | Extra         | Value                                                                            |
 | ------------- | -------------------------------------------------------------------------------- |
@@ -398,13 +402,15 @@ takes only the reply to a call of its own, and holds what it learned for one `se
 ODMain opens its unit picker, the one the marker popup's Unit cell opens, and replies to `P.UNIT_PICK.result` with
 `v`, the same `id`, `state` (`picked`, `cancel` or `busy`) and, with `picked`, `unit`, `path`, `sidc` and `setup`. It
 replies `busy` at once, opening nothing, while draw mode, the pen, the firing-area editor or one of its own sheets is
-up, or while another pick is open. The picker shows the units only, not the marker popup's other rows, and a pick
-with `mine` changes My unit exactly as ODMain's own Unit setting does.
+up, or while another pick is open. While the setup in use is the built-in one (`builtin`), it replies `cancel` at
+once, opening nothing, and says on screen that no units are published for this server yet: the built-in ORBAT is an
+example (`setup.md`, What a phone does). The picker shows the units only, not the marker popup's other rows, and a
+pick with `mine` changes My unit exactly as ODMain's own Unit setting does.
 
 ### `P.UNITS_CHANGED`, ODMain to all
 
-`v` and `setup`. ODMain sends it when it takes a new setup into use and when My unit changes. Any app can forge it, so
-a provider takes it only as a cue to ask again.
+`v` and `setup`. ODMain sends it when it takes a new setup into use, when it is bound to another TAK server, and when
+My unit changes. Any app can forge it, so a provider takes it only as a cue to ask again.
 
 ### What ODMain does with units
 
@@ -434,7 +440,7 @@ on the fires feed and the asker's Inbox row) and fills none of it with its own c
 | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | value   | a plugin's word for an option, `[a-z0-9-]{1,16}`                                                                                                                                                                                                                 |
 | options | 1 to 16 options, comma-separated, each `value:label`, the label a text of 1 to 16 characters with no `,` or `:`; a `*` before one value makes it the one chosen first, else the first is; a lone `*` as the first element (`*,a:A,b:B`) leaves none chosen first |
-| state   | `rcv` (received), `acc` (accepted, and every step after it), `rej` (declined), `don` (done)                                                                                                                                                                      |
+| state   | `rcv` (received, each time it is given to another team before an answer, and open again), `acc` (accepted, and every step after it), `rej` (declined), `don` (done)                                                                                              |
 | line    | a text of 1 to 48 characters: the plugin's own words                                                                                                                                                                                                             |
 
 ### Asking
@@ -490,16 +496,25 @@ values chosen, comma-separated, in the order of the choices; absent when the plu
 knows them `by` (the asker's callsign, a text, from the request's author), `buid` (the asker's device uid, from the
 request's author link: the sender's word, never proof, as `README.md` says of authors), `u` (the asker's unit, the request's `u`),
 `name` (the mark's or area's name, a text), `lat` and `lon` (the request's point, six decimals) and `mine` (`1` when
-this device asked). ODMain sends it only to the live plugin whose `provider` the request names, when the request first
-reaches this device, made here or arrived from the fires feed, and again when that plugin offers anew, for every
-request still open. A provider acts only on a FIRES_REQUEST with its own `provider` and `key`.
+this device asked, also for one asked before an ATAK restart). ODMain sends it only to the live plugin whose `provider`
+the request names, when the request first reaches this device: made here, once it went to the fires feed, or arrived
+from it, and again when that plugin offers anew, for every request still open: not ended, and not lapsed, which a request
+opened again does 120 minutes after its asking too. A provider acts only on a FIRES_REQUEST with its own `provider` and
+`key`.
 
 ### `P.FIRES_STATUS`, provider to ODMain
 
 `v`, `provider`, `nonce`, `id` (the request's id), `s` (a state) and `line`. ODMain answers the request on the
-fires feed (`README.md`, the answer) and, when this device asked, shows it at once. A provider sends a status when its
-users move the request on, never more than one a second for one request, and only as a legal next state: `rcv`, then
-`acc` or `rej`, then from `acc` more `acc` steps and at last `don`; `rej` and `don` end it.
+fires feed (`README.md`, the answer), once a TAK server is connected, and, when this device asked, shows it at once. A
+provider sends a status when its users move the request on, never more than one a second for one request, and only as
+a legal next state: `rcv`, then more `rcv` steps, then `acc` or `rej`, then from `acc` more `acc` steps and at last
+`don`; `rej` and `don` end it. From `acc` it may also send `rcv`, which opens the request again, as after an abort or a
+cancel, and goes on from there as from the first `rcv`. An older ODMain drops a second `rcv`, and `rcv` after `acc`.
+
+A clock time in `line` is a full date-time group, `301412BNOV2026`, never `1412` on its own and never `14:12`: the
+answer reaches other phones and is read later, on another day too. A span within one day gives its start in full and its
+end as HHMM, `301410BNOV2026–1430`; a span across midnight gives both ends in full, `282310BDEC2026–291105BDEC2026`.
+The answer's name on a map keeps the label and the line whole when they are 53 characters or fewer together.
 
 ### `P.FIRES_ANSWER`, ODMain to the provider asked
 
@@ -565,8 +580,27 @@ down; or `busy`. Exactly one result is sent for each ask ODMain read, and a popu
 - It answers on the fires feed only for a request it holds, only as a legal next state, and at most one answer a
   second for one request; a status that breaks either is dropped and counted.
 - On the asker's device the request is a row under the Inbox's Sent heading: the plugin's label, `: ` and the item's
-  name, then the latest answer's `line`, or Sent until one comes, and Lapsed when no `acc` came within 120 minutes. A
-  new answer makes the row unread once. A tap on the row flies to the mark or area.
+  name, then the latest answer's `line`, or one of ODMain's own words:
+
+  | The row says    | When                                                                        |
+  | --------------- | --------------------------------------------------------------------------- |
+  | Sent            | no answer has come yet                                                      |
+  | Waiting to send | the request waits for a TAK server                                          |
+  | Not sent        | it never went, or waited for a TAK server past 120 minutes                  |
+  | Lapsed          | still `snt` or `rcv` 120 minutes after asking, opened again too; dated then |
+  | Removed         | the request was deleted from the feed, and no newer answer came             |
+
+  Where no change notice from the feed confirmed that this device added the request within 30 seconds online (60 when
+  more than 5 went at once), the row says
+  `<feed> did not confirm this request.`
+  in place of the latest answer's line, and adds `If you left it, join it again in Data Sync.` when the feed may have
+  been left, by the rule a mark's card uses, until a change notice from the feed or an answer from another device
+  confirms the request, or Try again sends it again. Its card says the same and has Try again, which sends the
+  request's carrier again. Removed and Lapsed take precedence over it. A new answer makes the row unread once, and so
+  does that sentence. The row stays over an ATAK restart, up to a day after the asking, with its latest answer, and
+  comes back read, without the sentence. The card of a waiting request has Cancel request. A tap on the row flies to
+  the mark or area.
+
 - It never sends a plugin's `line` anywhere but in the answer, never reads meaning into `x`, and never shows a
   plugin's choices to another plugin.
 
@@ -577,6 +611,7 @@ down; or `busy`. Exactly one result is sent for each ask ODMain read, and a popu
 - Take requests only from FIRES_REQUEST with its own `provider` and `key`, and read nothing else of a request.
 - Send FIRES_STATUS only when its users move a request on, in its own words, never a position or a credential in the
   `line`.
+- Write a clock time in a `line` as a full date-time group, a span within one day as `301410BNOV2026–1430`.
 - Take the answers to the requests its users asked only from FIRES_ANSWER with its own `provider` and `key`; it may
   come more than once for one request, and later answers replace earlier ones.
 
@@ -609,7 +644,8 @@ repeat is free; an offer that changes `label` or `opts` is refused until the plu
 
 `v`, `provider`, `key` (the provider's), `setting`, `setup` (as in Units) and, when the setup in use holds a value for
 that setting, `value`; without `value` the plugin's default holds. ODMain sends it for a setting when the provider
-first offers it with a key, and for every setting a live provider offered when ODMain takes a new setup into use.
+first offers it with a key, and for every setting a live provider offered when ODMain takes a new setup into use or
+is bound to another TAK server.
 
 ### What ODMain does with settings
 

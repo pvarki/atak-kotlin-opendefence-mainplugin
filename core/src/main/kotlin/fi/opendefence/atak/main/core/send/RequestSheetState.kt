@@ -55,6 +55,9 @@ sealed interface RequestLine {
     data class Pick(
         val choice: String,
     ) : RequestLine
+
+    /** No TAK server is connected: a request made now waits for one. */
+    data object Offline : RequestLine
 }
 
 /**
@@ -71,6 +74,8 @@ class RequestSheetState(
     first: Int,
     /** What Data Sync lets this user write, as the sheet opened. */
     val feeds: FireFeeds,
+    /** Whether a request made now waits for a TAK server: read each time the line is drawn. */
+    private val offline: () -> Boolean = { false },
 ) {
     init {
         require(providers >= 1 && first in 0 until providers) { "a plugin to start with" }
@@ -195,7 +200,8 @@ class RequestSheetState(
     /**
      * The line under the buttons. A missing feed comes first; then why a Send did nothing, in the sheet's own words
      * (for a feed that is not writable now, [twoFeedsNow] says whether two servers have one of that name, read only then);
-     * then what Send waits for.
+     * then what Send waits for; then, when nothing else is to be said, that a request made now waits for a TAK server
+     * ([offline] is read only then).
      */
     fun line(twoFeedsNow: () -> Boolean): RequestLine =
         when {
@@ -203,7 +209,7 @@ class RequestSheetState(
             refusal == AskRefusal.ITEM -> RequestLine.MarkGone
             refusal == AskRefusal.PLUGIN -> RequestLine.NoAnswer
             refusal == AskRefusal.FEED -> RequestLine.NoFeed(twoFeedsNow())
-            else -> unpicked()?.let { RequestLine.Pick(it) } ?: RequestLine.Quiet
+            else -> unpicked()?.let { RequestLine.Pick(it) } ?: if (offline()) RequestLine.Offline else RequestLine.Quiet
         }
 
     // The first choice without a pick, by its label, while the plugin lets Send be.

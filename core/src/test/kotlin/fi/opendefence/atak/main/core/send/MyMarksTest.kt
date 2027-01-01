@@ -10,12 +10,14 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.test.fail
 
 class MyMarksTest {
     private val obs = Feed("tak-8443-ssl-OBS", "OBS")
     private val recon = Feed("tak-8443-ssl-RECON", "RECON")
     private val server = "tak:8089:ssl"
     private val t0 = 1_800_000_000_000L
+    private val up = Link(now = 0, since = 0) // a link up, with no send handed over under it to tell anything
     private val marks = MyMarks()
 
     private fun place(
@@ -56,8 +58,8 @@ class MyMarksTest {
         assertEquals(SendState.InFeed(obs, null), state())
         assertFalse(marks["odmain-1"]!!.labelled)
         assertEquals(LabelStatus.InFeed("OBS"), marks["odmain-1"]!!.labelStatus)
-        assertEquals(emptyList(), marks.tick(t0 + MyMarks.TIMEOUT_MS + 1, online = true))
-        assertEquals(emptyList(), marks.tick(t0 + MyMarks.SET_TIMEOUT_MS + 1, online = false))
+        assertEquals(emptyList(), marks.tick(t0 + MyMarks.TIMEOUT_MS + 1, link = up))
+        assertEquals(emptyList(), marks.tick(t0 + MyMarks.SET_TIMEOUT_MS + 1, link = null))
         assertEquals(SendState.InFeed(obs, null), state())
         assertFalse(marks.sentWithoutNotice("odmain-1", obs), "it is no longer sending")
         assertTrue(marks.confirmAdded("odmain-1", server, "OBS", t0 + 9), "a notice that does come still confirms")
@@ -82,25 +84,255 @@ class MyMarksTest {
     }
 
     @Test
-    fun `no notice in time is not confirmed, offline it is queued, and Try again sends once more`() {
+    fun `no notice in time is not confirmed, offline it is held, and Try again sends once more`() {
         place()
         marks.sending("odmain-1", obs, t0)
-        assertEquals(emptyList(), marks.tick(t0 + MyMarks.TIMEOUT_MS - 1, online = true))
-        assertEquals(listOf("odmain-1"), marks.tick(t0 + MyMarks.TIMEOUT_MS, online = true))
+        assertEquals(emptyList(), marks.tick(t0 + MyMarks.TIMEOUT_MS - 1, link = up))
+        assertEquals(listOf("odmain-1"), marks.tick(t0 + MyMarks.TIMEOUT_MS, link = up))
         assertEquals(SendState.NotConfirmed(obs), state())
         assertFalse(marks.sending("odmain-1", recon, t0), "it may be in OBS")
         assertTrue(marks.sending("odmain-1", obs, t0 + 1), "Try again")
-        marks.tick(t0 + 2, online = false)
-        assertEquals(SendState.Queued(obs), state())
-        assertEquals(emptyList(), marks.tick(t0 + 3, online = false))
-        marks.tick(t0 + 4, online = true)
-        assertEquals(SendState.Queued(obs, t0 + 4), state(), "connected again")
-        marks.tick(t0 + 5, online = false)
-        assertEquals(SendState.Queued(obs), state(), "the connected time starts over")
-        marks.tick(t0 + 6, online = true)
-        assertEquals(emptyList(), marks.tick(t0 + 6 + MyMark.QUEUED_MS - 1, online = true))
-        marks.tick(t0 + 6 + MyMark.QUEUED_MS, online = true)
+        assertEquals(listOf("odmain-1"), marks.tick(t0 + 2, link = null))
+        assertEquals(SendState.Queued(obs, Held.AGAIN), state())
+        assertEquals(emptyList(), marks.tick(t0 + 3, link = null))
+        assertEquals(emptyList(), marks.tick(t0 + 4, link = up), "a held mark waits for the flush, not for a clock")
+        assertEquals(emptyList(), marks.tick(t0 + 5, link = null))
+        assertEquals(emptyList(), marks.tick(t0 + 10 * 60_000L, link = up))
+        assertEquals(SendState.Queued(obs, Held.AGAIN), state())
+    }
+
+    // A send handed over at [handed] on the monotonic clock, the link up since [since], and the tick at [at] after it:
+    // the feeds it told, with the state the mark ends in.
+    private fun told(
+        handed: Long? = 1_000,
+        since: Long? = 500,
+        wait: Long = MyMarks.TIMEOUT_MS,
+        wall: Long = t0 + MyMarks.TIMEOUT_MS,
+    ): List<Feed> {
+        val told = mutableListOf<Feed>()
+        marks.sending("odmain-1", obs, t0, elapsed = handed)
+        val link = since?.let { Link(now = 1_000 + wait, since = it) }
+        marks.tick(wall, link) { told += it }
+        return told
+    }
+
+    @Test
+    fun `a send that waited its time online in this run tells its feed, and only then`() {
+        place()
+        assertEquals(listOf(obs), told())
         assertEquals(SendState.NotConfirmed(obs), state())
+        assertEquals(emptyList(), marks.tick(t0 + 2 * MyMarks.TIMEOUT_MS, link = up), "told once, as it ends")
+    }
+
+    @Test
+    fun `a send handed over before the link came up, or with no clock, tells nothing`() {
+        place()
+        assertEquals(emptyList(), told(since = 1_001), "the link came up after the send")
+        assertEquals(SendState.NotConfirmed(obs), state())
+        val link = Link(now = 2_000 + MyMarks.TIMEOUT_MS, since = 1)
+        assertTrue(marks.sending("odmain-1", obs, t0 + 1))
+        assertEquals(listOf("odmain-1"), marks.tick(t0 + 1 + MyMarks.TIMEOUT_MS, link) { fail("handed with no clock: told $it") })
+    }
+
+    @Test
+    fun `a send read back from the preference tells nothing`() {
+        marks.restore(MyMark("odmain-1", null, MarkKind.POINT, Identity.HOSTILE, t0, SendState.Sending(obs, t0)))
+        val link = Link(now = 5_000 + MyMarks.TIMEOUT_MS, since = 1)
+        assertEquals(listOf("odmain-1"), marks.tick(t0 + MyMarks.TIMEOUT_MS, link) { fail("told $it") })
+        assertEquals(SendState.NotConfirmed(obs), state())
+    }
+
+    @Test
+    fun `a jump of the wall clock says nothing of the feed, the monotonic wait does`() {
+        place()
+        assertEquals(emptyList(), told(wait = 10_000, wall = t0 + 60 * 60_000L), "the clock jumped ahead")
+        assertEquals(SendState.NotConfirmed(obs), state(), "as it always did")
+        assertTrue(marks.sending("odmain-1", obs, t0 + 1, elapsed = 1_000))
+        assertEquals(listOf("odmain-1"), marks.tick(t0 - 1, Link(now = 11_000, since = 500)) { fail("told $it") }, "set back")
+        assertTrue(marks.sending("odmain-1", obs, t0 + 2, elapsed = 1_000))
+        assertEquals(emptyList(), marks.tick(t0 + 3, Link(now = 1_000 + MyMarks.TIMEOUT_MS - 1, since = 500)) { fail("told $it") })
+        assertEquals(
+            listOf("odmain-1"),
+            marks.tick(t0 + 4 + MyMarks.TIMEOUT_MS, Link(now = 1_000 + MyMarks.TIMEOUT_MS, since = 500)) { assertEquals(obs, it) },
+        )
+    }
+
+    @Test
+    fun `a send held again offline, or still waiting, tells nothing`() {
+        place()
+        assertEquals(emptyList(), told(since = null, wall = t0 + 2))
+        assertEquals(SendState.Queued(obs, Held.AGAIN), state())
+        assertEquals(emptyList(), told(wait = MyMarks.TIMEOUT_MS - 1, wall = t0 + MyMarks.TIMEOUT_MS - 1))
+        assertEquals(SendState.Sending(obs, t0, elapsed = 1_000), state(), "it is still waiting")
+    }
+
+    @Test
+    fun `a set waits its longer time before it tells`() {
+        place("odmain-1", setId = "set-1")
+        place("odmain-2", setId = "set-1")
+        marks.sending("odmain-1", obs, t0, elapsed = 1_000)
+        marks.sending("odmain-2", recon, t0, elapsed = 1_000)
+        val told = mutableListOf<Feed>()
+        marks.tick(t0 + MyMarks.SET_TIMEOUT_MS, Link(now = 1_000 + MyMarks.SET_TIMEOUT_MS - 1, since = 500)) { told += it }
+        assertEquals(emptyList(), told)
+        assertEquals(SendState.NotConfirmed(obs), state(), "the wall clock ran out")
+        marks.sending("odmain-1", obs, t0 + 1, elapsed = 1_000)
+        marks.tick(t0 + 1 + MyMarks.SET_TIMEOUT_MS, Link(now = 1_000 + MyMarks.SET_TIMEOUT_MS, since = 500)) { told += it }
+        assertEquals(listOf(obs), told)
+    }
+
+    @Test
+    fun `a send made offline is held, and goes again from held`() {
+        place()
+        assertTrue(marks.sending("odmain-1", obs, t0, online = false))
+        assertEquals(SendState.Queued(obs), state())
+        assertTrue(marks.sending("odmain-1", obs, t0 + 1, online = true))
+        assertEquals(SendState.Sending(obs, t0 + 1), state())
+        marks.tick(t0 + 2, link = null)
+        assertEquals(SendState.Queued(obs, Held.AGAIN), state())
+        assertFalse(marks.sending("odmain-1", recon, t0 + 3, online = true), "a held mark goes to its own feed only")
+        assertEquals(SendState.Queued(obs, Held.AGAIN), state())
+    }
+
+    @Test
+    fun `the held marks come by feed, and one whose feed went is not confirmed`() {
+        place("odmain-1")
+        place("odmain-2")
+        place("odmain-3")
+        place("odmain-4")
+        marks.sending("odmain-1", obs, t0, online = false)
+        marks.sending("odmain-2", recon, t0, online = false)
+        marks.sending("odmain-3", obs, t0, online = false)
+        assertEquals(
+            mapOf(obs to listOf("odmain-1", "odmain-3"), recon to listOf("odmain-2")),
+            marks.queued().mapValues { (_, held) -> held.map { it.uid } },
+        )
+        assertTrue(marks.unheld("odmain-1"))
+        assertEquals(SendState.NotConfirmed(obs), state("odmain-1"))
+        assertFalse(marks.unheld("odmain-1"), "no longer held")
+        assertFalse(marks.unheld("odmain-4"), "only here")
+        assertFalse(marks.unheld("nobody"))
+        assertEquals(listOf("odmain-3"), marks.queued().getValue(obs).map { it.uid })
+    }
+
+    @Test
+    fun `an edit in a feed sends an update, and keeps saying so`() {
+        place()
+        marks.sending("odmain-1", obs, t0)
+        marks.confirmAdded("odmain-1", server, "OBS", t0 + 1)
+        assertTrue(marks.sending("odmain-1", obs, t0 + 2))
+        assertEquals(SendState.Sending(obs, t0 + 2, update = true), state())
+        assertEquals(listOf("odmain-1"), marks.tick(t0 + 3, link = null))
+        assertEquals(SendState.Queued(obs, Held.UPDATE), state())
+        assertTrue(marks.sending("odmain-1", obs, t0 + 4), "goes again from held")
+        assertEquals(SendState.Sending(obs, t0 + 4, update = true), state())
+        assertEquals(listOf("odmain-1"), marks.tick(t0 + 4 + MyMarks.TIMEOUT_MS, link = up))
+        assertEquals(SendState.NotConfirmed(obs, true), state())
+        assertTrue(marks.sending("odmain-1", obs, t0 + 5, online = false), "Try again, offline")
+        assertEquals(SendState.Queued(obs, Held.UPDATE), state())
+        assertTrue(marks.unheld("odmain-1"))
+        assertEquals(SendState.NotConfirmed(obs, true), state(), "the feed went, the older version is still there")
+        assertTrue(marks.sending("odmain-1", obs, t0 + 6))
+        assertEquals(SendState.Sending(obs, t0 + 6, update = true), state())
+    }
+
+    @Test
+    fun `a first send placed again may go again, a held one stays held`() {
+        place("odmain-1")
+        marks.sending("odmain-1", obs, t0)
+        place("odmain-2")
+        marks.sending("odmain-2", obs, t0, online = false)
+        place("odmain-3")
+        marks.sending("odmain-3", obs, t0)
+        marks.confirmAdded("odmain-3", server, "OBS", t0)
+        listOf("odmain-1", "odmain-2", "odmain-3").forEach { place(it, at = t0 + 9) }
+        assertEquals(SendState.NotConfirmed(obs), state("odmain-1"))
+        assertEquals(SendState.Queued(obs), state("odmain-2"))
+        assertEquals(SendState.Changed(obs), state("odmain-3"))
+        assertTrue(marks.sending("odmain-1", obs, t0 + 10), "placed again, it may go again")
+        assertEquals(SendState.Sending(obs, t0 + 10), state("odmain-1"), "still a first send")
+    }
+
+    @Test
+    fun `Edit's send of a mark in its feed is an update, of a set too`() {
+        listOf("odmain-1", "odmain-2", "odmain-3").forEach { place(it, setId = "set-1") }
+        listOf("odmain-1", "odmain-2").forEach {
+            marks.sending(it, obs, t0, together = 3)
+            marks.confirmAdded(it, server, "OBS", t0)
+        }
+        marks.sending("odmain-3", obs, t0, together = 3)
+        listOf("odmain-1", "odmain-2").forEach { assertTrue(marks.sending(it, obs, t0 + 1, together = 2), it) }
+        assertEquals(SendState.Sending(obs, t0 + 1, false, true), state("odmain-1"))
+        assertEquals(SendState.Sending(obs, t0 + 1, false, true), state("odmain-2"))
+        assertFalse(marks.sending("odmain-3", obs, t0 + 1, together = 2), "a first send under way is refused")
+        assertEquals(SendState.Sending(obs, t0, batch = false), state("odmain-3"))
+    }
+
+    @Test
+    fun `an edit saved while its send is under way goes again`() {
+        place()
+        marks.sending("odmain-1", obs, t0)
+        assertFalse(marks.sending("odmain-1", obs, t0 + 1), "Send to… does not repeat it")
+        assertFalse(marks.sending("odmain-1", recon, t0 + 1, edit = true), "never a second feed")
+        assertEquals(SendState.Sending(obs, t0), state(), "refused, nothing changed")
+        assertTrue(marks.sending("odmain-1", obs, t0 + 2, edit = true), "the edit goes after the first send")
+        assertEquals(SendState.Sending(obs, t0 + 2), state(), "still a first send: the feed holds no version")
+        assertTrue(marks.sending("odmain-1", obs, t0 + 3, edit = true, online = false), "the server went before it")
+        assertEquals(SendState.Queued(obs, Held.AGAIN), state())
+
+        assertFalse(marks.confirmAdded("odmain-1", server, "OBS", t0 + 4), "a held send goes at the flush, whatever a notice says")
+        assertEquals(SendState.Queued(obs, Held.AGAIN), state())
+        marks.sending("odmain-1", obs, t0 + 5)
+        marks.confirmAdded("odmain-1", server, "OBS", t0 + 5)
+        assertTrue(marks.sending("odmain-1", obs, t0 + 6, edit = true), "a second edit after the first")
+        assertEquals(SendState.Sending(obs, t0 + 6, false, true), state(), "the feed holds the older version")
+    }
+
+    @Test
+    fun `a notice never confirms a mark held for a server, so the flush still sends it`() {
+        place()
+        place("odmain-2")
+        marks.sending("odmain-1", obs, t0, online = false)
+        marks.sending("odmain-2", obs, t0)
+        marks.confirmAdded("odmain-2", server, "OBS", t0 + 1)
+        marks.sending("odmain-2", obs, t0 + 2, edit = true, online = false)
+        assertEquals(SendState.Queued(obs), state())
+        assertEquals(SendState.Queued(obs, Held.UPDATE), state("odmain-2"))
+        assertFalse(marks.confirmAdded("odmain-1", server, "OBS", t0 + 3), "a first send held")
+        assertFalse(marks.confirmAdded("odmain-2", server, "OBS", t0 + 3), "an update held")
+        assertEquals(listOf("odmain-1", "odmain-2"), marks.queued().getValue(obs).map { it.uid })
+    }
+
+    @Test
+    fun `an edit opens nothing but its own send under way`() {
+        place()
+        marks.sending("odmain-1", obs, t0)
+        marks.confirmAdded("odmain-1", server, "OBS", t0 + 1)
+        assertTrue(marks.removing("odmain-1", t0 + 2))
+        assertFalse(marks.sending("odmain-1", obs, t0 + 3, edit = true), "being removed")
+        assertEquals(SendState.Removing(obs, t0 + 2), state())
+    }
+
+    @Test
+    fun `an edit sends again the marks of its set that are in its feed or held for it`() {
+        (1..6).forEach { place("odmain-$it", setId = "set-1") }
+        marks.sending("odmain-2", obs, t0, together = 6)
+        marks.tick(t0 + MyMarks.SET_TIMEOUT_MS, link = up) // odmain-2: not confirmed
+        marks.sending("odmain-1", obs, t0, together = 6)
+        marks.confirmAdded("odmain-1", server, "OBS", t0) // in OBS
+        marks.sending("odmain-3", obs, t0, together = 6, online = false) // held for OBS
+        marks.sending("odmain-5", obs, t0, together = 6) // a first send under way
+        marks.sending("odmain-6", recon, t0, together = 6)
+        marks.confirmAdded("odmain-6", server, "RECON", t0) // in another feed
+        assertEquals(listOf("odmain-1", "odmain-2", "odmain-3"), marks.updates("odmain-1").map { it.uid })
+        assertEquals(
+            listOf("odmain-1", "odmain-2", "odmain-3", "odmain-5"),
+            marks.updates("odmain-5").map { it.uid },
+            "its own send goes again",
+        )
+        assertEquals(listOf("odmain-6"), marks.updates("odmain-6").map { it.uid })
+        assertEquals(emptyList(), marks.updates("odmain-4"), "never sent: nothing to update")
+        assertEquals(emptyList(), marks.updates("odmain-9"), "not mine")
     }
 
     @Test
@@ -112,7 +344,7 @@ class MyMarksTest {
         assertEquals(MyMarks.TIMEOUT_MS, marks.timeoutMs(marks["odmain-3"]!!), "a set of one")
         assertEquals(2, marks.set("set-1").size)
         marks.sending("odmain-3", obs, t0)
-        marks.tick(t0 - 1, online = true)
+        marks.tick(t0 - 1, link = up)
         assertEquals(SendState.NotConfirmed(obs), state("odmain-3"))
     }
 
@@ -124,8 +356,8 @@ class MyMarksTest {
         marks.sending("odmain-5", obs, t0, together = MyMarks.PACKAGE_ITEMS)
         assertEquals(SendState.Sending(obs, t0, batch = true), state("odmain-b1"))
         assertEquals(MyMarks.SET_TIMEOUT_MS, marks.timeoutMs(marks["odmain-b1"]!!))
-        assertEquals(listOf("odmain-5"), marks.tick(t0 + MyMarks.TIMEOUT_MS, online = true), "five fit one send")
-        assertEquals(6, marks.tick(t0 + MyMarks.SET_TIMEOUT_MS, online = true).size)
+        assertEquals(listOf("odmain-5"), marks.tick(t0 + MyMarks.TIMEOUT_MS, link = up), "five fit one send")
+        assertEquals(6, marks.tick(t0 + MyMarks.SET_TIMEOUT_MS, link = up).size)
         assertEquals(SendState.NotConfirmed(obs), state("odmain-b6"))
     }
 
@@ -263,7 +495,7 @@ class MyMarksTest {
         place("odmain-f")
         marks.sending("odmain-f", obs, t0)
         assertFalse(marks.replaced("odmain-f"), "sending")
-        marks.tick(t0 + MyMarks.TIMEOUT_MS, online = true)
+        marks.tick(t0 + MyMarks.TIMEOUT_MS, link = up)
         assertFalse(marks.replaced("odmain-f"), "not confirmed: it may be in OBS")
         marks.confirmAdded("odmain-f", server, "OBS", t0)
         assertFalse(marks.replaced("odmain-f"), "the feed owner's change")
@@ -352,6 +584,82 @@ class MyMarksTest {
         assertTrue(marks.movedBack("odmain-2"))
         assertEquals(SendState.Local, state("odmain-2"), "only here, as before")
         assertFalse(marks.movedBack("nobody"))
+    }
+
+    @Test
+    fun `a held first send moved back is local again`() {
+        val spot = Point(60.0, 25.0)
+        marks.place("odmain-1", null, MarkKind.POINT, Identity.FRIEND, t0, spot)
+        assertTrue(marks.sending("odmain-1", obs, t0, online = false))
+        assertEquals(SendState.Queued(obs), state())
+        assertTrue(marks.movedBack("odmain-1"))
+        assertEquals(SendState.Local, state(), "the feed never had it")
+        assertNull(marks["odmain-1"]?.previous)
+        assertTrue(marks.queued().isEmpty(), "nothing is held for the feed any more")
+    }
+
+    @Test
+    fun `a held update moved back stays held`() {
+        place()
+        marks.sending("odmain-1", obs, t0)
+        marks.confirmAdded("odmain-1", server, "OBS", t0)
+        marks.sending("odmain-1", obs, t0 + 1, online = false)
+        marks.place("odmain-1", null, MarkKind.POINT, Identity.FRIEND, t0 + 2, Point(60.0, 25.0))
+        assertEquals(SendState.Queued(obs, Held.UPDATE), state())
+        assertTrue(marks.movedBack("odmain-1"))
+        assertEquals(SendState.Queued(obs, Held.UPDATE), state(), "its feed has an older version")
+    }
+
+    @Test
+    fun `a held first send removed was in no feed`() {
+        place()
+        marks.sending("odmain-1", obs, t0, online = false)
+        assertTrue(marks.removed("odmain-1", RemovedBy.ME))
+        assertEquals(SendState.Removed(RemovedBy.ME), state())
+        place("odmain-2")
+        marks.sending("odmain-2", obs, t0, online = false)
+        marks.sending("odmain-2", obs, t0 + 1)
+        assertTrue(marks.removed("odmain-2", RemovedBy.ME))
+        assertEquals(SendState.Removed(RemovedBy.ME, obs), state("odmain-2"), "a send under way may have reached it")
+    }
+
+    @Test
+    fun `a held send handed to Data Sync before may be in its feed`() {
+        place("odmain-1")
+        marks.sending("odmain-1", obs, t0)
+        marks.tick(t0 + 1, link = null)
+        assertEquals(SendState.Queued(obs, Held.AGAIN), state("odmain-1"), "the server went before TAK's notice")
+        place("odmain-2")
+        marks.sending("odmain-2", obs, t0)
+        marks.tick(t0 + MyMarks.TIMEOUT_MS, link = up)
+        assertTrue(marks.sending("odmain-2", obs, t0 + MyMarks.TIMEOUT_MS + 1, online = false), "Try again, offline")
+        assertEquals(SendState.Queued(obs, Held.AGAIN), state("odmain-2"))
+        place("odmain-3")
+        marks.sending("odmain-3", obs, t0, online = false)
+        assertTrue(marks.sending("odmain-3", obs, t0 + 1, online = false))
+        assertEquals(SendState.Queued(obs), state("odmain-3"), "held twice, never handed over")
+        assertTrue(marks.sending("odmain-2", obs, t0 + 2, online = false))
+        assertEquals(SendState.Queued(obs, Held.AGAIN), state("odmain-2"), "held twice, once handed over")
+        assertEquals(listOf(false, false, true), listOf("odmain-1", "odmain-2", "odmain-3").map { marks[it]!!.heldFirst })
+        assertTrue(marks.unheld("odmain-1"))
+        assertEquals(SendState.NotConfirmed(obs), state("odmain-1"))
+    }
+
+    @Test
+    fun `a held send handed to Data Sync before is removed from its feed, and a move back keeps it held`() {
+        place()
+        marks.sending("odmain-1", obs, t0)
+        marks.tick(t0 + 1, link = null)
+        assertTrue(marks.removed("odmain-1", RemovedBy.ME))
+        assertEquals(SendState.Removed(RemovedBy.ME, obs), state(), "a send held after it went may have reached it")
+        place("odmain-2")
+        marks.sending("odmain-2", obs, t0)
+        marks.tick(t0 + 1, link = null)
+        marks.place("odmain-2", null, MarkKind.POINT, Identity.FRIEND, t0 + 2, Point(60.0, 25.0))
+        assertTrue(marks.movedBack("odmain-2"))
+        assertEquals(SendState.Queued(obs, Held.AGAIN), state("odmain-2"), "the feed may have it, so the send stays")
+        assertTrue(marks.removing("odmain-2", t0 + 3))
+        assertEquals(SendState.Removing(obs, t0 + 3), state("odmain-2"))
     }
 
     @Test

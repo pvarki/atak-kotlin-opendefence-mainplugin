@@ -7,6 +7,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -383,6 +384,26 @@ class FeedInboxTest {
     }
 
     @Test
+    fun `a rename here refreshes a live row quietly`() {
+        feeds.seen(copy(), null, tagged = true, catchUp = false, now = t0)
+        val before = assertNotNull(feeds["odmain-1"])
+        val renamed = copy().copy(title = "renamed", sidc = "10061000001211000000")
+        assertEquals(Change.SILENT, feeds.local(renamed))
+        val row = assertNotNull(feeds["odmain-1"])
+        assertEquals("renamed", row.sighting.title)
+        assertEquals("10061000001211000000", row.sighting.sidc)
+        assertEquals(before.unread to before.since, row.unread to row.since, "read or unread as it was")
+        assertEquals(before.baseline, row.baseline, "measured against what came")
+        assertEquals(Change.IGNORED, feeds.local(renamed), "nothing new")
+        feeds.markRead(listOf("odmain-1"))
+        assertEquals(Change.SILENT, feeds.local(renamed.copy(title = "again")))
+        assertFalse(assertNotNull(feeds["odmain-1"]).unread, "read stays read")
+        feeds.removed("odmain-1", t0 + 1)
+        assertEquals(Change.IGNORED, feeds.local(renamed.copy(title = "after")), "a removed row is not live")
+        assertEquals(Change.IGNORED, feeds.local(copy("odmain-9")), "an unknown uid")
+    }
+
+    @Test
     fun `back after its removal, a row is new again only when it changed materially`() {
         listOf("odmain-1", "odmain-2").forEach { feeds.seen(copy(it), null, tagged = true, catchUp = false, now = t0) }
         feeds.markRead(listOf("odmain-2"))
@@ -523,6 +544,138 @@ class FeedInboxTest {
     }
 
     @Test
+    fun `after a start, an unread feed row comes back unread at its time, quietly, once its copy is found`() {
+        val unread = UnreadSet("srv").apply { add("odmain-1", t0 + 30_000) }
+        val back = FeedInbox(SeenLog(), unread)
+        assertEquals(Change.IGNORED, back.restored(copy("odmain-2"), null), "not in the set")
+        assertEquals(Change.IGNORED, back.restored(copy("odmain-1", lat = 91.0), null), "a bad shape")
+        assertEquals(Change.SILENT, back.restored(copy("odmain-1"), "181423OCT26\nBMP"))
+        val row = back.rows(emptySet()).single()
+        assertEquals("odmain-1", row.key)
+        assertTrue(row.unread)
+        assertFalse(row.direct)
+        assertFalse(row.caughtUp)
+        assertEquals(FeedEdit.ADDED, row.edit)
+        assertEquals("BMP", row.remarks)
+        assertEquals(t0, row.since, "to the minute")
+        assertNull(back.alert("odmain-1", Change.SILENT, t0, day), "it came before ODMain started")
+        assertEquals(Change.IGNORED, back.restored(copy("odmain-1"), null), "a row holds it")
+        assertNull(unread["odmain-1"], "taken out of the set")
+        assertEquals(emptyList(), back.seen.entries, "the seen log is not written to")
+    }
+
+    @Test
+    fun `a catch-up copy that changed nothing keeps a row back from the unread set unread`() {
+        val back = FeedInbox(SeenLog(), UnreadSet("srv").apply { add("odmain-1", t0) })
+        assertEquals(Change.SILENT, back.restored(copy(), null))
+        assertEquals(Change.SILENT, back.seen(copy(), null, tagged = false, catchUp = true, now = t0 + 1))
+        assertTrue(back.rows(emptySet()).single().unread)
+        assertEquals(Change.SILENT, back.seen(copy(lat = 61.0), null, tagged = false, catchUp = true, now = t0 + 2))
+        val row = back.rows(emptySet()).single()
+        assertEquals(FeedEdit.CHANGED, row.edit)
+        assertTrue(row.unread, "a material catch-up change leaves it unread too")
+        back.markRead(listOf("odmain-1"))
+        assertEquals(Change.SILENT, back.seen(copy(lat = 62.0), null, tagged = false, catchUp = true, now = t0 + 3))
+        assertFalse(back.rows(emptySet()).single().unread, "a read row stays read")
+    }
+
+    @Test
+    fun `the unread set holds unread rows from a feed only, and entries not back yet`() {
+        val back = UnreadSet("srv")
+        back.add("odmain-back", t0)
+        back.add("odmain-here", t0 - 60_000)
+        back.add("odmain-old", t0 - 120_000)
+        val inbox = FeedInbox(SeenLog(), back)
+        inbox.seen(copy("odmain-u"), null, tagged = true, catchUp = false, now = t0 + 60_000)
+        inbox.seen(copy("odmain-r"), null, tagged = true, catchUp = false, now = t0)
+        inbox.markRead(listOf("odmain-r"))
+        inbox.seen(copy("odmain-d"), null, tagged = false, catchUp = false, now = t0)
+        inbox.tick(t0 + FeedInbox.PENDING_MS, { true }, { false }) // direct: no feed named it
+        inbox.seen(copy("odmain-c"), null, tagged = false, catchUp = true, now = t0)
+        inbox.settle(t0 + FeedInbox.CATCH_UP_MS, { true }, emptyMap())
+        inbox.seen(copy("odmain-here"), null, tagged = true, catchUp = false, now = t0 + 120_000)
+        inbox.seen(copy("odmain-old"), null, tagged = true, catchUp = false, now = t0 + 130_000)
+        inbox.markRead(listOf("odmain-old"))
+        assertEquals(setOf("odmain-d"), inbox.rows(emptySet()).filter { it.direct }.mapTo(HashSet()) { it.key })
+        assertEquals(setOf("odmain-c"), inbox.caughtUp().mapTo(HashSet()) { it.key })
+        val set = inbox.unread("srv")
+        assertEquals("srv", set.server)
+        assertEquals(
+            setOf("odmain-u", "odmain-back", "odmain-here"),
+            set.uids,
+            "read, direct and caught up rows are left out, a read one too when its entry was not back yet",
+        )
+        assertEquals(t0, set["odmain-back"], "an entry with no row yet is kept as it was")
+        assertEquals(t0 + 120_000, set["odmain-here"], "one whose row exists follows the row")
+        assertEquals(t0 + 60_000, set["odmain-u"])
+        assertEquals(emptySet<String>(), inbox.unread("other").uids, "rows that came under one server are not kept for another")
+    }
+
+    @Test
+    fun `after ODMain is bound to another server, the old server's unread rows are not kept for it`() {
+        feeds.seen(copy("odmain-1"), null, tagged = true, catchUp = false, now = t0)
+        assertEquals(setOf("odmain-1"), feeds.unread("a").uids)
+        assertEquals(emptySet(), feeds.unread("b").uids, "not saved under the new server's name")
+        assertEquals(listOf("odmain-1"), feeds.rows(emptySet()).map { it.key }, "it still shows")
+        feeds.seen(copy("odmain-2"), null, tagged = true, catchUp = false, now = t0 + 1)
+        assertEquals(setOf("odmain-2"), feeds.unread("b").uids, "a row that came after it is the new server's")
+    }
+
+    @Test
+    fun `the first server bound keeps the rows that came before it`() {
+        feeds.seen(copy("odmain-1"), null, tagged = true, catchUp = false, now = t0)
+        assertEquals(setOf("odmain-1"), feeds.unread("").uids)
+        assertEquals(setOf("odmain-1"), feeds.unread("a").uids, "from none to a server is no switch")
+    }
+
+    @Test
+    fun `copies waiting when the bound server changed are not kept for the new server once they are rows`() {
+        feeds.seen(copy("odmain-p"), null, tagged = false, catchUp = false, now = t0) // waits for its notice
+        catchUp("odmain-c") // waits for the history
+        assertEquals(emptySet(), feeds.unread("a").uids, "no row yet")
+        assertEquals(emptySet(), feeds.unread("b").uids, "bound to another server")
+        assertEquals(Change.RAISED, feeds.tagged("odmain-p", t0 + 1))
+        val moved = copy("odmain-c", lat = 60.01) // a live material change makes the held catch-up copy a row
+        assertEquals(Change.ESCALATED, feeds.seen(moved, null, tagged = false, catchUp = false, now = t0 + 2))
+        assertEquals(setOf("odmain-p", "odmain-c"), feeds.rows(emptySet()).mapTo(HashSet()) { it.key }, "both are rows")
+        assertEquals(emptySet(), feeds.unread("b").uids, "they came to ODMain under the old server")
+        feeds.seen(copy("odmain-n"), null, tagged = true, catchUp = false, now = t0 + 3)
+        assertEquals(setOf("odmain-n"), feeds.unread("b").uids, "a row that came after the change is the new server's")
+    }
+
+    @Test
+    fun `an unread set entry whose mark got a row by a notice is left out once that row goes`() {
+        val back = UnreadSet("srv").apply { add("odmain-1", t0) }
+        val inbox = FeedInbox(SeenLog(), back)
+        assertEquals(Change.RAISED, inbox.seen(copy(), null, tagged = true, catchUp = false, now = t0 + 60_000))
+        assertNull(back["odmain-1"], "a row holds its uid")
+        inbox.markRead(listOf("odmain-1"))
+        assertEquals(emptySet(), inbox.unread("srv").uids, "read")
+        assertEquals(Change.REMOVED, inbox.removed("odmain-1", t0 + 120_000))
+        inbox.tick(t0 + 120_000 + FeedInbox.KEEP_GONE_MS, { true }, { false })
+        assertEquals(emptyList(), inbox.rows(emptySet()), "the row is gone")
+        assertEquals(emptySet(), inbox.unread("srv").uids, "and the entry of before the start did not come back")
+    }
+
+    @Test
+    fun `a seen-log entry wins over the unread set`() {
+        val log = SeenLog()
+        log.arrived(SeenKind.NEW, "odmain-1", "a-f-G", null, null, unread = false, now = t0)
+        log.arrived(SeenKind.NEW, "odmain-2", "a-f-G", null, null, unread = true, now = t0)
+        log.arrived(SeenKind.REMOVED, "odmain-2", null, null, null, unread = false, now = t0 + 1)
+        val unread = UnreadSet("srv")
+        unread.add("odmain-1", t0 + 60_000)
+        unread.add("odmain-2", t0 + 60_000)
+        val back = FeedInbox(log, unread)
+        assertEquals(Change.SILENT, back.restored(copy("odmain-1"), null))
+        val row = back.rows(emptySet()).single()
+        assertTrue(row.direct)
+        assertFalse(row.unread, "read, as the log says")
+        assertEquals(t0, row.since)
+        assertEquals(Change.IGNORED, back.restored(copy("odmain-2"), null), "its newest log entry is its removal")
+    }
+
+    @Test
     fun `a notice needs a real copy, here or within 30 s, and any other is dropped and counted`() {
         assertEquals(Change.IGNORED, feeds.tagged("odmain-1", t0), "no copy yet")
         assertEquals(Change.RAISED, feeds.seen(copy(), null, tagged = false, catchUp = false, now = t0 + FeedInbox.PENDING_MS - 1))
@@ -541,6 +694,18 @@ class FeedInboxTest {
         assertEquals(3, feeds.orphans, "over the cap, the oldest goes")
         assertEquals(Change.IGNORED, feeds.seen(copy("odmain-a0"), null, tagged = false, catchUp = false, now = t0 + FeedInbox.PENDING_MS))
         assertEquals(Change.RAISED, feeds.seen(copy("odmain-a1"), null, tagged = false, catchUp = false, now = t0 + FeedInbox.PENDING_MS))
+    }
+
+    @Test
+    fun `a notice whose copy is no mark is dropped, and counts no orphan`() {
+        feeds.tagged("odmain-ans-1", t0)
+        feeds.notMark("odmain-ans-1")
+        tick(t0 + FeedInbox.PENDING_MS)
+        assertEquals(0, feeds.orphans)
+        assertEquals(emptyList(), feeds.rows(emptySet()))
+        feeds.tagged("odmain-2", t0 + FeedInbox.PENDING_MS)
+        tick(t0 + 2 * FeedInbox.PENDING_MS)
+        assertEquals(1, feeds.orphans, "a notice whose copy never came still counts")
     }
 
     @Test
@@ -620,6 +785,15 @@ class FeedInboxTest {
         assertFailsWith<IllegalArgumentException> { changed.copy(by = "bad uid") }
         assertFailsWith<IllegalArgumentException> { changed.copy(title = "T\u202E72") }
         assertFailsWith<IllegalArgumentException> { changed.copy(feed = "A|B") }
+    }
+
+    @Test
+    fun `a notice is about one mark or more`() {
+        val gone = MineNotice(MineKind.FEED_GONE, "odmain-1", null, "OBS", null, at = t0, count = 3)
+        assertEquals(3, gone.count)
+        assertEquals(1, MineNotice(MineKind.CHANGED, "odmain-1", null, "OBS", null, at = t0).count, "one by default")
+        assertFailsWith<IllegalArgumentException> { gone.copy(count = 0) }
+        assertFailsWith<IllegalArgumentException> { gone.copy(count = -1) }
     }
 
     @Test

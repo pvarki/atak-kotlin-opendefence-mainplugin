@@ -174,7 +174,8 @@ when you reply `refused`, or when your offer goes before `open`.
 One button per provider, on ODMain's thumb bar in the map's bottom-left corner: the Inbox above and, below it, the
 family plugins' buttons, ordered by provider id, then ODMain's Markers. Where two rows do not fit, the Inbox joins the
 bottom row's left end. The bar hides while ODMain has the screen: while it places a mark, draws a line or an area, sets
-a firing area or shows one of its sheets.
+a firing area or shows one of its sheets. Upright, while an ATAK pane is open, your button can be left off the bar, or
+the whole bar hidden, until the pane closes.
 
 ODMain draws the picture ATAK already holds for your own toolbar item, tinted white; you never send an image. So add
 your toolbar item before you offer, and keep it while the offer is live.
@@ -234,7 +235,9 @@ choice, kind of request or word of its own: what a request asks, what its values
 plugin's. ODMain carries the answer on the `FIRES` feed, as an item of its own that a plugin reads with `getMetaString`
 under `odmain.ans.` keys, and shows the asker the request's progress under the Inbox's Sent heading, headed by the plugin's
 label. The messages are `P.FIRES_OFFER`, `P.FIRES_FORM`, `P.FIRES_FORM.result`, `P.FIRES_REQUEST`, `P.FIRES_STATUS`, `P.FIRES_OPEN`
-(a plugin asks ODMain to open the sheet on an item) and `P.FIRES_WITHDRAW`; ODMain keeps at most 4 plugins. The extras, replies and rules are in
+(a plugin asks ODMain to open the sheet on an item) and `P.FIRES_WITHDRAW`; ODMain keeps at most 4 plugins. ODMain tells
+the plugin asked how a request of this device stands with `P.FIRES_ANSWER`. A plugin asks for the marker popup at a point
+with `P.MARK_OPEN`, answered by `P.MARK_OPEN.result`. The extras, replies and rules are in
 [`contract/IN-ATAK.md`](../contract/IN-ATAK.md#fires), and the answer's wire in
 [`contract/README.md`](../contract/README.md#the-answer); the fixtures are `FiresApiTest` and `FiresRegistryTest`.
 

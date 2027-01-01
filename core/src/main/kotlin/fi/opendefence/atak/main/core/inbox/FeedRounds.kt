@@ -30,16 +30,26 @@ sealed class FeedCall {
 }
 
 /**
+ * What the reads of a round told of my feeds, each feed by name with when its read was sent (monotonic milliseconds),
+ * which orders it against a removal: the [read] ones gave a history, the [gone] ones TAK no longer has (a history read
+ * answered 404 or 410, or a good list of the same server left them out).
+ */
+class RoundFeeds(
+    val read: Map<String, Long>,
+    val gone: Map<String, Long>,
+)
+
+/**
  * When [mine] is read, one read at a time: [next] names each read for `:app` to send, and [listed],
- * [checked] and [history] take how it went.
+ * [checked] and [history] take how it went; [takeFeeds] gives what they told of my feeds once the rounds are over.
  *
  * - **Rounds:** a timed one [FeedPoll.POLL_MS] apart while connected ([tick]), reading the feeds read
  *   [FeedPoll.INBOX_MS] or more ago, so a read that ended late in one round is in the next, and every feed after a
  *   reconnect, ATAK's start too; one when the Inbox opens ([opened]) and when a notice names a listed feed ([noticed]). One asked
  *   for during a round runs after it, unless a read found no server or no answer: then the next timed round retries.
- * - **A round:** the open feed list when due; right after a good one, the subscription checks, and with no list, those
- *   of my unit's feeds to follow never checked ([MyFeeds.followChecksDue]); then the histories due. It reads [local],
- *   this phone's word on my feeds, once.
+ * - **A round:** the open feed list when due; right after a good one, the subscription checks ([MyFeeds.checksDue]), and
+ *   with no list, those of my unit's feeds to follow never checked ([MyFeeds.followChecksDue]); then the histories due.
+ *   It reads [local], this phone's word on my feeds, once.
  *
  * `now` is the phone's monotonic time and `wall` epoch time, both in milliseconds. Map thread only.
  */
@@ -54,6 +64,11 @@ class FeedRounds(
     private var all = false
     private var round: Round? = null
     private var again: Long? = null
+
+    // What the reads told of my feeds since [takeFeeds]: a round asked for during one begins as it ends, so those of
+    // rounds that follow one another are told together.
+    private val readAt = HashMap<String, Long>()
+    private val goneAt = HashMap<String, Long>()
 
     // A round: its interval, this phone's word, whether the list is still to be asked, the checks left, the
     // histories left (null: not planned yet), and whether a read stopped it.
@@ -121,12 +136,16 @@ class FeedRounds(
         return end(now, wall, true)
     }
 
-    /** The list read at [now] went as [read]: right after a good one, the subscription checks. */
+    /**
+     * The list sent at [sentAt] and read at [now] went as [read]: right after a good one, the subscription checks; the
+     * feeds its list dropped ([MyFeeds.listed]) are gone as of [sentAt].
+     */
     fun listed(
         read: FeedRead<FeedDirectory>,
         now: Long,
+        sentAt: Long,
     ) {
-        mine.listed(read, now)
+        for (name in mine.listed(read, now)) goneAt[name] = sentAt
         took(read.outcome)
         val r = round
         if (r != null && read.value != null) r.checks = mine.checksDue(r.local)
@@ -142,16 +161,31 @@ class FeedRounds(
         took(read.outcome)
     }
 
-    /** The history read [call] at [now] went as [read], with this device [self]: the rows it gave. */
+    /**
+     * The history read [call], sent at [sentAt] and read at [now], went as [read], with this device [self]: the rows it
+     * gave. A feed it answered is read as of [sentAt], and one it answered 404 or 410 is gone as of [sentAt].
+     */
     fun history(
         call: FeedCall.History,
         read: FeedRead<HistoryPage>,
         self: String?,
         now: Long,
         wall: Long,
+        sentAt: Long,
     ): Int {
         took(read.outcome)
-        return mine.history(call.feed, read, call.secago, self, now, wall)
+        val rows = mine.history(call.feed, read, call.secago, self, now, wall)
+        if (read.value != null) readAt[call.feed.name] = sentAt
+        if (read.outcome.feedGone) goneAt[call.feed.name] = sentAt
+        return rows
+    }
+
+    /** What the reads told of my feeds since the last call, for the rounds that ended: forgotten here once given. */
+    fun takeFeeds(): RoundFeeds {
+        val feeds = RoundFeeds(HashMap(readAt), HashMap(goneAt))
+        readAt.clear()
+        goneAt.clear()
+        return feeds
     }
 
     private fun begin(interval: Long): Boolean {

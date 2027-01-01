@@ -82,6 +82,18 @@ class FeedTagsTest {
     }
 
     @Test
+    fun `history gives what my feeds' history last said of an item, as of its read`() {
+        val tags = FeedTags()
+        assertNull(tags.history("odmain-1"))
+        tags.listed("RECON", listOf(row("odmain-1", 20, ContentKind.REMOVED), row("odmain-1", 10), row("odmain-2", 10)), 100)
+        assertEquals(FeedTag("RECON", 100, "ANDROID-1", true), tags.history("odmain-1"), "the newest row's")
+        assertEquals(FeedTag("RECON", 100, "ANDROID-1", false), tags.history("odmain-2"))
+        assertNull(tags["odmain-1"], "the notices' alone")
+        tags.note(change("OBS", "odmain-3"), 110)
+        assertNull(tags.history("odmain-3"), "a notice is no history")
+    }
+
+    @Test
     fun `notice and history weigh on the phone's clock, whatever the server's says`() {
         val tags = FeedTags()
         tags.note(change("RECON", "odmain-1"), 1_000)

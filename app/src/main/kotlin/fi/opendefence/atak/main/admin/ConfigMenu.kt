@@ -33,8 +33,7 @@ import fi.opendefence.atak.main.marker.MarkerEngine
 import fi.opendefence.atak.main.marker.Pen
 import fi.opendefence.atak.main.marker.UnitPicker
 import fi.opendefence.atak.main.marker.told
-import fi.opendefence.atak.main.send.clock
-import fi.opendefence.atak.main.send.wordsLocale
+import fi.opendefence.atak.main.send.shown
 import fi.opendefence.atak.main.server.BoundServer
 import gov.tak.api.commons.graphics.Bitmap
 import gov.tak.api.ui.IHostUIService
@@ -42,8 +41,6 @@ import gov.tak.api.ui.ToolbarItem
 import gov.tak.api.ui.ToolbarItemAdapter
 import gov.tak.platform.marshal.MarshalManager
 import java.io.File
-import java.text.DateFormat
-import java.util.Date
 import java.util.Locale
 
 /**
@@ -185,6 +182,10 @@ internal class ConfigMenu(
         val history = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         showHistory(history)
         body.addView(history, look.rowParams())
+        body.addView(look.heading(context.getString(R.string.inbox_picture)), look.rowParams())
+        val picture = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        showPicture(picture)
+        body.addView(picture, look.rowParams())
 
         // My unit's feeds to follow, while it has any.
         val feeds = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
@@ -382,6 +383,10 @@ internal class ConfigMenu(
             look.chip(context.getString(R.string.server_use, pending.host), {
                 // Only the server shown: one that took its place since is asked about in its own right.
                 if (bound.rebind(pending.connectString)) {
+                    // The old server's setup is out of use at once: tell what follows the setup in use, and redraw the
+                    // menu before the fetch and the admin check answer, or My unit's row shows the old server's.
+                    sync.rebound()
+                    menuChanged()
                     sync.fetch()
                     admin.refresh(::adminAnswered)
                 }
@@ -390,15 +395,23 @@ internal class ConfigMenu(
         section.addView(use, look.rowParams())
     }
 
-    // My unit, this device's own: the ORBAT picker, with No unit to clear it once one is picked.
+    // My unit, this device's own: the ORBAT picker, with No unit to clear it once one is picked. While no units are
+    // published the row only says so: no unit is used then, and one picked before stays stored.
     private fun showUnit(row: LinearLayout) {
-        val orbat = settings.orbat()
-        val title = orbat.unit(settings.myUnitId())?.let(orbat::label) ?: context.getString(R.string.pick_your_unit)
+        val setup = settings.inUse()
+        val orbat = setup.orbat
+        val label = orbat.unit(settings.myUnitId())?.let(orbat::label)
         row.removeAllViews()
-        row.addView(look.glyphRow(UNIT, title, CHEVRON, { pickUnit(row) }))
+        if (!setup.unitsPublished) {
+            row.addView(look.glyphRow(UNIT, context.getString(R.string.no_units_published), null, null))
+            return
+        }
+        row.addView(look.glyphRow(UNIT, label ?: context.getString(R.string.pick_your_unit), CHEVRON, { pickUnit(row) }))
     }
 
     private fun pickUnit(row: LinearLayout) {
+        // A server change since the row was drawn may have left the built-in setup in use: its ORBAT is an example.
+        if (!settings.inUse().unitsPublished) return showUnit(row)
         val mine = settings.myUnitId()
         val none = mine?.let { context.getString(R.string.unit_none) to { setUnit(row, null) } }
         UnitPicker(context, look).show(settings.orbat(), mine, none) { setUnit(row, it.id) }
@@ -490,6 +503,21 @@ internal class ConfigMenu(
         )
     }
 
+    // Reported by your unit, the leader's counts by sub-unit at the top of the Inbox: this device's own switch, off until it
+    // is turned on, in [row], redrawn there on each tap. The Inbox takes it as it opens.
+    private fun showPicture(row: LinearLayout) {
+        val on = settings.inboxPicture()
+        val options = listOf(R.string.off, R.string.on).map { context.getString(it) to Look.LIGHT }
+        row.removeAllViews()
+        row.addView(
+            look.segmented(options, if (on) 1 else 0) {
+                settings.setInboxPicture(it == 1)
+                showPicture(row)
+            },
+        )
+        row.addView(look.caption(context.getString(R.string.picture_line)), look.rowParams())
+    }
+
     // The draft as a template file, for the admin alone: a file does nothing on any phone.
     private fun export() {
         val file = TemplateFiles.export(drafts.draft.setup, engine.dtg())
@@ -500,10 +528,8 @@ internal class ConfigMenu(
     private fun fillImport(body: LinearLayout) {
         val files = TemplateFiles.candidates()
         if (files.isEmpty()) body.addView(look.caption(context.getString(R.string.menu_no_templates)))
-        val date = DateFormat.getDateInstance(DateFormat.SHORT, wordsLocale(context))
         files.forEach { file ->
-            val made = "${date.format(Date(file.lastModified()))} ${clock(file.lastModified())}"
-            body.addView(look.cell(made, file.name, { confirmImport(file) }), look.rowParams())
+            body.addView(look.cell(shown(file.lastModified()), file.name, { confirmImport(file) }), look.rowParams())
         }
     }
 

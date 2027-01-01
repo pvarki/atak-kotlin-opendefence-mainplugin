@@ -68,6 +68,87 @@ class SentSet(
     }
 }
 
+/**
+ * The uids of new items ATAK added here that name this device their author and no import followed: made here, each with
+ * the minute it was noted. Kept apart from [SentSet] and small: any sender can write that name, so a uid leaves it when
+ * a copy from the network of it comes ([OwnSends.imported]). Kept in a local preference as [format] writes it.
+ */
+class MadeSet(
+    cap: Int = MAX,
+) {
+    private val minutes = Minutes(cap)
+
+    val size: Int get() = minutes.size
+
+    operator fun contains(uid: String): Boolean = minutes[uid] != null
+
+    /** Notes [uid] as made here at [now], epoch milliseconds. */
+    fun add(
+        uid: String,
+        now: Long,
+    ) = minutes.put(uid, minute(now))
+
+    /** [uid] was no item made here after all. Whether it was noted. */
+    fun remove(uid: String): Boolean = (uid in this).also { minutes.remove(uid) }
+
+    fun format(): String = minutes.format()
+
+    companion object {
+        const val MAX = 64
+
+        fun parse(text: String?): Parsed<MadeSet> = MadeSet().let { Parsed(it, it.minutes.read(text)) }
+    }
+}
+
+/**
+ * The Received rows from a feed left unread, each with the minute of its last material change, for the TAK [server]:
+ * read back at the start, so each comes back unread as ATAK puts its mark back. Kept in ATAK's private files as
+ * [format] writes it, the server on the first line; never sent anywhere.
+ */
+class UnreadSet(
+    val server: String,
+    cap: Int = MAX,
+) {
+    private val minutes = Minutes(cap)
+
+    val uids: Set<String> get() = HashSet(minutes.uids)
+
+    /** When the row of [uid] last changed, epoch milliseconds to the minute, or null. */
+    operator fun get(uid: String): Long? = minutes[uid]?.let { it * MINUTE_MS }
+
+    fun add(
+        uid: String,
+        since: Long,
+    ) = minutes.put(uid, minute(since))
+
+    fun remove(uid: String) = minutes.remove(uid)
+
+    fun format(): String = server + "\n" + minutes.format()
+
+    companion object {
+        const val MAX = FeedInbox.MAX_ROWS
+
+        /**
+         * [text] read back at [now] for the bound [server]: none when either is missing or the text is another
+         * server's; entries over [SeenLog.KEEP_MS] old are dropped, bad lines skipped and counted.
+         */
+        fun parse(
+            text: String?,
+            server: String?,
+            now: Long,
+        ): Parsed<UnreadSet> {
+            val none = Parsed(UnreadSet(server.orEmpty()), 0)
+            if (server.isNullOrEmpty() || text == null) return none
+            val newline = text.indexOf('\n')
+            if (newline < 0 || text.substring(0, newline) != server) return none
+            val set = UnreadSet(server)
+            val skipped = set.minutes.read(text.substring(newline + 1))
+            set.minutes.dropBefore(minute(now - SeenLog.KEEP_MS))
+            return Parsed(set, skipped)
+        }
+    }
+}
+
 private const val MINUTE_MS = 60_000L
 
 private fun minute(epochMs: Long): Long = Math.floorDiv(epochMs, MINUTE_MS)
@@ -85,8 +166,15 @@ private class Minutes(
 
     operator fun get(uid: String): Long? = byUid[uid]
 
+    val uids: Set<String> get() = byUid.keys
+
     fun remove(uid: String) {
         byUid.remove(uid)
+    }
+
+    /** Drops the entries older than [minute]. */
+    fun dropBefore(minute: Long) {
+        byUid.values.removeAll { it < minute }
     }
 
     /** Keeps the later minute for a uid; a bad uid or a negative minute changes nothing. */

@@ -193,6 +193,25 @@ class RequestSheetStateTest {
     }
 
     @Test
+    fun `the line says no TAK server is connected only when nothing else is to be said, read as it is drawn`() {
+        var offline = true
+        val s = RequestSheetState(2, 0, FireFeeds.ONE) { offline }
+        assertEquals(RequestLine.Offline, s.line { false }, "the plugin has not answered")
+        assertTrue(s.answered(s.load(), FiresForm(listOf(blank))))
+        assertEquals(RequestLine.Pick("Target"), s.line { false }, "a pick wanted comes first")
+        assertTrue(s.pick(s.call, 0, 0))
+        assertEquals(RequestLine.Offline, s.line { false })
+        offline = false
+        assertEquals(RequestLine.Quiet, s.line { false }, "a server came while the sheet was open")
+        offline = true
+        s.refused(AskRefusal.FEED)
+        assertEquals(RequestLine.NoFeed(two = false), s.line { false }, "a refusal comes first")
+        val none = RequestSheetState(2, 0, FireFeeds.NONE) { offline }
+        assertEquals(RequestLine.NoFeed(two = false), none.line { false }, "no feed comes first")
+        assertEquals(RequestLine.Quiet, state().line { error("not asked") }, "a state with no connection to read says nothing")
+    }
+
+    @Test
     fun `the line names the first choice without a pick, and only while the plugin lets Send be`() {
         val s =
             answered(FiresForm(listOf(task, blank, FiresChoice("Fuze", listOf(FiresOption("x", "X"), FiresOption("y", "Y")), first = -1))))

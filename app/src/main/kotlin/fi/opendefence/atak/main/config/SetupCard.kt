@@ -8,11 +8,12 @@ import fi.opendefence.atak.main.core.config.Card
 import fi.opendefence.atak.main.marker.MapDock
 import fi.opendefence.atak.main.marker.MarkerEngine
 import fi.opendefence.atak.main.marker.UnitPicker
+import fi.opendefence.atak.main.marker.sayNoUnits
 
 /**
  * The map card when a new setup is in use ([SetupSync.arrived]): for a few seconds, that it came, with My unit or who
- * published it now; when My unit is no longer in it, for longer, Pick your unit, which opens the ORBAT picker.
- * [picked] runs after a pick.
+ * published it now; when My unit is no longer in it, or the setup is the first from another TAK server, for longer,
+ * Pick your unit, which opens the ORBAT picker. [picked] runs after a pick.
  */
 internal class SetupCard(
     private val context: Context,
@@ -42,6 +43,13 @@ internal class SetupCard(
                     }
                 }
 
+                is Card.NewServer -> {
+                    dock.card(context.getString(R.string.setup_new_server), context.getString(R.string.pick_your_unit)) {
+                        dock.clear(MapDock.Slot.CARD, view)
+                        pick()
+                    }
+                }
+
                 is Card.NewPublisher -> {
                     dock.card(context.getString(R.string.setup_new_publisher, card.now, card.was))
                 }
@@ -60,14 +68,17 @@ internal class SetupCard(
                 }
             }
         pending.add(gone)
-        MapView.getMapView()?.postDelayed(gone, if (card is Card.UnitGone) GONE_MS else NOTICE_MS)
+        MapView.getMapView()?.postDelayed(gone, if (card is Card.UnitGone || card is Card.NewServer) GONE_MS else NOTICE_MS)
     }
 
-    private fun pick() =
+    private fun pick() {
+        // A server change since the card showed may have left the built-in setup in use: its ORBAT is an example.
+        if (!settings.inUse().unitsPublished) return sayNoUnits(context)
         UnitPicker(context, engine.look).show(settings.orbat(), null, null) { unit ->
             settings.setMyUnitId(unit.id)
             picked()
         }
+    }
 
     private companion object {
         const val NOTICE_MS = 4_000L

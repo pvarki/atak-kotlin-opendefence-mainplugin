@@ -34,9 +34,10 @@ import fi.opendefence.atak.main.marker.MarkerEngine
  * without one), or the plugin's reason in Send's place when it turns Send off. ODMain adds no choice of its own.
  * Opening the sheet and each change of the switch ask the chosen plugin ([FireRequests.form]); an answer to an older
  * call is ignored, and none in 500 ms reads "No answer" with Send off. Without a writable feed FIRES the sheet says so
- * and Send is off, and with two of that name on two servers it says that, in Send to…'s words. Send makes the request for
- * the chosen plugin with the values chosen ([FireRequests.ask]). `:core`'s [RequestSheetState] holds what the sheet knows
- * and decides what Send does and which line shows; this draws it and does the calls.
+ * and Send is off, and with two of that name on two servers it says that, in Send to…'s words. With no TAK server
+ * connected it says so, and that the request goes once one is. Send makes the request for the chosen plugin with the
+ * values chosen ([FireRequests.ask]). `:core`'s [RequestSheetState] holds what the sheet knows and decides what Send
+ * does and which line shows; this draws it and does the calls.
  */
 internal class FireSheet(
     private val context: Context,
@@ -65,7 +66,8 @@ internal class FireSheet(
         val takers = requests.takers(item)
         if (takers.isEmpty()) return
         val first = provider?.takeIf { wanted -> takers.any { it.provider == wanted } } ?: settings.lastFires()
-        val state = RequestSheetState(takers.size, takers.indexOfFirst { it.provider == first }.coerceAtLeast(0), feeds())
+        val state =
+            RequestSheetState(takers.size, takers.indexOfFirst { it.provider == first }.coerceAtLeast(0), feeds(), requests::offline)
         RequestView(uid, takers, state).show(context.getString(R.string.fires_title, titleOf(item.title)))
     }
 
@@ -222,6 +224,7 @@ internal class FireSheet(
                 RequestLine.MarkGone -> context.getString(R.string.mark_gone)
                 RequestLine.NoAnswer -> context.getString(R.string.fires_no_answer)
                 is RequestLine.Pick -> context.getString(R.string.fires_pick, line.choice)
+                RequestLine.Offline -> context.getString(R.string.fires_offline)
             }
     }
 

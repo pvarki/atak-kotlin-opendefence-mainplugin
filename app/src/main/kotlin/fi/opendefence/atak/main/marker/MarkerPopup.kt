@@ -315,7 +315,14 @@ internal class MarkerPopup(
         val edit = editing
         if (edit?.shape == true) return renderer.shape(edit, dtg, remarks, graphicStatus, actions, wide)
         val orbat = tool.orbat()
-        owning = MarkUnit.of(orbat, tool.settings.myUnitId(), pickedUnit, own = favourite?.unit?.takeIf { kind.catalogue == null })
+        owning =
+            MarkUnit.of(
+                orbat,
+                tool.settings.myUnitId(),
+                pickedUnit,
+                own = favourite?.unit?.takeIf { kind.catalogue == null },
+                published = tool.settings.inUse().unitsPublished,
+            )
         renderer.mark(draftOf(orbat), actions, wide)
     }
 
@@ -534,10 +541,14 @@ internal class MarkerPopup(
             draft = draft.took(picked)
         }
 
-    /** The mark's unit, picked a level at a time; where the cell asked for mine, the one picked is my unit from now on. */
+    /**
+     * The mark's unit, picked a level at a time; where the cell asked for mine, the one picked is my unit from now on.
+     * While no units are published no picker opens, and a toast says so: the built-in ORBAT is an example.
+     */
     private fun chooseUnit() {
         val orbat = tool.orbat()
         if (orbat.units.isEmpty()) return
+        if (!tool.settings.inUse().unitsPublished) return toast(R.string.no_units_published)
         val mine = owning.asks // what the cell showed, not what the ORBAT says now
         UnitPicker(context, look).show(orbat, unitId, null) { unit ->
             if (mine) tool.settings.setMyUnitId(unit.id)

@@ -1,5 +1,7 @@
 package fi.opendefence.atak.main.core.inbox
 
+import fi.opendefence.atak.main.core.relevance.Freshness
+
 /** One item of any kind the Inbox lists, as the NEW strip, the pill and the card's Next take it. Memory only. */
 sealed interface Unread {
     val key: String
@@ -21,6 +23,9 @@ sealed interface Unread {
         override val since: Long get() = row.since
         override val close: Boolean get() = row is Report && row.unread && row.band == Band.CLOSE
         override val removed: Boolean get() = row is Report && row.standing == Standing.REMOVED
+
+        /** A report gone stale, now in Older: its row is muted, and its tile with it. */
+        val stale: Boolean get() = row is Report && row.freshness == Freshness.STALE
 
         override fun toString(): String = "Listed(close=$close)"
     }
@@ -83,7 +88,7 @@ object UnreadOrder {
 
     /**
      * What the toolbar badge counts ([BadgeCount]), in order: the reports in a band and the posts that need me
-     * ([Inbox.badged]), Received's unread rows no band lists, and FOR YOU's unread notices.
+     * ([Inbox.badged]), Received's unread rows no other row lists, and FOR YOU's unread notices.
      */
     fun badged(
         inbox: Inbox,
@@ -105,13 +110,27 @@ object UnreadOrder {
 
     /**
      * Every unread item, in order: the Inbox's unread rows outside Older ([Inbox.unread]), information and my requests
-     * too, Received's unread rows no band lists, and FOR YOU's unread notices. A post that needs me, once read, is not.
+     * too, Received's unread rows no other row lists, and FOR YOU's unread notices. A post that needs me, once read,
+     * is not.
      */
     fun unread(
         inbox: Inbox,
         feeds: FeedInbox,
         received: List<ReceivedRow>,
     ): List<Unread> = order(inbox.unread(), inbox, feeds, received)
+
+    /**
+     * The unread copies in Received of Older's reports: Older lists the report, so [unread] leaves its copy out and the
+     * Inbox shows it no dot, but All received does, and Mark all read reads it there too.
+     */
+    fun olderCopies(
+        inbox: Inbox,
+        received: List<ReceivedRow>,
+    ): Set<String> {
+        val outside = inbox.listedOutsideOlder()
+        val listed = inbox.listed()
+        return received.filter { it.unread && it.key in listed && it.key !in outside }.mapTo(HashSet()) { it.key }
+    }
 
     /**
      * The NEW strip over [badged]'s [order], with the catch-up [fold]'s unit, as the Inbox opens: all of them while they
@@ -166,8 +185,8 @@ object UnreadOrder {
     }
 
     /**
-     * What the Inbox holds for [key], read or not, as [badged] and [unread] take it: a band's row or a post, else
-     * Received's row, else FOR YOU's, else a report held outside every band or in Older.
+     * What the Inbox holds for [key], read or not, as [badged] and [unread] take it: a row it lists, Older's too, or a
+     * post, else Received's row, else FOR YOU's, else a report held outside every band.
      */
     fun find(
         key: String,
@@ -185,7 +204,7 @@ object UnreadOrder {
     /**
      * Each item the Inbox holds, read or not, of every kind, by key: a list as filled. Its time is the latest of its last
      * material changes as each list holds it, so an item that only moves between lists, e.g. a band's report gone stale
-     * into Older with its row of Received, is not new.
+     * into Older, with its copy in Received leaving that list, is not new.
      */
     fun filled(
         inbox: Inbox,

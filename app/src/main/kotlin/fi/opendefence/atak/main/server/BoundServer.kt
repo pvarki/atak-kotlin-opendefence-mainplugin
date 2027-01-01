@@ -42,6 +42,13 @@ internal class BoundServer(
     @get:Synchronized
     val pending: Target? get() = waiting?.let { connectString -> host(connectString)?.let { Target(it, connectString) } }
 
+    /** Whether the bound server is connected now, among others or not. Changes nothing, unlike [target]. */
+    @Synchronized
+    fun connected(): Boolean {
+        val bound = bound ?: return false
+        return CotMapComponent.getInstance()?.servers?.any { it.isConnected && it.connectString == bound } == true
+    }
+
     /** The server to call now, or null: none or several connected, not over ssl, or not the bound one. */
     @Synchronized
     fun target(): Target? {

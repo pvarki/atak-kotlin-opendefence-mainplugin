@@ -172,6 +172,7 @@ java/util/LinkedHashMap.<init>
 java/util/LinkedHashMap.clear
 java/util/LinkedHashMap.entrySet
 java/util/LinkedHashMap.get
+java/util/LinkedHashMap.isEmpty
 java/util/LinkedHashMap.keySet
 java/util/LinkedHashMap.put
 java/util/LinkedHashMap.remove
@@ -413,6 +414,7 @@ kotlin/text/StringsKt
 kotlin/text/StringsKt.contains$default
 kotlin/text/StringsKt.dropLast
 kotlin/text/StringsKt.endsWith
+kotlin/text/StringsKt.endsWith$default
 kotlin/text/StringsKt.equals
 kotlin/text/StringsKt.indexOf$default
 kotlin/text/StringsKt.isBlank

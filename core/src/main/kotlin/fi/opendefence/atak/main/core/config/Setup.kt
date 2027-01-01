@@ -115,6 +115,15 @@ class Setup(
     /** The favourites a popup offers for [identity]: the setup's, or the built-in ones where it has none. */
     fun favourites(identity: Identity): Palette = palette(identity).takeIf { it.entries.isNotEmpty() } ?: Palette.builtIn(identity)
 
+    /**
+     * Whether a user may pick a unit of this setup's ORBAT, as My unit or for a plugin: only once an admin published it
+     * ([meta]). The built-in ORBAT is an example, so no unit picker offers it.
+     */
+    val unitsPublished: Boolean get() = meta != null
+
+    /** My unit as [stored] says, only while this setup publishes units: the built-in ORBAT is an example. */
+    fun myUnitId(stored: String?): String? = stored?.takeIf { unitsPublished }
+
     /** The feeds my unit, [myUnitId], follows ([FeedsToFollow.forUnit]), its usual targets' feeds among them; at most [cap]. */
     fun feedsFor(
         myUnitId: String?,

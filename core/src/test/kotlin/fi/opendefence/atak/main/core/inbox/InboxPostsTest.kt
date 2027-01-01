@@ -73,6 +73,23 @@ class InboxPostsTest : InboxFixture() {
     }
 
     @Test
+    fun `a post with a time of its own is dated by it, a new one and a changed line alike`() {
+        val earlier = now - 5 * minute
+        assertEquals(Change.RAISED, inbox.post(post("a", PostKind.SENT, RequestState.SENT), now, at = earlier))
+        assertEquals(earlier, inbox.find("$source:a")?.since)
+        assertEquals(Change.RAISED, send(post("b", PostKind.SENT, RequestState.SENT)))
+        assertEquals(now, inbox.find("$source:b")?.since, "none given: now")
+        val line = post("a", PostKind.SENT, RequestState.SENT).copy(line = "Lapsed")
+        assertEquals(Change.SILENT, inbox.post(line, now))
+        assertEquals(earlier, inbox.find("$source:a")?.since, "a line alone keeps its time")
+        val later = now - minute
+        assertEquals(Change.SILENT, inbox.post(line.copy(line = "Waiting"), now, at = later))
+        assertEquals(later, inbox.find("$source:a")?.since, "a time given dates a line alone too")
+        assertEquals(Change.ESCALATED, inbox.post(post("a", PostKind.SENT, RequestState.ACCEPTED), now, at = earlier))
+        assertEquals(earlier, inbox.find("$source:a")?.since, "and a new state")
+    }
+
+    @Test
     fun `a change of state is unread once, any other edit is in place`() {
         send(post(kind = PostKind.SENT, state = RequestState.SENT))
         inbox.markRead(listOf("$source:p1"))

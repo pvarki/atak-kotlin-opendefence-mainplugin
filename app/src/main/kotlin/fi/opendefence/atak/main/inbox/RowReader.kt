@@ -37,14 +37,19 @@ internal class RowReader(
     /** The rows tracked since [clear], each unread when it was built or shown so since, by key. */
     val tracked: Map<String, View> get() = rows
 
-    /** The keys this reader read since [clear]. */
+    /** The keys this reader read since [reset]: their dots stay, whichever way the list is filled again. */
     val looked: Set<String> get() = dwell.read
 
-    /** [view] shows the unread row [key]. */
+    /**
+     * [view] shows the row [key], unread now. One this reader read by looking, and that is unread again while the list
+     * stands, is not read again; a row is read again only once the list has been filled again ([clear]), its dot
+     * staying meanwhile.
+     */
     fun track(
         key: String,
         view: View,
     ) {
+        dwell.shownUnread(key, tracked = key in rows)
         rows[key] = view
     }
 
@@ -53,9 +58,14 @@ internal class RowReader(
         rows.remove(key)
     }
 
-    /** Forgets the rows and their counts: the list is filled again. */
+    /** Forgets the rows: the list is filled again. What was read by looking stays [looked], with its dot. */
     fun clear() {
         rows.clear()
+    }
+
+    /** Forgets the rows, what was read and every count: the sheet closed, or its dots were all taken off. */
+    fun reset() {
+        clear()
         dwell.clear()
     }
 
@@ -70,7 +80,7 @@ internal class RowReader(
     fun stop() {
         MapView.getMapView()?.removeCallbacks(tick)
         sheet = null
-        clear()
+        reset()
     }
 
     // The rows at least half on screen.

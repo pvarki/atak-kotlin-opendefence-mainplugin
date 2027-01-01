@@ -135,6 +135,23 @@ class ReceivedTest {
     }
 
     @Test
+    fun `history never lists a carrier, so the badge never counts one`() {
+        val answer = change("odmain-ans-r1-abcd1234", t0, type = "b-m-p-s-m")
+        val card = change("uavops-card-1", t0 - minute, type = "b-m-p-s-m")
+        val mark = change("hist-1", t0 - 2 * minute, type = "b-m-p-s-m")
+        val history = listOf(state(recon, listOf(answer, card, mark), unread = setOf(answer, card, mark)))
+        val carriers = setOf(answer.change.uid, card.change.uid)
+        val rows = Received.rows(emptyList(), history, tags, HOME, { false }, names::get, { false }, me, t0, carrier = { it in carriers })
+        assertEquals(listOf("hist-1"), rows.map { it.key })
+        assertTrue(rows.single().unread)
+        assertEquals(1, BadgeCount.count(Inbox(), FeedInbox(), rows), "the mark alone")
+        assertEquals(3, rows(history = history).size, "told of none, each is a row")
+        val find = { uid: String -> Received.find(uid, history, HOME, names::get, { false }, me) { it in carriers } }
+        assertNull(find(answer.change.uid))
+        assertEquals("hist-1", find("hist-1")?.key)
+    }
+
+    @Test
     fun `history and the card take this device's own adds by one rule, only a uid is this device`() {
         val history = listOf(state(recon, listOf(change("odd", t0, by = "bad uid"), change("mine-by-me", t0, by = me))))
 

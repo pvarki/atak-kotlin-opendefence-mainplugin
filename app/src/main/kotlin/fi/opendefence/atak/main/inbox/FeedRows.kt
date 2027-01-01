@@ -5,11 +5,14 @@ import android.graphics.Color
 import android.view.View
 import android.widget.LinearLayout
 import fi.opendefence.atak.main.R
+import fi.opendefence.atak.main.core.inbox.LocalClock
 import fi.opendefence.atak.main.core.inbox.Received
 import fi.opendefence.atak.main.core.inbox.ReceivedRow
+import fi.opendefence.atak.main.core.item.shownAt
+import fi.opendefence.atak.main.core.item.spanAt
 import fi.opendefence.atak.main.core.orbat.Orbat
 import fi.opendefence.atak.main.marker.Look
-import fi.opendefence.atak.main.send.clock
+import fi.opendefence.atak.main.send.clockOffset
 
 /**
  * The rows of what others sent: FOR YOU's notices about my marks, and Received's lines, through a feed or directly, or
@@ -37,6 +40,9 @@ internal class FeedRows(
     private val arrived = ArrayList<Pair<String, Look.ItemRow>>()
     private val notes = ArrayList<Pair<String, Look.ItemRow>>()
 
+    // The time a day heading holds, by the key of a row built under it: the row's times stay that day's as it changes.
+    private val headings = HashMap<String, Long>()
+
     /** Received's heading in the Inbox, once [received] put it there. */
     var start: View? = null
         private set
@@ -50,6 +56,7 @@ internal class FeedRows(
         lit.clear()
         arrived.clear()
         notes.clear()
+        headings.clear()
         start = null
         openFold = null
         latest = null
@@ -72,9 +79,12 @@ internal class FeedRows(
      * keeps its dot until the sheet closes; never one [off], or one gone from Received.
      */
     fun dot(r: ReceivedRow): Boolean {
-        val now = latest?.let { it[r.key] ?: return false } ?: r
+        val now = held(r) ?: return false
         return now.key !in off && (now.unread || now.key in reader.looked)
     }
+
+    // [r] as the last [relight] found it, as built before one; null once it left Received.
+    private fun held(r: ReceivedRow): ReceivedRow? = latest?.get(r.key) ?: r.takeIf { latest == null }
 
     /**
      * The words of the rows built, ages and distances too, and the dots ([relight]), again in place, from Received's
@@ -88,7 +98,7 @@ internal class FeedRows(
         val held = rows.associateBy { it.key }
         for ((key, item) in arrived) {
             val r = held[key]
-            if (r == null) item.view.alpha = GONE else text.fill(item, r, now, orbat)
+            if (r == null) item.view.alpha = GONE else text.fill(item, r, now, orbat, headings[key] ?: now)
         }
         val notices = watcher.feeds.mine().associateBy { it.uid }
         for ((uid, item) in notes) {
@@ -112,7 +122,7 @@ internal class FeedRows(
     ) {
         for (notice in watcher.feeds.mine()) {
             val item = look.itemRow(null, null) { tap(notice.uid) }
-            item.dot.visibility = if (notice.unread) View.VISIBLE else View.INVISIBLE
+            item.dot.visibility = if (notice.unread || notice.uid in reader.looked) View.VISIBLE else View.INVISIBLE
             text.fill(item, notice, now)
             notes.add(notice.uid to item)
             list.addView(item.view, look.rowParams())
@@ -122,11 +132,11 @@ internal class FeedRows(
     }
 
     /**
-     * Received in the Inbox, from [rows], all of it newest first: the newest [SHOWN] lines, without the
-     * enemy marks a band [listed], a [close] one still keeping its source's rows out of a burst as in All received, or
-     * the catch-ups; 'All received (n) ›', which opens [all]; then 'Caught up from feeds (n)', folded, its dot on while it
-     * holds catch-ups not seen: opening it, or [openFold], takes its unit off the badge. With none, since when nothing
-     * has arrived, never an all clear.
+     * Received in the Inbox, from [rows], all of it newest first: the newest [SHOWN] lines, without the enemy marks
+     * another row of the Inbox [listed], Older's too, a [close] one still keeping its source's rows out of a burst as in
+     * All received, or the catch-ups; 'All received (n) ›', which opens [all]; then 'Caught up from feeds (n)', folded,
+     * its dot on while it holds catch-ups not seen: opening it, or [openFold], takes its unit off the badge. With none,
+     * since when nothing has arrived, never an all clear.
      */
     fun received(
         list: LinearLayout,
@@ -142,11 +152,11 @@ internal class FeedRows(
         start = heading
         list.addView(heading, look.rowParams())
         if (rows.isEmpty()) {
-            list.addView(look.caption(context.getString(R.string.received_nothing, clock(watcher.since))), look.rowParams())
+            list.addView(look.caption(nothingSince(watcher.since, now)), look.rowParams())
             return
         }
         val lines = Received.lines(rows.filter { it.item?.caughtUp != true }, close, listed)
-        lines.take(SHOWN).forEach { list.addView(line(list, it, now, orbat, emptySet(), tap), look.rowParams()) }
+        lines.take(SHOWN).forEach { list.addView(line(list, it, now, orbat, emptySet(), tap, headed = false), look.rowParams()) }
         list.addView(look.chip(context.getString(R.string.received_all, rows.size), all, Look.Kind.STRONG), look.rowParams())
         val caught = rows.filter { it.item?.caughtUp == true }
         if (caught.isEmpty()) return
@@ -170,10 +180,22 @@ internal class FeedRows(
         list.addView(fold, look.rowParams())
     }
 
+    // Since when nothing has arrived: when this phone began to watch, [since], HHMM, with "today", or its full DTG on a
+    // day before [now]'s. The words and the time come from the same clock.
+    private fun nothingSince(
+        since: Long,
+        now: Long,
+    ): String {
+        val days = LocalClock(::clockOffset, minOf(since, now), now)
+        val words = if (days.date(since) == days.date(now)) R.string.received_nothing else R.string.received_nothing_day
+        return context.getString(words, shownAt(since, now, days::offset))
+    }
+
     /**
      * One line of Received in [parent]: a row, or a burst ([Received.lines]), which a tap opens in place into its rows.
      * A close enemy's row ([close]) is outlined in red. A burst whose marks were all removed greys and reads as a
-     * removed row does.
+     * removed row does. Under a day heading, [headed], its times are HHMM on the day of its newest row, the heading's,
+     * else the full DTG; with none, HHMM today.
      */
     fun line(
         parent: LinearLayout,
@@ -182,32 +204,36 @@ internal class FeedRows(
         orbat: Orbat,
         close: Set<String>,
         tap: (String) -> Unit,
+        headed: Boolean,
     ): View {
         val first = rows.first()
-        if (rows.size == 1) return row(first, now, orbat, first.key in close, tap).view
+        val heading = first.since.takeIf { headed }
+        if (rows.size == 1) return row(first, now, orbat, first.key in close, tap, heading).view
         lateinit var item: Look.ItemRow
         item =
             look.itemRow(text.icon(first, look.dp(ICON_DP)), null) {
                 val at = parent.indexOfChild(item.view)
                 parent.removeView(item.view)
                 val time = System.currentTimeMillis() // opened later than built
-                rows.forEachIndexed { i, r -> parent.addView(row(r, time, orbat, false, tap).view, at + i, look.rowParams()) }
+                rows.forEachIndexed { i, r -> parent.addView(row(r, time, orbat, false, tap, heading).view, at + i, look.rowParams()) }
             }
         val sender =
             first.author.by
                 ?.name
                 .orEmpty()
         item.title.text = context.resources.getQuantityString(R.plurals.received_burst, rows.size, sender, rows.size)
-        val span = listOf(clock(rows.last().since), clock(first.since)).distinct().joinToString("–")
+        val span = spanAt(rows.last().since, first.since, heading ?: now, ::clockOffset)
         var held = rows // each row as Received last held it: one that left keeps that
         light {
             held = held.map { latest?.get(it.key) ?: it }
             val fresh = rows.count(::dot)
             item.dot.visibility = if (fresh > 0) View.VISIBLE else View.INVISIBLE
             val gone = Received.removedAt(held)
+            item.caption.maxLines = RECEIVED_CAPTION_LINES
             item.caption.text =
                 if (gone != null) {
-                    text.removed(first, gone, System.currentTimeMillis())
+                    val time = System.currentTimeMillis()
+                    text.removed(first, gone, time, heading ?: time)
                 } else {
                     listOfNotNull(
                         text.source(first),
@@ -229,18 +255,21 @@ internal class FeedRows(
         orbat: Orbat,
         outline: Boolean,
         tap: (String) -> Unit,
+        heading: Long? = null,
     ): Look.ItemRow {
         val item = look.itemRow(text.icon(r, look.dp(ICON_DP)), Look.RED.takeIf { outline }) { tap(r.key) }
-        text.fill(item, r, now, orbat)
+        text.fill(item, r, now, orbat, heading ?: now)
+        heading?.let { headings[r.key] = it }
         if (!text.shows(r)) item.view.isClickable = false
         arrived.add(r.key to item)
         light {
             val on = dot(r)
             item.dot.visibility = if (on) View.VISIBLE else View.INVISIBLE
-            // One [off] stays tracked, its look counting on, so the dot an Undo brings back is not read again.
-            if (on) {
+            // One [off] stays tracked, its look counting on, so the dot an Undo brings back is not read again. Nor is a row
+            // read by looking and unread again while the list stands: only a refill reads it anew ([RowReader.track]).
+            if (on && held(r)?.unread == true) {
                 reader.track(r.key, item.view)
-            } else if (r.key !in off) {
+            } else if (!on && r.key !in off) {
                 reader.untrack(r.key)
             }
         }

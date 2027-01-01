@@ -178,9 +178,11 @@ class TimelineAxisTest {
     @Test
     fun `a mark's short name leaves off its date-time group`() {
         assertEquals("TULIALUE TA 1K", TimelineAxis.short("162245OCT26-TULIALUE TA 1K"))
+        assertEquals("TULIALUE TA 1K", TimelineAxis.short("162245BOCT2026-TULIALUE TA 1K"))
         assertEquals("TULIALUE", TimelineAxis.short("162245OCT26 TULIALUE"), "a space")
         assertEquals("BMP", TimelineAxis.short("010203jan27-  BMP"), "any case, spaces after")
         assertEquals("162245OCT26", TimelineAxis.short("162245OCT26"), "a stamp only stays")
+        assertEquals("162245BOCT2026", TimelineAxis.short("162245BOCT2026"))
         assertEquals("162245OCT26-", TimelineAxis.short("162245OCT26-"))
         assertEquals("162245OCT26- ", TimelineAxis.short("162245OCT26- "), "nothing after it")
         assertEquals("X162245OCT26-A", TimelineAxis.short("X162245OCT26-A"), "not leading")
@@ -604,6 +606,7 @@ class TimelineAxisTest {
         }
         assertEquals(1, TimelineAxis.dayOfMonth(-719_468L)) // 0000-03-01, an era's first day
         assertEquals(29, TimelineAxis.dayOfMonth(-719_469L)) // 0000-02-29
+        assertEquals(31, TimelineAxis.dayOfMonth(-719_529L)) // -0001-12-31: a year before 0 still counts a day, 1 to 31
     }
 
     @Test
@@ -692,26 +695,6 @@ class TimelineAxisTest {
     }
 
     @Test
-    fun `words name a day by nothing today, yesterday, its weekday, and a week back as last week's`() {
-        assertEquals(DayWord.NONE, AxisDay(0, 5).word())
-        assertEquals(DayWord.TODAY, AxisDay(0, 5).word(today = true))
-        assertEquals(DayWord.YESTERDAY, AxisDay(1, 4).word(today = true))
-        assertEquals(DayWord.WEEKDAY, AxisDay(2, 3).word())
-        assertEquals(DayWord.WEEKDAY, AxisDay(6, 6).word())
-        assertEquals(DayWord.LAST_WEEKDAY, AxisDay(7, 5).word(), "a Friday a week back, on a Friday: never today's name")
-    }
-
-    @Test
-    fun `a span names its end's day only on another day, today's too`() {
-        val wed = AxisDay(2, 3)
-        assertEquals(DayWord.WEEKDAY to DayWord.TODAY, TimelineAxis.spanWords(wed, AxisDay(0, 5)), "Wed 0932 – today 1527")
-        assertEquals(DayWord.WEEKDAY to DayWord.NONE, TimelineAxis.spanWords(wed, wed), "Wed 0932–0950")
-        assertEquals(DayWord.NONE to DayWord.NONE, TimelineAxis.spanWords(AxisDay(0, 5), AxisDay(0, 5)), "1449–1456")
-        assertEquals(DayWord.YESTERDAY to DayWord.TODAY, TimelineAxis.spanWords(AxisDay(1, 4), AxisDay(0, 5)))
-        assertEquals(DayWord.LAST_WEEKDAY to DayWord.YESTERDAY, TimelineAxis.spanWords(AxisDay(7, 5), AxisDay(1, 4)))
-    }
-
-    @Test
     fun `a folded lane's strip has a tick at each change, those that crowd one`() {
         val unread = listOf(false, true, false, false, false)
         val quiet = listOf(false, false, true, true, false)
@@ -790,6 +773,14 @@ class TimelineAxisTest {
         assertEquals(2, marks[1].files, "none over 7 days old")
         assertEquals("FeedMark(null, 2)", marks[1].toString(), "no uid or name")
         assertEquals(emptyList(), TimelineLanes.feed(FeedTimeline(emptyList(), emptySet(), noon, noon), fixed(0), noon))
+    }
+
+    @Test
+    fun `a feed's lane leaves out the carriers`() {
+        val t = FeedTimeline(listOf(row("u2", noon - 10 * minute), row("odmain-ans-r1", noon - 20 * minute)), emptySet(), noon, noon - week)
+        val marks = TimelineLanes.feed(t, fixed(0), noon) { it == "odmain-ans-r1" }
+        assertEquals(listOf("u2"), marks.mapNotNull { it.entry }.map { it.row.change.uid })
+        assertEquals(2, TimelineLanes.feed(t, fixed(0), noon).size, "told of none, each change is a mark")
     }
 
     @Test

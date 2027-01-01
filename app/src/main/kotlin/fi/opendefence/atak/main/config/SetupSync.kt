@@ -31,7 +31,10 @@ internal class SetupSync(
     /** Runs on the UI thread after each fetch, whether or not a new setup came. */
     var fetched: (() -> Unit)? = null
 
-    /** Runs on the UI thread once a new setup is in use, fetched or the admin's own publish. */
+    /**
+     * Runs on the UI thread once another setup is in use: a new one, fetched or the admin's own publish, or the one a
+     * server change leaves in use ([rebound]).
+     */
     var applied: (() -> Unit)? = null
 
     /** Shows the map card for a new setup in use, if any ([Arrival.card]): on the UI thread, before [applied]. */
@@ -79,6 +82,15 @@ internal class SetupSync(
     }
 
     /**
+     * ODMain was bound to another server ([fi.opendefence.atak.main.server.BoundServer.rebind]): the setup in use is
+     * now the one taken from that server, else the built-in one, so whatever follows the setup in use is told, as after
+     * a new one. No card: no setup arrived.
+     */
+    fun rebound() {
+        applied?.invoke()
+    }
+
+    /**
      * [setup] went out from this phone, made from [draft], the admin's draft's setup: when it is taken, now or by a later
      * fetch, My unit follows the draft's designation paths ([Arrival.myUnit]).
      */
@@ -89,18 +101,23 @@ internal class SetupSync(
         ownPublish = setup to draft
     }
 
-    /** The setup this phone accepted from [server], or null: none yet, or the one in use came from another server. */
+    /** The setup this phone accepted from [server], or null: none yet, or the one kept came from another server. */
     fun accepted(server: String): Setup? = store.accepted(server)
 
     /**
-     * [setup], which [server] holds, in use if [SetupInbox] takes it over the one accepted from there. Whether it is in
-     * use.
+     * [setup], which [server] holds, in use if [server] is the bound one and [SetupInbox] takes it over the one
+     * accepted from there. Whether it is in use.
      */
     fun offer(
         server: String,
         setup: Setup,
-    ): Boolean =
-        when (val decision = SetupInbox.decide(setup, store.accepted(server))) {
+    ): Boolean {
+        // ODMain was bound to another server while the call was under way: only the bound server's setup is taken.
+        if (!store.isBound(server)) {
+            log.info("a setup from a server no longer bound was dropped")
+            return false
+        }
+        return when (val decision = SetupInbox.decide(setup, store.accepted(server))) {
             is Decision.Accept -> {
                 accept(server, decision.setup)
                 true
@@ -111,6 +128,7 @@ internal class SetupSync(
                 decision.reason == KeepReason.SAME
             }
         }
+    }
 
     private fun take(
         answer: TakServerCalls.Fetched,
@@ -126,13 +144,17 @@ internal class SetupSync(
         server: String,
         setup: Setup,
     ) {
+        // [offer] took it from the bound server, so this is the one accepted from there, else the built-in one.
         val previous = store.current
+        // Asked before the store forgets it: a setup kept from another server lends My unit nothing, by id or by path.
+        val newServer = store.fromAnotherServer(server)
         if (!store.accept(server, setup)) log.audit("the new setup is in use but could not be saved")
-        val mine = settings.myUnitId()
+        val mine = settings.storedUnitId()
         val draft = ownPublish?.takeIf { it.first == setup }?.second
-        Arrival.myUnit(previous, setup, mine, draft)?.takeIf { it != mine }?.let(settings::setMyUnitId)
+        val next = Arrival.myUnitAfter(previous, setup, mine, draft, newServer)
+        if (next != mine) settings.setMyUnitId(next)
         log.audit("setup version ${setup.meta?.version} in use")
-        Arrival.card(previous, setup, mine, draft)?.let { arrived?.invoke(it) }
+        Arrival.card(previous, setup, mine, draft, newServer)?.let { arrived?.invoke(it) }
         applied?.invoke()
     }
 

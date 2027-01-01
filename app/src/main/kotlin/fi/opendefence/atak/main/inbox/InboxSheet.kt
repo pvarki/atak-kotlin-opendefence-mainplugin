@@ -19,6 +19,7 @@ import fi.opendefence.atak.main.R
 import fi.opendefence.atak.main.config.Settings
 import fi.opendefence.atak.main.core.inbox.AlertPrefs
 import fi.opendefence.atak.main.core.inbox.Display
+import fi.opendefence.atak.main.core.inbox.InboxOrder
 import fi.opendefence.atak.main.core.inbox.InboxPrefs
 import fi.opendefence.atak.main.core.inbox.InboxStatus
 import fi.opendefence.atak.main.core.inbox.Notice
@@ -37,13 +38,15 @@ import fi.opendefence.atak.main.marker.AGING
 import fi.opendefence.atak.main.marker.Look
 import fi.opendefence.atak.main.marker.MarkerEngine
 import fi.opendefence.atak.main.marker.UnitPicker
+import fi.opendefence.atak.main.send.shownLines
 
 /**
- * The Inbox: one dark sheet of lists, the NEW strip on top, then CLOSE first, each newest first, then the folded older
- * reports; the status lines whenever they are true, so an empty list never reads as all clear. Rows and tiles never
- * move under a finger: what arrives while it is open, of every kind, waits behind a pill, and the NEW strip counts it
- * behind '+n', in its next free place, else in its last, whose tile '+n' replaces, a tap meant for that tile not taken
- * for '+n'. Only ages and distances change in place. A row is read when tapped, or after 1.5 s on screen while the sheet
+ * The Inbox: one dark sheet of lists, the NEW strip on top, then the bands, CLOSE first, the closest mark first in each,
+ * then the folded older reports, or in the Newest order every report, older ones too, in one list, the newest seen
+ * first; the status lines whenever they are true, so an empty list never reads as all clear. Rows and tiles never move
+ * under a finger: what arrives while it is open, of every kind, waits behind a pill, and the NEW strip counts it behind
+ * '+n', in its next free place, else in its last, whose tile '+n' replaces, a tap meant for that tile not taken for
+ * '+n'. Only ages and distances change in place. A row is read when tapped, or after 1.5 s on screen while the sheet
  * has focus and the screen is on; its dot stays until the sheet closes. A row of Received read anywhere else loses its
  * dot at once.
  */
@@ -156,6 +159,7 @@ internal class InboxSheet(
         this.pill = pill
         this.markAll = markAll
         strip = null // the last sheet's, if its close is still on its way
+        reader.reset() // and what it read by looking
         fill(list)
         lateinit var dialog: Dialog
         dialog = look.sheet(body, WIDTH_DP, context.getString(R.string.inbox_name), top = markAll) { closed(dialog) }
@@ -267,6 +271,8 @@ internal class InboxSheet(
         InboxStatus.lines(at.me, offline != null).forEach { list.addView(status(it, offline ?: 0L), look.rowParams()) }
         strip(list, arrived, now)
         timelinesRow = timelines.row().also { list.addView(it.view, look.rowParams()) }
+        // The order switch, only while there is a report to order: Older's count.
+        if (InboxOrder.offered(rows)) list.addView(orderRow(), look.rowParams())
         // Filled again once the phone turned: its cells go on one line or a name over a count ([InboxPicture.fill]).
         val box =
             object : LinearLayout(context) {
@@ -283,7 +289,11 @@ internal class InboxSheet(
         sectors = picture.near(orbat)
         drawnPicture = (picture.picture(orbat) to picture.turned()).also { picture.fill(box, it.first, orbat) }
         list.addView(box)
-        val live = rows.filterKeys { it != Section.OLDER }
+        // Newest lists every report in one list, Older's too: only the posts keep their sections.
+        val order = settings.inboxOrder()
+        val layout = order.layout(rows, watcher.inbox.listed())
+        val live = layout.sections
+        val flat = layout.flat
         // FOR YOU's notices about my marks head its section, before the posts.
         if (Section.FOR_YOU !in live && watcher.feeds.mine().isNotEmpty()) forYou(list, at.radius, now)
         live.forEach { (section, items) ->
@@ -295,14 +305,40 @@ internal class InboxSheet(
             items.forEach { list.addView(row(it, section, now, orbat), look.rowParams()) }
         }
         // Never 'nothing new near you' unless a GPS fix was checked: not without one, nor from a set or last position.
-        if (live.isEmpty() && InboxStatus.checked(at.me)) {
+        if (layout.nothingNew && InboxStatus.checked(at.me)) {
             list.addView(look.caption(context.getString(R.string.inbox_empty, text.radius(at.radius))), look.rowParams())
         }
+        if (flat.isNotEmpty()) {
+            list.addView(look.heading(context.getString(R.string.inbox_reports)), look.rowParams())
+            flat.forEach { (section, report) -> list.addView(row(report, section, now, orbat), look.rowParams()) }
+        }
         val close = rows[Section.CLOSE].orEmpty().mapTo(HashSet()) { it.key }
-        feedRows.received(list, arrived, watcher.inbox.listed(), close, now, orbat, ::tap, received::show)
-        rows[Section.OLDER]?.let { older -> list.addView(fold(list, older, now, orbat), look.rowParams()) }
-        if (myUnit == null) list.addView(look.chip(context.getString(R.string.inbox_set_unit), { setUnit(orbat) }), look.rowParams())
+        feedRows.received(list, arrived, layout.listed, close, now, orbat, ::tap, received::show)
+        if (order == InboxOrder.NEAREST) rows[Section.OLDER]?.let { older -> list.addView(fold(list, older, now, orbat), look.rowParams()) }
+        // My unit comes only from a published ORBAT: before one, the Inbox says so instead of offering the built-in one.
+        if (myUnit == null) {
+            val unit =
+                if (settings.inUse().unitsPublished) {
+                    look.chip(context.getString(R.string.inbox_set_unit), { setUnit(orbat) })
+                } else {
+                    look.caption(context.getString(R.string.no_units_published))
+                }
+            list.addView(unit, look.rowParams())
+        }
         markAllShown(arrived)
+    }
+
+    // Nearest threat or Newest for the enemy reports below, in one row's width: the choice is this device's own, and the
+    // list is filled again on a tap.
+    private fun orderRow(): View {
+        val words = mapOf(InboxOrder.NEAREST to R.string.inbox_order_nearest, InboxOrder.NEWEST to R.string.inbox_order_newest)
+        val orders = InboxOrder.entries
+        val options = orders.map { context.getString(words.getValue(it)) to Look.LIGHT }
+        return look.segmented(options, orders.indexOf(settings.inboxOrder())) {
+            settings.setInboxOrder(orders[it])
+            list?.let(::fill)
+            pill?.visibility = View.GONE
+        }
     }
 
     // Every key with a dot on this sheet, whatever its band: the strip's and the lists', and the folded older reports'.
@@ -315,8 +351,10 @@ internal class InboxSheet(
 
     // Mark all read: the dots go, the rows stay listed, the catch-up fold counts as opened.
     private fun markAllRead() {
-        watcher.markRead(unreadKeys(watcher.received(settings.orbat())))
+        val received = watcher.received(settings.orbat())
+        watcher.markRead(unreadKeys(received) + UnreadOrder.olderCopies(watcher.inbox, received))
         if (watcher.feeds.foldUnseen) watcher.foldOpened()
+        reader.reset() // every dot goes, those of rows read by looking too
         strip = null // taken afresh as the list fills: nothing is unread, so no New
         list?.let(::fill) // and the chip with it
         pill?.visibility = View.GONE
@@ -400,7 +438,8 @@ internal class InboxSheet(
     }
 
     // A tile's words: how far a report in a band is, else where the item came from, Received's word for it first; then
-    // when it was. Gone from the map, only when, as its row says.
+    // when it was. Gone from the map, only when, as its row says. Seen on an earlier day, only its full time, in the two
+    // lines its width allows ('291842B' over 'DEC2026'): a tile has no room for it and a source or a distance.
     private fun label(
         u: Unread,
         arrived: List<ReceivedRow>,
@@ -431,7 +470,9 @@ internal class InboxSheet(
                     context.getString(R.string.inbox_for_you) to u.since
                 }
             }
-        return listOfNotNull(from?.let { Display.ellipsised(it, MAX_TILE) }, text.at(time, now)).joinToString("\n")
+        val lines = shownLines(time, now)
+        if (lines.size > 1) return lines.joinToString("\n")
+        return listOfNotNull(from?.let { Display.ellipsised(it, MAX_TILE) }, lines.single()).joinToString("\n")
     }
 
     // A tile's picture: the item's symbol; for what is for me without one, the in-tray.
@@ -509,7 +550,7 @@ internal class InboxSheet(
             }
         val tone = (row as? Notice)?.post?.tone ?: Tone.NONE
         val item = look.itemRow(icon, text.outline(section), tone = tone) { tap(row.key) }
-        item.dot.visibility = if (row.unread) View.VISIBLE else View.INVISIBLE
+        item.dot.visibility = if (row.unread || row.key in reader.looked) View.VISIBLE else View.INVISIBLE
         text.fill(item, row, now, orbat, near(row.key, section, orbat), feed(row))
         shown[row.key] = Shown(item, section)
         if (row.unread) reader.track(row.key, item.view)
@@ -554,7 +595,9 @@ internal class InboxSheet(
         for ((u, tile) in tiles) {
             val current = UnreadOrder.find(u.key, watcher.inbox, watcher.feeds, arrived)
             current?.let { look.relabel(tile, label(it, arrived, now)) }
-            val muted = current == null || current.removed || (current is Unread.Received && text.stale(current.row, now))
+            val muted =
+                current == null || current.removed || (current is Unread.Listed && current.stale) ||
+                    (current is Unread.Received && text.stale(current.row, now))
             if (tile.isClickable) tile.alpha = if (muted) GONE_ALPHA else 1f
         }
     }

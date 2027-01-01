@@ -14,12 +14,10 @@ import fi.opendefence.atak.main.core.inbox.Received
 import fi.opendefence.atak.main.core.inbox.ReceivedKind
 import fi.opendefence.atak.main.core.inbox.ReceivedRow
 import fi.opendefence.atak.main.core.inbox.Section
+import fi.opendefence.atak.main.core.item.dateOf
 import fi.opendefence.atak.main.core.orbat.Orbat
 import fi.opendefence.atak.main.marker.Look
 import fi.opendefence.atak.main.send.clockOffset
-import fi.opendefence.atak.main.send.wordsLocale
-import java.text.DateFormat
-import java.util.Date
 
 /**
  * All received, on a sheet over the Inbox, which dims: every mark others placed that reached this
@@ -51,7 +49,7 @@ internal class ReceivedSheet(
     private var unit: String? = null
     private var allUnits = false
     private var shown: List<ReceivedRow> = emptyList() // the rows the filters let through
-    private var listed: Set<String> = emptySet() // the enemies a band lists, which [✓ n] leaves to their band
+    private var listed: Set<String> = emptySet() // the enemies a row outside Older lists, which [✓ n] leaves to that row
     private var undo: (() -> Unit)? = null
     private var undoWords: String? = null
 
@@ -145,7 +143,7 @@ internal class ReceivedSheet(
         val list = list ?: return
         scroll?.let { it.minimumHeight = it.height }
         list.removeAllViews()
-        reader.clear()
+        reader.reset() // the looks go with [marked]: a row [✓ n] read gets no dot back
         rows.clear()
         marked.clear()
         val now = System.currentTimeMillis()
@@ -155,7 +153,7 @@ internal class ReceivedSheet(
         units(list, all, orbat)
         val shown = Received.filter(all, kind, unit)
         this.shown = shown
-        listed = watcher.inbox.listed()
+        listed = watcher.inbox.listedOutsideOlder()
         if (shown.isEmpty()) list.addView(look.caption(context.getString(R.string.received_none)), look.rowParams())
         val close =
             watcher.inbox
@@ -167,9 +165,8 @@ internal class ReceivedSheet(
         val today = clock.date(now)
         val lines = ArrayList<PagedLine>()
         for ((start, dayLines) in Received.days(Received.lines(shown, close), clock)) {
-            val at = dayLines.first().first().since
-            lines.add(PagedLine(false) { look.heading(day(clock.date(start), today, at)) })
-            dayLines.forEach { line -> lines.add(PagedLine(true) { rows.line(list, line, now, orbat, close, ::tap) }) }
+            lines.add(PagedLine(false) { look.heading(day(clock.date(start), today)) })
+            dayLines.forEach { line -> lines.add(PagedLine(true) { rows.line(list, line, now, orbat, close, ::tap, headed = true) }) }
         }
         look.reveal(list, lines, PAGE, { context.resources.getQuantityString(R.plurals.received_more, it, it) })
         count()
@@ -218,17 +215,16 @@ internal class ReceivedSheet(
         orbat: Orbat,
     ): String = orbat.unit(unit)?.let(orbat::label) ?: context.getString(R.string.received_others)
 
-    // The heading of the local day [date], counted from 1970-01-01: Today or Yesterday, as of [today]; else its date,
-    // of the time [at] in it.
+    // The heading of the local day [date], counted from 1970-01-01: Today or Yesterday, as of [today]; else its date as
+    // a date-time group writes it, '28DEC2026'.
     private fun day(
         date: Long,
         today: Long,
-        at: Long,
     ): String =
         when (date) {
             today -> context.getString(R.string.received_today)
             today - 1 -> context.getString(R.string.received_yesterday)
-            else -> DateFormat.getDateInstance(DateFormat.MEDIUM, wordsLocale(context)).format(Date(at))
+            else -> dateOf(date)
         }
 
     // [✓ n]: the unread rows the filters let through are read, never a band's enemy ([Received.toMark]), and its place

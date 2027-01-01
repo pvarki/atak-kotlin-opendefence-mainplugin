@@ -75,6 +75,17 @@ After the meta line come the sections, each a key on a line of its own and then 
 - Until it takes one, a phone uses the built-in setup: the built-in favourites and the built-in ORBAT, one Finnish
   rifle company (jääkärikomppania), `1K` with id `k`, and its platoons and squads, such as the rifle platoon `1J` with
   id `k-j1` (`core/src/main/kotlin/…/orbat/Orbat.kt`, `FINNISH_RIFLE_COMPANY`).
+- The built-in ORBAT is an example, never a user's unit. Until the phone takes a setup, My unit, a friendly mark's
+  Unit cell and a plugin's pick (`IN-ATAK.md`, Units) open no unit picker and say that no units are published for this
+  server yet. A My unit picked from it by an earlier ODMain is not used: My unit is none until the phone takes a
+  setup.
+- It uses only the setup it took from the TAK server ODMain is bound to: the first one it calls, or another one the
+  user says to use in ODMain's menu. Bound to another server, it uses the built-in setup until it takes that server's,
+  and My unit is none. The first setup it takes from a server after another server's clears My unit, and a card on the
+  map asks the user to pick it: no unit carries over from the other server's ORBAT, by id or by designation path. It
+  keeps one setup only. Bound back to the old server before it took another server's setup, it uses the old server's
+  setup and My unit again at once. After it took another server's setup, it takes the old server's again whatever its
+  version, and asks for My unit again.
 
 ## Compatibility
 

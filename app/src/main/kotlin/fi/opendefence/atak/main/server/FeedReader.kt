@@ -12,6 +12,7 @@ import fi.opendefence.atak.main.core.inbox.FeedState
 import fi.opendefence.atak.main.core.inbox.LocalFeeds
 import fi.opendefence.atak.main.core.inbox.MyFeeds
 import fi.opendefence.atak.main.core.inbox.TimelineHistory
+import fi.opendefence.atak.main.core.send.FeedReach
 import fi.opendefence.atak.main.core.send.FeedRead
 import fi.opendefence.atak.main.core.send.FeedTags
 import fi.opendefence.atak.main.core.send.ListedFeed
@@ -32,6 +33,7 @@ internal class FeedReader(
     private val work: ServerWork,
     settings: Settings,
     tags: FeedTags,
+    reach: FeedReach,
     /** When ODMain last ran here, epoch milliseconds, if known: what my feeds changed since then arrives unread. */
     lastRan: Long?,
     private val log: PluginLog,
@@ -40,7 +42,13 @@ internal class FeedReader(
     private val rounds =
         FeedRounds(MyFeeds(tags, lastRan)) {
             val setup = settings.inUse()
-            LocalFeeds(setup.sendTo.feeds, DataSyncFeeds.writable(), setup.feedsFor(settings.myUnitId()).map { it.name })
+            val writable = DataSyncFeeds.writable()
+            LocalFeeds(
+                setup.sendTo.feeds,
+                writable,
+                setup.feedsFor(settings.myUnitId()).map { it.name },
+                reach.left(writable),
+            )
         }
 
     /** My feeds and the others listed, with what was read of them: the map's thread only. */
@@ -54,6 +62,13 @@ internal class FeedReader(
 
     /** Told on the map's thread after every round: the timelines on screen follow. */
     var onRound: (() -> Unit)? = null
+
+    /**
+     * Told on the map's thread after every round: the feeds whose history came, by name, and those TAK no longer has (a
+     * history read answered 404 or 410, or a good list of the same server left them out), each with when its read was
+     * sent (monotonic milliseconds), which orders it against a removal.
+     */
+    var onHistory: ((Map<String, Long>, Map<String, Long>) -> Unit)? = null
 
     /**
      * Told on the map's thread as each older read comes in, whichever opening of Timelines asked for it: the Timelines
@@ -85,6 +100,7 @@ internal class FeedReader(
         MapView.getMapView()?.removeCallbacks(tick)
         onRead = null
         onRound = null
+        onHistory = null
         onOlder = null
     }
 
@@ -168,8 +184,9 @@ internal class FeedReader(
             }
 
             is FeedCall.Listing -> {
+                val sentAt = elapsed() // a feed this list leaves out was gone by this time
                 work.run({ calls.readableFeeds(call.known) }, FeedRead(ReadOutcome.NO_ANSWER)) { list ->
-                    rounds.listed(list, elapsed())
+                    rounds.listed(list, elapsed(), sentAt)
                     step()
                 }
             }
@@ -182,10 +199,12 @@ internal class FeedReader(
             }
 
             is FeedCall.History -> {
+                val sentAt = elapsed() // the read goes at this time or later: only a removal before it is in what it says
                 work.run({ calls.feedChanges(call.feed, call.secago) }, FeedRead(ReadOutcome.NO_ANSWER)) { history ->
                     read++
                     if (history.outcome != ReadOutcome.OK) failed++
-                    rows += rounds.history(call, history, MapView.getDeviceUid(), elapsed(), System.currentTimeMillis())
+                    val self = MapView.getDeviceUid()
+                    rows += rounds.history(call, history, self, elapsed(), System.currentTimeMillis(), sentAt)
                     step()
                 }
             }
@@ -195,6 +214,8 @@ internal class FeedReader(
     private fun end() {
         if (read > 0) log.info("feed history: ${rounds.mine.feeds.size} of my feeds, $read read, $rows rows, $failed failed")
         if (rows > 0) onRead?.invoke()
+        val feeds = rounds.takeFeeds()
+        onHistory?.invoke(feeds.read, feeds.gone)
         onRound?.invoke()
         read = 0
         rows = 0

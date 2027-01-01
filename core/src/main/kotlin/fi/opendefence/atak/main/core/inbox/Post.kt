@@ -66,7 +66,7 @@ data class Source(
 /**
  * A generic Inbox row from a family plugin or from ODMain's own requests: the source's own [title] and [line], an
  * icon, an optional mark to fly to, a state, and whether it needs me. ODMain holds no vocabulary of a source's: a tap
- * hands control back to it.
+ * hands control back to it. A source's line is at most [InboxPost.MAX_LINE] characters, ODMain's own [InboxPost.MAX_OWN_LINE].
  */
 data class Post(
     /** The source's id, in the grammar of a hand-off provider. */
@@ -90,7 +90,8 @@ data class Post(
 ) {
     init {
         require(Offer.isProvider(source) && ConfigText.isId(id)) { "not a source and an id" }
-        require(NetText.isText(title, InboxPost.MAX_TITLE) && (line == null || NetText.isText(line, InboxPost.MAX_LINE))) {
+        val most = if (source == InboxPost.ODMAIN) InboxPost.MAX_OWN_LINE else InboxPost.MAX_LINE
+        require(NetText.isText(title, InboxPost.MAX_TITLE) && (line == null || NetText.isText(line, most))) {
             "not a title and a line"
         }
         require(kind != PostKind.SENT || state != null) { "a sent request has a state" }
@@ -121,6 +122,13 @@ object InboxPost {
     const val VERSION = "1"
     const val MAX_TITLE = 32
     const val MAX_LINE = 48
+
+    /**
+     * The longest line of ODMain's own rows, which wrap: the longest sentence ODMain says of a request, in English or in
+     * Finnish, with a feed name of [fi.opendefence.atak.main.core.send.Feed.MAX_NAME] characters, is 156. A source's post
+     * keeps [MAX_LINE].
+     */
+    const val MAX_OWN_LINE = 160
     private const val MAX_VALUE = 64
     private const val TTL_MAX_S = 24 * 60 * 60L
     const val TTL_MAX_MS = TTL_MAX_S * 1_000

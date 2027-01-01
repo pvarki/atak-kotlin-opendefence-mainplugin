@@ -27,6 +27,30 @@ class FeedTest {
     }
 
     @Test
+    fun `a feed's server is up when a connected one is at its host, or any when the uid shows none`() {
+        assertTrue(obs.serverUp(listOf("tak.example.org:8089:ssl")))
+        assertTrue(obs.serverUp(listOf("other.example.org:8089:ssl", "tak.example.org:8089:ssl")), "one of two")
+        assertFalse(obs.serverUp(listOf("other.example.org:8089:ssl")), "another server's being up says nothing of this one")
+        assertFalse(obs.serverUp(emptyList()), "none connected")
+        assertTrue(Feed("opaque", "OBS").serverUp(listOf("any:8089:ssl")), "no host to compare")
+        assertFalse(Feed("opaque", "OBS").serverUp(emptyList()))
+    }
+
+    @Test
+    fun `a server's host is its connect string without the port and protocol, whatever its case`() {
+        val v6 = Feed("fd00::1-8443-ssl-OBS", "OBS")
+        assertEquals("fd00::1", v6.host)
+        assertTrue(v6.serverUp(listOf("fd00::1:8089:ssl")), "an IPv6 address holds colons")
+        assertTrue(v6.matches("fd00::1:8089:ssl", "OBS"))
+        assertFalse(v6.serverUp(listOf("fd00::2:8089:ssl")), "another address")
+        assertFalse(v6.serverUp(listOf("fd00:8089:ssl")), "the cut is two fields, not the first colon")
+        assertTrue(obs.serverUp(listOf("TAK.Example.ORG:8089:ssl")), "host names have no case")
+        assertTrue(obs.matches("TAK.EXAMPLE.ORG:8089:ssl", "OBS"))
+        assertTrue(Feed("TAK.example.org-8443-ssl-OBS", "OBS").serverUp(listOf("tak.example.org:8089:ssl")), "either way round")
+        assertFalse(obs.matches("TAK.EXAMPLE.ORG:8089:ssl", "obs"), "the name stays exact")
+    }
+
+    @Test
     fun `a name picks the feeds named exactly so, else those named so but for case`() {
         val lower = Feed("tak.example.org-8443-ssl-fires", "fires")
         val upper = Feed("tak.example.org-8443-ssl-FIRES", "FIRES")

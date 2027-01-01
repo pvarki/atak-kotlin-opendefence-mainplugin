@@ -4,7 +4,7 @@ import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** When a fire request's or an answer's point lapses, `contract/README.md`, Request fires and The answer. */
+/** When a fire request's or an answer's point lapses, and which uids are carriers, `contract/README.md`. */
 class CarriersTest {
     private val t = 1_800_000_000_000L
     private val minute = 60_000L
@@ -79,5 +79,31 @@ class CarriersTest {
     @Test
     fun `an answer never reads the asked time`() {
         assertFalse(Carriers.lapsed(null, "ans", (t - minute).toString(), seconds(t - 3 * hour), t))
+    }
+
+    @Test
+    fun `carriers and hidden cards are known by their uid`() {
+        val hex = "0f8e4c2a9b7d41e6a3c5d8f01b2e7a94" // pragma: allowlist secret
+        listOf(
+            FireRequest.uid("r7f3c2"),
+            FireAnswer.uid("r7f3c2", "ANDROID-1"),
+            "uavops.quo.$hex",
+            "uavops.asg.$hex",
+            "uavops.dec.$hex",
+        ).forEach { assertTrue(Carriers.isCarrierUid(it), it) }
+    }
+
+    @Test
+    fun `marks and other items are not`() {
+        val hex = "0f8e4c2a-9b7d-41e6-a3c5-d8f01b2e7a94" // pragma: allowlist secret
+        listOf(
+            "odmain-$hex",
+            "odmain-unit-1K",
+            "uavops.cor.$hex",
+            "uavops.abc123",
+            "ODMAIN-REQ-1",
+            "xodmain-req-1",
+            "",
+        ).forEach { assertFalse(Carriers.isCarrierUid(it), it) }
     }
 }

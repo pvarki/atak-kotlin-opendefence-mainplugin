@@ -4,6 +4,7 @@ import fi.opendefence.atak.main.core.inbox.Point
 import fi.opendefence.atak.main.core.symbol.Identity
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class MyMarksTextTest {
@@ -17,7 +18,6 @@ class MyMarksTextTest {
             SendState.Sending(obs, t0),
             SendState.Sending(obs, t0, batch = true),
             SendState.Queued(obs),
-            SendState.Queued(obs, t0 + 1),
             SendState.InFeed(obs, t0),
             SendState.InFeed(obs, null),
             SendState.NotConfirmed(obs),
@@ -130,6 +130,101 @@ class MyMarksTextTest {
         assertEquals(0, MyMarksText.parse("\n$good\n").skipped, "blank lines")
         assertEquals(0, MyMarksText.parse(null).skipped)
         assertEquals(1, MyMarksText.parse("x".repeat(MyMarksText.MAX_TEXT + 1)).skipped, "too long: refused whole")
+    }
+
+    @Test
+    fun `an update and a batch round-trip`() {
+        val states =
+            listOf(
+                SendState.Sending(obs, t0, true, true),
+                SendState.Sending(obs, t0, false, true),
+                SendState.Queued(obs, Held.UPDATE),
+                SendState.NotConfirmed(obs, true),
+                SendState.Queued(obs, Held.AGAIN),
+                SendState.Queued(obs),
+            )
+        val list = states.mapIndexed { i, state -> MyMark("odmain-$i", null, MarkKind.POINT, Identity.HOSTILE, t0 + i, state) }
+        val text = MyMarksText.format(marks(list))
+        assertEquals(listOf("bu", "u", "u", "u", "", "n"), text.lines().map { it.split('|')[10] })
+        val back = MyMarksText.parse(text)
+        assertEquals(0, back.skipped)
+        assertEquals(list, back.value.all)
+        val contact = 6 to obs.contactUid
+        val name = 7 to "OBS"
+        // Lines as format writes them, so only the flag is wrong: no state that takes no flag reads one.
+        listOf(
+            SendState.InFeed(obs, t0),
+            SendState.Changed(obs),
+            SendState.Removing(obs, t0),
+            SendState.Local,
+            SendState.Removed(RemovedBy.ME, obs),
+        ).forEach { state ->
+            val written = MyMarksText.format(marks(listOf(MyMark("odmain-1", null, MarkKind.POINT, Identity.HOSTILE, t0, state))))
+            assertEquals(0, MyMarksText.parse(written).skipped, "$state")
+            listOf("u", "n").forEach { flag ->
+                val fields = written.split('|').toMutableList()
+                fields[10] = flag
+                assertEquals(1, MyMarksText.parse(fields.joinToString("|")).skipped, "$state $flag")
+            }
+        }
+        assertEquals(1, MyMarksText.parse(line(5 to "S", contact, name, 8 to "$t0", 10 to "ub")).skipped, "ub is not a flag order")
+        assertEquals(1, MyMarksText.parse(line(5 to "Q", contact, name, 10 to "b")).skipped, "a held mark is no batch")
+        assertEquals(1, MyMarksText.parse(line(5 to "N", contact, name, 10 to "b")).skipped, "nor one not confirmed")
+        listOf("nu", "un", "t", "tu").forEach { flag ->
+            assertEquals(1, MyMarksText.parse(line(5 to "Q", contact, name, 10 to flag)).skipped, "$flag is no held flag")
+        }
+        assertEquals(1, MyMarksText.parse(line(5 to "N", contact, name, 10 to "n")).skipped, "only a held send is a first send")
+        assertEquals(1, MyMarksText.parse(line(5 to "S", contact, name, 8 to "$t0", 10 to "n")).skipped, "nor one under way")
+    }
+
+    @Test
+    fun `a held update keeps no word on being handed over`() {
+        val mark = MyMark("odmain-1", null, MarkKind.POINT, Identity.HOSTILE, t0, SendState.Queued(obs, Held.UPDATE))
+        val text = MyMarksText.format(marks(listOf(mark)))
+        assertEquals(line(5 to "Q", 6 to obs.contactUid, 7 to "OBS", 10 to "u"), text)
+        // An update is never a first send, so its line keeps no word on being handed over.
+        assertEquals(SendState.Queued(obs, Held.UPDATE), MyMarksText.parse(text).value["odmain-1"]!!.state)
+    }
+
+    @Test
+    fun `a first send never handed over reads back as held first, and a bare held line does not`() {
+        val contact = 6 to obs.contactUid
+        val name = 7 to "OBS"
+
+        fun state(held: SendState) = MyMark("odmain-1", null, MarkKind.POINT, Identity.HOSTILE, t0, held)
+
+        val first = MyMarksText.format(marks(listOf(state(SendState.Queued(obs)))))
+        assertEquals(line(5 to "Q", contact, name, 10 to "n"), first)
+        val firstBack = MyMarksText.parse(first)
+        assertEquals(0, firstBack.skipped)
+        assertEquals(state(SendState.Queued(obs)), firstBack.value["odmain-1"])
+        assertTrue(firstBack.value["odmain-1"]!!.heldFirst)
+
+        // A hold made after a send was handed over keeps no flag, and reads back as handed over.
+        val handed = MyMarksText.format(marks(listOf(state(SendState.Queued(obs, Held.AGAIN)))))
+        assertEquals(line(5 to "Q", contact, name), handed)
+        assertFalse(MyMarksText.parse(handed).value["odmain-1"]!!.heldFirst)
+
+        // Every line an older build wrote is a bare one, and was handed over before: the feed may have the mark.
+        val older = MyMarksText.parse(line(5 to "Q", contact, name))
+        assertEquals(0, older.skipped)
+        assertEquals(SendState.Queued(obs, Held.AGAIN), older.value["odmain-1"]!!.state)
+        assertFalse(older.value["odmain-1"]!!.heldFirst)
+        assertTrue(older.value.removed("odmain-1", RemovedBy.ME))
+        assertEquals(SendState.Removed(RemovedBy.ME, obs), older.value["odmain-1"]!!.state, "its feed is still named")
+        assertTrue(firstBack.value.removed("odmain-1", RemovedBy.ME))
+        assertEquals(SendState.Removed(RemovedBy.ME), firstBack.value["odmain-1"]!!.state, "no feed ever had it")
+    }
+
+    @Test
+    fun `an older held line with a time reads as held`() {
+        val contact = 6 to obs.contactUid
+        val name = 7 to "OBS"
+        val older = MyMarksText.parse(line(5 to "Q", contact, name, 9 to "$t0"))
+        assertEquals(0, older.skipped)
+        assertEquals(SendState.Queued(obs, Held.AGAIN), older.value["odmain-1"]!!.state)
+        assertEquals(line(5 to "Q", contact, name), MyMarksText.format(older.value), "the time is dropped")
+        assertEquals(1, MyMarksText.parse(line(5 to "Q", contact, name, 8 to "$t0")).skipped, "a first time is no held line")
     }
 
     @Test

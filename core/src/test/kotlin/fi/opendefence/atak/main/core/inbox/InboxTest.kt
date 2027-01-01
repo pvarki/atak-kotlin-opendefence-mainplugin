@@ -203,6 +203,42 @@ class InboxTest : InboxFixture() {
     }
 
     @Test
+    fun `every row listed counts in listed, Older's too, and the rows outside Older are listedOutsideOlder`() {
+        observe(enemy("close"))
+        observe(enemy("stale", north = 1_000.0, time = now - 25 * hour))
+        observe(enemy("out", north = 9_000.0))
+        inbox.post(Post("fi.example.atak", "need", PostKind.NEEDS, "Tehtävä", ttlMs = hour), now)
+        assertEquals(setOf("close", "stale", "fi.example.atak:need"), inbox.listed(), "a report outside every band is no row")
+        assertEquals(setOf("close", "fi.example.atak:need"), inbox.listedOutsideOlder())
+    }
+
+    @Test
+    fun `the stale reports are the live ones, read or not, listed in Older or, far off, nowhere`() {
+        observe(enemy("stale", north = 1_000.0, time = now - 25 * hour))
+        observe(enemy("late", north = 1_000.0))
+        observe(enemy("read", north = 1_200.0))
+        observe(enemy("far", north = 9_000.0, time = now - 25 * hour))
+        inbox.markRead(listOf("read"))
+        assertEquals(setOf("stale", "far"), inbox.staleReports(), "beyond every band too, where no row lists it")
+        assertTrue("stale" in inbox.listed() && "far" !in inbox.listed(), "Older lists the one, no row lists the far one")
+        inbox.markRead(listOf("stale"))
+        assertEquals(setOf("stale", "far"), inbox.staleReports(), "read by a tap too")
+        now += 25 * hour
+        inbox.tick(at())
+        assertEquals(setOf("stale", "late", "read", "far"), inbox.staleReports(), "one that went stale, unread or read")
+    }
+
+    @Test
+    fun `a stale report a fresh copy brings back is stale no more, nor is a removed one held stale`() {
+        observe(enemy("stale", north = 1_000.0, time = now - 25 * hour))
+        observe(enemy("gone", north = 1_000.0, time = now - 25 * hour))
+        inbox.remove("gone", now)
+        assertEquals(setOf("stale"), inbox.staleReports())
+        assertEquals(Change.RESEEN, observe(enemy("stale", north = 1_000.0)))
+        assertEquals(emptySet(), inbox.staleReports())
+    }
+
+    @Test
     fun `a read report gone stale stays read when a fresh copy comes`() {
         observe(enemy(north = 1_000.0))
         inbox.markRead(listOf("u1"))
@@ -256,6 +292,38 @@ class InboxTest : InboxFixture() {
         now += 3 * minute
         assertEquals(Change.SILENT, observe(enemy(north = 100.0)), "someone else's copy of what I hold")
         assertEquals(Change.RESEEN, observe(enemy(north = 200.0)), "someone else's move")
+    }
+
+    @Test
+    fun `a held report an authored copy updates still escalates, as its import does`() {
+        val own = OwnSends(SentSet(), MadeSet())
+        val close = enemy(north = 300.0)
+
+        fun copy(
+            s: Sighting,
+            imported: Boolean,
+        ) = observe(s.copy(mine = own.origin(s.uid, 0, imported, inbox.has(s.uid), authored = true) == Origin.MINE))
+        assertEquals(Change.RAISED, observe(enemy(north = 1_500.0)))
+        inbox.markRead(listOf("u1"))
+        assertEquals(Change.ESCALATED, copy(close, imported = false), "ATAK's refresh while it imports a sender's copy")
+        assertTrue(report().unread)
+        assertEquals(Level.CLOSE, inbox.alert("u1", Change.ESCALATED))
+        assertEquals(Change.IGNORED, copy(close, imported = true), "the import of the same copy")
+        assertTrue(report().unread)
+    }
+
+    @Test
+    fun `a removed report an authored copy brings back is not revived read`() {
+        val own = OwnSends(SentSet(), MadeSet())
+        observe(enemy(north = 300.0))
+        inbox.removeUnseen(emptySet(), now)
+        assertEquals(Standing.REMOVED, report().standing)
+        now += minute
+        val back = enemy(north = 600.0).copy(mine = own.origin("u1", 0, false, inbox.has("u1"), authored = true) == Origin.MINE)
+        assertFalse(back.mine)
+        assertEquals(Change.RAISED, observe(back))
+        assertEquals(Standing.LIVE, report().standing)
+        assertTrue(report().unread)
     }
 
     @Test
@@ -324,6 +392,16 @@ class InboxTest : InboxFixture() {
             )
         bad.forEach { assertEquals(Change.IGNORED, observe(it)) }
         assertEquals(4, inbox.refused)
+        assertTrue(inbox.reports().isEmpty())
+    }
+
+    @Test
+    fun `a bad copy made here is refused but not counted`() {
+        val drawing = enemy().copy(points = emptyList())
+        assertEquals(Change.IGNORED, inbox.observe(drawing, at(), audit = false))
+        assertEquals(0, inbox.refused)
+        assertEquals(Change.IGNORED, observe(drawing))
+        assertEquals(1, inbox.refused)
         assertTrue(inbox.reports().isEmpty())
     }
 

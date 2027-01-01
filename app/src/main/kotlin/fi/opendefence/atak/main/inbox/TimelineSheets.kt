@@ -140,7 +140,10 @@ internal class TimelineSheets(
         val cuts: Map<String, Long>,
     )
 
-    /** The Inbox's row, near its top: Timelines, its dot on while one of my feeds, or Direct, has a change unread. */
+    /**
+     * The Inbox's row, near its top: Timelines, its dot on while one of my feeds, or Direct, has a change unread, never
+     * a carrier's.
+     */
     fun row(): Look.ItemRow =
         look.itemRow(context.getDrawable(R.drawable.ic_timeline), null) { show() }.also {
             it.title.text = context.getString(R.string.timelines)
@@ -157,7 +160,9 @@ internal class TimelineSheets(
 
     /** [row]'s dot as my feeds and Direct stand now. */
     fun dot(row: Look.ItemRow) {
-        val unread = reader.mine.feeds.any { it.timeline?.unread?.isNotEmpty() == true } || seen.entries.any { !it.read }
+        val unread =
+            reader.mine.feeds.any { f -> f.timeline?.unread?.any { !watcher.carrier(it.change.uid) } == true } ||
+                seen.entries.any { !it.read }
         row.dot.visibility = if (unread) View.VISIBLE else View.INVISIBLE
     }
 
@@ -580,7 +585,7 @@ internal class TimelineSheets(
         go: () -> Unit,
     ) {
         if (!live(o)) return
-        markSheet.show(item, { o.built.words.stamp(it) }, go)
+        markSheet.show(item, go)
     }
 
     // Close and go to: the sheets close, then the card of the item [uid], from the feed timeline [state] if any, which
@@ -601,7 +606,8 @@ internal class TimelineSheets(
         marks: List<LaneMark>,
     ) {
         if (!live(o)) return
-        val rows = marks.asReversed().map { m -> markRow(o, m) }
+        val crosses = o.built.words.crosses(marks)
+        val rows = marks.asReversed().map { m -> markRow(o, m, crosses) }
         info(lane.name, listOf(o.built.words.spanned(marks)), null, rows)
     }
 
@@ -610,12 +616,13 @@ internal class TimelineSheets(
     private fun markRow(
         o: Opening,
         m: LaneMark,
+        crosses: Boolean,
     ): View {
         val built = o.built
         val item = look.itemRow(built.builder.icon(m.uid, m.type), Look.ACCENT.takeIf { m.focused }) { m.tap?.invoke() }
         item.dot.visibility = if (m.unread) View.VISIBLE else View.INVISIBLE
         item.title.text = m.title
-        item.caption.text = built.words.listed(m)
+        item.caption.text = built.words.listed(m, crosses)
         m.by?.let {
             item.by.text = it
             item.by.visibility = View.VISIBLE

@@ -29,6 +29,7 @@ import fi.opendefence.atak.main.core.inbox.Unread
 import fi.opendefence.atak.main.core.inbox.UnreadOrder
 import fi.opendefence.atak.main.core.inbox.Whereabouts
 import fi.opendefence.atak.main.marker.Look
+import fi.opendefence.atak.main.send.shown
 
 /** A Timelines mark's item, as its details need it. */
 internal class MarkItem(
@@ -40,7 +41,7 @@ internal class MarkItem(
     val icon: Drawable?,
     /** What became of it, the change the mark stands for. */
     val became: Became,
-    /** That change in words, when it was too: "Changed ×3, today 1449". */
+    /** That change in words, when it was too: "Changed ×3, 1449", or with its full DTG on an earlier day. */
     val change: String,
     /** When that change was, epoch milliseconds. */
     val at: Long,
@@ -76,12 +77,10 @@ internal class MarkSheet(
     private var sheet: Dialog? = null
 
     /**
-     * [item]'s details over Timelines, its times worded by [stamp]; Close and go to runs [go]. One at a time: another
-     * replaces it.
+     * [item]'s details over Timelines; Close and go to runs [go]. One at a time: another replaces it.
      */
     fun show(
         item: MarkItem,
-        stamp: (Long) -> String,
         go: () -> Unit,
     ) {
         sheet?.dismiss()
@@ -103,7 +102,7 @@ internal class MarkSheet(
                 me,
                 item.opens && entry != null,
             )
-        val facts = facts(details, entry?.let { text.status(it, now, settings.orbat()) }, stamp)
+        val facts = facts(details, entry?.let { text.status(it, now, settings.orbat()) }, now)
         val drawn = shapes.firstOrNull { it?.valid == true }?.takeIf { Locator.shows(it, me) }
         val picture = details.place?.let { place -> drawn?.let { picture(item, it, place, me, removed) } }
         val columns = LinearLayout(context).apply { isBaselineAligned = false }
@@ -143,12 +142,12 @@ internal class MarkSheet(
     private fun facts(
         details: MarkDetails,
         status: String?,
-        stamp: (Long) -> String,
+        now: Long,
     ): LinearLayout =
         LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             details.by?.let { addView(fact(R.string.mark_by, by(it)), factParams()) }
-            details.observed?.let { addView(fact(R.string.mark_observed, stamp(it)), factParams()) }
+            details.observed?.let { addView(fact(R.string.mark_observed, shown(it, now)), factParams()) }
             addView(fact(R.string.mark_where, where(details.place)), factParams())
             details.place?.let { addView(fact(R.string.mark_from_you, fromMe(it)), factParams()) }
             status?.let { addView(fact(R.string.mark_status, sentence(it)), factParams()) }

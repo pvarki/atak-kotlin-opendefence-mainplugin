@@ -35,6 +35,9 @@ enum class ReadOutcome {
     /** A round of reads stops here: nothing to ask, or the server did not answer. */
     val stopsRound: Boolean get() = this == NO_SERVER || this == NO_ANSWER
 
+    /** TAK no longer has the feed: no such feed, or deleted. */
+    val feedGone: Boolean get() = this == NOT_FOUND || this == GONE
+
     companion object {
         /** What TAK's [status] says before its [body] is read: below 0 is an answer past its cap, a 200 is OK with a body. */
         fun of(

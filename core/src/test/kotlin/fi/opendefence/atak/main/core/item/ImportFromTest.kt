@@ -19,6 +19,15 @@ class ImportFromTest {
     }
 
     @Test
+    fun `a save with no from or a local one is a change here, an import's save from the network never is`() {
+        assertTrue(ImportFrom.isLocalSave(null, "u-1"), "ATAK's details save with no from")
+        listOf("internal", "StateSaver", "MissionPackage").forEach { assertTrue(ImportFrom.isLocalSave(it, "u-1"), it) }
+        assertFalse(ImportFrom.isLocalSave("u-1", "u-1"), "the save of a copy from the network")
+        assertFalse(ImportFrom.isLocalSave("DataSync", "u-1"), "a catch-up's save")
+        assertFalse(ImportFrom.isLocalSave("internal", "internal"), "a peer's mark named like a local source")
+    }
+
+    @Test
     fun `only Data Sync's own import is a catch-up, never a peer's mark with uid DataSync`() {
         assertTrue(ImportFrom.isCatchUp("DataSync", "u-1"))
         assertFalse(ImportFrom.isCatchUp("DataSync", "DataSync"))

@@ -1,5 +1,6 @@
 package fi.opendefence.atak.main.send
 
+import android.os.SystemClock
 import com.atakmap.android.contact.Contact
 import com.atakmap.android.contact.Contacts
 import com.atakmap.android.cot.CotMapComponent
@@ -27,9 +28,10 @@ import fi.opendefence.atak.main.marker.MarkerEngine
 /**
  * Where my marks, and anyone's item Send to… shows, go, decided at the tap: a feed,
  * through Data Sync's own SEND_TO_MISSION as ATAK's contact list sends it, or an ATAK role, to the phones holding it that
- * are online now. Every target is read again when asked, never cached: Data Sync's writable feeds, the role contacts
- * online, and the admin's usual targets. One target per send. On the map's thread; logs carry counts only, never
- * names, feeds or roles.
+ * are online now. Every target is read again when asked: Data Sync's writable feeds ([DataSyncFeeds.writable]), the
+ * role contacts online, and the admin's usual targets. One target per send. On the map's thread; logs carry counts only,
+ * never names, feeds or roles. A send to a feed made while no TAK server is connected is held here and goes once one
+ * is: Data Sync drops it otherwise (ATAK-NOTES.md).
  */
 internal class Sends(
     private val engine: MarkerEngine,
@@ -100,7 +102,8 @@ internal class Sends(
     /**
      * Sends someone else's item [mark], still on this map and in no feed, to [row]'s target, read again now: a feed
      * through Data Sync, quiet, or the item as it is now to the role's phones online now. It never becomes mine: a
-     * feed's notice tags it. 1 when it went, else 0.
+     * feed's notice tags it. Offline, a feed send does not go: someone else's item has no state to hold it. 1 when it
+     * went, else 0.
      */
     fun send(
         mark: MapMark,
@@ -111,7 +114,7 @@ internal class Sends(
         val went =
             when {
                 row.mute != null || feedOf(mark.uid) != null || engine.find(mark.uid) == null -> false
-                feed != null -> (feed in DataSyncFeeds.writable()).also { if (it) DataSyncFeeds.send(feed, listOf(mark.uid)) }
+                feed != null -> handOver(feed, mark.uid)
                 row.target.kind != TargetKind.ROLE || !Roles.isRole(role) || !connected() -> false
                 else -> engine.sendTo(mark.uid, Roles.recipients(phones(role)), listOf(role))
             }
@@ -122,9 +125,16 @@ internal class Sends(
         return 1
     }
 
+    // Hands someone else's item [uid] to [feed] through Data Sync when the feed takes a send now: whether it went.
+    private fun handOver(
+        feed: Feed,
+        uid: String,
+    ): Boolean = (feed in DataSyncFeeds.writable() && DataSyncFeeds.live(feed)).also { if (it) DataSyncFeeds.send(feed, listOf(uid)) }
+
     /**
      * Try again on my marks [uids] not confirmed in the first one's feed: the same feed, the same broadcast, as one; a
-     * repeat while they are sending does nothing.
+     * repeat while they are sending does nothing. A feed this device may have left ([FeedReach]) is retried like any
+     * other.
      */
     fun retry(uids: List<String>): Int {
         val failed = uids.mapNotNull { mine[it] }.filter { it.state is SendState.NotConfirmed }
@@ -133,12 +143,11 @@ internal class Sends(
     }
 
     /**
-     * Hands my marks [uids] still on this map to Data Sync for [feed], if Data Sync still lists it as writable: those
-     * never in a feed with one SEND_TO_MISSION, a set as one; an ORBAT unit moved here while in [feed] is re-published
-     * there by persist. Each waits for TAK's notice, but those the debug builds' test feed took while a TAK server is
-     * connected, which no notice ever confirms: they are in the feed, unconfirmed; offline they wait like the rest. How
-     * many went; the field timings hear those that went [via]. The feed becomes the usual one for their identity unless
-     * [remember] is off: a request for fires is no choice of a feed.
+     * Sends my marks [uids] still on this map to [feed], if Data Sync still lists it as writable: as one quiet
+     * SEND_TO_MISSION, a set as one, an ORBAT unit moved here while in [feed] too. Each waits for TAK's notice. With no
+     * TAK server connected they are held here and go once one is ([flush]). How many went or wait; the field timings
+     * hear them [via]. The feed becomes the usual one for their identity unless [remember] is off: a request for fires
+     * is no choice of a feed.
      */
     fun toFeed(
         uids: List<String>,
@@ -147,19 +156,67 @@ internal class Sends(
         remember: Boolean = true,
     ): Int {
         if (feed !in DataSyncFeeds.writable()) return 0
-        val marks = uids.mapNotNull { mine[it] }.filter { engine.find(it.uid) != null }
-        val update = marks.filter { it.state is SendState.Changed && it.feed == feed }
-        val fresh = marks.filter { it !in update && it.canSendTo(feed) }
-        val noNotice = DataSyncFeeds.send(feed, fresh.map { it.uid })
-        update.forEach { engine.republish(it.uid) }
-        val now = System.currentTimeMillis()
-        val sent = (fresh + update).filter { mark -> mine.change { it.sending(mark.uid, feed, now, if (mark in fresh) fresh.size else 1) } }
-        if (noNotice && connected()) sent.filter { it in fresh }.forEach { mark -> mine.change { it.sentWithoutNotice(mark.uid, feed) } }
+        val marks = uids.mapNotNull { mine[it] }.filter { engine.find(it.uid) != null && it.canSendTo(feed) }
+        val sent = hand(marks, feed)
         val target = Target.of(TargetKind.FEED, feed.name)
         if (remember && target != null) sent.firstOrNull()?.let { used(it.identity, Used(target, feed.contactUid)) }
         if (sent.isNotEmpty()) log.info("sent ${sent.size} marks to a feed")
         via?.let { engine.timings.sent(sent.map(MyMark::uid), it) }
         return sent.size
+    }
+
+    /**
+     * Edit saved my mark [uid], or Move back put it back, and the map holds it: its feed gets it with the marks placed with
+     * it, as one quiet SEND_TO_MISSION, held while offline. A send of [uid] still under way goes again, for it carried the
+     * version before. Nothing goes in no feed, or one that no longer takes it.
+     */
+    fun update(uid: String) {
+        val feed = mine[uid]?.feed ?: return
+        if (feed !in DataSyncFeeds.writable()) return
+        val went = hand(mine.marks.updates(uid).filter { engine.find(it.uid) != null }, feed, edited = uid)
+        if (went.isNotEmpty()) log.info("sent ${went.size} marks' change to a feed")
+    }
+
+    // Hands [marks] to Data Sync for [feed] as one quiet SEND_TO_MISSION while it takes a send now, else holds them for
+    // [flush]: each sending or held, as MyMarks lets it, [edited] as Edit's own mark. Those the test feed took while a
+    // server is connected are in it, unconfirmed. The marks that went or wait.
+    private fun hand(
+        marks: List<MyMark>,
+        feed: Feed,
+        edited: String? = null,
+    ): List<MyMark> {
+        val live = DataSyncFeeds.live(feed)
+        val now = System.currentTimeMillis()
+        val elapsed = SystemClock.elapsedRealtime()
+        val went = marks.filter { mark -> mine.change { it.sending(mark.uid, feed, now, marks.size, live, mark.uid == edited, elapsed) } }
+        if (went.isEmpty()) return went
+        if (!live) {
+            log.info("held ${went.size} marks until a TAK server is connected")
+            return went
+        }
+        val noNotice = DataSyncFeeds.send(feed, went.map { it.uid })
+        if (noNotice && connected()) went.forEach { mark -> mine.change { it.sentWithoutNotice(mark.uid, feed) } }
+        return went
+    }
+
+    /**
+     * Sends the marks held while no TAK server was connected: one send per feed, as Send to… sends. Called once a server
+     * has been connected for `Settle.MS` (MainPlugin). A held mark not on the map stays held until it is, and so does one
+     * whose feed has no server connected, listed or not; once one is, a mark whose feed Data Sync no longer lists is not
+     * confirmed. On the map's thread, each second (CardDock).
+     */
+    fun flush() {
+        val held = mine.marks.queued()
+        if (held.isEmpty()) return
+        val listed = DataSyncFeeds.writable()
+        for ((feed, marks) in held) {
+            if (!DataSyncFeeds.live(feed)) continue // no server of its feed is connected: they stay held, listed or not
+            if (feed !in listed) {
+                marks.forEach { m -> mine.change { it.unheld(m.uid) } }
+                continue
+            }
+            hand(marks.filter { engine.find(it.uid) != null }, feed)
+        }
     }
 
     /**

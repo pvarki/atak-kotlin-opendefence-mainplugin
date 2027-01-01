@@ -26,6 +26,7 @@ class FeedRoundsTest {
     private val now = 1_000_000_000L
     private val wall = 1_800_000_000_000L
     private val minute = 60_000L
+    private val second = 1_000L
     private val start = listOf("list", "check RECON", "check PATROL", "history RECON 86400")
 
     // How often a round read this phone's word on my feeds.
@@ -62,15 +63,15 @@ class FeedRoundsTest {
             LocalFeeds(emptyList(), emptyList())
         }
 
-    // Sends the round's reads to the server at [at] until none is left: what was asked, as "list", "check RECON" or
-    // "history RECON 86400".
+    // Sends the round's reads to the server at [at] until none is left, each sent a second before: what was asked, as
+    // "list", "check RECON" or "history RECON 86400".
     private fun FeedRounds.drive(at: Long = now): List<String> {
         val asked = ArrayList<String>()
         while (true) {
             when (val call = next(at, wall) ?: return asked) {
                 is FeedCall.Listing -> {
                     asked += "list"
-                    listed(tak.fails["list"]?.let { FeedRead<FeedDirectory>(it) } ?: tak.list, at)
+                    listed(tak.fails["list"]?.let { FeedRead<FeedDirectory>(it) } ?: tak.list, at, at - second)
                 }
 
                 is FeedCall.Check -> {
@@ -87,7 +88,8 @@ class FeedRoundsTest {
                     val name = call.feed.name
                     asked += "history $name ${call.secago}"
                     val page = FeedRead(ReadOutcome.OK, HistoryPage(listOf(tak.row), emptyList(), 0, 0, 0))
-                    history(call, tak.fails["history $name"]?.let { FeedRead<HistoryPage>(it) } ?: page, "ANDROID-me", at, wall)
+                    val read = tak.fails["history $name"]?.let { FeedRead<HistoryPage>(it) } ?: page
+                    history(call, read, "ANDROID-me", at, wall, at - second)
                 }
             }
         }
@@ -143,7 +145,7 @@ class FeedRoundsTest {
         assertTrue(rounds.tick(true, now + 2 * minute))
         val recon = assertIs<FeedCall.History>(rounds.next(now + 2 * minute, wall))
         assertFalse(rounds.opened(), "a round is under way")
-        rounds.history(recon, FeedRead(ReadOutcome.NO_ANSWER), null, now + 2 * minute, wall)
+        rounds.history(recon, FeedRead(ReadOutcome.NO_ANSWER), null, now + 2 * minute, wall, now + 2 * minute)
         assertNull(rounds.next(now + 2 * minute, wall), "PATROL waits, and the Inbox's round is dropped")
         assertFalse(rounds.tick(true, now + 3 * minute))
         assertTrue(rounds.tick(true, now + 4 * minute))
@@ -172,12 +174,12 @@ class FeedRoundsTest {
         assertIs<FeedCall.Listing>(rounds.next(now, wall))
         assertFalse(rounds.opened())
         assertFalse(rounds.tick(true, now + 2 * minute), "nor a timed one: the next tick")
-        rounds.listed(tak.list, now)
+        rounds.listed(tak.list, now, now)
         assertEquals(listOf("check RECON", "check PATROL", "history RECON 86400"), rounds.drive())
         assertTrue(rounds.tick(true, now + 2 * minute))
         val first = assertIs<FeedCall.History>(rounds.next(now + 2 * minute, wall))
         assertFalse(rounds.opened())
-        rounds.history(first, FeedRead(ReadOutcome.REFUSED), null, now + 2 * minute, wall)
+        rounds.history(first, FeedRead(ReadOutcome.REFUSED), null, now + 2 * minute, wall, now + 2 * minute)
         val more = assertIs<FeedCall.History>(rounds.next(now + 3 * minute, wall), "the Inbox's round after it")
         assertEquals(first.feed, more.feed)
     }
@@ -194,6 +196,39 @@ class FeedRoundsTest {
         tak.fails["list"] = ReadOutcome.MALFORMED
         assertTrue(rounds.tick(true, now + 10 * minute + 30_000))
         assertEquals(listOf("list", "history RECON 660"), rounds.drive(now + 10 * minute + 30_000))
+    }
+
+    @Test
+    fun `a listing round reports the feeds its list dropped`() {
+        val rounds = rounds()
+        assertTrue(rounds.tick(true, now))
+        assertIs<FeedCall.Listing>(rounds.next(now, wall))
+        rounds.listed(tak.list, now, now - second)
+        assertEquals(emptyMap(), rounds.takeFeeds().gone, "a first list has nothing to compare with")
+        rounds.drive()
+        assertFalse(rounds.tick(false, now + 15_000))
+        tak = Tak(list("RECON"))
+        assertTrue(rounds.tick(true, now + 30_000), "connected again")
+        assertIs<FeedCall.Listing>(rounds.next(now + 30_000, wall), "the reconnect lists first")
+        rounds.listed(tak.list, now + 30_000, now + 29_000)
+        assertEquals(mapOf("PATROL" to now + 29_000), rounds.takeFeeds().gone, "gone as of the list's sending")
+    }
+
+    @Test
+    fun `the rounds tell the feeds that gave a history and those TAK no longer has, each as of its read's sending`() {
+        tak = Tak(list("RECON", "PATROL", "OBS", "WEST"))
+        tak.subscribed += setOf("PATROL", "OBS", "WEST")
+        tak.fails["history PATROL"] = ReadOutcome.NOT_FOUND
+        tak.fails["history OBS"] = ReadOutcome.GONE
+        tak.fails["history WEST"] = ReadOutcome.REFUSED
+        val rounds = rounds()
+        assertTrue(rounds.tick(true, now))
+        rounds.drive()
+        val feeds = rounds.takeFeeds()
+        assertEquals(mapOf("RECON" to now - second), feeds.read, "only a read that gave a history")
+        assertEquals(mapOf("PATROL" to now - second, "OBS" to now - second), feeds.gone, "404 and 410, not a refusal")
+        assertEquals(emptyMap(), rounds.takeFeeds().read, "told once")
+        assertEquals(emptyMap(), rounds.takeFeeds().gone, "told once")
     }
 
     @Test
@@ -233,13 +268,36 @@ class FeedRoundsTest {
         val followed = listOf(FollowedFeed("1K INT", "1K", false))
         val blind = FeedDirectory.of(server, facts, facts.size, emptySet())
         assertEquals(Following.UNKNOWN, FollowCheck(followed, blind, emptyList(), true, emptyMap()).rows.single().state, "else both go")
-        rounds.listed(FeedRead(ReadOutcome.OK, FeedDirectory.of(server, facts, facts.size, listing.known)), now)
+        rounds.listed(FeedRead(ReadOutcome.OK, FeedDirectory.of(server, facts, facts.size, listing.known)), now, now)
         val check = assertIs<FeedCall.Check>(rounds.next(now, wall))
         assertEquals("1K INT", check.feed.name)
         rounds.checked(check.feed, FeedRead(ReadOutcome.OK, false), now)
         val mine = FollowCheck(followed, rounds.mine.directory, emptyList(), true, rounds.mine.subscriptions)
         assertEquals(Following.NOT_SUBSCRIBED, mine.rows.single().state)
         assertEquals(FeedsNudge.NOT_SUBSCRIBED, mine.nudge)
+    }
+
+    @Test
+    fun `a feed Data Sync writes is read as mine with no check, and not while this device may have left it`() {
+        val patrol = Feed("tak.localhost-8443-ssl-PATROL", "PATROL")
+        var left = emptyList<Feed>()
+        val rounds = FeedRounds(MyFeeds(FeedTags())) { LocalFeeds(emptyList(), listOf(patrol), left = left) }
+        assertTrue(rounds.tick(true, now))
+        assertEquals(
+            listOf("list", "check RECON", "history RECON 86400", "history PATROL 86400"),
+            rounds.drive(),
+            "PATROL is never checked",
+        )
+        left = listOf(patrol) // a send to it went unconfirmed
+        assertTrue(rounds.tick(true, now + 2 * minute))
+        assertEquals(listOf("history RECON 180"), rounds.drive(now + 2 * minute), "with no list: PATROL is not read")
+        left = emptyList() // a notice from it
+        assertTrue(rounds.tick(true, now + 4 * minute))
+        assertEquals(
+            listOf("history PATROL 86400", "history RECON 180"),
+            rounds.drive(now + 4 * minute),
+            "read afresh: it lost what was read",
+        )
     }
 
     @Test

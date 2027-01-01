@@ -2,7 +2,7 @@
 
 [![Release](https://github.com/pvarki/atak-kotlin-opendefence-mainplugin/actions/workflows/push_to_main.yml/badge.svg)](https://github.com/pvarki/atak-kotlin-opendefence-mainplugin/actions/workflows/push_to_main.yml)
 [![Vulnerabilities](https://github.com/pvarki/atak-kotlin-opendefence-mainplugin/actions/workflows/vulnerabilities.yml/badge.svg)](https://github.com/pvarki/atak-kotlin-opendefence-mainplugin/actions/workflows/vulnerabilities.yml)
-[![Version 1.5.6+261231](https://img.shields.io/badge/version-1.5.6+261231-0969da?labelColor=24292e)](https://github.com/pvarki/atak-kotlin-opendefence-mainplugin/releases)
+[![Version 1.6.0+270101](https://img.shields.io/badge/version-1.6.0+270101-0969da?labelColor=24292e)](https://github.com/pvarki/atak-kotlin-opendefence-mainplugin/releases)
 [![ATAK 5.6 to 5.9](https://img.shields.io/badge/ATAK-5.6%20to%205.9-5b6b2e?labelColor=24292e)](#support)
 [![TAK.gov TPP signed releases](https://img.shields.io/badge/TAK.gov%20TPP-signed%20releases-2da44e?labelColor=24292e)](https://github.com/pvarki/atak-kotlin-opendefence-mainplugin/releases/latest)
 [![Licence MPL 2.0](https://img.shields.io/badge/licence-MPL%202.0-6e7781?labelColor=24292e)](LICENSE)
@@ -21,7 +21,7 @@ ODMain adds a few tools beside ATAK's own. They do the common things in a few ta
 - Drones marked by what you see and hear: airframe, engine, what it carries and its range
 - Send to…: a Data Sync feed, your unit's usual target, an ATAK role or another OpenDefence plugin
 - Requests: ask another OpenDefence plugin, such as UAVOps, to act on a mark or an area
-- Inbox: new arrivals first, then enemy marks by distance, with banners and a buzz for a close enemy
+- Inbox: new arrivals first, then enemy marks by distance or newest first, with banners and a buzz for a close enemy
 - Timelines: each feed as a lane along one time axis
 - Your unit, picked from the ORBAT (order of battle), which sets the area the Inbox watches and the feeds to follow
 - Admin setup: an admin publishes the ORBAT, favourite symbols, usual targets and feeds to the whole operation

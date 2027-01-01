@@ -209,8 +209,6 @@ android/os/Bundle
 android/os/Bundle.<init>
 android/os/Bundle.getString
 android/os/Bundle.putStringArray
-android/os/LocaleList
-android/os/LocaleList.get
 android/os/Parcelable
 android/os/PowerManager
 android/os/PowerManager.isInteractive
@@ -524,6 +522,7 @@ android/widget/FrameLayout.onSizeChanged
 android/widget/FrameLayout.performClick
 android/widget/FrameLayout.post
 android/widget/FrameLayout.removeAllViews
+android/widget/FrameLayout.removeCallbacks
 android/widget/FrameLayout.setBackground
 android/widget/FrameLayout.setBackgroundColor
 android/widget/FrameLayout.setClickable
@@ -733,9 +732,7 @@ com/atakmap/android/maps/MapItem.getType
 com/atakmap/android/maps/MapItem.getUID
 com/atakmap/android/maps/MapItem.getVisible
 com/atakmap/android/maps/MapItem.hasMetaValue
-com/atakmap/android/maps/MapItem.persist
 com/atakmap/android/maps/MapItem.removeFromGroup
-com/atakmap/android/maps/MapItem.removeMetaData
 com/atakmap/android/maps/MapItem.setClickable
 com/atakmap/android/maps/MapItem.setMetaBoolean
 com/atakmap/android/maps/MapItem.setMetaDouble
@@ -918,6 +915,7 @@ com/atakmap/android/util/PdfHelper.extractAndShow
 com/atakmap/app/R
 com/atakmap/app/R$id
 com/atakmap/app/R$id.gps_source
+com/atakmap/app/R$id.map_parent
 com/atakmap/app/R$id.side_layout
 com/atakmap/app/R$id.sidepanehandle_background_portrait
 com/atakmap/app/R$id.tak_nav_zoom
@@ -1307,9 +1305,6 @@ java/nio/charset/CodingErrorAction.REPORT
 java/security/MessageDigest
 java/security/MessageDigest.digest
 java/security/MessageDigest.getInstance
-java/text/DateFormat
-java/text/DateFormat.format
-java/text/DateFormat.getDateInstance
 java/text/Normalizer
 java/text/Normalizer$Form
 java/text/Normalizer$Form.NFKD
@@ -1342,8 +1337,6 @@ java/util/Collection.size
 java/util/Collection.toArray
 java/util/Comparator
 java/util/Comparator.compare
-java/util/Date
-java/util/Date.<init>
 java/util/EnumSet
 java/util/EnumSet.of
 java/util/HashMap
@@ -1375,6 +1368,7 @@ java/util/LinkedHashMap.clear
 java/util/LinkedHashMap.containsKey
 java/util/LinkedHashMap.entrySet
 java/util/LinkedHashMap.get
+java/util/LinkedHashMap.isEmpty
 java/util/LinkedHashMap.keySet
 java/util/LinkedHashMap.put
 java/util/LinkedHashMap.putAll
@@ -1674,6 +1668,7 @@ kotlin/text/StringsKt
 kotlin/text/StringsKt.contains$default
 kotlin/text/StringsKt.dropLast
 kotlin/text/StringsKt.endsWith
+kotlin/text/StringsKt.endsWith$default
 kotlin/text/StringsKt.equals
 kotlin/text/StringsKt.indexOf$default
 kotlin/text/StringsKt.isBlank

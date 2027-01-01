@@ -46,8 +46,21 @@ class MyMarks(
     }
 
     /**
+     * The marks Edit of [uid] sends again: those placed together with it that are in its feed, or may be, or held for it,
+     * and [uid] itself while its own send is under way, for that one carried the version before. Never a local mark: Edit
+     * does not first-send one, though a first send held for the feed goes with the rest. None when [uid] is in no feed.
+     */
+    fun updates(uid: String): List<MyMark> {
+        val feed = marks[uid]?.feed ?: return emptyList()
+        return together(uid).filter {
+            it.feed == feed && (it.canUpdate || it.state is SendState.Queued || (it.uid == uid && it.state is SendState.Sending))
+        }
+    }
+
+    /**
      * I placed [uid] at [at]. A new uid is only here. A uid placed again, an ORBAT unit moved, keeps where it went: in a
-     * feed it is changed here only, and [previous] is its spot before, for Move back.
+     * feed it is changed here only, held it stays held, and a first send on its way is not confirmed. [previous] is its
+     * spot before, for Move back.
      */
     fun place(
         uid: String,
@@ -59,7 +72,17 @@ class MyMarks(
     ): MyMark {
         val old = marks[uid]
         val feed = old?.feed?.takeIf { old.state !is SendState.Removing }
-        val state = if (feed != null) SendState.Changed(feed) else SendState.Local
+        val state =
+            when {
+                feed == null -> SendState.Local
+
+                // held: it goes as the map holds it
+                old?.state is SendState.Queued -> old.state
+
+                old?.feedHasIt == true -> SendState.Changed(feed)
+
+                else -> SendState.NotConfirmed(feed) // a first send not confirmed: placed again, it may go again
+            }
         val roles = old?.roles?.takeIf { feed == null && old.state !is SendState.Removed }
         val mark = MyMark(uid, setId, kind, identity, at, state, roles, previous)
         marks.remove(uid) // placed again: newest now
@@ -68,17 +91,35 @@ class MyMarks(
     }
 
     /**
-     * Send to… handed [uid] to Data Sync for [feed] at [at], in one send of [together] marks, or Edit re-publishes it
-     * there; false when it may not go.
+     * Send to… or Edit sends [uid] to [feed] at [at], in one send of [together] marks: handed to Data Sync when [online],
+     * else held here until a TAK server is connected. A mark held for [feed] may go again. So may a send under way to
+     * [feed], when [edit] says this is Edit's own mark: the change saved after it went must reach the feed too. False
+     * when it may not go. [elapsed] is when it was handed over, on the monotonic clock, for [tick].
      */
     fun sending(
         uid: String,
         feed: Feed,
         at: Long,
         together: Int = 1,
+        online: Boolean = true,
+        edit: Boolean = false,
+        elapsed: Long? = null,
     ): Boolean =
         move(uid) {
-            if (it.canSendTo(feed) || (it.canUpdate && it.feed == feed)) SendState.Sending(feed, at, together > PACKAGE_ITEMS) else null
+            val again = it.feed == feed && (it.state is SendState.Queued || (edit && it.state is SendState.Sending))
+            if (!it.canSendTo(feed) && !(it.canUpdate && it.feed == feed) && !again) {
+                null
+            } else if (online) {
+                SendState.Sending(feed, at, together > PACKAGE_ITEMS, it.feedHasIt, elapsed)
+            } else {
+                val held =
+                    when {
+                        it.feedHasIt -> Held.UPDATE
+                        it.handedBefore -> Held.AGAIN
+                        else -> Held.FIRST
+                    }
+                SendState.Queued(feed, held)
+            }
         }
 
     /**
@@ -154,14 +195,27 @@ class MyMarks(
         return true
     }
 
+    /** The marks held until a TAK server is connected, by feed, each feed's oldest placed first. */
+    fun queued(): Map<Feed, List<MyMark>> =
+        marks.values
+            .mapNotNull { m -> (m.state as? SendState.Queued)?.let { it.feed to m } }
+            .groupBy({ it.first }, { it.second })
+
+    /** The feed [uid] was held for no longer takes it: not confirmed, for Try again to say so. False unless it is held. */
+    fun unheld(uid: String): Boolean = move(uid) { m -> (m.state as? SendState.Queued)?.let { SendState.NotConfirmed(it.feed, it.update) } }
+
     /**
-     * The timeouts at [now], with a TAK server [online] or not: a send with no notice in [timeoutMs] is not confirmed;
-     * offline it is queued, and connected [MyMark.QUEUED_MS] without a notice it is not confirmed. A clock set back
-     * times out at once. The uids whose state changed.
+     * The timeouts at [now], with the TAK server's [link] up, or null when it is not: a send with no notice in
+     * [timeoutMs] is not confirmed, and one under way when the server went is held again. A clock set back times out at
+     * once. The uids whose state changed. A send that waited its [timeoutMs] online tells [unconfirmed] its feed, and no
+     * other: one handed over in this run ([sending]'s `elapsed`), while the [link] had been up since before it, by the
+     * monotonic clock. So a send read back from the preference, one the link came up after, a disconnect that went unseen
+     * between ticks and a jump of the wall clock say nothing of the feed.
      */
     fun tick(
         now: Long,
-        online: Boolean,
+        link: Link?,
+        unconfirmed: (Feed) -> Unit = {},
     ): List<String> {
         val changed = mutableListOf<String>()
         for (mark in marks.values.toList()) {
@@ -169,18 +223,18 @@ class MyMarks(
                 when (val s = mark.state) {
                     is SendState.Sending -> {
                         when {
-                            !online -> SendState.Queued(s.feed)
-                            now - s.at !in 0 until timeoutMs(mark) -> SendState.NotConfirmed(s.feed)
-                            else -> null
-                        }
-                    }
+                            link == null -> {
+                                SendState.Queued(s.feed, if (s.update) Held.UPDATE else Held.AGAIN)
+                            }
 
-                    is SendState.Queued -> {
-                        when {
-                            !online -> s.copy(connectedAt = null).takeIf { s.connectedAt != null }
-                            s.connectedAt == null -> s.copy(connectedAt = now)
-                            now - s.connectedAt !in 0 until MyMark.QUEUED_MS -> SendState.NotConfirmed(s.feed)
-                            else -> null
+                            now - s.at !in 0 until timeoutMs(mark) -> {
+                                if (waited(mark, link)) unconfirmed(s.feed)
+                                SendState.NotConfirmed(s.feed, s.update)
+                            }
+
+                            else -> {
+                                null
+                            }
                         }
                     }
 
@@ -192,6 +246,15 @@ class MyMarks(
             changed += mark.uid
         }
         return changed
+    }
+
+    // Whether the send of [mark] was handed over in this run, and waited its time with the [link] up since before it.
+    private fun waited(
+        mark: MyMark,
+        link: Link,
+    ): Boolean {
+        val at = (mark.state as? SendState.Sending)?.elapsed ?: return false
+        return link.since <= at && link.now - at >= timeoutMs(mark)
     }
 
     /**
@@ -206,7 +269,7 @@ class MyMarks(
     /**
      * TAK's change notice says this device added [uid] to the feed [name] on the server [connect] at [at]: confirmed.
      * A mark sent with ATAK's own Send moves into [contact], the Data Sync contact for that feed, when known. A hint:
-     * it only ever confirms.
+     * it only ever confirms, and never a mark held for a server, which goes at the flush whatever a notice says.
      */
     fun confirmAdded(
         uid: String,
@@ -218,7 +281,11 @@ class MyMarks(
         move(uid) {
             // A mark not yet in a feed takes the contact; one in a feed only ever confirms that feed.
             val feed = it.feed ?: contact?.takeIf { _ -> it.canSendTo(contact) }
-            if (it.state is SendState.Removing || feed == null || !feed.matches(connect, name)) null else SendState.InFeed(feed, at)
+            if (it.state is SendState.Removing || it.state is SendState.Queued || feed == null || !feed.matches(connect, name)) {
+                null
+            } else {
+                SendState.InFeed(feed, at)
+            }
         }
 
     /** TAK's change notice says [uid] left the feed [name] on [connect]: a removal I asked for is done. */
@@ -249,7 +316,8 @@ class MyMarks(
     fun removed(
         uid: String,
         by: RemovedBy,
-    ): Boolean = move(uid) { if (it.state is SendState.Removing || it.state is SendState.Removed) null else SendState.Removed(by, it.feed) }
+    ): Boolean =
+        move(uid) { if (it.state is SendState.Removing || it.state is SendState.Removed) null else SendState.Removed(by, it.sentFeed) }
 
     /**
      * I took [uid] off this map only, as when Data Sync is set never to remove from feeds: removed by me, and no feed
@@ -277,11 +345,17 @@ class MyMarks(
 
     /**
      * Move back of [uid], an ORBAT unit placed again, to its spot before, which it no longer keeps. A move kept here
-     * only leaves it in its feed again, unconfirmed; any other state stays. False without a spot before.
+     * only leaves it in its feed again, unconfirmed; a held first send stays here only, as it was before Send; any other
+     * state stays. False without a spot before.
      */
     fun movedBack(uid: String): Boolean {
         val mark = marks[uid]?.takeIf { it.previous != null } ?: return false
-        val state = (mark.state as? SendState.Changed)?.let { SendState.InFeed(it.feed, null) } ?: mark.state
+        val state =
+            when {
+                mark.state is SendState.Changed -> SendState.InFeed(mark.state.feed, null)
+                mark.heldFirst -> SendState.Local
+                else -> mark.state
+            }
         put(mark.copy(state = state, previous = null))
         return true
     }

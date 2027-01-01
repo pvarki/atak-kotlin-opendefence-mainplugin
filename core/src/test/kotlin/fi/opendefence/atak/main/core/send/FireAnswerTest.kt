@@ -1,6 +1,5 @@
 package fi.opendefence.atak.main.core.send
 
-import fi.opendefence.atak.main.core.item.RequestState
 import fi.opendefence.atak.main.core.item.isUid
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -38,37 +37,41 @@ class FireAnswerTest {
     }
 
     @Test
-    fun `the state words`() {
-        assertEquals(
-            listOf("Sent", "Received", "Accepted", "Rejected", "Done"),
-            RequestState.entries.map(FireAnswer::word),
-        )
+    fun `the title is the plugin's label, the mark's name without its stamp and the plugin's line`() {
+        assertEquals("Drones: E2E C1 Aborted, open again", FireAnswer.title("Drones", "E2E C1", "Aborted, open again"))
+        assertEquals("Indirect: PANSSARI Done 1412", FireAnswer.title("Indirect", "161605OCT26-PANSSARI", "Done 1412"))
     }
 
     @Test
-    fun `the title is the plugin's label, the mark's name without its stamp and the state`() {
-        assertEquals("Drones: PANSSARI Accepted", FireAnswer.title("Drones", "PANSSARI", RequestState.ACCEPTED))
-        assertEquals("Indirect: PANSSARI Done", FireAnswer.title("Indirect", "161605OCT26-PANSSARI", RequestState.DONE))
-    }
-
-    @Test
-    fun `a long name is cut so the whole fits, the state always last`() {
+    fun `a long name and line are cut so the whole fits, the name first`() {
         listOf("Air", "Drones", "x".repeat(12)).forEach { label ->
-            RequestState.entries.forEach { state ->
-                val title = FireAnswer.title(label, "A".repeat(60), state)
-                assertTrue(title.length <= 32, title)
-                assertTrue(title.endsWith(" " + FireAnswer.word(state)), title)
-                assertTrue(title.startsWith("$label: AAAA") && "…" in title, title)
+            listOf("A", "L".repeat(48)).forEach { line ->
+                listOf("A".repeat(60), "").forEach { name ->
+                    val title = FireAnswer.title(label, name, line)
+                    assertTrue(title.length <= 64, title)
+                    assertTrue(title.startsWith("$label: "), title)
+                }
             }
+            val short = FireAnswer.title(label, "A".repeat(60), "A")
+            assertTrue(short.endsWith(" A"), "a one-character line is kept whole: $short")
         }
-        assertEquals("Drones: " + "A".repeat(18) + "… Done", FireAnswer.title("Drones", "A".repeat(60), RequestState.DONE))
-        assertFailsWith<IllegalArgumentException> { FireAnswer.title("x".repeat(13), "A", RequestState.DONE) }
+        assertEquals(
+            "x".repeat(12) + ": " + "A".repeat(7) + "… " + "L".repeat(40) + "…",
+            FireAnswer.title("x".repeat(12), "A".repeat(60), "L".repeat(48)),
+            "the name is cut down to 8, then the line",
+        )
+        assertEquals(
+            "Drones: " + "A".repeat(21) + "… " + "L".repeat(33),
+            FireAnswer.title("Drones", "A".repeat(60), "L".repeat(33)),
+            "the line is whole while the name keeps 8 or more",
+        )
+        assertFailsWith<IllegalArgumentException> { FireAnswer.title("x".repeat(13), "A", "Done") }
     }
 
     @Test
     fun `a name that may not be shown reads as a diamond`() {
         listOf("", "bad‮name", "tab\tname").forEach {
-            assertEquals("Drones: ◆ Rejected", FireAnswer.title("Drones", it, RequestState.REJECTED), it)
+            assertEquals("Drones: ◆ Declined: weather", FireAnswer.title("Drones", it, "Declined: weather"), it)
         }
     }
 }

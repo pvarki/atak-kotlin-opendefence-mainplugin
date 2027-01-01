@@ -44,6 +44,7 @@ class RemarksTest {
     @Test
     fun `the remarks sent start with the DTG, the description on the next line`() {
         assertEquals("181423OCT26\n2 BMP\ndug in", Remarks.sent("181423OCT26", " 2 BMP\ndug in \n"))
+        assertEquals("181423BOCT2026\n2 BMP\ndug in", Remarks.sent("181423BOCT2026", " 2 BMP\ndug in \n"))
         assertEquals("181423OCT26", Remarks.sent("181423OCT26", " \n\u200B"), "no description: the DTG alone")
         assertEquals("181423OCT26", Remarks.sent("181423OCT26", null))
         assertEquals("2 BMP", Remarks.sent(null, "2 BMP"), "an edited mark whose DTG is not known")
@@ -54,12 +55,25 @@ class RemarksTest {
     @Test
     fun `received remarks split into the DTG and the description after it`() {
         assertEquals("181423OCT26" to "2 BMP\ndug in", Remarks.split("181423OCT26\n2 BMP\ndug in"))
+        assertEquals("181423BOCT2026" to "2 BMP\ndug in", Remarks.split("181423BOCT2026\n2 BMP\ndug in"))
+        assertEquals("291530ZOCT26" to "Mission AB", Remarks.split("291530ZOCT26\nMission AB"), "UAVOps' form")
+        assertEquals("181423COCT2026" to "2 BMP", Remarks.split("181423COCT2026\n2 BMP"))
         assertEquals("181423OCT26" to null, Remarks.split("181423OCT26"))
         assertEquals("181423OCT26" to null, Remarks.split(" 181423OCT26 \r\n \n"))
         val long = "x".repeat(Remarks.MAX)
         assertEquals("181423OCT26" to long, Remarks.split(Remarks.sent("181423OCT26", long)), "a full description, whole")
-        listOf("2 BMP", "181423OCT26 2 BMP", "181423XYZ26\n2 BMP", "181423OCT2\n2 BMP", "18\u200B1423OCT26\n2 BMP", "\n181423OCT26")
-            .forEach { assertEquals(null to Remarks.value(it), Remarks.split(it), it) }
+        listOf(
+            "2 BMP",
+            "181423OCT26 2 BMP",
+            "181423XYZ26\n2 BMP",
+            "181423OCT2\n2 BMP",
+            "18\u200B1423OCT26\n2 BMP",
+            "\n181423OCT26",
+            "181423OCT202\n2 BMP",
+            "181423JOCT2026\n2 BMP",
+            "181423cOCT2026\n2 BMP",
+            "181423OCT20266\n2 BMP",
+        ).forEach { assertEquals(null to Remarks.value(it), Remarks.split(it), it) }
         assertEquals(null to null, Remarks.split(null))
         assertEquals(null to null, Remarks.split(" \n"))
     }
@@ -77,6 +91,7 @@ class RemarksTest {
         assertEquals("one", Remarks.oneLine("one"))
         assertEquals("", Remarks.oneLine(null))
         assertEquals("", Remarks.oneLine(" \n\u202E\n "))
+        assertEquals("181423BOCT2026  2 BMP dug in", Remarks.oneLine("181423BOCT2026\n2 BMP\ndug in"))
         assertEquals("181423OCT26  2 BMP dug in", Remarks.oneLine("181423OCT26\n2 BMP\ndug in"), "the DTG first, as in the popup")
         assertEquals("181423OCT26", Remarks.oneLine("181423OCT26\n \n"))
         val long = "x".repeat(Remarks.MAX)

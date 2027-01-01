@@ -57,7 +57,7 @@ internal interface LaneWords {
         count: Int,
     ): String
 
-    /** What became of an item and when: 'Changed ×3, today 1449'. */
+    /** What became of an item and when: 'Changed ×3, 1449', or with its full DTG on an earlier day. */
     fun changed(
         what: String,
         at: Long,
@@ -140,7 +140,7 @@ internal class TimelineLaneBuilder(
         val found = HashMap<String, Boolean>() // the map is asked for each item once
         val focused = focusItem?.takeIf { mine && state.feed.guid == focusFeed }
         val marks =
-            state.timeline?.let { TimelineLanes.feed(it, stand.local, stand.now, stand.history.ms) }.orEmpty().map { m ->
+            state.timeline?.let { TimelineLanes.feed(it, stand.local, stand.now, stand.history.ms, watcher::carrier) }.orEmpty().map { m ->
                 val e = m.entry
                 if (e == null) {
                     files(m)

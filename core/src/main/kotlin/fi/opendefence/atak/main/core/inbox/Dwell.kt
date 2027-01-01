@@ -28,6 +28,21 @@ class Dwell(
         return read
     }
 
+    /**
+     * The row of [key] shows unread now, [tracked] telling whether its row was already tracked. One read here and shown
+     * unread again while still tracked stays read: its look is never counted twice, as when an Undo brings its dot back.
+     * One shown after the list was filled again, so not tracked, is read anew: its count and its reading are forgotten,
+     * and it is read again after the threshold.
+     */
+    fun shownUnread(
+        key: String,
+        tracked: Boolean,
+    ) {
+        if (tracked || key !in done) return
+        since.remove(key)
+        done.remove(key)
+    }
+
     /** Forgets every count: the sheet closed. */
     fun clear() {
         since.clear()

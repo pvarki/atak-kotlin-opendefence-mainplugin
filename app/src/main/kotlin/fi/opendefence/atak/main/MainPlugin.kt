@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.SystemClock
 import com.atak.plugins.impl.PluginContextProvider
 import com.atakmap.android.cot.detail.CotDetailManager
+import com.atakmap.android.maps.MapView
 import com.atakmap.app.preferences.ToolsPreferenceFragment
 import fi.opendefence.atak.main.admin.AdminCheck
 import fi.opendefence.atak.main.admin.ConfigMenu
@@ -34,8 +35,11 @@ import fi.opendefence.atak.main.core.handoff.FiresRegistry
 import fi.opendefence.atak.main.core.handoff.HandoffRegistry
 import fi.opendefence.atak.main.core.inbox.Post
 import fi.opendefence.atak.main.core.inbox.PostClear
+import fi.opendefence.atak.main.core.send.FeedReach
 import fi.opendefence.atak.main.core.send.FeedTags
+import fi.opendefence.atak.main.core.send.OwnLines
 import fi.opendefence.atak.main.core.send.OwnRequests
+import fi.opendefence.atak.main.core.send.Settle
 import fi.opendefence.atak.main.handoff.HandoffMenu
 import fi.opendefence.atak.main.handoff.Handoffs
 import fi.opendefence.atak.main.inbox.FeedsSheet
@@ -51,7 +55,9 @@ import fi.opendefence.atak.main.marker.Pen
 import fi.opendefence.atak.main.marker.Summaries
 import fi.opendefence.atak.main.marker.TypeFollower
 import fi.opendefence.atak.main.marker.UnitPicker
+import fi.opendefence.atak.main.marker.sayNoUnits
 import fi.opendefence.atak.main.send.CardDock
+import fi.opendefence.atak.main.send.DataSyncFeeds
 import fi.opendefence.atak.main.send.FeedListener
 import fi.opendefence.atak.main.send.FireRequests
 import fi.opendefence.atak.main.send.FireSheet
@@ -130,17 +136,26 @@ class MainPlugin(
         CotDetailManager.getInstance().registerHandler(detailHandler)
         typeFollower.start()
         // Built here, not in the constructor: they read ATAK's map and preferences, which exist once ATAK has started.
-        val setups = SetupStore(log)
+        // The setup in use is the one taken from the bound server, so the binding comes first.
+        val bound = BoundServer(log)
+        val setups = SetupStore(log) { bound.boundConnectString }
         val files = PrivateWriter(log).also { this.files = it }
         val settings = Settings(setups, files)
         engine.start(settings)
         // What the family plugins ask about my ORBAT (contract/IN-ATAK.md, Units), and ODMain's unit picker for their picks.
         val units =
-            Units(settings, busy) { orbat, at, title, done ->
+            Units(
+                settings,
+                busy,
+                noUnits = { sayNoUnits(context) },
+            ) { orbat, at, title, done ->
                 UnitPicker(context, engine.look).show(orbat, at, null, onTop = true, title = title, onCancel = { done(null) }) { done(it) }
             }
-        val mine = Mine(settings, log, tags).also { it.start() }
+        val mine = Mine(settings, log, tags, bound::connected).also { it.start() }
         this.mine = mine
+        // The feeds this device may have left, as its sends tell: in memory, shared by the notices, the cards and the
+        // feed reader.
+        val reach = FeedReach { feed -> DataSyncFeeds.serverUp(feed) }
         summaries.status = { uid -> mine[uid]?.labelStatus ?: tags.status(uid) }
         summaries.mine = { uid -> uid in mine || watcher?.sentHere(uid) == true }
         // The family plugins' bus (contract/IN-ATAK.md) has a new nonce at each start, for the hand-off and the bar alike.
@@ -149,7 +164,7 @@ class MainPlugin(
         // The settings the family plugins offer for the whole operation (contract/IN-ATAK.md, Settings), which an admin sets.
         val offered = OfferedSettings(nonce, settings, handoffs.refusals)
         summaries.provider = handoffs::app
-        val cards = CardDock(context, engine, mine, settings, log, busy).also { this.cards = it }
+        val cards = CardDock(context, engine, mine, settings, reach, log, busy).also { this.cards = it }
         mine.onChange = {
             summaries.refresh()
             cards.changed()
@@ -159,14 +174,33 @@ class MainPlugin(
         cards.usual = sends::usual
         cards.sendUsual = { uids, row -> sends.send(uids, row, Via.FAVOURITE) }
         cards.retry = sends::retry
+        cards.update = sends::update
         // The fire requests this device made, and the fires plugins that take them (contract/IN-ATAK.md, Fires).
-        val fires = Fires(FiresRegistry({ SystemClock.elapsedRealtime() }, nonce), asks, engine, handoffs.refusals, log, handoffs::finnish)
+        val fires =
+            Fires(
+                FiresRegistry({ SystemClock.elapsedRealtime() }, nonce),
+                asks,
+                engine,
+                handoffs.refusals,
+                settings,
+                log,
+                handoffs::finnish,
+            )
         this.fires = fires
         val requests = FireRequests(engine, settings, log, asks, fires, handoffs, mine, sends)
         fires.requests = requests
+        // Held marks and answers go on one tick, once a server has been connected for Settle.MS (ATAK-NOTES.md).
+        cards.flush = { link ->
+            if (Settle.due(link)) {
+                sends.flush()
+                fires.flush()
+            }
+        }
+        // Each second of the TAK link, after my marks' timeouts: the carriers of my requests that no notice confirmed.
+        cards.ticked = { link -> fires.tick(link) { feed -> reach.unconfirmed(feed) } }
         detailHandler.onRequest = fires::requestArrived
         detailHandler.onAnswer = fires::answerArrived
-        carriers = LapsedCarriers().also { it.start() }
+        carriers = LapsedCarriers(log).also { it.start() }
         val fireSheet = FireSheet(context, engine, settings, requests, busy)
         val sendTo = SendToSheet(context, engine, mine, sends, handoffs)
         cards.sendTo = sendTo::open
@@ -174,8 +208,10 @@ class MainPlugin(
         notices =
             FeedListener(log).also {
                 it.onChange = { change, server, at ->
+                    reach.noticed(server, change.feed)
                     tags.note(change, at)
                     mine.noticed(change, server, at)
+                    fires.noticed(change, server)
                     watcher?.noticed(change, at)
                     reader?.noticed(change.feed, server)
                     summaries.refresh() // the feed names on the map
@@ -184,16 +220,16 @@ class MainPlugin(
             }
         val tool = MarkerTool(context, engine, drawMode, pen, fire, settings, busy).also { this.tool = it }
         ui?.addToolbarItem(tool.toolbarItem)
-        val edits = MarkEdit(context, engine, mine, tool)
+        val edits = MarkEdit(context, engine, mine, tool, sends)
         cards.edit = edits::open
         cards.copy = edits::copy
         // In ATAK's menu.
         // The setup an admin publishes, from the TAK server, and the admin's tools for it, all through one worker.
         val work = ServerWork(log).also { work = it }
-        val bound = BoundServer(log)
         val calls = TakServerCalls(bound, work, log)
         val sync = SetupSync(calls, work, setups, settings, log).also { this.sync = it }
-        // A new setup in use says so on the map, and asks for My unit again when it is no longer in it.
+        // A new setup in use says so on the map, and asks for My unit again when it is no longer in it, or when the
+        // setup is the first from another TAK server.
         val arrival = SetupCard(context, engine, settings) { watcher?.refresh() }.also { setupCard = it }
         sync.arrived = { arrival.show(it) }
         val admin = AdminCheck(log, calls, work)
@@ -281,8 +317,12 @@ class MainPlugin(
         // My feeds' history from the same server, in memory: it tells the map labels which items are in a feed, and
         // who first added them there.
         val reader =
-            FeedReader(calls, work, settings, tags, seen.seen.savedAt, log).also {
+            FeedReader(calls, work, settings, tags, reach, seen.seen.savedAt, log).also {
                 it.onRead = summaries::refresh
+                it.onHistory = { read, gone ->
+                    this.mine?.historyRead(read, gone)
+                    fires.leftFeed(tags)
+                }
                 it.start()
             }
         this.reader = reader
@@ -292,7 +332,7 @@ class MainPlugin(
         dimmer.set(settings.dim())
         summaries.start(settings)
         startHandoffs(handoffs, mine, cards, sendTo, fireSheet, tool, units, fires, offered, nonce, (items + InboxTool.IDENTIFIER).toSet())
-        startInbox(settings, handoffs, reader, seen, feeds)
+        startInbox(settings, handoffs, reader, seen, feeds, reach) { bound.boundConnectString }
         toolbarSlot?.start() // once the Inbox is on the toolbar too
         startBar(settings, tool)
         log.info("started")
@@ -395,11 +435,35 @@ class MainPlugin(
         reader: FeedReader,
         seen: SeenStore,
         feeds: FeedsSheet,
+        reach: FeedReach,
+        server: () -> String?,
     ) {
         val mine = mine
-        val lapsed = { context.getString(R.string.inbox_state_lapsed) }
+        val lines = {
+            OwnLines(
+                context.getString(R.string.inbox_state_lapsed),
+                context.getString(R.string.inbox_state_waiting),
+                context.getString(R.string.inbox_state_not_sent),
+                context.getString(R.string.inbox_state_removed),
+            ) { feed ->
+                // As a mark's card says it: the advice only for a feed this device may have left.
+                val left = reach.left(DataSyncFeeds.writable()).any { it.name == feed }
+                context.getString(if (left) R.string.inbox_state_left_feed else R.string.inbox_state_unconfirmed, feed)
+            }
+        }
         val watcher =
-            SightingWatcher(settings, log, engine.timings, tags, reader.mine, seen, { uid -> mine?.contains(uid) == true }, asks, lapsed)
+            SightingWatcher(
+                settings,
+                log,
+                engine.timings,
+                tags,
+                reader.mine,
+                seen,
+                server,
+                { uid -> mine?.contains(uid) == true },
+                asks,
+                lines,
+            )
         this.watcher = watcher
         fires?.onOwn = watcher::asksChanged
         mine?.onNotice = watcher::noticed
@@ -410,6 +474,10 @@ class MainPlugin(
             InboxTool(context, engine, settings, watcher, handoffs, reader, feeds, log, busy).also {
                 ui?.addToolbarItem(it.toolbarItem)
                 it.removeFromRoles = { uid -> removeFromRoles(uid) }
+                it.cancelRequest = { id -> fires?.cancel(id) == true }
+                it.requestWaits = { id -> fires?.waiting(id) == true }
+                it.requestUnconfirmed = { id -> fires?.unconfirmed(id) == true }
+                it.retryRequest = { id -> fires?.retry(id) == true }
                 it.opened = reader::inboxOpened
                 reader.onRound = {
                     watcher.historyRead()

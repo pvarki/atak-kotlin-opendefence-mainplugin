@@ -51,6 +51,9 @@ class FeedTags(
 
     operator fun get(uid: String): FeedTag? = tags[uid]
 
+    /** What my feeds' history last said of [uid], as of its read. */
+    fun history(uid: String): FeedTag? = listed[uid]
+
     /** Data Sync's catch-up fetched [uid] at [at]: it is in a feed. */
     fun caughtUp(
         uid: String,

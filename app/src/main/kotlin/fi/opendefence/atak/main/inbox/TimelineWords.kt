@@ -3,7 +3,6 @@ package fi.opendefence.atak.main.inbox
 import android.content.Context
 import fi.opendefence.atak.main.R
 import fi.opendefence.atak.main.core.inbox.AxisDay
-import fi.opendefence.atak.main.core.inbox.DayWord
 import fi.opendefence.atak.main.core.inbox.FeedState
 import fi.opendefence.atak.main.core.inbox.GapKind
 import fi.opendefence.atak.main.core.inbox.LocalClock
@@ -14,8 +13,11 @@ import fi.opendefence.atak.main.core.inbox.TimelineHistory
 import fi.opendefence.atak.main.core.inbox.TimelineHours
 import fi.opendefence.atak.main.core.inbox.TimelineLanes
 import fi.opendefence.atak.main.core.inbox.TimelineLine
+import fi.opendefence.atak.main.core.item.clockAt
+import fi.opendefence.atak.main.core.item.clockSpanAt
+import fi.opendefence.atak.main.core.item.shownAt
+import fi.opendefence.atak.main.core.item.spanAt
 import fi.opendefence.atak.main.core.send.ReadOutcome
-import fi.opendefence.atak.main.send.clock
 
 /**
  * When a build of the lanes stands: [now], the phone's [local] clock over the lanes' days, and how far back the lanes
@@ -84,8 +86,7 @@ internal class TimelineWords(
             else -> null
         }
 
-    override fun before(time: Long): String =
-        since(time, R.string.timeline_before, R.string.timeline_before_yesterday, R.string.timeline_before_day)
+    override fun before(time: Long): String = since(time, R.string.timeline_before, R.string.timeline_before_day)
 
     override fun files(n: Int): String = context.resources.getQuantityString(R.plurals.timeline_files, n, n)
 
@@ -109,15 +110,17 @@ internal class TimelineWords(
             else -> context.getString(R.string.timeline_changed)
         }
 
-    // What became of an item and when, in words, its day and time never broken apart: 'Changed ×3, today 1449'.
+    // What became of an item and when, in words, for a sheet that names no day: 'Changed ×3, 1449', or on an earlier day
+    // 'Changed ×3, 292310BDEC2026'.
     override fun changed(
         what: String,
         at: Long,
-    ): String = listOf(what, stamp(at).replace(' ', NO_BREAK)).joinToString(SEPARATOR)
+    ): String = listOf(what, shownAt(at, now, local::offset)).joinToString(SEPARATOR)
 
     /**
-     * A feed lane's ⓘ, tapped: how its last read went, 'Last 7 days, as of 1209'; that it reads older changes, why
-     * they are not shown where a cap or an older read left them out, or when they are read.
+     * A feed lane's ⓘ, tapped: how its last read went, 'Last 7 days, as of 1209', or 'as of 302340BDEC2026' for an
+     * earlier day; that it reads older changes, why they are not shown where a cap or an older read left them out, or
+     * when they are read.
      */
     fun feedInfo(
         state: FeedState,
@@ -125,12 +128,12 @@ internal class TimelineWords(
     ): InfoText {
         val asOf = state.timeline?.asOf
         val words = lineWords(state, line)
-        val midnight = local.start(now, TimelineHours.DAY_MS)
         val shown =
-            when {
-                asOf == null || asOf < now - TimelineHours.DAY_MS -> words
-                asOf < midnight -> context.getString(R.string.timeline_as_of_yesterday, words, clock(asOf))
-                else -> context.getString(R.string.timeline_as_of, words, clock(asOf))
+            if (asOf == null || asOf < now - TimelineHours.DAY_MS) {
+                words
+            } else {
+                val key = if (local.date(asOf) == local.date(now)) R.string.timeline_as_of else R.string.timeline_as_of_day
+                context.getString(key, words, shownAt(asOf, now, local::offset))
             }
         return InfoText(state.feed.name, listOfNotNull(shown, why(state, line)?.let(context::getString)))
     }
@@ -174,31 +177,32 @@ internal class TimelineWords(
         return InfoText(context.getString(R.string.timeline_direct), listOf(watching) + gaps + listOfNotNull(more))
     }
 
-    /** A count mark's changes in words: '10 changes, 1449–1456', a mark changed 3 times as 3. */
+    /**
+     * A count mark's changes in words: '10 changes, 1449–1456', a mark changed 3 times as 3. Its axis names its day; one
+     * that crosses midnight says both ([span]).
+     */
     fun spanned(marks: List<LaneMark>): String {
         val n = marks.sumOf { it.count }
-        return context.resources.getQuantityString(R.plurals.timeline_changes_span, n, n, span(marks.first().at, marks.last().at))
+        val from = marks.first().at
+        val to = marks.last().at
+        val span = if (crosses(marks)) span(from, to) else clockSpanAt(from, to, local::offset)
+        return context.resources.getQuantityString(R.plurals.timeline_changes_span, n, n, span)
     }
 
-    /** One mark of a count mark's list, under its name: what became of it and when. */
-    fun listed(m: LaneMark): String = listOf(m.what, stamp(m.at)).joinToString(SEPARATOR)
+    /** Whether a count mark's [marks] cross midnight: its header says both ends in full, and so does each row of its list. */
+    fun crosses(marks: List<LaneMark>): Boolean = local.date(marks.first().at) != local.date(marks.last().at)
 
     /**
-     * When [time] was, its day named as [word] says: '1449', 'today 1449', 'yesterday 1449', 'Mon 1449' or 'last Fri
-     * 1449'.
+     * One mark of a count mark's list, under its name: what became of it and when, '1449', or as [shownAt] says it
+     * where the count mark [crosses] midnight.
      */
-    fun stamp(
-        time: Long,
-        word: DayWord = TimelineAxis.day(time, now, local).word(),
-    ): String {
-        val at = clock(time)
-        return when (word) {
-            DayWord.NONE -> at
-            DayWord.TODAY -> context.getString(R.string.timeline_today_at, at)
-            DayWord.YESTERDAY -> context.getString(R.string.timeline_yesterday_at, at)
-            else -> context.getString(R.string.timeline_day_at, weekday(TimelineAxis.day(time, now, local), word), at)
-        }
-    }
+    fun listed(
+        m: LaneMark,
+        crosses: Boolean,
+    ): String = listOf(m.what, if (crosses) shownAt(m.at, now, local::offset) else stamp(m.at)).joinToString(SEPARATOR)
+
+    /** When a mark changed, at [time]: '1449'. The axis, or the mark's list, names its day. */
+    fun stamp(time: Long): String = clockAt(time, local::offset)
 
     // How many changes: '12 changes', or 'No changes'.
     private fun changes(n: Int): String {
@@ -234,31 +238,19 @@ internal class TimelineWords(
     // A weekday, 1 Monday to 7, short: 'Mon'.
     private fun weekday(n: Int): String = context.getString(WEEKDAYS[(n - 1).coerceIn(0, WEEKDAYS.size - 1)])
 
-    // A weekday a week back or more, 'last Fri', else 'Mon', for the day [day] as [word] names it.
-    private fun weekday(
-        day: AxisDay,
-        word: DayWord,
-    ): String {
-        val name = weekday(day.weekday)
-        return if (word == DayWord.LAST_WEEKDAY) context.getString(R.string.timeline_last_day, name) else name
-    }
-
-    // From [from] to [to] in words: within a day, its day said once, '1449–1456', 'Mon 2310–2340'; across days,
-    // both, today's too, 'Wed 0932 – today 1527'.
+    // From [from] to [to] in words, as a line of Direct's info states it: '1449–1456' within today, '282310BDEC2026–2340'
+    // within an earlier day, both ends in full across midnight.
     private fun span(
         from: Long,
         to: Long,
-    ): String {
-        val (first, last) = TimelineAxis.spanWords(TimelineAxis.day(from, now, local), TimelineAxis.day(to, now, local))
-        val words = if (last == DayWord.NONE) R.string.timeline_span else R.string.timeline_span_days
-        return context.getString(words, stamp(from, first), stamp(to, last))
-    }
+    ): String = spanAt(from, to, now, local::offset)
 
     // A mark in words, once: its whole name without its date-time group, what became of it and when, and who added it,
-    // 'T-72, New, 1449, By ALFA-2'; an hour's files' changes, '2 files changed, 1449'.
+    // 'T-72, New, 1449, By ALFA-2'; an hour's files' changes, '2 files changed, 1449'. On another day the time is the
+    // full DTG, as [shownAt] says it: TalkBack has no axis that names the day.
     private fun spoken(m: LaneMark): String {
         val name = TimelineAxis.short(m.title, Int.MAX_VALUE).takeIf { m.became != Became.FILES }
-        return listOfNotNull(name, m.what, stamp(m.at), m.by).joinToString(SEPARATOR)
+        return listOfNotNull(name, m.what, shownAt(m.at, now, local::offset), m.by).joinToString(SEPARATOR)
     }
 
     // A lane in TalkBack's words, as the screen shows it with its marks in view [shown]: its name, unread, and how many
@@ -279,12 +271,13 @@ internal class TimelineWords(
             }
         val newest = shown.lastOrNull() ?: return none.distinct().joinToString(SEPARATOR)
         val n = shown.sumOf { it.count }
-        val words = context.resources.getQuantityString(R.plurals.timeline_lane_summary, n, name, n, newest.name, stamp(newest.at))
+        val plural = if (local.date(newest.at) == local.date(now)) R.plurals.timeline_lane_summary else R.plurals.timeline_lane_summary_day
+        val words = context.resources.getQuantityString(plural, n, name, n, newest.name, shownAt(newest.at, now, local::offset))
         return listOfNotNull(words, lane.status.takeIf { lane.brief != null }).joinToString(SEPARATOR)
     }
 
-    // How far [state]'s reads went, in words: all the axis reaches, 'Last 7 days'; less, 'Since 1842'; 'History not
-    // available' or 'Offline'.
+    // How far [state]'s reads went, in words: all the axis reaches, 'Last 7 days'; less, 'Since 1842' or, from an earlier
+    // day, 'Since 292310BDEC2026'; 'History not available' or 'Offline'.
     private fun lineWords(
         state: FeedState,
         line: TimelineLine,
@@ -306,25 +299,15 @@ internal class TimelineWords(
             },
         )
 
-    // [today]'s words for [time], 'Since 0914', [yesterday]'s, 'Since yesterday 2310', or [earlier]'s, 'Since Mon
-    // 0914', 'Since last Fri 1632'.
+    // [today]'s words for [time], 'Since 0914', or [other]'s from an earlier day, with its full DTG, 'Since 292310BDEC2026'.
     private fun since(
         time: Long,
         today: Int = R.string.timeline_since,
-        yesterday: Int = R.string.timeline_since_yesterday,
-        earlier: Int = R.string.timeline_since_day,
-    ): String {
-        val day = TimelineAxis.day(time, now, local)
-        return when (val word = day.word()) {
-            DayWord.NONE, DayWord.TODAY -> context.getString(today, clock(time))
-            DayWord.YESTERDAY -> context.getString(yesterday, clock(time))
-            else -> context.getString(earlier, weekday(day, word), clock(time))
-        }
-    }
+        other: Int = R.string.timeline_since_day,
+    ): String = context.getString(if (local.date(time) == local.date(now)) today else other, shownAt(time, now, local::offset))
 
     private companion object {
         const val MAX_GAPS = 4
-        const val NO_BREAK = ' '
         const val SEPARATOR = ", "
         val WEEKDAYS =
             listOf(

@@ -21,9 +21,14 @@ Every item is an ordinary CoT event that plain ATAK, WinTAK and iTAK draw correc
   One that is not known is `9999999.0`, as ATAK writes it;
 - ODMain's own fields go in one `<__odmain …/>` detail. A client that does not know it loses nothing it could draw;
 - the name is the user's, or the type's, with no stamp; `<remarks>` starts with the placing date-time group (DTG)
-  `DDHHMMMONYY` (local time, e.g. `181423OCT26`) on a line of its own, then the user's description, if any, on the
-  next line (`…/item/RemarksTest.kt`). A title that starts with `DDHHMMMONYY-` is read as that stamp and the name
-  after it;
+  `DDHHMMZMONYYYY`: the phone's local time, its zone letter and a 4-digit year, e.g. `181423COCT2026`, on a line of its
+  own, then the user's description, if any, on the next line (`…/item/RemarksTest.kt`). The letter is the phone's offset
+  from UTC at that moment: `Z` is 0, `A` to `I` are +1 to +9, `K` to `M` are +10 to +12 and `N` to `Y` are -1 to -12
+  (`B` in Finland in winter, `C` in summer). An offset with no letter (not whole hours, or past 12) gives the time in
+  UTC and `Z`. A receiver also reads the older `DDHHMMMONYY` (`181423OCT26`), which marks placed by earlier releases
+  keep, and another client's DTG with a zone letter (`291530ZOCT26`). A title that starts with any of these and `-` is
+  read as that stamp and the name after it. Releases before 1.6 read the new DTG line as the first line of the
+  description;
 - a new item carries ATAK's own author, set once when ODMain creates it and never by an edit, as ATAK's own tools do.
   A point gets `<link relation='p-p'/>` with `uid` this device's uid, `type` its device type (ATAK's `deviceType`),
   `parent_callsign` and `production_time`, which ATAK sends on as `<link>` and `<creator>`; a line, an area or a route
@@ -160,9 +165,14 @@ and their own stale hours.
 ## `<__odmain>`, kind `req` (request) and `ans` (answer)
 
 A request asks for something to be done about a mark; whoever does it answers. Both are implemented for the topic
-`fires`: Request fires and The answer (below). A device applies an answer only to a request it sent, and only as a
-legal next state: `snt` → `rcv` → `acc` or `rej`, `acc` → `don` (`rcv` may be skipped); a later answer in the same
-state `acc` updates its line.
+`fires`: Request fires and The answer (below). A device applies an answer only to a request it sent, and only as a legal
+next state: `snt` → `rcv` → `acc` or `rej`, `acc` → `don` (`rcv` may be skipped); a later answer in the same state `rcv`
+or `acc` updates its line, as when the request is given to another team (`Assigned 1J`). `acc` → `rcv` opens the request
+again, as after an abort or a cancel (`Aborted, open again`). It still lapses 120 minutes after its asking. After an
+`acc`, an `rcv` counts only if newer than the latest answer. While it is the latest, only newer answers count; after a
+new `acc`, answers made no later than the old `acc` are still dropped. A reopening `rcv` that arrives before the `acc`
+it follows is not seen as one: that `acc`, arriving late, is applied. An older ODMain drops a second `rcv`, and `rcv`
+after `acc`: the answering device refuses it as not a legal next state, and the asker's device keeps the line it had.
 
 `req` and `ans` carry ODMain's own topics only. They are unsigned: a request proves nothing about who asked, and an
 answer nothing about who answered. A family plugin's topics travel in that plugin's own CoT detail, never in
@@ -192,6 +202,19 @@ answer nothing about who answered. A family plugin's topics travel in that plugi
   sent to a feed. The name matches exactly first, else ignoring case, so `fires`, as Data Sync's Create dialog spells
   it, is found too; two feeds that differ only by case count as two, and Send is off. Without that feed among Data
   Sync's writable feeds the sheet says so, Send is off, and nothing is made.
+- **No server.** A request made while no TAK server is connected waits on the asker's map and goes to the fires feed
+  once one has been connected for 15 seconds, as a held answer does; with two servers connected, it waits for the one
+  that holds the feed. The 15 seconds count from when no server at all was last connected, so the feed's server coming
+  back while another stays up gets no wait. It stays held over an ATAK restart. The Request sheet says so under Send
+  while none is connected. While it waits, the asker's Sent row says Waiting to send, dated with the time it was asked,
+  and Cancel request on its card takes it back unsent. One that waits past its 120 minutes is never sent: its row says
+  Not sent from that minute, connected or not, and its card no longer offers Cancel request. One whose feed Data Sync
+  then does not list as writable is never sent either, and its row says Not sent. A fires plugin on the asking device
+  is handed it only once it went.
+- **Over a restart.** The asker's Sent rows stay over an ATAK restart for a day after the asking, each with its latest
+  answer and whether its carrier left the feed, and come back read. After a restart, a request this device sent is
+  still `mine` to a fires plugin that asks again. They are kept in the private file of held sends, which ODMain reads
+  back strictly: a line it cannot read is dropped and counted for the AUDIT log.
 - **What is asked about goes along.** When the mark or area is one ODMain placed on this device, ODMain sends it to
   the fires feed with the request, so every phone on the feed has it; someone else's item is never re-sent.
 - **The carrier is an event of its own,** never the mark: one item holds one `<__odmain>`, and a request must not
@@ -213,18 +236,42 @@ answer nothing about who answered. A family plugin's topics travel in that plugi
 
 ### The answer
 
-- **The carrier is an event of its own,** made by ODMain on the answering device from the plugin's FIRES_STATUS. Its
-  uid is `odmain-ans-<id>-<8 hex>`, the request's id and the first 8 hex of the SHA-256 of the answering device's uid,
-  so two answering devices never overwrite each other and one device's answers replace its own. Type `b-m-p-s-m`, at
-  the request's point; `how` `h-e`; `time` and `start` now; `stale` 24 hours later; `<archive/>`; the author link as
-  ATAK sets it; its name the plugin's label, `: `, the item's name and the state in words; its remarks the line. Its detail is
-  `<__odmain v="1" k="ans" id s l by/>`. Sent to the fires feed, `FIRES`, as the request was. ODMain hides the point on
-  its own map 24 hours after the copy's CoT time, and keeps the item.
+- **The carrier is an event of its own,** made by ODMain on the answering device from the plugin's FIRES_STATUS. Its uid
+  is `odmain-ans-<id>-<8 hex>`, the request's id and the first 8 hex of the SHA-256 of the answering device's uid, so
+  two answering devices never overwrite each other and one device's answers replace its own. Type `b-m-p-s-m`, at the
+  request's point; `how` `h-e`; `time` and `start` now; `stale` 24 hours later; `<archive/>`; the author link as ATAK
+  sets it; its name the plugin's label, `: `, the item's name and the plugin's line, cut to 64 characters: the item's
+  name first, to 8, then the end of the line; its remarks the line. Its detail is `<__odmain v="1" k="ans" id s l by/>`.
+  Sent to the fires feed, `FIRES`, as the request was. While no TAK server is connected, the answering device keeps it
+  on its map and sends it once one has been connected for 15 seconds; with two servers connected, it waits for the one
+  that holds the feed. One whose feed Data Sync then does not list as writable is dropped. It stays held over an ATAK
+  restart. A held answer is sent even when its 24 hours of stale time have passed, as long as the item under its uid
+  still carries the answer it made: another device's answer that took the uid, or a copy with another or a malformed
+  `__odmain`, is dropped. Any other copy under the uid passes, one with no `__odmain` at all too, and its CoT fields go
+  out as this device's: a known limit. A newer answer to the request replaces it. ODMain hides the point on its own map
+  24 hours after the copy's CoT time, and keeps the item.
 - **Receiving.** ODMain's detail handler stores a well-formed `ans` on its own item under `odmain.ans.` keys, never
   under the `obs` or `req` keys, with the `local.sent` note; a malformed one is dropped whole and counted. On the
   device that asked, it is applied to the request under the rule above and shown (`IN-ATAK.md`, Fires); elsewhere it
   is only kept. Like a request's, an answer's point gets no Inbox row, alert or label line of ODMain's, draws no label
   and takes no tap.
+
+### Carriers by uid
+
+ODMain knows these items by their uid as well as by their detail: my feeds' history names items by uid alone, and a
+phone may not read another plugin's detail. It shows none of them as a mark: no Inbox row, alert, label line or
+Timelines entry.
+
+| uid starts with | Item                                |
+| --------------- | ----------------------------------- |
+| `odmain-req-`   | a request's carrier (Request fires) |
+| `odmain-ans-`   | an answer's carrier (The answer)    |
+| `uavops.quo.`   | UAVOps's quota card                 |
+| `uavops.asg.`   | UAVOps's assignment card            |
+| `uavops.dec.`   | UAVOps's decline card               |
+
+A family plugin that adds an item kind to hide gives it a prefix of its own, added here; ODMain's marks never take
+one. The uid is the sender's word, as the detail is.
 
 ## TAK feed change notices (`t-x-m-c`), read only
 

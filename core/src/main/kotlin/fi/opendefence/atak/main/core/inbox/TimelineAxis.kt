@@ -1,5 +1,6 @@
 package fi.opendefence.atak.main.core.inbox
 
+import fi.opendefence.atak.main.core.item.civil
 import fi.opendefence.atak.main.core.item.splitStamp
 import java.util.Locale
 
@@ -35,12 +36,6 @@ data class Scale(
 }
 
 /**
- * How words name the day of a time: [NONE] today, unless [TODAY] is asked for; [YESTERDAY]; its [WEEKDAY] ('Mon') in the
- * week before; and [LAST_WEEKDAY] ('last Fri') a week back or more, which never reads as today.
- */
-enum class DayWord { NONE, TODAY, YESTERDAY, WEEKDAY, LAST_WEEKDAY }
-
-/**
  * A local day as the axis names it: [back] days before today, 0 today and 1 yesterday; its [weekday], 1 Monday to 7;
  * and its [date], the day of its month, 1 to 31.
  */
@@ -48,20 +43,7 @@ data class AxisDay(
     val back: Int,
     val weekday: Int,
     val date: Int = 1,
-) {
-    /** How words name a time on it ([DayWord]): today by its time alone, unless [today] asks for its name. */
-    fun word(today: Boolean = false): DayWord =
-        when {
-            back <= 0 -> if (today) DayWord.TODAY else DayWord.NONE
-            back == 1 -> DayWord.YESTERDAY
-            back < WEEK -> DayWord.WEEKDAY
-            else -> DayWord.LAST_WEEKDAY
-        }
-
-    private companion object {
-        const val WEEK = 7
-    }
-}
+)
 
 /**
  * Words of a day change on an axis, from [left]: the name of the axis's [day], its days counted from the oldest, 0;
@@ -239,12 +221,6 @@ class TimelineAxis(
         private const val QUARTER_DAY_MS = 6 * TimelineHours.HOUR_MS
         private const val WEEK_DAYS = 7
         private const val THURSDAY = 3 // 1970-01-01, the epoch's first day, from Monday 0
-        private const val EPOCH_FROM_MARCH = 719_468L // days from 0000-03-01 to 1970-01-01
-        private const val ERA_DAYS = 146_097L // 400 years
-        private const val CENTURY = 36_524L
-        private const val FOUR_YEARS = 1_460L
-        private const val YEAR_DAYS = 365L
-        private const val MONTHS_DAYS = 153L // March to July, a run of 31, 30, 31, 30, 31 days
 
         /** The ticks an axis takes, the finest first: half hours, hours, every 2, 3 or 6 hours, and days. */
         val STEPS: List<Long> = listOf(HALF_HOUR_MS) + listOf(1L, 2L, 3L, 6L, 24L).map { it * TimelineHours.HOUR_MS }
@@ -253,9 +229,9 @@ class TimelineAxis(
         private val HOURS = STEPS.filter { it >= TimelineHours.HOUR_MS }
 
         /**
-         * [name] as a mark shows it: without a leading date-time group, `DDHHMMMONYY` then `-` or a space, in any case,
-         * since the axis shows the time ([splitStamp]); cut to [max] with an ellipsis. A name that is only a stamp stays
-         * whole. The card keeps it all.
+         * [name] as a mark shows it: without a leading date-time group, `DDHHMMZMONYYYY`, the older `DDHHMMMONYY` or
+         * another client's, then `-` or a space, in any case, since the axis shows the time ([splitStamp]); cut to [max]
+         * with an ellipsis. A name that is only a stamp stays whole. The card keeps it all.
          */
         fun short(
             name: String,
@@ -294,15 +270,6 @@ class TimelineAxis(
             return (span / factor.toDouble()).toLong().coerceIn(MIN_SPAN_MS, max)
         }
 
-        /**
-         * How words name the days of a span from [from] to [to]: its start's as [AxisDay.word] does; its end's not on the
-         * same day, else its own, today's too, so a span that ends today never reads as one within the day it began.
-         */
-        fun spanWords(
-            from: AxisDay,
-            to: AxisDay,
-        ): Pair<DayWord, DayWord> = from.word() to if (to.back == from.back) DayWord.NONE else to.word(today = true)
-
         /** The local day of [time] as an axis ending at [now] names it ([AxisDay]), by the [clock] at each. */
         fun day(
             time: Long,
@@ -315,14 +282,8 @@ class TimelineAxis(
 
         /** The day of its month, 1 to 31, of the [epochDay], days since 1970-01-01, on the Gregorian calendar. */
         fun dayOfMonth(epochDay: Long): Int {
-            // Days since 0000-03-01, in 400-year eras, so a leap day ends its year.
-            val z = epochDay + EPOCH_FROM_MARCH
-            val era = (if (z >= 0) z else z - ERA_DAYS + 1) / ERA_DAYS
-            val inEra = z - era * ERA_DAYS
-            val year = (inEra - inEra / FOUR_YEARS + inEra / CENTURY - inEra / (ERA_DAYS - 1)) / YEAR_DAYS
-            val inYear = inEra - (YEAR_DAYS * year + year / 4 - year / 100)
-            val month = (5 * inYear + 2) / MONTHS_DAYS
-            return (inYear - (MONTHS_DAYS * month + 2) / 5 + 1).toInt()
+            val date = civil(epochDay)
+            return (date - Math.floorDiv(date, 100L) * 100).toInt() // a year before 0 is negative: the day still counts up
         }
 
         /** Pixels an hour that show [span] across [room] pixels. */
@@ -908,17 +869,19 @@ object TimelineLanes {
     /**
      * [timeline]'s marks of the [window] before [now], oldest first, as [TimelineHours.of] makes its entries: an item's
      * changes in an hour with nothing else of it between are one, and an hour's files' changes are one, at their newest.
+     * A [carrier]'s changes are left out: a fire request's or an answer's point, or a card a family plugin hides.
      */
     fun feed(
         timeline: FeedTimeline,
         clock: LocalClock,
         now: Long,
         window: Long = TimelineHours.WINDOW_MS,
+        carrier: (String) -> Boolean = { false },
     ): List<FeedMark> =
         TimelineHours
             .of(timeline, clock, now, window)
             .flatMap { hour ->
-                hour.entries.map { FeedMark(it.row.serverTime, it) } +
+                hour.entries.filterNot { carrier(it.row.change.uid) }.map { FeedMark(it.row.serverTime, it) } +
                     listOfNotNull(hour.files.firstOrNull()?.let { FeedMark(it, null, hour.files.size) })
             }.sortedBy { it.at }
 

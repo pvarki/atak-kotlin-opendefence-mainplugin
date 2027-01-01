@@ -4,6 +4,9 @@ import android.app.Dialog
 import android.content.Context
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.Toast
+import com.atakmap.android.maps.MapView
+import fi.opendefence.atak.main.R
 import fi.opendefence.atak.main.core.orbat.Orbat
 import fi.opendefence.atak.main.core.orbat.OrbatUnit
 
@@ -62,3 +65,7 @@ internal class UnitPicker(
         const val WIDTH_DP = 380
     }
 }
+
+/** Says on screen that no units are published for this server yet: the built-in ORBAT is an example, and no picker opens. */
+internal fun sayNoUnits(context: Context) =
+    Toast.makeText(MapView.getMapView().context, context.getString(R.string.no_units_published), Toast.LENGTH_LONG).show()

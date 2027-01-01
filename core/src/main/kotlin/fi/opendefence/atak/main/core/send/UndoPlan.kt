@@ -28,7 +28,7 @@ sealed interface UndoPlan {
         val feed: Feed,
     ) : UndoPlan
 
-    /** Never left this phone: it goes at once. */
+    /** Never left this phone, or held here before its first send: it goes at once. */
     data object TakeOff : UndoPlan
 
     /** In [feed], which Data Sync no longer lists as writable: its owner keeps it, and nothing is removed. */
@@ -43,18 +43,17 @@ sealed interface UndoPlan {
 
     /**
      * One confirmation first: the [feeds] (names, once each) that lose the marks and ask once more, the [roles] and the
-     * count of [phones] that get a delete, and whether a send Data Sync still holds is [queued] and may reach its feed anyway.
+     * count of [phones] that get a delete.
      */
     data class Confirm(
         val feeds: List<String>,
         val roles: List<String>,
         val phones: Int,
-        val queued: Boolean,
     ) : UndoPlan
 
     companion object {
         /**
-         * What Undo does with [marks], with Data Sync's [writable] feeds read now, never cached, and whether Data Sync
+         * What Undo does with [marks], with the [writable] feeds read now ([MyMark.access]), and whether Data Sync
          * [dataSyncAsks] before it removes. One mark alone may move back instead of going; a set never does.
          */
         fun of(
@@ -82,7 +81,7 @@ sealed interface UndoPlan {
             writable: Set<Feed>,
         ): UndoPlan? {
             val to = mark.previous ?: return null
-            if (mark.state == SendState.Local || mark.state is SendState.Changed) return MoveBack(to)
+            if (mark.state == SendState.Local || mark.heldFirst || mark.state is SendState.Changed) return MoveBack(to)
             val feed = mark.feed ?: return null
             if (!mark.canUpdate) return null
             return if (mark.access(writable) == Access.LOCKED) Locked(feed) else MoveBackInFeed(to, feed)
@@ -93,14 +92,14 @@ sealed interface UndoPlan {
             writable: Set<Feed>,
             dataSyncAsks: Boolean,
         ): UndoPlan {
-            val sent = marks.filter { it.feed != null }
+            val sent = marks.filter { it.sentFeed != null }
             val phones = marks.flatMap { it.roles?.uids.orEmpty() }.distinct()
             if (sent.isEmpty() && phones.isEmpty()) return TakeOff
             sent.firstOrNull { it.access(writable) == Access.LOCKED }?.feed?.let { return Locked(it) }
             val feeds = sent.mapNotNull { it.feed?.name }.distinct()
             if (feeds.isNotEmpty() && !dataSyncAsks) return NeverRemoves(feeds)
             val roles = marks.flatMap { it.roles?.roles.orEmpty() }.distinct()
-            return Confirm(feeds, roles, phones.size, sent.any { it.state is SendState.Queued })
+            return Confirm(feeds, roles, phones.size)
         }
     }
 }

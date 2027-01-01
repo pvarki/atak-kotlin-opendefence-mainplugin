@@ -77,8 +77,11 @@ object FireRequest {
         return FireItem(kind, Identity.fromCotType(type, sidc))
     }
 
+    /** What every request carrier's CoT uid starts with. */
+    const val UID_PREFIX = "odmain-req-"
+
     /** The CoT uid of the request [id]. */
-    fun uid(id: String) = "odmain-req-$id"
+    fun uid(id: String) = "$UID_PREFIX$id"
 
     /**
      * The request's name on a map, the plugin's [label], `: ` and [markName] without its placing stamp, cut with an

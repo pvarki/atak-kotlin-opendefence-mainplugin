@@ -67,6 +67,14 @@ class MyMarkTest {
     }
 
     @Test
+    fun `a mark held for its first send is open, whatever Data Sync lists`() {
+        assertEquals(Access.OPEN, mark(SendState.Queued(obs)).access(emptySet()))
+        assertEquals(Access.OPEN, mark(SendState.Queued(obs)).access(setOf(recon)))
+        assertEquals(Access.LOCKED, mark(SendState.Queued(obs, Held.UPDATE)).access(emptySet()), "a held update keeps the lock")
+        assertEquals(Access.LOCKED, mark(SendState.Queued(obs, Held.AGAIN)).access(emptySet()), "one Data Sync was handed keeps it")
+    }
+
+    @Test
     fun `the label stays until TAK confirms it, not merely until it was sent`() {
         val labelled = every.filter { mark(it).labelled }
         assertEquals(
@@ -84,11 +92,50 @@ class MyMarkTest {
     }
 
     @Test
+    fun `an update in a feed is no NOT SENT, a first send is`() {
+        val inObs = LabelStatus.InFeed("OBS")
+        val cases =
+            listOf(
+                Triple(SendState.Sending(obs, 0), false, LabelStatus.NotSent),
+                Triple(SendState.Sending(obs, 0, update = true), true, inObs),
+                Triple(SendState.Queued(obs, Held.UPDATE), true, inObs),
+                Triple(SendState.NotConfirmed(obs), false, LabelStatus.NotSent),
+                Triple(SendState.NotConfirmed(obs, true), true, inObs),
+                Triple(SendState.Changed(obs), true, inObs),
+                Triple(SendState.InFeed(obs, 0), true, inObs),
+                Triple(SendState.Local, false, LabelStatus.NotSent),
+            )
+        for ((state, hasIt, status) in cases) {
+            val mark = mark(state)
+            assertEquals(hasIt, mark.feedHasIt, "$state")
+            assertEquals(!hasIt, mark.notSent, "$state")
+            assertEquals(status, mark.labelStatus, "$state")
+        }
+        assertTrue(mark(SendState.Removing(obs, 0)).feedHasIt)
+        assertFalse(mark(SendState.Queued(obs)).feedHasIt)
+        assertTrue(mark(SendState.Queued(obs)).notSent)
+    }
+
+    @Test
+    fun `only a first send held is only here`() {
+        assertTrue(mark(SendState.Queued(obs)).heldFirst)
+        listOf(
+            SendState.Queued(obs, Held.UPDATE),
+            SendState.Queued(obs, Held.AGAIN),
+            SendState.Local,
+            SendState.InFeed(obs, 0),
+            SendState.NotConfirmed(obs),
+        ).forEach {
+            assertFalse(mark(it).heldFirst, "$it")
+        }
+    }
+
+    @Test
     fun `its label names the roles it went to, NOT SENT until confirmed, then its feed or provider`() {
         val notSent = LabelStatus.NotSent
         val inObs = LabelStatus.InFeed("OBS")
         assertEquals(
-            listOf(notSent, notSent, notSent, inObs, notSent, notSent, inObs, notSent, LabelStatus.Handed("fi.example.fires")),
+            listOf(notSent, notSent, notSent, inObs, notSent, inObs, inObs, notSent, LabelStatus.Handed("fi.example.fires")),
             every.map { mark(it).labelStatus },
         )
         val two = RoleSend(listOf("HQ", "Medic"), setOf("ANDROID-1"), 5)

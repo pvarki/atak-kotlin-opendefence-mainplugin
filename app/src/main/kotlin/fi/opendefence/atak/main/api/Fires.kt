@@ -1,5 +1,6 @@
 package fi.opendefence.atak.main.api
 
+import android.os.SystemClock
 import com.atakmap.android.cot.CotMapComponent
 import com.atakmap.android.maps.MapView
 import com.atakmap.android.maps.PointMapItem
@@ -7,6 +8,7 @@ import com.atakmap.coremap.cot.event.CotDetail
 import com.atakmap.coremap.cot.event.CotEvent
 import com.atakmap.coremap.cot.event.CotPoint
 import com.atakmap.coremap.maps.time.CoordinatedTime
+import fi.opendefence.atak.main.config.Settings
 import fi.opendefence.atak.main.core.PluginLog
 import fi.opendefence.atak.main.core.handoff.FiresApi
 import fi.opendefence.atak.main.core.handoff.FiresDelivery
@@ -24,16 +26,25 @@ import fi.opendefence.atak.main.core.handoff.Verdict
 import fi.opendefence.atak.main.core.handoff.Withdraw
 import fi.opendefence.atak.main.core.inbox.Display
 import fi.opendefence.atak.main.core.item.Answer
+import fi.opendefence.atak.main.core.item.MetaKeys
 import fi.opendefence.atak.main.core.item.NetText
 import fi.opendefence.atak.main.core.item.OdmainDetail
 import fi.opendefence.atak.main.core.item.Request
 import fi.opendefence.atak.main.core.item.isUid
 import fi.opendefence.atak.main.core.item.titleOf
+import fi.opendefence.atak.main.core.send.CarrierChecks
+import fi.opendefence.atak.main.core.send.Feed
+import fi.opendefence.atak.main.core.send.FeedChange
+import fi.opendefence.atak.main.core.send.FeedTags
 import fi.opendefence.atak.main.core.send.FireAnswer
 import fi.opendefence.atak.main.core.send.FireItem
 import fi.opendefence.atak.main.core.send.FireRequest
+import fi.opendefence.atak.main.core.send.HeldAnswers
+import fi.opendefence.atak.main.core.send.HeldText
 import fi.opendefence.atak.main.core.send.Latest
+import fi.opendefence.atak.main.core.send.Link
 import fi.opendefence.atak.main.core.send.OwnRequests
+import fi.opendefence.atak.main.core.send.Phase
 import fi.opendefence.atak.main.marker.MarkerEngine
 import fi.opendefence.atak.main.send.DataSyncFeeds
 import fi.opendefence.atak.main.send.FireRequests
@@ -42,11 +53,12 @@ import fi.opendefence.atak.main.send.FireRequests
  * ODMain's end of the fires API (`contract/IN-ATAK.md`, Fires): the plugins that take fire requests, what each shows in the
  * Request sheet, the requests they are told of and how they say each is going. Registers the offers, asks a plugin for its
  * form, sends the live plugin a request names every request that reaches this device, and turns a plugin's status into
- * the answer on the fires feed, shown at once to the asker when this device asked, and tells the plugin a request this
- * device asked was asked of the answer it holds (`FIRES_ANSWER`). A plugin's choices, its line and its
- * words go nowhere but into the sheet and the answer. Counts only at AUDIT: never a token, an id, a uid, a name, a line, a
- * value or a position. On the map's thread, but for [requestArrived] and [answerArrived], which the CoT detail handler
- * calls off it. After [stop] nothing posted runs, and nothing more is posted.
+ * the answer on the fires feed (held on this map while no TAK server is connected), shown at once to the asker
+ * when this device asked, and tells the plugin a request this device asked was asked of the answer it holds
+ * (`FIRES_ANSWER`). A plugin's choices, its line and its words go nowhere but into the sheet and the answer. Counts
+ * only at AUDIT: never a token, an id, a uid, a name, a line, a value or a position. On the map's thread, but for
+ * [requestArrived] and [answerArrived], which the CoT detail handler calls off it. After [stop] nothing posted runs,
+ * and nothing more is posted.
  */
 internal class Fires(
     private val registry: FiresRegistry,
@@ -54,6 +66,7 @@ internal class Fires(
     private val own: OwnRequests,
     private val engine: MarkerEngine,
     private val refusals: Refusals,
+    private val settings: Settings,
     private val log: PluginLog,
     /** Whether ODMain speaks Finnish: a plugin's label is shown in ODMain's language. */
     private val finnish: () -> Boolean = { false },
@@ -78,11 +91,42 @@ internal class Fires(
     private val facts = LinkedHashMap<String, Facts>()
     private val waits = FormWaits(registry)
     private var answered = 0
+    private var unconfirmedRequests = 0
+    private var unconfirmedAnswers = 0
+
+    // The answer carriers handed to Data Sync, checked as the requests' are. ODMain has no screen for an HQ's answer: a
+    // lost one is counted in the log and tells its feed to [FeedReach].
+    private val answerChecks = CarrierChecks()
 
     // The work posted to the map's thread that has not run yet: [stop] takes it off the queue. [stopped] is set and read
     // under its lock, so nothing is added once stop took the list.
     private val pending = HashSet<Runnable>()
     private var stopped = false
+
+    // The answers made while no TAK server was connected: Data Sync drops a send then, and ATAK asks the user to set up
+    // a server (ATAK-NOTES.md). They go once one has been connected for `Settle.MS` ([flush]), as do the requests of
+    // [own] that wait; both are kept over a restart ([HeldText]), and so are the requests of [own] that went, with their
+    // latest answer, for the asker's Sent rows.
+    private val held: HeldAnswers
+    private var saved: String? = null // the text last written, so a change alone is written
+
+    init {
+        val parsed = HeldText.parse(settings.heldSends(), System.currentTimeMillis())
+        held = parsed.value.answers
+        var skipped = parsed.skipped
+        var known = 0 // held already, as after a restart of the plugin in this ATAK: no fault of the file
+        parsed.value.requests.forEach {
+            when {
+                own.has(it.request.id) -> known++
+                !own.restore(it) -> skipped++
+            }
+        }
+        saved = HeldText.format(held, own.kept)
+        // Lines the file should never hold are AUDIT; those too old, or held already, are routine.
+        if (skipped > 0) log.audit("held sends at start: $skipped malformed or surplus lines")
+        val old = parsed.value.tooOld
+        if (old + known > 0) log.info("held sends at start: $old too old, $known held already")
+    }
 
     /**
      * Takes a plugin's FIRES_OFFER; a plugin that is new here, or offers with a new key, is sent every request held that
@@ -174,6 +218,8 @@ internal class Fires(
         facts: Facts,
     ) {
         if (request.topic.token != FireRequest.TOPIC) return
+        // A request of mine still waiting for a TAK server reaches the plugins from [flush], not from its echo here.
+        if (own[request.id]?.phase is Phase.Waiting) return
         val now = System.currentTimeMillis()
         val asked = request.asked?.times(MS_PER_S) ?: now
         val mine = own.has(request.id)
@@ -202,9 +248,15 @@ internal class Fires(
         at: Long,
         uid: String?,
     ) = onMap {
-        if (own.apply(answer, at)) {
+        // An answer from another device proves the request reached the feed; this device's own proves nothing.
+        val mine = MapView.getDeviceUid()?.let { FireAnswer.uid(answer.requestId, it) }
+        val reached = uid != null && uid != mine && own.checks.reached(FireRequest.uid(answer.requestId))
+        if (own.apply(answer, at, System.currentTimeMillis())) {
+            save()
             onOwn?.invoke(null, answer.requestId)
             tell(answer.requestId)
+        } else if (reached) {
+            onOwn?.invoke(null, null)
         }
         uid?.let { engine.find(it) }?.let(::quiet)
     }
@@ -212,6 +264,62 @@ internal class Fires(
     /** This device made the request [id]: a new row of the Inbox's Sent. */
     fun asked(id: String) {
         onOwn?.invoke(id, null)
+    }
+
+    /**
+     * The request [request] this device just made, on its map, goes to the fires feed [feed] and to the plugin it names,
+     * once a TAK server is connected: Data Sync drops a send made with none. Until then it is held, and its row says so
+     * ([flush]).
+     */
+    fun send(
+        request: Request,
+        feed: Feed,
+    ) {
+        if (DataSyncFeeds.live(feed)) {
+            handed(feed, listOf(FireRequest.uid(request.id)))
+            deliver(request, factsOf(request))
+            save()
+        } else if (own.hold(request.id, feed)) {
+            save()
+            log.info("held a request until a TAK server is connected")
+        }
+    }
+
+    /**
+     * Takes back the request [id] that waits for a TAK server: its carrier leaves the map, and nothing is sent. False
+     * when it is not held, as one that already went.
+     */
+    fun cancel(id: String): Boolean {
+        if (!own.cancel(id)) return false
+        engine.find(FireRequest.uid(id))?.removeFromGroup()
+        save()
+        onOwn?.invoke(null, null)
+        log.info("took back a request held for a TAK server")
+        return true
+    }
+
+    /** Whether the request [id] waits for a TAK server and may still go: one past its 120 minutes never does. */
+    fun waiting(id: String): Boolean = own[id]?.waits(System.currentTimeMillis()) == true
+
+    /** Whether the feed did not confirm the request [id] this device made: its Sent row says so, and its card offers Try again. */
+    fun unconfirmed(id: String): Boolean = own.unconfirmed(id, System.currentTimeMillis()) != null
+
+    /**
+     * Try again on the request [id] the feed did not confirm: its carrier goes to the feed it was handed to, and is checked
+     * anew. Only the carrier: the plugin is told nothing, as it holds the request already, and the mark has its own Try
+     * again. False, sending nothing, when the request is not flagged, its carrier left the map, or Data Sync no longer lists
+     * its feed as writable or no TAK server that holds it is connected.
+     */
+    fun retry(id: String): Boolean {
+        if (synchronized(pending) { stopped }) return false
+        val feed = own.unconfirmed(id, System.currentTimeMillis()) ?: return false
+        val uid = FireRequest.uid(id)
+        if (engine.find(uid) == null || feed !in DataSyncFeeds.writable() || !DataSyncFeeds.live(feed)) return false
+        val sent = DataSyncFeeds.send(feed, listOf(uid))
+        if (sent) own.checks.reached(uid) else own.checks.handed(listOf(uid), feed, SystemClock.elapsedRealtime())
+        onOwn?.invoke(null, null)
+        log.info("sent a request again on Try again")
+        return true
     }
 
     // Sends [held] to [offer]'s plugin, with what ODMain knows of it.
@@ -297,14 +405,16 @@ internal class Fires(
         val name = engine.find(held.request.target)?.title ?: own[status.id]?.name.orEmpty()
         if (!send(answer, name, lat, lon, item?.point?.altitude ?: Double.NaN, now)) return false
         // The asker sees it at once, with the time the answer carries, so the same answer coming back from the feed is no news.
-        if (own.apply(answer, now.milliseconds)) {
+        if (own.apply(answer, now.milliseconds, System.currentTimeMillis())) {
+            save()
             onOwn?.invoke(null, status.id)
             tell(status.id)
         }
         return true
     }
 
-    // The answer as an event of its own: on this map, so Data Sync can read it, then to the feed.
+    // The answer as an event of its own: on this map, so Data Sync can read it, then to the feed, at once while a TAK
+    // server is connected, else once one is.
     private fun send(
         answer: Answer,
         name: String,
@@ -321,7 +431,7 @@ internal class Fires(
         val uid = FireAnswer.uid(answer.requestId, MapView.getDeviceUid())
         val detail =
             CotDetail("detail").apply {
-                addChild(CotDetail("contact").apply { setAttribute("callsign", FireAnswer.title(answer.by, name, answer.state)) })
+                addChild(CotDetail("contact").apply { setAttribute("callsign", FireAnswer.title(answer.by, name, answer.line)) })
                 addChild(CotDetail(OdmainDetail.NAME).apply { OdmainDetail.encode(answer).forEach { (k, v) -> setAttribute(k, v) } })
                 addChild(CotDetail("archive")) // ATAK keeps archived items across restarts
                 addChild(engine.author(now))
@@ -346,10 +456,138 @@ internal class Fires(
             return false
         }
         quiet(made)
-        DataSyncFeeds.send(feed, listOf(uid))
+        // The debug builds' test feeds go over the mesh, with no TAK server.
+        if (DataSyncFeeds.live(feed)) {
+            held.sent(uid) // the newest goes now, and an older one held no more
+            save()
+            if (!DataSyncFeeds.send(feed, listOf(uid))) answerChecks.handed(listOf(uid), feed, SystemClock.elapsedRealtime())
+        } else {
+            hold(uid, feed, answer)
+        }
         answered++
         log.audit("answered fire requests: $answered this run")
         return true
+    }
+
+    // Holds the answer [uid], made as [answer], for [feed] until a TAK server is connected ([flush]).
+    private fun hold(
+        uid: String,
+        feed: Feed,
+        answer: Answer,
+    ) {
+        repeat(held.hold(uid, feed, answer)) { refusals.note("held answers over the limit") }
+        save()
+        log.info("held an answer until a TAK server is connected")
+    }
+
+    // Hands the request carriers [uids] to Data Sync for [feed] and checks that a feed notice confirms them. The debug
+    // builds' test feeds take them over the mesh, and no notice ever confirms those.
+    private fun handed(
+        feed: Feed,
+        uids: List<String>,
+    ) {
+        if (!DataSyncFeeds.send(feed, uids)) own.checks.handed(uids, feed, SystemClock.elapsedRealtime())
+    }
+
+    /**
+     * Each second of the TAK [link], null while no server is connected: the requests no feed notice confirmed in time are
+     * flagged on their Sent rows, and their feed is told to [unconfirmed] under the rule marks use. The log counts them, and
+     * the answers no notice confirmed.
+     */
+    fun tick(
+        link: Link?,
+        unconfirmed: (Feed) -> Unit,
+    ) {
+        if (synchronized(pending) { stopped }) return
+        val lost = answerChecks.tick(link, unconfirmed)
+        if (lost.isNotEmpty()) {
+            unconfirmedAnswers += lost.size
+            log.info("answers no feed notice confirmed: $unconfirmedAnswers this run")
+        }
+        val failed = own.checks.tick(link, unconfirmed)
+        if (failed.isEmpty()) return
+        unconfirmedRequests += failed.size
+        log.info("requests no feed notice confirmed: $unconfirmedRequests this run")
+        onOwn?.invoke(null, null)
+    }
+
+    /** TAK's change [change] from the server [server]: a carrier of this device it confirms, a request's or an answer's, clears its flag. */
+    fun noticed(
+        change: FeedChange,
+        server: String,
+    ) {
+        if (synchronized(pending) { stopped }) return
+        val me = MapView.getDeviceUid()
+        answerChecks.noticed(change, server, me)
+        if (own.checks.noticed(change, server, me)) onOwn?.invoke(null, null)
+    }
+
+    /** Notes the requests whose carrier left its feed ([OwnRequests.leftFeed]), and keeps them so over a restart. */
+    fun leftFeed(tags: FeedTags) {
+        val feed = requests?.feed()?.name ?: return
+        if (!own.leftFeed(tags, feed)) return
+        save()
+        onOwn?.invoke(null, null)
+    }
+
+    // Keeps what is held, and the requests that went, over a restart, off the map's thread, when it changed.
+    private fun save() {
+        val text = HeldText.format(held, own.kept)
+        if (text == saved) return
+        saved = text
+        settings.setHeldSends(text)
+    }
+
+    /**
+     * Sends the answers and the requests held while no TAK server was connected, one send per feed ([flushAnswers],
+     * [flushRequests]). On the map's thread, once a server has been connected for `Settle.MS` (MainPlugin).
+     */
+    fun flush() {
+        if (synchronized(pending) { stopped }) return
+        flushAnswers()
+        flushRequests()
+    }
+
+    // The answers held go, one send per feed, each if Data Sync still lists its feed and the item on this map still carries
+    // the answer made here (Data Sync sends whatever the map holds under the uid): the rest are dropped and counted. An
+    // answer whose feed has no server connected stays held.
+    private fun flushAnswers() {
+        if (held.isEmpty) return
+        val taken =
+            held.take(DataSyncFeeds.writable(), { feed -> DataSyncFeeds.live(feed) }) { uid ->
+                engine.find(uid)?.let { item -> OdmainDetail.decodeAnswer(MetaKeys.answer { item.getMetaString(it, null) }) }
+            }
+        repeat(taken.dropped) { refusals.note("held answers with no feed, or no item of their own") }
+        taken.byFeed.forEach { (feed, uids) ->
+            if (!DataSyncFeeds.send(feed, uids)) answerChecks.handed(uids, feed, SystemClock.elapsedRealtime())
+        }
+        if (taken.due > 0) log.info("sent ${taken.due} answers held while no TAK server was connected")
+        save()
+    }
+
+    // The requests held go, one send per feed, and then to the plugin each names; one whose feed is not writable now, or
+    // that waited past its lapse, is never sent, and one whose carrier left the map is taken back. One whose feed has no
+    // server connected waits on.
+    private fun flushRequests() {
+        val before = own.waiting.size
+        if (before == 0) return
+        val live = { feed: Feed -> DataSyncFeeds.live(feed) }
+        val went = own.take(DataSyncFeeds.writable(), live, { engine.find(FireRequest.uid(it)) != null }, System.currentTimeMillis())
+        if (own.waiting.size == before) return // each waits on for a server of its feed
+        for ((feed, requests) in went) {
+            handed(feed, requests.map { FireRequest.uid(it.request.id) })
+            requests.forEach { deliver(it.request, factsOf(it.request)) }
+        }
+        save()
+        onOwn?.invoke(null, null)
+        val count = went.values.sumOf { it.size }
+        if (count > 0) log.info("sent $count requests held while no TAK server was connected")
+    }
+
+    // What a request of this device's own says of its asker, as its carrier on the map holds it.
+    private fun factsOf(request: Request): Facts {
+        val point = (engine.find(FireRequest.uid(request.id)) as? PointMapItem)?.point
+        return Facts(MapView.getMapView()?.deviceCallsign, MapView.getDeviceUid(), request.unit, point?.latitude, point?.longitude)
     }
 
     private fun remember(
@@ -390,7 +628,8 @@ internal class Fires(
 
     /**
      * Ends the fires API: the requests and answers posted to the map's thread and the form expiries still waiting are
-     * taken off its queue and never run, and nothing more is posted. A request that was held stays held.
+     * taken off its queue and never run, and nothing more is posted. A request that was held stays held. Answers and
+     * requests waiting for a TAK server are kept ([HeldText]) and go after the next start.
      */
     fun stop() {
         val waiting =

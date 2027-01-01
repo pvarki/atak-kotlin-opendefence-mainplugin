@@ -19,11 +19,13 @@ import fi.opendefence.atak.main.marker.MarkerEngine
 /**
  * ODMain's thumb bar: ODMain's tools within a thumb's reach, as a modern app's bottom bar rather than in ATAK's toolbar
  * style, each an icon over its name. It is on the map at all times, except while draw mode, the pen, the firing-area
- * editor or a sheet has the screen ([busy]). Each button does what its toolbar button does, and the one whose tool is
- * open on the map shows in the accent colour. The Inbox is alone on the top row, on a see-through tile and a little
- * smaller ([INBOX]); the bottom row starts with the family plugins' buttons ([providers]), then ODMain's own. Where the
- * bar cannot sit flush, the Inbox joins the bottom row's left end, at its size. The dock places it; it reads nothing
- * and sends nothing.
+ * editor or a sheet has the screen ([busy]), or while an ATAK pane under the map leaves no room beside its handle for
+ * the Inbox and Markers. Each button does what its toolbar button does, and the one whose tool is open on the map shows
+ * in the accent colour. The Inbox is alone on the top row, on a see-through tile and a little smaller ([INBOX]); the
+ * bottom row starts with the family plugins' buttons ([providers]), then ODMain's own. Where the bar cannot sit flush,
+ * the Inbox joins the bottom row's left end, at its size. Upright, while an ATAK pane sits under the map or its handle
+ * shows, the bar is one row beside the handle, and leaves out the family plugins' buttons that do not fit there, the
+ * last first. The dock places it; it reads nothing and sends nothing.
  */
 internal class ThumbBar(
     context: Context,
@@ -91,6 +93,9 @@ internal class ThumbBar(
     private var started = false
     private var shownAt = 0L
 
+    // No bar: an ATAK pane under the map leaves no room beside its handle for two buttons.
+    private var hidden = false
+
     // The Inbox as it measures in its [tile], the tile [height] px tall, and at the bottom row's size, in its [row].
     private class InboxSizes(
         val tile: BarGroup,
@@ -119,11 +124,13 @@ internal class ThumbBar(
      * Whether the bar, with the family plugins' buttons [names], would sit flush beside ATAK's widgets in the map's
      * bottom-right corner upright, in two rows or in one: the narrower way, so it does on its side too. Measured as the
      * dock lays it out, with nothing else in its way; true before the bar is on the map, where the count alone holds.
+     * The compact row beside a pane's handle never refuses a button: it leaves it off while the pane is there.
      */
     fun fits(names: List<String>): Boolean {
         val sizes = sizes ?: return true
         val probe = names.map { engine.look.barButton(it, null, Look.BAR_ROW) {}.view }
-        val parts = parts((listOf(probe) + own.map { group -> group.buttons.map { it.parts.view } }).filter { it.isNotEmpty() }, sizes)
+        val groups = (listOf(probe) + own.map { group -> group.buttons.map { it.parts.view } }).filter { it.isNotEmpty() }
+        val parts = parts(groups, sizes, names.size)
         val upright = (row.resources.configuration.smallestScreenWidthDp * engine.look.density).toInt()
         return BarLayout.place(upright, parts, 0, selfBoxInCorner(), density = engine.look.density).bottom == 0
     }
@@ -131,7 +138,7 @@ internal class ThumbBar(
     /** Shows the bar, or hides it while something has the screen: told whenever that may have changed. */
     fun refresh() {
         if (!started) return
-        val shown = !busy()
+        val shown = !busy() && !hidden
         if (shown && box.visibility != View.VISIBLE) shownAt = SystemClock.uptimeMillis()
         box.visibility = if (shown) View.VISIBLE else View.GONE
         tint()
@@ -176,31 +183,44 @@ internal class ThumbBar(
 
     // The bar's parts in px as they measure now, for BarLayout: the bottom row's buttons as wide as they need, and the
     // narrowest each gets with its name at its full size.
-    private fun parts(): BarParts? = sizes?.let { parts(groups.map { group -> group.buttons.map { it.parts.view } }, it) }
+    private fun parts(): BarParts? = sizes?.let { parts(groups.map { group -> group.buttons.map { it.parts.view } }, it, providers.size) }
 
-    // The parts of a bar whose bottom row holds the [groups] of button views, left to right.
+    // The parts of a bar whose bottom row holds the [groups] of button views, left to right, the first [family] buttons
+    // the family plugins'.
     private fun parts(
         groups: List<List<View>>,
         sizes: InboxSizes,
+        family: Int,
     ): BarParts {
         groups.flatten().forEach { it.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED) }
         val shown = groups.map { views -> BarGroup(views.map { it.measuredWidth }, views.map { it.minimumWidth }) }
         val height = groups.flatten().maxOfOrNull { it.measuredHeight } ?: 0
-        return BarParts(sizes.tile, sizes.row, shown, height + row.paddingTop + row.paddingBottom, sizes.height)
+        return BarParts(sizes.tile, sizes.row, shown, height + row.paddingTop + row.paddingBottom, sizes.height, family = family)
     }
 
     // Lays the bar out where BarLayout [place]d its parts, then shows which button is open.
     private fun placed(place: BarPlace) {
-        rows(place.oneRow, place.column, place.rise)
-        if (row.layoutParams?.width != place.width) {
-            row.layoutParams = LinearLayout.LayoutParams(place.width, ViewGroup.LayoutParams.WRAP_CONTENT)
+        // The family plugins' buttons the compact row leaves out, the last first, are off the bar while an ATAK pane is
+        // under the map, and back when it goes.
+        val out = providers.takeLast(place.dropped)
+        providers.forEach {
+            val view = it.parts.view
+            val want = if (it in out) View.GONE else View.VISIBLE
+            if (view.visibility != want) view.visibility = want
         }
-        val laid = listOfNotNull(inbox?.takeIf { place.oneRow }) + groups.flatMap { it.buttons }
-        laid.zip(place.widths).forEach { (button, width) ->
-            val view = button.parts.view
-            if (view.layoutParams?.width != width) view.layoutParams = cell(width)
+        hidden = place.hidden
+        if (!place.hidden) {
+            rows(place.oneRow, place.column, place.rise)
+            if (row.layoutParams?.width != place.width) {
+                row.layoutParams = LinearLayout.LayoutParams(place.width, ViewGroup.LayoutParams.WRAP_CONTENT)
+            }
+            val laid = listOfNotNull(inbox?.takeIf { place.oneRow }) + groups.flatMap { it.buttons }.filter { it !in out }
+            laid.zip(place.widths).forEach { (button, width) ->
+                val view = button.parts.view
+                if (view.layoutParams?.width != width) view.layoutParams = cell(width)
+            }
         }
-        tint()
+        refresh() // shows or hides the bar, then tints it
     }
 
     // The Inbox alone in its tile on the top row, [rise] px above the bottom row and [column] px wide, as the bottom

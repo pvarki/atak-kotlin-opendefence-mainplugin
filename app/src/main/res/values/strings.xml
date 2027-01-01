@@ -12,6 +12,7 @@
     <string name="owner">Owner</string>
     <string name="owner_own">Callsign</string>
     <string name="pick_your_unit">Pick your unit</string>
+    <string name="no_units_published">No units are published for this server yet</string>
     <string name="affiliation_unknown">Unknown</string>
     <string name="affiliation_enemy">Enemy</string>
     <string name="affiliation_neutral">Neutral</string>
@@ -278,11 +279,12 @@
     <string name="publish_failed">Not sent: check the connection</string>
     <string name="setup_live">v%1$s live, by %2$s</string>
     <string name="setup_none">Nothing published yet: phones use the built-in setup</string>
-    <!-- The map card when a new setup is in use: My unit's label, or who published it now and who before. -->
+    <!-- The map card when a new setup is in use: My unit's label, who published it now and who before, or that another TAK server sent it. -->
     <string name="setup_new">New setup in use</string>
     <string name="setup_new_unit">New setup, your unit %1$s</string>
     <string name="setup_new_publisher">New setup by %1$s, not %2$s</string>
     <string name="setup_unit_gone">New setup: your unit was %1$s</string>
+    <string name="setup_new_server">New setup from another TAK server</string>
     <string name="orbat_start_over">Start over…</string>
     <string name="orbat_rename">Rename</string>
     <string name="orbat_type">Type</string>
@@ -444,6 +446,11 @@
     <string name="inbox_state_accepted">Accepted</string>
     <string name="inbox_state_rejected">Rejected</string>
     <string name="inbox_state_lapsed">Lapsed</string>
+    <string name="inbox_state_waiting">Waiting to send</string>
+    <string name="inbox_state_not_sent">Not sent</string>
+    <string name="inbox_state_removed">Removed</string>
+    <string name="inbox_state_unconfirmed">%1$s did not confirm this request.</string>
+    <string name="inbox_state_left_feed">%1$s did not confirm this request. If you left it, join it again in Data Sync.</string>
     <string name="inbox_for_you">For you</string>
     <string name="inbox_sent">Sent</string>
     <string name="inbox_close">Close, under 500 m</string>
@@ -451,6 +458,8 @@
     <string name="inbox_area">%1$s area</string>
     <string name="inbox_area_plain">My unit\'s area</string>
     <string name="inbox_reports">Reports</string>
+    <string name="inbox_order_nearest">Nearest threat</string>
+    <string name="inbox_order_newest">Newest</string>
     <string name="inbox_older_plain">Older reports</string>
     <string name="inbox_older">Older reports (%1$d)  ⌄</string>
     <string name="inbox_empty">No new reports within %1$s of you.</string>
@@ -502,6 +511,7 @@
     <string name="inbox_name">Inbox</string>
     <!-- The leader's picture, by who first reported each report: each sub-unit, my unit itself, then Others. -->
     <string name="inbox_picture">Reported by your unit</string>
+    <string name="picture_line">For a leader: counts by sub-unit at the top of the Inbox</string>
     <string name="inbox_others">Others</string>
     <plurals name="inbox_sector_reports">
         <item quantity="one">%1$s, %2$d report</item>
@@ -573,6 +583,7 @@
     <string name="inbox_mine_left_unnamed">Your mark left your map</string>
     <string name="inbox_mine_left_in_unnamed">Your mark left your map, %1$s may still have it</string>
     <string name="inbox_remove_roles_too">Remove from %1$s too</string>
+    <string name="inbox_request_cancel">Cancel request</string>
     <plurals name="inbox_new_received">
         <item quantity="one">%1$d new</item>
         <item quantity="other">%1$d new</item>
@@ -591,8 +602,10 @@
     <string name="received_more_units" translatable="false">+%1$d</string>
     <string name="received_today">Today</string>
     <string name="received_yesterday">Yesterday</string>
-    <!-- Received with nothing in it, which never reads as all clear: since when this phone has been watching. -->
-    <string name="received_nothing">Nothing has arrived since %1$s.</string>
+    <!-- Received with nothing in it, which never reads as all clear: since when this phone has been watching, today. -->
+    <string name="received_nothing">Nothing has arrived since %1$s today.</string>
+    <!-- The same, when it began watching on an earlier day: its full date-time group, "since 181405COCT2026". -->
+    <string name="received_nothing_day">Nothing has arrived since %1$s.</string>
     <string name="received_none">Nothing received matches these choices.</string>
     <plurals name="received_more">
         <item quantity="one">Show %1$d more  ⌄</item>
@@ -641,13 +654,13 @@
     <string name="timeline_capped_why">This feed had more changes than ODMain reads at once.</string>
     <!-- When TAK had more changes than a read takes: "Since 1842, as of 2127". -->
     <string name="timeline_since">Since %1$s</string>
-    <string name="timeline_since_yesterday">Since yesterday %1$s</string>
-    <!-- Further back, by weekday: "Since Mon 1842". -->
-    <string name="timeline_since_day">Since %1$s %2$s</string>
+    <!-- On an earlier day, its full date-time group: "Since 292310BDEC2026". -->
+    <string name="timeline_since_day">Since %1$s</string>
     <string name="timeline_not_available">History not available</string>
     <string name="timeline_offline">Offline</string>
     <string name="timeline_as_of">%1$s, as of %2$s</string>
-    <string name="timeline_as_of_yesterday">%1$s, as of yesterday %2$s</string>
+    <!-- On an earlier day, its full date-time group: "Last 7 days, as of 302340BDEC2026". -->
+    <string name="timeline_as_of_day">%1$s, as of %2$s</string>
     <!-- After a lane's name, its line alone, when it has no change in the time the axis shows. -->
     <string name="timeline_lane_empty">No changes</string>
     <!-- On the axis, at its left edge while the day before is in view, or just after its midnight. -->
@@ -665,16 +678,6 @@
     <string name="timeline_sun">Sun</string>
     <!-- On the axis, a day by the day of its month, where even its weekday has no room: "23". -->
     <string name="timeline_date">%1$d</string>
-    <!-- When a change was, in a list or for TalkBack: "yesterday 1449", or by weekday, "Mon 1449"; "today 1527" at
-         the end of a span that began on another day. -->
-    <string name="timeline_yesterday_at">yesterday %1$s</string>
-    <string name="timeline_day_at">%1$s %2$s</string>
-    <string name="timeline_today_at">today %1$s</string>
-    <!-- A weekday a week back, so it never reads as today's: "last Fri", in "last Fri 1632" or "Since last Fri 1632". -->
-    <string name="timeline_last_day">last %1$s</string>
-    <!-- A span within a day, "1449–1456"; across days, "Wed 0932 – today 1527". -->
-    <string name="timeline_span">%1$s–%2$s</string>
-    <string name="timeline_span_days">%1$s – %2$s</string>
     <!-- In the title's row once a change arrives that the lanes do not show; a tap brings them up to now. Short: it
          shares the row with the title, − and +. TalkBack reads timeline_new_changes for it. -->
     <string name="timeline_update">Update</string>
@@ -688,15 +691,15 @@
     <!-- The card's chip for an item not on the map: one short word, so it fits a third of the card upright. -->
     <string name="timeline_show_where">Locate</string>
     <string name="timeline_direct">Direct, seen by this phone</string>
-    <!-- ODMain did not run then: "ATAK off 0950–1215", a timeline_span. -->
+    <!-- ODMain did not run then: "ATAK off 0950–1215", or on an earlier day "ATAK off 282310BDEC2026–2340". -->
     <string name="timeline_atak_off">ATAK off %1$s</string>
-    <!-- No TAK server was connected then: "Offline 1120–1141", a timeline_span. -->
+    <!-- No TAK server was connected then: "Offline 1120–1141", a span as above. -->
     <string name="timeline_offline_gap">Offline %1$s\nChanges then are not here</string>
     <!-- This phone began to watch then, at its first start or 7 days ago at most: "Nothing seen before 0914". In
          Direct's info, and on its folded line where all it shows lies before then, hatched. -->
     <string name="timeline_before">Nothing seen before %1$s</string>
-    <string name="timeline_before_yesterday">Nothing seen before yesterday %1$s</string>
-    <string name="timeline_before_day">Nothing seen before %1$s %2$s</string>
+    <!-- On an earlier day, its full date-time group: "Nothing seen before 291307BDEC2026". -->
+    <string name="timeline_before_day">Nothing seen before %1$s</string>
     <!-- An hour's files' changes in a feed, counted, never named: "2 files changed, 0931". -->
     <plurals name="timeline_files">
         <item quantity="one">%1$d file changed</item>
@@ -704,7 +707,7 @@
     </plurals>
     <!-- Opens Data Sync's own timeline of the feed; shown only where Data Sync is loaded. -->
     <string name="timeline_data_sync">Full history in Data Sync  ›</string>
-    <!-- Over a count mark's list: "10 changes, 1449–1456", a timeline_span. -->
+    <!-- Over a count mark's list: "10 changes, 1449–1456", a span as above. -->
     <plurals name="timeline_changes_span">
         <item quantity="one">%1$d change, %2$s</item>
         <item quantity="other">%1$d changes, %2$s</item>
@@ -735,6 +738,11 @@
     <string name="timeline_lane_unread">%1$s, unread</string>
     <!-- A lane for TalkBack: "RECON 1: 7 changes, newest BMP-2 at 1548". -->
     <plurals name="timeline_lane_summary">
+        <item quantity="one">%1$s: %2$d change, %3$s at %4$s</item>
+        <item quantity="other">%1$s: %2$d changes, newest %3$s at %4$s</item>
+    </plurals>
+    <!-- The same, its newest change on an earlier day, with its full date-time group: "newest BMP-2 at 291449BDEC2026". -->
+    <plurals name="timeline_lane_summary_day">
         <item quantity="one">%1$s: %2$d change, %3$s at %4$s</item>
         <item quantity="other">%1$s: %2$d changes, newest %3$s at %4$s</item>
     </plurals>
@@ -815,13 +823,24 @@
         <item quantity="one">%1$d change to your marks</item>
         <item quantity="other">%1$d changes to your marks</item>
     </plurals>
+    <plurals name="inbox_mine_feed_gone">
+        <item quantity="one">Feed %1$s was deleted from the TAK server. Your mark went with it.</item>
+        <item quantity="other">Feed %1$s was deleted from the TAK server. %2$d of your marks went with it.</item>
+    </plurals>
+    <plurals name="inbox_mine_feed_gone_unnamed">
+        <item quantity="one">A feed was deleted from the TAK server. Your mark went with it.</item>
+        <item quantity="other">A feed was deleted from the TAK server. %1$d of your marks went with it.</item>
+    </plurals>
     <!-- The card after Place -->
     <plurals name="card_set">
         <item quantity="one">%1$s, %2$d item</item>
         <item quantity="other">%1$s, %2$d items</item>
     </plurals>
     <string name="card_sending">↑ %1$s, sending…</string>
-    <string name="card_queued">↑ %1$s, waits for connection (Data Sync)</string>
+    <string name="card_queued">↑ %1$s, goes when connected</string>
+    <string name="card_update_sending">↑ %1$s, sending the change…</string>
+    <string name="card_update_queued">↑ %1$s, the change goes when connected</string>
+    <string name="card_update_not_confirmed">! %1$s, change not confirmed</string>
     <string name="card_not_confirmed">! %1$s not confirmed</string>
     <string name="card_changed">moved here only, in %1$s</string>
     <string name="card_confirmed">↑ %1$s ✓ %2$s</string>
@@ -840,6 +859,7 @@
         <item quantity="other">→ %1$s, %2$d phones, no receipt</item>
     </plurals>
     <string name="card_locked">⊘ %1$s no longer takes your changes. Its owner keeps it.</string>
+    <string name="card_left_feed">! %1$s did not confirm your last send. If you left it, join it again in Data Sync.</string>
     <string name="send_to">Send to…</string>
     <string name="usual_chip">↑ %1$s</string>
     <string name="usual_chip_role">→ %1$s</string>
@@ -893,6 +913,7 @@
     <string name="fires_title">Request: %1$s</string>
     <string name="fires_choose">Choose</string>
     <string name="fires_pick">%1$s: pick one</string>
+    <string name="fires_offline">No TAK server connected. The request goes when one is.</string>
     <string name="put_back">Put back</string>
     <string name="card_moved_back">%1$s moved back</string>
     <plurals name="undo_set_title">
@@ -906,7 +927,6 @@
     <string name="undo_last">last</string>
     <string name="undo_title">Undo %1$s</string>
     <string name="undo_feed_loses">↑ %1$s, everyone in %1$s loses it</string>
-    <string name="undo_queued">If it was already queued, %1$s may still get it.</string>
     <string name="undo_data_sync_asks">Data Sync asks once more.</string>
     <string name="undo_remove_from">Remove from %1$s</string>
     <plurals name="undo_roles_delete">
@@ -937,6 +957,8 @@
     <string name="edit_not_sent">Edit, not sent</string>
     <string name="edit_in">Edit, ↑ in %1$s</string>
     <string name="edit_updates">Save updates %1$s for everyone</string>
+    <string name="edit_held">Save goes to %1$s when connected</string>
+    <string name="edit_unreadable">ODMain can’t show this mark as it is now. Edit it in ATAK’s own details.</string>
     <string name="edit_resends">Save resends to %1$s phones online now</string>
     <string name="edit_position">Position, tap to move ›</string>
     <string name="edit_moved">Position, moved %1$s ›</string>

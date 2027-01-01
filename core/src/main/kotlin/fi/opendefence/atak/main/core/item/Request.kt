@@ -21,7 +21,10 @@ value class Topic(
     }
 }
 
-/** Where a request stands. SENT → RECEIVED → ACCEPTED or REJECTED; ACCEPTED → DONE. RECEIVED may be skipped. */
+/**
+ * Where a request stands. SENT → RECEIVED → ACCEPTED or REJECTED; ACCEPTED → DONE. RECEIVED may be skipped. A later
+ * answer may also open an accepted request again ([canStepTo]).
+ */
 enum class RequestState(
     internal val wire: String,
 ) {
@@ -41,10 +44,12 @@ enum class RequestState(
         }
 
     /**
-     * Whether an answer in [next] may follow one in this state: [canMoveTo], or one more step within ACCEPTED, which
-     * updates the line (`contract/README.md`).
+     * Whether an answer in [next] may follow one in this state (`contract/README.md`): [canMoveTo]; one more answer in the
+     * same state `rcv` or `acc`, which updates the line, as when a request is given to another team; or `rcv` after `acc`,
+     * which opens it again, as after an abort or a cancel.
      */
-    fun canStepTo(next: RequestState): Boolean = canMoveTo(next) || (this == ACCEPTED && next == ACCEPTED)
+    fun canStepTo(next: RequestState): Boolean =
+        canMoveTo(next) || (next == this && (this == RECEIVED || this == ACCEPTED)) || (this == ACCEPTED && next == RECEIVED)
 }
 
 /**

@@ -131,4 +131,32 @@ class ArrivalTest {
         assertEquals(Card.UnitGone("2R/1J"), Arrival.card(previous, setup(orbat().remove(mine)), mine, removed))
         assertEquals(Card.UnitGone("2R/1J"), card(setup(orbat(k = "m", top = "2K"))), "on any other phone")
     }
+
+    @Test
+    fun `the first list from another server always asks for my unit`() {
+        val theirs = setup(orbat(), publisher = "KILO-6")
+        assertEquals(Card.NewServer, Arrival.card(Setup.BUILT_IN, theirs, mine, newServer = true), "my unit's id is in it")
+        assertEquals(Card.NewServer, Arrival.card(Setup.BUILT_IN, theirs, null, newServer = true), "no unit of mine")
+        val draft = setup(orbat(), publisher = null)
+        assertEquals(Card.NewServer, Arrival.card(Setup.BUILT_IN, theirs, mine, draft, newServer = true), "the phone that published")
+        assertEquals(Card.Updated("2R/1J"), Arrival.card(Setup.BUILT_IN, theirs, mine), "the same list as a first setup ever")
+    }
+
+    @Test
+    fun `the first list from another server clears my unit, found by id or by path`() {
+        val sameIds = setup(orbat(), publisher = "KILO-6")
+        assertNull(Arrival.myUnitAfter(previous, sameIds, mine, newServer = true), "my unit's id is in it")
+        val samePath = setup(orbat(k = "n"), publisher = "KILO-6")
+        assertNull(Arrival.myUnitAfter(previous, samePath, mine, newServer = true), "my unit's designation path is in it")
+        assertNull(Arrival.myUnitAfter(previous, samePath, mine, previous, newServer = true), "the phone that published")
+        assertNull(Arrival.myUnitAfter(previous, samePath, null, newServer = true), "no unit of mine")
+    }
+
+    @Test
+    fun `from the same server my unit is the one found, else unchanged`() {
+        assertEquals(mine, Arrival.myUnitAfter(previous, setup(orbat(squadsIn = "j2")), mine), "the same id")
+        assertEquals("n-r1", Arrival.myUnitAfter(previous, setup(orbat(k = "n")), mine), "by designation path")
+        assertEquals(mine, Arrival.myUnitAfter(previous, setup(orbat().remove(mine)), mine), "gone: the card asks")
+        assertNull(Arrival.myUnitAfter(previous, previous, null), "no unit of mine")
+    }
 }

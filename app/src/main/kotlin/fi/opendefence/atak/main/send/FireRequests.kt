@@ -2,7 +2,6 @@ package fi.opendefence.atak.main.send
 
 import com.atakmap.android.cot.CotMapComponent
 import com.atakmap.android.maps.MapItem
-import com.atakmap.android.maps.MapView
 import com.atakmap.android.maps.PointMapItem
 import com.atakmap.coremap.cot.event.CotDetail
 import com.atakmap.coremap.cot.event.CotEvent
@@ -28,7 +27,7 @@ import fi.opendefence.atak.main.marker.MarkerEngine
 
 /** What [FireRequests.ask] came to: a request made and sent, or why none was made. */
 internal sealed interface Asked {
-    /** The request [id] is on this map and has gone to Data Sync. */
+    /** The request [id] is on this map and has gone to Data Sync, or waits for a TAK server. */
     data class Sent(
         val id: String,
     ) : Asked
@@ -78,6 +77,9 @@ internal class FireRequests(
     /** Whether Data Sync lets this user write two feeds named [FireRequest.FEED], on two servers: [feed] is null then. */
     fun twoFeeds(): Boolean = named().size > 1
 
+    /** Whether a request made now waits for a TAK server: there is a feed to send to, and nothing to send it through yet. */
+    fun offline(): Boolean = feed()?.let { !DataSyncFeeds.live(it) } == true
+
     // The name is matched exactly first, else ignoring case: Data Sync lower-cases a name typed in its Create dialog.
     private fun named(): List<Feed> = Feed.named(FireRequest.FEED, DataSyncFeeds.writable())
 
@@ -100,7 +102,8 @@ internal class FireRequests(
     /**
      * Asks the plugin [provider] for the mark or area [uid] with the [values] chosen in its sheet, in the order of its
      * choices, and their [labels], and sends the request to the feed: [Asked.Sent] only once the request is on this map and
-     * has gone to Data Sync, and the plugin it names has it. The request's point is the mark's, or the centre of the area's
+     * has gone to Data Sync, and the plugin it names has it, or, with no TAK server connected, is held for one
+     * ([Fires.send]). The request's point is the mark's, or the centre of the area's
      * bounds. When [uid] is a mark or an area this device placed, it goes to the feed with the request, as Send to… sends
      * it, unless it is already in another feed; someone else's never does. [Asked.Refused] with [AskRefusal.ITEM] when [uid]
      * is not an item that may be asked about, [AskRefusal.PLUGIN] when no live plugin [provider] takes it now, or
@@ -155,7 +158,7 @@ internal class FireRequests(
                 setDetail(detail)
             }
         // Mine before it reaches the map, so its echo on the map is known for mine; taken back if it never gets there.
-        own.add(request, label, title, now.milliseconds)
+        repeat(own.add(request, label, title, now.milliseconds)) { handoffs.refusals.note("held requests over the limit") }
         // On this map only: Data Sync reads the item from it. The internal dispatch is synchronous, so the item is there
         // now or not at all.
         CotMapComponent.getInternalDispatcher().dispatch(event)
@@ -166,12 +169,12 @@ internal class FireRequests(
             return Asked.Refused(AskRefusal.FEED)
         }
         quiet(made)
-        DataSyncFeeds.send(feed, listOf(requestUid))
         // What is asked about goes along when this device placed it, so every phone on the feed has it; never someone else's.
         // As Send to… sends it, so Mine records it and a mark already in another feed stays there: the request goes without.
         if (read.uid in mine) sends.toFeed(listOf(read.uid), feed, remember = false)
         settings.setLastFires(offer.provider)
-        fires.deliver(request, Fires.Facts(MapView.getMapView()?.deviceCallsign, MapView.getDeviceUid(), request.unit, lat, lon))
+        // To the feed and the plugin now, or held until a TAK server is connected ([Fires.send]).
+        fires.send(request, feed)
         fires.asked(request.id)
         asked++
         log.audit("asked for fires: $asked this run")

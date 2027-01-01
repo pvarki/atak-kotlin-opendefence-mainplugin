@@ -3,6 +3,7 @@ package fi.opendefence.atak.main.core.inbox
 import fi.opendefence.atak.main.core.item.isUid
 import fi.opendefence.atak.main.core.send.ContentKind
 import fi.opendefence.atak.main.core.send.Feed
+import fi.opendefence.atak.main.core.send.FeedAccess
 import fi.opendefence.atak.main.core.send.FeedDirectory
 import fi.opendefence.atak.main.core.send.FeedRead
 import fi.opendefence.atak.main.core.send.FeedTags
@@ -79,11 +80,15 @@ data class FeedState(
 /**
  * What this phone itself says of my feeds: the admin's [setup] feed names, Data Sync's [writable] feeds and the feeds my
  * unit is to [follow] (the setup's `feedsFor`), whose subscription only TAK can tell when Data Sync does not write them.
+ * [writable] is Data Sync's feed contacts. [left], those of them this device may have left ([FeedReach]), only
+ * stop being a contact's reason to be mine: a feed that is mine for another reason, TAK's word that this device
+ * subscribes, the setup or a notice in the last 24 h, is read all the same.
  */
 class LocalFeeds(
     val setup: Collection<String>,
     val writable: Collection<Feed>,
     val follow: Collection<String> = emptyList(),
+    val left: Collection<Feed> = emptyList(),
 )
 
 /**
@@ -239,18 +244,24 @@ class MyFeeds(
 
     /**
      * The open feed list read at [now] went as [read]: a good one replaces the last, and what it no longer lists goes.
-     * With no server, the list stays due.
+     * With no server, the list stays due. Returns the feeds the last good list from the same server had and this one
+     * does not, on a list read whole with nothing refused and no lookalike ([FeedAccess.INVITE_ONLY]): TAK deleted them,
+     * or closed them to this user. None on a first list or after a failed one.
      */
     fun listed(
         read: FeedRead<FeedDirectory>,
         now: Long,
-    ) {
+    ): Set<String> {
         listedAt = now.takeUnless { read.outcome == ReadOutcome.NO_SERVER }
-        val list = read.value ?: return
+        val list = read.value ?: return emptySet()
+        val before = directory?.takeIf { it.server == list.server }
         directory = list
         goodListAt = now
         val guids = list.feeds.mapTo(HashSet()) { it.guid }
         for (keys in reads() + listOf(checkedAt.keys, answers.keys, noticed.keys)) keys.retainAll(guids)
+        return before?.feeds.orEmpty().mapTo(LinkedHashSet()) { it.name }.filterTo(LinkedHashSet()) {
+            list.access(it) == FeedAccess.INVITE_ONLY
+        }
     }
 
     /**
@@ -258,7 +269,8 @@ class MyFeeds(
      * not write ([LocalFeeds.follow]) and TAK did not say this device is in, the longest unchecked first, at most half a
      * round ([FOLLOW_FIRST]); then those of the feeds [local] does not already make mine, those subscribed before first,
      * then the longest unchecked; at most [FeedPoll.MAX_ROUND]. So my unit's feeds never take a whole round from the
-     * others, and every one of them is asked within two lists.
+     * others, and every one of them is asked within two lists. Only a `false` answer can be trusted: TAK keeps the
+     * subscription of a device that left a feed in Data Sync, so a `true` says only that TAK holds one.
      */
     fun checksDue(local: LocalFeeds): List<ListedFeed> {
         val list = directory ?: return emptyList()
@@ -330,7 +342,15 @@ class MyFeeds(
         noticed.values.removeAll { wall - it !in 0 until NOTICED_MS }
         val named = list.feeds.filter { it.guid in noticed }.sortedByDescending { noticed[it.guid] }
         val subscribed = answers.filterValues { it }.keys
-        mine = (list.mine(subscribed, local.setup, local.writable, emptySet()) + named).distinct().take(FeedPoll.MAX_ROUND)
+        mine =
+            (
+                list.mine(
+                    subscribed,
+                    local.setup,
+                    local.writable - local.left.toSet(),
+                    emptySet(),
+                ) + named
+            ).distinct().take(FeedPoll.MAX_ROUND)
         val guids = mine.mapTo(HashSet()) { it.guid }
         started = started?.apply { retainAll(guids) } ?: HashSet(guids)
         for (keys in reads()) keys.retainAll(guids)
@@ -491,7 +511,7 @@ class MyFeeds(
 
     // A feed's read went [outcome]: no server, or a feed TAK no longer has, makes the list due.
     private fun relist(outcome: ReadOutcome) {
-        if (outcome == ReadOutcome.NO_SERVER || outcome == ReadOutcome.NOT_FOUND || outcome == ReadOutcome.GONE) listedAt = null
+        if (outcome == ReadOutcome.NO_SERVER || outcome.feedGone) listedAt = null
     }
 
     private companion object {

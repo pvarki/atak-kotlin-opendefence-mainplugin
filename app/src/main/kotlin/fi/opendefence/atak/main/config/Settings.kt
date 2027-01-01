@@ -7,6 +7,7 @@ import com.atakmap.android.navigation.views.loadout.LoadoutManager
 import fi.opendefence.atak.main.core.bar.BarLayout
 import fi.opendefence.atak.main.core.config.Setup
 import fi.opendefence.atak.main.core.inbox.AlertPrefs
+import fi.opendefence.atak.main.core.inbox.InboxOrder
 import fi.opendefence.atak.main.core.inbox.InboxPrefs
 import fi.opendefence.atak.main.core.inbox.TimelineHistory
 import fi.opendefence.atak.main.core.item.isMarkName
@@ -18,6 +19,7 @@ import fi.opendefence.atak.main.core.palette.Recent
 import fi.opendefence.atak.main.core.palette.formatRecents
 import fi.opendefence.atak.main.core.palette.parseRecents
 import fi.opendefence.atak.main.core.palette.withUse
+import fi.opendefence.atak.main.core.send.HeldText
 import fi.opendefence.atak.main.core.send.MyMarksText
 import fi.opendefence.atak.main.core.symbol.Echelon
 import fi.opendefence.atak.main.core.symbol.Equipment
@@ -45,14 +47,18 @@ internal class Settings(
     /** The published ORBAT, or the Finnish rifle company before one is published. */
     fun orbat(): Orbat = setups.current.orbat
 
-    fun myUnitId(): String? = string(MY_UNIT)
+    /** My unit, only in a setup that publishes units ([Setup.myUnitId]). */
+    fun myUnitId(): String? = setups.current.myUnitId(storedUnitId())
+
+    /** My unit as stored, whatever setup is in use: for [SetupSync] and [setMyUnitId] only. */
+    fun storedUnitId(): String? = string(MY_UNIT)
 
     /** Told on the map's thread when my unit changes here: the feeds it follows are checked again. */
     var unitChanged: (() -> Unit)? = null
 
     /** My unit, picked on this device, or none: personal, never an admin key. */
     fun setMyUnitId(id: String?) {
-        val changed = id != myUnitId()
+        val changed = id != storedUnitId()
         prefs.edit().putString(MY_UNIT, id).apply()
         if (changed) unitChanged?.invoke()
     }
@@ -145,6 +151,16 @@ internal class Settings(
 
     fun setInboxRadius(metres: Int) = prefs.edit().putString(INBOX_RADIUS, metres.toString()).apply()
 
+    /** The order of the Inbox's enemy reports: this device's own choice, nearest threat until it picks newest. */
+    fun inboxOrder(): InboxOrder = InboxOrder.parse(string(INBOX_ORDER))
+
+    fun setInboxOrder(order: InboxOrder) = prefs.edit().putString(INBOX_ORDER, order.text).apply()
+
+    /** Whether the Inbox shows Reported by your unit: this phone's own choice, off at first. */
+    fun inboxPicture(): Boolean = read(false) { prefs.getBoolean(INBOX_PICTURE, false) }
+
+    fun setInboxPicture(on: Boolean) = prefs.edit().putBoolean(INBOX_PICTURE, on).apply()
+
     /** When No buzz ends, epoch milliseconds, or null while it is off: always within 8 h of [now]. */
     fun inboxQuietUntil(now: Long): Long? = InboxPrefs.quietUntil(string(INBOX_QUIET_UNTIL), now)
 
@@ -188,6 +204,11 @@ internal class Settings(
 
     fun setInboxSent(text: String) = files.write(privateFile(SENT_FILE), text.toByteArray(Charsets.UTF_8))
 
+    /** The uids of new items made here, as `:core`'s MadeSet writes them, in ATAK's private files like the sent set. */
+    fun inboxMade(): String? = privateText(null, MADE_FILE, MADE_BYTES)
+
+    fun setInboxMade(text: String) = files.write(privateFile(MADE_FILE), text.toByteArray(Charsets.UTF_8))
+
     /**
      * My marks and where each went, as `:core`'s MyMarksText writes them; never sent anywhere. In ATAK's private files,
      * where a preference import cannot write: a planted list would aim a Remove at other phones. A missing file reads
@@ -197,17 +218,30 @@ internal class Settings(
 
     fun setMyMarks(text: String) = files.write(privateFile(MY_MARKS_FILE), text.toByteArray(Charsets.UTF_8))
 
+    /**
+     * Received's unread rows from a feed, as `:core`'s UnreadSet writes them, the bound server first; never sent
+     * anywhere. In ATAK's private files; a missing file reads as none.
+     */
+    fun inboxUnread(): String? = privateText(null, UNREAD_FILE, UNREAD_BYTES)
+
+    fun setInboxUnread(text: String) = files.write(privateFile(UNREAD_FILE), text.toByteArray(Charsets.UTF_8))
+
+    /** The sends held for a TAK server, as [HeldText] writes them; null when there is no such file or it cannot be read. */
+    fun heldSends(): String? = privateText(null, HELD_FILE, HELD_BYTES)
+
+    fun setHeldSends(text: String) = files.write(privateFile(HELD_FILE), text.toByteArray(Charsets.UTF_8))
+
     // The text of the private file [name], at most [max] bytes, or null when there is none or it cannot be read. A
-    // missing file reads as none, and the preference [key] that pre-1.0.0 test builds kept the text under is removed
-    // unread, so a preference import has nowhere to plant a list.
+    // missing file reads as none, and the preference [key] that pre-1.0.0 test builds kept the text under, if there is
+    // one, is removed unread, so a preference import has nowhere to plant a list.
     private fun privateText(
-        key: String,
+        key: String?,
         name: String,
         max: Int,
     ): String? {
         val file = privateFile(name)
         if (!file.isFile) {
-            if (string(key) != null) prefs.edit().remove(key).apply()
+            if (key != null && string(key) != null) prefs.edit().remove(key).apply()
             return null
         }
         return try {
@@ -283,16 +317,24 @@ internal class Settings(
         const val LAST_HANDOFF = "${LOCAL}handoff_last"
         const val LAST_FIRES = "${LOCAL}fires_last"
         const val INBOX_RADIUS = "${LOCAL}inbox_radius"
+        const val INBOX_ORDER = "${LOCAL}inbox_order"
+        const val INBOX_PICTURE = "${LOCAL}inbox_picture"
         const val INBOX_QUIET_UNTIL = "${LOCAL}inbox_quiet_until"
         const val INBOX_QUIET_LAST = "${LOCAL}inbox_quiet_last"
         const val INBOX_READ = "${LOCAL}inbox_read"
         const val INBOX_SENT = "${LOCAL}inbox_sent" // legacy: removed unread, the text lives in [SENT_FILE]
         const val SENT_FILE = "inbox_sent.txt"
         const val SENT_BYTES = 64 * 1024 // SentSet reads 16 Ki characters at most
+        const val MADE_FILE = "inbox_made.txt"
+        const val MADE_BYTES = 64 * 1024 // MadeSet reads 16 Ki characters at most
+        const val UNREAD_FILE = "inbox_unread.txt"
+        const val UNREAD_BYTES = 64 * 1024 // UnreadSet reads 16 Ki characters at most
         const val INBOX_ON_TOOLBAR = "${LOCAL}inbox_on_toolbar" // set only once the Inbox is on the toolbar
         const val MY_MARKS = "${LOCAL}my_marks" // legacy: removed unread, the text lives in [MY_MARKS_FILE]
         const val MY_MARKS_FILE = "my_marks.txt"
         const val MY_MARKS_BYTES = 4 * MyMarksText.MAX_TEXT // MyMarksText reads its cap in characters
+        const val HELD_FILE = "held_sends.txt"
+        const val HELD_BYTES = 4 * HeldText.MAX_TEXT // HeldText reads its cap in characters
         const val LAST_USED = "${LOCAL}send_last"
         const val TIMELINE_OPEN = "${LOCAL}timeline_open"
         const val TIMELINE_HISTORY = "${LOCAL}timeline_history"

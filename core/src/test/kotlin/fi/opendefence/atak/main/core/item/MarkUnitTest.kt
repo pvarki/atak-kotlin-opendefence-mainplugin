@@ -25,6 +25,16 @@ class MarkUnitTest {
     }
 
     @Test
+    fun `while no units are published the cell never asks`() {
+        assertEquals(MarkUnit(null, asks = false), MarkUnit.of(orbat, myUnitId = null, picked = null, own = null, published = false))
+        assertEquals(
+            MarkUnit(other, asks = false),
+            MarkUnit.of(orbat, myUnitId = null, picked = other.id, own = other.id, published = false),
+            "an ORBAT unit mark is still its own unit",
+        )
+    }
+
+    @Test
     fun `an ORBAT unit mark is its own unit, with or without mine`() {
         assertEquals(MarkUnit(other, asks = true), MarkUnit.of(orbat, myUnitId = null, picked = other.id, own = other.id))
         assertEquals(MarkUnit(other, asks = false), MarkUnit.of(orbat, mine.id, picked = other.id, own = other.id))
