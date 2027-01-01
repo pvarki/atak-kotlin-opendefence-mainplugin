@@ -235,7 +235,9 @@ choice, kind of request or word of its own: what a request asks, what its values
 plugin's. ODMain carries the answer on the `FIRES` feed, as an item of its own that a plugin reads with `getMetaString`
 under `odmain.ans.` keys, and shows the asker the request's progress under the Inbox's Sent heading, headed by the plugin's
 label. The messages are `P.FIRES_OFFER`, `P.FIRES_FORM`, `P.FIRES_FORM.result`, `P.FIRES_REQUEST`, `P.FIRES_STATUS`, `P.FIRES_OPEN`
-(a plugin asks ODMain to open the sheet on an item) and `P.FIRES_WITHDRAW`; ODMain keeps at most 4 plugins. The extras, replies and rules are in
+(a plugin asks ODMain to open the sheet on an item) and `P.FIRES_WITHDRAW`; ODMain keeps at most 4 plugins. ODMain tells
+the plugin asked how a request of this device stands with `P.FIRES_ANSWER`. A plugin asks for the marker popup at a point
+with `P.MARK_OPEN`, answered by `P.MARK_OPEN.result`. The extras, replies and rules are in
 [`contract/IN-ATAK.md`](../contract/IN-ATAK.md#fires), and the answer's wire in
 [`contract/README.md`](../contract/README.md#the-answer); the fixtures are `FiresApiTest` and `FiresRegistryTest`.
 
