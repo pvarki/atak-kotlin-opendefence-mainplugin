@@ -260,7 +260,8 @@ class FeedInbox(
      * unread row from a feed, with its [remarks] and [facts] of who wrote it: a direct row comes back as the log's
      * newest entry of it left it, new or changed, read or not, at its time; a row from a feed, unread, at the time it
      * last changed. Quiet, since it came before ODMain started; not when a row or a waiting copy holds it, or that log
-     * entry is its removal.
+     * entry is its removal. A mark removed and added again arrives fresh: its arrival is the log's first entry of it
+     * since that removal.
      */
     fun restored(
         s: Sighting,
