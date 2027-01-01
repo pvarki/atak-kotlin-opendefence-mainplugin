@@ -2,6 +2,7 @@ package fi.opendefence.atak.main.api
 
 import android.os.SystemClock
 import fi.opendefence.atak.main.config.Settings
+import fi.opendefence.atak.main.core.handoff.PickResult
 import fi.opendefence.atak.main.core.handoff.SettingOffer
 import fi.opendefence.atak.main.core.handoff.SettingValue
 import fi.opendefence.atak.main.core.handoff.SettingsApi
@@ -14,7 +15,10 @@ import fi.opendefence.atak.main.core.handoff.Verdict
  * operation, which an admin sets in the admin section of the menu and the setup carries. It decides nothing about a
  * setting: the name, the words and the options are the plugin's. A plugin is told only the value of the setup in use,
  * never an admin's draft: when it first offers a setting with a key, and for every live offer when a setup is taken into
- * use. Counts only at AUDIT: never a label, a name or a value. On the thread ATAK delivers broadcasts on.
+ * use. A picked setting's value comes from its plugin's own picker, which an admin opens from the admin section: the pick
+ * call goes out with the plugin's key, and the answer, if it is the live call's with that key, sets the admin's draft
+ * through [picked]. Counts only at AUDIT: never a label, a name, a caption or a value. On the thread ATAK delivers
+ * broadcasts on.
  */
 internal class OfferedSettings(
     /** This start's nonce, the one the other registries hold. */
@@ -29,6 +33,9 @@ internal class OfferedSettings(
 
     /** Tells that the live settings changed, for the admin section to draw again; set by the menu. */
     var changed: (() -> Unit)? = null
+
+    /** Tells that an admin picked [value] for a picked setting, for the menu to put it in the draft; set by the menu. */
+    var picked: ((SettingOffer, String) -> Unit)? = null
 
     /** Takes a plugin's SETTING_OFFER; one new here, or with a new key, is told the value of the setup in use at once. */
     fun offer(
@@ -52,6 +59,39 @@ internal class OfferedSettings(
         val verdict = registry.withdraw(provider, nonce)
         if (registry.offers != before) changed?.invoke()
         return verdict
+    }
+
+    /** What the plugin called [value] of its picked setting [setting] when a pick on this phone returned it, if it did. */
+    fun caption(
+        provider: String,
+        setting: String,
+        value: String,
+    ): String? = registry.caption(provider, setting, value)
+
+    /**
+     * The admin tapped Pick… for [offer]: asks its plugin to open its own picker, under a fresh call that replaces the one
+     * before. Nothing goes out for a setting that is no longer a live picked one.
+     */
+    fun pick(offer: SettingOffer) {
+        val call = newToken()
+        val live = registry.beginPick(offer.provider, offer.setting, call) ?: return
+        broadcast(SettingsApi.PICK, SettingsApi.encodePick(live, call))
+    }
+
+    /**
+     * A plugin's answer to a pick. A `picked` one for the live call, with its plugin's key, within 10 minutes of the tap,
+     * is told to [picked] and the admin section draws again, for its caption shows; a `cancel` ends the call. Any other
+     * is refused, and its verdict is for the AUDIT log.
+     */
+    fun pickResult(result: PickResult): Verdict {
+        val outcome = registry.pickResult(result)
+        val offer = outcome.offer
+        val value = outcome.value
+        if (outcome.verdict == Verdict.TAKEN && offer != null && value != null) {
+            picked?.invoke(offer, value)
+            changed?.invoke()
+        }
+        return outcome.verdict
     }
 
     /** A setup was taken into use: tells every plugin that has a live offer the value it now holds. */

@@ -140,6 +140,7 @@ internal class ApiBridge(
                 addAction(MarkOpenApi.OPEN, "A family plugin asks to open the marker popup at a point")
                 addAction(SettingsApi.OFFER, "A family plugin offers a setting for the whole operation")
                 addAction(SettingsApi.WITHDRAW, "A family plugin takes back its settings")
+                addAction(SettingsApi.PICK_RESULT, "A family plugin says which value an admin picked for a setting")
                 addAction(UnitApi.UNIT, "A plugin asks about a unit of the ORBAT")
                 addAction(UnitApi.PICK, "A family plugin asks the user to pick a unit")
                 addAction(InboxPost.POST, "A family plugin puts a row in the Inbox")
@@ -283,6 +284,13 @@ internal class ApiBridge(
                 val (provider, nonce) =
                     SettingsApi.decodeWithdraw(extras(intent, SettingsApi.WITHDRAW_KEYS)) ?: return dropped("malformed setting withdrawals")
                 if (settings.withdraw(provider, nonce) == Verdict.FORGED) dropped("forged setting withdrawals")
+            }
+
+            SettingsApi.PICK_RESULT -> {
+                val result =
+                    SettingsApi.decodePickResult(extras(intent, SettingsApi.PICK_RESULT_KEYS))
+                        ?: return dropped("malformed setting pick results")
+                refused(settings.pickResult(result), "setting pick results", absent = "for no pick held")
             }
         }
     }

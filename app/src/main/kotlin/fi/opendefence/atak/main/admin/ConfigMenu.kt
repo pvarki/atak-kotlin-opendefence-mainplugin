@@ -4,6 +4,9 @@ import android.app.Activity
 import android.app.Dialog
 import android.content.Context
 import android.graphics.drawable.Drawable
+import android.text.TextUtils
+import android.view.Gravity
+import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.Toast
 import com.atakmap.android.maps.MapView
@@ -129,11 +132,14 @@ internal class ConfigMenu(
         feeds.changed = ::menuChanged
         // A family plugin offered a setting, took it back or changed its key.
         offered.changed = ::menuChanged
+        // An admin picked a value in a family plugin's own picker.
+        offered.picked = ::picked
     }
 
     fun stop() {
         feeds.changed = null
         offered.changed = null
+        offered.picked = null
         pane.stop()
         adminSection = null
         serverSection = null
@@ -340,6 +346,7 @@ internal class ConfigMenu(
         val live = settings.inUse().plugins.value(offer.provider, offer.setting)
         val state = context.resources.getQuantityString(R.plurals.builder_pending, 1, 1).takeIf { drafted != live }
         section.addView(look.heading(listOfNotNull(offer.label, state).joinToString(", ")), look.rowParams())
+        if (offer.pick) return showPick(section, offer, drafted, live)
         val odd = drafted?.takeIf { !offer.has(it) }
         val labels = offer.options.map { it.label } + listOfNotNull(odd)
         val at = offer.options.indexOfFirst { it.value == drafted }
@@ -359,6 +366,64 @@ internal class ConfigMenu(
                 showAdmin(section)
             }
         section.addView(control, look.rowParams())
+    }
+
+    // A picked setting's row: what the draft holds, in the plugin's own words, and the chips Pick… and, while the draft holds a
+    // value, Clear. The words are the caption a pick on this phone returned for the value; else, for the value in use, the
+    // offer's note; else only that it is set, or not. Pick… asks the plugin to open its own picker, whose answer sets the draft
+    // ([picked]); Clear takes the draft's line away. Each is one Undo step, published with the rest.
+    private fun showPick(
+        section: LinearLayout,
+        offer: SettingOffer,
+        drafted: String?,
+        live: String?,
+    ) {
+        val caption = drafted?.let { offered.caption(offer.provider, offer.setting, it) }
+        val words =
+            offer.holds(drafted, live, caption) ?: context.getString(if (drafted != null) R.string.menu_set else R.string.menu_not_set)
+        val row = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
+        val text =
+            look.heading(words).apply {
+                maxLines = 2
+                ellipsize = TextUtils.TruncateAt.END
+            }
+        row.addView(text, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val chips = mutableListOf(look.chip(context.getString(R.string.menu_pick), { offered.pick(offer) }))
+        if (drafted != null) chips += look.chip(context.getString(R.string.menu_clear), { clearPick(section, offer) })
+        chips.forEach {
+            row.addView(
+                it,
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                    marginStart = look.dp(CHIP_GAP_DP)
+                },
+            )
+        }
+        section.addView(row, look.rowParams())
+    }
+
+    // The draft without a value for the picked setting [offer]: its plugin's own default holds again, once published.
+    private fun clearPick(
+        section: LinearLayout,
+        offer: SettingOffer,
+    ) {
+        val plugins =
+            drafts.draft.setup.plugins
+                .without(offer.provider, offer.setting)
+        if (!drafts.change(drafts.draft.setup.copy(plugins = plugins))) toast(context.getString(R.string.builder_not_saved))
+        showAdmin(section)
+    }
+
+    // An admin picked [value] for [offer] in its plugin's own picker, while an admin: the draft's value, one Undo step as a tap on a
+    // segment is. The menu draws again when the setting's answer is taken.
+    private fun picked(
+        offer: SettingOffer,
+        value: String,
+    ) {
+        if (!admin.isAdmin()) return
+        val plugins =
+            drafts.draft.setup.plugins
+                .with(offer.provider, offer.setting, value)
+        if (!drafts.change(drafts.draft.setup.copy(plugins = plugins))) toast(context.getString(R.string.builder_not_saved))
     }
 
     // My unit's feeds, checked now: a row that says what its Inbox line says, and opens their sheet. Open Data Sync there
@@ -555,6 +620,7 @@ internal class ConfigMenu(
         private const val FEED = "▤"
         private const val UNIT = "⚑"
         private const val MANUAL = "?"
+        private const val CHIP_GAP_DP = 8
         private const val CHEVRON = "›"
     }
 }
