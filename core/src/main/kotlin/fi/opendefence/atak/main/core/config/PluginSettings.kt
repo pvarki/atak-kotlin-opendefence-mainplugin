@@ -68,6 +68,18 @@ class PluginSettings(
         return PluginSettings((others + PluginSetting(provider, setting, value)).sortedWith(ORDER))
     }
 
+    /**
+     * These settings without [provider]'s [setting]: the same settings when none is held, so an unknown pair costs nothing.
+     * The order of the other lines holds.
+     */
+    fun without(
+        provider: String,
+        setting: String,
+    ): PluginSettings {
+        val others = lines.filterNot { it.provider == provider && it.setting == setting }
+        return if (others.size == lines.size) this else PluginSettings(others)
+    }
+
     override fun equals(other: Any?): Boolean = other is PluginSettings && lines == other.lines
 
     override fun hashCode(): Int = lines.hashCode()
