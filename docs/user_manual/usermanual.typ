@@ -178,14 +178,18 @@
       Tap *Send to…* on the card, or the share icon on the mark's radial menu. The list has every place it can go:
 
       - a Data Sync feed;
-      - your unit's usual target, set by your admin;
+      - your unit's usual target, set by your admin, or where your last mark of that side went;
       - an ATAK role, such as HQ or Medic;
-      - another OpenDefence plugin, such as OD Matrix (*Chat…, ODMatrix*).
+      - another OpenDefence plugin, such as OD Matrix (*Chat…, ODMatrix*);
+      - a check row of another plugin, such as OD Matrix (*Link in chat, ODMatrix*): tick it, then send the mark to a
+        feed, and the plugin acts on the mark after the send. Tap the row again to untick it.
 
-      Beside *Send to…* the card also offers one tap to your unit's usual target, such as *→ HQ*, or, where your admin
+      Beside *Send to…* the card also offers one tap to your unit's usual target, such as *↑~FIRES*, or, where your admin
       set none, to where your last mark of that side went. While a send is on its way the card says "sending…"; if
       the server does not confirm it, the card says "not confirmed" and the button becomes *Try again*.
     ],
+    height: 85%,
+    shares: (24%, 76%),
     "images/m6-card.png",
     "images/m7-sendto.png",
   )
@@ -281,13 +285,20 @@
 #tak-slide[
   = Admin
 
-  Admins are the users your enrolment service made admins. Only they see the admin section in OD Main's menu.
+  #with-shots(
+    [
+      Admins are the users your enrolment service made admins. Only they see the admin section in OD Main's menu.
 
-  An admin sets up the operation and publishes it to the TAK server: the ORBAT, up to 500 units; the favourite
-  symbols, up to 12 for each side; each unit's usual targets; the feeds each unit follows; and when a contact turns stale.
-  Other plugins' settings, such as OD UAVOps' drone quotas, show here too, to an admin whose device runs that plugin.
-  Every device fetches the setup shortly after start, when OD Main's menu opens, and when Markers opens if the
-  last fetch is more than 15 minutes old. Until a setup is published, devices use the built-in one.
+      An admin sets up the operation and publishes it to the TAK server: the ORBAT, up to 500 units; the favourite
+      symbols, up to 12 for each side; each unit's usual targets; the feeds each unit follows; and when a contact turns stale.
+      Other plugins' settings, such as OD UAVOps' drone quotas, show here too, to an admin whose device runs that plugin.
+      A setting the plugin picks itself, such as a chat, has *Pick…* and *Clear* buttons: *Pick…* opens that plugin's own picker.
+      Every device fetches the setup shortly after start, when OD Main's menu opens, and when Markers opens if the
+      last fetch is more than 15 minutes old. Until a setup is published, devices use the built-in one.
+    ],
+    height: 20%,
+    "images/m13-admin-pick.png",
+  )
 ]
 
 #tak-slide[

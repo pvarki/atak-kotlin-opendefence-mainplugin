@@ -105,4 +105,21 @@ class PluginSettingsTest {
         assertSame(settings, settings.with(DRONES, "Quotas", "on"))
         assertSame(settings, settings.with(DRONES, "quotas", "ON"))
     }
+
+    @Test
+    fun `without takes a line away and keeps the order`() {
+        val less = settings.without(DRONES, "ranges")
+        assertEquals("$DRONES|quotas|on\n$GUNS|quotas|off", less.format())
+        assertNull(less.value(DRONES, "ranges"))
+        assertEquals("on", less.value(DRONES, "quotas"))
+        assertSame(settings, settings.without(DRONES, "other"), "no line, no change")
+        assertSame(settings, settings.without("fi.example.atak.air", "quotas"))
+        assertTrue(PluginSettings.NONE.without(DRONES, "quotas").isEmpty())
+        val none =
+            settings
+                .without(DRONES, "quotas")
+                .without(DRONES, "ranges")
+                .without(GUNS, "quotas")
+        assertTrue(none.isEmpty())
+    }
 }

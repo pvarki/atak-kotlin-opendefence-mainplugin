@@ -63,33 +63,37 @@ a DISCOVER, and never log a token.
 
 ## Messages
 
-| Action               | From → to           | What it does                          |
-| -------------------- | ------------------- | ------------------------------------- |
-| `P.PING`             | any plugin → ODMain | Asks whether ODMain is there          |
-| `P.PING.result`      | ODMain → all        | Its versions and this start's `nonce` |
-| `P.HANDOFF_DISCOVER` | ODMain → all        | A cue to offer again                  |
-| `P.HANDOFF_OFFER`    | provider → ODMain   | Offers one action (topic)             |
-| `P.HANDOFF_WITHDRAW` | provider → ODMain   | Withdraws one topic, or all of them   |
-| `P.HANDOFF`          | ODMain → providers  | Hands over the item the user tapped   |
-| `P.HANDOFF.result`   | provider → ODMain   | Reports the hand-off's state          |
-| `P.BAR_OFFER`        | provider → ODMain   | Offers one thumb bar button           |
-| `P.BAR_WITHDRAW`     | provider → ODMain   | Takes its button off the bar          |
-| `P.BAR_BADGE`        | provider → ODMain   | Sets the button's badge count         |
-| `P.BAR_TAP`          | ODMain → provider   | Tells it the user tapped its button   |
-| `P.UNIT`             | any plugin → ODMain | Asks about a unit of the ORBAT        |
-| `P.UNIT.result`      | ODMain → all        | The unit's path, symbol and parents   |
-| `P.UNIT_PICK`        | provider → ODMain   | Asks the user to pick a unit          |
-| `P.UNIT_PICK.result` | ODMain → all        | The unit picked, or `cancel`, `busy`  |
-| `P.UNITS_CHANGED`    | ODMain → all        | The setup or My unit changed          |
+| Action               | From → to           | What it does                         |
+| -------------------- | ------------------- | ------------------------------------ |
+| `P.PING`             | any plugin → ODMain | Asks whether ODMain is there         |
+| `P.PING.result`      | ODMain → all        | Its versions, `nonce` and additions  |
+| `P.HANDOFF_DISCOVER` | ODMain → all        | A cue to offer again                 |
+| `P.HANDOFF_OFFER`    | provider → ODMain   | Offers one action (topic)            |
+| `P.HANDOFF_WITHDRAW` | provider → ODMain   | Withdraws one topic, or all of them  |
+| `P.HANDOFF`          | ODMain → providers  | Hands over the item the user tapped  |
+| `P.HANDOFF.result`   | provider → ODMain   | Reports the hand-off's state         |
+| `P.BAR_OFFER`        | provider → ODMain   | Offers one thumb bar button          |
+| `P.BAR_WITHDRAW`     | provider → ODMain   | Takes its button off the bar         |
+| `P.BAR_BADGE`        | provider → ODMain   | Sets the button's badge count        |
+| `P.BAR_TAP`          | ODMain → provider   | Tells it the user tapped its button  |
+| `P.UNIT`             | any plugin → ODMain | Asks about a unit of the ORBAT       |
+| `P.UNIT.result`      | ODMain → all        | The unit's path, symbol and parents  |
+| `P.UNIT_PICK`        | provider → ODMain   | Asks the user to pick a unit         |
+| `P.UNIT_PICK.result` | ODMain → all        | The unit picked, or `cancel`, `busy` |
+| `P.UNITS_CHANGED`    | ODMain → all        | The setup or My unit changed         |
 
 ### PING
 
 `P.PING` carries `v` and `id`, `[A-Za-z0-9._-]{1,32}`: use a fresh token for every PING.
 
-ODMain replies on `P.PING.result` with `v`, `vmin`, the same `id`, `ver` (ODMain's version) and `nonce`. No reply
-within 500 ms means ODMain is absent. ODMain answers any PING, so a PING proves nothing about its sender, and a reply
+ODMain replies on `P.PING.result` with `v`, `vmin`, the same `id`, `ver` (ODMain's version), `nonce` and `has`. No
+reply within 500 ms means ODMain is absent. ODMain answers any PING, so a PING proves nothing about its sender, and a reply
 proves that code in ATAK's process answered only when its `id` was a fresh token. It never proves that ODMain
 answered.
+
+`has` lists the additions this ODMain takes, as lower-case words joined by `,` with no space, in this order:
+`feed,pick`. Use `where=feed` in an OFFER only when it lists `feed`, and `pick=1` in a SETTING_OFFER only when it
+lists `pick`; ignore a word you do not know. A reply without `has` lists none.
 
 ### HANDOFF_DISCOVER
 
@@ -116,14 +120,21 @@ One message per topic.
 | `ver`      | yes      | your version                                                                                                                                                                             |
 | `nonce`    | yes      | ODMain's `nonce`, from the reply to your latest PING                                                                                                                                     |
 | `key`      | yes      | your `key`, new at each start                                                                                                                                                            |
-| `where`    | no       | `send`: a row in Send to…; without it, a Hand to entry                                                                                                                                   |
-| `any`      | no       | `1`, only with `where=send`: every item Send to… lists, not only marks of `ids`                                                                                                          |
+| `where`    | no       | `send`: a row in Send to…; `feed`: a check row there, that goes with a send to a feed; without it, a Hand to entry                                                                       |
+| `any`      | no       | `1`, only with `where=send` or `where=feed`: every item Send to… lists, not only marks of `ids`                                                                                          |
+| `note`     | no       | a text, only with `where=feed`: the line under the check row, e.g. the chat it links to                                                                                                  |
 
 A Send to… row reads `<label>, <app>`, e.g. `Drone task, Drone`. Its caps, rates, nonce and label rules are a Hand to
 entry's. A fires plugin offers with `P.FIRES_OFFER`, not here (Fires).
 
-ODMain drops an OFFER whole when `where` is anything but `send`, when `any` is anything but `1`, or when `any=1` comes
-without `where=send`.
+A feed row, `where=feed`, is a check row in Send to… for a plugin that acts on an item after the user sends it to a
+feed, such as ODMatrix's Link in chat. A tap on the row only ticks it. When the user then sends the item to a feed
+from that Send to…, ODMain hands the item to the plugin as it does for a Send to… row, with one more extra, `feed`
+(HANDOFF). Offer it only when `has` lists `feed`. A feed row counts as a topic, and its `note` may change from one
+OFFER to the next without a WITHDRAW; a changed `note` counts toward the offer rate.
+
+ODMain drops an OFFER whole when `where` is anything but `send` or `feed`, when `any` is anything but `1`, when `any=1`
+comes without a `where`, or when `note` is not a text or comes without `where=feed`.
 
 ### HANDOFF_WITHDRAW
 
@@ -149,10 +160,14 @@ ODMain sends it only after the user taps your entry. Act only on one with your o
 | `time`                    | yes      | when the item was observed, epoch milliseconds, never later than when ATAK took it in; an edit keeps it                              |
 | `own`                     | yes      | `1` if ODMain placed it on this device, else `0`; a hint, not proof                                                                  |
 | `owner`, `unit`, `n`, `a` | no       | the mark's owner callsign (a text), ORBAT unit (`[A-Za-z0-9._-]{1,32}`), count (`1`–`999`) and activity (`mov`, `sta`, `dig`, `fir`) |
+| `feed`                    | no       | only for a `where=feed` offer: the name of the feed the item was sent to, as Data Sync lists it (at most 64 characters, no `\|`)     |
 
 It is the item as the user saw it at the tap. ODMain hands an item it reads no identity from, such as most `b-m-p-…`
 points, a drawing, a range and bearing line or a route, only to a `where=send` offer with `any=1`. For an item that is
 not a point, `lat` and `lon` are the centre of its bounds, and `sidc`, `hae` and `ce` are absent.
+
+A feed row's hand-off comes once ODMain has handed the item to Data Sync, so `feed` says where the item was sent, never
+that it arrived. With every optional extra a hand-off has 20 extras, the most it ever has.
 
 ### HANDOFF.result
 
@@ -166,7 +181,7 @@ not a point, `lat` and `lon` are the centre of its bounds, and `sidc`, `hae` and
 | `refused` | you will not act on this item                       |
 
 ODMain takes each state once per call. `cancel`, `sent` and `refused` end the call, and `refused` may come without
-`open`. A `sent` on a `where=send` row is a share: ODMain does not record the item as handed on. ODMain tells the user
+`open`. A `sent` on a `where=send` or `where=feed` row is a share: ODMain does not record the item as handed on. ODMain tells the user
 when you reply `refused`, or when your offer goes before `open`.
 
 ### BAR_OFFER
@@ -250,6 +265,16 @@ its default until a `P.SETTING` says otherwise. ODMain keeps at most 4 settings 
 - `P.SETTING_WITHDRAW`, provider → ODMain: the plugin's settings leave the admin section; the values the setup holds stay.
 - `P.SETTING`, ODMain → provider: the `setting`, the `setup` in use and, when the setup holds one, the `value`.
 
+A setting whose value the plugin's own picker chooses, such as a chat, is a picked setting: `pick=1` in its offer, with
+no `opts`, and a `note` of the plugin's words for the value in use. Offer one only when `has` lists `pick`. Its row in
+the admin section has the chips Pick… and Clear:
+
+- `P.SETTING_PICK`, ODMain → provider: an admin tapped Pick…; open your own picker. It carries `provider`, `key`,
+  `setting` and a new `call`.
+- `P.SETTING_PICK.result`, provider → ODMain: `call`, `key` and `state`, `picked` with a `value` and a `caption` (a
+  text like `note`, e.g. the chat's name), or `cancel`. ODMain takes it only for the live call, within 10 minutes of the tap, and
+  sets the admin's draft to the `value`.
+
 The extras and rules are in [`contract/IN-ATAK.md`](../contract/IN-ATAK.md#settings), and the setup's section in
 [`contract/setup.md`](../contract/setup.md); the fixtures are `SettingsApiTest` and `SettingsRegistryTest`.
 
@@ -287,6 +312,10 @@ Only a well-formed request is kept; a malformed one is dropped whole and counted
   the user's own marker, a TAK contact or a machine's track; and of a closed drawing (`u-d-r`, `u-d-c-c`, `u-d-c-e`, a
   closed `u-d-f`) when a plugin offered `areas=1` and, if ODMain reads an identity from it, its `ids` take it. With no
   such plugin there is no button. It opens the Request sheet.
+- **Feed row:** a check row in Send to… for one item, after Role ›, for a live `where=feed` offer that takes the item by
+  the rule of a `where=send` row, and only while a feed row in that sheet is open. A tap ticks it, or
+  unticks it, and sends nothing; one is ticked at most. Sending the item to a feed from that Send to… then hands it to the
+  ticked row, with `feed`.
 - **Every entry and row:** only when `roles`, if given, hold this device's role. The radial buttons, Hand to entries
   and Send to… rows never show while ODMain has the screen: its draw mode (placing a mark), its pen (drawing a line
   or an area), its firing-area editor, or one of its sheets. ODMain never acts on an offer without a tap.
@@ -298,7 +327,7 @@ Only a well-formed request is kept; a malformed one is dropped whole and counted
 | Providers        | 4                                                                                                         |
 | Topics           | 4 per provider, 8 in all                                                                                  |
 | Offer rate       | more than 10 new or changed OFFERs a minute from one provider are ignored for the rest of that minute     |
-| Fixed per topic  | `label`, `label_fi` and `symbol` hold until WITHDRAW                                                      |
+| Fixed per topic  | `label`, `label_fi` and `symbol` hold until WITHDRAW; a feed row's `note` may change                      |
 | Calls in flight  | one per mark, until `open`, a final state or 3 s                                                          |
 | Missed `open`    | after 3 in a row, ODMain drops the provider's offers until it offers again; any result clears the count   |
 | Bar buttons      | 5, one per provider                                                                                       |

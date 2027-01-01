@@ -135,6 +135,17 @@ internal class Settings(
 
     fun setLastHandoff(id: String) = prefs.edit().putString(LAST_HANDOFF, id).apply()
 
+    /**
+     * The feed row ticked in Send to…, by its offer's id, or null for none. Untrusted like any value here: it only ever
+     * matches a live offer, and Send to… acts on it only while it shows that row ticked.
+     */
+    fun tickedFeed(): String? = string(TICKED_FEED)
+
+    /** Ticks the feed row [id], which unticks any other, or none with null. */
+    fun setTickedFeed(id: String?) {
+        if (id == null) prefs.edit().remove(TICKED_FEED).apply() else prefs.edit().putString(TICKED_FEED, id).apply()
+    }
+
     /** The fires plugin a request went to last, by its provider. Untrusted like any value here: it only ever matches a live plugin. */
     fun lastFires(): String? = string(LAST_FIRES)
 
@@ -282,6 +293,7 @@ internal class Settings(
         const val MAX_DIM = 100
         const val LAST_HANDOFF = "${LOCAL}handoff_last"
         const val LAST_FIRES = "${LOCAL}fires_last"
+        const val TICKED_FEED = "${LOCAL}handoff_feed_ticked"
         const val INBOX_RADIUS = "${LOCAL}inbox_radius"
         const val INBOX_QUIET_UNTIL = "${LOCAL}inbox_quiet_until"
         const val INBOX_QUIET_LAST = "${LOCAL}inbox_quiet_last"

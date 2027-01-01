@@ -209,6 +209,9 @@
     <string name="menu_built_in">Built-in</string>
     <string name="menu_favourites">Favourites</string>
     <string name="menu_set">Set</string>
+    <string name="menu_not_set">Not set</string>
+    <string name="menu_pick">Pick…</string>
+    <string name="menu_clear">Clear</string>
     <string name="menu_import">Import…</string>
     <string name="menu_import_title">Import</string>
     <string name="menu_export">Export</string>

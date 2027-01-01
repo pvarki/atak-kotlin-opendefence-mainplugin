@@ -93,7 +93,15 @@ class HandoffTest {
                 { offer.copy(appVersion = "1.0-beta") },
                 { offer.copy(key = "") },
                 { offer.copy(key = KEY.uppercase()) },
-                { offer.copy(anyItem = true) }, // any item only in Send to…
+                { offer.copy(anyItem = true) }, // any item only in Send to… or a feed row
+                { offer.copy(send = true, feed = true) }, // one kind of row
+                { offer.copy(note = "Ops chat") }, // a note only on a feed row
+                { offer.copy(send = true, note = "Ops chat") },
+                { offer.copy(feed = true, note = "") },
+                { offer.copy(feed = true, note = "x".repeat(25)) },
+                { offer.copy(feed = true, note = "a|b") },
+                { offer.copy(feed = true, note = "evil‮note") },
+                { offer.copy(feed = true, note = "   ") },
             )
         bad.forEachIndexed { i, build -> assertFailsWith<IllegalArgumentException>("case $i") { build() } }
         assertEquals(9, offer.copy(roles = (1..9).map { "Role $it" }.toSet()).roles.size, "62 characters joined fit")
@@ -105,6 +113,35 @@ class HandoffTest {
         assertFalse(offer.send)
         assertTrue(offer.copy(send = true).send)
         assertEquals("Drone task, Drone", offer.copy(send = true).sendRow(finnish = false))
+    }
+
+    @Test
+    fun `a feed row is its own kind of offer, with a note under its label`() {
+        val row = offer.copy(feed = true, note = "Ops chat", anyItem = true)
+        assertTrue(row.feed && !row.send)
+        assertEquals("Drone task, Drone", row.sendRow(finnish = false), "the row reads as a Send to… row does")
+        assertEquals("fi.example.atak.drone/example", row.id)
+        assertEquals("ä".repeat(24), offer.copy(feed = true, note = "ä".repeat(24)).note)
+        assertEquals(null, offer.copy(feed = true).note, "a note is optional")
+    }
+
+    @Test
+    fun `a feed row's call names the feed and is a share`() {
+        val share = Call("0a".repeat(16), offer.provider, offer.topic, "odmain-1", 1, 0, KEY, send = true, feed = "RECON")
+        assertEquals("RECON", share.feed)
+        assertEquals(null, share.copy(feed = null).feed)
+        val bad =
+            listOf<() -> Call>(
+                { share.copy(send = false) }, // a feed call is a share
+                { share.copy(feed = "") },
+                { share.copy(feed = "a|b") },
+                { share.copy(feed = "x".repeat(65)) },
+                { share.copy(feed = "bell\u0007") },
+                { share.copy(feed = "evil‮feed") },
+                { share.copy(feed = "   ") },
+            )
+        bad.forEachIndexed { i, build -> assertFailsWith<IllegalArgumentException>("case $i") { build() } }
+        assertEquals("f".repeat(64), share.copy(feed = "f".repeat(64)).feed)
     }
 
     @Test

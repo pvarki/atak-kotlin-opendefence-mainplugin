@@ -27,6 +27,13 @@ object HandoffApi {
     const val MAX_HANDOFF_EXTRAS = 20
     const val MAX_VALUE = 64
 
+    /**
+     * The additions this ODMain takes, as `P.PING.result` lists them in `has`: lower-case words joined by `,` with no
+     * space, in this order. `feed` is `where=feed` in a hand-off offer and `pick` is `pick=1` in a setting offer. A
+     * provider uses an addition only when `has` lists it, and ignores a word it does not know.
+     */
+    const val HAS = "feed,pick"
+
     const val PREFIX = "fi.opendefence.atak.main.api."
     const val DISCOVER = PREFIX + "HANDOFF_DISCOVER"
     const val OFFER = PREFIX + "HANDOFF_OFFER"
@@ -53,6 +60,7 @@ object HandoffApi {
             "key",
             "where",
             "any",
+            "note",
         )
     val WITHDRAW_KEYS = setOf("v", "provider", "topic", "nonce")
     val RESULT_KEYS = setOf("v", "call", "state", "key")
@@ -88,12 +96,9 @@ object HandoffApi {
         val ver = extras["ver"] ?: return null
         val key = extras["key"] ?: return null
         val where = extras["where"]
-        val send =
-            when (where) {
-                null -> false
-                "send" -> true
-                else -> return null
-            }
+        val send = where == "send"
+        val feed = where == "feed"
+        if (where != null && !send && !feed) return null
         val anyItem =
             when (extras["any"]) {
                 null -> false
@@ -101,7 +106,7 @@ object HandoffApi {
                 else -> return null
             }
         if (roles.toSet().size != roles.size) return null
-        // The offer checks itself; here a refusal is a malformed message.
+        // The offer checks itself, a note included; here a refusal is a malformed message.
         return try {
             Echoed(
                 Offer(
@@ -118,6 +123,8 @@ object HandoffApi {
                     key,
                     send,
                     anyItem,
+                    feed,
+                    extras["note"],
                 ),
                 extras["nonce"],
             )
@@ -146,7 +153,9 @@ object HandoffApi {
             put("nonce", nonce)
             put("key", offer.key)
             if (offer.send) put("where", "send")
+            if (offer.feed) put("where", "feed")
             if (offer.anyItem) put("any", "1")
+            offer.note?.let { put("note", it) }
         }
     }
 
@@ -204,6 +213,7 @@ object HandoffApi {
             snapshot.unit?.let { put("unit", it) }
             snapshot.count?.let { put("n", "$it") }
             snapshot.activity?.let { put("a", it.wire) }
+            call.feed?.let { put("feed", it) }
         }
     }
 
@@ -225,8 +235,9 @@ object HandoffApi {
     }
 
     /**
-     * ODMain's answer to the PING [id], with its own version [ver] and this start's [nonce]. A provider takes the nonce
-     * only from the reply to its own PING, whose fresh id no app outside ATAK's process can read.
+     * ODMain's answer to the PING [id], with its own version [ver], this start's [nonce] and the additions it takes
+     * ([HAS]). A provider takes the nonce only from the reply to its own PING, whose fresh id no app outside ATAK's
+     * process can read.
      */
     fun encodePingResult(
         id: String,
@@ -234,7 +245,7 @@ object HandoffApi {
         nonce: String,
     ): Map<String, String> {
         require(ConfigText.isId(id) && isVer(ver) && isToken(nonce)) { "not an id, a version and a nonce" }
-        return mapOf("v" to "$VERSION", "vmin" to "$VERSION_MIN", "id" to id, "ver" to ver, "nonce" to nonce)
+        return mapOf("v" to "$VERSION", "vmin" to "$VERSION_MIN", "id" to id, "ver" to ver, "nonce" to nonce, "has" to HAS)
     }
 
     /** The message's API version if its listed [keys] are plain, short values, or null. */

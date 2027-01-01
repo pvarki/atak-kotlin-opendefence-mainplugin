@@ -2,6 +2,7 @@ package fi.opendefence.atak.main.core.handoff
 
 import fi.opendefence.atak.main.core.item.Topic
 import fi.opendefence.atak.main.core.item.isUid
+import fi.opendefence.atak.main.core.send.Feed
 import fi.opendefence.atak.main.core.symbol.Identity
 
 /**
@@ -125,9 +126,9 @@ class HandoffRegistry(
     }
 
     /**
-     * The HAND TO offers for a mark of [identity] on a device in ATAK [role]: Send to…'s and the chooser's rows, and
-     * the Inbox card's chip, the one used last ([Offer.id], from settings; a stale or bad value matches nothing) first,
-     * then in arrival order.
+     * The HAND TO offers (never a Send to… row or a feed row) for a mark of [identity] on a device in ATAK [role]:
+     * Send to…'s and the chooser's rows, and the Inbox card's chip, the one used last ([Offer.id], from settings; a stale
+     * or bad value matches nothing) first, then in arrival order.
      */
     fun offersFor(
         identity: Identity,
@@ -136,7 +137,7 @@ class HandoffRegistry(
     ): List<Offer> {
         val (last, rest) =
             live
-                .filter { !it.send && identity in it.accepts && it.shownTo(role) }
+                .filter { !it.send && !it.feed && identity in it.accepts && it.shownTo(role) }
                 .partition { it.id == lastUsed }
         return last + rest
     }
@@ -144,16 +145,25 @@ class HandoffRegistry(
     /** The Send to… offers ([Offer.send]) for ATAK [role], in arrival order: [destinationsFor] keeps the item's. */
     internal fun destinations(role: String?): List<Offer> = live.filter { it.send && it.shownTo(role) }
 
-    /** A new hand-off of the mark [uid] to [offer], or null while one to that mark waits for `open`. */
+    /** The feed rows ([Offer.feed]) for ATAK [role], in arrival order: [feedRowsFor] keeps the item's. */
+    internal fun feedOffers(role: String?): List<Offer> = live.filter { it.feed && it.shownTo(role) }
+
+    /**
+     * A new hand-off of the mark [uid] to [offer], or null while one to that mark waits for `open`. A feed row's call
+     * names in [feed] the feed the item was sent to ([Feed.isName]); without one, or for any other offer, there is no
+     * hand-off.
+     */
     fun begin(
         uid: String,
         offer: Offer,
+        feed: String? = null,
     ): Call? {
         val now = clock()
         calls.values.filter { it.waiting && now - it.call.started >= OPEN_TIMEOUT_MS }.forEach(::miss)
-        if (!isUid(uid) || offer !in live || calls.values.any { it.waiting && it.call.uid == uid }) return null
+        if (!isUid(uid) || offer !in live || (feed != null) != offer.feed || (feed != null && !Feed.isName(feed))) return null
+        if (calls.values.any { it.waiting && it.call.uid == uid }) return null
         val id = newCallId().takeIf { HandoffApi.isToken(it) && it !in calls } ?: return null
-        val call = Call(id, offer.provider, offer.topic, uid, offer.version, now, offer.key, offer.send)
+        val call = Call(id, offer.provider, offer.topic, uid, offer.version, now, offer.key, offer.send || offer.feed, feed)
         calls[id] = Pending(call)
         if (calls.size > MAX_CALLS) calls.remove(calls.keys.first())
         return call

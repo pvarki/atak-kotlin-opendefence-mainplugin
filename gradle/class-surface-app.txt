@@ -355,6 +355,7 @@ android/view/View.setLayoutParams
 android/view/View.setMinimumHeight
 android/view/View.setOnClickListener
 android/view/View.setPadding
+android/view/View.setSelected
 android/view/View.setTranslationY
 android/view/View.setVisibility
 android/view/ViewConfiguration

@@ -74,7 +74,9 @@ What ODMain does. The [Overview](00-overview.md#words-used-here) explains the wo
   - a Data Sync feed;
   - your unit's usual target;
   - an ATAK role, such as HQ or Medic;
-  - a family plugin, such as ODMatrix's Chat… row.
+  - a family plugin, such as ODMatrix's Chat… row;
+  - a family plugin's check row, such as ODMatrix's Link in chat: tick it, then send the item to a feed, and the plugin
+    acts on the item after the send.
 - **Request** on the target button of ATAK's radial menu, on a mark or a drawn area that a fires plugin takes: a
   family plugin such as Indirect, Drones or Air tells ODMain which marks it takes, and ODMain offers nothing of its own,
   so with no such plugin there is no button. The Request sheet has a switch with one segment for each plugin that takes
@@ -186,7 +188,8 @@ What ODMain does. The [Overview](00-overview.md#words-used-here) explains the wo
   - the ORBAT, up to 500 units;
   - each unit's usual targets, the first its one-tap target in Send to… and the next its alternative;
   - the feeds each unit follows;
-  - the family plugins' settings, such as UAVOps's Drone quotas: each shows to an admin whose phone runs that plugin;
+  - the family plugins' settings, such as UAVOps's Drone quotas: each shows to an admin whose phone runs that plugin,
+    and a setting the plugin picks itself, such as a chat, has Pick… and Clear chips that open the plugin's own picker;
   - the time after which a contact is stale: the admin picks 6 or 12 hours, 1, 2 or 7 days, and a setup from a
     template may hold any value from an hour to 30 days.
 - **My unit:** each user picks their own unit in ODMain. When the phone takes a new setup, a card on the map says so

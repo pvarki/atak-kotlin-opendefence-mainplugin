@@ -86,6 +86,49 @@ class HandoffApiTest {
     }
 
     @Test
+    fun `decodes a feed row, with and without any, and encodes it back`() {
+        val marks = offerExtras + ("where" to "feed")
+        assertEquals(Echoed(offer.copy(feed = true), NONCE), HandoffApi.decodeOffer(marks), "only marks of ids")
+        assertEquals(marks, HandoffApi.encode(offer.copy(feed = true), NONCE))
+        val anyItem = marks + ("any" to "1")
+        assertEquals(Echoed(offer.copy(feed = true, anyItem = true), NONCE), HandoffApi.decodeOffer(anyItem))
+        assertEquals(anyItem, HandoffApi.encode(offer.copy(feed = true, anyItem = true), NONCE))
+        val noted = anyItem + ("note" to "Ops chat")
+        val feedRow = offer.copy(feed = true, anyItem = true, note = "Ops chat")
+        assertEquals(Echoed(feedRow, NONCE), HandoffApi.decodeOffer(noted))
+        assertEquals(noted, HandoffApi.encode(feedRow, NONCE))
+        assertTrue(noted.size + 1 <= HandoffApi.MAX_EXTRAS, "with label_fi and roles, the largest offer has 15 extras")
+        assertEquals(Echoed(feedRow.copy(note = "ä".repeat(24)), NONCE), HandoffApi.decodeOffer(noted + ("note" to "ä".repeat(24))))
+        assertTrue("note" in HandoffApi.OFFER_KEYS)
+        assertNull(HandoffApi.decodeOffer(offerExtras + ("any" to "1")), "any still needs a where")
+    }
+
+    @Test
+    fun `a note belongs to a feed row, is a text, and drops the offer whole otherwise`() {
+        val feed = offerExtras + mapOf("where" to "feed", "note" to "Ops chat")
+        assertNotNull(HandoffApi.decodeOffer(feed))
+        val bad =
+            listOf(
+                offerExtras + ("note" to "Ops chat"), // no where
+                offerExtras + mapOf("where" to "send", "note" to "Ops chat"), // a Send to… row has no note
+                offerExtras + mapOf("where" to "send", "any" to "1", "note" to "Ops chat"),
+                feed + ("note" to ""),
+                feed + ("note" to "x".repeat(25)),
+                feed + ("note" to "a|b"),
+                feed + ("note" to "evil‮note"), // bidi override
+                feed + ("note" to "tab\there"),
+                feed + ("note" to "   "), // draws nothing
+                feed + ("note" to "x".repeat(65)),
+                feed + ("where" to "Feed"),
+                feed + ("where" to "send,feed"),
+                feed + ("where" to "fires"),
+                feed + ("any" to "0"),
+            )
+        bad.forEach { assertNull(HandoffApi.decodeOffer(it), it.toString()) }
+        assertEquals(offer.copy(feed = true), HandoffApi.decodeOffer(feed - "note")!!.message, "a note is optional")
+    }
+
+    @Test
     fun `a fires plugin offers by FIRES_OFFER, so where=fires and areas are not read here`() {
         assertNull(HandoffApi.decodeOffer(offerExtras + ("where" to "fires")), "fires rows are the fires API's now")
         assertNull(HandoffApi.decodeOffer(offerExtras + ("where" to "fires") + ("areas" to "1")))
@@ -325,6 +368,20 @@ class HandoffApiTest {
     }
 
     @Test
+    fun `a feed row's hand-off carries the feed, and the largest hand-off has exactly 20 extras`() {
+        val feed = "f".repeat(64)
+        val feedCall = call.copy(send = true, feed = feed)
+        val extras = HandoffApi.encode(feedCall, snapshot)
+        assertEquals(feed, extras["feed"])
+        assertEquals(HandoffApi.MAX_HANDOFF_EXTRAS, extras.size, "every optional extra, and feed")
+        assertEquals(20, extras.size)
+        assertTrue(extras.values.all { it.length <= HandoffApi.MAX_VALUE })
+        assertEquals(extras - "feed", HandoffApi.encode(call.copy(send = true), snapshot), "no feed, no extra")
+        assertEquals(19, HandoffApi.encode(call, snapshot).size)
+        assertFalse("feed" in HandoffApi.encode(call.copy(send = true), snapshot))
+    }
+
+    @Test
     fun `decodes results`() {
         val extras = mapOf("v" to "1", "call" to call.id, "state" to "open", "key" to KEY)
         CallState.entries.forEach {
@@ -353,7 +410,7 @@ class HandoffApiTest {
         listOf(mapOf("id" to "x"), mapOf("v" to "1"), mapOf("v" to "1", "id" to "a b"), mapOf("v" to "1", "id" to "x\u202e"))
             .forEach { assertNull(HandoffApi.decodePing(it), it.toString()) }
         assertEquals(
-            mapOf("v" to "1", "vmin" to "1", "id" to "sensors-1", "ver" to "1.0.0+261016", "nonce" to NONCE),
+            mapOf("v" to "1", "vmin" to "1", "id" to "sensors-1", "ver" to "1.0.0+261016", "nonce" to NONCE, "has" to "feed,pick"),
             HandoffApi.encodePingResult("sensors-1", "1.0.0+261016", NONCE),
         )
         listOf<() -> Unit>(
@@ -362,6 +419,17 @@ class HandoffApiTest {
             { HandoffApi.encodePingResult("x", "1.0.0", NONCE.uppercase()) },
         ).forEach { assertFailsWith<IllegalArgumentException> { it() } }
         assertEquals(mapOf("v" to "1", "vmin" to "1", "nonce" to NONCE), HandoffApi.encodeDiscover(NONCE))
+    }
+
+    @Test
+    fun `the PING reply lists what this ODMain takes, as the contract's grammar writes it`() {
+        assertEquals("feed,pick", HandoffApi.HAS)
+        assertTrue(Regex("[a-z]+(,[a-z]+)*").matches(HandoffApi.HAS))
+        assertTrue(HandoffApi.HAS.length <= HandoffApi.MAX_VALUE)
+        val reply = HandoffApi.encodePingResult("sensors-1", "1.0.0+261016", NONCE)
+        assertEquals(HandoffApi.HAS, reply["has"])
+        assertTrue(reply.size <= HandoffApi.MAX_EXTRAS && reply.values.all { it.length <= HandoffApi.MAX_VALUE })
+        assertFalse("has" in HandoffApi.encodeDiscover(NONCE), "DISCOVER lists nothing")
     }
 
     @Test

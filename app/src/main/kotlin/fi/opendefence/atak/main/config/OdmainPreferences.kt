@@ -182,10 +182,17 @@ class OdmainPreferences : PluginPreferenceFragment(context(), R.xml.odmain_prefe
         for (offer in offers) {
             val value = plugins.value(offer.provider, offer.setting)
             val label = offer.options.firstOrNull { it.value == value }?.label ?: value
+            // A picked setting has no options: the plugin's words for the value in use, else only whether one is set.
+            val picked = offer.holds(value, value, null) ?: c.getString(if (value != null) R.string.menu_set else R.string.menu_not_set)
             section.addPreference(
                 android.preference.Preference(host).apply {
                     title = offer.label
-                    summary = label ?: c.getString(R.string.prefs_operation_default, offer.options[offer.first].label)
+                    summary =
+                        if (offer.pick) {
+                            picked
+                        } else {
+                            label ?: c.getString(R.string.prefs_operation_default, offer.options[offer.first].label)
+                        }
                     isSelectable = false
                     isPersistent = false
                 },
